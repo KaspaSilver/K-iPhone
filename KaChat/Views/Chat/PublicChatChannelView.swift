@@ -520,6 +520,9 @@ struct PublicChatChannelView: View {
                             .padding(.horizontal)
                             .padding(.vertical, 8)
                         }
+                        // A reader's own scroll retires the settle passes at once: they pulled a
+                        // reader flicking up in the first second back down (owner, 2026-11-28).
+                        .modifier(OnUserScroll { bottomSettleToken = nil })
                         .onChange(of: messages.count) { _ in
                             // Older messages arriving at the top must not throw the reader to
                             // the bottom: keep the message that was first in view where it was.
@@ -894,6 +897,7 @@ struct PublicChatChannelView: View {
             translationState: translation.state(for: rowTranslationKey),
             showsOriginalText: translation.isShowingOriginal(rowTranslationKey),
             translationLanguages: translation.supportedLanguages,
+            detectionRevision: translation.detectionRevision,
             onEdit: canEdit ? { beginEdit(message) } : nil,
             // your own delivered message (a long voice note is several, so not that)
             onDelete: (message.senderAddress == myAddress && message.deliveryStatus == .sent && voiceNote == nil)
@@ -1638,6 +1642,8 @@ private struct PublicChatMessageRow: View, Equatable {
     var showsOriginalText = false
     /// What the service translates, which decides whether Translate is offered.
     var translationLanguages: PostTranslationService.SupportedLanguages? = nil
+    /// Moves when languages detected in the background land, so the Translate link appears.
+    var detectionRevision = 0
     var onEdit: (() -> Void)? = nil
     /// Delete for Everyone, on the user's own delivered messages.
     var onDelete: (() -> Void)? = nil
@@ -1674,6 +1680,7 @@ private struct PublicChatMessageRow: View, Equatable {
             && lhs.translationState == rhs.translationState
             && lhs.showsOriginalText == rhs.showsOriginalText
             && lhs.translationLanguages == rhs.translationLanguages
+            && lhs.detectionRevision == rhs.detectionRevision
             && lhs.voiceNote == rhs.voiceNote
             && (lhs.onEdit == nil) == (rhs.onEdit == nil)
             && (lhs.onDelete == nil) == (rhs.onDelete == nil)
@@ -1754,7 +1761,8 @@ private struct PublicChatMessageRow: View, Equatable {
         !isOwnMessage
             && displayText.first != "{"
             && internalLink == nil
-            && translation.canOffer(for: displayText)
+            // never detects on the main thread: rows scrolled into view fast stuttered
+            && translation.canOfferWithoutWaiting(for: displayText)
     }
 
     private func translate() {
@@ -2278,5 +2286,21 @@ private struct PublicChatMessageRow: View, Equatable {
             .environmentObject(ContactsManager.shared)
             .environmentObject(ChatService.shared)
             .environmentObject(WalletManager.shared)
+    }
+}
+
+/// Calls `action` when the person starts dragging or flicking the scroll view (iOS 18 and later;
+/// earlier, nothing).
+private struct OnUserScroll: ViewModifier {
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onScrollPhaseChange { _, phase in
+                if phase == .interacting { action() }
+            }
+        } else {
+            content
+        }
     }
 }

@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "גם פוסטים, צ'אטים ציבוריים ושחמט נקראים מהאינדקסר הזה.";
 "No K backup was found on this Nextcloud server." = "לא נמצא גיבוי של K בשרת ה-Nextcloud הזה.";
 "That file isn't a K contacts export." = "הקובץ הזה אינו ייצוא אנשי קשר של K.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "מתריעה";
+"Silent" = "שקטה";
+"Receive notifications on" = "התראות קבלה פועלות";
+"Receive notifications off" = "התראות קבלה כבויות";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "מפסיקה להתריע כשנשלח Kaspa לכתובת הזו מחוץ לצ'אט. זה עדיין מופיע בהתראות.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "מפסיקה להתריע כשמגיע Kaspa לכתובת הזו. זה עדיין מופיע בהתראות.";
+"Notifies you when Kaspa arrives on this address." = "מתריעה לך כשמגיע Kaspa לכתובת הזו.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "התראות הקבלה כבויות בהגדרות > התראות > ארנק, ולכן הכתובת הזו לא מתריעה כרגע.";

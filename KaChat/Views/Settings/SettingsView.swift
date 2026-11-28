@@ -681,7 +681,7 @@ struct WhoCanMessageView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(syncTroubleActive ? 460 : 380)])
+        .fittedSheetDetent(estimate: syncTroubleActive ? 460 : 380)
         .presentationDragIndicator(.visible)
     }
 

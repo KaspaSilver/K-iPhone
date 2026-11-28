@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "পোস্ট, পাবলিক চ্যাট ও দাবাও এই ইনডেক্সার থেকে পড়া হয়।";
 "No K backup was found on this Nextcloud server." = "এই Nextcloud সার্ভারে K-এর কোনো ব্যাকআপ পাওয়া যায়নি।";
 "That file isn't a K contacts export." = "ফাইলটি K-এর কন্টাক্ট এক্সপোর্ট নয়।";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "জানায়";
+"Silent" = "নীরব";
+"Receive notifications on" = "গ্রহণের নোটিফিকেশন চালু";
+"Receive notifications off" = "গ্রহণের নোটিফিকেশন বন্ধ";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "চ্যাটের বাইরে এই ঠিকানায় Kaspa পাঠানো হলে আর জানাবে না। তবুও নোটিফিকেশনে তালিকাভুক্ত থাকবে।";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "এই ঠিকানায় Kaspa এলে আর জানাবে না। তবুও নোটিফিকেশনে তালিকাভুক্ত থাকবে।";
+"Notifies you when Kaspa arrives on this address." = "এই ঠিকানায় Kaspa এলে আপনাকে জানায়।";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "সেটিংস > নোটিফিকেশন > ওয়ালেট-এ গ্রহণের নোটিফিকেশন বন্ধ, তাই এই ঠিকানা এখন জানাবে না।";

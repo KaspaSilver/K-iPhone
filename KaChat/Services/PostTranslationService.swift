@@ -53,6 +53,11 @@ final class PostTranslationService: ObservableObject {
     /// deployment does not implement the endpoint. Both fall back to offering the link anyway,
     /// which is the behaviour `TRANSLATION_SERVICE.md` specifies.
     @Published private(set) var supportedLanguages: SupportedLanguages?
+    /// Moves when texts asked about with `canOfferWithoutWaiting` have had their language worked
+    /// out in the background, so rooms redraw and show their Translate links.
+    @Published private(set) var detectionRevision = 0
+    private var detectionPending: Set<String> = []
+    private var detectionBumpScheduled = false
 
     struct SupportedLanguages: Equatable {
         let source: Set<String>
@@ -82,8 +87,12 @@ final class PostTranslationService: ObservableObject {
     nonisolated private static let shortTextConfidence = 0.75
     /// Where the long-text floor takes over from the short-text one.
     nonisolated private static let minimumLetters = 12
-    /// Below this the recognizer is not worth running: emoji-only and "gm" posts fall out here.
+    /// Below this the recognizer is not worth running on Latin text: emoji-only and "gm" posts
+    /// fall out here.
     nonisolated private static let minimumLettersToDetect = 4
+    /// The same floor for text in another script, where a character carries far more: "大家好"
+    /// ("hello everyone") is three characters and showed no Translate link (owner, 2026-11-28).
+    nonisolated private static let minimumNonLatinLettersToDetect = 2
 
     /// Stable per-post key. On-chain posts key by their txid so a translation survives the feed
     /// being re-sorted or re-paged; local session posts fall back to their UUID.
@@ -142,7 +151,9 @@ final class PostTranslationService: ObservableObject {
     nonisolated private static func computeDetectedLanguage(of text: String) -> Locale.Language? {
         let stripped = strippedForDetection(text)
         let letterCount = stripped.filter(\.isLetter).count
-        guard letterCount >= minimumLettersToDetect else { return nil }
+        let dominant = dominantScript(of: stripped)
+        let nonLatin = dominant.map { $0 != Self.latinScript } ?? false
+        guard letterCount >= (nonLatin ? minimumNonLatinLettersToDetect : minimumLettersToDetect) else { return nil }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(stripped)
         let hypotheses = recognizer.languageHypotheses(withMaximum: 8)
@@ -162,7 +173,7 @@ final class PostTranslationService: ObservableObject {
         // coin-flip between two Latin-script languages putting "Translate from Portuguese" under
         // readable English; neither is needed to know that Cyrillic text is not Swedish - the
         // script already said so - and five letters of kana identify as Japanese at 1.00.
-        if let script = dominantScript(of: stripped), script != Self.latinScript {
+        if let script = dominant, script != Self.latinScript {
             if scriptCode(of: best.key) != script,
                let sameScript = hypotheses.first(where: { scriptCode(of: $0.key) == script }) {
                 return Locale.Language(identifier: sameScript.key.rawValue)
@@ -332,6 +343,37 @@ final class PostTranslationService: ObservableObject {
         guard let supported = supportedLanguages,
               supportedLanguagesURL == Self.currentServiceURL else { return true }
         return supported.source.contains(source) && supported.target.contains(target)
+    }
+
+    /// `canOffer` without detecting on the main thread: a text whose language isn't known yet is
+    /// detected in the background (and `detectionRevision` moves when it's done), and answers no
+    /// for now. A public room scrolled fast into its history ran `NLLanguageRecognizer` on the
+    /// main thread for every row coming into view and stuttered (owner, 2026-11-28).
+    func canOfferWithoutWaiting(for text: String) -> Bool {
+        guard Self.detectionCache.object(forKey: text as NSString) != nil else {
+            scheduleDetection(text)
+            return false
+        }
+        return canOffer(for: text)
+    }
+
+    private func scheduleDetection(_ text: String) {
+        guard !detectionPending.contains(text) else { return }
+        detectionPending.insert(text)
+        Task.detached(priority: .utility) {
+            _ = PostTranslationService.detectedLanguage(of: text)
+            await MainActor.run {
+                let service = PostTranslationService.shared
+                service.detectionPending.remove(text)
+                // one redraw for a burst of rows, not one per row
+                guard !service.detectionBumpScheduled else { return }
+                service.detectionBumpScheduled = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    service.detectionBumpScheduled = false
+                    service.detectionRevision &+= 1
+                }
+            }
+        }
     }
 
     // MARK: - Requests

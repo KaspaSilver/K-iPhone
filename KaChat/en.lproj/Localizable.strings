@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "Posts, Public Chats and Chess are read from this indexer too.";
 "No K backup was found on this Nextcloud server." = "No K backup was found on this Nextcloud server.";
 "That file isn't a K contacts export." = "That file isn't a K contacts export.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "Notifies";
+"Silent" = "Silent";
+"Receive notifications on" = "Receive notifications on";
+"Receive notifications off" = "Receive notifications off";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications.";
+"Notifies you when Kaspa arrives on this address." = "Notifies you when Kaspa arrives on this address.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now.";

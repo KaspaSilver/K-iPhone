@@ -363,8 +363,10 @@ The old Add to Contacts row and the big Share Profile button are gone.
   isn't expensive; timeouts within 30 s of a network change don't count as an outage. Coming back
   from `.inactive` (Control Center, the shade) skips the heavy foreground block; App Group syncs
   write only changed values.
-- UI: while typing in a 1:1 chat, Back is K's own button (`backStandsIn`), one tap; swipe-back is
-  off while the keyboard is up. Kaspa Hub's menu is always in the view tree, taking taps as soon
+- UI: while typing in a 1:1 chat, Back is K's own button (`backStandsIn`), one tap. Hiding the
+  system Back turned the edge swipe off; `SwipeBackEnabler` (ChatDetailView.swift) turns it back on
+  while typing (owner, 2026-11-28) and makes the list's scroll wait for it, else it started and lost.
+  Kaspa Hub's menu is always in the view tree, taking taps as soon
   as it opens. KaPost covers close through UIKit with no animation after the slide
   (`kaPostsSlideCover(closes:)`). Your reply to your own post joins its thread at once
   (`extendSelfThreadChain`). Address cards show "0 KAS" for zero; the Wallet card's fiat has 2
@@ -417,7 +419,11 @@ docs/ROOM_MESSAGE_DELETES.md). Room voice notes look like 1:1's (owner, 2026-11-
 `PublicChatVoiceNoteBubble` for one part or many (a one-part note is a long note of one part;
 length and waveform cached in `VoiceNoteInfoCache`). Room messages translate like KaPost posts:
 a Translate link under someone else's message in another language (owner, 2026-11-24), and in its
-long-press menu (`PostTranslationService`, served by the message indexer). Public rooms are the Chats
+long-press menu (`PostTranslationService`, served by the message indexer). Rows never detect a
+language on the main thread: `canOfferWithoutWaiting` answers from the cache or detects off it and
+bumps `detectionRevision` (a row input), so a fast fling doesn't stutter; a non-Latin script needs 2
+letters, Latin 4 (so "大家好" offers Translate, 2026-11-28). Scrolling a room by hand cancels its
+settle-at-the-newest (`OnUserScroll`). Public rooms are the Chats
 tab's second page (owner, 2026-11-25): the cycle button beside the Chats title (`ListPage`,
 `pageCycleButton`, or the dock's Chats tapped again, which first closes an open chat,
 `.chatsTabReselected`, 2026-11-26) switches Private Chats (chats, groups, bots, Message Requests; the pill read "Chats" until 2026-11-26) and Public Chats (the
@@ -1060,7 +1066,10 @@ chat composers' **+** sheets (1:1 and group) use the same tiles.
 - Build them with `ActionSheetRow`s inside `ActionSheetTiles`. The row's `subtitle` becomes the
   VoiceOver hint.
 - Size the sheet with `ActionSheetTileMetrics.sheetHeight(tiles:)`.
-- Other half sheets (confirmations, account menus) keep the row form.
+- Other half sheets (confirmations, account menus) keep the row form. A row's title and
+  explanation always wrap in full, never "…" (owner, 2026-11-28), so a sheet of rows is sized by
+  measuring it: `fittedSheetDetent(estimate:)` (FittedSheet.swift), or `fittedSheetDetents(_:)`,
+  which now measures too at regular text sizes. Not a fixed `.presentationDetents([.height(…)])`.
 
 ### List titles and search
 
@@ -1235,7 +1244,12 @@ first, then the spending addresses. Each address there is a card like the Total 
 `ManagedAddressCard`): its name, balance, worth in your currency, Used / Unused (large) and a Quantum Protected / Not
 Quantum Protected tag (`QuantumProtectionTag`, in place of the shield icon), then Copy, Send,
 Receive and Rename (no Rename on the Chatting Address), and "Tap to View History"; the address
-itself isn't on the card; the quantum tag sits beside the name. The ⋮ keeps Send to Chatting Address and Hide.
+itself isn't on the card; the quantum tag sits beside the name. The ⋮ keeps Send to Chatting Address and Hide, and has Turn Off / On Notifications
+(owner, 2026-11-28): Received KAS for that address alone (`AddressActivityNotifier.setAddressSwitch`,
+`kachat_receive_notify_muted_<wallet>`; the push registration's watched addresses leave it out). The
+Chatting Address gets a ⋮ with only that. Each card says Notifies (bell) or Silent
+(`ReceiveNotifyTag`, from `ringsOnReceive`: the master switch, Settings' spending-address switch and
+this one). The bell still lists what arrives; the switch only decides the ping.
 **Rename is in place, never a pop-up** (owner, 2026-11-27, `InlineRename` / `InlineRenameField`): Rename turns
 the name into a text field with the keyboard up (the quantum tag steps aside, the button reads Done),
 each keystroke is saved, an empty name goes back to the default, and the keyboard going away ends

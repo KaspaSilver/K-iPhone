@@ -354,7 +354,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(280)])
+        .fittedSheetDetent(estimate: 280)
         .presentationDragIndicator(.visible)
     }
 

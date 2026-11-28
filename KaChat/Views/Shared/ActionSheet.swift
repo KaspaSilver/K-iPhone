@@ -98,13 +98,17 @@ struct ActionSheetRow: View {
                     // Looked up, not shown verbatim: `Text(String)` skips Localizable.strings, so
                     // every action sheet read in English in all 18 other languages. A title
                     // with no translation still shows as written.
+                    // Both wrap in full, never "…" (owner, 2026-11-28): the sheet holding the
+                    // rows measures them (`fittedSheetDetent`), so it grows to fit instead.
                     Text(LocalizedStringKey(title))
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(tint == .accentColor ? .primary : tint)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(LocalizedStringKey(subtitle))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
                 if isBusy { ProgressView().controlSize(.small) }
@@ -461,7 +465,7 @@ struct LinkActionsSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(onReply == nil ? 260 : 330)])
+        .fittedSheetDetent(estimate: onReply == nil ? 260 : 330)
     }
 }
 
@@ -500,7 +504,7 @@ struct RepostActionsSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(280)])
+        .fittedSheetDetent(estimate: 280)
     }
 }
 
@@ -538,7 +542,7 @@ struct ComposerCloseOptionsSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(280)])
+        .fittedSheetDetent(estimate: 280)
     }
 }
 
@@ -584,7 +588,7 @@ struct ConfirmActionSheet: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 20)
-        .presentationDetents([.height(280)])
+        .fittedSheetDetent(estimate: 280)
         .presentationDragIndicator(.visible)
     }
 }

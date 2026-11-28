@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "Gönderiler, Herkese Açık Sohbetler ve Satranç da bu dizinleyiciden okunur.";
 "No K backup was found on this Nextcloud server." = "Bu Nextcloud sunucusunda K yedeği bulunamadı.";
 "That file isn't a K contacts export." = "Bu dosya bir K kişi dışa aktarımı değil.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "Bildirir";
+"Silent" = "Sessiz";
+"Receive notifications on" = "Alım bildirimleri açık";
+"Receive notifications off" = "Alım bildirimleri kapalı";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Bu adrese sohbet dışında Kaspa gönderildiğinde artık bildirmez. Yine de Bildirimler'de listelenir.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Bu adrese Kaspa geldiğinde artık bildirmez. Yine de Bildirimler'de listelenir.";
+"Notifies you when Kaspa arrives on this address." = "Bu adrese Kaspa geldiğinde sana bildirir.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Alım bildirimleri Ayarlar > Bildirimler > Cüzdan bölümünde kapalı, bu yüzden bu adres şu an bildirmiyor.";

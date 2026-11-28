@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "Postingan, Obrolan Publik, dan Catur juga dibaca dari indexer ini.";
 "No K backup was found on this Nextcloud server." = "Tidak ditemukan cadangan K di server Nextcloud ini.";
 "That file isn't a K contacts export." = "File itu bukan ekspor kontak K.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "Memberi tahu";
+"Silent" = "Senyap";
+"Receive notifications on" = "Notifikasi penerimaan aktif";
+"Receive notifications off" = "Notifikasi penerimaan nonaktif";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Berhenti memberi tahu saat Kaspa dikirim ke alamat ini di luar obrolan. Tetap tercantum di Notifikasi.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Berhenti memberi tahu saat Kaspa masuk ke alamat ini. Tetap tercantum di Notifikasi.";
+"Notifies you when Kaspa arrives on this address." = "Memberi tahu Anda saat Kaspa masuk ke alamat ini.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Notifikasi penerimaan nonaktif di Pengaturan > Pemberitahuan > Dompet, jadi alamat ini tidak memberi tahu sekarang.";

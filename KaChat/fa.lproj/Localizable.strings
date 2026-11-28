@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "پست‌ها، گفتگوهای عمومی و شطرنج هم از این ایندکسر خوانده می‌شوند.";
 "No K backup was found on this Nextcloud server." = "هیچ نسخه پشتیبان K در این سرور Nextcloud پیدا نشد.";
 "That file isn't a K contacts export." = "این فایل خروجی مخاطبین K نیست.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "اطلاع می‌دهد";
+"Silent" = "بی‌صدا";
+"Receive notifications on" = "اعلان دریافت روشن";
+"Receive notifications off" = "اعلان دریافت خاموش";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "دیگر وقتی Kaspa خارج از گفتگو به این نشانی فرستاده می‌شود اطلاع نمی‌دهد. همچنان در اعلان‌ها فهرست می‌شود.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "دیگر وقتی Kaspa به این نشانی می‌رسد اطلاع نمی‌دهد. همچنان در اعلان‌ها فهرست می‌شود.";
+"Notifies you when Kaspa arrives on this address." = "وقتی Kaspa به این نشانی برسد به شما اطلاع می‌دهد.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "اعلان‌های دریافت در تنظیمات > اعلان‌ها > کیف پول خاموش است، پس این نشانی اکنون اطلاع نمی‌دهد.";

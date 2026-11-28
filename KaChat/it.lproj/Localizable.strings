@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "Anche Post, Chat pubbliche e Scacchi vengono letti da questo indicizzatore.";
 "No K backup was found on this Nextcloud server." = "Nessun backup di K trovato su questo server Nextcloud.";
 "That file isn't a K contacts export." = "Quel file non è un'esportazione dei contatti di K.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "Notifica";
+"Silent" = "Silenziosa";
+"Receive notifications on" = "Notifiche di ricezione attive";
+"Receive notifications off" = "Notifiche di ricezione disattivate";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Non ti avvisa più quando vengono inviati Kaspa a questo indirizzo fuori da una chat. Resta comunque nelle Notifiche.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Non ti avvisa più quando arrivano Kaspa su questo indirizzo. Resta comunque nelle Notifiche.";
+"Notifies you when Kaspa arrives on this address." = "Ti avvisa quando arrivano Kaspa su questo indirizzo.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Le notifiche di ricezione sono disattivate in Impostazioni > Notifiche > Wallet, quindi ora questo indirizzo non ti avvisa.";

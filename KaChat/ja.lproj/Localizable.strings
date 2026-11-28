@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "投稿、パブリックチャット、チェスもこのインデクサーから読み込まれます。";
 "No K backup was found on this Nextcloud server." = "このNextcloudサーバーにKのバックアップが見つかりませんでした。";
 "That file isn't a K contacts export." = "このファイルはKの連絡先エクスポートではありません。";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "通知あり";
+"Silent" = "サイレント";
+"Receive notifications on" = "受け取り通知オン";
+"Receive notifications off" = "受け取り通知オフ";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "チャット以外でこのアドレスにKaspaが送られても通知しません。通知一覧には引き続き表示されます。";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "このアドレスにKaspaが届いても通知しません。通知一覧には引き続き表示されます。";
+"Notifies you when Kaspa arrives on this address." = "このアドレスにKaspaが届いたときに通知します。";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "設定 > 通知 > ウォレットで受け取り通知がオフのため、このアドレスは今は通知しません。";

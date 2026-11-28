@@ -431,7 +431,7 @@ struct ChattingAddressManageView: View {
                 }
             )
             sheet
-                .presentationDetents([.height(sheet.height)])
+                .fittedSheetDetent(estimate: sheet.height)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showPublicKeySheet) {

@@ -61,6 +61,11 @@ private struct FittedSheetDetents: ViewModifier {
         } else if typeSize.isAccessibilitySize {
             content
                 .presentationDetents([.large])
+        } else if scrolls {
+            // Measured, so a row's explanation that wraps to a second line is never cut off
+            // (owner, 2026-11-28); the estimate is only the first frame.
+            content
+                .fittedSheetDetent(estimate: height * scale)
         } else {
             content
                 .presentationDetents([.height(height * scale)])

@@ -1098,6 +1098,9 @@ struct ChatDetailView: View {
         // While the message box has focus, the system Back's first tap only dropped the focus and
         // a second one went back (audit 2026-11-27 T3). Its stand-in does both in one tap.
         .navigationBarBackButtonHidden(backStandsIn)
+        // Hiding the system Back also turned off the edge swipe back, so a chat couldn't be left
+        // by swiping while typing (owner, 2026-11-28): it's turned back on for that time.
+        .background(SwipeBackEnabler(enabled: backStandsIn))
         .toolbar {
             if backStandsIn {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -2611,7 +2614,7 @@ struct ChatDetailView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(470)])
+        .fittedSheetDetent(estimate: 470)
         .presentationDragIndicator(.visible)
     }
 
@@ -6746,4 +6749,75 @@ struct ZeroBalanceFundingSheetView: View {
 /// `ChatDetailView.messageText`).
 final class ComposerTextBox {
     var text = ""
+}
+
+/// Keeps the navigation stack's edge swipe back working while a screen hides the system Back
+/// (`navigationBarBackButtonHidden`), which otherwise turns the swipe off. While `enabled`, it
+/// stands in as the swipe's delegate (allowing it whenever there's a screen to go back to);
+/// otherwise UIKit's own delegate is put back.
+struct SwipeBackEnabler: UIViewControllerRepresentable {
+    let enabled: Bool
+
+    func makeUIViewController(context: Context) -> Controller { Controller() }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.enabled = enabled
+        controller.apply()
+    }
+
+    final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var enabled = false
+        private weak var savedDelegate: UIGestureRecognizerDelegate?
+        private weak var installedOn: UIGestureRecognizer?
+
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            apply()
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            apply()
+        }
+
+        override func viewWillDisappear(_ animated: Bool) {
+            super.viewWillDisappear(animated)
+            restore()
+        }
+
+        func apply() {
+            guard enabled else { restore(); return }
+            guard let pop = navigationController?.interactivePopGestureRecognizer else { return }
+            if installedOn !== pop {
+                restore()
+                savedDelegate = pop.delegate
+                pop.delegate = self
+                installedOn = pop
+            }
+            pop.isEnabled = true
+        }
+
+        private func restore() {
+            guard let pop = installedOn else { return }
+            pop.delegate = savedDelegate
+            installedOn = nil
+            savedDelegate = nil
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            // The keyboard stays up during the swipe: taking it down here flipped the screen back
+            // to the system Back mid-swipe, which cancelled the swipe. It slides away with the
+            // screen, and `onDisappear` drops the focus.
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+
+        // The list's scroll and the screen's other gestures wait for the edge swipe. Without
+        // this the swipe started and then lost to them, so nothing moved.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldBeRequiredToFailBy other: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+    }
 }

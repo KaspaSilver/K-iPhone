@@ -185,7 +185,7 @@ struct AddressBookView: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(nextcloud.isConnected ? 510 : 390)])
+        .fittedSheetDetent(estimate: nextcloud.isConnected ? 510 : 390)
         .presentationDragIndicator(.visible)
     }
 

@@ -13,6 +13,10 @@ struct ManageAddressesView: View {
     /// card on each chat publish (smoothness audit L3).
     private var chatService: ChatService { ChatService.shared }
     @EnvironmentObject var settingsViewModel: SettingsViewModel
+    /// Each address's Received switch and the bell tags (publishes only when a switch changes).
+    @ObservedObject private var receiveNotifier = AddressActivityNotifier.shared
+    /// The Chatting Address's ⋮: its Received switch.
+    @State private var showChattingActions = false
     /// A pending reload after coin activity (`reloadAfterActivity`).
     @State private var activityReload: Task<Void, Never>?
     /// The reload above is still in its one-second wait (it may be cancelled then, not later).
@@ -125,8 +129,16 @@ struct ManageAddressesView: View {
         }
         .sheet(item: $addressActionsTarget) { entry in
             addressRowActionsSheet(entry)
-                .presentationDetents([.height(rowActionsSheetHeight(entry))])
+                .fittedSheetDetent(estimate: rowActionsSheetHeight(entry))
                 .presentationDragIndicator(.visible)
+        }
+        .onAppear { receiveNotifier.reloadSpendingSwitchForCurrentWallet() }
+        .sheet(isPresented: $showChattingActions) {
+            if let wallet = walletManager.currentWallet {
+                chattingActionsSheet(wallet.publicAddress)
+                    .fittedSheetDetent(estimate: 190)
+                    .presentationDragIndicator(.visible)
+            }
         }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
             // Apply the visibility edits to the rows we already have IMMEDIATELY -
@@ -315,7 +327,9 @@ struct ManageAddressesView: View {
             onSend: { showChattingSend = true },
             onReceive: { showChattingReceive = true },
             rename: nil,
-            onMore: nil
+            // its Received switch (owner, 2026-11-28)
+            onMore: { showChattingActions = true },
+            notifies: receiveNotifier.ringsOnReceive(wallet.publicAddress, isChatting: true)
         ) {
             ChattingAddressManageView(address: wallet.publicAddress)
         }
@@ -360,8 +374,10 @@ struct ManageAddressesView: View {
                     entries[position].label = trimmed.isEmpty ? nil : trimmed
                 }
             },
-            // The rest (Send to Chatting Address, Hide) in a half sheet. See `addressRowActionsSheet`.
-            onMore: { addressActionsTarget = entry }
+            // The rest (Send to Chatting Address, its Received switch, Hide) in a half sheet. See
+            // `addressRowActionsSheet`.
+            onMore: { addressActionsTarget = entry },
+            notifies: receiveNotifier.ringsOnReceive(entry.address, isChatting: false)
         ) {
             SpendingAddressTransactionHistoryView(entry: entry)
         }
@@ -496,7 +512,7 @@ struct ManageAddressesView: View {
     /// Rows vary by address, so the detent has to as well - see `addressRowActionsSheet`.
     private func rowActionsSheetHeight(_ entry: SpendingAddressEntry) -> CGFloat {
         // Copy, Send, Receive and Rename are on the card itself (owner, 2026-11-26).
-        let rows = 2
+        let rows = 3
         return CGFloat(120 + rows * 62)
     }
 
@@ -523,6 +539,7 @@ struct ManageAddressesView: View {
                 addressActionsTarget = nil
                 DispatchQueue.main.async { sendToChattingTarget = entry }
             }
+            receiveSwitchRow(entry.address, isChatting: false) { addressActionsTarget = nil }
             // Hide straight from the row - same effect as unchecking it in Address Visibility,
             // without opening that screen. Any address, funded too: it comes back from there.
             ActionSheetRow(
@@ -539,6 +556,47 @@ struct ManageAddressesView: View {
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// The Chatting Address's ⋮: only its Received switch (it can't be hidden or sent to itself).
+    private func chattingActionsSheet(_ address: String) -> some View {
+        VStack(spacing: 12) {
+            Text("Chatting Address")
+                .font(.headline)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
+            receiveSwitchRow(address, isChatting: true) { showChattingActions = false }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    /// Turns one address's Received notification off or on (owner, 2026-11-28). Only the ping:
+    /// the receive still goes in Profile's bell. When notifications or Address Activity are off
+    /// app-wide, turning it on says so.
+    private func receiveSwitchRow(_ address: String, isChatting: Bool, close: @escaping () -> Void) -> some View {
+        let on = receiveNotifier.isAddressSwitchOn(address)
+        let appWideOff = !receiveNotifier.ringsOnReceive(address, isChatting: isChatting) && on
+        let subtitle: String
+        if on {
+            subtitle = AppLocalization.string(isChatting
+                ? "Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications."
+                : "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications.")
+        } else {
+            subtitle = AppLocalization.string("Notifies you when Kaspa arrives on this address.")
+        }
+        return ActionSheetRow(
+            title: on ? "Turn Off Notifications" : "Turn On Notifications",
+            subtitle: appWideOff
+                ? AppLocalization.string("Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now.")
+                : subtitle,
+            systemImage: on ? "bell.slash" : "bell"
+        ) {
+            receiveNotifier.setAddressSwitch(!on, for: address)
+            Haptics.success()
+            close()
+        }
     }
 
     /// Row-menu "Hide Address": flips the same per-wallet hidden flag the Address Visibility
@@ -960,6 +1018,9 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
     /// The top-right button hides the address at once (an eye with a slash) instead of opening
     /// the ⋮ sheet: Cold Storage, where Hide is the only other action (owner, 2026-11-27).
     var moreIsHide = false
+    /// Whether a receive here rings (owner, 2026-11-28): a bell tag beside Used / Unused, slashed
+    /// when it doesn't. Nil leaves the tag off.
+    var notifies: Bool? = nil
     @ViewBuilder let destination: () -> Destination
 
     @State private var isRenaming = false
@@ -987,12 +1048,15 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                             .foregroundColor(.primary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
+                            // the name first: with the ⋮ on the Chatting Address too (2026-11-28)
+                            // the tag beside it shrinks instead of cutting it to "Chatting Add…"
+                            .layoutPriority(1)
                     }
                     nameAccessory()
                     // Beside the name (owner, 2026-11-26); out of the way while it's typed
                     if let quantum, !isRenaming {
                         QuantumProtectionTag(state: quantum)
-                            .fixedSize()
+                            .minimumScaleFactor(0.6)
                     }
                     Spacer(minLength: 4)
                     if let onMore {
@@ -1020,8 +1084,13 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                 detail()
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-                usedTag
-                    .padding(.top, 2)
+                HStack(spacing: 8) {
+                    usedTag
+                    if let notifies {
+                        ReceiveNotifyTag(on: notifies)
+                    }
+                }
+                .padding(.top, 2)
                 if ownsUsername {
                     ContainsDomainTag()
                         .padding(.top, 2)
@@ -1092,6 +1161,27 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
     private func actionButton(_ title: LocalizedStringKey, systemImage: String, isDisabled: Bool = false,
                               action: @escaping () -> Void) -> some View {
         AddressCardActionButton(title: title, systemImage: systemImage, isDisabled: isDisabled, action: action)
+    }
+}
+
+/// Whether an address's receives ring: a bell when they do, slashed when they don't (its own
+/// switch in the card's ⋮, the spending switch, or notifications off). Owner, 2026-11-28.
+struct ReceiveNotifyTag: View {
+    let on: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: on ? "bell.fill" : "bell.slash.fill")
+                .font(.caption2.weight(.bold))
+            Text(on ? "Notifies" : "Silent")
+                .font(.caption.weight(.semibold))
+        }
+        .foregroundColor(on ? .accentColor : .secondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(Capsule().fill((on ? Color.accentColor : Color.secondary).opacity(0.15)))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(on ? "Receive notifications on" : "Receive notifications off"))
     }
 }
 
@@ -2134,7 +2224,7 @@ struct SpendingAddressTransactionHistoryView: View {
                 }
             )
             sheet
-                .presentationDetents([.height(sheet.height)])
+                .fittedSheetDetent(estimate: sheet.height)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showPublicKeySheet) {

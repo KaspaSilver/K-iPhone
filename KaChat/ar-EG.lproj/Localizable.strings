@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "البوستات والمحادثات العامة والشطرنج بيتقروا من المفهرس ده كمان.";
 "No K backup was found on this Nextcloud server." = "مفيش نسخة احتياطية لـ K على سيرفر Nextcloud ده.";
 "That file isn't a K contacts export." = "الملف ده مش تصدير جهات اتصال من K.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "بينبّه";
+"Silent" = "صامت";
+"Receive notifications on" = "إشعارات الاستلام شغّالة";
+"Receive notifications off" = "إشعارات الاستلام مقفولة";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "مش هينبّهك لما حد يبعت Kaspa للعنوان ده برّه شات. هيفضل ظاهر في الإشعارات.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "مش هينبّهك لما توصل Kaspa للعنوان ده. هيفضل ظاهر في الإشعارات.";
+"Notifies you when Kaspa arrives on this address." = "بينبّهك لما توصل Kaspa للعنوان ده.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "إشعارات الاستلام مقفولة في الإعدادات > الإشعارات > المحفظة، فالعنوان ده مش بينبّه دلوقتي.";

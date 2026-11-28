@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "帖子、公共聊天和国际象棋也从此索引器读取。";
 "No K backup was found on this Nextcloud server." = "此 Nextcloud 服务器上未找到 K 备份。";
 "That file isn't a K contacts export." = "该文件不是 K 联系人导出文件。";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "通知";
+"Silent" = "静音";
+"Receive notifications on" = "收款通知已开启";
+"Receive notifications off" = "收款通知已关闭";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "在聊天之外有人向此地址发送 Kaspa 时不再通知。仍会列在通知中。";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "此地址收到 Kaspa 时不再通知。仍会列在通知中。";
+"Notifies you when Kaspa arrives on this address." = "此地址收到 Kaspa 时通知你。";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "设置 > 通知 > 钱包中的收款通知已关闭，所以此地址现在不会通知。";

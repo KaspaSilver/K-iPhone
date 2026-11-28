@@ -113,6 +113,57 @@ final class AddressActivityNotifier: ObservableObject {
         spendingReceiveNotificationsEnabled = stored ?? true
     }
 
+    // MARK: - Per-address switch
+
+    /// Addresses whose Received notification is off (owner, 2026-11-28: Manage Addresses' ⋮ turns
+    /// one address off or on), per wallet, lowercased. Like every switch here, it only stops the
+    /// ping: the receive still goes in the bell. Kept out of the push registration too.
+    @Published private(set) var mutedAddresses: Set<String> = []
+    private var mutedLoadedForWallet: String?
+    private static func mutedKey(wallet: String) -> String {
+        "kachat_receive_notify_muted_\(wallet.replacingOccurrences(of: ":", with: "_"))"
+    }
+
+    private func loadMutedIfNeeded() {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress,
+              mutedLoadedForWallet != wallet else { return }
+        mutedLoadedForWallet = wallet
+        let stored = UserDefaults.standard.stringArray(forKey: Self.mutedKey(wallet: wallet)) ?? []
+        let set = Set(stored)
+        if set != mutedAddresses { mutedAddresses = set }
+    }
+
+    /// Whether this address's own switch is on (whatever the app-wide switches say).
+    func isAddressSwitchOn(_ address: String) -> Bool {
+        loadMutedIfNeeded()
+        return !mutedAddresses.contains(address.lowercased())
+    }
+
+    func setAddressSwitch(_ on: Bool, for address: String) {
+        loadMutedIfNeeded()
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
+        var set = mutedAddresses
+        if on { set.remove(address.lowercased()) } else { set.insert(address.lowercased()) }
+        guard set != mutedAddresses else { return }
+        mutedAddresses = set
+        UserDefaults.standard.set(Array(set).sorted(), forKey: Self.mutedKey(wallet: wallet))
+        Self.pushAddressesMayHaveChanged()
+    }
+
+    /// Whether a receive on this address rings right now: notifications and Address Activity on,
+    /// the spending switch for a spending address, and the address's own switch. Drawn as the bell
+    /// tag on Manage Addresses' cards.
+    func ringsOnReceive(_ address: String, isChatting: Bool) -> Bool {
+        guard featureEnabled, isAddressSwitchOn(address) else { return false }
+        return isChatting || spendingReceiveNotificationsEnabled
+    }
+
+    private func withoutMuted(_ set: Set<String>) -> Set<String> {
+        loadMutedIfNeeded()
+        guard !mutedAddresses.isEmpty else { return set }
+        return set.filter { !mutedAddresses.contains($0.lowercased()) }
+    }
+
     // MARK: - Per-tx dedupe / in-flight tracking
 
     /// TxIds already handled (notified OR deliberately suppressed as self-sends) - persisted
@@ -772,7 +823,7 @@ final class AddressActivityNotifier: ObservableObject {
         var set = Set<String>()
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         set.formUnion(coldNotifySet)
-        return set
+        return withoutMuted(set)
     }
 
     /// The push registration follows the Received KAS addresses (it skips an unchanged set).
@@ -791,7 +842,7 @@ final class AddressActivityNotifier: ObservableObject {
         // Cold Storage: each account's own switch, already applied to this set.
         set.formUnion(coldNotifySet)
         set.insert(walletAddress)
-        return set
+        return withoutMuted(set)
     }
 
     /// A transaction with no payload: plain KAS, not a KaChat chat payment, message or handshake.
@@ -850,6 +901,8 @@ final class AddressActivityNotifier: ObservableObject {
 
     /// Delete Account: the wallet's catch-up floor, baselines and handled transactions.
     func removeAllData(forWallet wallet: String) {
+        UserDefaults.standard.removeObject(forKey: Self.mutedKey(wallet: wallet))
+        if mutedLoadedForWallet == wallet { mutedLoadedForWallet = nil; mutedAddresses = [] }
         UserDefaults.standard.removeObject(forKey: chattingCatchUpFloorKey(wallet))
         UserDefaults.standard.removeObject(forKey: addressFloorsKey(wallet))
         UserDefaults.standard.removeObject(forKey: baselinesKey(wallet: wallet))

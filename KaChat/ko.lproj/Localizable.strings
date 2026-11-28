@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "게시물, 공개 채팅, 체스도 이 인덱서에서 읽어 옵니다.";
 "No K backup was found on this Nextcloud server." = "이 Nextcloud 서버에서 K 백업을 찾지 못했습니다.";
 "That file isn't a K contacts export." = "이 파일은 K 연락처 내보내기 파일이 아닙니다.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "알림";
+"Silent" = "무음";
+"Receive notifications on" = "받기 알림 켜짐";
+"Receive notifications off" = "받기 알림 꺼짐";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "채팅 밖에서 이 주소로 Kaspa가 보내져도 더 이상 알리지 않습니다. 알림 목록에는 계속 표시됩니다.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "이 주소로 Kaspa가 들어와도 더 이상 알리지 않습니다. 알림 목록에는 계속 표시됩니다.";
+"Notifies you when Kaspa arrives on this address." = "이 주소로 Kaspa가 들어오면 알려 줍니다.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "설정 > 알림 > 지갑에서 받기 알림이 꺼져 있어 지금은 이 주소가 알리지 않습니다.";

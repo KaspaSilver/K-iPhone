@@ -955,7 +955,7 @@ struct ChatListView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 16)
-        .presentationDetents([.height(360)])
+        .fittedSheetDetent(estimate: 360)
         .presentationDragIndicator(.visible)
     }
 

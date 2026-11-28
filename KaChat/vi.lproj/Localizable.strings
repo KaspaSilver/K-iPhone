@@ -3444,3 +3444,13 @@
 "Posts, Public Chats and Chess are read from this indexer too." = "Bài đăng, Trò chuyện công khai và Cờ vua cũng được đọc từ trình lập chỉ mục này.";
 "No K backup was found on this Nextcloud server." = "Không tìm thấy bản sao lưu K trên máy chủ Nextcloud này.";
 "That file isn't a K contacts export." = "Tệp này không phải bản xuất danh bạ của K.";
+
+/* Per-address Received notifications (2026-11-28) */
+"Notifies" = "Có thông báo";
+"Silent" = "Im lặng";
+"Receive notifications on" = "Bật thông báo nhận tiền";
+"Receive notifications off" = "Tắt thông báo nhận tiền";
+"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Không còn thông báo khi có Kaspa gửi đến địa chỉ này bên ngoài cuộc trò chuyện. Vẫn được liệt kê trong Thông báo.";
+"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Không còn thông báo khi có Kaspa đến địa chỉ này. Vẫn được liệt kê trong Thông báo.";
+"Notifies you when Kaspa arrives on this address." = "Thông báo cho bạn khi có Kaspa đến địa chỉ này.";
+"Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Thông báo nhận tiền đang tắt trong Cài đặt > Thông báo > Ví, nên địa chỉ này hiện không thông báo.";
