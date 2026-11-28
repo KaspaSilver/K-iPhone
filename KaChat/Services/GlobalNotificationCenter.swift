@@ -109,12 +109,20 @@ final class GlobalNotificationCenter: ObservableObject {
 
     private var entriesKey: String { "globalNotifCenter.entries.\(loadedAddress)" }
     private var seenKey: String { "globalNotifCenter.seenAt.\(loadedAddress)" }
+    private var removedKey: String { "globalNotifCenter.removed.\(loadedAddress)" }
+
+    /// Rows the person deleted or cleared (owner, 2026-11-28), oldest first, newest 1,000 kept:
+    /// `record` refuses them, so a room's mention backfill or a reminder can't bring one back.
+    private var removedIdList: [String] = []
+    private var removedIds: Set<String> = []
+    private static let maxRemembered = 1000
 
     /// Delete Account: one wallet's feed, from this device (and from the bell, when it is the
     /// one showing, so nothing saves it back).
     static func removeAllData(forWalletAddress walletAddress: String) {
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.entries.\(walletAddress)")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.seenAt.\(walletAddress)")
+        UserDefaults.standard.removeObject(forKey: "globalNotifCenter.removed.\(walletAddress)")
         let center = shared
         if !walletAddress.isEmpty, center.loadedAddress == walletAddress {
             // a save still waiting would write the feed back
@@ -122,6 +130,8 @@ final class GlobalNotificationCenter: ObservableObject {
             center.pendingSave = nil
             center.entries = []
             center.lastSeenAt = 0
+            center.removedIdList = []
+            center.removedIds = []
         }
     }
 
@@ -131,8 +141,12 @@ final class GlobalNotificationCenter: ObservableObject {
             // signed out: the bell is empty, never the last account's
             entries = []
             lastSeenAt = 0
+            removedIdList = []
+            removedIds = []
             return
         }
+        removedIdList = UserDefaults.standard.stringArray(forKey: removedKey) ?? []
+        removedIds = Set(removedIdList)
         if let data = UserDefaults.standard.data(forKey: entriesKey),
            let decoded = try? JSONDecoder().decode([Entry].self, from: data) {
             // Wallet rows only (`inBell`). Group mentions carry their own counts in the Chats tab,
@@ -182,7 +196,7 @@ final class GlobalNotificationCenter: ObservableObject {
         guard Entry.Source.inBell.contains(source) else { return }
         // no one signed in: there is no account to keep it for
         guard !loadedAddress.isEmpty else { return }
-        guard !id.isEmpty, !entries.contains(where: { $0.id == id }) else { return }
+        guard !id.isEmpty, !removedIds.contains(id), !entries.contains(where: { $0.id == id }) else { return }
         // newest first by when it happened, so the trim drops the oldest, not whatever came in
         // first (audit 2026-11-27 M8: a room's backfill pushed out yesterday's rows). Put in its
         // place (ahead of rows with the same time, as the old insert-then-sort did) instead of
@@ -219,9 +233,33 @@ final class GlobalNotificationCenter: ObservableObject {
         UserDefaults.standard.set(NSNumber(value: lastSeenAt), forKey: seenKey)
     }
 
-    func clearAll() {
-        entries = []
+    /// Swipe to delete in the bell (owner, 2026-11-28): gone for good on this phone.
+    func remove(id: String) {
+        guard !loadedAddress.isEmpty, entries.contains(where: { $0.id == id }) else { return }
+        rememberRemoved([id])
+        entries.removeAll { $0.id == id }
         persist()
+    }
+
+    /// The bell's Clear All (owner, 2026-11-28).
+    func clearAll() {
+        guard !loadedAddress.isEmpty, !entries.isEmpty else { return }
+        rememberRemoved(entries.map(\.id))
+        entries = []
+        pendingSave?.cancel()
+        pendingSave = nil
+        persist()
+    }
+
+    private func rememberRemoved(_ ids: [String]) {
+        let fresh = ids.filter { !removedIds.contains($0) }
+        guard !fresh.isEmpty else { return }
+        removedIdList.append(contentsOf: fresh)
+        if removedIdList.count > Self.maxRemembered {
+            removedIdList.removeFirst(removedIdList.count - Self.maxRemembered)
+        }
+        removedIds = Set(removedIdList)
+        UserDefaults.standard.set(removedIdList, forKey: removedKey)
     }
 
     // MARK: - Opening a row

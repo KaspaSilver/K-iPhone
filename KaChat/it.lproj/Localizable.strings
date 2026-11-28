@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Non ti avvisa più quando arrivano Kaspa su questo indirizzo. Resta comunque nelle Notifiche.";
 "Notifies you when Kaspa arrives on this address." = "Ti avvisa quando arrivano Kaspa su questo indirizzo.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Le notifiche di ricezione sono disattivate in Impostazioni > Notifiche > Wallet, quindi ora questo indirizzo non ti avvisa.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "Cancellare tutte le notifiche?";
+"They're removed from this list on this phone. New notifications still come in." = "Vengono rimosse da questo elenco su questo telefono. Le nuove notifiche continueranno ad arrivare.";

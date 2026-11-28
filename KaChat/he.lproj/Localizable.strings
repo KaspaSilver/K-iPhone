@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "מפסיקה להתריע כשמגיע Kaspa לכתובת הזו. זה עדיין מופיע בהתראות.";
 "Notifies you when Kaspa arrives on this address." = "מתריעה לך כשמגיע Kaspa לכתובת הזו.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "התראות הקבלה כבויות בהגדרות > התראות > ארנק, ולכן הכתובת הזו לא מתריעה כרגע.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "לנקות את כל ההתראות?";
+"They're removed from this list on this phone. New notifications still come in." = "הן יוסרו מהרשימה הזו בטלפון הזה. התראות חדשות ימשיכו להגיע.";

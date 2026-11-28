@@ -38,15 +38,53 @@ final class KaPostsNotificationCenter: ObservableObject {
     }
 
     private var unseenKey: String { "kapostsNotifCenter.unseen.\(loadedAddress)" }
+    private var dismissedKey: String { "kapostsNotifCenter.dismissed.\(loadedAddress)" }
+    private var clearedThroughKey: String { "kapostsNotifCenter.clearedThrough.\(loadedAddress)" }
+
+    /// Rows deleted from the bell (owner, 2026-11-28), oldest first, newest 1,000 kept. The
+    /// indexer serves them again on every load, so the list leaves them out here.
+    private var dismissedIdList: [String] = []
+    private(set) var dismissedIds: Set<String> = []
+    /// Clear All: everything up to this time (ms, the newest row it cleared) stays out.
+    private(set) var clearedThrough: Int64 = 0
+    private static let maxRemembered = 1000
 
     /// Delete Account: one wallet's count, from this device.
     static func removeAllData(forWalletAddress walletAddress: String) {
         UserDefaults.standard.removeObject(forKey: "kapostsNotifCenter.unseen.\(walletAddress)")
+        UserDefaults.standard.removeObject(forKey: "kapostsNotifCenter.dismissed.\(walletAddress)")
+        UserDefaults.standard.removeObject(forKey: "kapostsNotifCenter.clearedThrough.\(walletAddress)")
     }
 
     /// Loads the active wallet's count (account switches reload by themselves, see `init`).
     func reload() {
         unseenCount = max(0, UserDefaults.standard.integer(forKey: unseenKey))
+        dismissedIdList = UserDefaults.standard.stringArray(forKey: dismissedKey) ?? []
+        dismissedIds = Set(dismissedIdList)
+        clearedThrough = (UserDefaults.standard.object(forKey: clearedThroughKey) as? NSNumber)?.int64Value ?? 0
+    }
+
+    /// Whether the person removed this notification from the bell.
+    func isRemoved(id: String, timestampMs: Int64) -> Bool {
+        timestampMs <= clearedThrough || dismissedIds.contains(id)
+    }
+
+    /// Swipe to delete in the bell.
+    func dismiss(id: String) {
+        guard !loadedAddress.isEmpty, !dismissedIds.contains(id) else { return }
+        dismissedIdList.append(id)
+        if dismissedIdList.count > Self.maxRemembered {
+            dismissedIdList.removeFirst(dismissedIdList.count - Self.maxRemembered)
+        }
+        dismissedIds = Set(dismissedIdList)
+        UserDefaults.standard.set(dismissedIdList, forKey: dismissedKey)
+    }
+
+    /// Clear All: hides every notification up to `timestampMs`.
+    func clearAll(through timestampMs: Int64) {
+        guard !loadedAddress.isEmpty, timestampMs > clearedThrough else { return }
+        clearedThrough = timestampMs
+        UserDefaults.standard.set(NSNumber(value: timestampMs), forKey: clearedThroughKey)
     }
 
     /// Adds newly-arrived activity to the count. `KaPostsNotificationService.pollOnce` calls it

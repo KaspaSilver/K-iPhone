@@ -11669,6 +11669,7 @@ struct KaPostsNotificationsView: View {
     @ObservedObject private var moderationStore = KaPostsModerationStore.shared
     /// When the list was last loaded on appearing (see the `.task` below).
     @State private var lastLoadedAt: Date?
+    @State private var showClearAllConfirm = false
 
     struct Item: Identifiable {
         enum Kind {
@@ -11787,11 +11788,46 @@ struct KaPostsNotificationsView: View {
                 .navigationTitle("Notifications")
                 .navigationBarTitleDisplayMode(.large)
                 .toolbar {
+                    // Clear All, top left (owner, 2026-11-28); rows also swipe left to delete.
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Clear All") { showClearAllConfirm = true }
+                            .disabled(rows(visibleItems).isEmpty)
+                            // on the button, so its popover points at it
+                            .confirmationDialog(
+                                Text("Clear All Notifications?"),
+                                isPresented: $showClearAllConfirm,
+                                titleVisibility: .visible
+                            ) {
+                                Button("Clear All", role: .destructive) { clearAll() }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("They're removed from this list on this phone. New notifications still come in.")
+                            }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
         }
+    }
+
+    /// Clear All: the wallet's rows go with their ids, KaPost's up to the newest one loaded (the
+    /// indexer serves them again, so `KaPostsNotificationCenter` keeps them out).
+    private func clearAll() {
+        let newestLoaded = items.map { Int64(($0.timestamp.timeIntervalSince1970 * 1000).rounded()) }.max()
+        let through = newestLoaded ?? Int64(Date().timeIntervalSince1970 * 1000)
+        KaPostsNotificationCenter.shared.clearAll(through: through)
+        walletCenter.clearAll()
+        items = []
+        page.hasMore = false
+        Haptics.success()
+    }
+
+    private func deleteButton(_ action: @escaping () -> Void) -> some View {
+        Button(role: .destructive, action: action) {
+            Label("Delete", systemImage: "trash")
+        }
+        .tint(.red)
     }
 
     private var listContent: some View {
@@ -11819,8 +11855,19 @@ struct KaPostsNotificationsView: View {
                                         guard item.id == triggerId else { return }
                                         Task { await loadMore() }
                                     }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        deleteButton {
+                                            KaPostsNotificationCenter.shared.dismiss(id: item.id)
+                                            withAnimation { items.removeAll { $0.id == item.id } }
+                                        }
+                                    }
                             case .wallet(let entry):
                                 walletRow(entry)
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                        deleteButton {
+                                            withAnimation { walletCenter.remove(id: entry.id) }
+                                        }
+                                    }
                             }
                         }
                         KaPostsLoadMoreFooter(state: page) {
@@ -12029,9 +12076,13 @@ struct KaPostsNotificationsView: View {
             // page can shrink a lot - the paginator keeps pulling until enough rows survive.
             var seen: Set<String> = reset ? [] : Set(items.map(\.id))
             var newestSeenTimestamp: Int64 = 0
+            var oldestSeenTimestamp: Int64 = .max
+            let removedFromBell = KaPostsNotificationCenter.shared
             let batch = try await KaPostsPaginator.collect(
                 from: cursor,
                 fetch: { (before: String?, limit: Int) -> (items: [KaPostsAPIClient.KNotification], pagination: KaPostsAPIClient.KPagination?) in
+                    // the last page reached what Clear All hid: nothing older can show
+                    if oldestSeenTimestamp <= removedFromBell.clearedThrough { return ([], nil) }
                     let result = try await KaPostsAPIClient.shared.fetchNotifications(limit: limit, before: before)
                     return (result.notifications, result.pagination)
                 },
@@ -12041,7 +12092,10 @@ struct KaPostsNotificationsView: View {
                     let settings = AppSettings.load()
                     return notifications.compactMap { notification in
                         newestSeenTimestamp = max(newestSeenTimestamp, notification.timestamp)
+                        oldestSeenTimestamp = min(oldestSeenTimestamp, notification.timestamp)
                         guard !seen.contains(notification.id),
+                              // deleted or cleared from the bell (owner, 2026-11-28)
+                              !removedFromBell.isRemoved(id: notification.id, timestampMs: notification.timestamp),
                               let address = KaPostsAPIClient.kaspaAddress(fromPubkey: notification.userPublicKey),
                               address != myAddress,
                               !moderationStore.isHidden(address),
@@ -12107,6 +12161,8 @@ struct KaPostsNotificationsView: View {
                 items.append(contentsOf: batch.items)
             }
             page.apply(batch)
+            // Past Clear All everything is hidden: stop paging through history that can't show.
+            if oldestSeenTimestamp <= removedFromBell.clearedThrough { page.hasMore = false }
             isLoading = false
             // Batched KNS resolution for the appended actors (the per-row task only covers
             // cache misses; this also refreshes stale entries).

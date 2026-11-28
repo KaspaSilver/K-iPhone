@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "دیگر وقتی Kaspa به این نشانی می‌رسد اطلاع نمی‌دهد. همچنان در اعلان‌ها فهرست می‌شود.";
 "Notifies you when Kaspa arrives on this address." = "وقتی Kaspa به این نشانی برسد به شما اطلاع می‌دهد.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "اعلان‌های دریافت در تنظیمات > اعلان‌ها > کیف پول خاموش است، پس این نشانی اکنون اطلاع نمی‌دهد.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "همه اعلان‌ها پاک شوند؟";
+"They're removed from this list on this phone. New notifications still come in." = "از این فهرست در این گوشی حذف می‌شوند. اعلان‌های جدید همچنان می‌رسند.";

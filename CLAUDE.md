@@ -151,7 +151,12 @@ message, `PublicChatJumpRoute`, or the group; a room's backfill adds only mentio
 it and under a week old, a room you haven't joined gets its row from the push
 (`recordMentionPush`), a message deleted for everyone takes its row and notification with it, and
 the bell keeps its 100 newest by time; audit 2026-11-27 M8, L10, L13) (`AllNotificationsView`), in a sheet with Done: no tabs, no settings gear, no
-back arrow (owner's calls). A "followed you" row opens that person's profile over Profile itself,
+back arrow (owner's calls). Clear All sits top left (asks first) and a row swipes left to Delete
+(owner, 2026-11-28). Both stay gone on this phone: wallet, username and mention rows by id
+(`GlobalNotificationCenter.remove` / `clearAll`, `globalNotifCenter.removed.<wallet>`, refused by
+`record`); KaPost rows, which the indexer serves again on every load, by id and by a "cleared
+through" time (`KaPostsNotificationCenter.dismiss` / `clearAll(through:)`, `isRemoved`), and the
+list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's profile over Profile itself,
 sliding in (`AllNotificationsView(onOpenProfile:)`, owner 2026-11-26), never the Posts feed first. The dock badge on Profile adds both unseen counts up. Beside the avatar
 is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose button. Neither the Wallet tab nor the KaPosts menu
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts

@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "このアドレスにKaspaが届いても通知しません。通知一覧には引き続き表示されます。";
 "Notifies you when Kaspa arrives on this address." = "このアドレスにKaspaが届いたときに通知します。";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "設定 > 通知 > ウォレットで受け取り通知がオフのため、このアドレスは今は通知しません。";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "すべての通知を消去しますか？";
+"They're removed from this list on this phone. New notifications still come in." = "このiPhoneのこの一覧から削除されます。新しい通知は引き続き届きます。";

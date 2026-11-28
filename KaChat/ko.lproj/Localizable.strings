@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "이 주소로 Kaspa가 들어와도 더 이상 알리지 않습니다. 알림 목록에는 계속 표시됩니다.";
 "Notifies you when Kaspa arrives on this address." = "이 주소로 Kaspa가 들어오면 알려 줍니다.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "설정 > 알림 > 지갑에서 받기 알림이 꺼져 있어 지금은 이 주소가 알리지 않습니다.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "모든 알림을 지울까요?";
+"They're removed from this list on this phone. New notifications still come in." = "이 휴대폰의 목록에서 삭제됩니다. 새 알림은 계속 받습니다.";

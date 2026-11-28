@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Больше не уведомляет, когда на этот адрес приходят Kaspa. Это всё равно появится в Уведомлениях.";
 "Notifies you when Kaspa arrives on this address." = "Уведомляет, когда на этот адрес приходят Kaspa.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Уведомления о поступлениях выключены в разделе Настройки > Уведомления > Кошелёк, поэтому этот адрес сейчас не уведомляет.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "Очистить все уведомления?";
+"They're removed from this list on this phone. New notifications still come in." = "Они будут удалены из этого списка на этом телефоне. Новые уведомления продолжат приходить.";

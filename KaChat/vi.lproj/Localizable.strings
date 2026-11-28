@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Không còn thông báo khi có Kaspa đến địa chỉ này. Vẫn được liệt kê trong Thông báo.";
 "Notifies you when Kaspa arrives on this address." = "Thông báo cho bạn khi có Kaspa đến địa chỉ này.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Thông báo nhận tiền đang tắt trong Cài đặt > Thông báo > Ví, nên địa chỉ này hiện không thông báo.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "Xóa tất cả thông báo?";
+"They're removed from this list on this phone. New notifications still come in." = "Chúng sẽ bị xóa khỏi danh sách này trên điện thoại này. Thông báo mới vẫn tiếp tục đến.";

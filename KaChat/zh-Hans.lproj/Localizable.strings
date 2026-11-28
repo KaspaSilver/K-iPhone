@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "此地址收到 Kaspa 时不再通知。仍会列在通知中。";
 "Notifies you when Kaspa arrives on this address." = "此地址收到 Kaspa 时通知你。";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "设置 > 通知 > 钱包中的收款通知已关闭，所以此地址现在不会通知。";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "清除所有通知？";
+"They're removed from this list on this phone. New notifications still come in." = "它们会从这台手机的此列表中移除。新通知仍会照常收到。";

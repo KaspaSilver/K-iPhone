@@ -3457,3 +3457,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Keine Benachrichtigung mehr, wenn Kaspa auf dieser Adresse eingeht. Es steht weiterhin in den Benachrichtigungen.";
 "Notifies you when Kaspa arrives on this address." = "Benachrichtigt dich, wenn Kaspa auf dieser Adresse eingeht.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Empfangsbenachrichtigungen sind unter Einstellungen > Benachrichtigungen > Wallet aus, daher benachrichtigt diese Adresse gerade nicht.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "Alle Mitteilungen löschen?";
+"They're removed from this list on this phone. New notifications still come in." = "Sie werden auf diesem iPhone aus der Liste entfernt. Neue Mitteilungen kommen weiterhin an.";

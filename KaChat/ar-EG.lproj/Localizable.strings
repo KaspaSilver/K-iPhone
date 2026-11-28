@@ -3454,3 +3454,7 @@
 "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "مش هينبّهك لما توصل Kaspa للعنوان ده. هيفضل ظاهر في الإشعارات.";
 "Notifies you when Kaspa arrives on this address." = "بينبّهك لما توصل Kaspa للعنوان ده.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "إشعارات الاستلام مقفولة في الإعدادات > الإشعارات > المحفظة، فالعنوان ده مش بينبّه دلوقتي.";
+
+/* Profile bell: Clear All (2026-11-28) */
+"Clear All Notifications?" = "تمسح كل الإشعارات؟";
+"They're removed from this list on this phone. New notifications still come in." = "هتتشال من القائمة دي على الموبايل ده. الإشعارات الجديدة هتفضل توصل.";
