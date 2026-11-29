@@ -3532,3 +3532,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K konnte die Adresse, auf der dein Kaspa ankommt, nicht einrichten. Es wurde nichts gesendet. Versuche es erneut.";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Kauf von %@ KAS – wähle, zu welchem Portfolio er hinzugefügt wird. Sein Wert wird automatisch eingetragen.";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Verkauf von %@ KAS – wähle, zu welchem Portfolio er hinzugefügt wird. Sein Wert wird automatisch eingetragen.";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Du hast keine kUSDT. Kaufe zuerst kUSDT und kaufe damit dann Kaspa.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K konnte dein kUSDT-Guthaben nicht prüfen. Versuche es gleich noch einmal oder kaufe zuerst kUSDT.";

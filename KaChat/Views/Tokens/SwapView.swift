@@ -27,6 +27,8 @@ struct SwapView: View {
         case destination
         /// Selling Kaspa: what for, after which address it goes from (owner, 2026-11-28).
         case sellCoin
+        /// Buying Kaspa with kUSDT and none is held: Buy kUSDT's address step (owner, 2026-11-29).
+        case buyKusdtFirst
         case form
         case deposit(String)
         case complete(String)
@@ -238,6 +240,8 @@ struct SwapView: View {
         switch step {
         case .destination:
             SwapDestinationStep { path.append(.form) }
+        case .buyKusdtFirst:
+            SwapSellFromStep(title: "Buy kUSDT") { path.append(.form) }
         case .sellCoin:
             sellCoinScreen
         case .form:
@@ -259,11 +263,24 @@ struct SwapView: View {
 
     /// The order: Buy Kaspa with a coin or Sell Kaspa for one, an amount on either side.
     private var formScreen: some View {
-        swapFormPage
-            .navigationTitle(Text(verbatim: swapService.kasIsSendSide
-                ? String(format: AppLocalization.string("Sell Kaspa for %@"), swapService.otherCoin.displayName)
-                : String(format: AppLocalization.string("Buy Kaspa with %@"), swapService.otherCoin.displayName)))
+        let title = swapService.kasIsSendSide
+            ? String(format: AppLocalization.string("Sell Kaspa for %@"), swapService.otherCoin.displayName)
+            : String(format: AppLocalization.string("Buy Kaspa with %@"), swapService.otherCoin.displayName)
+        return swapFormPage
+            .navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
+            // the coin's whole name, on two lines if it needs them (owner, 2026-11-29: "USDC
+            // Coin (Polygon)" was cut to "USDC Co…")
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text(verbatim: title)
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
     }
 
     /// The pair picked on the coin screen: Kaspa is always one side (bought or sold), so which side
@@ -320,7 +337,46 @@ struct SwapView: View {
     }
 
     private var canSwap: Bool {
-        swapService.estimateState.status == .success && !isBusy
+        swapService.estimateState.status == .success && !isBusy && !lacksKusdtToPay
+    }
+
+    /// Buying Kaspa with kUSDT from an address that holds none, once its balance is known: Buy
+    /// Kaspa stays off, and Buy kUSDT is offered (owner, 2026-11-29).
+    private var lacksKusdtToPay: Bool {
+        swapService.isKusdt && !swapService.kasIsSendSide
+            && TokenWallet.shared.holdingsKnown && swapService.kusdtFromUnits == 0
+    }
+
+    /// Buy kUSDT in place of this purchase; Back returns to what to pay with.
+    private func buyKusdtInstead() {
+        preparePair(from: .kas, to: .kusdt)
+        path = [.buyKusdtFirst]
+    }
+
+    private var noKusdtNote: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(TokenWallet.shared.lastError == nil
+                 ? "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa."
+                 : "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first.")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.red)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                Haptics.impact(.light)
+                focusedField = nil
+                buyKusdtInstead()
+            } label: {
+                Text("Buy kUSDT")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .foregroundColor(.black)
+                    .background(Capsule().fill(Color.accentColor))
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
     }
 
     private var needsPayoutAddress: Bool {
@@ -375,6 +431,8 @@ struct SwapView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
+                } else if lacksKusdtToPay {
+                    noKusdtNote
                 } else if swapService.isKusdt, swapService.kasIsSendSide {
                     Text(verbatim: String(format: AppLocalization.string("Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee."),
                                           KaspaUnit.amount(SwapService.kasKeptForBuy),
@@ -568,6 +626,7 @@ struct SwapView: View {
                         .numericKeyboardDoneButton()
                         .focused($focusedField, equals: field)
                         .disabled(!editable)
+                        .frame(minWidth: 90)
                 }
                 if let onMaxTap {
                     Button("Max", action: onMaxTap)
@@ -575,6 +634,8 @@ struct SwapView: View {
                         .foregroundColor(.accentColor)
                 }
                 coinBadge(coin)
+                    // the coin's whole name: the amount field gives way first
+                    .layoutPriority(1)
             }
         }
         .padding(16)
@@ -598,14 +659,16 @@ struct SwapView: View {
     private func coinBadgeContent(_ coin: SwapCoin) -> some View {
         HStack(spacing: 6) {
             swapCoinIcon(coin)
+            // never cut: a long name ("USDC Coin (Polygon)") wraps to a second line
             Text(coin.displayName)
                 .font(.subheadline.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(2)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(Capsule().fill(Color(.systemGray5)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color(.systemGray5)))
     }
 
     // MARK: - Swap history page
@@ -2109,7 +2172,21 @@ private struct SwapDestinationStep: View {
     /// The address picked under Choose an Address.
     @State private var picked: String?
 
+    /// kUSDT never blocks here (owner, 2026-11-29): the order's Buy Kaspa button does, with Buy
+    /// kUSDT offered there.
     private var canContinue: Bool { swapService.isKusdt || !choosing || picked != nil }
+
+    private var pickedKusdtUnits: UInt64 {
+        guard let address = swapService.kusdtTarget?.address else { return 0 }
+        return kusdtChoices.first { $0.address == address }?.units ?? 0
+    }
+
+    /// The picked address holds no kUSDT but another does: the one holding most.
+    private func pickHoldingAddressIfNeeded() {
+        guard swapService.isKusdt, pickedKusdtUnits == 0,
+              let best = kusdtChoices.filter({ $0.units > 0 }).max(by: { $0.units < $1.units }) else { return }
+        swapService.setKusdtFrom(best.spendingIndex == nil ? nil : best)
+    }
 
     /// kUSDT: the Chatting Address and every address holding kUSDT, most first after it.
     private var kusdtChoices: [TrestlyTarget] {
@@ -2230,7 +2307,9 @@ private struct SwapDestinationStep: View {
             }
         }
         .task(id: swapService.isKusdt) {
-            if swapService.isKusdt { await tokens.refreshIfStale(everyAddress: true) }
+            guard swapService.isKusdt else { return }
+            await tokens.refreshIfStale(everyAddress: true)
+            pickHoldingAddressIfNeeded()
         }
         .safeAreaInset(edge: .bottom) {
             Button {

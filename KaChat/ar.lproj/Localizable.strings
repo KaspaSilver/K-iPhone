@@ -3529,3 +3529,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "تعذّر على K تجهيز العنوان الذي يصل إليه الكاسبا. لم يُرسل شيء. حاول مرة أخرى.";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "شراء %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "بيع %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "ليس لديك أي kUSDT. اشترِ kUSDT أولًا، ثم استخدمه لشراء الكاسبا.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "تعذّر على K التحقق من رصيد kUSDT. حاول بعد قليل، أو اشترِ kUSDT أولًا.";

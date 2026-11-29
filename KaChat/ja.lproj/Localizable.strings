@@ -3529,3 +3529,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "KはKaspaの受け取りアドレスを準備できませんでした。何も送信されていません。もう一度お試しください。";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KASの購入 – 追加するポートフォリオを選んでください。金額は自動で入ります。";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KASの売却 – 追加するポートフォリオを選んでください。金額は自動で入ります。";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDTを持っていません。先にkUSDTを買ってから、それでKaspaを買ってください。";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "KはkUSDTの残高を確認できませんでした。少し待ってからもう一度試すか、先にkUSDTを買ってください。";

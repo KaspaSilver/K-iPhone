@@ -3529,3 +3529,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K 无法设置 Kaspa 的接收地址。未发送任何内容。请重试。";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "买入 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "卖出 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "你没有 kUSDT。请先购买 kUSDT，再用它购买 Kaspa。";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K 无法检查你的 kUSDT 余额。请稍后再试，或先购买 kUSDT。";

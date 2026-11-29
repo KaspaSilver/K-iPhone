@@ -3529,3 +3529,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K không chuẩn bị được địa chỉ nhận Kaspa của bạn. Chưa có gì được gửi. Hãy thử lại.";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Mua %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Bán %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Bạn không có kUSDT. Hãy mua kUSDT trước, rồi dùng nó để mua Kaspa.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K không kiểm tra được số dư kUSDT của bạn. Hãy thử lại sau ít phút, hoặc mua kUSDT trước.";

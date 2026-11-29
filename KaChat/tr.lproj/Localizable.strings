@@ -3529,3 +3529,7 @@
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K, Kaspa'nızın geleceği adresi hazırlayamadı. Hiçbir şey gönderilmedi. Tekrar deneyin.";
 "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS alımı – hangi portföye ekleneceğini seçin. Değeri otomatik olarak doldurulur.";
 "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS satışı – hangi portföye ekleneceğini seçin. Değeri otomatik olarak doldurulur.";
+
+/* Buy Kaspa with kUSDT: none held (2026-11-29) */
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Hiç kUSDT'niz yok. Önce kUSDT alın, sonra onunla Kaspa alın.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K kUSDT bakiyenizi kontrol edemedi. Birazdan tekrar deneyin veya önce kUSDT alın.";

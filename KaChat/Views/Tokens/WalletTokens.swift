@@ -209,6 +209,11 @@ final class TokenWallet: ObservableObject {
     /// Why the last lookup failed; the screens keep the last good balances.
     @Published private(set) var lastError: String?
     private var lastRefreshed: Date?
+    /// Balances have been looked up for the signed-in account (Buy Kaspa with kUSDT tells "none"
+    /// from "not known yet" with it).
+    var holdingsKnown: Bool {
+        lastRefreshed != nil && loadedAccount == WalletManager.shared.currentWallet?.publicAddress
+    }
     /// The account the balances belong to: another account's are dropped at once.
     private var loadedAccount: String?
 
