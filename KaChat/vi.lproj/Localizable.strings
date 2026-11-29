@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Không thể dùng địa chỉ chống lượng tử ở đây.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT không thể nằm trên địa chỉ chống lượng tử, nên không thể bán từ đây.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ có %@. Mua kUSDT cần hơn %@ trên địa chỉ này, nên không thể thực hiện giao dịch mua này.";
 "Needs more than %@ to buy kUSDT." = "Cần hơn %@ để mua kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Ngoài Địa chỉ Trò chuyện, không địa chỉ nào của bạn có Kaspa. Hãy gửi một ít sang địa chỉ khác trước: kUSDT không được mua trên Địa chỉ Trò chuyện.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "Trò chuyện";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Hiện huy hiệu Hồ sơ";
 "Your Kaspa is sent from this address." = "Kaspa của bạn được gửi từ địa chỉ này.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Để bán lấy kUSDT, hãy chọn một địa chỉ thường khác Địa chỉ Trò chuyện.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Chọn những gì Kaspa Hub hiển thị.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "Địa chỉ nào trả tiền kUSDT?";
 "%@ has %@, less than this sale." = "%@ có %@, ít hơn số bán này.";
 "This address isn't part of the account you're signed in to." = "Địa chỉ này không thuộc tài khoản bạn đang đăng nhập.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Để bán lấy kUSDT, hãy chọn một địa chỉ thường: kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử, nên địa chỉ này không thể trả tiền mua kUSDT.";

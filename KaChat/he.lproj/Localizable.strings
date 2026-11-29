@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "אי אפשר להשתמש כאן בכתובת מוגנת קוונטית.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "אי אפשר להחזיק kUSDT בכתובת מוגנת קוונטית, ולכן אי אפשר למכור ממנה.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "ב-%@ יש %@. קניית kUSDT דורשת יותר מ-%@ בכתובת הזו, ולכן אי אפשר לבצע את הקנייה.";
 "Needs more than %@ to buy kUSDT." = "נדרש יותר מ-%@ כדי לקנות kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "לאף אחת מהכתובות שלך מלבד כתובת הצ'אט אין Kaspa. שלח קודם לכתובת אחרת שלך: לא קונים kUSDT בכתובת הצ'אט.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "צ'אט";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "הצגת תג בפרופיל";
 "Your Kaspa is sent from this address." = "ה-Kaspa שלך נשלח מהכתובת הזו.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "כדי למכור תמורת kUSDT, בחר כתובת רגילה שאינה כתובת הצ'אט.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "בחר מה יוצג ב-Kaspa Hub.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "איזו כתובת משלמת על ה-kUSDT?";
 "%@ has %@, less than this sale." = "ב-%@ יש %@, פחות מהמכירה הזו.";
 "This address isn't part of the account you're signed in to." = "הכתובת הזו אינה שייכת לחשבון שאליו נכנסת.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "כדי למכור תמורת kUSDT, בחר כתובת רגילה: אי אפשר להחזיק kUSDT בכתובת מוגנת קוונטית.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "אי אפשר להחזיק kUSDT בכתובת מוגנת קוונטית, ולכן היא לא יכולה לשלם על kUSDT.";

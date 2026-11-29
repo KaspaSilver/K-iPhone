@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "量子保護アドレスはここでは使えません。";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDTは量子保護アドレスに置けないため、ここからは売れません。";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@の残高は%@です。kUSDTを買うにはこのアドレスに%@より多く必要なため、この購入はできません。";
 "Needs more than %@ to buy kUSDT." = "kUSDTを買うには%@より多く必要です。";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "チャットアドレス以外にKaspaのあるアドレスがありません。先に別のアドレスへ送ってください。kUSDTはチャットアドレスでは買えません。";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "チャット";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "プロフィールのバッジを表示";
 "Your Kaspa is sent from this address." = "Kaspaはこのアドレスから送られます。";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "kUSDTに売るには、チャットアドレス以外の通常のアドレスを選んでください。";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hubに表示する項目を選びます。";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "kUSDTの代金をどのアドレスから払いますか？";
 "%@ has %@, less than this sale." = "%@ には %@ しかなく、この売却額に足りません。";
 "This address isn't part of the account you're signed in to." = "このアドレスは、サインイン中のアカウントのものではありません。";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDTに売るには通常のアドレスを選んでください。量子保護アドレスにはkUSDTを置けません。";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "量子保護アドレスにはkUSDTを置けないため、このアドレスではkUSDTを買えません。";

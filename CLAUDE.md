@@ -1325,15 +1325,16 @@ asked for exchange licensing per country): the Wallet tab's Buy and Sell buttons
   first asks "Where are you selling from?" (owner, 2026-11-28: `SwapSellFromStep(anyCoin:)`, every
   address holding Kaspa, the Chatting Address and quantum ones too), then "What do you want for your
   Kaspa?" (`SwapCoinChoiceList`: kUSDT, USD Coin and Tether folded by network, the rest; kUSDT only
-  from a regular address other than the Chatting Address, else left out with a note; a ChangeNOW
+  from a regular address, the Chatting Address too, never a quantum one (left out with a note); a ChangeNOW
   sale's Send KAS from K sends from the picked address, `sellSourceBySwapId`), then, when buying, "Where should your Kaspa land?" (`SwapDestinationStep`; through ChangeNOW:
   Fresh Address, the default, or Choose an Address from `OwnAddressList`, the Chatting Address
   too, `SwapService.useFreshToAddress` / `useChattingToAddress` / `selectToSpendingAddress`; with
   kUSDT: the Chatting Address or an address holding kUSDT, which pays and receives the Kaspa,
   `setKusdtFrom`; when selling for kUSDT, "Where are you selling from?" (`SwapSellFromStep`, owner
   2026-11-28: every regular address holding Kaspa or kUSDT, hidden ones too, with its KAS and
-  kUSDT; the kUSDT lands on it. Never the Chatting Address: buying kUSDT there is discouraged, so
-  the first other address that can buy is picked, and with none it says so in red. Funded quantum addresses are listed with
+  kUSDT; the kUSDT lands on it. The Chatting Address is listed last and can be picked (owner,
+  2026-11-28: allowed if the person wants it), but the default is the first other address that
+  can buy, the Chatting Address only when none can. Funded quantum addresses are listed with
   their tag but can't be picked. The saved balances show at once, the node's replace them).
   Every address chooser lists every address with a balance from the moment it opens
   (`OwnAddressList` too: the saved list first; with `excludeQuantum` a quantum one holding Kaspa

@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Alamat terlindungi kuantum tidak bisa dipakai di sini.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT tidak bisa disimpan di alamat terlindungi kuantum, jadi tidak bisa dijual dari sini.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ berisi %@. Membeli kUSDT butuh lebih dari %@ di alamat ini, jadi pembelian ini tidak bisa dilakukan.";
 "Needs more than %@ to buy kUSDT." = "Butuh lebih dari %@ untuk membeli kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Selain Alamat Chat, tidak ada alamat Anda yang berisi Kaspa. Kirim dulu ke alamat Anda yang lain: kUSDT tidak dibeli di Alamat Chat.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "Obrolan";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Tampilkan Lencana Profil";
 "Your Kaspa is sent from this address." = "Kaspa Anda dikirim dari alamat ini.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Untuk menjual demi kUSDT, pilih alamat biasa selain Alamat Chat.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Pilih apa yang ditampilkan Kaspa Hub.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "Alamat mana yang membayar kUSDT?";
 "%@ has %@, less than this sale." = "%@ memiliki %@, kurang dari penjualan ini.";
 "This address isn't part of the account you're signed in to." = "Alamat ini bukan bagian dari akun yang sedang Anda gunakan.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Untuk menjual demi kUSDT, pilih alamat biasa: kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum, jadi alamat ini tidak bisa membayar kUSDT.";

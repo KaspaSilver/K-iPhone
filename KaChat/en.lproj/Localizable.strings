@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "A quantum-protected address can't be used here.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT can't be held on a quantum-protected address, so it can't be sold from here.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done.";
 "Needs more than %@ to buy kUSDT." = "Needs more than %@ to buy kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "Chatting";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Show Profile Badge";
 "Your Kaspa is sent from this address." = "Your Kaspa is sent from this address.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "To sell for kUSDT, pick a regular address other than the Chatting Address.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Choose what Kaspa Hub shows.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "Which address pays for the kUSDT?";
 "%@ has %@, less than this sale." = "%@ has %@, less than this sale.";
 "This address isn't part of the account you're signed in to." = "This address isn't part of the account you're signed in to.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT.";

@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "क्वांटम-सुरक्षित पता यहाँ इस्तेमाल नहीं किया जा सकता।";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT क्वांटम-सुरक्षित पते पर नहीं रखा जा सकता, इसलिए यहाँ से बेचा नहीं जा सकता।";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ में %@ है। kUSDT खरीदने के लिए इस पते पर %@ से ज़्यादा चाहिए, इसलिए यह खरीद नहीं हो सकती।";
 "Needs more than %@ to buy kUSDT." = "kUSDT खरीदने के लिए %@ से ज़्यादा चाहिए।";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "चैटिंग पते के अलावा आपके किसी पते में Kaspa नहीं है। पहले अपने किसी दूसरे पते पर कुछ भेजें: kUSDT चैटिंग पते पर नहीं खरीदा जाता।";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "चैटिंग";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "प्रोफ़ाइल बैज दिखाएँ";
 "Your Kaspa is sent from this address." = "आपका Kaspa इसी पते से भेजा जाता है।";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "kUSDT के बदले बेचने के लिए चैटिंग पते के अलावा कोई सामान्य पता चुनें।";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "चुनें कि Kaspa Hub क्या दिखाए।";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "kUSDT का भुगतान किस पते से होगा?";
 "%@ has %@, less than this sale." = "%@ में %@ है, इस बिक्री से कम।";
 "This address isn't part of the account you're signed in to." = "यह पता उस खाते का हिस्सा नहीं है जिसमें आप साइन इन हैं।";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDT के बदले बेचने के लिए एक सामान्य पता चुनें: क्वांटम-सुरक्षित पते पर kUSDT नहीं रखा जा सकता।";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "क्वांटम-सुरक्षित पते पर kUSDT नहीं रखा जा सकता, इसलिए यह kUSDT का भुगतान नहीं कर सकता।";

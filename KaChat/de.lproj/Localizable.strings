@@ -3457,14 +3457,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Eine quantengeschützte Adresse kann hier nicht verwendet werden.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT kann nicht auf einer quantengeschützten Adresse liegen, daher kann von hier nicht verkauft werden.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ hat %@. Für den Kauf von kUSDT braucht diese Adresse mehr als %@, daher ist dieser Kauf nicht möglich.";
 "Needs more than %@ to buy kUSDT." = "Braucht mehr als %@, um kUSDT zu kaufen.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Außer der Chat-Adresse hält keine deiner Adressen Kaspa. Sende zuerst etwas an eine andere deiner Adressen: kUSDT wird nicht auf der Chat-Adresse gekauft.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "Chatten";
@@ -3474,7 +3472,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Profil-Kennzeichen anzeigen";
 "Your Kaspa is sent from this address." = "Dein Kaspa wird von dieser Adresse gesendet.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Um gegen kUSDT zu verkaufen, wähle eine normale Adresse außer der Chat-Adresse.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Wähle, was Kaspa Hub zeigt.";
@@ -3522,3 +3519,7 @@
 "Which address pays for the kUSDT?" = "Welche Adresse bezahlt die kUSDT?";
 "%@ has %@, less than this sale." = "%@ hat %@, weniger als dieser Verkauf.";
 "This address isn't part of the account you're signed in to." = "Diese Adresse gehört nicht zu dem Konto, mit dem du angemeldet bist.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Um gegen kUSDT zu verkaufen, wähle eine normale Adresse: kUSDT kann nicht auf einer quantengeschützten liegen.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT kann nicht auf einer quantengeschützten Adresse liegen, daher kann sie keine kUSDT bezahlen.";

@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "此处不能使用抗量子地址。";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT 不能存放在抗量子地址上，因此无法从这里出售。";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ 有 %@。购买 kUSDT 需要此地址上有超过 %@，因此无法完成此次购买。";
 "Needs more than %@ to buy kUSDT." = "购买 kUSDT 需要超过 %@。";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "除聊天地址外，您的地址都没有 Kaspa。请先向您的另一个地址转入一些：kUSDT 不在聊天地址上购买。";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "聊天";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "显示个人资料角标";
 "Your Kaspa is sent from this address." = "您的 Kaspa 从此地址发出。";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "要换成 kUSDT，请选择聊天地址以外的普通地址。";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "选择 Kaspa Hub 显示的内容。";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "用哪个地址支付 kUSDT？";
 "%@ has %@, less than this sale." = "%@ 只有 %@，少于这次出售的数量。";
 "This address isn't part of the account you're signed in to." = "此地址不属于你当前登录的账户。";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "要换成 kUSDT，请选择普通地址：kUSDT 不能存放在抗量子地址上。";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT 不能存放在抗量子地址上，因此不能用此地址购买 kUSDT。";

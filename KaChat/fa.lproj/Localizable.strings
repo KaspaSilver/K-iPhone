@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "از آدرس محافظت‌شده کوانتومی اینجا نمی‌توان استفاده کرد.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT نمی‌تواند روی آدرس محافظت‌شده کوانتومی باشد، پس از اینجا نمی‌توان فروخت.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ دارای %@ است. خرید kUSDT به بیش از %@ روی این آدرس نیاز دارد، پس این خرید انجام نمی‌شود.";
 "Needs more than %@ to buy kUSDT." = "برای خرید kUSDT به بیش از %@ نیاز است.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "به جز آدرس گفتگو، هیچ‌کدام از آدرس‌های شما کاسپا ندارد. اول مقداری به یکی دیگر از آدرس‌هایتان بفرستید: kUSDT روی آدرس گفتگو خریده نمی‌شود.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "گفتگو";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "نمایش نشان نمایه";
 "Your Kaspa is sent from this address." = "کاسپای شما از این آدرس ارسال می‌شود.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "برای فروش در ازای kUSDT، یک آدرس معمولی به جز آدرس گفتگو انتخاب کنید.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "انتخاب کنید Kaspa Hub چه چیزهایی را نشان دهد.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "هزینهٔ kUSDT از کدام آدرس پرداخت شود؟";
 "%@ has %@, less than this sale." = "%@ دارای %@ است، کمتر از این فروش.";
 "This address isn't part of the account you're signed in to." = "این آدرس جزو حسابی که با آن وارد شده‌اید نیست.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "برای فروش در برابر kUSDT یک آدرس معمولی انتخاب کنید: kUSDT روی آدرس مقاوم در برابر کوانتوم نگه داشته نمی‌شود.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT روی آدرس مقاوم در برابر کوانتوم نگه داشته نمی‌شود، پس این آدرس نمی‌تواند هزینهٔ kUSDT را بپردازد.";

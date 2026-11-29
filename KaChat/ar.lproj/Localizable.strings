@@ -3454,14 +3454,12 @@
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "لا يمكن استخدام عنوان محمي من الحوسبة الكمية هنا.";
-"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "لا يمكن الاحتفاظ بـ kUSDT على عنوان محمي من الحوسبة الكمية، لذلك لا يمكن البيع منه.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
 "%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ فيه %@. شراء kUSDT يحتاج إلى أكثر من %@ على هذا العنوان، لذا لا يمكن إتمام هذا الشراء.";
 "Needs more than %@ to buy kUSDT." = "يحتاج إلى أكثر من %@ لشراء kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
-"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "لا يحتوي أي من عناوينك غير عنوان الدردشة على كاسبا. أرسل بعضه إلى عنوان آخر من عناوينك أولًا: لا يُشترى kUSDT على عنوان الدردشة.";
 
 /* Wallet: Kaspa breakdown (2026-11-28) */
 "Chatting" = "الدردشة";
@@ -3471,7 +3469,6 @@
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "إظهار شارة الملف الشخصي";
 "Your Kaspa is sent from this address." = "يُرسَل الكاسبا من هذا العنوان.";
-"To sell for kUSDT, pick a regular address other than the Chatting Address." = "للبيع مقابل kUSDT، اختر عنوانًا عاديًا غير عنوان الدردشة.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "اختر ما يعرضه Kaspa Hub.";
@@ -3519,3 +3516,7 @@
 "Which address pays for the kUSDT?" = "أي عنوان يدفع ثمن kUSDT؟";
 "%@ has %@, less than this sale." = "يحتوي %@ على %@، وهو أقل من هذا البيع.";
 "This address isn't part of the account you're signed in to." = "هذا العنوان ليس جزءًا من الحساب الذي سجّلت الدخول إليه.";
+
+/* Buy kUSDT on the Chatting Address (2026-11-28) */
+"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "لبيعها مقابل kUSDT، اختر عنوانًا عاديًا: لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا.";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا، لذا لا يمكنه الدفع مقابل kUSDT.";
