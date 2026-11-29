@@ -325,7 +325,8 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// The strings K signs for KaPost (`KaPostsProtocol`'s signing strings, KaPostsAPIClient.swift):
     /// the action prefixes; a post, `<base64>:<mentions JSON>`; a reply, vote or quote,
-    /// `<64-hex id>:...`; an unquote, a bare 64-hex id. Checked as sent and trimmed, any case.
+    /// `<64-hex id>:...`; an unquote, a bare 64-hex id; block / unblock; a profile, three base64
+    /// fields. Checked as sent and trimmed, any case.
     static func looksLikeKaPostAction(_ text: String) -> Bool {
         for candidate in Set([text, text.trimmingCharacters(in: .whitespacesAndNewlines)]) {
             let lower = candidate.lowercased()
@@ -333,6 +334,12 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
             let head = lower.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? lower
             // a post id (a txid) alone or first
             if head.count == 64, head.allSatisfy({ $0.isHexDigit }) { return true }
+            // a profile ("broadcast"): nickname:image:message, three fields that are each empty or
+            // padded base64, which is all the indexer checks (validate_k_profile; audit 2026-11-29)
+            let fields = candidate.split(separator: ":", omittingEmptySubsequences: false)
+            if fields.count == 3, fields.allSatisfy({ $0.isEmpty || Data(base64Encoded: String($0)) != nil }) {
+                return true
+            }
             // a post: base64 text, then the mentions array
             if let colon = candidate.firstIndex(of: ":") {
                 let b64 = candidate[..<colon]
@@ -347,7 +354,9 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
     }
 
     private static let kaPostActionPrefixes = ["edit:", "delete:", "poll:", "pollvote:", "tip:", "schedule:",
-                                               "cancel-schedule:", "follow:", "unfollow:"]
+                                               "cancel-schedule:", "follow:", "unfollow:",
+                                               // block / unblock: `<action>:<pubkey>` (audit 2026-11-29)
+                                               "block:", "unblock:"]
 
     static var networkName: String {
         AppSettings.load().networkType == .mainnet ? "mainnet" : "testnet-10"

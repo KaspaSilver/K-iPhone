@@ -341,7 +341,9 @@ enum PortfolioAddressImporter {
                     notes: price == nil ? Self.priceUnavailableNote : nil,
                     portfolioId: portfolioId,
                     sourceAddress: trimmed,
-                    sourceTxId: candidate.txId
+                    sourceTxId: candidate.txId,
+                    // The day prices above are in it (audit 2026-11-29).
+                    fiatCurrency: currency
                 )
             )
         }
@@ -353,7 +355,8 @@ enum PortfolioAddressImporter {
                 sourceAddress: trimmed,
                 amountSompi: Int64(candidate.sompi),
                 timestamp: candidate.timestamp,
-                fiatValue: priceByDay[candidate.day].map { Double(candidate.sompi) / 100_000_000.0 * $0 }
+                fiatValue: priceByDay[candidate.day].map { Double(candidate.sompi) / 100_000_000.0 * $0 },
+                fiatCurrency: currency.rawValue
             )
         }
 

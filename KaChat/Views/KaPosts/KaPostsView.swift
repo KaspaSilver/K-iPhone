@@ -1946,12 +1946,18 @@ struct KaPostsView: View {
         if let outgoing = loadedFeedSource, outgoing != source {
             var page = feedPage
             page.isLoading = false
+            // A pager still at page one (a refresh in flight, or one that failed) hasn't
+            // delivered the posts on screen: they and `feedLoadedAt` are the previous load's.
+            // Stashed as fresh, coming back skipped `loadFeed()` and Load More fetched page one
+            // again, appending newer posts at the bottom (audit 2026-11-29). No `loadedAt`, so
+            // the way back reloads.
+            let pageOneDelivered = page.cursor != nil || !page.hasMore
             stashedFeeds[outgoing] = StashedFeed(
                 posts: remotePosts,
                 page: page,
                 pendingNewPosts: pendingNewPosts,
                 pendingNewPostsHaveGap: pendingNewPostsHaveGap,
-                loadedAt: loadGates.feedLoadedAt
+                loadedAt: pageOneDelivered ? loadGates.feedLoadedAt : nil
             )
         }
         guard let saved = stashedFeeds.removeValue(forKey: source) else {
@@ -2724,7 +2730,9 @@ struct KaPostsView: View {
     }
 
     /// Mentioned people's real keys, by x-only key, for this run: a key never changes parity.
+    /// Capped (audit 2026-11-29): past the cap it starts over; a dropped key is looked up again.
     @MainActor private static var mentionKeyCache: [String: String] = [:]
+    private static let mentionKeyCacheLimit = 1_000
 
     /// The key a mention signs: the person's real "02"/"03" key, worked out the way Follow does
     /// (`resolveKaPostsPubkey`), since an address gives only x and about half of keys start 03.
@@ -2735,6 +2743,7 @@ struct KaPostsView: View {
         if let cached = mentionKeyCache[xOnly] { return cached }
         guard let address = KaPostsAPIClient.kaspaAddress(fromPubkey: guessed),
               let real = await resolveKaPostsPubkey(address: address) else { return guessed }
+        if mentionKeyCache.count >= mentionKeyCacheLimit { mentionKeyCache.removeAll() }
         mentionKeyCache[xOnly] = real
         return real
     }
@@ -5456,13 +5465,17 @@ struct KaPostsView: View {
         var id: String { address }
     }
 
+    /// Posts whose currency tip is waiting for a KAS price (`tip`).
+    @MainActor private static var tipPriceWaits: Set<UUID> = []
+
     /// KaPosts "Tip" button: quick amount dialog, then a DIRECT send through
     /// ChatService.sendPayment - destination and funding follow the same Chats Payment
     /// Privacy rules as an in-chat payment (privacy pool address when available, else the
     /// poster's chatting address), and the payment bubble lands in the 1:1 chat.
     private func tip(_ post: DraftPost) {
         let address = post.posterAddress
-        guard address != WalletManager.shared.currentWallet?.publicAddress else { return }
+        let tipOwner = WalletManager.shared.currentWallet?.publicAddress
+        guard address != tipOwner else { return }
         // A second tap while this post's instant tip is going out would send a second tip, and
         // so would one while a tip that was put off or got no answer can still land.
         guard !KaPostsTipHolds.shared.isSending(post.id) else { return }
@@ -5485,24 +5498,44 @@ struct KaPostsView: View {
         if let fiat = settings.kaPostsDefaultTipFiat, fiat > 0 {
             let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
             let fiatText = formatFiatAmount(fiat, currency: currency)
-            guard let price = KasPriceModel.shared.freshPrice(in: currency), price > 0 else {
-                instantTipFailed(String(format: AppLocalization.string("Tip didn't send: there is no recent KAS price to turn %@ into KAS."), fiatText))
+            let postId = post.id
+            let send: (Double) -> Void = { price in
+                // Checked conversion: a huge saved amount at a tiny price would trap `UInt64(_:)`.
+                guard let sompi = KaPostsSettingsView.sompi(fiat: fiat, price: price) else {
+                    tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
+                    return
+                }
+                guard sompi >= KaPostsSettingsView.instantTipMinimumSompi else {
+                    instantTipTooSmall()
+                    return
+                }
+                guard sompi <= KaPostsSettingsView.instantTipLimitSompi else {
+                    tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
+                    return
+                }
+                sendDefaultTip(sompi, to: address, tip: target, postId: postId, fiatText: fiatText)
+            }
+            if let price = KasPriceModel.shared.freshPrice(in: currency), price > 0 {
+                send(price)
                 return
             }
-            // Checked conversion: a huge saved amount at a tiny price would trap `UInt64(_:)`.
-            guard let sompi = KaPostsSettingsView.sompi(fiat: fiat, price: price) else {
-                tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
-                return
+            // No recent price (often a tip currency other than the app's, never fetched yet):
+            // wait for one fetch before failing (audit 2026-11-29). One wait per post, so a
+            // second tap meanwhile doesn't send a second tip.
+            guard Self.tipPriceWaits.insert(postId).inserted else { return }
+            Task { @MainActor in
+                let price = await KasPriceModel.shared.loadFreshPrice(in: currency)
+                Self.tipPriceWaits.remove(postId)
+                guard let price, price > 0 else {
+                    instantTipFailed(String(format: AppLocalization.string("Tip didn't send: there is no recent KAS price to turn %@ into KAS."), fiatText))
+                    return
+                }
+                // The account may have changed during the wait: the tip was made as this one.
+                guard WalletManager.shared.currentWallet?.publicAddress == tipOwner,
+                      KaPostsFeature.isEnabled else { return }
+                guard !KaPostsTipHolds.shared.isSending(postId) else { return }
+                send(price)
             }
-            guard sompi >= KaPostsSettingsView.instantTipMinimumSompi else {
-                instantTipTooSmall()
-                return
-            }
-            guard sompi <= KaPostsSettingsView.instantTipLimitSompi else {
-                tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
-                return
-            }
-            sendDefaultTip(sompi, to: address, tip: target, postId: post.id, fiatText: fiatText)
             return
         }
         if let amount = settings.kaPostsDefaultTipSompi, amount > 0 {
@@ -5974,9 +6007,16 @@ struct KaPostsView: View {
     /// Signs the post now and hands it to the indexer for `date` (§5.10); if the indexer
     /// cannot be reached the phone keeps it and sends it itself once the time has passed.
     private func scheduleDelayedPost(text: String, at date: Date) {
+        // The account it's scheduled as: the mention lookup waits on the network, and an account
+        // switched meanwhile must not sign it (audit 2026-11-29).
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         Task {
             do {
-                let built = try await KaPostsAPIClient.shared.buildScheduledPost(text: text, mentionedPubkeys: await Self.mentionedPubkeys(in: text))
+                guard let owner else { throw KaPostsAPIClient.KaPostsAPIError.missingWallet }
+                let mentions = await Self.mentionedPubkeys(in: text)
+                let built = try await KaPostsAPIClient.shared.buildScheduledPost(text: text, mentionedPubkeys: mentions, expectedOwner: owner)
+                // Filed under the account that signed it (`add` files under the current one).
+                try KaPostsAPIClient.checkOwner(owner)
                 let entry = await scheduledStore.add(built, text: text, notBefore: date)
                 let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
                 // No explorer link: the transaction is not on chain until its time comes.
@@ -8177,7 +8217,12 @@ final class KaPostRepostOrigins {
     static let shared = KaPostRepostOrigins()
 
     private var found: [String: QuotedRef] = [:]
+    /// Insertion order of `found`, oldest first: both maps are capped (audit 2026-11-29), so a
+    /// long session scrolling the feeds doesn't grow them for good.
+    private var foundOrder: [String] = []
+    private static let foundLimit = 1_000
     private var failedAt: [String: Date] = [:]
+    private static let failedLimit = 500
     private var running: [String: Task<QuotedRef?, Never>] = [:]
 
     static func isPlainRepost(_ quoted: QuotedRef) -> Bool {
@@ -8200,10 +8245,25 @@ final class KaPostRepostOrigins {
         let result = await task.value
         running[id] = nil
         if let result {
+            if found[id] == nil { foundOrder.append(id) }
             found[id] = result
             failedAt[id] = nil
+            if foundOrder.count > Self.foundLimit {
+                let dropped = foundOrder.prefix(foundOrder.count - Self.foundLimit)
+                dropped.forEach { found[$0] = nil }
+                foundOrder.removeFirst(dropped.count)
+            }
         } else {
-            failedAt[id] = Date()
+            let now = Date()
+            failedAt[id] = now
+            // A failure only counts for its 2 minutes: past the cap, expired ones go, then the oldest.
+            if failedAt.count > Self.failedLimit {
+                failedAt = failedAt.filter { now.timeIntervalSince($0.value) < 120 }
+                if failedAt.count > Self.failedLimit {
+                    let oldest = failedAt.sorted { $0.value < $1.value }.prefix(failedAt.count - Self.failedLimit)
+                    oldest.forEach { failedAt[$0.key] = nil }
+                }
+            }
         }
         return result
     }
@@ -10488,11 +10548,14 @@ final class KaPostsActionScheduler: ObservableObject {
             if self?.deadlines[key] != nil { self?.deadlines[key] = nil }
             self?.tasks[key] = nil
             guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+            // Posts switched off during the countdown: nothing of it goes on chain (audit
+            // 2026-11-29). `KaPostsFeature.didChange` cancels too; this covers a race with it.
+            guard KaPostsFeature.isEnabled else { return }
             action()
         }
     }
 
-    /// Account switch: every held action belonged to the account being left.
+    /// Account switch, or Posts switched off: every held action is dropped.
     func cancelAll() {
         tasks.values.forEach { $0.cancel() }
         tasks = [:]
@@ -11835,7 +11898,13 @@ struct KaPostsNotificationsView: View {
         if let newestLoaded = items.map({ Int64(($0.timestamp.timeIntervalSince1970 * 1000).rounded()) }).max() {
             KaPostsNotificationCenter.shared.clearAll(through: newestLoaded)
         }
-        walletCenter.clearAll()
+        // Only the wallet rows on screen: `rows` holds back ones older than the oldest loaded
+        // post while more pages are to come, and those weren't seen (audit 2026-11-29).
+        let shownWalletIds: [String] = rows(visibleItems).compactMap { row in
+            if case .wallet(let entry) = row { return entry.id }
+            return nil
+        }
+        walletCenter.remove(ids: shownWalletIds)
         items = []
         // a page still loading is dropped, so it can't put cleared rows back
         page.reset()

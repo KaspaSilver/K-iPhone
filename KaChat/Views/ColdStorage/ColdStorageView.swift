@@ -327,7 +327,13 @@ struct ColdStorageListView: View {
         }
         for account in manager.accounts {
             let entries = await manager.getAddressList(for: account)
-            balances[account.id] = entries.reduce(0) { $0 + $1.balanceSompi }
+            // any address's balance unknown: the card reads "--", never a partial sum
+            // (audit 2026-11-29)
+            if entries.contains(where: { !$0.balanceKnown }) {
+                balances[account.id] = nil
+            } else {
+                balances[account.id] = entries.reduce(UInt64(0)) { $0.addingSaturated($1.balanceSompi) }
+            }
         }
     }
 
@@ -573,14 +579,25 @@ struct ColdStorageDetailView: View {
 
     /// Every address, hidden ones too, as the account's card on the list and Manage Addresses
     /// count it (audit 2026-11-27 L16).
-    private var totalBalanceSompi: UInt64 {
-        entries.reduce(UInt64(0)) { $0.addingSaturated($1.balanceSompi) }
+    /// nil while any address's balance is unknown: "--", never a partial sum (audit 2026-11-29).
+    private var totalBalanceSompi: UInt64? {
+        guard !entries.contains(where: { !$0.balanceKnown }) else { return nil }
+        return entries.reduce(UInt64(0)) { $0.addingSaturated($1.balanceSompi) }
+    }
+
+    @ViewBuilder
+    private var totalBalanceCard: some View {
+        if let totalBalanceSompi {
+            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi)
+        } else {
+            AddressBalanceCard(label: AppLocalization.string("Total Balance"), amount: "-- \(KaspaUnit.symbol)", detail: nil)
+        }
     }
 
     var body: some View {
         List {
             // Full width, as Manage Addresses shows its total (owner, 2026-11-22).
-            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi)
+            totalBalanceCard
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -873,7 +890,8 @@ struct ColdStorageDetailView: View {
                     tint: .red
                 ) {
                     addressActionsTarget = nil
-                    if entry.balanceSompi > 0 {
+                    // an unknown balance may be coins: asked first too (audit 2026-11-29)
+                    if entry.balanceSompi > 0 || !entry.balanceKnown {
                         DispatchQueue.main.async { stopWatchingTarget = entry }
                     } else {
                         stopWatching(entry)
@@ -895,15 +913,18 @@ struct ColdStorageDetailView: View {
         // and claiming "Unused" could invite address reuse. Pull to refresh re-checks.
         let usedUnknown = !used && unknownUsedAddresses.contains(entry.address)
 
+        // a balance the read couldn't learn reads "--", never 0 (audit 2026-11-29)
+        let balance: UInt64? = entry.balanceKnown ? entry.balanceSompi : nil
+
         return ManagedAddressCard(
             name: entry.displayLabel,
-            amount: ManagedAddressCardAmount.kas(entry.balanceSompi),
+            amount: ManagedAddressCardAmount.kas(balance),
             canSend: entry.balanceSompi > 0,
             used: used ? .used : (usedUnknown ? .checking : .unused),
             ownsUsername: domainOwningAddresses.contains(entry.address),
             quantum: quantumState(for: entry),
             nameAccessory: { EmptyView() },
-            detail: { KaspaFiatText(sompi: entry.balanceSompi) },
+            detail: { if let balance { KaspaFiatText(sompi: balance) } },
             onCopy: {
                 UIPasteboard.general.string = entry.address
                 Haptics.success()
@@ -1216,7 +1237,7 @@ private struct ColdStorageAddressQRView: View {
                 title: AppLocalization.string("Receive Kaspa"),
                 address: entry.address,
                 addressLabel: entry.displayLabel,
-                balanceLine: KaspaUnit.groupedAmount(entry.balanceSompi),
+                balanceLine: entry.balanceKnown ? KaspaUnit.groupedAmount(entry.balanceSompi) : "-- \(KaspaUnit.symbol)",
                 privacyNote: ReceiveNote(kind: .info, text: AppLocalization.string("A Cold Storage address: its key is on your KasSigner, never on this phone.")),
                 notes: [
                     ReceiveNotes.kaspaOnly,
@@ -2104,7 +2125,9 @@ private struct ColdSendFlowView: View {
             do {
                 let maxSompi = try await ColdStorageSendEngine.shared.estimateMaxAmount(fromAddress: fromAddress, toAddress: recipient, feeRateOverride: overrideRate, manualUtxos: utxos)
                 await MainActor.run {
-                    amountText = fiatAmountState.setMaxKas(Double(maxSompi) / 100_000_000.0, priceInCurrency: portfolioViewModel.currentPriceUsd)
+                    // exact to the sompi (audit 2026-11-29): a Double lost the last sompi on a
+                    // large balance and could ask for more than Max
+                    amountText = fiatAmountState.setMaxSompi(maxSompi, priceInCurrency: portfolioViewModel.currentPriceUsd)
                     isEstimatingMax = false
                 }
             } catch {
@@ -2475,7 +2498,12 @@ struct ColdStorageAddressTransactionHistoryView: View {
             // the address's name, its balance large, and its worth in your currency.
             // The full address on the card (owner, 2026-11-27, as Manage Addresses' pages): the
             // account's cards no longer show it.
-            KaspaAddressBalanceCard(label: entry.displayLabel, address: entry.address, sompi: entry.balanceSompi)
+            if entry.balanceKnown {
+                KaspaAddressBalanceCard(label: entry.displayLabel, address: entry.address, sompi: entry.balanceSompi)
+            } else {
+                // not read yet (audit 2026-11-29): "--", never 0
+                AddressBalanceCard(label: entry.displayLabel, address: entry.address, amount: "-- \(KaspaUnit.symbol)", detail: nil)
+            }
 
             // The app's page switch (`PageCycleBar`), not a segmented control.
             PageCycleBar(

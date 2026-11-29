@@ -110,6 +110,9 @@ struct ColdStorageAddressEntry: Identifiable {
     let index: Int
     let address: String
     let balanceSompi: UInt64
+    /// False when the balance read failed and no figure was saved for this address: its 0 isn't
+    /// a balance, so it shows "--" and no total counts it (audit 2026-11-29).
+    var balanceKnown: Bool = true
     var everUsed: Bool = false
     var label: String?
     var hidden: Bool = false
@@ -508,23 +511,37 @@ final class ColdStorageManager: ObservableObject {
 
         let allAddresses = Array(addressesByIndex.values) + currentQuantumAddresses(of: account).map(\.address)
         var balanceByAddress: [String: UInt64] = [:]
+        var readFailed = false
         let balancesKey = addressBalancesKey(for: account.id)
         if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(allAddresses) {
             for utxo in utxos {
-                balanceByAddress[utxo.address, default: 0] += utxo.amount
+                balanceByAddress[utxo.address, default: 0] = balanceByAddress[utxo.address, default: 0].addingSaturated(utxo.amount)
+            }
+            // Every address read is saved, the empty ones as 0 too (audit 2026-11-29): a later
+            // failed read can then tell an address known to be empty from one never read.
+            for address in allAddresses where balanceByAddress[address] == nil {
+                balanceByAddress[address] = 0
             }
             UserDefaults.standard.set(try? JSONEncoder().encode(balanceByAddress), forKey: balancesKey)
-        } else if let saved = UserDefaults.standard.data(forKey: balancesKey),
-                  let known = try? JSONDecoder().decode([String: UInt64].self, from: saved) {
-            // a failed read isn't an empty address: the last figures known
-            balanceByAddress = known
+        } else {
+            readFailed = true
+            if let saved = UserDefaults.standard.data(forKey: balancesKey),
+               let known = try? JSONDecoder().decode([String: UInt64].self, from: saved) {
+                // a failed read isn't an empty address: the last figures known
+                balanceByAddress = known
+            }
         }
+        // With the read failed, an address with no saved figure has an unknown balance, not 0.
+        // (Saves from before 2026-11-29 hold funded addresses only, so their empty ones read
+        // unknown until a read answers.)
+        func known(_ address: String) -> Bool { !readFailed || balanceByAddress[address] != nil }
 
         let regular = addressesByIndex.map { index, address in
             ColdStorageAddressEntry(
                 index: index,
                 address: address,
                 balanceSompi: balanceByAddress[address] ?? 0,
+                balanceKnown: known(address),
                 label: labels[index],
                 hidden: hidden.contains(index)
             )
@@ -536,6 +553,7 @@ final class ColdStorageManager: ObservableObject {
                 index: index,
                 address: entry.address,
                 balanceSompi: balanceByAddress[entry.address] ?? 0,
+                balanceKnown: known(entry.address),
                 label: labels[index],
                 hidden: hidden.contains(index),
                 isQuantum: true,
@@ -951,7 +969,7 @@ final class ColdStorageManager: ObservableObject {
     func lastKnownBalance(of account: ColdStorageAccount) -> UInt64? {
         guard let saved = UserDefaults.standard.data(forKey: addressBalancesKey(for: account.id)),
               let known = try? JSONDecoder().decode([String: UInt64].self, from: saved) else { return nil }
-        return known.values.reduce(0, +)
+        return known.values.reduce(UInt64(0)) { $0.addingSaturated($1) }
     }
 
     private func addressBalancesKey(for accountId: UUID) -> String {

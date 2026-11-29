@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDT के बदले बेचने के लिए एक सामान्य पता चुनें: क्वांटम-सुरक्षित पते पर kUSDT नहीं रखा जा सकता।";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "क्वांटम-सुरक्षित पते पर kUSDT नहीं रखा जा सकता, इसलिए यह kUSDT का भुगतान नहीं कर सकता।";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "कुछ प्रविष्टियाँ दूसरी मुद्रा में हैं।";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "यह पता इस खाते का नहीं है, इसलिए K इस पर नहीं खरीदेगा। कोई दूसरा पता चुनें।";
+"Some Addresses Stay Shown" = "कुछ पते दिखते रहेंगे";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K आपके kUSDT बैलेंस जाँच नहीं सका, इसलिए जिन पतों पर kUSDT हो सकता है वे सूची में रहेंगे। कनेक्ट होने पर फिर से सब छिपाएँ आज़माएँ।";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K उस पते को तैयार नहीं कर सका जिस पर आपका Kaspa आएगा। कुछ भी नहीं भेजा गया। फिर से कोशिश करें।";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS की खरीद – चुनें कि इसे किस पोर्टफ़ोलियो में जोड़ना है। इसका मूल्य अपने आप भर जाएगा।";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS की बिक्री – चुनें कि इसे किस पोर्टफ़ोलियो में जोड़ना है। इसका मूल्य अपने आप भर जाएगा।";

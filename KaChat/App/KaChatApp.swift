@@ -727,6 +727,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             if isAddressActivityPush, let txId = userInfo["tx_id"] as? String {
                 InAppBanner.notePushArrived(txId)
             }
+            // A room or group push reached the phone: that kind's push works (audit 2026-11-29,
+            // `PushKindReliability`; pushes that came while K was away are in the extension's
+            // ledger, which the passes check).
+            let pushKind = userInfo["type"] as? String
+            if threadId.hasPrefix("broadcast:") {
+                // a room push's collapse id is its message's txid
+                PushKindReliability.rooms.notePush(txId: InAppBanner.txId(of: notification))
+            } else if threadId.hasPrefix("group:") || pushKind == "group_message" {
+                PushKindReliability.groups.notePush(txId: userInfo["tx_id"] as? String)
+            }
             // Notifications off in K: nothing shows, whatever the kind. Rooms and KaPost didn't
             // check it at all, and the server can still send until the registration update lands.
             // The app's own banners already checked their settings before posting (audit

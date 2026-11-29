@@ -632,13 +632,15 @@ private struct KaPostsRoutes: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Posts switched off (Settings > Customization > Kaspa Hub): its links don't open
+            // Posts switched off (Settings > Customization > Kaspa Hub): its links don't open,
+            // and the target they left in `KaPostsDeepLink` is dropped, or it opened the next
+            // time Posts showed (audit 2026-11-29)
             .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { _ in
-                guard KaPostsFeature.isEnabled else { return }
+                guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
                 show(.kaposts)
             }
             .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
-                guard KaPostsFeature.isEnabled else { return }
+                guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
                 show(.kaposts)
             }
             .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in
@@ -649,7 +651,7 @@ private struct KaPostsRoutes: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: .kaPostsSelectDockTab)) { note in
                 guard let tab = note.object as? AppTab else { return }
-                if tab == .kaposts, !KaPostsFeature.isEnabled { return }
+                if tab == .kaposts, !KaPostsFeature.isEnabled { KaPostsDeepLink.clearPending(); return }
                 show(tab)
             }
             // A bot challenge from a post's card (`ChessBotLinks.open`): the Games tab, which opens

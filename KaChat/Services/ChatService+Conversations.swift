@@ -58,6 +58,12 @@ extension ChatService {
     /// times over for a long chat, which is the lag right after opening one.
     private static let fullHistoryPageSize = 500
     private static let fullHistoryMergeBatch = 3_000
+    /// The most this preload holds (audit 2026-11-29 R3): it read up to 400 pages, 200,000
+    /// decrypted rows with photo and voice parts inside them, into memory with no limit. Past
+    /// either cap it stops; the rest is still paged in from the store as the reader scrolls up
+    /// (`loadOlderMessagesPageAsync`), since the chat isn't marked exhausted.
+    private static let fullHistoryMaxRows = 20_000
+    private static let fullHistoryMaxBytes = 48 * 1024 * 1024
 
     private func loadFullHistory(for address: String) {
         fullHistoryLoadTask?.cancel()
@@ -72,8 +78,14 @@ extension ChatService {
             var cursor = self.oldestLoadedCursor(in: self.conversations[index])
             var pending: [ChatMessage] = []
             var exhausted = false
+            var heldRows = self.conversations[index].messages.count
+            var heldBytes = 0
             for _ in 0..<400 {
                 guard !Task.isCancelled, self.activeConversationAddress == address else { break }
+                guard heldRows < Self.fullHistoryMaxRows, heldBytes < Self.fullHistoryMaxBytes else {
+                    AppLog.log("[ChatService] Full history preload stopped at %d rows for %@", heldRows, String(address.suffix(12)))
+                    break
+                }
                 let page = await self.messageStore.fetchMessagesPageAsync(
                     contactAddress: address,
                     decryptionKey: key,
@@ -81,6 +93,8 @@ extension ChatService {
                     olderThan: cursor
                 )
                 pending.append(contentsOf: page.messages)
+                heldRows += page.messages.count
+                heldBytes += page.messages.reduce(0) { $0 + $1.content.utf8.count }
                 guard let oldest = page.messages.min(by: Self.isMessageOrderedBefore), page.hasMore else {
                     exhausted = true
                     break
@@ -5351,11 +5365,15 @@ extension ChatService {
         }
     }
 
+    /// How far apart a Failed row's send and a copy read back may be for the copy to be that send.
+    static let failedRowTakeoverWindowMs: Int64 = 5 * 60 * 1000
+
     func updateOutgoingPendingMessageIfMatch(
         contactAddress: String,
         newTxId: String,
         content: String,
-        messageType: ChatMessage.MessageType
+        messageType: ChatMessage.MessageType,
+        copyTimeMs: UInt64? = nil
     ) -> Bool {
         guard let convIndex = conversations.firstIndex(where: { $0.contact.address == contactAddress }) else {
             return false
@@ -5389,12 +5407,21 @@ extension ChatService {
             // by queue order. A Failed row has no place in that queue, and the seed reads sent
             // messages now, so its own copy is known by its content. A live send of the same
             // text is the likelier source and goes first. No match inserts a new row.
+            // Only a copy sent close to the Failed row's own time (audit 2026-11-29 C3): an old
+            // identical message read back from history, or sent from another device, turned an
+            // unrelated Failed one into Sent. A copy with no time yet (the mempool) is new.
+            let copyMs: Int64 = copyTimeMs.flatMap { $0 > 0 ? Int64(clamping: $0) : nil }
+                ?? Int64(Date().timeIntervalSince1970 * 1000)
+            func sentNear(_ row: ChatMessage) -> Bool {
+                let rowMs = Int64(row.timestamp.timeIntervalSince1970 * 1000)
+                return abs(copyMs - rowMs) <= Self.failedRowTakeoverWindowMs
+            }
             guard !content.isEmpty,
                   !conversation.messages.contains(where: {
                       $0.isOutgoing && $0.deliveryStatus == .pending && $0.messageType == messageType && $0.content == content
                   }),
                   let failed = conversation.messages
-                      .filter({ $0.isOutgoing && $0.deliveryStatus == .failed && $0.messageType == messageType && $0.content == content })
+                      .filter({ $0.isOutgoing && $0.deliveryStatus == .failed && $0.messageType == messageType && $0.content == content && sentNear($0) })
                       .sorted(by: Self.isMessageOrderedBefore)
                       .first,
                   let failedIndex = conversation.messages.firstIndex(where: { $0.id == failed.id }) else { return }

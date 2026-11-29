@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Để bán lấy kUSDT, hãy chọn một địa chỉ thường: kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử, nên địa chỉ này không thể trả tiền mua kUSDT.";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "Một số mục ở loại tiền tệ khác.";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "Địa chỉ này không thuộc tài khoản này nên K sẽ không mua vào đó. Hãy chọn địa chỉ khác.";
+"Some Addresses Stay Shown" = "Một số địa chỉ vẫn hiển thị";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K không kiểm tra được số dư kUSDT của bạn nên các địa chỉ có thể đang giữ kUSDT vẫn ở trong danh sách. Hãy thử Ẩn tất cả lại khi có kết nối.";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K không chuẩn bị được địa chỉ nhận Kaspa của bạn. Chưa có gì được gửi. Hãy thử lại.";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Mua %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Bán %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";

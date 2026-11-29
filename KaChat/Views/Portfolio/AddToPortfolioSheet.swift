@@ -284,7 +284,9 @@ struct AddToPortfolioSheet: View {
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes,
             portfolioId: selected.id,
             sourceAddress: candidate.address,
-            sourceTxId: candidate.txId
+            sourceTxId: candidate.txId,
+            // The price was looked up in it (audit 2026-11-29).
+            currency: currency
         )
         onAdded?(selected)
         dismiss()

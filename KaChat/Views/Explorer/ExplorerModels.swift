@@ -96,8 +96,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     var explanation: LocalizedStringKey {
         switch self {
         case .payment: return "Kaspa sent from one address to another."
-        case .kachatMessage: return "An end-to-end encrypted KaChat message. Only the two people in the chat can read it."
-        case .handshake: return "Opens an encrypted KaChat chat between two addresses."
+        case .kachatMessage: return "An end-to-end encrypted K message. Only the two people in the chat can read it."
+        case .handshake: return "Opens an encrypted K chat between two addresses."
         case .paymentNotice: return "Tells a chat about a payment made from another address."
         case .kapost: return "A public post on KaPost, signed by its author."
         case .publicChat: return "A message in a public chat room, readable by anyone."

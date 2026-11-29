@@ -127,6 +127,8 @@ struct TokenReceiveSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var useFresh = true
     @State private var fresh: (index: Int, address: String)?
+    /// The fresh address was copied or shared: it's being revealed, so its hold isn't let go.
+    @State private var freshHandedOut = false
 
     private var shownAddress: String {
         if let fixedHolding { return fixedHolding.address }
@@ -168,13 +170,18 @@ struct TokenReceiveSheet: View {
             }
         }
         .onAppear {
-            if fresh == nil, fixedHolding == nil { fresh = TokenWallet.shared.freshReceiveAddress() }
+            if fresh == nil, fixedHolding == nil { fresh = TokenWallet.shared.freshReceiveAddress(for: .kusdtReceive) }
+        }
+        .onDisappear {
+            // shown but never handed out: other screens may give it out (audit 2026-11-29)
+            if fixedHolding == nil, !freshHandedOut { TokenWallet.shared.releaseFreshReceiveAddress(for: .kusdtReceive) }
         }
     }
 
     /// A fresh address handed out goes on the list (and is watched) from now on.
     private func revealIfFresh() {
         guard fixedHolding == nil, useFresh, let fresh else { return }
+        freshHandedOut = true
         Task { await TokenWallet.shared.revealFreshReceiveAddress(fresh.index) }
     }
 }

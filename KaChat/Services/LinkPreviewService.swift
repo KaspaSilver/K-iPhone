@@ -501,7 +501,12 @@ struct KaPostPreview: Equatable {
 @MainActor
 enum KaPostPreviewLoader {
     private static var cache: [String: KaPostPreview] = [:]
+    /// Insertion order of `cache`, oldest first: it's capped (audit 2026-11-29), as the link
+    /// preview cache is, so a long session scrolling past many links doesn't grow it for good.
+    private static var cacheOrder: [String] = []
+    private static let cacheLimit = 1_000
     private static var misses: [String: Date] = [:]
+    private static let missesLimit = 500
     private static var inFlight: [String: Task<KaPostPreview?, Never>] = [:]
     /// The indexer wants a requester key, which only marks per-reader fields (your vote). A fixed
     /// placeholder keeps who is reading the link out of the request.
@@ -525,8 +530,32 @@ enum KaPostPreviewLoader {
         inFlight[txId] = task
         let result = await task.value
         inFlight[txId] = nil
-        if let result { cache[txId] = result } else { misses[txId] = Date() }
+        if let result { remember(result, for: txId) } else { rememberMiss(txId) }
         return result
+    }
+
+    private static func remember(_ preview: KaPostPreview, for txId: String) {
+        misses[txId] = nil
+        if cache[txId] == nil { cacheOrder.append(txId) }
+        cache[txId] = preview
+        if cacheOrder.count > cacheLimit {
+            let dropped = cacheOrder.prefix(cacheOrder.count - cacheLimit)
+            dropped.forEach { cache[$0] = nil }
+            cacheOrder.removeFirst(dropped.count)
+        }
+    }
+
+    /// A miss is only worth keeping for its five minutes; past the cap, expired ones go first,
+    /// then the oldest.
+    private static func rememberMiss(_ txId: String) {
+        let now = Date()
+        misses[txId] = now
+        guard misses.count > missesLimit else { return }
+        misses = misses.filter { now.timeIntervalSince($0.value) < 300 }
+        if misses.count > missesLimit {
+            let oldest = misses.sorted { $0.value < $1.value }.prefix(misses.count - missesLimit)
+            oldest.forEach { misses[$0.key] = nil }
+        }
     }
 
     private struct Response: Decodable {
@@ -1112,11 +1141,23 @@ actor LinkPreviewService {
     /// which can trip Nextcloud's brute-force throttle and take ALL previews down with it.
     private var nextcloudFailureAt: [String: Date] = [:]
     private let nextcloudRetryCooldown: TimeInterval = 60
+    private let nextcloudFailureLimit = 500
 
     private func store(_ value: LinkPreviewData?, forKey key: String) {
         if let url = URL(string: key), Self.nextcloudShareEndpoints(for: url) != nil {
             if value == nil {
-                nextcloudFailureAt[key] = Date()
+                let now = Date()
+                nextcloudFailureAt[key] = now
+                // Capped (audit 2026-11-29): a failure only matters for its cooldown, so past
+                // the cap the expired ones go, then the oldest.
+                if nextcloudFailureAt.count > nextcloudFailureLimit {
+                    nextcloudFailureAt = nextcloudFailureAt.filter { now.timeIntervalSince($0.value) < nextcloudRetryCooldown }
+                    if nextcloudFailureAt.count > nextcloudFailureLimit {
+                        let oldest = nextcloudFailureAt.sorted { $0.value < $1.value }
+                            .prefix(nextcloudFailureAt.count - nextcloudFailureLimit)
+                        oldest.forEach { nextcloudFailureAt[$0.key] = nil }
+                    }
+                }
                 return
             }
             nextcloudFailureAt.removeValue(forKey: key)

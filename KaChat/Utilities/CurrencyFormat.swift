@@ -11,18 +11,43 @@ func currencySymbol(for currency: AppCurrency) -> String {
     return formatter.currencySymbol ?? currency.code
 }
 
-/// Generic fiat total - symbol + 2 decimals unless asked for more, for a read-only display label (e.g. a live
-/// KAS-to-fiat conversion next to a Max button). Not meant to be parsed back - see
-/// `KaspaFiatAmountState`, which keeps its own plain (no symbol) edit buffer for that.
-func formatFiatAmount(_ value: Double, currency: AppCurrency, decimals: Int = 2) -> String {
-    let sign = value < 0 ? "-" : ""
+/// How many decimals `currency`'s amounts are written with: none for the yen, won and rupiah
+/// (nothing smaller than one is in use, so "¥1,500.00" only pads), eight for bitcoin (a
+/// satoshi), two for the rest (audit 2026-11-29).
+func currencyMinorUnits(_ currency: AppCurrency) -> Int {
+    switch currency {
+    case .japaneseYen, .southKoreanWon, .indonesianRupiah: return 0
+    case .bitcoin: return 8
+    default: return 2
+    }
+}
+
+/// `value` rounded to `decimals` places, as it will be written, with no negative zero: the sign
+/// of an amount is decided after rounding, so -0.001 reads "$0.00", never "-$0.00" (audit
+/// 2026-11-29).
+func roundedForDisplay(_ value: Double, decimals: Int) -> Double {
+    guard value.isFinite else { return value }
+    let factor = pow(10.0, Double(max(0, decimals)))
+    let rounded = (value * factor).rounded() / factor
+    guard rounded.isFinite else { return value }
+    return rounded == 0 ? 0 : rounded
+}
+
+/// Generic fiat total - symbol + the currency's own decimals (`currencyMinorUnits`) unless asked
+/// for others, for a read-only display label (e.g. a live KAS-to-fiat conversion next to a Max
+/// button). Not meant to be parsed back - see `KaspaFiatAmountState`, which keeps its own plain
+/// (no symbol) edit buffer for that.
+func formatFiatAmount(_ value: Double, currency: AppCurrency, decimals: Int? = nil) -> String {
+    let digits = decimals ?? currencyMinorUnits(currency)
+    let rounded = roundedForDisplay(value, decimals: digits)
+    let sign = rounded < 0 ? "-" : ""
     // Grouped the way the phone writes numbers ("$1,234.56"; owner, 2026-11-22).
     let formatter = NumberFormatter()
     formatter.numberStyle = .decimal
     formatter.usesGroupingSeparator = true
-    formatter.minimumFractionDigits = decimals
-    formatter.maximumFractionDigits = decimals
-    let number = formatter.string(from: NSNumber(value: abs(value))) ?? String(format: "%.\(decimals)f", abs(value))
+    formatter.minimumFractionDigits = digits
+    formatter.maximumFractionDigits = digits
+    let number = formatter.string(from: NSNumber(value: abs(rounded))) ?? String(format: "%.\(digits)f", abs(rounded))
     return "\(sign)\(currencySymbol(for: currency))\(number)"
 }
 

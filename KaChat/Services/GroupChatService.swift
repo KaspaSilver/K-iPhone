@@ -135,11 +135,19 @@ final class GroupChatService: ObservableObject {
                         && (!self.pushCoversGroupTraffic
                             || Date().timeIntervalSince(lastFullPass) >= Self.livePollPushSafetyNetSeconds - 5)
                     if full {
-                        lastFullPass = Date()
+                        // The beat is spent either way (a failing pass mustn't run again every
+                        // 5 s with a group open), but the 5-minute safety-net turn only once the
+                        // pass completed (audit 2026-11-29): a failed read, a skipped indexer
+                        // or no keys yet tries again on the next beat, not 5 minutes later.
                         lastFullBeat = beat
-                        await self.pollIndexerForLiveGroupTraffic(groups: self.groups, includeControl: true, cursor: \.allGroupsSinceBlockTime)
+                        // Messages this pass finds itself are checked against the push ledger
+                        // when push should have announced them (`PushKindReliability.groups`).
+                        self.judgingGroupPushes = self.pushWatchesEveryGroup
+                        let completed = await self.pollIndexerForLiveGroupTraffic(groups: self.groups, includeControl: true, cursor: \.allGroupsSinceBlockTime)
+                        self.judgingGroupPushes = false
+                        if completed { lastFullPass = Date() }
                     } else if let open = self.activeGroupId, let group = self.groups.first(where: { $0.id == open }) {
-                        await self.pollIndexerForLiveGroupTraffic(groups: [group], includeControl: false, cursor: \.openGroupSinceBlockTime)
+                        _ = await self.pollIndexerForLiveGroupTraffic(groups: [group], includeControl: false, cursor: \.openGroupSinceBlockTime)
                     }
                     if Task.isCancelled { return }
                 }
@@ -178,11 +186,23 @@ final class GroupChatService: ObservableObject {
     /// Push is registered, has proven itself (`PushReliabilityState`), and watches every group:
     /// a silenced group or a quiet member gets no push (`collectWatchedGroupIds`), so then the
     /// pass keeps every beat.
+    /// Group pushes have to have proven themselves too (audit 2026-11-29,
+    /// `PushKindReliability.groups`): the 1:1 state alone slowed groups whose pushes never came.
     private var pushCoversGroupTraffic: Bool {
         let chat = ChatService.shared
-        guard chat.isPushChannelOperational(), chat.pushReliabilityState == .reliable else { return false }
+        guard chat.pushReliabilityState == .reliable, PushKindReliability.groups.isReliable else { return false }
+        return pushWatchesEveryGroup
+    }
+
+    /// Push is registered and every group's messages are pushed (no silenced group, no quiet
+    /// member): a message the pass finds then should have had a push.
+    private var pushWatchesEveryGroup: Bool {
+        guard ChatService.shared.isPushChannelOperational() else { return false }
         return groups.allSatisfy { !silentNotifications(for: $0.id) && quietMemberAddresses(for: $0.id).isEmpty }
     }
+
+    /// True while the all-groups pass runs with push watching every group.
+    private var judgingGroupPushes = false
 
     func stopLivePolling() {
         livePollSleepTask?.cancel()
@@ -202,13 +222,15 @@ final class GroupChatService: ObservableObject {
     /// One pass: the given groups' messages since the cursor, and control since it when asked.
     /// Rows go through the same ingest as the catch-up sync and the block scan, which dedupe
     /// by txId, so the deliberate overlap between passes is harmless.
+    /// True once the pass read everything it asked for.
+    @discardableResult
     private func pollIndexerForLiveGroupTraffic(
         groups: [GroupChat],
         includeControl: Bool,
         cursor: ReferenceWritableKeyPath<GroupChatService, UInt64>
-    ) async {
-        guard let wallet = WalletManager.shared.currentWallet else { return }
-        if await KasiaAPIClient.shared.shouldSkipIndexer() { return }
+    ) async -> Bool {
+        guard let wallet = WalletManager.shared.currentWallet else { return false }
+        if await KasiaAPIClient.shared.shouldSkipIndexer() { return false }
         let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
         if self[keyPath: cursor] == 0 { self[keyPath: cursor] = nowMs - Self.livePollStartLookbackMs }
         let since = self[keyPath: cursor] > Self.livePollRewindMs ? self[keyPath: cursor] - Self.livePollRewindMs : 0
@@ -222,7 +244,7 @@ final class GroupChatService: ObservableObject {
                 blindedIds.append(GroupCipher.deriveBlindedGroupId(blindingKey: blindingKey, memberXOnlyPubKey: memberPubKey).hexString)
             }
         }
-        guard !blindedIds.isEmpty else { return }
+        guard !blindedIds.isEmpty else { return false }
 
         let startCursor = self[keyPath: cursor]
         do {
@@ -242,7 +264,7 @@ final class GroupChatService: ObservableObject {
                     guard let response = try await KasiaAPIClient.shared.getGroupMessagesSince(blindedGroupIds: chunk, sinceBlockTime: page, limit: 200) else {
                         indexerLiveDeliveryAvailable = false
                         stopLivePolling()
-                        return
+                        return false
                     }
                     if !indexerLiveDeliveryAvailable {
                         AppLog.log("%@", "[GroupChatService] Indexer serves group 'since' reads; live delivery moves off the block stream")
@@ -273,9 +295,11 @@ final class GroupChatService: ObservableObject {
                 }
             }
             self[keyPath: cursor] = max(startCursor, reached ?? startCursor)
+            return true
         } catch {
             // The next tick tries again; the cursor stays where it was.
             AppLog.log("[GroupChatService] Live indexer poll failed: %@", error.localizedDescription)
+            return false
         }
     }
     /// Read from the (nonisolated) block-notification callback as a cheap pre-parse gate; written
@@ -2552,6 +2576,10 @@ final class GroupChatService: ObservableObject {
                 return
             } catch let error as GroupSendAccountChangedError {
                 throw error
+            } catch let error as SendOutcomeUnknownError {
+                // It may have gone out: another attempt would be a second, new transaction
+                // (audit 2026-11-29 G3). The caller treats it as maybe sent.
+                throw error
             } catch {
                 lastError = error
                 if i < attempts - 1 { try? await Task.sleep(nanoseconds: 1_800_000_000) }
@@ -2951,6 +2979,9 @@ final class GroupChatService: ObservableObject {
             )
             groupMessages[group.id, default: []].append(message)
             recordMentionIfAny(group: group, message: message)
+            if judgingGroupPushes, !message.isOutgoing {
+                PushKindReliability.groups.noteFound(txId: txId, blockTimeMs: blockTime)
+            }
             // Own message echoed back (sent from another device of this wallet, or self-stash
             // catch-up): keep the extension's own-txId list fresh so reactions to it are
             // recognized as personal in the push path. Rare (dedup drops re-served own sends
@@ -3222,8 +3253,13 @@ final class GroupChatService: ObservableObject {
               let privateKey = WalletManager.shared.getPrivateKey(),
               let selfPub = KaspaAddress.publicKey(from: wallet.publicAddress),
               let signingPub = try? schnorrXOnlyPublicKey(from: privateKey) else { return }
+        // Every answer here is this account's (its invites, its keys): after a switch mid-run
+        // the next one would be sealed and sent as the new account (audit 2026-11-29 G2).
+        let owner = wallet.publicAddress
+        func stillOwner() -> Bool { WalletManager.shared.currentWallet?.publicAddress == owner }
 
         for key in loadInviteAnswers().accepted where !loadInviteAnswers().published.contains(key) {
+            guard stillOwner() else { return }
             let parts = key.split(separator: ":")
             guard parts.count == 2,
                   let gid = Data(hexString: String(parts[0])),
@@ -3231,31 +3267,37 @@ final class GroupChatService: ObservableObject {
                   let payload = try? GroupCipher.buildSignedInviteAcceptPayload(groupId: gid, adminSigningPub: admin, signingPub: signingPub, privateKey: privateKey),
                   let json = try? JSONEncoder().encode(payload) else { continue }
             guard (try? await sendControlPayload(json, to: selfPub, from: wallet.publicAddress, privateKey: privateKey)) != nil else { continue }
+            // written into the account that sent it, not one switched to meanwhile
+            guard stillOwner() else { return }
             var answers = loadInviteAnswers()
             answers.published.append(key)
             saveInviteAnswers(answers)
         }
         for groupId in loadInviteAnswers().statusOutbox {
+            guard stillOwner() else { return }
             if var bag = try? keychain.loadGroupBag(groupId: groupId), let deviceId = Data(hexString: bag.deviceId) {
                 bag.msgCounter += 1
                 guard (try? keychain.saveGroupBag(bag)) != nil else { continue }
                 let sent = try? await sendMemberStatus(
                     .joined, groupId: groupId, rootHex: bag.groupRootEpoch, blindingKeyHex: bag.blindingKey, epoch: bag.currentEpoch,
-                    msgId: GroupCipher.buildMsgId(deviceId: deviceId, counter: bag.msgCounter)
+                    msgId: GroupCipher.buildMsgId(deviceId: deviceId, counter: bag.msgCounter), owner: owner
                 )
                 guard sent != nil else { continue }
             }
+            guard stillOwner() else { return }
             var answers = loadInviteAnswers()
             answers.statusOutbox.removeAll { $0 == groupId }
             saveInviteAnswers(answers)
         }
         for invite in groupInvites where invite.rejected == true {
+            guard stillOwner() else { return }
             let root = invite.latest
             let sent = try? await sendMemberStatus(
                 .declined, groupId: invite.groupId, rootHex: root.groupRootEpoch, blindingKeyHex: root.blindingKey, epoch: root.epoch,
-                msgId: GroupCipher.buildMsgId(deviceId: GroupCipher.generateDeviceId(), counter: 1)
+                msgId: GroupCipher.buildMsgId(deviceId: GroupCipher.generateDeviceId(), counter: 1), owner: owner
             )
             guard sent != nil else { continue }
+            guard stillOwner() else { return }
             groupInvites.removeAll { $0.id == invite.id }
             saveGroupInvites()
         }
@@ -3269,8 +3311,13 @@ final class GroupChatService: ObservableObject {
         rootHex: String,
         blindingKeyHex: String,
         epoch: UInt64,
-        msgId: Data
+        msgId: Data,
+        owner: String
     ) async throws {
+        // Only as the account the answer belongs to (audit 2026-11-29 G2).
+        guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+            throw GroupSendAccountChangedError()
+        }
         guard let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: rootHex),
               let blindingKey = Data(hexString: blindingKeyHex),
@@ -3793,13 +3840,14 @@ final class GroupChatService: ObservableObject {
 
     /// A send still pending from before this run started stays on Sending for good with nothing left
     /// working on it. Once per account, after its first catch-up has brought in any copy that did get
-    /// delivered: that copy replaces it, and anything else is marked failed so Retry appears.
+    /// delivered: that copy replaces it, and anything else is marked Not confirmed.
     private func settlePendingSendsFromBeforeThisRun(walletAddress: String) {
         guard leftoverPendingSendsCheckedWallets.insert(walletAddress).inserted else { return }
         let settled = store.settlePendingMessages(sentBeforeMs: runStartedAtMs)
-        for row in settled.failed {
+        // Not confirmed, not Failed: it may have gone out (audit 2026-11-29 G4).
+        for row in settled.unconfirmed {
             if let index = groupMessages[row.groupId]?.firstIndex(where: { $0.txId == row.txId }) {
-                groupMessages[row.groupId]?[index].deliveryStatus = .failed
+                groupMessages[row.groupId]?[index].deliveryStatus = .warning
             }
         }
         for row in settled.removed {

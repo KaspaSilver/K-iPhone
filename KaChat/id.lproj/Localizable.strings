@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Untuk menjual demi kUSDT, pilih alamat biasa: kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum, jadi alamat ini tidak bisa membayar kUSDT.";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "Beberapa entri dalam mata uang lain.";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "Alamat ini bukan milik akun ini, jadi K tidak akan membeli ke sana. Pilih alamat lain.";
+"Some Addresses Stay Shown" = "Beberapa Alamat Tetap Ditampilkan";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K tidak bisa memeriksa saldo kUSDT Anda, jadi alamat yang mungkin menyimpan kUSDT tetap di daftar. Coba Sembunyikan Semua lagi setelah terhubung.";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K tidak bisa menyiapkan alamat tujuan Kaspa Anda. Tidak ada yang dikirim. Coba lagi.";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Beli %@ KAS – pilih portofolio untuk menambahkannya. Nilainya terisi otomatis.";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Jual %@ KAS – pilih portofolio untuk menambahkannya. Nilainya terisi otomatis.";

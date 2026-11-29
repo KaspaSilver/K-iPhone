@@ -235,6 +235,12 @@ final class KaPostsScheduledStore: ObservableObject {
         guard !inFlight.contains(entry.id) else {
             return AppLocalization.string("This post is on its way right now, so it can't be cancelled.")
         }
+        // The account the post belongs to, captured before any wait: the cancel is signed by
+        // the current account, so it must still be the one `entries` were loaded for.
+        let wallet = loadedWallet
+        guard stillLoaded(wallet) else {
+            return KaPostsAPIClient.KaPostsAPIError.accountChanged.errorDescription
+        }
         inFlight.insert(entry.id)
         defer { inFlight.remove(entry.id) }
         let current = entries.first { $0.id == entry.id } ?? entry
@@ -258,10 +264,30 @@ final class KaPostsScheduledStore: ObservableObject {
                 rememberCancel(entry.id, key: cancelsKey)
             }
         }
-        entries.removeAll { $0.id == entry.id }
-        persist()
+        // Dropped from the owning account's list, even when another account loaded during the
+        // indexer call: removing from whatever `entries` held then left the post scheduled on
+        // its account, and a phone-only one still went out (audit 2026-11-29).
+        removeEntry(entry.id, forWallet: wallet)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(entry.id)])
         return nil
+    }
+
+    /// Removes one entry from `wallet`'s list: the loaded one in memory, another one on disk.
+    private func removeEntry(_ id: String, forWallet wallet: String?) {
+        guard let wallet, !wallet.isEmpty else { return }
+        if wallet == loadedWallet {
+            entries.removeAll { $0.id == id }
+            persist()
+            return
+        }
+        let storeKey = key(forWallet: wallet)
+        let defaults = UserDefaults.standard
+        guard let data = defaults.data(forKey: storeKey),
+              var stored = try? JSONDecoder().decode([KaPostScheduledEntry].self, from: data) else { return }
+        let before = stored.count
+        stored.removeAll { $0.id == id }
+        guard stored.count != before, let encoded = try? JSONEncoder().encode(stored) else { return }
+        defaults.set(encoded, forKey: storeKey)
     }
 
     // MARK: - Cancels still owed to the indexer
@@ -332,6 +358,10 @@ final class KaPostsScheduledStore: ObservableObject {
             // Read afresh: an earlier turn of this loop may have waited on the network.
             guard let entry = entries.first(where: { $0.id == id }), entry.status == .scheduled,
                   !inFlight.contains(id) else { continue }
+            // Cancelled by the person, with the indexer not told yet: never sent from here
+            // (audit 2026-11-29). Read each turn, since a cancel can land during a wait.
+            if let cancelsKey = pendingCancelsKey,
+               UserDefaults.standard.stringArray(forKey: cancelsKey)?.contains(id) == true { continue }
             // The indexer's to send until it has had its tick. After that an indexer that's
             // down would strand the post, so the phone sends the same signed transaction.
             if entry.onServer, entry.notBefore.addingTimeInterval(Self.indexerGrace) > now { continue }

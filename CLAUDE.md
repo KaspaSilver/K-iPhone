@@ -409,6 +409,21 @@ The old Add to Contacts row and the big Share Profile button are gone.
 - Short language detection: Hangul jamo alone offers nothing; 2-3 non-Latin letters need 0.5 for
   the language (variants summed); a detection redraws a room only when it now offers Translate.
 - The used-address cache (`kachat_used_addresses_v1`) lives in memory with coalesced writes.
+**Rules from the 2026-11-29 audit (K Desktop's and K Android's findings, AUDIT_2026-11-29.md):**
+- A fresh regular address is never handed out twice: anything that shows one takes it through
+  `holdFreshRegularIndex(for:)` (card buy, kUSDT Receive, Trestly, swap payout) and releases it if
+  unused; waiting, handed-out and Receive-pointer slots are skipped (`isFreshRegularIndexTaken`).
+  Swap pays to exactly the address it previewed.
+- An unknown balance is "--", never 0 or part of a sum, and is never cached as 0.
+- Posts off cancels the undo countdowns and the outage probe; nothing asks the Posts indexer.
+- Push pacing is per kind (`PushKindReliability`): rooms and groups slow down only while their own
+  pushes arrive. A slow pass's turn counts only when it completes. A pushed room is read every
+  beat until its message lands.
+- Nothing marks a chat or group read while K isn't active.
+- Portfolio entries carry their currency; totals never mix currencies. Fiat uses the currency's
+  own decimals (`currencyMinorUnits`) and never shows "-0".
+- Site signing refuses block / unblock and three-base64-field profile strings.
+
 **Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone: KaChat's
 Nextcloud backs up contacts only), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's
 `CoinControlView` there, showing spending and KasSigner coin labels), the full `.kachat` market (claim,

@@ -31,8 +31,22 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
     /// Written for a Nextcloud portfolio sync this app no longer has; kept so saved rows
     /// round-trip unchanged. Nothing reads it.
     var updatedAt: Date? = nil
+    /// The currency `fiatValue` is in (`AppCurrency.rawValue`, "usd"). Nil only on rows saved
+    /// before it existed, which `PortfolioViewModel.setCurrentWallet` stamps once with the app's
+    /// currency at that moment. Without it a switch from USD to EUR added dollars bought to euros
+    /// held and called the sum EUR (audit 2026-11-29).
+    var fiatCurrency: String? = nil
 
     var amountKas: Double { Double(amountSompi) / 100_000_000.0 }
+
+    /// The currency `fiatValue` is in, nil when unknown (a legacy row not yet stamped).
+    var fiatAppCurrency: AppCurrency? { fiatCurrency.flatMap(AppCurrency.init(rawValue:)) }
+
+    /// True when `fiatValue` can be added to figures in `currency`: same currency, or not yet
+    /// known (legacy rows are stamped on load, so that's only ever a moment).
+    func fiatIsIn(_ currency: AppCurrency) -> Bool {
+        fiatCurrency == nil || fiatCurrency == currency.rawValue
+    }
 
     init(
         id: String,
@@ -43,7 +57,8 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
         notes: String?,
         portfolioId: UUID,
         sourceAddress: String? = nil,
-        sourceTxId: String? = nil
+        sourceTxId: String? = nil,
+        fiatCurrency: AppCurrency? = nil
     ) {
         self.id = id
         self.type = type
@@ -54,6 +69,7 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
         self.portfolioId = portfolioId
         self.sourceAddress = sourceAddress
         self.sourceTxId = sourceTxId
+        self.fiatCurrency = fiatCurrency?.rawValue
     }
 
     /// Rows persisted before multi-portfolio support won't have `portfolioId` in their JSON.
@@ -73,6 +89,7 @@ struct PortfolioTransaction: Identifiable, Codable, Equatable {
         sourceAddress = try container.decodeIfPresent(String.self, forKey: .sourceAddress)
         sourceTxId = try container.decodeIfPresent(String.self, forKey: .sourceTxId)
         updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt)
+        fiatCurrency = try container.decodeIfPresent(String.self, forKey: .fiatCurrency)
     }
 }
 
@@ -140,6 +157,9 @@ struct PortfolioFeeRecord: Codable, Identifiable, Equatable {
     let amountSompi: Int64
     let timestamp: Date
     var fiatValue: Double?
+    /// The currency `fiatValue` is in (`AppCurrency.rawValue`); nil on records saved before it
+    /// existed, stamped on load like a row's (audit 2026-11-29).
+    var fiatCurrency: String? = nil
 
     var id: String { "\(portfolioId.uuidString):\(txId)" }
     var amountKas: Double { Double(amountSompi) / 100_000_000.0 }
@@ -152,6 +172,9 @@ struct PortfolioFeeSummary: Equatable {
     var totalFiat: Double = 0
     var count = 0
     var unpricedCount = 0
+    /// Some priced fee is in another currency than the app's, so `totalFiat` isn't one figure
+    /// and the card shows a dash instead (audit 2026-11-29).
+    var fiatCurrencyMismatch = false
 }
 
 /// Realized profit and loss for one calendar year: every sell dated in that year, against the
@@ -167,6 +190,9 @@ struct RealizedPL: Equatable {
     var uncoveredKas: Double = 0
     /// Rows in the calculation whose price is still loading (they count as 0 until it lands).
     var pendingPriceCount = 0
+    /// A buy or sell is recorded in another currency than the app's: the sums would mix the two,
+    /// so the card shows a dash instead (audit 2026-11-29).
+    var fiatCurrencyMismatch = false
 
     var amount: Double { proceeds - costBasis }
 }
@@ -194,6 +220,10 @@ struct PortfolioSummary: Equatable {
     /// Lifetime cost basis per KAS across every buy (totalInvested / total KAS ever bought) —
     /// not divided by current holdings, so a sell doesn't change it. Nil with no buys yet.
     var averageBuyPriceUsd: Double?
+    /// A buy or sell is recorded in another currency than the app's, so Invested, P&L, its
+    /// percent and Avg. Buy Price would add two currencies together: shown as a dash instead.
+    /// Holdings and Current Value don't depend on it (audit 2026-11-29).
+    var fiatCurrencyMismatch = false
 }
 
 /// A single (timestamp, value) sample, used for both raw KAS/USD price history and the

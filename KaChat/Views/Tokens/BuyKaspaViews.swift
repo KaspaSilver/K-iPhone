@@ -83,6 +83,8 @@ struct BuyKaspaView: View {
     /// K's Ethereum address for this account; nil when its words aren't on this phone.
     @State private var ethereumAddress: String?
     @State private var checkedWords = false
+    /// The address picked isn't this account's (audit 2026-11-29): said under the list, never used.
+    @State private var targetRefused = false
 
     /// Opened to fund the chatting address (a chat's "Fund your chatting address" card): Choose an
     /// Address with the Chatting Address picked to start with.
@@ -124,11 +126,16 @@ struct BuyKaspaView: View {
                 ethereumAddress = EthereumAccount.address()
                 checkedWords = true
             }
-            if fresh == nil, let next = TokenWallet.shared.freshReceiveAddress() {
+            if fresh == nil, case .address = step, let next = TokenWallet.shared.freshReceiveAddress(for: .cardBuy) {
                 fresh = FreshAddress(index: next.index, address: next.address)
             }
         }
-        .onDisappear { tracker.screenOpen = false }
+        .onDisappear {
+            tracker.screenOpen = false
+            // Shown but never taken to Trestly's page: other screens may give it out. Once the page
+            // had it, it stays held for this run (an order may still be paid; audit 2026-11-29).
+            if case .address = step { TokenWallet.shared.releaseFreshReceiveAddress(for: .cardBuy) }
+        }
     }
 
     private func swap(_ buy: CardBuy) {
@@ -162,6 +169,14 @@ struct BuyKaspaView: View {
                 guard let picked else { return }
                 target = picked
             }
+            // only an address of the signed-in account: kUSDT bought by card lands where this
+            // says, so one carried over from another account (or a stale pick) is refused
+            guard WalletManager.shared.isOwnRegularAddress(target.address, spendingIndex: target.spendingIndex) else {
+                targetRefused = true
+                Haptics.error()
+                return
+            }
+            targetRefused = false
             TokenWallet.shared.noteReceiveAddressShown(target.address)
             withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = .page(target, session: nil) }
         } content: {
@@ -194,6 +209,12 @@ struct BuyKaspaView: View {
                                 picked = TrestlyTarget(label: label, address: address, spendingIndex: index)
                             }
                         }
+                    }
+                    if targetRefused {
+                        Text("This address isn't one of this account's addresses, so K won't buy to it. Pick another address.")
+                            .font(.footnote)
+                            .foregroundColor(.red)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     if checkedWords && ethereumAddress == nil {
                         Text("K needs this account's recovery words on this phone to buy with a card.")

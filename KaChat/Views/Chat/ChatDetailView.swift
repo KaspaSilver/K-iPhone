@@ -1084,15 +1084,28 @@ struct ChatDetailView: View {
             // read per bump (store fetch + read-status write + notification sweep each
             // time) stormed the main thread into a ~1min hang on resume. One mark after the
             // burst quiets down.
-            guard count > 0, conversation != nil, !reactiveReadMarkPending else { return }
+            // Only while K is in front (audit 2026-11-29): with Notification Center, Control
+            // Center or the app switcher up (.inactive) or K in the background, a message that
+            // arrived lost its unread and its notification without anyone seeing it. The
+            // didBecomeActive mark below catches up once K is in front again.
+            guard count > 0, conversation != nil, !reactiveReadMarkPending,
+                  UIApplication.shared.applicationState == .active else { return }
             reactiveReadMarkPending = true
             Task {
                 try? await Task.sleep(nanoseconds: 600_000_000)
                 reactiveReadMarkPending = false
+                guard UIApplication.shared.applicationState == .active else { return }
                 if let current = conversation, current.unreadCount > 0 {
                     await chatService.markConversationAsRead(current)
                 }
             }
+        }
+        // What arrived while K wasn't in front is read once it is, if this chat is still the
+        // one open (audit 2026-11-29). A chat left under another tab isn't the active one.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            guard chatService.activeConversationAddress == contact.address,
+                  let current = conversation, current.unreadCount > 0 else { return }
+            Task { await chatService.markConversationAsRead(current) }
         }
         .navigationBarTitleDisplayMode(.inline)
         // While the message box has focus, the system Back's first tap only dropped the focus and
@@ -5754,7 +5767,10 @@ struct ChatDetailView: View {
     /// The + sheet's Tip: Tip In (Settings > Customization > Tipping) picks Kaspa, kUSDT or asking;
     /// a Kaspa tip with a default amount goes at once (at most 10 KAS, as on a KaPost), from Tips
     /// From, as an ordinary payment in this chat. kUSDT is the chat's Send Dollars.
-    private func tipFromChat() {
+    /// A tip waiting for the KAS price in its currency (one wait at a time).
+    @State private var waitingForTipPrice = false
+
+    private func tipFromChat(afterPriceWait: Bool = false) {
         let settings = settingsViewModel.settings
         switch settings.kaPostsTipAssetInUse {
         case .kusdt:
@@ -5776,6 +5792,20 @@ struct ChatDetailView: View {
             showToast(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping."),
                              KaPostsSettingsView.instantTipMinimumText), style: .error)
         case .noPrice(let fiatText):
+            // no recent price in the tip's currency: wait for one fetch, then try once more (audit
+            // 2026-11-29; it only puts the tip card in the composer, nothing is sent here)
+            if !afterPriceWait, !waitingForTipPrice {
+                waitingForTipPrice = true
+                let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
+                let account = WalletManager.shared.currentWallet?.publicAddress
+                Task { @MainActor in
+                    _ = await KasPriceModel.shared.loadFreshPrice(in: currency)
+                    waitingForTipPrice = false
+                    guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
+                    tipFromChat(afterPriceWait: true)
+                }
+                return
+            }
             Haptics.error()
             showToast(String(format: AppLocalization.string("Tip didn't send: there is no recent KAS price to turn %@ into KAS."), fiatText), style: .error)
         case .send(let sompi, let fiatText):

@@ -1187,8 +1187,11 @@ extension KaPostsAPIClient {
         let transaction: KaspaRpcTransaction
     }
 
-    /// Builds and signs the post transaction for `text` without submitting it.
-    func buildScheduledPost(text: String, mentionedPubkeys: [String] = []) async throws -> ScheduledTransaction {
+    /// Builds and signs the post transaction for `text` without submitting it. `expectedOwner`
+    /// is the account the post was scheduled as: checked here, after the caller's mention lookup
+    /// waited, and again in the send queue, so another account never signs it (audit 2026-11-29).
+    func buildScheduledPost(text: String, mentionedPubkeys: [String] = [], expectedOwner: String? = nil) async throws -> ScheduledTransaction {
+        try Self.checkOwner(expectedOwner)
         let marked = Self.kaChatMarker + text
         let b64 = KaPostsProtocol.b64(marked)
         let pubkey = try requesterPubkey()
@@ -1211,6 +1214,8 @@ extension KaPostsAPIClient {
         // its time. Its coins are held before the queue moves on; the scheduled store holds them
         // for good once `add` records the entry, right after.
         return try await ChatService.shared.enqueueOutgoingTxOperation {
+            // The queue may have waited behind other sends.
+            try Self.checkOwner(expectedOwner ?? wallet.publicAddress)
             let scheduled = try await Self.buildScheduledTransaction(
                 payload: payload, address: wallet.publicAddress, privateKey: privateKey
             )
@@ -1665,6 +1670,9 @@ enum KaPostsFeature {
         } else {
             KaPostsNotificationService.shared.stop()
             ChatService.clearDeliveredNotifications(threadIdentifier: "kaposts")
+            // Likes, reposts and posts still in their 5 s undo countdown don't go out once Posts
+            // is off (audit 2026-11-29).
+            KaPostsActionScheduler.shared.cancelAll()
         }
         SharedDataManager.syncNotificationSettingsForExtension()
         if !isEnabled { KaPostsDeepLink.clearPending() }

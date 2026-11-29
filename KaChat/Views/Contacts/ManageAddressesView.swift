@@ -50,6 +50,9 @@ struct ManageAddressesView: View {
     /// and shrunk per-row the moment each probe lands, so low rows resolve within a second
     /// or two of the screen opening instead of when the whole sweep ends.
     @State private var unknownUsedAddresses: Set<String> = []
+    /// Rows whose balance the last read couldn't learn (the node didn't answer and nothing was
+    /// saved): they show "--", and the Total does too, never 0 or a partial sum (audit 2026-11-29).
+    @State private var unknownBalanceAddresses: Set<String> = []
     /// Quantum (KIP-22) rows whose key is on chain (they spent once): the shield is off for
     /// good. Seeded from the local marks, confirmed per row by the on-chain probe.
     @State private var quantumSpentAddresses: Set<String> = []
@@ -345,16 +348,18 @@ struct ManageAddressesView: View {
         // The history probe for this address failed on the last load: used-ness is unknown,
         // and claiming "Unused" could invite address reuse. Pull to refresh re-checks.
         let usedUnknown = !isUsed && unknownUsedAddresses.contains(entry.address)
+        // a balance the read couldn't learn reads "--", never 0 (audit 2026-11-29)
+        let balance: UInt64? = unknownBalanceAddresses.contains(entry.address) ? nil : entry.balanceSompi
 
         return ManagedAddressCard(
             name: entry.displayLabel,
-            amount: Self.kasAmount(entry.balanceSompi),
+            amount: Self.kasAmount(balance),
             canSend: entry.balanceSompi > 0,
             used: isUsed ? .used : (usedUnknown ? .checking : .unused),
             ownsUsername: domainOwningAddresses.contains(entry.address),
             quantum: quantumState(for: entry),
             nameAccessory: { EmptyView() },
-            detail: { KaspaFiatText(sompi: entry.balanceSompi) },
+            detail: { if let balance { KaspaFiatText(sompi: balance) } },
             onCopy: {
                 UIPasteboard.general.string = entry.address
                 // A copied address can be handed out for kUSDT like Receive's: the regular look
@@ -400,8 +405,14 @@ struct ManageAddressesView: View {
     /// Nil while the chatting address's balance is unknown, so the Total shows "--" instead of
     /// a figure that silently leaves that part out.
     private var totalBalanceSompi: UInt64? {
-        guard let chatting = walletManager.currentWallet?.balanceSompi else { return nil }
-        return chatting + entries.reduce(0) { $0 + $1.balanceSompi }
+        guard let chatting = walletManager.currentWallet?.balanceSompi, let spending = spendingBalanceSompi else { return nil }
+        return chatting.addingSaturated(spending)
+    }
+
+    /// Every spending address's Kaspa; nil while any of them is unknown (audit 2026-11-29).
+    private var spendingBalanceSompi: UInt64? {
+        guard !entries.contains(where: { unknownBalanceAddresses.contains($0.address) }) else { return nil }
+        return entries.reduce(UInt64(0)) { $0.addingSaturated($1.balanceSompi) }
     }
 
     /// The total in the same card as an address's own page (`AddressBalanceCard`, as KaPay has
@@ -412,7 +423,7 @@ struct ManageAddressesView: View {
             // what makes it up, under it (owner, 2026-11-28): the Chatting Address, then the rest
             KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi, parts: [
                 (AppLocalization.string("Chatting"), walletManager.currentWallet?.balanceSompi),
-                (AppLocalization.string("Spending"), entries.reduce(0) { $0 + $1.balanceSompi }),
+                (AppLocalization.string("Spending"), spendingBalanceSompi),
             ])
         } else {
             AddressBalanceCard(label: AppLocalization.string("Total Balance"), amount: "-- \(KaspaUnit.symbol)", detail: nil)
@@ -613,12 +624,15 @@ struct ManageAddressesView: View {
             showToast(AppLocalization.string("This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first."))
             return
         }
+        let owner = walletManager.currentWallet?.publicAddress
         Task {
             let ok = await walletManager.setSpendingAddressHidden(index: entry.index, hidden: true)
             guard ok else {
                 showToast("This address can't be hidden.")
                 return
             }
+            // another account's rows are never written under this one's (audit 2026-11-29 S1)
+            guard owner != nil, walletManager.currentWallet?.publicAddress == owner else { return }
             if let position = entries.firstIndex(where: { $0.id == entry.id }) {
                 var updated = entries[position]
                 updated.hidden = true
@@ -662,12 +676,16 @@ struct ManageAddressesView: View {
     /// Every address Manage kUSDT lists is shown here too (owner's call, 2026-11-20): one hidden
     /// here (Hide, Hide All, an older choice) is shown again, and stays checked in Address Visibility.
     private func showKusdtListedAddresses() async {
+        let owner = walletManager.currentWallet?.publicAddress
         let tokens = TokenWallet.shared
         await tokens.refreshIfStale()
+        // the rows on screen are the account this started for (audit 2026-11-29 S1)
+        guard owner != nil, walletManager.currentWallet?.publicAddress == owner else { return }
         let listed = tokens.listedSpendingIndices()
         var changed = false
         for (i, entry) in entries.enumerated() where entry.hidden && listed.contains(entry.index) {
             guard await walletManager.setSpendingAddressHidden(index: entry.index, hidden: false) else { continue }
+            guard walletManager.currentWallet?.publicAddress == owner else { return }
             if i < entries.count, entries[i].index == entry.index { entries[i].hidden = false }
             changed = true
         }
@@ -683,7 +701,14 @@ struct ManageAddressesView: View {
             if !cached.isEmpty { entries = cached }
         }
         isLoading = entries.isEmpty
+        // Every write below is for the account this load started for: after an account switch
+        // mid-load, its rows went on screen and into the other account's cache (audit 2026-11-29 S1).
+        let owner = walletManager.currentWallet?.publicAddress
+        func stillOwner() -> Bool { owner != nil && walletManager.currentWallet?.publicAddress == owner }
         let baseEntries = await walletManager.getSpendingAddressList()
+        guard stillOwner() else { return }
+        let unknownBalances = walletManager.unknownSpendingBalances()
+        if unknownBalanceAddresses != unknownBalances { unknownBalanceAddresses = unknownBalances }
 
         // Resolve everything answerable WITHOUT a network probe before the rows paint:
         // funded rows are used by definition (a balance proves history - persist that, it's
@@ -749,7 +774,7 @@ struct ManageAddressesView: View {
         var batch: [String: Bool] = [:]
         var lastFlush = Date()
         func flush() {
-            guard !batch.isEmpty else { return }
+            guard !batch.isEmpty, stillOwner() else { return }
             var updated = entries
             for position in updated.indices {
                 if let used = batch[updated[position].address] { updated[position].everUsed = used }
@@ -778,6 +803,7 @@ struct ManageAddressesView: View {
             }
         }
         flush()
+        guard stillOwner() else { return }
 
         // Persist the freshly-loaded snapshot so the NEXT open paints instantly from cache.
         walletManager.storeSpendingAddressListCache(entries)
@@ -787,6 +813,7 @@ struct ManageAddressesView: View {
         let addresses = (walletManager.currentWallet.map { [$0.publicAddress] } ?? []) + baseEntries.map { $0.address }
         // the addresses holding a .kachat name
         let owners = await KachatNamesRegistry.shared.ownersOfNames(among: addresses)
+        guard stillOwner() else { return }
         if domainOwningAddresses != owners { domainOwningAddresses = owners }
     }
 
@@ -839,6 +866,9 @@ struct ManageAddressesView: View {
             let primaryIndex = walletManager.currentSpendingAddressIndex
             // One chain per row: recycling considers only hidden unused rows of the chain asked
             // for, and the fresh path extends that chain.
+            // Never a slot handed out elsewhere (a receive address waiting for its first payment,
+            // the Receive QR's, a fresh one a screen shows) or one whose balance is unknown: it
+            // would go to two people (audit 2026-11-29).
             let candidates = entries
                 .sorted { $0.index < $1.index }
                 .filter { entry in
@@ -847,6 +877,8 @@ struct ManageAddressesView: View {
                         && entry.index != primaryIndex
                         && entry.balanceSompi == 0
                         && !entry.everUsed
+                        && !unknownBalanceAddresses.contains(entry.address)
+                        && !walletManager.isFreshRegularIndexTaken(entry.index)
                 }
             var chosen: Int?
             let probeDeadline = Date().addingTimeInterval(2.0)
@@ -855,6 +887,8 @@ struct ManageAddressesView: View {
                 // this row (either way) while an earlier iteration's probe was in flight.
                 let live = entries.first(where: { $0.address == candidate.address }) ?? candidate
                 if live.everUsed || live.balanceSompi > 0 || !live.hidden { continue }
+                // a probe awaited: something may have handed it out meanwhile
+                if walletManager.isFreshRegularIndexTaken(candidate.index) { continue }
                 if !unknownUsedAddresses.contains(candidate.address) {
                     // Confirmed unused this session - the true lowest recyclable row.
                     chosen = candidate.index
@@ -869,7 +903,7 @@ struct ManageAddressesView: View {
                     entries[position].everUsed = used
                 }
                 unknownUsedAddresses.remove(candidate.address)
-                if !used {
+                if !used, !walletManager.isFreshRegularIndexTaken(candidate.index) {
                     chosen = candidate.index
                     break
                 }
@@ -886,9 +920,9 @@ struct ManageAddressesView: View {
                 if quantum {
                     index = await walletManager.generateNextQuantumAddress()
                 } else {
-                    // past the regular chain's all-time end: never revealed, funded or handed out
-                    await walletManager.generateNextSpendingAddress()
-                    index = walletManager.maxSpendingAddressIndex
+                    // past the regular chain's all-time end and past every slot handed out
+                    // elsewhere: never revealed, funded or given to anyone (audit 2026-11-29)
+                    index = await walletManager.generateFreshRegularAddress()
                 }
                 if let address = walletManager.spendingAddress(at: index) {
                     entries.append(SpendingAddressEntry(
@@ -2621,6 +2655,10 @@ private struct SpendingAddressVisibilityView: View {
     @State private var entries: [SpendingAddressEntry] = []
     @State private var isLoading = true
     @State private var showHideAllConfirm = false
+    /// Hide All is checking kUSDT balances first (audit 2026-11-29).
+    @State private var isHidingAll = false
+    /// kUSDT balances couldn't be read, so addresses that may hold some stayed shown.
+    @State private var showHideAllKusdtNote = false
 
     var body: some View {
         NavigationStack {
@@ -2639,9 +2677,18 @@ private struct SpendingAddressVisibilityView: View {
             } message: {
                 Text("Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total.")
             }
+            .alert("Some Addresses Stay Shown", isPresented: $showHideAllKusdtNote) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected.")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Hide All") { showHideAllConfirm = true }
+                    if isHidingAll {
+                        ProgressView()
+                    } else {
+                        Button("Hide All") { showHideAllConfirm = true }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -2661,7 +2708,11 @@ private struct SpendingAddressVisibilityView: View {
         let chattingRows = quantum ? 0 : 1
         let shown = chain.filter { !$0.hidden }.count + chattingRows
         // Hidden addresses count too: their Kaspa is still in the account's total.
-        let balance = chain.reduce(quantum ? 0 : walletManager.currentWallet?.balanceSompi ?? 0) { $0 + $1.balanceSompi }
+        let balance = chain.reduce(quantum ? 0 : walletManager.currentWallet?.balanceSompi ?? 0) { $0.addingSaturated($1.balanceSompi) }
+        // any part unknown (the read failed, nothing saved): "--", never a partial sum (audit 2026-11-29)
+        let unknown = walletManager.unknownSpendingBalances()
+        let balanceKnown = (quantum || walletManager.currentWallet?.balanceSompi != nil)
+            && !chain.contains(where: { unknown.contains($0.address) })
         return NavigationLink {
             AddressVisibilityChainList(quantum: quantum, entries: $entries, isLoading: isLoading)
         } label: {
@@ -2681,9 +2732,9 @@ private struct SpendingAddressVisibilityView: View {
                         HStack(spacing: 6) {
                             Text("\(shown) of \(chain.count + chattingRows) shown")
                                 .foregroundColor(.secondary)
-                            Text(verbatim: KaspaUnit.amount(balance))
+                            Text(verbatim: balanceKnown ? KaspaUnit.amount(balance) : "-- \(KaspaUnit.symbol)")
                                 .fontWeight(.semibold)
-                                .foregroundColor(balance > 0 ? .accentColor : .secondary)
+                                .foregroundColor(balanceKnown && balance > 0 ? .accentColor : .secondary)
                         }
                         .font(.caption.monospaced())
                         .lineLimit(1)
@@ -2716,16 +2767,39 @@ private struct SpendingAddressVisibilityView: View {
     }
 
     /// Every revealed address hidden, both chains: the list starts from nothing.
+    ///
+    /// Only once kUSDT balances are known for this account (audit 2026-11-29): an address holding
+    /// kUSDT always shows here, and with the balances not loaded (or the lookup failing) the
+    /// listed set was empty, so every kUSDT address was hidden. Hide All now reads them first;
+    /// when that can't be done, every address that may hold kUSDT (on its list, holding it at
+    /// the last lookup, with kUSDT history) stays shown, and it says so.
     private func hideAll() {
-        walletManager.hideAllSpendingAddresses()
-        // An empty address on Manage kUSDT's list comes off it too (owner, 2026-11-28: Hide All
-        // left an address with nothing on it): only one holding kUSDT stays, shown here as well,
-        // since an address Manage kUSDT lists always shows here.
-        TokenWallet.shared.setShownEmptyIndices([], of: .kusdt)
-        let listed = TokenWallet.shared.listedSpendingIndices()
-        entries = entries.map { var e = $0; e.hidden = !listed.contains(e.index); return e }
+        guard !isHidingAll else { return }
+        isHidingAll = true
         Task {
-            for index in listed { _ = await walletManager.setSpendingAddressHidden(index: index, hidden: false) }
+            defer { isHidingAll = false }
+            let owner = walletManager.currentWallet?.publicAddress
+            let tokens = TokenWallet.shared
+            let held = await tokens.freshHoldingIndices(of: .kusdt)
+            // the account may have changed while the balances were read
+            guard owner != nil, walletManager.currentWallet?.publicAddress == owner else { return }
+            let keep: Set<Int>
+            if held != nil {
+                // An empty address on Manage kUSDT's list comes off it too (owner, 2026-11-28:
+                // Hide All left an address with nothing on it): only one holding kUSDT stays,
+                // shown here as well, since an address Manage kUSDT lists always shows here.
+                tokens.setShownEmptyIndices([], of: .kusdt)
+                keep = tokens.listedSpendingIndices()
+            } else {
+                keep = tokens.possibleHoldingIndices(of: .kusdt)
+            }
+            walletManager.hideAllSpendingAddresses()
+            entries = entries.map { var e = $0; e.hidden = !keep.contains(e.index); return e }
+            for index in keep { _ = await walletManager.setSpendingAddressHidden(index: index, hidden: false) }
+            if held == nil {
+                Haptics.error()
+                showHideAllKusdtNote = true
+            }
         }
     }
 }

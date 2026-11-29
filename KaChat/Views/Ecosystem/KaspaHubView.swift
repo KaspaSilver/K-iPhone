@@ -648,6 +648,9 @@ struct KaspaHubMenu: View {
         layout.visibleHub
     }
 
+    /// The rows' measured height (`HubMenuHeightKey`).
+    @State private var menuContentHeight: CGFloat = 0
+
     private func panel(maxHeight: CGFloat) -> some View {
         ScrollViewReader { proxy in
         ScrollView {
@@ -695,14 +698,22 @@ struct KaspaHubMenu: View {
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 6)
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: HubMenuHeightKey.self, value: geo.size.height)
+            })
+        }
+        .onPreferenceChange(HubMenuHeightKey.self) { height in
+            if height > 0, abs(height - menuContentHeight) > 0.5 { menuContentHeight = height }
         }
         // kept between opens now, so each open starts at the top, as a new list did
         .onChange(of: menu.isPresented) { presented in
             if presented, let first = alphabeticalTabs.first { proxy.scrollTo(first.id, anchor: .top) }
         }
         }
-        // its rows' height (about 48 pt each), at most half the screen, scrolling past that
-        .frame(height: min(CGFloat(layout.visibleHub.count) * 48 + 16, maxHeight))
+        // its rows' measured height (larger text and 6+ rows were cut by the old 48 pt estimate;
+        // audit 2026-11-29), at most half the screen, scrolling past that
+        .frame(height: min(menuContentHeight > 0 ? menuContentHeight
+                                                 : CGFloat(layout.visibleHub.count) * 50 + 16, maxHeight))
         .background(menuGlass)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
@@ -789,4 +800,10 @@ struct KaspaHubSettingsView: View {
             }
         }
     }
+}
+
+/// The Kaspa Hub menu's rows, measured, so the panel is exactly as tall as them.
+private struct HubMenuHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

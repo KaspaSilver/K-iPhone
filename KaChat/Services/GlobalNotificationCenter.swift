@@ -254,14 +254,24 @@ final class GlobalNotificationCenter: ObservableObject {
 
     /// The bell's Clear All (owner, 2026-11-28).
     func clearAll() {
-        guard !loadedAddress.isEmpty, !entries.isEmpty else { return }
-        if let newestMention = entries.filter({ $0.source == .mention }).map(\.timestamp).max(),
+        remove(ids: entries.map(\.id))
+    }
+
+    /// The bell's Clear All of the rows it showed: rows held back while older Posts pages were
+    /// still to come weren't seen, so they stay (audit 2026-11-29). The mention cut-off is set
+    /// from the removed rows only.
+    func remove(ids: [String]) {
+        let ids = Set(ids)
+        guard !loadedAddress.isEmpty, !ids.isEmpty else { return }
+        let removed = entries.filter { ids.contains($0.id) }
+        guard !removed.isEmpty else { return }
+        if let newestMention = removed.filter({ $0.source == .mention }).map(\.timestamp).max(),
            newestMention > mentionsClearedThrough {
             mentionsClearedThrough = newestMention
             UserDefaults.standard.set(NSNumber(value: newestMention), forKey: mentionsClearedKey)
         }
-        rememberRemoved(entries.map(\.id))
-        entries = []
+        rememberRemoved(removed.map(\.id))
+        entries.removeAll { ids.contains($0.id) }
         pendingSave?.cancel()
         pendingSave = nil
         persist()

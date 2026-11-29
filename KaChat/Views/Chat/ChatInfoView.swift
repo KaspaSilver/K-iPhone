@@ -710,7 +710,8 @@ struct ChatInfoView: View {
     }
 
     private func loadFollowCounts() async {
-        guard !isBot else { return }
+        // Posts off: the counts are hidden, so nothing is asked of its indexer (audit 2026-11-29)
+        guard !isBot, KaPostsFeature.isEnabled else { return }
         let pubkey: String?
         if isSelf {
             pubkey = try? KaPostsAPIClient.shared.requesterPubkey()

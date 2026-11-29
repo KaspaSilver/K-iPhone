@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "要换成 kUSDT，请选择普通地址：kUSDT 不能存放在抗量子地址上。";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT 不能存放在抗量子地址上，因此不能用此地址购买 kUSDT。";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "部分记录使用的是其他货币。";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "此地址不属于该账户，K 不会购买到此地址。请选择其他地址。";
+"Some Addresses Stay Shown" = "部分地址仍保持显示";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K 无法检查你的 kUSDT 余额，因此可能持有 kUSDT 的地址会保留在列表中。连接后请再试一次“全部隐藏”。";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K 无法设置 Kaspa 的接收地址。未发送任何内容。请重试。";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "买入 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "卖出 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";

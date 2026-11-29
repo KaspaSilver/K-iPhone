@@ -87,7 +87,8 @@ final class KaPostsIndexerHealth: ObservableObject {
     }
 
     private func markDown() {
-        guard !isDown else { return }
+        // Posts switched off: nothing to fall back for, and no probe (audit 2026-11-29)
+        guard !isDown, KaPostsFeature.isEnabled else { return }
         isDown = true
         probePassesInARow = 0
         AppLog.log("[KaPosts] The indexer isn't answering: saved pages and the chain from here")
@@ -98,6 +99,11 @@ final class KaPostsIndexerHealth: ObservableObject {
                 try? await Task.sleep(nanoseconds: Self.probeIntervalNanos)
                 guard !Task.isCancelled else { return }
                 guard UIApplication.shared.applicationState == .active else { continue }
+                // Posts switched off since: stop probing, nothing reads the feed
+                guard KaPostsFeature.isEnabled else {
+                    self?.probeTask = nil
+                    return
+                }
                 let passed = await KaPostsAPIClient.shared.probeIndexer()
                 guard let self, !Task.isCancelled, self.isDown else { return }
                 guard passed else { self.probePassesInARow = 0; continue }

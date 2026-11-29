@@ -964,6 +964,8 @@ final class WalletManager: ObservableObject {
                     // rooms' deletes for everyone (`PublicChatStore.recordDelete`)
                     "kachat_room_deletes_v2_\(lowered)",
                     "kachat_broadcast_last_read_\(lowered)",
+                    // rooms' rows indexed late, still unread (`noteLateUnread`, audit 2026-11-29)
+                    "kachat_broadcast_late_unread_\(lowered)",
                     "kachat_broadcast_manual_unread_\(lowered)",
                     "kaposts_broadcast_default_bells_\(lowered)"
                 ] {

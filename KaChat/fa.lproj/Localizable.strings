@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "برای فروش در برابر kUSDT یک آدرس معمولی انتخاب کنید: kUSDT روی آدرس مقاوم در برابر کوانتوم نگه داشته نمی‌شود.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT روی آدرس مقاوم در برابر کوانتوم نگه داشته نمی‌شود، پس این آدرس نمی‌تواند هزینهٔ kUSDT را بپردازد.";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "برخی ورودی‌ها به ارز دیگری هستند.";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "این آدرس جزو آدرس‌های این حساب نیست، پس K به آن خرید نمی‌کند. آدرس دیگری انتخاب کنید.";
+"Some Addresses Stay Shown" = "برخی آدرس‌ها نمایش داده می‌مانند";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K نتوانست موجودی kUSDT شما را بررسی کند، پس آدرس‌هایی که ممکن است kUSDT داشته باشند در فهرست می‌مانند. پس از اتصال دوباره «پنهان کردن همه» را امتحان کنید.";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K نتوانست آدرسی را که کاسپای شما به آن می‌رسد آماده کند. چیزی ارسال نشد. دوباره تلاش کنید.";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "خرید %@ KAS – انتخاب کنید به کدام سبد اضافه شود. ارزش آن خودکار پر می‌شود.";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "فروش %@ KAS – انتخاب کنید به کدام سبد اضافه شود. ارزش آن خودکار پر می‌شود.";

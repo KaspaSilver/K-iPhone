@@ -2755,7 +2755,8 @@ extension ChatService {
                 contactAddress: contactAddress,
                 newTxId: payment.txId,
                 content: content,
-                messageType: .payment
+                messageType: .payment,
+                copyTimeMs: payment.blockTime
                ) {
                 saveMessages()
                 if let blockTime = payment.blockTime, blockTime > lastPollTime {
@@ -2931,7 +2932,8 @@ extension ChatService {
             contactAddress: contactAddress,
             newTxId: txId,
             content: decrypted,
-            messageType: msgType
+            messageType: msgType,
+            copyTimeMs: timestamp > 0 ? UInt64(timestamp) : nil
         ) {
             saveMessages()
             AppLog.log("[ChatService] Outgoing push updated pending message: %@ to %@", txId, String(contactAddress.suffix(10)))
@@ -3124,7 +3126,8 @@ extension ChatService {
                 contactAddress: contactAddress,
                 newTxId: message.txId,
                 content: message.content,
-                messageType: message.messageType
+                messageType: message.messageType,
+                copyTimeMs: message.blockTime
             ) {
                 return
             }

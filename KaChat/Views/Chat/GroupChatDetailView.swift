@@ -610,11 +610,17 @@ struct GroupChatDetailView: View {
                     // DEBOUNCED: catch-up sync delivers messages one by one - marking read per
                     // arrival (badge update + delivered-notification sweep each time) stormed
                     // the main thread on resume. One mark after the burst quiets down.
-                    if currentGroupUnreadCount > 0, !reactiveReadMarkPending {
+                    // Only while K is in front (audit 2026-11-29): with Notification Center,
+                    // Control Center or the app switcher up, or K in the background, a new
+                    // message lost its unread and notification unseen. didBecomeActive below
+                    // marks it once K is in front again.
+                    if currentGroupUnreadCount > 0, !reactiveReadMarkPending,
+                       UIApplication.shared.applicationState == .active {
                         reactiveReadMarkPending = true
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                             reactiveReadMarkPending = false
-                            if currentGroupUnreadCount > 0 {
+                            if currentGroupUnreadCount > 0,
+                               UIApplication.shared.applicationState == .active {
                                 groupChatService.markGroupAsRead(group.id)
                             }
                         }
@@ -890,6 +896,12 @@ struct GroupChatDetailView: View {
             }
             groupChatService.loadMessages(for: group.id)
             groupChatService.enterGroup(group.id)
+            groupChatService.markGroupAsRead(group.id)
+        }
+        // What arrived while K wasn't in front is read once it is, if this group is still the
+        // one open (audit 2026-11-29).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            guard groupChatService.activeGroupId == group.id, currentGroupUnreadCount > 0 else { return }
             groupChatService.markGroupAsRead(group.id)
         }
         .onDisappear {

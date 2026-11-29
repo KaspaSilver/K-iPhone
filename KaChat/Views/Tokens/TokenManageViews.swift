@@ -978,7 +978,13 @@ struct TrestlyConnectSheet: View {
             }
         }
         .onAppear {
-            if fresh == nil { fresh = TokenWallet.shared.freshReceiveAddress() }
+            if fresh == nil { fresh = TokenWallet.shared.freshReceiveAddress(for: .trestlyOpen) }
+        }
+        .onDisappear {
+            // the fresh address wasn't the one opened: other screens may give it out (audit 2026-11-29)
+            if openTarget?.address != fresh?.address || fresh == nil {
+                TokenWallet.shared.releaseFreshReceiveAddress(for: .trestlyOpen)
+            }
         }
         .task {
             let entries = await walletManager.getSpendingAddressList()

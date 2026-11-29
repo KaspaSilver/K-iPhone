@@ -390,6 +390,11 @@ final class PublicChatService: ObservableObject {
             // A fetch, backfill or read still out for the account being left drops its answer
             // (`isCurrentWallet`) instead of writing it into this one's store and state.
             walletGeneration &+= 1
+            // Push misses and pushed-room windows were the other account's registration's
+            // (audit 2026-11-29).
+            PushKindReliability.rooms.reset()
+            PushKindReliability.groups.reset()
+            pushedRoomWindows = [:]
             // The other account's sends: what they leave behind is settled in its own store
             // (`markSendFailed`, `abortedSendsByWallet`), not kept "Sending" in this one's.
             pendingSendsThisRun = []
@@ -500,10 +505,13 @@ final class PublicChatService: ObservableObject {
     private var lastPushCoveredSweepAt: Date?
     private static let pushSafetyNetInterval: TimeInterval = 5 * 60
 
-    /// Push is registered and has proven itself on 1:1 messages (`PushReliabilityState`).
+    /// Push is registered, has proven itself on 1:1 messages (`PushReliabilityState`), and room
+    /// pushes haven't gone missing (`PushKindReliability.rooms`, audit 2026-11-29: the 1:1 state
+    /// alone slowed rooms whose pushes never came).
     private var pushIsReliable: Bool {
         let chat = ChatService.shared
         return chat.isPushChannelOperational() && chat.pushReliabilityState == .reliable
+            && PushKindReliability.rooms.isReliable
     }
 
     /// A room the push registration watches (`collectWatchedPublicChatChannels`: tracked by the
@@ -517,17 +525,56 @@ final class PublicChatService: ObservableObject {
         let coveredDue = !pushCovers || lastPushCoveredSweepAt.map {
             Date().timeIntervalSince($0) >= Self.pushSafetyNetInterval - 5
         } ?? true
-        if coveredDue { lastPushCoveredSweepAt = Date() }
+        let now = Date()
+        pushedRoomWindows = pushedRoomWindows.filter { $0.value.until > now }
         let targets = channels.filter {
-            $0.notifyEnabled && !isViewing(channel: $0.channelName)
+            // a pushed room is read in its window even with its bell off (a mention's push)
+            ($0.notifyEnabled || pushedRoomWindows[$0.channelName] != nil) && !isViewing(channel: $0.channelName)
                 && !Self.serviceChannels.contains($0.channelName)
                 && !Self.indexerBaseURL(forChannel: $0.channelName).isEmpty
-                && (coveredDue || !pushCoversRoom($0.channelName) || !sweptChannels.contains($0.channelName))
+                && (coveredDue || !pushCoversRoom($0.channelName) || !sweptChannels.contains($0.channelName)
+                    || pushedRoomWindows[$0.channelName] != nil)
         }
+        // The safety-net turn counts as used only once every room it covers was read
+        // (audit 2026-11-29): a failed read, a skipped indexer or K going inactive mid-sweep
+        // used to wait 5 more minutes. Now the next beat tries again.
+        var completed = true
         for channel in targets {
             guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
-            await fetchNewestAndMerge(channel: channel.channelName)
+            let ok = await fetchNewestAndMerge(channel: channel.channelName)
+            if !ok, pushCoversRoom(channel.channelName) { completed = false }
+            await settlePushedRoomWindow(channel.channelName)
             try? await Task.sleep(nanoseconds: 150_000_000)
+        }
+        if coveredDue, completed, !Task.isCancelled { lastPushCoveredSweepAt = Date() }
+    }
+
+    /// Rooms a push came for while K was open whose message wasn't served yet when
+    /// `fetchBeforePushBanner` gave up (audit 2026-11-29): read on every beat until the message
+    /// is in, or the window ends. With push pacing the room otherwise waited up to 5 minutes.
+    private var pushedRoomWindows: [String: (until: Date, txIds: Set<String>)] = [:]
+
+    /// At least one beat falls inside the window (a beat is 30 s, 60 s on cellular).
+    private var pushedRoomWindowLength: TimeInterval { max(30, ForegroundBeat.interval) + 5 }
+
+    private func openPushedRoomWindow(_ channel: String, txId: String?) {
+        var entry = pushedRoomWindows[channel] ?? (until: .distantPast, txIds: [])
+        // another push for the room extends it
+        entry.until = max(entry.until, Date().addingTimeInterval(pushedRoomWindowLength))
+        if let txId, Self.isTxIdShaped(txId) { entry.txIds.insert(txId) }
+        pushedRoomWindows[channel] = entry
+    }
+
+    /// Ends a room's window once every pushed message it waits for is in the store.
+    private func settlePushedRoomWindow(_ channel: String) async {
+        guard let entry = pushedRoomWindows[channel] else { return }
+        guard !entry.txIds.isEmpty else { return }
+        let held = Set(await store.messageIds(forChannel: channel).map { $0.lowercased() })
+        let waiting = entry.txIds.filter { !held.contains($0) }
+        if waiting.isEmpty {
+            pushedRoomWindows[channel] = nil
+        } else if pushedRoomWindows[channel] != nil {
+            pushedRoomWindows[channel]?.txIds = waiting
         }
     }
 
@@ -559,6 +606,10 @@ final class PublicChatService: ObservableObject {
         if channel == ChessTournamentCodec.arenaChannel, arenaIndexerDown { return }
         let deadline = Date().addingTimeInterval(timeout)
         let wanted = txId?.lowercased()
+        // Until its message is in, the room is read on every beat for a while (audit
+        // 2026-11-29): giving up here after 4 s left it to the 5-minute push pacing. Opened now,
+        // ended as soon as the message is found.
+        openPushedRoomWindow(channel, txId: wanted)
         while true {
             let left = deadline.timeIntervalSinceNow
             guard left > 0 else { return }
@@ -566,7 +617,10 @@ final class PublicChatService: ObservableObject {
                 await self?.refreshFromIndexerNow(channel: channel) ?? false
             } ?? false
             guard ok, let wanted, Self.isTxIdShaped(wanted) else { return }
-            if await store.messageIds(forChannel: channel).contains(where: { $0.lowercased() == wanted }) { return }
+            if await store.messageIds(forChannel: channel).contains(where: { $0.lowercased() == wanted }) {
+                await settlePushedRoomWindow(channel)
+                return
+            }
             guard Date().addingTimeInterval(0.8) < deadline else { return }
             try? await Task.sleep(nanoseconds: 800_000_000)
         }
@@ -686,8 +740,18 @@ final class PublicChatService: ObservableObject {
             guard isCurrentWallet(generation) else { return true }
             await reloadMessagesNow(for: channel)
             if !firstPass {
+                // A message this read found itself in a room the push covers: did its push
+                // come? (audit 2026-11-29, `PushKindReliability`). Not our own, not a machinery
+                // room, only with push registered and this room's bell on.
+                let judgesPush = !Self.serviceChannels.contains(channel)
+                    && pushCoversRoom(channel) && wantsRoomPush(channel: channel)
+                    && ChatService.shared.isPushChannelOperational()
+                let own = WalletManager.shared.currentWallet?.publicAddress.lowercased()
                 for row in fresh where inserted.contains(row.id) {
                     postInAppBanner(channel: channel, senderAddress: row.senderAddress, content: row.content, txId: row.id, blockTime: row.blockTime)
+                    if judgesPush, row.senderAddress.lowercased() != own {
+                        PushKindReliability.rooms.noteFound(txId: row.id, blockTimeMs: row.blockTime)
+                    }
                 }
             }
             return true
@@ -706,6 +770,15 @@ final class PublicChatService: ObservableObject {
     @Published private(set) var lastReadByChannel: [String: Int64] = [:]
     /// Rooms marked unread by hand, which show a badge even with nothing new in them.
     @Published private(set) var manuallyUnreadChannels: Set<String> = []
+    /// Per room, messages that arrived after it was read but carry an older block time than the
+    /// read marker (audit 2026-11-29): a row the indexer served late was never counted, since
+    /// unread is "newer than the marker". Cleared by reading the room. Per wallet.
+    private var lateUnreadByChannel: [String: Set<String>] = [:]
+    private var lateUnreadKey: String? { walletAddress.map { "kachat_broadcast_late_unread_\($0)" } }
+    /// How far before the marker a newly arrived row still counts as late rather than history
+    /// paged in (a room's 30 days load on joining and as you scroll up).
+    private static let lateUnreadWindowMs: Int64 = 10 * 60 * 1000
+    private static let lateUnreadCapPerRoom = 200
 
     /// Default (curated) rooms switched off in Public Chats settings: gone from the list, never
     /// notifying, not counted. Per wallet.
@@ -763,6 +836,8 @@ final class PublicChatService: ObservableObject {
             lastReadByChannel = [:]
         }
         manuallyUnreadChannels = Set(manualUnreadKey.flatMap { defaults.stringArray(forKey: $0) } ?? [])
+        lateUnreadByChannel = (lateUnreadKey.flatMap { defaults.dictionary(forKey: $0) as? [String: [String]] } ?? [:])
+            .mapValues { Set($0) }
         hiddenCuratedChannels = Set(hiddenCuratedKey.flatMap { defaults.stringArray(forKey: $0) } ?? [])
     }
 
@@ -774,6 +849,40 @@ final class PublicChatService: ObservableObject {
         if let key = manualUnreadKey {
             defaults.set(Array(manuallyUnreadChannels), forKey: key)
         }
+        persistLateUnread()
+    }
+
+    private func persistLateUnread() {
+        guard let key = lateUnreadKey else { return }
+        if lateUnreadByChannel.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(lateUnreadByChannel.mapValues { Array($0) }, forKey: key)
+        }
+    }
+
+    /// Notes the rows just inserted that are late: not ours, from after joining, at most
+    /// `lateUnreadWindowMs` older than the room's read marker, while the room isn't open.
+    private func noteLateUnread(_ rows: [(id: String, channel: String, senderAddress: String, content: String, blockTime: Int64)],
+                                inserted: Set<String>) {
+        let me = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        var changed = false
+        for row in rows where inserted.contains(row.id) {
+            guard let marker = lastReadByChannel[row.channel],
+                  row.blockTime <= marker, row.blockTime > marker - Self.lateUnreadWindowMs,
+                  !Self.serviceChannels.contains(row.channel), !Self.hiddenIndexerRooms.contains(row.channel),
+                  row.senderAddress.lowercased() != me,
+                  !isViewing(channel: row.channel),
+                  !Self.isControlEnvelope(row.content) else { continue }
+            let joined = channels.first { $0.channelName == row.channel }?.joinedAt
+                .map { Int64($0.timeIntervalSince1970 * 1000) } ?? 0
+            guard row.blockTime >= joined else { continue }
+            var set = lateUnreadByChannel[row.channel] ?? []
+            guard set.count < Self.lateUnreadCapPerRoom, set.insert(row.id).inserted else { continue }
+            lateUnreadByChannel[row.channel] = set
+            changed = true
+        }
+        if changed { persistLateUnread() }
     }
 
     /// Messages from other people newer than the read marker. A room seen for the first time
@@ -784,10 +893,12 @@ final class PublicChatService: ObservableObject {
         let manual = manuallyUnreadChannels.contains(channel) ? 1 : 0
         guard let marker = lastReadByChannel[channel] else { return manual }
         let mine = WalletManager.shared.currentWallet?.publicAddress
+        let late = lateUnreadByChannel[channel] ?? []
         // A long voice note's parts count once.
         var seenNotes = Set<String>()
         let count = (messagesByChannel[channel] ?? []).reduce(0) { total, message in
-            guard message.blockTime > marker && message.senderAddress != mine else { return total }
+            guard message.blockTime > marker || late.contains(message.id) else { return total }
+            guard message.senderAddress != mine else { return total }
             if let note = PublicChatVoiceParts.noteKey(of: message), !seenNotes.insert(note).inserted {
                 return total
             }
@@ -810,6 +921,7 @@ final class PublicChatService: ObservableObject {
         }
         lastReadByChannel[channel] = marker
         manuallyUnreadChannels.remove(channel)
+        lateUnreadByChannel[channel] = nil
         persistReadState()
     }
 
@@ -1171,6 +1283,18 @@ final class PublicChatService: ObservableObject {
         if isNew, notify, !Self.serviceChannels.contains(name), !Self.hiddenIndexerRooms.contains(name) {
             setNotifyEnabled(true, forChannel: name)
         }
+        // Its newest page now (audit 2026-11-29 E3): nothing read a room just joined, and with
+        // its bell on the Rooms list's check skips it, so it said "No messages yet" until the
+        // next sweep. For the account that joined it, and only while it's still joined.
+        if isNew, !Self.serviceChannels.contains(name), !Self.hiddenIndexerRooms.contains(name),
+           !Self.indexerBaseURL(forChannel: name).isEmpty {
+            let generation = walletGeneration
+            Task { @MainActor [weak self] in
+                guard let self, self.isCurrentWallet(generation),
+                      self.channels.contains(where: { $0.channelName == name }) else { return }
+                await self.fetchNewestAndMerge(channel: name)
+            }
+        }
         return true
     }
 
@@ -1191,6 +1315,7 @@ final class PublicChatService: ObservableObject {
         reactionsByChannel.removeValue(forKey: normalized)
         editsByChannel.removeValue(forKey: normalized)
         failedEditsByChannel.removeValue(forKey: normalized)
+        if lateUnreadByChannel.removeValue(forKey: normalized) != nil { persistLateUnread() }
         // The store no longer has what these say was fetched and applied: a rejoin this session
         // pages the room in again.
         deepBackfilledChannels.remove(normalized)
@@ -1239,6 +1364,7 @@ final class PublicChatService: ObservableObject {
         _ rows: [(id: String, channel: String, senderAddress: String, content: String, blockTime: Int64)]
     ) async -> Set<String> {
         let inserted = await store.insertMessages(rows)
+        if !inserted.isEmpty { noteLateUnread(rows, inserted: inserted) }
         if !inserted.isEmpty, UsernameMention.myName != nil,
            let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() {
             // A room's history loads on joining (30 days): only mentions since you joined, and at
@@ -4393,5 +4519,81 @@ enum IndexerTrackedRooms {
 
     private static func postChange() {
         DispatchQueue.main.async { NotificationCenter.default.post(name: didChange, object: nil) }
+    }
+}
+
+/// Whether push has proven itself for one kind of traffic (rooms, groups), not just 1:1
+/// (audit 2026-11-29). The room sweep and the group pass slowed to every 5 minutes on the 1:1
+/// `PushReliabilityState` alone, so a room or group whose pushes never came was read only every
+/// 5 minutes. Mirrors 1:1's txid correlation simply: a message the pass finds itself, not our
+/// own, in traffic the push covers, is checked against the push ledger the notification
+/// extension writes (`InAppBanner.pushArrived`) once 60 s have passed since it was mined; no push
+/// is a miss. Three misses in a row make the kind unreliable (every beat again) until a push of
+/// that kind arrives (`notePush`, from `willPresent`, or a found message the ledger has).
+/// In memory only: a launch starts by trusting push as before. It can only speed a pass up.
+@MainActor
+final class PushKindReliability {
+    static let rooms = PushKindReliability(name: "rooms")
+    static let groups = PushKindReliability(name: "groups")
+
+    private let name: String
+    private var misses = 0
+    /// Messages already judged (or waiting to be), so overlapping passes count each once.
+    private var judged: [String: Date] = [:]
+    private static let grace: TimeInterval = 60
+    /// Older than this, the push may have come before the ledger's 30-minute window or before
+    /// the registration: says nothing.
+    private static let maxAge: TimeInterval = 15 * 60
+    private static let missesToDistrust = 3
+
+    private init(name: String) { self.name = name }
+
+    var isReliable: Bool { misses < Self.missesToDistrust }
+
+    /// Pushes K saw itself (`willPresent`), for one the extension didn't get to record.
+    private var seenPushTxIds: [String: Date] = [:]
+
+    /// A push of this kind reached the phone (its message's txid when known).
+    func notePush(txId: String? = nil) {
+        if let key = txId?.lowercased(), !key.isEmpty {
+            let now = Date()
+            if seenPushTxIds.count > 300 { seenPushTxIds = seenPushTxIds.filter { now.timeIntervalSince($0.value) < Self.maxAge } }
+            seenPushTxIds[key] = now
+        }
+        if misses >= Self.missesToDistrust {
+            AppLog.log("%@", "[PushKind] \(name): a push arrived, trusted again")
+        }
+        misses = 0
+    }
+
+    /// Forget the count (account switch, sign-out).
+    func reset() {
+        misses = 0
+        judged.removeAll()
+        seenPushTxIds.removeAll()
+    }
+
+    /// A message (not our own) the pass found in traffic the push should have announced.
+    func noteFound(txId: String, blockTimeMs: Int64) {
+        let key = txId.lowercased()
+        guard !key.isEmpty, blockTimeMs > 0 else { return }
+        let now = Date()
+        let age = now.timeIntervalSince1970 - Double(blockTimeMs) / 1000
+        guard age < Self.maxAge, judged[key] == nil else { return }
+        if judged.count > 300 { judged = judged.filter { now.timeIntervalSince($0.value) < Self.maxAge } }
+        judged[key] = now
+        let wait = max(0, Self.grace - age)
+        Task { @MainActor [weak self] in
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            guard let self else { return }
+            if self.seenPushTxIds[key] != nil || InAppBanner.pushArrived(key) {
+                self.notePush()
+            } else {
+                self.misses += 1
+                if self.misses == Self.missesToDistrust {
+                    AppLog.log("%@", "[PushKind] \(self.name): \(self.misses) messages with no push, back to every beat")
+                }
+            }
+        }
     }
 }

@@ -374,7 +374,8 @@ struct PortfolioTransactionsView<Header: View>: View {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(viewModel.valuesHidden ? "\(PortfolioFormat.masked) \(KaspaUnit.symbol)" : "\(Self.formatKasAmount(tx.amountKas)) \(KaspaUnit.symbol)")
                     .fontWeight(.medium)
-                Text(viewModel.valuesHidden ? PortfolioFormat.masked : formatCurrency(tx.fiatValue))
+                // In the currency it was recorded in, not today's app currency (audit 2026-11-29).
+                Text(viewModel.valuesHidden ? PortfolioFormat.masked : formatCurrency(tx.fiatValue, tx.fiatAppCurrency))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -619,8 +620,8 @@ struct PortfolioTransactionsView<Header: View>: View {
 
     /// The Portfolio tab's own formatting (`PortfolioFormat.currency`), so a row reads the same
     /// as the totals above it: the in-app language's separators, bitcoin in full.
-    private func formatCurrency(_ value: Double) -> String {
-        PortfolioFormat.currency(value, settingsViewModel.settings.currency)
+    private func formatCurrency(_ value: Double, _ currency: AppCurrency? = nil) -> String {
+        PortfolioFormat.currency(value, currency ?? settingsViewModel.settings.currency)
     }
 }
 
@@ -951,17 +952,19 @@ private struct PortfolioTransactionEditor: View {
         }
     }
 
+    /// What the amounts here are in: an existing row's own currency (its price is shown and
+    /// saved in it), else the app's (audit 2026-11-29).
+    private var currency: AppCurrency {
+        existing?.fiatAppCurrency ?? settingsViewModel.settings.currency
+    }
+
     private var currencySymbol: String {
-        if settingsViewModel.settings.currency == .bitcoin { return "₿" }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency
-        formatter.currencyCode = settingsViewModel.settings.currency.code
-        return formatter.currencySymbol ?? settingsViewModel.settings.currency.code
+        PortfolioFormat.currencySymbol(for: currency)
     }
 
     /// The Portfolio tab's own formatting, so the total reads like the rows and totals.
     private func formatCurrency(_ value: Double) -> String {
-        PortfolioFormat.currency(value, settingsViewModel.settings.currency)
+        PortfolioFormat.currency(value, currency)
     }
 
     /// A transfer only needs its amount: it has no price that counts for anything. The amount
@@ -1079,7 +1082,8 @@ private struct PortfolioTransactionEditor: View {
                 amountKas: quantity,
                 fiatValue: total,
                 timestamp: timestamp,
-                notes: finalNotes
+                notes: finalNotes,
+                currency: currency
             )
         } else {
             viewModel.addTransaction(
@@ -1087,7 +1091,8 @@ private struct PortfolioTransactionEditor: View {
                 amountKas: quantity,
                 fiatValue: total,
                 timestamp: timestamp,
-                notes: finalNotes
+                notes: finalNotes,
+                currency: currency
             )
         }
         dismiss()

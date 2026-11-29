@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Чтобы продать за kUSDT, выберите обычный адрес: kUSDT нельзя хранить на адресе с квантовой защитой.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT нельзя хранить на адресе с квантовой защитой, поэтому с него нельзя оплатить kUSDT.";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "Некоторые записи в другой валюте.";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "Этот адрес не принадлежит этому аккаунту, поэтому K не будет покупать на него. Выберите другой адрес.";
+"Some Addresses Stay Shown" = "Некоторые адреса остаются видимыми";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K не смог проверить ваши балансы kUSDT, поэтому адреса, на которых может быть kUSDT, остаются в списке. Попробуйте «Скрыть все» снова, когда будет связь.";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K не смог подготовить адрес, на который придут ваши Kaspa. Ничего не отправлено. Попробуйте снова.";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Покупка %@ KAS — выберите портфель, в который её добавить. Стоимость подставится сама.";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Продажа %@ KAS — выберите портфель, в который её добавить. Стоимость подставится сама.";

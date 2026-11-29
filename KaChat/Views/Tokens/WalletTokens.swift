@@ -507,6 +507,32 @@ final class TokenWallet: ObservableObject {
         Set(listedHoldings(of: token).compactMap(\.spendingIndex))
     }
 
+    /// Hide All's look (audit 2026-11-29): the regular slots holding the token, from a lookup of
+    /// every revealed address made now for the signed-in account. nil when that lookup didn't
+    /// answer (failed, cut short, or the account changed): then nothing about the balances is known.
+    func freshHoldingIndices(of token: WalletToken = .kusdt) async -> Set<Int>? {
+        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return nil }
+        let asked = Date()
+        await refresh(everyAddress: true)
+        guard WalletManager.shared.currentWallet?.publicAddress == account, loadedAccount == account,
+              let lastRefreshed, lastRefreshed >= asked, lastError == nil,
+              let held = allHoldings(of: token) else { return nil }
+        return Set(held.filter { $0.units > 0 }.compactMap(\.spendingIndex))
+    }
+
+    /// The regular slots that may hold the token, for when balances can't be read: on Manage
+    /// kUSDT's list now, holding it at the last lookup, or with token history on this phone.
+    func possibleHoldingIndices(of token: WalletToken = .kusdt) -> Set<Int> {
+        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return [] }
+        var out = listedSpendingIndices(of: token)
+        out.formUnion(holdings(of: token).compactMap(\.spendingIndex))
+        loadActivityIfNeeded(account: account)
+        for row in activity[token.id] ?? [] where row.holdingID.hasPrefix("s") {
+            if let index = Int(row.holdingID.dropFirst()) { out.insert(index) }
+        }
+        return out
+    }
+
     /// Whether Address Visibility has this address on Manage kUSDT's list.
     func isListed(_ holding: TokenHolding, of token: WalletToken) -> Bool {
         guard let index = holding.spendingIndex else { return true }
@@ -1041,27 +1067,40 @@ final class TokenWallet: ObservableObject {
     /// A brand-new regular address to receive on: the next legacy slot, never revealed, funded or
     /// handed out. Derived only; `revealFreshReceiveAddress` puts it on the list once it's copied
     /// or shared.
-    func freshReceiveAddress() -> (index: Int, address: String)? {
+    ///
+    /// Held for `purpose` (audit 2026-11-29): the Receive QR, a swap's payout, Generate and the
+    /// other screens showing a fresh address skip it, so two of them never give out the same
+    /// address. The same screen opened again gets the same one while it's still unrevealed.
+    /// `releaseFreshReceiveAddress` lets it go when the screen closes without handing it out.
+    func freshReceiveAddress(for purpose: WalletManager.FreshSlotPurpose) -> (index: Int, address: String)? {
         let manager = WalletManager.shared
         // past every revealed slot, and never one already holding a token (it isn't fresh)
         let taken = Set(tokens.flatMap { holdings(of: $0) }.compactMap(\.spendingIndex))
-        var index = manager.maxSpendingAddressIndex + 1
-        while taken.contains(index) { index += 1 }
-        guard let address = manager.spendingAddress(at: index) else { return nil }
+        guard let index = manager.holdFreshRegularIndex(for: purpose, excluding: taken),
+              let address = manager.spendingAddress(at: index) else { return nil }
         return (index, address)
+    }
+
+    /// The screen showing `purpose`'s fresh address closed without handing it out.
+    func releaseFreshReceiveAddress(for purpose: WalletManager.FreshSlotPurpose) {
+        WalletManager.shared.releaseFreshRegularIndex(for: purpose)
     }
 
     /// Generate New Address (kUSDT Actions): the next unused regular address, revealed (so it's on
     /// Manage Addresses' list and watched) and checked on in Manage kUSDT's list, though it holds
     /// nothing yet. Answers its number ("#5"), or nil if no address could be derived.
     func generateFreshAddress(for token: WalletToken) async -> Int? {
-        guard let fresh = freshReceiveAddress() else { return nil }
+        // past every slot handed out elsewhere (a Receive QR, a card buy shown), never revealed
+        let manager = WalletManager.shared
+        let taken = Set(tokens.flatMap { holdings(of: $0) }.compactMap(\.spendingIndex))
+        let index = manager.nextFreshRegularIndex(excluding: taken)
+        guard manager.spendingAddress(at: index) != nil else { return nil }
         // made on purpose: on both lists at once, empty as it is
-        await revealFreshReceiveAddress(fresh.index, shown: true)
+        await revealFreshReceiveAddress(index, shown: true)
         var shown = shownEmptyIndices(of: token)
-        shown.insert(fresh.index)
+        shown.insert(index)
         setShownEmptyIndices(shown, of: token)
-        return WalletManager.addressNumber(forIndex: fresh.index)
+        return WalletManager.addressNumber(forIndex: index)
     }
 
     /// The fresh receive address is revealed (so it's watched) once it's handed out. While it
@@ -1073,12 +1112,9 @@ final class TokenWallet: ObservableObject {
         // only a slot handed out now is hidden: one picked from the list (a card buy's Choose an
         // Address) stays as it was (audit 2026-11-28 M4)
         let newlyRevealed = index > manager.maxSpendingAddressIndex
-        // up to that slot (a fresh address can skip one already holding a token)
-        while index > manager.maxSpendingAddressIndex {
-            let before = manager.maxSpendingAddressIndex
-            await manager.generateNextSpendingAddress()
-            if manager.maxSpendingAddressIndex <= before { break }
-        }
+        // up to that slot (a fresh address can skip one already holding a token, or one handed
+        // out elsewhere, which stays hidden as a waiting receive address; audit 2026-11-29)
+        await manager.extendRegularChain(to: index)
         guard !shown, newlyRevealed, index <= manager.maxSpendingAddressIndex,
               !holdings(of: .kusdt).contains(where: { $0.spendingIndex == index }) else { return }
         manager.hideWaitingReceiveAddress(index: index)

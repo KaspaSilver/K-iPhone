@@ -113,6 +113,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         resetSessions()
         Task { @MainActor [weak self] in
             NetworkEpochMonitor.shared.onEpochChange { [weak self] _ in
+                KasiaAPIClient.lastNetworkChangeAt = Date()
                 Task { await self?.resetHTTPModeForNewEpoch() }
             }
         }
@@ -1146,6 +1147,23 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
 
     private enum IndexerOutcome { case answered, down, inconclusive }
 
+    /// When the phone last changed network (`NetworkEpochMonitor`).
+    @MainActor static var lastNetworkChangeAt = Date.distantPast
+    /// A timeout or dropped connection this soon after a network change is the handoff, not the
+    /// indexer; on cellular (an expensive path) a slow link times out for longer, so it waits
+    /// longer (audit 2026-11-29 R8, as KaPost's `networkChangeGrace`). Real outages (refused
+    /// connections, 5xx, DNS) still count at once.
+    private static let networkChangeGrace: TimeInterval = 30
+    private static let cellularChangeGrace: TimeInterval = 120
+
+    private func isHandoffTimeout(_ error: Error) async -> Bool {
+        guard let code = (error as? URLError)?.code, code == .timedOut || code == .networkConnectionLost else { return false }
+        return await MainActor.run {
+            let grace = NetworkEpochMonitor.shared.isExpensive ? Self.cellularChangeGrace : Self.networkChangeGrace
+            return Date().timeIntervalSince(Self.lastNetworkChangeAt) < grace
+        }
+    }
+
     private static func outcome(of error: Error) -> IndexerOutcome {
         if error is CancellationError { return .inconclusive }
         if let urlError = error as? URLError {
@@ -1182,7 +1200,9 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             info = ["down": false, "downSinceMs": UInt64(wentDownAt.timeIntervalSince1970 * 1000)]
             AppLog.log("[KasiaAPI] Indexer is answering again")
         case .down:
-            // a weak signal looks like a dead server: only an online phone's failures count
+            // a weak signal looks like a dead server: only an online phone's failures count, and
+            // not the timeouts of a network handoff
+            if let error, await isHandoffTimeout(error) { return }
             guard await networkIsOnline(), await indexerHealth.recordFailure() else { return }
             info = ["down": true]
             AppLog.log("[KasiaAPI] Indexer isn't answering: reading chats from the node and the Kaspa REST API")

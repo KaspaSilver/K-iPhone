@@ -375,8 +375,11 @@ final class GroupStore {
     }
 
     /// What `GroupChatService` does with a send left pending by a run that ended: a row whose
-    /// delivered copy is already here (same msg_id) goes, and the others are marked failed.
-    func settlePendingMessages(sentBeforeMs cutoff: Int64) -> (failed: [(groupId: String, txId: String)], removed: [(groupId: String, txId: String)]) {
+    /// delivered copy is already here (same msg_id) goes, and the others are marked Not confirmed
+    /// (`.warning`), as 1:1 does: the run may have sent it, so a plain Failed's Retry could send
+    /// it twice (audit 2026-11-29 G4). A delivered copy arriving later replaces the row
+    /// (`removeFailedCopy`).
+    func settlePendingMessages(sentBeforeMs cutoff: Int64) -> (unconfirmed: [(groupId: String, txId: String)], removed: [(groupId: String, txId: String)]) {
         var failed: [(groupId: String, txId: String)] = []
         var removed: [(groupId: String, txId: String)] = []
         guard isLoaded else { return (failed, removed) }
@@ -393,7 +396,7 @@ final class GroupStore {
                     context.delete(message)
                 } else {
                     failed.append((message.groupId, message.txId))
-                    message.deliveryStatus = ChatMessage.DeliveryStatus.failed.rawValue
+                    message.deliveryStatus = ChatMessage.DeliveryStatus.warning.rawValue
                 }
             }
             if !failed.isEmpty || !removed.isEmpty { save(context) }

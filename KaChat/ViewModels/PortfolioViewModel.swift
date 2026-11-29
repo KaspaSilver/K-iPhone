@@ -119,8 +119,8 @@ final class PortfolioViewModel: ObservableObject {
     /// Bumped whenever `scopedValue` is worked out again; everything cached below keys on it.
     private var scopedVersion = 0
     private var descendingCache: (version: Int, value: [PortfolioTransaction])?
-    private var summaryCache: (version: Int, price: Double, value: PortfolioSummary)?
-    private var realizedCache: (version: Int, year: Int, value: RealizedPL)?
+    private var summaryCache: (version: Int, price: Double, currency: AppCurrency, value: PortfolioSummary)?
+    private var realizedCache: (version: Int, year: Int, currency: AppCurrency, value: RealizedPL)?
     /// The last few value series (the app currency's and a flipped pair's), each with what it
     /// was built from.
     private var valueHistoryCache: [(version: Int, rangeDays: Int, prices: [PricePoint], value: [PricePoint])] = []
@@ -152,10 +152,18 @@ final class PortfolioViewModel: ObservableObject {
     var feeSummary: PortfolioFeeSummary {
         guard let activeId = PortfolioManager.shared.activePortfolioId else { return PortfolioFeeSummary() }
         var summary = PortfolioFeeSummary()
+        let currency = currentCurrency
         for fee in fees where fee.portfolioId == activeId {
             summary.totalKas += fee.amountKas
             summary.count += 1
-            if let fiat = fee.fiatValue { summary.totalFiat += fiat } else { summary.unpricedCount += 1 }
+            if let fiat = fee.fiatValue {
+                summary.totalFiat += fiat
+                if let feeCurrency = fee.fiatCurrency, feeCurrency != currency.rawValue {
+                    summary.fiatCurrencyMismatch = true
+                }
+            } else {
+                summary.unpricedCount += 1
+            }
         }
         return summary
     }
@@ -164,9 +172,12 @@ final class PortfolioViewModel: ObservableObject {
     var realizedPLThisYear: RealizedPL {
         let scoped = scopedTransactions
         let year = Calendar.current.component(.year, from: Date())
-        if let cached = realizedCache, cached.version == scopedVersion, cached.year == year { return cached.value }
-        let value = Self.computeRealizedPL(transactions: scoped, year: year)
-        realizedCache = (scopedVersion, year, value)
+        let currency = currentCurrency
+        if let cached = realizedCache, cached.version == scopedVersion, cached.year == year,
+           cached.currency == currency { return cached.value }
+        var value = Self.computeRealizedPL(transactions: scoped, year: year)
+        value.fiatCurrencyMismatch = Self.hasFiatCurrencyMismatch(scoped, currency: currency)
+        realizedCache = (scopedVersion, year, currency, value)
         return value
     }
 
@@ -181,9 +192,11 @@ final class PortfolioViewModel: ObservableObject {
     var summary: PortfolioSummary {
         let scoped = scopedTransactions
         let price = currentPriceUsd ?? 0
-        if let cached = summaryCache, cached.version == scopedVersion, cached.price == price { return cached.value }
-        let value = Self.computeSummary(transactions: scoped, currentPriceUsd: price)
-        summaryCache = (scopedVersion, price, value)
+        let currency = currentCurrency
+        if let cached = summaryCache, cached.version == scopedVersion, cached.price == price,
+           cached.currency == currency { return cached.value }
+        let value = Self.computeSummary(transactions: scoped, currentPriceUsd: price, currency: currency)
+        summaryCache = (scopedVersion, price, currency, value)
         return value
     }
 
@@ -599,9 +612,39 @@ final class PortfolioViewModel: ObservableObject {
         }
         transactions = PortfolioLedgerStore.load(walletAddress: normalizedAddress, defaultPortfolioId: defaultPortfolioId)
         fees = PortfolioLedgerStore.loadFees(walletAddress: normalizedAddress)
+        stampLegacyCurrencies()
         // Rows left unpriced by an import the app was killed/backgrounded during (or by an older
         // build with no backfill at all) resume pricing here.
         startPriceBackfillIfNeeded()
+    }
+
+    /// Rows and fees saved before they carried their currency get one, once, and are saved: the
+    /// app's currency now, the best guess there is for what they were entered in (every amount
+    /// was always taken in the app currency). From then on a currency switch can't quietly add
+    /// one currency to another (audit 2026-11-29).
+    private func stampLegacyCurrencies() {
+        let currency = SettingsViewModel.loadSettings().currency
+        if transactions.contains(where: { $0.fiatCurrency == nil }) {
+            for index in transactions.indices where transactions[index].fiatCurrency == nil {
+                transactions[index].fiatCurrency = currency.rawValue
+            }
+            persist()
+        }
+        if fees.contains(where: { $0.fiatValue != nil && $0.fiatCurrency == nil }) {
+            for index in fees.indices where fees[index].fiatValue != nil && fees[index].fiatCurrency == nil {
+                fees[index].fiatCurrency = currency.rawValue
+            }
+            persistFees()
+        }
+    }
+
+    /// True when a buy or sell's fiat amount is in another currency than `currency`, so its sums
+    /// can't be shown as one figure. Rows whose price is still loading are left out: they count
+    /// 0 and the backfill prices them in the app currency (audit 2026-11-29).
+    static func hasFiatCurrencyMismatch(_ transactions: [PortfolioTransaction], currency: AppCurrency) -> Bool {
+        transactions.contains { tx in
+            tx.type != .transfer && !PortfolioAddressImporter.isPricePending(tx.notes) && !tx.fiatIsIn(currency)
+        }
     }
 
     private func normalizeWalletAddress(_ walletAddress: String?) -> String? {
@@ -972,7 +1015,8 @@ final class PortfolioViewModel: ObservableObject {
         notes: String?,
         portfolioId: UUID? = nil,
         sourceAddress: String? = nil,
-        sourceTxId: String? = nil
+        sourceTxId: String? = nil,
+        currency: AppCurrency? = nil
     ) {
         guard let activePortfolioId = portfolioId ?? PortfolioManager.shared.activePortfolioId,
               let amountSompi = Self.sompi(fromKas: amountKas) else { return }
@@ -985,7 +1029,9 @@ final class PortfolioViewModel: ObservableObject {
             notes: notes,
             portfolioId: activePortfolioId,
             sourceAddress: sourceAddress,
-            sourceTxId: sourceTxId
+            sourceTxId: sourceTxId,
+            // What `fiatValue` was typed or priced in; callers that don't say mean the app's.
+            fiatCurrency: currency ?? currentCurrency
         )
         transactions.append(tx)
         persist()
@@ -1024,7 +1070,8 @@ final class PortfolioViewModel: ObservableObject {
         amountKas: Double,
         fiatValue: Double,
         timestamp: Date,
-        notes: String?
+        notes: String?,
+        currency: AppCurrency? = nil
     ) {
         guard let index = transactions.firstIndex(where: { $0.id == id }),
               let amountSompi = Self.sompi(fromKas: amountKas) else { return }
@@ -1040,7 +1087,9 @@ final class PortfolioViewModel: ObservableObject {
             // row. Dropping them made the next import add the same transaction a second time -
             // as a sell again, undoing a sell the user had just marked a transfer.
             sourceAddress: transactions[index].sourceAddress,
-            sourceTxId: transactions[index].sourceTxId
+            sourceTxId: transactions[index].sourceTxId,
+            // The editor shows a row in its own currency, so the amount saved is in it too.
+            fiatCurrency: currency ?? transactions[index].fiatAppCurrency ?? currentCurrency
         )
         persist()
     }
@@ -1099,6 +1148,21 @@ final class PortfolioViewModel: ObservableObject {
     /// rows back into the portfolio of that name (`importCsv`).
     private static let trackedToken = "KAS"
     private static let portfolioColumn = "Portfolio"
+    /// The last column of an export from here: each row's currency code ("EUR"), so rows keep
+    /// their currency through a re-import even when a portfolio holds more than one. Read by
+    /// name (audit 2026-11-29).
+    private static let currencyColumn = "Currency"
+
+    /// The currency a CSV header's money columns name - "Total value (EUR)", as CoinMarketCap
+    /// writes it - when it's one the app has.
+    private static func headerCurrency(_ headerFields: [String]) -> AppCurrency? {
+        for field in headerFields where field.localizedCaseInsensitiveContains("value") || field.localizedCaseInsensitiveContains("price") {
+            guard let open = field.lastIndex(of: "("), let close = field.lastIndex(of: ")"), open < close else { continue }
+            let code = field[field.index(after: open)..<close].trimmingCharacters(in: .whitespaces).lowercased()
+            if let currency = AppCurrency(rawValue: code) { return currency }
+        }
+        return nil
+    }
 
     /// CoinMarketCap formats numeric columns with thousands-separator commas above 999 (e.g.
     /// "10,597.25", "6,093,184.09"), which plain `Double(_:)` rejects outright — parsing every
@@ -1137,8 +1201,8 @@ final class PortfolioViewModel: ObservableObject {
     /// Writes a CoinMarketCap-compatible CSV to a temp file and returns its URL for a share
     /// sheet. Rows are exported in ascending timestamp order, always in UTC (spelled out in the
     /// header) so re-importing never depends on the exporting device's local timezone. Fee /
-    /// Fee Currency are written as zero/USD — the ledger doesn't keep fee as a separate line
-    /// item; any fee captured at import time is already folded into Total value (USD).
+    /// Fee Currency are written as zero and the row's currency — the ledger doesn't keep fee as a
+    /// separate line item; any fee captured at import time is already folded into Total value.
     /// The export's file name: the name you gave the portfolio in the app ("Long Term.csv"), so each
     /// portfolio has its own file, recognizable in Files and Nextcloud; "Portfolio" if it has no name.
     /// Characters a file name can't hold are dropped.
@@ -1157,13 +1221,19 @@ final class PortfolioViewModel: ObservableObject {
         let manager = PortfolioManager.shared
         let portfolioName = (manager.portfolios.first { $0.id == manager.activePortfolioId }?.name ?? "")
             .replacingOccurrences(of: "\"", with: "\"\"")
-        var csv = "Date (UTC+0:00),Token,Type,Price (USD),Amount,Total value (USD),Fee,Fee Currency,Notes,\(Self.portfolioColumn)\n"
-        for tx in scopedTransactions.sorted(by: { $0.timestamp < $1.timestamp }) {
+        // The header names the rows' currency when they share one (it always said USD, whatever
+        // they were in), else the app's; each row's own is in the last column (audit 2026-11-29).
+        let rows = scopedTransactions.sorted(by: { $0.timestamp < $1.timestamp })
+        let rowCurrencies = Set(rows.map { $0.fiatAppCurrency ?? currentCurrency })
+        let headerCode = ((rowCurrencies.count == 1 ? rowCurrencies.first : nil) ?? currentCurrency).code
+        var csv = "Date (UTC+0:00),Token,Type,Price (\(headerCode)),Amount,Total value (\(headerCode)),Fee,Fee Currency,Notes,\(Self.portfolioColumn),\(Self.currencyColumn)\n"
+        for tx in rows {
             let date = dateFormatter.string(from: tx.timestamp)
             let amount = tx.amountKas
             let price = amount != 0 ? tx.fiatValue / amount : 0
             let notes = (tx.notes ?? "").replacingOccurrences(of: "\"", with: "\"\"")
-            csv += "\"\(date)\",\"\(Self.trackedToken)\",\"\(tx.type.rawValue)\",\"\(price)\",\"\(amount)\",\"\(tx.fiatValue)\",\"0.00\",\"USD\",\"\(notes)\",\"\(portfolioName)\"\n"
+            let code = (tx.fiatAppCurrency ?? currentCurrency).code
+            csv += "\"\(date)\",\"\(Self.trackedToken)\",\"\(tx.type.rawValue)\",\"\(price)\",\"\(amount)\",\"\(tx.fiatValue)\",\"0.00\",\"\(code)\",\"\(notes)\",\"\(portfolioName)\",\"\(code)\"\n"
         }
 
         let exportDir = FileManager.default.temporaryDirectory.appendingPathComponent("portfolio_exports", isDirectory: true)
@@ -1183,8 +1253,8 @@ final class PortfolioViewModel: ObservableObject {
     /// writes, so real CoinMarketCap exports import here directly too. Only rows for the
     /// tracked token (KAS) are imported; other tokens in a mixed-portfolio CMC export are
     /// silently skipped, as are malformed rows and unsupported Type values (only buy/sell are
-    /// tracked). Fee is folded into Total value (USD) when the fee is itself denominated in
-    /// USD — added for buys, subtracted for sells — since the ledger doesn't track fee as a
+    /// tracked). Fee is folded into Total value when the fee is in the row's own currency
+    /// — added for buys, subtracted for sells — since the ledger doesn't track fee as a
     /// separate line item. A row whose timestamp exactly matches an existing transaction
     /// replaces it in place (same id, new data) rather than adding a duplicate — re-importing
     /// a corrected or re-exported CSV updates the ledger instead of piling up copies.
@@ -1236,6 +1306,18 @@ final class PortfolioViewModel: ObservableObject {
         let nameColumn = headerFields.firstIndex {
             $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(Self.portfolioColumn) == .orderedSame
         }
+        // Which currency the money columns are in: a row's Currency column (exports from here),
+        // else what the header names ("Total value (USD)"), else the app's (audit 2026-11-29).
+        let currencyColumnIndex = headerFields.firstIndex {
+            $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(Self.currencyColumn) == .orderedSame
+        }
+        let fileCurrency = Self.headerCurrency(headerFields) ?? currentCurrency
+        func rowCurrency(_ fields: [String]) -> AppCurrency {
+            guard let currencyColumnIndex, fields.count > currencyColumnIndex,
+                  let currency = AppCurrency(rawValue: fields[currencyColumnIndex].trimmingCharacters(in: .whitespaces).lowercased())
+            else { return fileCurrency }
+            return currency
+        }
 
         // Per named portfolio, where its rows go; resolved once per name.
         var targetByName: [String: UUID] = [:]
@@ -1276,9 +1358,11 @@ final class PortfolioViewModel: ObservableObject {
             guard let totalValue = Self.parseLenientDouble(fields[5]) else { continue }
 
             var fiatValue = totalValue
+            let currency = rowCurrency(fields)
             if fields.count > 7 {
                 let feeCurrency = fields[7].trimmingCharacters(in: .whitespaces)
-                if feeCurrency.caseInsensitiveCompare("USD") == .orderedSame,
+                // A fee in the row's own currency folds in; any other can't be added to it.
+                if feeCurrency.caseInsensitiveCompare(currency.code) == .orderedSame,
                    let fee = Self.parseLenientDouble(fields[6]) {
                     switch type {
                     case .buy: fiatValue += fee
@@ -1288,7 +1372,7 @@ final class PortfolioViewModel: ObservableObject {
                 }
             }
 
-            let notes = fields.count > 8 && !fields[8].isEmpty && nameColumn != 8 ? fields[8] : nil
+            let notes = fields.count > 8 && !fields[8].isEmpty && nameColumn != 8 && currencyColumnIndex != 8 ? fields[8] : nil
             let portfolioId = target(for: fields)
             if !targets.contains(portfolioId) { targets.append(portfolioId) }
 
@@ -1304,7 +1388,8 @@ final class PortfolioViewModel: ObservableObject {
                     notes: notes,
                     portfolioId: portfolioId,
                     sourceAddress: transactions[existingIndex].sourceAddress,
-                    sourceTxId: transactions[existingIndex].sourceTxId
+                    sourceTxId: transactions[existingIndex].sourceTxId,
+                    fiatCurrency: currency
                 )
             } else {
                 transactions.append(
@@ -1315,7 +1400,8 @@ final class PortfolioViewModel: ObservableObject {
                         fiatValue: fiatValue,
                         timestamp: timestamp,
                         notes: notes,
-                        portfolioId: portfolioId
+                        portfolioId: portfolioId,
+                        fiatCurrency: currency
                     )
                 )
             }
@@ -1474,6 +1560,8 @@ final class PortfolioViewModel: ObservableObject {
             guard PortfolioAddressImporter.isPricePending(tx.notes),
                   let price = prices[PortfolioAddressImporter.utcDay(for: tx.timestamp)] else { continue }
             transactions[index].fiatValue = tx.amountKas * price
+            // Priced in today's app currency, whatever the row was stamped with at import.
+            transactions[index].fiatCurrency = currency.rawValue
             transactions[index].notes = nil
             changed = true
         }
@@ -1482,6 +1570,7 @@ final class PortfolioViewModel: ObservableObject {
         for index in fees.indices where fees[index].fiatValue == nil {
             guard let price = prices[PortfolioAddressImporter.utcDay(for: fees[index].timestamp)] else { continue }
             fees[index].fiatValue = fees[index].amountKas * price
+            fees[index].fiatCurrency = currency.rawValue
             feesChanged = true
         }
         if feesChanged { persistFees() }
@@ -1585,7 +1674,9 @@ final class PortfolioViewModel: ObservableObject {
         return result
     }
 
-    static func computeSummary(transactions: [PortfolioTransaction], currentPriceUsd: Double) -> PortfolioSummary {
+    /// `currency` is what `currentPriceUsd` is in; given, the summary says when a buy or sell is
+    /// recorded in another (`fiatCurrencyMismatch`), whose sums then mean nothing.
+    static func computeSummary(transactions: [PortfolioTransaction], currentPriceUsd: Double, currency: AppCurrency? = nil) -> PortfolioSummary {
         var holdingsSompi: Int64 = 0
         var totalInvested: Double = 0
         var totalProceeds: Double = 0
@@ -1616,7 +1707,8 @@ final class PortfolioViewModel: ObservableObject {
             currentValue: currentValue,
             totalPL: totalPL,
             totalPLPercent: totalPLPercent,
-            averageBuyPriceUsd: averageBuyPriceUsd
+            averageBuyPriceUsd: averageBuyPriceUsd,
+            fiatCurrencyMismatch: currency.map { hasFiatCurrencyMismatch(transactions, currency: $0) } ?? false
         )
     }
 

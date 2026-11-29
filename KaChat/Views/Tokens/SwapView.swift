@@ -41,6 +41,8 @@ struct SwapView: View {
 
     @State private var selectedSwap: SwapTransaction?
     @State private var showPortfolioConfirm = false
+    /// The address picked for an earlier swap is cleared once, as this one opens.
+    @State private var pickResetDone = false
 
     /// Portfolios that already hold the swap being added, so the chooser can flag the duplicate
     /// before it happens rather than leaving the ledger quietly counting it twice.
@@ -90,6 +92,18 @@ struct SwapView: View {
                     }
             }
             .toast(message: toastMessage)
+            // A new Buy, Sell or Buy kUSDT starts with nothing picked (audit 2026-11-29 N2): an
+            // earlier flow's pick (even a quantum or Chatting one) was ticked on Sell's first step
+            // and kept on Buy's. Before the steps' own `.task` picks a default. Not `.form`: the
+            // debit card's kUSDT sale is set up (`prepareKusdtSell`) before it opens.
+            .onAppear {
+                guard !pickResetDone else { return }
+                pickResetDone = true
+                switch start {
+                case .buy, .sell, .buyKusdt: swapService.resetPickedAddress()
+                case .history, .form: break
+                }
+            }
             // a kUSDT swap that went through: its own screen, from the swap itself
             .onChange(of: swapService.notice) { notice in
                 guard let notice else { return }
@@ -467,7 +481,13 @@ struct SwapView: View {
     /// One sentence per side, so each language words it whole (audit 2026-11-24 #34).
     private func portfolioPrompt(_ prefill: SwapService.PortfolioPrefill) -> Text {
         let amount = formatKasTrimmed(ExplorerAPI.clampedUInt64((prefill.amountKas * 100_000_000).rounded()))
-        let price = "\(currencySymbol)\(String(format: "%.2f", prefill.fiatValue))"
+        guard let currency = prefill.currency else {
+            // the other coin isn't money: the value in your currency fills in by itself
+            return prefill.type == .buy
+                ? Text("Buy \(amount) KAS - choose which portfolio to add it to. Its value fills in automatically.")
+                : Text("Sell \(amount) KAS - choose which portfolio to add it to. Its value fills in automatically.")
+        }
+        let price = formatFiatAmount(prefill.fiatValue, currency: currency)
         return prefill.type == .buy
             ? Text("Buy \(amount) KAS at \(price) - choose which portfolio to add it to.")
             : Text("Sell \(amount) KAS at \(price) - choose which portfolio to add it to.")
@@ -1881,6 +1901,11 @@ private struct SwapSellFromStep: View {
     /// 2026-11-28 L12: a UserDefaults read per row on every redraw).
     @State private var spentQuantum: Set<String> = []
     @State private var loading = true
+    /// Set only by a tap on a row in this step. An automatic pick is saved in `kusdtFrom` too, so
+    /// that alone can't tell them apart: the Chatting Address picked while the saved list was
+    /// empty stayed the default once the live list brought an address that can pay (K Desktop's
+    /// audit, 2026-11-29).
+    @State private var pickedByPerson = false
 
     private struct Choice: Identifiable {
         let target: TrestlyTarget
@@ -1930,12 +1955,11 @@ private struct SwapSellFromStep: View {
 
     /// Nothing picked yet, or a pick no longer listed: the first address that can buy (more than
     /// what a buy keeps back), else the first usable one. For Buy kUSDT that's another address
-    /// before the Chatting Address (listed last); the Chatting Address only once picked or when
-    /// nothing else can pay. `kusdtTarget` falls back to the Chatting Address when nothing is
-    /// picked, so an unpicked one is never taken as the person's choice.
+    /// before the Chatting Address (listed last); the Chatting Address only once tapped here or
+    /// when nothing else can pay. Until a tap, each new list picks again.
     private func pickDefaultIfNeeded() {
         let choices = choices
-        if hasValidPick(in: choices), anyCoin || swapService.kusdtFrom != nil { return }
+        if hasValidPick(in: choices), anyCoin || pickedByPerson { return }
         let usable = choices.filter { !$0.blocked }
         let enough: UInt64 = anyCoin ? 0 : SwapService.kasKeptForBuy
         if let pick = usable.first(where: { $0.kasSompi > enough }) ?? usable.first {
@@ -2008,6 +2032,7 @@ private struct SwapSellFromStep: View {
         let isPicked = !blocked && choice.target.address == swapService.kusdtTarget?.address
         return Button {
             Haptics.impact(.light)
+            pickedByPerson = true
             swapService.setKusdtFrom(choice.target)
         } label: {
             VStack(alignment: .leading, spacing: 10) {

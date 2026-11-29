@@ -46,14 +46,17 @@ final class SwapService: ObservableObject {
     /// optional, sent as ChangeNOW's `extraId` (audit 2026-11-24 #1).
     @Published var payoutExtraIdText: String = ""
 
-    /// Where swap-received KAS lands. Nil previews the next never-used spending address (same
-    /// index math as WalletManager.generateNextSpendingAddress, just not reserved/persisted
-    /// until executeSwap actually calls it) - set to a specific index to reuse an existing
-    /// address instead, e.g. one already received into from a prior swap.
+    /// Where swap-received KAS lands. Nil previews a never-used spending address (held for the
+    /// swap, `freshPayoutIndex`, and revealed only when executeSwap uses it) - set to a specific
+    /// index to reuse an existing address instead, e.g. one already received into from a prior swap.
     @Published private(set) var toAddressOverrideIndex: Int?
     /// Bought Kaspa lands on the Chatting Address (picked on the "where" step).
     @Published private(set) var toChatting = false
     @Published private(set) var toAddress: String = ""
+    /// The fresh slot `toAddress` previews, held (`WalletManager.holdFreshRegularIndex`) so no
+    /// other screen gives it out, and exactly the one the payout uses (audit 2026-11-29: the
+    /// payout was worked out again at send time, so it could differ from what was shown).
+    private var freshPayoutIndex: Int?
     /// A sale's address, picked on Sell's first step, by ChangeNOW exchange id: "Send KAS from K"
     /// on its deposit screen sends from it (owner, 2026-11-28). In memory: a sale reopened from the
     /// history after K restarts asks for the address again.
@@ -69,9 +72,12 @@ final class SwapService: ObservableObject {
 
     /// Where ChangeNOW refunds a Kaspa sale: the address sold from when it's a regular one, else
     /// the Chatting Address (audit 2026-11-28 L6). None for other coins (paid from elsewhere).
+    /// Only an address of the signed-in account (audit 2026-11-29): a pick carried over from
+    /// another account is never a refund address; the Chatting Address stands in for it.
     private func saleRefundAddress(from: SwapCoin) -> String? {
         guard from == .kas else { return nil }
-        if let target = kusdtTarget, let index = target.spendingIndex, !WalletManager.isQuantumIndex(index) {
+        if let target = kusdtTarget, let index = target.spendingIndex, !WalletManager.isQuantumIndex(index),
+           WalletManager.shared.isOwnRegularAddress(target.address, spendingIndex: index) {
             return target.address
         }
         return WalletManager.shared.currentWallet?.publicAddress
@@ -364,20 +370,27 @@ final class SwapService: ObservableObject {
         refreshToAddress()
     }
 
-    /// The legacy slot the payout will take (`generateNextSpendingAddress` at send time): one past
-    /// the legacy chain. `maxSpendingAddressIndex` already covers a legacy primary; a quantum
-    /// primary's index must not enter legacy arithmetic.
-    private func nextFreshSpendingIndex() -> Int {
-        WalletManager.shared.maxSpendingAddressIndex + 1
+    /// The legacy slot the payout will take: past the legacy chain and past every slot handed
+    /// out elsewhere (the Receive QR's, a card buy's, waiting receive addresses), held for the
+    /// swap so none of them gives it out meanwhile (audit 2026-11-29). The same slot while it's
+    /// still unrevealed. A quantum primary's index never enters legacy arithmetic.
+    private func heldFreshPayoutIndex() -> Int? {
+        WalletManager.shared.holdFreshRegularIndex(for: .swapPayout)
     }
 
     func refreshToAddress() {
         if toChatting {
+            freshPayoutIndex = nil
             toAddress = WalletManager.shared.currentWallet?.publicAddress ?? ""
             return
         }
-        let index = toAddressOverrideIndex ?? nextFreshSpendingIndex()
-        toAddress = WalletManager.shared.spendingAddress(at: index) ?? ""
+        if let override = toAddressOverrideIndex {
+            freshPayoutIndex = nil
+            toAddress = WalletManager.shared.spendingAddress(at: override) ?? ""
+            return
+        }
+        freshPayoutIndex = heldFreshPayoutIndex()
+        toAddress = freshPayoutIndex.flatMap { WalletManager.shared.spendingAddress(at: $0) } ?? ""
     }
 
     // MARK: - Live quote
@@ -622,9 +635,22 @@ final class SwapService: ObservableObject {
                 } else if let overrideIndex = toAddressOverrideIndex {
                     payoutAddress = WalletManager.shared.spendingAddress(at: overrideIndex) ?? ""
                 } else {
-                    await WalletManager.shared.generateNextSpendingAddress()
-                    let freshIndex = WalletManager.shared.maxSpendingAddressIndex
-                    payoutAddress = WalletManager.shared.spendingAddress(at: freshIndex) ?? ""
+                    // exactly the address previewed (audit 2026-11-29): its held slot, revealed
+                    // now so it's watched; never one worked out again here
+                    if freshPayoutIndex == nil { refreshToAddress() }
+                    guard let freshIndex = freshPayoutIndex, !toAddress.isEmpty,
+                          let derived = WalletManager.shared.spendingAddress(at: freshIndex),
+                          derived.lowercased() == toAddress.lowercased(),
+                          WalletManager.shared.isOwnRegularAddress(derived, spendingIndex: freshIndex) else {
+                        createSwapState = CreateSwapUiState(
+                            status: .failed,
+                            errorMessage: AppLocalization.string("K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again.")
+                        )
+                        refreshToAddress()
+                        return
+                    }
+                    await WalletManager.shared.extendRegularChain(to: freshIndex)
+                    payoutAddress = derived
                 }
             } else {
                 payoutAddress = payoutAddressText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -675,6 +701,11 @@ final class SwapService: ObservableObject {
                     return
                 }
                 let payinExtraId = response.payinExtraId?.trimmingCharacters(in: .whitespacesAndNewlines)
+                // What ChangeNOW expects as the deposit (audit 2026-11-29): its own `fromAmount`,
+                // which `answerMatches` allows within 1% of the one typed. The card, Copy Amount
+                // and Send KAS from K all use this, never the typed figure.
+                let depositAmount = Self.depositAmountText(answered: response.fromAmount, typed: amountStr,
+                                                           typedValue: amount, coin: from)
 
                 let transaction = SwapTransaction(
                     id: response.id,
@@ -682,7 +713,7 @@ final class SwapService: ObservableObject {
                     fromNetwork: from.network,
                     toTicker: to.ticker,
                     toNetwork: to.network,
-                    fromAmount: amountStr,
+                    fromAmount: depositAmount,
                     toAmount: response.toAmount.map { Self.formatQuotedAmount($0) } ?? "",
                     payinAddress: payinAddress,
                     payoutAddress: payoutAddress,
@@ -720,6 +751,27 @@ final class SwapService: ObservableObject {
                 createSwapState = CreateSwapUiState(status: .failed, errorMessage: error.localizedDescription)
             }
         }
+    }
+
+    /// The deposit amount to store and show: ChangeNOW's answer when it gave one that differs from
+    /// what was typed (at KAS's 8 places, more for other coins), else the typed text as typed.
+    private static func depositAmountText(answered: Double?, typed: String, typedValue: Double, coin: SwapCoin) -> String {
+        guard let answered, answered.isFinite, answered > 0 else { return typed }
+        if answered == typedValue { return typed }
+        // KAS: rounded UP to the sompi, so a deposit is never a sompi short of what ChangeNOW
+        // expects (K Desktop, 2026-11-29)
+        if coin.ticker == "kas" {
+            let sompi = (answered * 100_000_000).rounded(.up)
+            guard sompi.isFinite, sompi > 0, sompi < 1e18 else { return typed }
+            var text = String(format: "%.8f", sompi / 100_000_000)
+            while text.hasSuffix("0") { text.removeLast() }
+            if text.hasSuffix(".") { text.removeLast() }
+            return text
+        }
+        var text = String(format: "%.12f", answered)
+        while text.hasSuffix("0") { text.removeLast() }
+        if text.hasSuffix(".") { text.removeLast() }
+        return text
     }
 
     /// Whether ChangeNOW created the exchange K asked for (audit 2026-11-24 #6): the same payout
@@ -871,8 +923,18 @@ final class SwapService: ObservableObject {
         let type: PortfolioTransactionType
         let amountKas: Double
         let fiatValue: Double
+        /// The currency `fiatValue` is in: US dollars for a dollar stablecoin, nil when the other
+        /// coin isn't money (BTC, ETH...), whose amount is no price at all: the entry is then
+        /// added unpriced and Portfolio's backfill prices it by date (audit 2026-11-29).
+        let currency: AppCurrency?
         let timestamp: Date
         let notes: String
+    }
+
+    /// Tickers whose amount is a US dollar figure: kUSDT and ChangeNOW's USDT / USDC on any network.
+    private static func isDollarTicker(_ ticker: String) -> Bool {
+        let t = ticker.lowercased()
+        return t == "kusdt" || t == "dai" || t.hasPrefix("usdt") || t.hasPrefix("usdc")
     }
 
     /// Computes what a "finished" swap would add to the Portfolio ledger, for the caller to
@@ -882,13 +944,15 @@ final class SwapService: ObservableObject {
     func portfolioPrefill(for swap: SwapTransaction) -> PortfolioPrefill? {
         let isKasReceived = swap.toTicker == "kas"
         guard let amountKas = Double(isKasReceived ? swap.toAmount : swap.fromAmount),
-              let fiatValue = Double(isKasReceived ? swap.fromAmount : swap.toAmount) else {
+              let otherAmount = Double(isKasReceived ? swap.fromAmount : swap.toAmount) else {
             return nil
         }
+        let isDollar = Self.isDollarTicker(isKasReceived ? swap.fromTicker : swap.toTicker)
         return PortfolioPrefill(
             type: isKasReceived ? .buy : .sell,
             amountKas: amountKas,
-            fiatValue: fiatValue,
+            fiatValue: isDollar ? otherAmount : 0,
+            currency: isDollar ? .usDollar : nil,
             timestamp: swap.createdAt,
             notes: swap.isTrestly ? "kUSDT swap (Trestly) \(swap.id)" : "ChangeNOW swap \(swap.id)"
         )
@@ -903,12 +967,15 @@ final class SwapService: ObservableObject {
             amountKas: prefill.amountKas,
             fiatValue: prefill.fiatValue,
             timestamp: prefill.timestamp,
-            notes: prefill.notes,
+            // unpriced: the marker Portfolio's backfill looks for (it prices the row by its date)
+            notes: prefill.currency == nil ? PortfolioAddressImporter.priceUnavailableNote : prefill.notes,
             portfolioId: portfolioId,
             // Namespaced so it can never collide with a Kaspa txid. Without this a swap had no
             // provenance at all and could be added to the same portfolio over and over.
-            sourceTxId: PortfolioViewModel.swapSourceTxId(swapId)
+            sourceTxId: PortfolioViewModel.swapSourceTxId(swapId),
+            currency: prefill.currency
         )
+        if prefill.currency == nil { PortfolioViewModel.shared.startPriceBackfillIfNeeded() }
 
         if let index = history.firstIndex(where: { $0.id == swapId }) {
             history[index].addedToPortfolio = true

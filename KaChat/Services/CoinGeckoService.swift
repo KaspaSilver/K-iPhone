@@ -333,8 +333,16 @@ final class KasPriceModel: ObservableObject {
     @Published private(set) var currentPriceUsd: Double?
     @Published private(set) var currentCurrency: AppCurrency
 
+    /// Bumped when a price in another currency than the app's lands (`freshPrice(in:)`'s fetch):
+    /// it's only saved, so without this a screen showing it (Settings > Customization > Tipping)
+    /// never redrew and a currency tip read "no recent KAS price" until something else changed
+    /// (audit 2026-11-29).
+    @Published private(set) var otherCurrencyPriceRevision = 0
+
     private var lastFetchAt: Date?
     private var retryTask: Task<Void, Never>?
+    /// One fetch per other currency at a time: `freshPrice(in:)` is read from view bodies.
+    private var otherCurrencyFetches: [AppCurrency: Task<Double?, Never>] = [:]
 
     private struct PersistedPrice: Codable {
         let price: Double
@@ -379,15 +387,38 @@ final class KasPriceModel: ObservableObject {
         if currency == currentCurrency {
             refresh()
         } else {
-            Task {
-                guard let result = await CoinGeckoService.shared.getCurrentPrice(currency: currency) else { return }
-                let fetched = PersistedPrice(price: result.price, change24h: result.change24hPercent, fetchedAt: Date())
-                if let data = try? JSONEncoder().encode(fetched) {
-                    UserDefaults.standard.set(data, forKey: Self.priceKey(currency))
-                }
-            }
+            _ = fetchOtherCurrency(currency)
         }
         return nil
+    }
+
+    /// `freshPrice(in:)`, waiting for the fetch it starts when there's no recent price: for a
+    /// tip that sends without asking, so the first one in a new currency doesn't fail.
+    func loadFreshPrice(in currency: AppCurrency, maxAge: TimeInterval = 10 * 60) async -> Double? {
+        if let price = freshPrice(in: currency, maxAge: maxAge) { return price }
+        if currency == currentCurrency {
+            guard let result = await CoinGeckoService.shared.getCurrentPrice(currency: currency) else { return nil }
+            apply(result.price, change24h: result.change24hPercent, currency: currency)
+            return result.price
+        }
+        return await fetchOtherCurrency(currency).value
+    }
+
+    /// Fetches and saves the price in a currency other than the app's, publishing when it lands.
+    private func fetchOtherCurrency(_ currency: AppCurrency) -> Task<Double?, Never> {
+        if let running = otherCurrencyFetches[currency] { return running }
+        let task = Task { @MainActor [weak self] () -> Double? in
+            defer { self?.otherCurrencyFetches[currency] = nil }
+            guard let result = await CoinGeckoService.shared.getCurrentPrice(currency: currency) else { return nil }
+            let fetched = PersistedPrice(price: result.price, change24h: result.change24hPercent, fetchedAt: Date())
+            if let data = try? JSONEncoder().encode(fetched) {
+                UserDefaults.standard.set(data, forKey: Self.priceKey(currency))
+            }
+            self?.otherCurrencyPriceRevision &+= 1
+            return result.price
+        }
+        otherCurrencyFetches[currency] = task
+        return task
     }
 
     private func refresh() {

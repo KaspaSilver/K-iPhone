@@ -155,10 +155,16 @@ struct PortfolioView: View {
         if pl.pendingPriceCount > 0 {
             notes.append(AppLocalization.string("Some prices are still loading."))
         }
+        // Buys or sells in another currency can't be netted against this one (audit 2026-11-29).
+        let mixed = pl.fiatCurrencyMismatch && pl.sellCount > 0
+        if mixed {
+            notes.append(AppLocalization.string("Some entries are in another currency."))
+        }
         let valueText = hidden
             ? PortfolioFormat.masked
-            : (pl.amount > 0 ? "+" : "") + PortfolioFormat.currency(pl.amount, currency)
-        let valueColor: Color = hidden || pl.sellCount == 0 ? .primary : (pl.amount >= 0 ? .green : .red)
+            : (mixed ? "—" : PortfolioFormat.signedCurrency(pl.amount, currency))
+        let shown = PortfolioFormat.displayed(pl.amount, currency)
+        let valueColor: Color = hidden || mixed || pl.sellCount == 0 || shown == 0 ? .primary : (shown > 0 ? .green : .red)
 
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: "checkmark.seal")
@@ -214,11 +220,13 @@ struct PortfolioView: View {
                         .font(.scaled(size: 20, weight: .bold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Text(hidden ? PortfolioFormat.masked : PortfolioFormat.currency(fees.totalFiat, currency))
+                    // Fees priced in another currency don't add to this one (audit 2026-11-29).
+                    Text(hidden ? PortfolioFormat.masked : (fees.fiatCurrencyMismatch ? "—" : PortfolioFormat.currency(fees.totalFiat, currency)))
                         .font(.subheadline.weight(.semibold))
-                    Text(fees.unpricedCount > 0
+                    Text((fees.unpricedCount > 0
                          ? localizedFormat("Transactions: %lld. Some prices are still loading.", fees.count)
                          : localizedFormat("Transactions: %lld, at each day's price.", fees.count))
+                         + (fees.fiatCurrencyMismatch ? " " + AppLocalization.string("Some entries are in another currency.") : ""))
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -586,22 +594,41 @@ private struct PortfolioValueChartScreen: View {
             Divider()
             statRow("Current Value", money(summary.currentValue))
             Divider()
-            statRow("Total Invested", money(summary.totalInvested))
+            // Rows in another currency: the figures built from what was paid would add two
+            // currencies together, so they read as a dash with a note (audit 2026-11-29).
+            let mixed = summary.fiatCurrencyMismatch
+            statRow("Total Invested", mixed ? "—" : money(summary.totalInvested))
             Divider()
+            let shownPL = PortfolioFormat.displayed(summary.totalPL, currency)
             statRow(
                 "Total P&L",
-                viewModel.valuesHidden
-                    ? "\(String(format: "%.1f", summary.totalPLPercent))%"
-                    : "\(PortfolioFormat.currency(summary.totalPL, currency)) (\(String(format: "%.1f", summary.totalPLPercent))%)",
-                color: summary.totalPL >= 0 ? .green : .red
+                mixed ? "—" : (viewModel.valuesHidden
+                    ? "\(Self.percent(summary.totalPLPercent))%"
+                    : "\(PortfolioFormat.currency(summary.totalPL, currency)) (\(Self.percent(summary.totalPLPercent))%)"),
+                color: mixed || shownPL == 0 ? .primary : (shownPL > 0 ? .green : .red)
             )
             if let averageBuyPriceUsd = summary.averageBuyPriceUsd {
                 Divider()
-                statRow("Avg. Buy Price", PortfolioFormat.price(averageBuyPriceUsd, currency: currency))
+                statRow("Avg. Buy Price", mixed ? "—" : PortfolioFormat.price(averageBuyPriceUsd, currency: currency))
+            }
+            if mixed {
+                Divider()
+                Text("Some entries are in another currency.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
             }
         }
         .padding(.vertical, 4)
         .background(portfolioGlassBackground(cornerRadius: 18))
+    }
+
+    /// One decimal, and no "-0.0" for a loss that rounds away.
+    private static func percent(_ value: Double) -> String {
+        String(format: "%.1f", roundedForDisplay(value, decimals: 1))
     }
 
     private func statRow(_ label: LocalizedStringKey, _ value: String, color: Color = .primary) -> some View {
@@ -812,23 +839,32 @@ enum PortfolioFormat {
 
     private static var decimalFormatters: [String: NumberFormatter] = [:]
 
+    /// A per-KAS price: five decimals under one, else the currency's own decimals - except a
+    /// zero-decimal currency (yen, won, rupiah) keeps two under 100, so ¥15.23 isn't ¥15
+    /// (audit 2026-11-29).
     static func price(_ value: Double, currency: AppCurrency) -> String {
         if currency == .bitcoin { return bitcoin(value) }
-        let decimals = value < 1 ? 5 : 2
-        return currencySymbol(for: currency) + decimal(value, digits: decimals)
+        let minor = currencyMinorUnits(currency)
+        let magnitude = abs(value)
+        let decimals = magnitude < 1 ? 5 : (minor == 0 && magnitude < 100 ? 2 : minor)
+        let rounded = roundedForDisplay(value, decimals: decimals)
+        return (rounded < 0 ? "-" : "") + currencySymbol(for: currency) + decimal(abs(rounded), digits: decimals)
     }
 
     /// A bitcoin amount in full: eight decimals at the least (a satoshi is the smallest unit),
     /// and more for a figure as small as one KAS in bitcoin, so at least four digits of it
     /// show rather than a row of zeros. Rounded to two places it read ₿0.00 for everything.
     static func bitcoin(_ value: Double) -> String {
-        let sign = value < 0 ? "-" : ""
+        let decimals = bitcoinDecimals(value)
+        // Sign after rounding: no "-₿0.00000000" (audit 2026-11-29).
+        let rounded = roundedForDisplay(value, decimals: decimals)
+        return (rounded < 0 ? "-" : "") + "₿" + decimal(abs(rounded), digits: decimals)
+    }
+
+    private static func bitcoinDecimals(_ value: Double) -> Int {
         let magnitude = abs(value)
-        var decimals = 8
-        if magnitude > 0, magnitude < 0.0001 {
-            decimals = min(12, max(8, Int(ceil(-log10(magnitude))) + 3))
-        }
-        return sign + "₿" + decimal(magnitude, digits: decimals)
+        guard magnitude > 0, magnitude < 0.0001 else { return 8 }
+        return min(12, max(8, Int(ceil(-log10(magnitude))) + 3))
     }
 
     /// A per-KAS price in whatever a chart counts in.
@@ -851,19 +887,35 @@ enum PortfolioFormat {
     /// as small as one KAS in gold so at least four digits of it show.
     static func pairAmount(_ value: Double, pair: ChartPair) -> String {
         if pair == .bitcoin { return bitcoin(value) }
-        let sign = value < 0 ? "-" : ""
         let magnitude = abs(value)
         var decimals = 4
         if magnitude > 0, magnitude < 0.001 {
             decimals = min(12, max(4, Int(ceil(-log10(magnitude))) + 3))
         }
-        return sign + decimal(magnitude, digits: decimals) + pair.unitSuffix
+        let rounded = roundedForDisplay(value, decimals: decimals)
+        return (rounded < 0 ? "-" : "") + decimal(abs(rounded), digits: decimals) + pair.unitSuffix
     }
 
+    /// An amount in the currency's own decimals (none for yen, won and rupiah), its sign taken
+    /// after rounding so a few hundredths of a cent read "$0.00", not "-$0.00" (audit 2026-11-29).
     static func currency(_ value: Double, _ currency: AppCurrency) -> String {
         if currency == .bitcoin { return bitcoin(value) }
-        let sign = value < 0 ? "-" : ""
-        return sign + currencySymbol(for: currency) + decimal(abs(value), digits: 2)
+        let digits = currencyMinorUnits(currency)
+        let rounded = roundedForDisplay(value, decimals: digits)
+        return (rounded < 0 ? "-" : "") + currencySymbol(for: currency) + decimal(abs(rounded), digits: digits)
+    }
+
+    /// `currency(_:_:)` with a "+" on a gain - only one that is still a gain once rounded, so a
+    /// profit of a tenth of a cent doesn't read "+$0.00".
+    static func signedCurrency(_ value: Double, _ currency: AppCurrency) -> String {
+        (displayed(value, currency) > 0 ? "+" : "") + self.currency(value, currency)
+    }
+
+    /// `value` as `currency(_:_:)` writes it, for deciding a figure's color the way it reads:
+    /// an amount that rounds to zero is neither green nor red.
+    static func displayed(_ value: Double, _ currency: AppCurrency) -> Double {
+        if currency == .bitcoin { return roundedForDisplay(value, decimals: bitcoinDecimals(value)) }
+        return roundedForDisplay(value, decimals: currencyMinorUnits(currency))
     }
 
     private static let kasFormatter: NumberFormatter = {
@@ -890,8 +942,10 @@ enum PortfolioFormat {
         case 1_000...: (scaled, suffix) = (magnitude / 1_000, "K")
         default: (scaled, suffix) = (magnitude, "")
         }
-        let decimals = scaled < 10 ? 2 : (scaled < 100 ? 1 : 0)
-        let sign = value < 0 ? "-" : ""
+        // A zero-decimal currency's figure under a thousand is whole (audit 2026-11-29).
+        let decimals = suffix.isEmpty && currencyMinorUnits(currency) == 0 ? 0 : (scaled < 10 ? 2 : (scaled < 100 ? 1 : 0))
+        // Sign after rounding, so nothing reads "-$0.00".
+        let sign = value < 0 && roundedForDisplay(scaled, decimals: decimals) > 0 ? "-" : ""
         return sign + symbol + String(format: "%.\(decimals)f", scaled) + suffix
     }
 

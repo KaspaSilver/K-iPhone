@@ -3520,3 +3520,12 @@
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
 "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "لبيعها مقابل kUSDT، اختر عنوانًا عاديًا: لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا، لذا لا يمكنه الدفع مقابل kUSDT.";
+
+/* Audit 2026-11-29 (K Desktop and K Android findings) */
+"Some entries are in another currency." = "بعض الإدخالات بعملة أخرى.";
+"This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "هذا العنوان ليس من عناوين هذا الحساب، لذا لن يشتري K إليه. اختر عنوانًا آخر.";
+"Some Addresses Stay Shown" = "بعض العناوين تبقى ظاهرة";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "تعذّر على K التحقق من أرصدة kUSDT، لذا تبقى العناوين التي قد تحتوي على kUSDT في القائمة. جرّب إخفاء الكل مجددًا عند الاتصال.";
+"K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "تعذّر على K تجهيز العنوان الذي يصل إليه الكاسبا. لم يُرسل شيء. حاول مرة أخرى.";
+"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "شراء %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
+"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "بيع %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
