@@ -27,8 +27,10 @@ struct SwapView: View {
         case destination
         /// Selling Kaspa: what for, after which address it goes from (owner, 2026-11-28).
         case sellCoin
-        /// Buying Kaspa with kUSDT and none is held: Buy kUSDT's address step (owner, 2026-11-29).
+        /// Buy kUSDT's address step, paying with Kaspa (owner, 2026-11-29).
         case buyKusdtFirst
+        /// Buy kUSDT: pay with Kaspa or a debit card (owner, 2026-11-29).
+        case buyKusdtHow
         case form
         case deposit(String)
         case complete(String)
@@ -59,6 +61,8 @@ struct SwapView: View {
     @State private var pendingDeleteSwap: SwapTransaction?
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
+    /// Buy kUSDT > Pay with Debit Card: the card purchase, kUSDT only.
+    @State private var kusdtCardBuy: BuyKaspaOpen?
     @FocusState private var focusedField: FocusField?
 
     private enum FocusField: Hashable {
@@ -94,6 +98,9 @@ struct SwapView: View {
                     }
             }
             .toast(message: toastMessage)
+            .fullScreenCover(item: $kusdtCardBuy) { open in
+                BuyKaspaView(resume: open.resume, kusdtOnly: true)
+            }
             // A new Buy, Sell or Buy kUSDT starts with nothing picked (audit 2026-11-29 N2): an
             // earlier flow's pick (even a quantum or Chatting one) was ticked on Sell's first step
             // and kept on Buy's. Before the steps' own `.task` picks a default. Not `.form`: the
@@ -224,8 +231,11 @@ struct SwapView: View {
             // the address first, then what for (owner, 2026-11-28)
             SwapSellFromStep(title: "Sell Kaspa", anyCoin: true) { path.append(.sellCoin) }
         case .buyKusdt:
-            SwapSellFromStep(title: "Buy kUSDT") { path.append(.form) }
-                .onAppear { if !swapService.kasIsSendSide || !swapService.isKusdt { preparePair(from: .kas, to: .kusdt) } }
+            if DebitCardBuy.isOffered {
+                buyKusdtHowScreen
+            } else {
+                buyKusdtWithKaspaStep
+            }
         case .history:
             swapHistoryPage
                 .navigationTitle("Buy/Sell History")
@@ -241,7 +251,9 @@ struct SwapView: View {
         case .destination:
             SwapDestinationStep { path.append(.form) }
         case .buyKusdtFirst:
-            SwapSellFromStep(title: "Buy kUSDT") { path.append(.form) }
+            buyKusdtWithKaspaStep
+        case .buyKusdtHow:
+            buyKusdtHowScreen
         case .sellCoin:
             sellCoinScreen
         case .form:
@@ -350,7 +362,54 @@ struct SwapView: View {
     /// Buy kUSDT in place of this purchase; Back returns to what to pay with.
     private func buyKusdtInstead() {
         preparePair(from: .kas, to: .kusdt)
-        path = [.buyKusdtFirst]
+        path = [DebitCardBuy.isOffered ? .buyKusdtHow : .buyKusdtFirst]
+    }
+
+    /// Buy kUSDT with Kaspa: which address pays (and gets the kUSDT), then the order.
+    private var buyKusdtWithKaspaStep: some View {
+        SwapSellFromStep(title: "Buy kUSDT") { path.append(.form) }
+            .onAppear { if !swapService.kasIsSendSide || !swapService.isKusdt { preparePair(from: .kas, to: .kusdt) } }
+    }
+
+    /// Buy kUSDT's first question (owner, 2026-11-29): with Kaspa, or with a debit card (which
+    /// ends once the kUSDT arrives, no swap to Kaspa: Buy kUSDT is only for kUSDT).
+    private var buyKusdtHowScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                SendStepQuestion(text: "How do you want to pay for kUSDT?")
+                ActionSheetRow(
+                    title: "Pay with Kaspa",
+                    subtitle: "From one of your addresses. The kUSDT lands on that same address.",
+                    systemImage: "bitcoinsign.circle",
+                    customIcon: Image("KaspaLogo")
+                ) {
+                    path.append(.buyKusdtFirst)
+                }
+                ActionSheetRow(
+                    title: "Pay with Debit Card",
+                    subtitle: "Pay by card. The kUSDT lands on one of your addresses.",
+                    systemImage: "creditcard"
+                ) {
+                    openKusdtCardBuy()
+                }
+            }
+            .padding(16)
+        }
+        .navigationTitle("Buy kUSDT")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// The card purchase as kUSDT only: an order still on its way (or refunded) opens on its
+    /// page; one that's over is cleared and a new one starts.
+    private func openKusdtCardBuy() {
+        if let buy = DebitCardBuy.shownOrder {
+            if !buy.isFinished || buy.stage == .refunded {
+                kusdtCardBuy = BuyKaspaOpen(resume: buy)
+                return
+            }
+            CardBuyTracker.shared.clear()
+        }
+        kusdtCardBuy = BuyKaspaOpen(resume: nil)
     }
 
     private var noKusdtNote: some View {
@@ -1333,7 +1392,9 @@ struct BuyKaspaSheet: View {
             if let onKusdt {
                 ActionSheetRow(
                     title: "Buy kUSDT",
-                    subtitle: "Pay with Kaspa from one of your addresses. The kUSDT lands on that address.",
+                    subtitle: DebitCardBuy.isOffered
+                        ? "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses."
+                        : "Pay with Kaspa from one of your addresses. The kUSDT lands on that address.",
                     systemImage: "dollarsign.circle",
                     customIcon: Self.kusdtLogo
                 ) { onKusdt() }

@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Anda tidak punya kUSDT. Beli kUSDT dulu, lalu gunakan untuk membeli Kaspa.";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K tidak bisa memeriksa saldo kUSDT Anda. Coba lagi sebentar lagi, atau beli kUSDT dulu.";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@ sudah tiba di alamat Anda.";
+"How do you want to pay for kUSDT?" = "Bagaimana Anda ingin membayar kUSDT?";
+"Pay with Kaspa" = "Bayar dengan Kaspa";
+"From one of your addresses. The kUSDT lands on that same address." = "Dari salah satu alamat Anda. kUSDT masuk ke alamat yang sama.";
+"Pay with Debit Card" = "Bayar dengan Kartu Debit";
+"Pay by card. The kUSDT lands on one of your addresses." = "Bayar dengan kartu. kUSDT masuk ke salah satu alamat Anda.";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Bayar dengan Kaspa atau kartu debit. kUSDT masuk ke salah satu alamat Anda.";

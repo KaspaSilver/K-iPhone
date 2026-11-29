@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDT가 없습니다. 먼저 kUSDT를 산 다음 그것으로 Kaspa를 사세요.";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K가 kUSDT 잔액을 확인하지 못했습니다. 잠시 후 다시 시도하거나 먼저 kUSDT를 사세요.";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@가 주소에 도착했습니다.";
+"How do you want to pay for kUSDT?" = "kUSDT를 어떻게 결제할까요?";
+"Pay with Kaspa" = "Kaspa로 결제";
+"From one of your addresses. The kUSDT lands on that same address." = "내 주소 중 하나에서 결제합니다. kUSDT는 같은 주소로 들어옵니다.";
+"Pay with Debit Card" = "체크카드로 결제";
+"Pay by card. The kUSDT lands on one of your addresses." = "카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa 또는 체크카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";

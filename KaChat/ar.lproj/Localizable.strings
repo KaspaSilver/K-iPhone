@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "ليس لديك أي kUSDT. اشترِ kUSDT أولًا، ثم استخدمه لشراء الكاسبا.";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "تعذّر على K التحقق من رصيد kUSDT. حاول بعد قليل، أو اشترِ kUSDT أولًا.";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "وصل %@ إلى عنوانك.";
+"How do you want to pay for kUSDT?" = "كيف تريد الدفع مقابل kUSDT؟";
+"Pay with Kaspa" = "الدفع بالكاسبا";
+"From one of your addresses. The kUSDT lands on that same address." = "من أحد عناوينك. يصل kUSDT إلى العنوان نفسه.";
+"Pay with Debit Card" = "الدفع ببطاقة الخصم";
+"Pay by card. The kUSDT lands on one of your addresses." = "ادفع بالبطاقة. يصل kUSDT إلى أحد عناوينك.";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "ادفع بالكاسبا أو ببطاقة خصم. يصل kUSDT إلى أحد عناوينك.";

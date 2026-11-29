@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "আপনার কাছে কোনো kUSDT নেই। আগে kUSDT কিনুন, তারপর তা দিয়ে Kaspa কিনুন।";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K আপনার kUSDT ব্যালেন্স যাচাই করতে পারেনি। একটু পরে আবার চেষ্টা করুন, বা আগে kUSDT কিনুন।";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@ আপনার ঠিকানায় এসেছে।";
+"How do you want to pay for kUSDT?" = "kUSDT-এর দাম কীভাবে দিতে চান?";
+"Pay with Kaspa" = "Kaspa দিয়ে পেমেন্ট";
+"From one of your addresses. The kUSDT lands on that same address." = "আপনার একটি ঠিকানা থেকে। kUSDT সেই একই ঠিকানায় আসে।";
+"Pay with Debit Card" = "ডেবিট কার্ড দিয়ে পেমেন্ট";
+"Pay by card. The kUSDT lands on one of your addresses." = "কার্ডে পেমেন্ট করুন। kUSDT আপনার একটি ঠিকানায় আসে।";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa বা ডেবিট কার্ড দিয়ে পেমেন্ট করুন। kUSDT আপনার একটি ঠিকানায় আসে।";

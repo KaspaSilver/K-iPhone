@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "هیچ kUSDT ندارید. اول kUSDT بخرید، سپس با آن کاسپا بخرید.";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K نتوانست موجودی kUSDT شما را بررسی کند. کمی بعد دوباره تلاش کنید، یا اول kUSDT بخرید.";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@ به آدرس شما رسید.";
+"How do you want to pay for kUSDT?" = "هزینهٔ kUSDT را چطور می‌پردازید؟";
+"Pay with Kaspa" = "پرداخت با کاسپا";
+"From one of your addresses. The kUSDT lands on that same address." = "از یکی از آدرس‌های شما. kUSDT به همان آدرس می‌رسد.";
+"Pay with Debit Card" = "پرداخت با کارت بانکی";
+"Pay by card. The kUSDT lands on one of your addresses." = "با کارت پرداخت کنید. kUSDT به یکی از آدرس‌های شما می‌رسد.";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "با کاسپا یا کارت بانکی پرداخت کنید. kUSDT به یکی از آدرس‌های شما می‌رسد.";

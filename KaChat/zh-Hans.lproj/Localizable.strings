@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "你没有 kUSDT。请先购买 kUSDT，再用它购买 Kaspa。";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K 无法检查你的 kUSDT 余额。请稍后再试，或先购买 kUSDT。";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@ 已到达你的地址。";
+"How do you want to pay for kUSDT?" = "你想如何支付 kUSDT？";
+"Pay with Kaspa" = "用 Kaspa 支付";
+"From one of your addresses. The kUSDT lands on that same address." = "从你的一个地址支付。kUSDT 会到达同一个地址。";
+"Pay with Debit Card" = "用借记卡支付";
+"Pay by card. The kUSDT lands on one of your addresses." = "用卡支付。kUSDT 会到达你的一个地址。";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "用 Kaspa 或借记卡支付。kUSDT 会到达你的一个地址。";

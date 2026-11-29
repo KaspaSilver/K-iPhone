@@ -37,7 +37,8 @@ enum DebitCardBuy {
 
 /// What a purchase's stage reads as, in the Buy/Sell sheet and over the page.
 enum BuyKaspaStatus {
-    static func line(_ buy: CardBuy) -> String {
+    /// `kusdtOnly`: bought as kUSDT (Buy kUSDT > Debit Card), so arriving is the end, no swap.
+    static func line(_ buy: CardBuy, kusdtOnly: Bool = false) -> String {
         switch buy.stage {
         case .waitingPayment:
             return AppLocalization.string("Waiting for your payment")
@@ -47,6 +48,7 @@ enum BuyKaspaStatus {
             return AppLocalization.string("Bridging to Kaspa as kUSDT, usually about 20 minutes")
         case .arrived:
             let amount = buy.mintedUnits.map { TokenAmount.amount($0, token: .kusdt) } ?? WalletToken.kusdt.symbol
+            if kusdtOnly { return String(format: AppLocalization.string("%@ arrived on your address."), amount) }
             return String(format: AppLocalization.string("%@ arrived. Swap it for Kaspa."), amount)
         case .signAgain:
             return AppLocalization.string("Open to sign the bridge again")
@@ -63,6 +65,9 @@ enum BuyKaspaStatus {
 /// The flow, full screen from the Wallet tab: the address step, the page, then Swap.
 struct BuyKaspaView: View {
     let resume: CardBuy?
+    /// Buy kUSDT > Debit Card (owner, 2026-11-29): only kUSDT is bought, so the flow ends when
+    /// it arrives, with Done instead of Swap to Kaspa.
+    var kusdtOnly = false
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var tracker = CardBuyTracker.shared
 
@@ -88,7 +93,8 @@ struct BuyKaspaView: View {
 
     /// Opened to fund the chatting address (a chat's "Fund your chatting address" card): Choose an
     /// Address with the Chatting Address picked to start with.
-    init(resume: CardBuy?, preferChatting: Bool = false) {
+    init(resume: CardBuy?, preferChatting: Bool = false, kusdtOnly: Bool = false) {
+        self.kusdtOnly = kusdtOnly
         _useFresh = State(initialValue: !preferChatting)
         if preferChatting, let chatting = WalletManager.shared.currentWallet?.publicAddress {
             _picked = State(initialValue: TrestlyTarget(label: AppLocalization.string("Chatting Address"),
@@ -107,7 +113,7 @@ struct BuyKaspaView: View {
             case .page(let target, let session):
                 if let ethereumAddress {
                     CardBuyBrowserView(target: target, session: session, ethereumAddress: ethereumAddress,
-                                       onClose: { dismiss() }, onSwap: { swap($0) })
+                                       onClose: { dismiss() }, onSwap: kusdtOnly ? nil : { swap($0) })
                         .transition(.move(edge: .trailing))
                 } else if checkedWords {
                     noWords
@@ -155,8 +161,8 @@ struct BuyKaspaView: View {
     }
 
     private var addressStep: some View {
-        SendStepScreen(title: Text("Buy Kaspa"), onCancel: { dismiss() }, continueTitle: "Continue",
-                       canContinue: canContinue) {
+        SendStepScreen(title: kusdtOnly ? Text("Buy kUSDT") : Text("Buy Kaspa"), onCancel: { dismiss() },
+                       continueTitle: "Continue", canContinue: canContinue) {
             let target: TrestlyTarget
             if useFresh {
                 guard let fresh else { return }
@@ -274,7 +280,8 @@ struct CardBuyBrowserView: View {
     let target: TrestlyTarget
     let session: String?
     let onClose: () -> Void
-    let onSwap: (CardBuy) -> Void
+    /// nil when only kUSDT is bought: the arrived order ends with Done.
+    let onSwap: ((CardBuy) -> Void)?
     @StateObject private var provider: TrestlyProvider
     @StateObject private var ethereum: CardBuyEthereumProvider
     @ObservedObject private var tracker = CardBuyTracker.shared
@@ -282,7 +289,7 @@ struct CardBuyBrowserView: View {
     @StateObject private var reloader = WebPageReloader()
 
     init(target: TrestlyTarget, session: String?, ethereumAddress: String,
-         onClose: @escaping () -> Void, onSwap: @escaping (CardBuy) -> Void) {
+         onClose: @escaping () -> Void, onSwap: ((CardBuy) -> Void)?) {
         self.target = target
         self.session = session
         self.onClose = onClose
@@ -398,12 +405,26 @@ struct CardBuyBrowserView: View {
                 } else if !buy.isFinished {
                     ProgressView().controlSize(.small)
                 }
-                Text(verbatim: BuyKaspaStatus.line(buy))
+                Text(verbatim: BuyKaspaStatus.line(buy, kusdtOnly: onSwap == nil))
                     .font(.subheadline.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
-            if buy.stage == .arrived {
+            if buy.stage == .arrived, onSwap == nil {
+                Button {
+                    Haptics.impact(.light)
+                    CardBuyTracker.shared.clear()
+                    onClose()
+                } label: {
+                    Text("Done")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
+            } else if buy.stage == .arrived, let onSwap {
                 Button {
                     Haptics.impact(.light)
                     onSwap(buy)

@@ -3533,3 +3533,12 @@
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Non hai kUSDT. Compra prima dei kUSDT, poi usali per comprare Kaspa.";
 "K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K non è riuscito a controllare il tuo saldo kUSDT. Riprova tra poco, o compra prima dei kUSDT.";
+
+/* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
+"%@ arrived on your address." = "%@ è arrivato sul tuo indirizzo.";
+"How do you want to pay for kUSDT?" = "Come vuoi pagare i kUSDT?";
+"Pay with Kaspa" = "Paga con Kaspa";
+"From one of your addresses. The kUSDT lands on that same address." = "Da uno dei tuoi indirizzi. I kUSDT arrivano sullo stesso indirizzo.";
+"Pay with Debit Card" = "Paga con carta di debito";
+"Pay by card. The kUSDT lands on one of your addresses." = "Paga con carta. I kUSDT arrivano su uno dei tuoi indirizzi.";
+"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Paga con Kaspa o con carta di debito. I kUSDT arrivano su uno dei tuoi indirizzi.";

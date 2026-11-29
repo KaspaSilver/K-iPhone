@@ -409,6 +409,12 @@ The old Add to Contacts row and the big Share Profile button are gone.
 - Short language detection: Hangul jamo alone offers nothing; 2-3 non-Latin letters need 0.5 for
   the language (variants summed); a detection redraws a room only when it now offers Translate.
 - The used-address cache (`kachat_used_addresses_v1`) lives in memory with coalesced writes.
+**Buy kUSDT** (owner, 2026-11-29) first asks "How do you want to pay for kUSDT?": Pay with Kaspa
+(the address step, then the order) or, on mainnet, Pay with Debit Card (`BuyKaspaView(kusdtOnly:)`:
+the card purchase titled Buy kUSDT, ending at "kUSDT arrived on your address." with Done, never
+Swap to Kaspa). Buy Kaspa with kUSDT never blocks its address step; with no kUSDT on the address
+the order's Buy Kaspa is off, with Buy kUSDT offered (`lacksKusdtToPay`).
+
 **Rules from the 2026-11-29 audit (K Desktop's and K Android's findings, AUDIT_2026-11-29.md):**
 - A fresh regular address is never handed out twice: anything that shows one takes it through
   `holdFreshRegularIndex(for:)` (card buy, kUSDT Receive, Trestly, swap payout) and releases it if
