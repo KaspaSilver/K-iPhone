@@ -1016,8 +1016,6 @@
 "Use All Files" = "Dùng tất cả tệp";
 "Use This Folder" = "Dùng thư mục này";
 "No subfolders." = "Không có thư mục con.";
-"Chatting" = "Trò chuyện";
-"Spending" = "Chi tiêu";
 "What is a passphrase?" = "Cụm mật khẩu là gì?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Nếu bạn không chắc, câu trả lời gần như chắc chắn là không. Cụm mật khẩu là thứ bạn đã chủ động tự nhập.";
 "No" = "Không";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "Hiển thị địa chỉ %@";
-"%@ Balance" = "Số dư %@";
 "%@ History" = "Lịch sử %@";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ chỉ có thể gửi đến địa chỉ Kaspa thông thường, không phải địa chỉ an toàn lượng tử hay địa chỉ script khác.";
 "%@ held with it" = "%@ giữ kèm";
-"%d Addresses" = "%d địa chỉ";
 "%d coins into 1" = "%d đồng thành 1";
 "%d found so far" = "Đã tìm thấy %d";
 "%d hidden: they still count in the total." = "Đã ẩn %d: vẫn được tính vào tổng.";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "Đã tìm thấy %d địa chỉ có %@.";
 "Generate New Address" = "Tạo địa chỉ mới";
 "Goes With It" = "Đi kèm";
-"Held On" = "Lưu giữ tại";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "Tiền vào tài khoản này và tính vào tổng chi tiêu. Dùng cho mọi thứ trừ tên .kachat.";
 "KAS Held With It" = "KAS đi kèm";
 "KAS Paid From" = "KAS trả từ";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "Từ giờ, các lần gửi, nhận và gộp trên điện thoại này sẽ hiện ở đây.";
 "Swapped" = "Đã hoán đổi";
 "Swipe up to Combine" = "Vuốt lên để gộp";
-"Tap to Manage" = "Chạm để quản lý";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Số tiền đó nằm rải rác trên hơn 3 đồng kUSDT ở địa chỉ này. Tạm thời hãy gửi số nhỏ hơn.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "KAS trả phí lấy từ cùng địa chỉ, nên lần gửi không liên kết nó với các địa chỉ khác của bạn.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "KAS bạn gửi chưa xuất hiện ở địa chỉ này. Thường chỉ mất vài giây.";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "Bạn được thông báo tin nhắn mới ở đây, kể cả khi ứng dụng đã đóng.";
 "Your post" = "Bài đăng của bạn";
 "Your posts will show up here." = "Các bài đăng của bạn sẽ hiện ở đây.";
-"not yet on chain" = "chưa ở trên chuỗi";
 "the Level %lld bot" = "Bot Cấp %lld";
 "· edited" = "· đã chỉnh sửa";
 "Tip In" = "Tip bằng";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Đọc Điều khoản dịch vụ của Trestly";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Tôi hiểu Trestly là bên thứ ba, không phải K, và tôi đồng ý với Điều khoản dịch vụ của Trestly.";
 "Before You Swap" = "Trước khi hoán đổi";
-"The swap's KAS and kUSDT both stay on this address." = "Cả KAS và kUSDT của lần hoán đổi đều ở lại địa chỉ này.";
-"Swap From" = "Hoán đổi từ";
 "The pool gives nothing for this amount." = "Pool không trả gì cho số tiền này.";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Pool của Trestly hiện đang tạm dừng, nên việc hoán đổi tạm ngừng lúc này.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "Bộ ngắt mạch của pool hiện đang giới hạn lệnh bán. Hãy thử số tiền nhỏ hơn, hoặc thử lại sau.";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "Tối thiểu bạn nhận";
 "Through Trestly's pool" = "Qua pool của Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "Pool hiện trả ít hơn mức tối thiểu của bạn, nên giao dịch sẽ bị từ chối. Hãy quay lại và lấy báo giá mới.";
-"Swap From (kUSDT Lands Here)" = "Hoán đổi từ (kUSDT về đây)";
-"Swap From (KAS Lands Here)" = "Hoán đổi từ (KAS về đây)";
 "Search coins" = "Tìm coin";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "Cầu nối";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "Địa chỉ Ethereum của K được tạo từ các từ của tài khoản này, giống như bất kỳ ví Ethereum nào cũng sẽ tạo.";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "Một địa chỉ mới chưa từng dùng, để giao dịch mua này tách biệt khỏi tên người dùng và các cuộc trò chuyện của bạn.";
-"The address people message and pay you on." = "Địa chỉ mọi người nhắn tin và thanh toán cho bạn.";
 "Reload" = "Tải lại";
 "Tap to View History" = "Chạm để xem lịch sử";
 "Quantum Protected" = "Được bảo vệ lượng tử";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "Xóa tất cả thông báo?";
 "They're removed from this list on this phone. New notifications still come in." = "Chúng sẽ bị xóa khỏi danh sách này trên điện thoại này. Thông báo mới vẫn tiếp tục đến.";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "Bạn bán từ đâu?";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa của bạn được gửi từ địa chỉ này và kUSDT về chính địa chỉ đó.";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Thanh toán bằng Kaspa từ một địa chỉ của bạn. kUSDT về địa chỉ đó.";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "Không thể dùng địa chỉ chống lượng tử ở đây.";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT không thể nằm trên địa chỉ chống lượng tử, nên không thể bán từ đây.";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ có %@. Mua kUSDT cần hơn %@ trên địa chỉ này, nên không thể thực hiện giao dịch mua này.";
+"Needs more than %@ to buy kUSDT." = "Cần hơn %@ để mua kUSDT.";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Ngoài Địa chỉ Trò chuyện, không địa chỉ nào của bạn có Kaspa. Hãy gửi một ít sang địa chỉ khác trước: kUSDT không được mua trên Địa chỉ Trò chuyện.";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "Trò chuyện";
+"Spending" = "Chi tiêu";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "Hiện huy hiệu Hồ sơ";
+"Your Kaspa is sent from this address." = "Kaspa của bạn được gửi từ địa chỉ này.";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Để bán lấy kUSDT, hãy chọn một địa chỉ thường khác Địa chỉ Trò chuyện.";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Chọn những gì Kaspa Hub hiển thị.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Khi chỉ bật một mục, Kaspa Hub mở thẳng mục đó. Khi không bật mục nào, Kaspa Hub rời khỏi thanh dock. Tắt Bài đăng là tắt toàn bộ tính năng: nó rời khỏi Hồ sơ và thông báo của nó dừng lại.";
+"Tap To Fund Your Chatting Address" = "Chạm để nạp tiền vào Địa chỉ Trò chuyện";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "Địa chỉ mọi người nhắn tin và thanh toán cho bạn.";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "Một địa chỉ mới chưa từng dùng, để khoản thanh toán này tách biệt khỏi tên người dùng và các cuộc trò chuyện của bạn.";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "Hiện mã QR của Địa chỉ Trò chuyện để nhận tiền, hoặc sao chép địa chỉ.";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "Nhấn giữ và kéo để sắp xếp lại.";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "Đăng lại";
+"Shows this message in %@." = "Hiển thị tin nhắn này bằng %@.";
+"Enter as host:port, grpcs://host or wss://host" = "Nhập dạng host:port, grpcs://host hoặc wss://host";
+"%@ (default)" = "%@ (mặc định)";
+"Notification permission denied" = "Quyền thông báo bị từ chối";
+"No device token available. Please enable notifications." = "Không có mã thiết bị. Hãy bật thông báo.";
+"Invalid response from server" = "Phản hồi không hợp lệ từ máy chủ";
+"Registration failed (status: %lld): %@" = "Đăng ký thất bại (trạng thái: %lld): %@";
+"Registration failed (status: %lld)" = "Đăng ký thất bại (trạng thái: %lld)";
+"Failed to update push registration" = "Không cập nhật được đăng ký thông báo";
+"Push registration timed out" = "Đăng ký thông báo quá thời gian";
+"Push registration already in progress" = "Đang đăng ký thông báo";
+"No addresses available for push notifications" = "Không có địa chỉ để nhận thông báo";
+"Push auth failed: %@" = "Xác thực thông báo thất bại: %@";
+"Invalid KaPost indexer URL" = "URL bộ lập chỉ mục KaPost không hợp lệ";
+"Unexpected response from the KaPost indexer" = "Phản hồi bất ngờ từ bộ lập chỉ mục KaPost";
+"No active wallet" = "Không có ví đang dùng";
+"Invalid translation service URL" = "URL dịch vụ dịch không hợp lệ";
+"Unexpected response from the translation service" = "Phản hồi bất ngờ từ dịch vụ dịch";
+"Unsupported audio format. %@" = "Định dạng âm thanh không được hỗ trợ. %@";
+"Audio conversion failed. %@" = "Chuyển đổi âm thanh thất bại. %@";
+"Audio read failed. %@" = "Đọc âm thanh thất bại. %@";
+"Opus encoder init failed (%@)." = "Khởi tạo bộ mã hóa Opus thất bại (%@).";
+"Opus encoder setting failed (%@)." = "Cài đặt bộ mã hóa Opus thất bại (%@).";
+"Opus encoding failed (%@)." = "Mã hóa Opus thất bại (%@).";
+"No audio samples to encode." = "Không có âm thanh để mã hóa.";
+"Audio encoding is not supported on this platform." = "Nền tảng này không hỗ trợ mã hóa âm thanh.";
+"Which address pays for the kUSDT?" = "Địa chỉ nào trả tiền kUSDT?";
+"%@ has %@, less than this sale." = "%@ có %@, ít hơn số bán này.";
+"This address isn't part of the account you're signed in to." = "Địa chỉ này không thuộc tài khoản bạn đang đăng nhập.";

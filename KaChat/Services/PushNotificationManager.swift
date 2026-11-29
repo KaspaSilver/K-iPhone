@@ -476,6 +476,8 @@ final class PushNotificationManager: ObservableObject {
         #endif
 
         let kinds = AppSettings.load()
+        // Posts switched off: every Posts kind off too, not only the key left out (audit 2026-11-28 M3)
+        let postsOn = KaPostsFeature.isEnabled
         let request = PushRegistrationRequest(
             deviceToken: token,
             platform: platform,
@@ -486,12 +488,12 @@ final class PushNotificationManager: ObservableObject {
             watchedPublicChatChannels: collectWatchedPublicChatChannels(),
             hiddenPublicChatSenders: collectHiddenPublicChatSenders(),
             kapostsPubkey: collectKaPostsPubkey(),
-            kapostsNotifyLikes: kinds.kaPostsNotifyLikes,
-            kapostsNotifyDislikes: kinds.kaPostsNotifyDislikes,
-            kapostsNotifyComments: kinds.kaPostsNotifyComments,
-            kapostsNotifyReposts: kinds.kaPostsNotifyReposts,
-            kapostsNotifyFollows: kinds.kaPostsNotifyFollows,
-            kapostsNotifyMentions: kinds.kaPostsNotifyMentions,
+            kapostsNotifyLikes: (postsOn && kinds.kaPostsNotifyLikes),
+            kapostsNotifyDislikes: (postsOn && kinds.kaPostsNotifyDislikes),
+            kapostsNotifyComments: (postsOn && kinds.kaPostsNotifyComments),
+            kapostsNotifyReposts: (postsOn && kinds.kaPostsNotifyReposts),
+            kapostsNotifyFollows: (postsOn && kinds.kaPostsNotifyFollows),
+            kapostsNotifyMentions: (postsOn && kinds.kaPostsNotifyMentions),
             notifySound: kinds.incomingNotificationSoundEnabled,
             kapostsWatchAuthors: collectKaPostsWatchAuthors(),
             kapostsBlockedPubkeys: collectKaPostsPubkey() == nil ? [] : collectKaPostsHiddenPubkeys(),
@@ -779,6 +781,8 @@ final class PushNotificationManager: ObservableObject {
         }
 
         let kinds = AppSettings.load()
+        // Posts switched off: every Posts kind off too, not only the key left out (audit 2026-11-28 M3)
+        let postsOn = KaPostsFeature.isEnabled
         let request = PushUpdateRequest(
             deviceToken: token,
             watchedAddresses: watchedAddresses,
@@ -788,12 +792,12 @@ final class PushNotificationManager: ObservableObject {
             watchedPublicChatChannels: collectWatchedPublicChatChannels(),
             hiddenPublicChatSenders: collectHiddenPublicChatSenders(),
             kapostsPubkey: collectKaPostsPubkey(),
-            kapostsNotifyLikes: kinds.kaPostsNotifyLikes,
-            kapostsNotifyDislikes: kinds.kaPostsNotifyDislikes,
-            kapostsNotifyComments: kinds.kaPostsNotifyComments,
-            kapostsNotifyReposts: kinds.kaPostsNotifyReposts,
-            kapostsNotifyFollows: kinds.kaPostsNotifyFollows,
-            kapostsNotifyMentions: kinds.kaPostsNotifyMentions,
+            kapostsNotifyLikes: (postsOn && kinds.kaPostsNotifyLikes),
+            kapostsNotifyDislikes: (postsOn && kinds.kaPostsNotifyDislikes),
+            kapostsNotifyComments: (postsOn && kinds.kaPostsNotifyComments),
+            kapostsNotifyReposts: (postsOn && kinds.kaPostsNotifyReposts),
+            kapostsNotifyFollows: (postsOn && kinds.kaPostsNotifyFollows),
+            kapostsNotifyMentions: (postsOn && kinds.kaPostsNotifyMentions),
             notifySound: kinds.incomingNotificationSoundEnabled,
             kapostsWatchAuthors: collectKaPostsWatchAuthors(),
             kapostsBlockedPubkeys: collectKaPostsPubkey() == nil ? [] : collectKaPostsHiddenPubkeys(),
@@ -936,8 +940,10 @@ final class PushNotificationManager: ObservableObject {
         let watchAuthors = collectKaPostsWatchAuthors().sorted().joined(separator: "+")
         let hiddenAuthors = collectKaPostsHiddenPubkeys().joined(separator: "+")
         let kinds = AppSettings.load()
-        let kaPostsKinds = [kinds.kaPostsNotifyLikes, kinds.kaPostsNotifyDislikes, kinds.kaPostsNotifyComments, kinds.kaPostsNotifyReposts, kinds.kaPostsNotifyFollows,
-                            kinds.kaPostsNotifyMentions, kinds.incomingNotificationSoundEnabled]
+        // Posts switched off: every Posts kind off too, not only the key left out (audit 2026-11-28 M3)
+        let postsOn = KaPostsFeature.isEnabled
+        let kaPostsKinds = [(postsOn && kinds.kaPostsNotifyLikes), (postsOn && kinds.kaPostsNotifyDislikes), (postsOn && kinds.kaPostsNotifyComments), (postsOn && kinds.kaPostsNotifyReposts), (postsOn && kinds.kaPostsNotifyFollows),
+                            (postsOn && kinds.kaPostsNotifyMentions), kinds.incomingNotificationSoundEnabled]
             .map { $0 ? "1" : "0" }.joined()
         // The K marker and the Received KAS addresses too: a build that starts sending them
         // updates the registration once, and a new spending address is watched at once.
@@ -989,7 +995,9 @@ final class PushNotificationManager: ObservableObject {
     /// The account's KaPosts identity - the push service sends "actions on your content" pushes
     /// for it while the app is closed. Nil when no wallet is loaded.
     private func collectKaPostsPubkey() -> String? {
-        try? KaPostsAPIClient.shared.requesterPubkey()
+        // Posts switched off: no KaPost key, so the service sends no KaPost pushes
+        guard KaPostsFeature.isEnabled else { return nil }
+        return try? KaPostsAPIClient.shared.requesterPubkey()
     }
 
     /// The authors this account asked to hear about when they post (KaPosts' bell). Empty
@@ -2563,27 +2571,27 @@ enum PushError: LocalizedError {
         case .noPushService:
             return NSLocalizedString("This network has no push service yet.", comment: "Push error: the current network has no push service address")
         case .permissionDenied:
-            return "Notification permission denied"
+            return AppLocalization.string("Notification permission denied")
         case .noDeviceToken:
-            return "No device token available. Please enable notifications."
+            return AppLocalization.string("No device token available. Please enable notifications.")
         case .invalidResponse:
-            return "Invalid response from server"
+            return AppLocalization.string("Invalid response from server")
         case .registrationFailed(let statusCode, let reason):
             if let reason,
                !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                return "Registration failed (status: \(statusCode)): \(reason)"
+                return String(format: AppLocalization.string("Registration failed (status: %lld): %@"), Int64(statusCode), reason)
             }
-            return "Registration failed (status: \(statusCode))"
+            return String(format: AppLocalization.string("Registration failed (status: %lld)"), Int64(statusCode))
         case .updateFailed:
-            return "Failed to update push registration"
+            return AppLocalization.string("Failed to update push registration")
         case .registrationTimedOut:
-            return "Push registration timed out"
+            return AppLocalization.string("Push registration timed out")
         case .registrationInProgress:
-            return "Push registration already in progress"
+            return AppLocalization.string("Push registration already in progress")
         case .noWatchedAddresses:
-            return "No addresses available for push notifications"
+            return AppLocalization.string("No addresses available for push notifications")
         case .authFailed(let reason):
-            return "Push auth failed: \(reason)"
+            return String(format: AppLocalization.string("Push auth failed: %@"), reason)
         }
     }
 }

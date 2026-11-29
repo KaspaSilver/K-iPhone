@@ -153,13 +153,16 @@ private struct KaPostsUnavailableView: View {
 }
 
 struct KaPostsView: View {
+    /// Kaspa Hub's switched-off sections (Settings > Customization > Kaspa Hub): with Posts off,
+    /// Profile keeps only who you are (owner, 2026-11-28).
+    @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
+    private var postsOn: Bool { !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
     /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own.
     // Names and pictures redraw the screen through `IdentityChangeTicker` (one batch per quarter
     // second): observing the stores redrew the whole KaPost screen, all three feeds, once per
     // name or picture landing while the feed scrolled (2026-11-25 smoothness sweep).
     @ObservedObject private var identityTicker = IdentityChangeTicker.shared
     private var kachatRegistry: KachatNamesRegistry { .shared }
-    private var kachatSocialImages: KachatSocialImageResolver { .shared }
     private enum FeedTab: CaseIterable {
         case following
         case feed
@@ -776,7 +779,7 @@ struct KaPostsView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // on your profile too (the dock's Profile tab, owner's call 2026-11-21): post from there
-            if rootMode == .feed || rootMode == .myProfile {
+            if rootMode == .feed || (rootMode == .myProfile && postsOn) {
                 createPostButton
             }
         }
@@ -4945,6 +4948,7 @@ struct KaPostsView: View {
             // The cost is the horizontal Posts/Replies swipe - a pager needs its pages to own
             // their scrolling, which is exactly what puts the header outside them.
             profileFeedPage(
+                showsFeed: postsOn,
                 items: myProfileFeedTab == .posts ? myPosts : myProfileRemoteReplies,
                 isLoading: isLoadingMyProfilePosts,
                 emptyIcon: myProfileFeedTab == .posts ? "square.and.pencil" : "bubble.left",
@@ -4964,7 +4968,7 @@ struct KaPostsView: View {
                     }
                 },
                 onRefresh: {
-                    guard let pubkey = try? KaPostsAPIClient.shared.requesterPubkey() else { return }
+                    guard postsOn, let pubkey = try? KaPostsAPIClient.shared.requesterPubkey() else { return }
                     if myProfileFeedTab == .posts {
                         await loadMyProfilePosts(pubkey: pubkey, reset: true)
                     } else {
@@ -5000,14 +5004,16 @@ struct KaPostsView: View {
                         .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
                         .padding(.top, -38)
                         Spacer(minLength: 12)
-                        Button {
-                            Haptics.impact(.light)
-                            NotificationCenter.default.post(name: .kaPostsSelectDockTab, object: AppTab.kaposts)
-                        } label: {
-                            profileHeaderButtonLabel("See All Posts", systemImage: "newspaper")
+                        if postsOn {
+                            Button {
+                                Haptics.impact(.light)
+                                NotificationCenter.default.post(name: .kaPostsSelectDockTab, object: AppTab.kaposts)
+                            } label: {
+                                profileHeaderButtonLabel("See All Posts", systemImage: "newspaper")
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint(Text("Opens Posts, where everyone's posts are."))
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("Opens Posts, where everyone's posts are."))
                     }
                     .padding(.horizontal, 16)
 
@@ -5015,6 +5021,7 @@ struct KaPostsView: View {
                         Text(posterDisplayName(myAddress))
                             .font(.title3.weight(.bold))
                             .lineLimit(1)
+                        if postsOn {
                         HStack(spacing: 16) {
                             Button {
                                 profileFollowListKind = .following
@@ -5042,6 +5049,7 @@ struct KaPostsView: View {
                                 }
                             }
                             .buttonStyle(.plain)
+                        }
                         }
                         // Same as another user's profile, which has always shown this - your own
                         // was the one place your bio did not appear.
@@ -5076,7 +5084,9 @@ struct KaPostsView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 14)
 
-                    profileFeedTabBar(selection: $myProfileFeedTab)
+                    if postsOn {
+                        profileFeedTabBar(selection: $myProfileFeedTab)
+                    }
                 }
                 },
                 cell: { post in myProfileCell(post) }
@@ -5158,6 +5168,8 @@ struct KaPostsView: View {
                 replyComposerSheet(for: target)
             }
             .task {
+                // Posts switched off: nothing of it to load
+                guard postsOn else { return }
                 guard let pubkey = try? KaPostsAPIClient.shared.requesterPubkey() else { return }
                 let owner = WalletManager.shared.currentWallet?.publicAddress ?? ""
                 // Coming back to the tab keeps the pages already scrolled in, as on the Feed:
@@ -5615,6 +5627,8 @@ struct KaPostsView: View {
     /// standard trigger-row prefetch and load-more footer. The pager keeps both pages alive, so
     /// each tab's scroll position survives swiping between them.
     private func profileFeedPage<Header: View, Cell: View>(
+        /// false: only the header (Profile with Posts switched off)
+        showsFeed: Bool = true,
         items: [DraftPost],
         isLoading: Bool,
         emptyIcon: String,
@@ -5632,7 +5646,9 @@ struct KaPostsView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 header()
-                if items.isEmpty, isLoading {
+                if !showsFeed {
+                    EmptyView()
+                } else if items.isEmpty, isLoading {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 40)
@@ -7068,7 +7084,7 @@ private struct KaPostCellView: View {
                     .buttonStyle(.plain)
                     .sheet(isPresented: $showOverflowSheet) {
                         overflowSheet
-                            .presentationDetents([.height(overflowSheetHeight)])
+                            .fittedSheetDetent(estimate: overflowSheetHeight)
                             .presentationDragIndicator(.visible)
                     }
                     .contentReportFallback($unsentReport)
@@ -11814,11 +11830,15 @@ struct KaPostsNotificationsView: View {
     /// Clear All: the wallet's rows go with their ids, KaPost's up to the newest one loaded (the
     /// indexer serves them again, so `KaPostsNotificationCenter` keeps them out).
     private func clearAll() {
-        let newestLoaded = items.map { Int64(($0.timestamp.timeIntervalSince1970 * 1000).rounded()) }.max()
-        let through = newestLoaded ?? Int64(Date().timeIntervalSince1970 * 1000)
-        KaPostsNotificationCenter.shared.clearAll(through: through)
+        // Only what was loaded sets the cut-off: with no Posts rows yet (still loading, the
+        // indexer down) nothing unseen is hidden for good (audit 2026-11-28 M9).
+        if let newestLoaded = items.map({ Int64(($0.timestamp.timeIntervalSince1970 * 1000).rounded()) }).max() {
+            KaPostsNotificationCenter.shared.clearAll(through: newestLoaded)
+        }
         walletCenter.clearAll()
         items = []
+        // a page still loading is dropped, so it can't put cleared rows back
+        page.reset()
         page.hasMore = false
         Haptics.success()
     }
@@ -12064,6 +12084,13 @@ struct KaPostsNotificationsView: View {
     private func loadPage(reset: Bool) async {
         guard !page.isLoading else { return }
         guard reset || (page.hasMore && page.errorMessage == nil && !page.stalled) else { return }
+        // Posts switched off: the bell lists the wallet's and mentions only
+        guard KaPostsFeature.isEnabled else {
+            items = []
+            isLoading = false
+            page.hasMore = false
+            return
+        }
         if reset { page.reset() }
         let epoch = page.epoch
         let cursor = reset ? nil : page.cursor

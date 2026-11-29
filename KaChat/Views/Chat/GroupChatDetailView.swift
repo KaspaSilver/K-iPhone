@@ -1580,7 +1580,7 @@ struct GroupChatDetailView: View {
                 showPlusSheet = false
                 startMedia(kind, viaNextcloud: viaNextcloud)
             }, onBack: { plusSheetMediaStep = nil })
-            .presentationDetents([.height(330)])
+            .fittedSheetDetent(estimate: 330)
             .presentationDragIndicator(.visible)
         } else {
             plusOptions

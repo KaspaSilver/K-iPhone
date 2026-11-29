@@ -3755,13 +3755,35 @@ extension ChatService {
     /// Session-only memory of CONFIRMED-unused probe results. In-memory by design: it must
     /// die with the process so a stale "unused" can never survive into a later launch.
     private static var sessionUnusedAddresses: Set<String> = []
+    /// The persisted "used" list, read once into memory (audit 2026-11-28 M11: every row of an
+    /// address list bridged and scanned the whole array, and every "used" rewrote it).
+    private static var usedAddressList: [String]?
+    private static var usedAddressSet: Set<String> = []
+    private static var usedAddressSave: Task<Void, Never>?
+
+    private static func loadUsedAddressesIfNeeded() {
+        guard usedAddressList == nil else { return }
+        let stored = UserDefaults.standard.array(forKey: usedAddressCacheKey) as? [String] ?? []
+        usedAddressList = stored
+        usedAddressSet = Set(stored)
+    }
+
+    /// One write for any number of addresses marked within a second.
+    private static func scheduleUsedAddressSave() {
+        guard usedAddressSave == nil else { return }
+        usedAddressSave = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            usedAddressSave = nil
+            if let list = usedAddressList { UserDefaults.standard.set(list, forKey: usedAddressCacheKey) }
+        }
+    }
 
     /// Cache-only, synchronous view of used-ness: `true` = persistently confirmed used,
     /// `false` = confirmed unused earlier THIS session, `nil` = no cached answer (a network
     /// probe is needed). Lets list loads label rows on the first frame without a round-trip.
     func cachedSpendingAddressUsedState(_ address: String) -> Bool? {
-        let cached = UserDefaults.standard.array(forKey: Self.usedAddressCacheKey) as? [String] ?? []
-        if cached.contains(address) { return true }
+        Self.loadUsedAddressesIfNeeded()
+        if Self.usedAddressSet.contains(address) { return true }
         if Self.sessionUnusedAddresses.contains(address) { return false }
         return nil
     }
@@ -3771,10 +3793,11 @@ extension ChatService {
     /// every future launch answer instantly even after the balance is swept back to zero.
     func markSpendingAddressUsed(_ address: String) {
         Self.sessionUnusedAddresses.remove(address)
-        var updated = UserDefaults.standard.array(forKey: Self.usedAddressCacheKey) as? [String] ?? []
-        guard !updated.contains(address) else { return }
-        updated.append(address)
-        UserDefaults.standard.set(updated, forKey: Self.usedAddressCacheKey)
+        Self.loadUsedAddressesIfNeeded()
+        guard !Self.usedAddressSet.contains(address) else { return }
+        Self.usedAddressSet.insert(address)
+        Self.usedAddressList?.append(address)
+        Self.scheduleUsedAddressSave()
     }
 
     /// Whether a spending address has been used: `true` = confirmed used (cached or a

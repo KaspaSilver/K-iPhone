@@ -2533,7 +2533,7 @@ struct ChatDetailView: View {
                 showComposerPlusSheet = false
                 startMedia(kind, viaNextcloud: viaNextcloud)
             }, onBack: { composerSheetStep = .options })
-            .presentationDetents([.height(330)])
+            .fittedSheetDetent(estimate: 330)
             .presentationDragIndicator(.visible)
         case .dollars:
             DollarTokenChooser(onPick: { token in
@@ -2541,7 +2541,7 @@ struct ChatDetailView: View {
                 afterPlusSheet = { dollarSendToken = token }
                 showComposerPlusSheet = false
             }, onBack: { composerSheetStep = .options })
-            .presentationDetents([.height(260)])
+            .fittedSheetDetent(estimate: 260)
             .presentationDragIndicator(.visible)
         }
     }
@@ -6008,19 +6008,19 @@ private enum WebMOpusEncodingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidFormat(let details):
-            return "Unsupported audio format. \(details)"
+            return String(format: AppLocalization.string("Unsupported audio format. %@"), details)
         case .conversionFailed(let details):
-            return "Audio conversion failed. \(details)"
+            return String(format: AppLocalization.string("Audio conversion failed. %@"), details)
         case .audioReadFailed(let details):
-            return "Audio read failed. \(details)"
+            return String(format: AppLocalization.string("Audio read failed. %@"), details)
         case .encoderInitFailed(let code):
-            return "Opus encoder init failed (\(code))."
+            return String(format: AppLocalization.string("Opus encoder init failed (%@)."), String(describing: code))
         case .encoderSettingFailed(let code):
-            return "Opus encoder setting failed (\(code))."
+            return String(format: AppLocalization.string("Opus encoder setting failed (%@)."), String(describing: code))
         case .encoderFailed(let code):
-            return "Opus encoding failed (\(code))."
+            return String(format: AppLocalization.string("Opus encoding failed (%@)."), String(describing: code))
         case .noSamples:
-            return "No audio samples to encode."
+            return AppLocalization.string("No audio samples to encode.")
         }
     }
 }
@@ -6515,7 +6515,7 @@ private enum WebMOpusEncodingError: LocalizedError {
     case unsupportedPlatform
 
     var errorDescription: String? {
-        "Audio encoding is not supported on this platform."
+        AppLocalization.string("Audio encoding is not supported on this platform.")
     }
 }
 
@@ -6765,6 +6765,12 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
         controller.apply()
     }
 
+    // Torn down without disappearing (rebuilt while typing): UIKit's delegate goes back, never
+    // an empty weak one that lets the swipe start on the root screen (audit 2026-11-28 M8).
+    static func dismantleUIViewController(_ controller: Controller, coordinator: ()) {
+        controller.restore()
+    }
+
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
         var enabled = false
         private weak var savedDelegate: UIGestureRecognizerDelegate?
@@ -6772,7 +6778,11 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
 
         override func didMove(toParent parent: UIViewController?) {
             super.didMove(toParent: parent)
-            apply()
+            if parent == nil { restore() } else { apply() }
+        }
+
+        deinit {
+            if let pop = installedOn, pop.delegate === self { pop.delegate = savedDelegate }
         }
 
         override func viewDidAppear(_ animated: Bool) {
@@ -6788,18 +6798,21 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
         func apply() {
             guard enabled else { restore(); return }
             guard let pop = navigationController?.interactivePopGestureRecognizer else { return }
-            if installedOn !== pop {
+            if pop.delegate !== self {
                 restore()
-                savedDelegate = pop.delegate
+                // another copy of this still installed: keep UIKit's own delegate, not that copy
+                let current = pop.delegate
+                savedDelegate = (current as? Controller)?.savedDelegate ?? current
                 pop.delegate = self
                 installedOn = pop
             }
             pop.isEnabled = true
         }
 
-        private func restore() {
+        /// Puts UIKit's delegate back, only if this one is still installed.
+        func restore() {
             guard let pop = installedOn else { return }
-            pop.delegate = savedDelegate
+            if pop.delegate === self { pop.delegate = savedDelegate }
             installedOn = nil
             savedDelegate = nil
         }
@@ -6808,7 +6821,9 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
             // The keyboard stays up during the swipe: taking it down here flipped the screen back
             // to the system Back mid-swipe, which cancelled the swipe. It slides away with the
             // screen, and `onDisappear` drops the focus.
-            (navigationController?.viewControllers.count ?? 0) > 1
+            // Never while a push or pop is still animating (the known way to freeze a stack).
+            guard navigationController?.transitionCoordinator == nil else { return false }
+            return (navigationController?.viewControllers.count ?? 0) > 1
         }
 
         // The list's scroll and the screen's other gestures wait for the edge swipe. Without

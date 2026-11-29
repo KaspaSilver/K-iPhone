@@ -1645,6 +1645,14 @@ enum KaPostsDeepLink {
     /// A pre-written post from another app, for the new-post composer.
     static var pendingComposeText: String?
 
+    /// Posts switched off: nothing waits to open when it's turned back on.
+    static func clearPending() {
+        pendingPostTxId = nil
+        pendingOpenScheduled = false
+        pendingProfileAddress = nil
+        pendingComposeText = nil
+    }
+
     /// Someone's KaPost profile, from anywhere (an @mention, a room member, the bell). Your own
     /// opens the dock's Profile tab instead (owner, 2026-11-25), not a visitor's copy in Kaspa Hub.
     @MainActor

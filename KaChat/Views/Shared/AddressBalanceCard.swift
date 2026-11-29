@@ -107,12 +107,35 @@ struct KaspaAddressBalanceCard: View {
     let label: String
     var address: String? = nil
     let sompi: UInt64
+    /// What makes the total up, under a divider (Manage Addresses' Total Balance: Chatting and
+    /// Spending, owner 2026-11-28). nil amount: not known yet.
+    var parts: [(label: String, sompi: UInt64?)] = []
     @ObservedObject private var priceService = KasPriceModel.shared
 
     var body: some View {
         AddressBalanceCard(label: label, address: address,
-                           amount: "\(KaspaUnit.groupedExact(sompi)) \(KaspaUnit.symbol)", detail: fiatText)
-            .onAppear { priceService.refreshIfStale() }
+                           amount: "\(KaspaUnit.groupedExact(sompi)) \(KaspaUnit.symbol)", detail: fiatText) {
+            if !parts.isEmpty {
+                Divider()
+                    .padding(.vertical, 8)
+                HStack(alignment: .top, spacing: 16) {
+                    ForEach(parts.indices, id: \.self) { i in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: parts[i].label)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Text(verbatim: parts[i].sompi.map(KaspaUnit.groupedAmount) ?? "--")
+                                .font(.footnote.weight(.semibold).monospacedDigit())
+                                .foregroundColor(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+        }
+        .onAppear { priceService.refreshIfStale() }
     }
 
     private var fiatText: String? {

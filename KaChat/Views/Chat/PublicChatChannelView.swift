@@ -339,7 +339,7 @@ struct PublicChatChannelView: View {
         }
         .sheet(isPresented: $showNotifySheet) {
             notifySheet
-                .presentationDetents([.height(260)])
+                .fittedSheetDetent(estimate: 260)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showOwnRoomExplainer) {
@@ -355,7 +355,7 @@ struct PublicChatChannelView: View {
             .font(.body)
             .padding(.horizontal, 24)
             .padding(.bottom, 24)
-            .presentationDetents([.height(280)])
+            .fittedSheetDetent(estimate: 280)
             .presentationDragIndicator(.visible)
         }
         // Empty, because the name is drawn by `roomTitleChip` in the list's top inset now - same

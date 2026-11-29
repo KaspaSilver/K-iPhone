@@ -1016,8 +1016,6 @@
 "Use All Files" = "すべてのファイルを使う";
 "Use This Folder" = "このフォルダを使う";
 "No subfolders." = "サブフォルダはありません。";
-"Chatting" = "チャット";
-"Spending" = "支出";
 "What is a passphrase?" = "パスフレーズとは？";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "わからない場合は、ほぼ間違いなく「いいえ」です。パスフレーズは、自分で意識して入力するものです。";
 "No" = "いいえ";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "%@ アドレスの表示";
-"%@ Balance" = "%@ 残高";
 "%@ History" = "%@ の履歴";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ は通常の Kaspa アドレスにのみ送れます。量子耐性アドレスやその他のスクリプトアドレスには送れません。";
 "%@ held with it" = "%@ を一緒に保持";
-"%d Addresses" = "%d 件のアドレス";
 "%d coins into 1" = "%d 枚を 1 枚に";
 "%d found so far" = "これまでに %d 件";
 "%d hidden: they still count in the total." = "%d 件を非表示：合計には含まれます。";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "%2$@ のあるアドレスが %1$d 件見つかりました。";
 "Generate New Address" = "新しいアドレスを生成";
 "Goes With It" = "一緒に送付";
-"Held On" = "保管先";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "このアカウントに入り、支払い用の合計に含まれます。.kachat の名前以外なら何にでも使えます。";
 "KAS Held With It" = "含まれる KAS";
 "KAS Paid From" = "KAS の支払い元";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "これ以降、この端末での送金・受取・まとめがここに表示されます。";
 "Swapped" = "スワップ済み";
 "Swipe up to Combine" = "上にスワイプしてまとめる";
-"Tap to Manage" = "タップして管理";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "その金額はこのアドレスの 3 枚を超える kUSDT コインに分かれています。今は少ない金額を送ってください。";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "手数料の KAS は同じアドレスから支払われるため、この送金がほかのアドレスと結び付くことはありません。";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "送った KAS はまだこのアドレスに届いていません。通常は数秒で届きます。";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "アプリを閉じていても、ここの新着メッセージが通知されます。";
 "Your post" = "あなたの投稿";
 "Your posts will show up here." = "あなたの投稿がここに表示されます。";
-"not yet on chain" = "まだチェーンにありません";
 "the Level %lld bot" = "レベル %lld のボット";
 "· edited" = "· 編集済み";
 "Tip In" = "チップの通貨";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Trestly のサービス利用規約を読む";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Trestly は K ではなく第三者であることを理解し、Trestly のサービス利用規約に同意します。";
 "Before You Swap" = "スワップの前に";
-"The swap's KAS and kUSDT both stay on this address." = "スワップの KAS と kUSDT はどちらもこのアドレスに残ります。";
-"Swap From" = "スワップ元";
 "The pool gives nothing for this amount." = "この金額ではプールから何も受け取れません。";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly のプールは現在一時停止中のため、スワップはしばらく停止しています。";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "プールのサーキットブレーカーにより、現在売却が制限されています。少ない金額で試すか、後でもう一度お試しください。";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "最低受取額";
 "Through Trestly's pool" = "Trestly のプール経由";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "現在プールの支払額が最低額を下回っているため、拒否されます。戻って新しい見積もりを取得してください。";
-"Swap From (kUSDT Lands Here)" = "スワップ元（kUSDT はここに届きます）";
-"Swap From (KAS Lands Here)" = "スワップ元（KAS はここに届きます）";
 "Search coins" = "コインを検索";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "ブリッジ";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "KのEthereumアドレスは、どのEthereumウォレットでも同じように、このアカウントのワードから作られます。";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "一度も使われていない新しいアドレス。この購入をユーザー名やチャットと切り離せます。";
-"The address people message and pay you on." = "みんながあなたにメッセージや支払いを送るアドレスです。";
 "Reload" = "再読み込み";
 "Tap to View History" = "タップして履歴を表示";
 "Quantum Protected" = "量子耐性あり";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "すべての通知を消去しますか？";
 "They're removed from this list on this phone. New notifications still come in." = "このiPhoneのこの一覧から削除されます。新しい通知は引き続き届きます。";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "どこから売りますか？";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspaはこのアドレスから送られ、kUSDTは同じアドレスに届きます。";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "いずれかのアドレスのKaspaで支払います。kUSDTはそのアドレスに届きます。";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "量子保護アドレスはここでは使えません。";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDTは量子保護アドレスに置けないため、ここからは売れません。";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@の残高は%@です。kUSDTを買うにはこのアドレスに%@より多く必要なため、この購入はできません。";
+"Needs more than %@ to buy kUSDT." = "kUSDTを買うには%@より多く必要です。";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "チャットアドレス以外にKaspaのあるアドレスがありません。先に別のアドレスへ送ってください。kUSDTはチャットアドレスでは買えません。";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "チャット";
+"Spending" = "支出";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "プロフィールのバッジを表示";
+"Your Kaspa is sent from this address." = "Kaspaはこのアドレスから送られます。";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "kUSDTに売るには、チャットアドレス以外の通常のアドレスを選んでください。";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Kaspa Hubに表示する項目を選びます。";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "セクションが1つだけなら、Kaspa Hubはそれを直接開きます。1つもなければ、Kaspa Hubはドックから消えます。投稿をオフにすると機能全体がオフになり、プロフィールから消えて通知も止まります。";
+"Tap To Fund Your Chatting Address" = "タップしてチャットアドレスに入金";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "みんながあなたにメッセージや支払いを送るアドレスです。";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "一度も使われていない新しいアドレスです。この支払いはユーザー名やチャットと切り離されます。";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "チャットアドレスのQRコードを表示して支払いを受け取るか、アドレスをコピーします。";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "長押ししてドラッグすると並べ替えられます。";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "リポスト";
+"Shows this message in %@." = "このメッセージを%@で表示します。";
+"Enter as host:port, grpcs://host or wss://host" = "host:port、grpcs://host、wss://host の形で入力してください";
+"%@ (default)" = "%@（デフォルト）";
+"Notification permission denied" = "通知が許可されていません";
+"No device token available. Please enable notifications." = "デバイストークンがありません。通知をオンにしてください。";
+"Invalid response from server" = "サーバーからの応答が無効です";
+"Registration failed (status: %lld): %@" = "登録に失敗しました（ステータス: %lld）: %@";
+"Registration failed (status: %lld)" = "登録に失敗しました（ステータス: %lld）";
+"Failed to update push registration" = "プッシュ登録を更新できませんでした";
+"Push registration timed out" = "プッシュ登録がタイムアウトしました";
+"Push registration already in progress" = "プッシュ登録はすでに進行中です";
+"No addresses available for push notifications" = "通知に使えるアドレスがありません";
+"Push auth failed: %@" = "プッシュ認証に失敗しました: %@";
+"Invalid KaPost indexer URL" = "KaPostインデクサーのURLが無効です";
+"Unexpected response from the KaPost indexer" = "KaPostインデクサーから予期しない応答";
+"No active wallet" = "有効なウォレットがありません";
+"Invalid translation service URL" = "翻訳サービスのURLが無効です";
+"Unexpected response from the translation service" = "翻訳サービスから予期しない応答";
+"Unsupported audio format. %@" = "対応していない音声形式です。%@";
+"Audio conversion failed. %@" = "音声の変換に失敗しました。%@";
+"Audio read failed. %@" = "音声を読み込めませんでした。%@";
+"Opus encoder init failed (%@)." = "Opusエンコーダーを初期化できませんでした（%@）。";
+"Opus encoder setting failed (%@)." = "Opusエンコーダーの設定に失敗しました（%@）。";
+"Opus encoding failed (%@)." = "Opusエンコードに失敗しました（%@）。";
+"No audio samples to encode." = "エンコードする音声がありません。";
+"Audio encoding is not supported on this platform." = "このプラットフォームでは音声のエンコードに対応していません。";
+"Which address pays for the kUSDT?" = "kUSDTの代金をどのアドレスから払いますか？";
+"%@ has %@, less than this sale." = "%@ には %@ しかなく、この売却額に足りません。";
+"This address isn't part of the account you're signed in to." = "このアドレスは、サインイン中のアカウントのものではありません。";

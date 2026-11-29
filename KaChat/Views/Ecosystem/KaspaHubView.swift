@@ -16,15 +16,74 @@ final class DockLayout: ObservableObject {
     @Published private(set) var dock: [AppTab]
     /// Kaspa Hub's grid, in order: every other tab.
     @Published private(set) var hub: [AppTab]
+    /// Sections switched off in Settings > Customization > Kaspa Hub (owner, 2026-11-28): left out
+    /// of the menu. Posts off is the whole feature off (`KaPostsFeature`).
+    @Published private(set) var hidden: Set<AppTab>
+
+    /// The hidden sections, comma-separated raw values (a string, so `@AppStorage` can watch it).
+    nonisolated static let hiddenKey = "kachat_hub_hidden_sections"
+    /// The menu's order as set in Settings > Customization > Kaspa Hub (owner, 2026-11-28).
+    /// Absent until someone reorders: alphabetical by the name shown, as before.
+    private static let orderKey = "kachat_hub_order_v1"
+
+    /// Whether a section is switched off, from anywhere (the push code, the poller).
+    nonisolated static func isHidden(_ tab: AppTab) -> Bool {
+        hiddenSet(from: UserDefaults.standard.string(forKey: hiddenKey) ?? "").contains(tab)
+    }
+
+    nonisolated static func hiddenSet(from raw: String) -> Set<AppTab> {
+        Set(raw.split(separator: ",").compactMap { AppTab(rawValue: String($0)) })
+    }
+
+    /// The sections the menu lists. One: a Kaspa Hub tap opens it, no menu. None: no Kaspa Hub.
+    var visibleHub: [AppTab] { hub.filter { !hidden.contains($0) } }
 
     private init() {
         // The dock is always `AppTab.defaultDock` (Customize Dock was removed on 2026-11-23); an
         // arrangement saved before keeps only its Hub order.
         let storedHub = (UserDefaults.standard.stringArray(forKey: Self.hubKey) ?? []).compactMap(AppTab.init(rawValue:))
-        let (dock, hub) = Self.normalized(dock: AppTab.defaultDock, hub: storedHub)
-        self.dock = dock
+        let hidden = Self.hiddenSet(from: UserDefaults.standard.string(forKey: Self.hiddenKey) ?? "")
+        let (dock, normalizedHub) = Self.normalized(dock: AppTab.defaultDock, hub: storedHub)
+        let hub = Self.ordered(normalizedHub)
+        self.hidden = hidden
         self.hub = hub
+        self.dock = Self.dock(dock, hub: hub, hidden: hidden)
         UserDefaults.standard.removeObject(forKey: Self.dockKey)
+    }
+
+    /// The sections in the saved order (any not in it at the end, alphabetically), or alphabetical
+    /// when none is saved.
+    private static func ordered(_ hub: [AppTab]) -> [AppTab] {
+        let alphabetical = hub.sorted {
+            AppLocalization.string($0.label).localizedStandardCompare(AppLocalization.string($1.label)) == .orderedAscending
+        }
+        guard let saved = UserDefaults.standard.stringArray(forKey: orderKey) else { return alphabetical }
+        let inOrder = saved.compactMap(AppTab.init(rawValue:)).filter { hub.contains($0) }
+        return inOrder + alphabetical.filter { !inOrder.contains($0) }
+    }
+
+    /// Settings > Customization > Kaspa Hub's Save: the menu's new order.
+    func setHubOrder(_ order: [AppTab]) {
+        guard order != hub, Set(order) == Set(hub) else { return }
+        hub = order
+        UserDefaults.standard.set(order.map(\.rawValue), forKey: Self.orderKey)
+    }
+
+    /// Every section switched off: Kaspa Hub leaves the dock (Wallet, Chats, Profile, Settings).
+    private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
+        hub.contains(where: { !hidden.contains($0) }) ? dock : dock.filter { $0 != .hub }
+    }
+
+    /// Settings > Customization > Kaspa Hub's Save: every section's switch at once, so the dock
+    /// changes only then (owner, 2026-11-28).
+    func setHidden(_ updated: Set<AppTab>) {
+        guard updated != hidden else { return }
+        let postsChanged = updated.contains(.kaposts) != hidden.contains(.kaposts)
+        hidden = updated
+        UserDefaults.standard.set(updated.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.hiddenKey)
+        let newDock = Self.dock(AppTab.defaultDock, hub: hub, hidden: updated)
+        if newDock != dock { dock = newDock }
+        if postsChanged { KaPostsFeature.didChange() }
     }
 
     /// A stored arrangement made whole: Kaspa Hub in the dock, no tab twice, at most five in the
@@ -238,6 +297,11 @@ struct KaspaHubView: View {
         .onChange(of: layout.hub) { hub in
             if let open = router.openSection, !hub.contains(open) { router.close() }
             keptSections.removeAll { !hub.contains($0) }
+        }
+        // a section switched off in Settings (audit 2026-11-28 M1): closed, and its kept copy goes
+        .onChange(of: layout.hidden) { hidden in
+            if let open = router.openSection, hidden.contains(open) { router.close() }
+            keptSections.removeAll { hidden.contains($0) }
         }
         // Left over a minute: the section was forgotten (`HubRouter.forgetIfStale`), and the
         // kept ones go with it, so nothing comes back as it was left.
@@ -578,12 +642,10 @@ struct KaspaHubMenu: View {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { menu.isPresented = false }
     }
 
-    /// The sections in alphabetical order (owner, 2026-11-27), by the name shown in the person's
-    /// language, so a new section lands where its name says.
+    /// The sections switched on, in the order set in Settings > Customization > Kaspa Hub
+    /// (owner, 2026-11-28; alphabetical until reordered, `DockLayout.ordered`).
     private var alphabeticalTabs: [AppTab] {
-        layout.hub.sorted {
-            AppLocalization.string($0.label).localizedStandardCompare(AppLocalization.string($1.label)) == .orderedAscending
-        }
+        layout.visibleHub
     }
 
     private func panel(maxHeight: CGFloat) -> some View {
@@ -640,7 +702,7 @@ struct KaspaHubMenu: View {
         }
         }
         // its rows' height (about 48 pt each), at most half the screen, scrolling past that
-        .frame(height: min(CGFloat(layout.hub.count) * 48 + 16, maxHeight))
+        .frame(height: min(CGFloat(layout.visibleHub.count) * 48 + 16, maxHeight))
         .background(menuGlass)
         .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
@@ -657,6 +719,74 @@ struct KaspaHubMenu: View {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
                 )
+        }
+    }
+}
+
+
+/// Settings > Customization > Kaspa Hub (owner, 2026-11-28): a switch per section, in the menu's
+/// order. Off, it leaves the menu; one left on, Kaspa Hub opens it with no menu; none, Kaspa Hub
+/// leaves the dock. Posts off turns the feature off, its notifications too (`KaPostsFeature`).
+struct KaspaHubSettingsView: View {
+    @ObservedObject private var layout = DockLayout.shared
+    @Environment(\.dismiss) private var dismiss
+    /// The switches as edited here: nothing changes (the dock included) until Save (owner,
+    /// 2026-11-28); Back leaves without saving.
+    @State private var draftHidden: Set<AppTab>?
+    /// The order as dragged here, saved with Save too.
+    @State private var draftOrder: [AppTab]?
+
+    private var sections: [AppTab] { draftOrder ?? layout.hub }
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(sections) { tab in
+                    HStack(spacing: 12) {
+                    // hold and drag to reorder (owner, 2026-11-28)
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
+                    Toggle(isOn: Binding(
+                        get: { !(draftHidden ?? layout.hidden).contains(tab) },
+                        set: { on in
+                            var draft = draftHidden ?? layout.hidden
+                            if on { draft.remove(tab) } else { draft.insert(tab) }
+                            draftHidden = draft
+                        }
+                    )) {
+                        Label {
+                            Text(LocalizedStringKey(tab.label))
+                        } icon: {
+                            Image(systemName: tab.icon)
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+                    }
+                }
+                .onMove { from, to in
+                    var order = sections
+                    order.move(fromOffsets: from, toOffset: to)
+                    draftOrder = order
+                }
+            } header: {
+                Text("Hold and drag to reorder.")
+            } footer: {
+                Text("With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop.")
+            }
+        }
+        .navigationTitle("Kaspa Hub")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    if let draftOrder { layout.setHubOrder(draftOrder) }
+                    if let draftHidden { layout.setHidden(draftHidden) }
+                    Haptics.success()
+                    dismiss()
+                }
+                .fontWeight(.semibold)
+            }
         }
     }
 }

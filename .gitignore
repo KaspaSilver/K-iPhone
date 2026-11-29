@@ -50,3 +50,6 @@ KaChat/.local-build-number
 *.mobileprovision
 .env
 .env.*
+
+# App Store screenshots live outside the repo
+AppStoreScreenshots/

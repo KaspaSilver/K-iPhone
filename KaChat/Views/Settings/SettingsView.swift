@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 import UIKit
 
 struct SettingsView: View {
+    @AppStorage(AppTabBadge.profileBadgeKey) private var showProfileBadge = true
+    /// Kaspa Hub's switched-off sections: Posts off hides Settings > Posts too.
+    @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
     @EnvironmentObject var walletManager: WalletManager
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     // Not observing ContactsManager either: nothing here read it, and every contact update
@@ -102,8 +105,11 @@ struct SettingsView: View {
                     // KaPosts' own settings (the cool down), here since 2026-11-21 rather than in the
                     // feed's menu; its tips moved to Customization > Tipping on 2026-11-23. Under
                     // its name, Posts, in the alphabetical list (release audit).
-                    settingsCategoryRow("Posts", icon: "square.text.square", tint: .accentColor) {
-                        KaPostsSettingsView(onClose: {}, embedded: true, part: .kaPost)
+                    // gone with Posts switched off (Customization > Kaspa Hub)
+                    if !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) {
+                        settingsCategoryRow("Posts", icon: "square.text.square", tint: .accentColor) {
+                            KaPostsSettingsView(onClose: {}, embedded: true, part: .kaPost)
+                        }
                     }
                     settingsCategoryRow("Security", icon: "lock.shield", tint: .accentColor) {
                         securityPage
@@ -262,8 +268,34 @@ struct SettingsView: View {
                             settingsViewModel.saveSettings()
                         }
 
+                    // The number on Profile's dock icon (owner, 2026-11-28): off for those who'd
+                    // rather not see it. The bell on Profile still counts.
+                    Toggle("Show Profile Badge", isOn: $showProfileBadge)
+                        .onChange(of: showProfileBadge) { _ in
+                            AppTabBadge.syncDockBadges(dockTabs: DockLayout.shared.dock)
+                        }
+
                 } header: {
                     Text("Customization")
+                }
+
+                // Which sections Kaspa Hub's menu lists (owner, 2026-11-28)
+                Section {
+                    NavigationLink {
+                        KaspaHubSettingsView()
+                    } label: {
+                        // the Kaspa logo, as on the dock (owner, 2026-11-28)
+                        Label {
+                            Text("Kaspa Hub")
+                        } icon: {
+                            Image("KaspaLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 22, height: 22)
+                        }
+                    }
+                } footer: {
+                    Text("Choose what Kaspa Hub shows.")
                 }
 
                 // What Tip sends, the same in KaPost and in a 1:1 chat's + (owner's call, 2026-11-23:
@@ -598,6 +630,10 @@ struct WhoCanMessageView: View {
 
 
     private var balanceToolbarView: some View {
+        FundOrBalance(balanceSompi: walletManager.currentWallet?.balanceSompi) { copyableBalance }
+    }
+
+    private var copyableBalance: some View {
         let sompi = walletManager.currentWallet?.balanceSompi
         let exact = sompi.map(formatKasExact) ?? "--"
         // Kaspa logo + bold, matching the balance style on every other screen's top bar.
@@ -1520,8 +1556,10 @@ struct NotificationsHubPage: View {
                     WalletNotificationSettingsView()
                 }
                 // KaPosts' kinds; Public Chats rooms keep their own bells, in each room.
-                settingsCategoryRow("Posts", icon: AppTab.kaposts.icon, tint: .accentColor) {
-                    KaPostsNotificationSettingsView()
+                if KaPostsFeature.isEnabled {
+                    settingsCategoryRow("Posts", icon: AppTab.kaposts.icon, tint: .accentColor) {
+                        KaPostsNotificationSettingsView()
+                    }
                 }
             }
         }
@@ -2610,7 +2648,7 @@ struct ConnectionSettingsView: View {
         let trimmedAddress = newSavedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedAddress.isEmpty else { return }
         guard Endpoint(url: trimmedAddress) != nil else {
-            savedNodeAddressError = "Enter as host:port, grpcs://host or wss://host"
+            savedNodeAddressError = AppLocalization.string("Enter as host:port, grpcs://host or wss://host")
             return
         }
         savedNodeAddressError = nil
@@ -2999,6 +3037,10 @@ struct BalanceToolbarLabel: View {
     @EnvironmentObject var walletManager: WalletManager
 
     var body: some View {
+        FundOrBalance(balanceSompi: walletManager.currentWallet?.balanceSompi) { balance }
+    }
+
+    private var balance: some View {
         HStack(spacing: 6) {
             Image("KaspaLogo")
                 .resizable()
@@ -3013,6 +3055,57 @@ struct BalanceToolbarLabel: View {
         .task {
             _ = try? await walletManager.refreshBalance()
         }
+    }
+}
+
+/// In place of the top bar's balance while the Chatting Address holds nothing (owner,
+/// 2026-11-28): a tap opens Buy Kaspa (with Crypto or Debit Card), landing on the Chatting
+/// Address. Only for a balance known to be 0, never while it's still loading.
+/// The top bar's chatting balance, or the fund button at 0 KAS. The button stays while a Buy flow
+/// is open (audit 2026-11-28 H1): it hosts that flow, and the Kaspa arriving mid-purchase would
+/// otherwise swap it out and close the deposit screen or Purchase Complete with it.
+struct FundOrBalance<Balance: View>: View {
+    let balanceSompi: UInt64?
+    @ViewBuilder let balance: () -> Balance
+    @ObservedObject private var buyFlow = BuyKaspaFlowPresence.shared
+
+    var body: some View {
+        if balanceSompi == 0 || buyFlow.isOpen {
+            FundChattingAddressButton()
+        } else {
+            balance()
+        }
+    }
+}
+
+struct FundChattingAddressButton: View {
+    @State private var showBuy = false
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            showBuy = true
+        } label: {
+            HStack(spacing: 6) {
+                Image("KaspaLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 15, height: 15)
+                Text("Tap To Fund Your Chatting Address")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            // a real button to aim at (owner, 2026-11-28): a tinted capsule, the whole of it tappable
+            .padding(.horizontal, 16)
+            .frame(minHeight: 40)
+            .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+            .overlay(Capsule().stroke(Color.accentColor.opacity(0.45), lineWidth: 1))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .buyKaspaFlow(isPresented: $showBuy, toChatting: true, offersReceive: true)
     }
 }
 
@@ -3990,7 +4083,7 @@ struct NextcloudSettingsView: View {
                             Text("Backup Folder")
                                 .foregroundColor(.primary)
                             Spacer()
-                            Text(account.backupFolder ?? "\(NextcloudService.backupFolderName) (default)")
+                            Text(account.backupFolder ?? String(format: AppLocalization.string("%@ (default)"), NextcloudService.backupFolderName))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
                                 .truncationMode(.head)

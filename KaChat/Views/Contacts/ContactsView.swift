@@ -1944,6 +1944,13 @@ struct WithdrawKaspaView: View {
     private func send() {
         // one send at a time: a second swipe or activation must never build a second transaction
         guard let amountSompi, !isSending else { return }
+        // the source is acted on by index: refuse if that index isn't the address shown (an
+        // account switched under a locked source; audit 2026-11-28 L7)
+        if case .spending(let index, let address, _) = source,
+           WalletManager.shared.spendingAddress(at: index)?.lowercased() != address.lowercased() {
+            errorMessage = AppLocalization.string("This address isn't part of the account you're signed in to.")
+            return
+        }
         isSending = true
         errorMessage = nil
         let recipient = effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines)

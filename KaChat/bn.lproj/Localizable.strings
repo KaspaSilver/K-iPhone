@@ -1016,8 +1016,6 @@
 "Use All Files" = "সব ফাইল ব্যবহার করুন";
 "Use This Folder" = "এই ফোল্ডার ব্যবহার করুন";
 "No subfolders." = "কোনো সাবফোল্ডার নেই।";
-"Chatting" = "চ্যাটিং";
-"Spending" = "খরচ";
 "What is a passphrase?" = "পাসফ্রেজ কী?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "আপনি নিশ্চিত না হলে উত্তর প্রায় নিশ্চিতভাবেই না। পাসফ্রেজ এমন কিছু যা আপনি ইচ্ছা করে লিখেছিলেন।";
 "No" = "না";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "%@ ঠিকানার দৃশ্যমানতা";
-"%@ Balance" = "%@ ব্যালেন্স";
 "%@ History" = "%@ ইতিহাস";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ শুধু সাধারণ Kaspa ঠিকানায় যেতে পারে, কোয়ান্টাম-নিরাপদ বা অন্য স্ক্রিপ্ট ঠিকানায় নয়।";
 "%@ held with it" = "সঙ্গে %@ রাখা";
-"%d Addresses" = "%dটি ঠিকানা";
 "%d coins into 1" = "%dটি কয়েন থেকে 1টি";
 "%d found so far" = "এ পর্যন্ত %dটি পাওয়া গেছে";
 "%d hidden: they still count in the total." = "%dটি লুকানো: তবু মোটে গোনা হয়।";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "%2$@ থাকা %1$dটি ঠিকানা পাওয়া গেছে।";
 "Generate New Address" = "নতুন ঠিকানা তৈরি করুন";
 "Goes With It" = "সাথে যায়";
-"Held On" = "যেখানে রাখা";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "এটি এই অ্যাকাউন্টে আসে এবং আপনার খরচের মোটে দেখায়। .kachat নাম ছাড়া সবকিছুর জন্য ব্যবহার করুন।";
 "KAS Held With It" = "সাথে রাখা KAS";
 "KAS Paid From" = "KAS যে ঠিকানা থেকে";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "এখন থেকে এই ফোনে পাঠানো, পাওয়া ও একত্র করা এখানে দেখাবে।";
 "Swapped" = "সোয়াপ হয়েছে";
 "Swipe up to Combine" = "একত্র করতে ওপরে সোয়াইপ করুন";
-"Tap to Manage" = "পরিচালনা করতে ট্যাপ করুন";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "এই পরিমাণ এই ঠিকানার ৩টির বেশি kUSDT কয়েনে ছড়ানো। আপাতত কম পরিমাণ পাঠান।";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "ফি-র KAS একই ঠিকানা থেকে যায়, তাই এই পাঠানো সেটিকে আপনার অন্য ঠিকানাগুলোর সঙ্গে যুক্ত করে না।";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "আপনার পাঠানো KAS এখনও এই ঠিকানায় দেখা যায়নি। সাধারণত কয়েক সেকেন্ড লাগে।";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "এখানকার নতুন বার্তার নোটিফিকেশন পান, অ্যাপ বন্ধ থাকলেও।";
 "Your post" = "আপনার পোস্ট";
 "Your posts will show up here." = "আপনার পোস্ট এখানে দেখা যাবে।";
-"not yet on chain" = "এখনো চেইনে নেই";
 "the Level %lld bot" = "লেভেল %lld বট";
 "· edited" = "· এডিট করা";
 "Tip In" = "টিপ কীসে";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Trestly-র সেবার শর্তাবলী পড়ুন";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "আমি বুঝি Trestly একটি তৃতীয় পক্ষ, K নয়, এবং আমি Trestly-র সেবার শর্তাবলীতে সম্মত।";
 "Before You Swap" = "সোয়াপের আগে";
-"The swap's KAS and kUSDT both stay on this address." = "সোয়াপের KAS ও kUSDT দুটোই এই ঠিকানায় থাকে।";
-"Swap From" = "যেখান থেকে সোয়াপ";
 "The pool gives nothing for this amount." = "এই পরিমাণের জন্য পুল কিছুই দেয় না।";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly-র পুল এখন থামানো আছে, তাই সোয়াপ আপাতত বন্ধ।";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "পুলের সার্কিট ব্রেকার এখন বিক্রি সীমিত করছে। কম পরিমাণে চেষ্টা করুন, বা পরে আবার।";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "আপনি ন্যূনতম পাবেন";
 "Through Trestly's pool" = "Trestly-র পুলের মাধ্যমে";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "পুল এখন আপনার ন্যূনতমের চেয়ে কম দিচ্ছে, তাই এটি প্রত্যাখ্যাত হবে। ফিরে গিয়ে নতুন কোট নিন।";
-"Swap From (kUSDT Lands Here)" = "যেখান থেকে সোয়াপ (kUSDT এখানে আসে)";
-"Swap From (KAS Lands Here)" = "যেখান থেকে সোয়াপ (KAS এখানে আসে)";
 "Search coins" = "কয়েন খুঁজুন";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "ব্রিজ";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "K-এর Ethereum ঠিকানা এই অ্যাকাউন্টের শব্দ থেকে তৈরি, যেমন যেকোনো Ethereum ওয়ালেট তৈরি করত।";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "একটি নতুন ঠিকানা যা কখনো ব্যবহার হয়নি, যাতে এই কেনাকাটা আপনার ইউজারনেম ও চ্যাট থেকে আলাদা থাকে।";
-"The address people message and pay you on." = "যে ঠিকানায় লোকে আপনাকে মেসেজ ও পেমেন্ট পাঠায়।";
 "Reload" = "আবার লোড করুন";
 "Tap to View History" = "ইতিহাস দেখতে ট্যাপ করুন";
 "Quantum Protected" = "কোয়ান্টাম সুরক্ষিত";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "সব বিজ্ঞপ্তি মুছবেন?";
 "They're removed from this list on this phone. New notifications still come in." = "এই ফোনে এই তালিকা থেকে এগুলো সরিয়ে দেওয়া হবে। নতুন বিজ্ঞপ্তি আসতে থাকবে।";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "আপনি কোথা থেকে বিক্রি করছেন?";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "আপনার Kaspa এই ঠিকানা থেকে পাঠানো হয়, আর আপনার kUSDT একই ঠিকানায় আসে।";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "আপনার একটি ঠিকানা থেকে Kaspa দিয়ে পরিশোধ করুন। kUSDT সেই ঠিকানায় আসে।";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "কোয়ান্টাম-সুরক্ষিত ঠিকানা এখানে ব্যবহার করা যায় না।";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "কোয়ান্টাম-সুরক্ষিত ঠিকানায় kUSDT রাখা যায় না, তাই এখান থেকে বিক্রি করা যায় না।";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@-এ আছে %@। kUSDT কিনতে এই ঠিকানায় %@-এর বেশি লাগে, তাই এই কেনাকাটা করা যাবে না।";
+"Needs more than %@ to buy kUSDT." = "kUSDT কিনতে %@-এর বেশি লাগবে।";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "চ্যাটিং ঠিকানা ছাড়া আপনার কোনো ঠিকানায় Kaspa নেই। আগে আপনার অন্য একটি ঠিকানায় কিছু পাঠান: চ্যাটিং ঠিকানায় kUSDT কেনা হয় না।";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "চ্যাটিং";
+"Spending" = "খরচ";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "প্রোফাইল ব্যাজ দেখান";
+"Your Kaspa is sent from this address." = "আপনার Kaspa এই ঠিকানা থেকে পাঠানো হয়।";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "kUSDT-এর বিনিময়ে বিক্রি করতে চ্যাটিং ঠিকানা ছাড়া একটি সাধারণ ঠিকানা বেছে নিন।";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Kaspa Hub-এ কী দেখাবে তা বেছে নিন।";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "একটি বিভাগ চালু থাকলে Kaspa Hub সরাসরি সেটি খোলে। কোনোটি না থাকলে Kaspa Hub ডক থেকে সরে যায়। Posts বন্ধ করলে পুরো ফিচারটি বন্ধ হয়: এটি প্রোফাইল থেকে সরে যায় এবং এর বিজ্ঞপ্তি বন্ধ হয়।";
+"Tap To Fund Your Chatting Address" = "চ্যাটিং ঠিকানায় টাকা যোগ করতে ট্যাপ করুন";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "যে ঠিকানায় লোকে আপনাকে মেসেজ ও পেমেন্ট পাঠায়।";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "একটি নতুন ঠিকানা যা আগে কখনো ব্যবহার হয়নি, তাই এই পেমেন্ট আপনার ইউজারনেম ও চ্যাট থেকে আলাদা থাকে।";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "পেমেন্ট পেতে আপনার চ্যাটিং ঠিকানার QR কোড দেখান, বা ঠিকানাটি কপি করুন।";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "ক্রম বদলাতে চেপে ধরে টানুন।";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "রিপোস্ট";
+"Shows this message in %@." = "এই বার্তাটি %@-এ দেখায়।";
+"Enter as host:port, grpcs://host or wss://host" = "host:port, grpcs://host বা wss://host হিসেবে লিখুন";
+"%@ (default)" = "%@ (ডিফল্ট)";
+"Notification permission denied" = "বিজ্ঞপ্তির অনুমতি দেওয়া হয়নি";
+"No device token available. Please enable notifications." = "ডিভাইস টোকেন নেই। বিজ্ঞপ্তি চালু করুন।";
+"Invalid response from server" = "সার্ভার থেকে অবৈধ উত্তর";
+"Registration failed (status: %lld): %@" = "নিবন্ধন ব্যর্থ (স্ট্যাটাস: %lld): %@";
+"Registration failed (status: %lld)" = "নিবন্ধন ব্যর্থ (স্ট্যাটাস: %lld)";
+"Failed to update push registration" = "পুশ নিবন্ধন আপডেট করা যায়নি";
+"Push registration timed out" = "পুশ নিবন্ধনের সময় শেষ";
+"Push registration already in progress" = "পুশ নিবন্ধন ইতিমধ্যে চলছে";
+"No addresses available for push notifications" = "পুশ বিজ্ঞপ্তির জন্য কোনো ঠিকানা নেই";
+"Push auth failed: %@" = "পুশ যাচাই ব্যর্থ: %@";
+"Invalid KaPost indexer URL" = "KaPost ইনডেক্সারের URL অবৈধ";
+"Unexpected response from the KaPost indexer" = "KaPost ইনডেক্সার থেকে অপ্রত্যাশিত উত্তর";
+"No active wallet" = "কোনো সক্রিয় ওয়ালেট নেই";
+"Invalid translation service URL" = "অনুবাদ পরিষেবার URL অবৈধ";
+"Unexpected response from the translation service" = "অনুবাদ পরিষেবা থেকে অপ্রত্যাশিত উত্তর";
+"Unsupported audio format. %@" = "অসমর্থিত অডিও ফরম্যাট। %@";
+"Audio conversion failed. %@" = "অডিও রূপান্তর ব্যর্থ। %@";
+"Audio read failed. %@" = "অডিও পড়া যায়নি। %@";
+"Opus encoder init failed (%@)." = "Opus এনকোডার চালু করা যায়নি (%@)।";
+"Opus encoder setting failed (%@)." = "Opus এনকোডারের সেটিং ব্যর্থ (%@)।";
+"Opus encoding failed (%@)." = "Opus এনকোডিং ব্যর্থ (%@)।";
+"No audio samples to encode." = "এনকোড করার মতো অডিও নেই।";
+"Audio encoding is not supported on this platform." = "এই প্ল্যাটফর্মে অডিও এনকোডিং সমর্থিত নয়।";
+"Which address pays for the kUSDT?" = "kUSDT-এর দাম কোন ঠিকানা থেকে দেবেন?";
+"%@ has %@, less than this sale." = "%@-এ আছে %@, এই বিক্রির চেয়ে কম।";
+"This address isn't part of the account you're signed in to." = "এই ঠিকানাটি আপনি যে অ্যাকাউন্টে সাইন ইন করেছেন তার অংশ নয়।";

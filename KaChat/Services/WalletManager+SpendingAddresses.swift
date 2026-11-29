@@ -74,6 +74,7 @@ extension WalletManager {
     private func setMaxQuantumAddressIndex(_ value: Int, owner: String? = nil) {
         guard let key = spendingDefaultsKey("qmaxIndex", owner: owner),
               value > quantumMaxIndex(owner: owner) else { return }
+        RecentSpendingList.value = nil
         // The end passing over the Receive QR's slot, picked but not shown yet, doesn't list it.
         if let receiveKey = spendingDefaultsKey("receiveIndex", owner: owner),
            let receiveIndex = UserDefaults.standard.object(forKey: receiveKey) as? Int,
@@ -106,6 +107,7 @@ extension WalletManager {
         }
         set {
             guard let key = spendingDefaultsKey("maxIndex") else { return }
+            RecentSpendingList.value = nil
             if let newValue {
                 UserDefaults.standard.set(newValue, forKey: key)
             } else {
@@ -167,6 +169,53 @@ extension WalletManager {
     private func setHiddenIndices(_ indices: Set<Int>, owner: String?) {
         guard let key = spendingDefaultsKey("hidden", owner: owner) else { return }
         UserDefaults.standard.set(Array(indices), forKey: key)
+        RecentSpendingList.value = nil
+    }
+
+    // Receive addresses hidden only while they wait for their first payment (owner, 2026-11-28:
+    // an empty receive address doesn't sit on Manage Addresses). Each comes back by itself once
+    // it holds Kaspa (`getSpendingAddressList`); hiding or showing one by hand forgets it here.
+    private func waitingReceiveIndices(owner: String?) -> Set<Int> {
+        guard let key = spendingDefaultsKey("receiveWaiting", owner: owner) else { return [] }
+        return Set(UserDefaults.standard.array(forKey: key) as? [Int] ?? [])
+    }
+
+    private func setWaitingReceiveIndices(_ indices: Set<Int>, owner: String?) {
+        guard let key = spendingDefaultsKey("receiveWaiting", owner: owner) else { return }
+        if indices.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(Array(indices).sorted(), forKey: key)
+        }
+    }
+
+    /// A fresh receive address handed out (Kaspa or kUSDT Receive, a card buy): revealed, so it's
+    /// watched for payments, but hidden until something lands on it.
+    func hideWaitingReceiveAddress(index: Int, owner: String? = nil) {
+        guard let owner = owner ?? currentWallet?.publicAddress else { return }
+        var hidden = hiddenIndices(owner: owner)
+        hidden.insert(index)
+        setHiddenIndices(hidden, owner: owner)
+        var waiting = waitingReceiveIndices(owner: owner)
+        waiting.insert(index)
+        setWaitingReceiveIndices(waiting, owner: owner)
+    }
+
+    /// The live list, reused for 20 s for the same account (audit 2026-11-28 L12): address
+    /// pickers (Buy's Choose an Address toggled, the swap steps) asked the node again on every
+    /// appear. Screens that must be current (Manage Addresses, pull to refresh) still call
+    /// `getSpendingAddressList()`.
+    func recentSpendingAddressList(maxAge: TimeInterval = 20) async -> [SpendingAddressEntry] {
+        let owner = currentWallet?.publicAddress
+        if let snap = RecentSpendingList.value, snap.owner == owner, Date().timeIntervalSince(snap.at) < maxAge {
+            return snap.entries
+        }
+        let entries = await getSpendingAddressList()
+        // the account may have changed while it loaded
+        if currentWallet?.publicAddress == owner {
+            RecentSpendingList.value = (owner, Date(), entries)
+        }
+        return entries
     }
 
     // Snapshot of the last fully-loaded Manage Addresses list, persisted per wallet so the
@@ -205,6 +254,7 @@ extension WalletManager {
         set {
             guard let key = spendingDefaultsKey("labels"), let data = try? JSONEncoder().encode(newValue) else { return }
             UserDefaults.standard.set(data, forKey: key)
+            RecentSpendingList.value = nil
         }
     }
 
@@ -607,7 +657,9 @@ extension WalletManager {
         }
         guard currentWallet?.publicAddress == owner else { return nil }
         if revealing {
-            await revealSpendingAddress(at: chosen.index, owner: owner)
+            // watched for payments, but kept off Manage Addresses while it's empty: it shows the
+            // moment something lands (owner, 2026-11-28)
+            await revealSpendingAddress(at: chosen.index, owner: owner, shown: false)
         }
         return chosen.address
     }
@@ -656,18 +708,26 @@ extension WalletManager {
     ///
     /// `owner`: the account a send started on (IOS-109 follow-up) - its list gets the address
     /// even if another account is active when the send ends; nil = the current account.
-    func revealSpendingAddress(at index: Int, owner: String? = nil) async {
+    /// `shown: false`: revealed (so it's watched) but hidden, for a receive address waiting for
+    /// its first payment; Manage Addresses lists any address holding Kaspa, hidden or not.
+    func revealSpendingAddress(at index: Int, owner: String? = nil, shown: Bool = true) async {
         guard let owner = owner ?? currentWallet?.publicAddress, accountStillSaved(owner) else { return }
         var newlyCovered: [Int] = []
+        // `shown: false` hides only a slot handed out now, or one already hidden: never an address
+        // you can see (audit 2026-11-28 L1, M4)
+        let wasHidden = hiddenIndices(owner: owner).contains(index)
+        var newlyRevealed = false
         if Self.isQuantumIndex(index) {
             let quantumIndex = index - Self.quantumIndexBase
             let currentMax = quantumMaxIndex(owner: owner)
+            newlyRevealed = quantumIndex > currentMax
             if quantumIndex > currentMax {
                 setMaxQuantumAddressIndex(quantumIndex, owner: owner)
                 newlyCovered = ((currentMax + 1)..<quantumIndex).map { Self.quantumIndexBase + $0 }
             }
         } else {
             let currentMax = legacyMaxIndex(owner: owner)
+            newlyRevealed = index > currentMax
             if index > currentMax {
                 await raiseLegacyMaxIndex(index, owner: owner)
                 if index - 1 > currentMax { newlyCovered = Array((currentMax + 1)..<index) }
@@ -676,8 +736,9 @@ extension WalletManager {
         // read after the await above: the hidden set is written in one go for the same account
         var hidden = hiddenIndices(owner: owner)
         hidden.formUnion(newlyCovered)
-        hidden.remove(index)
+        if shown { hidden.remove(index) }
         setHiddenIndices(hidden, owner: owner)
+        if !shown, newlyRevealed || wasHidden { hideWaitingReceiveAddress(index: index, owner: owner) }
     }
 
     /// Reveals and returns `count` brand-new spending-chain slots in one step - used by Request
@@ -967,6 +1028,9 @@ extension WalletManager {
     /// Hide All). Nothing is lost: Profile's Manage Addresses total still counts hidden
     /// addresses, and Address Visibility brings any back.
     func setSpendingAddressHidden(index: Int, hidden: Bool) async -> Bool {
+        // by hand either way: no longer one K hid while it waited for a payment
+        var waiting = waitingReceiveIndices(owner: nil)
+        if waiting.remove(index) != nil { setWaitingReceiveIndices(waiting, owner: nil) }
         var current = hiddenSpendingIndices
         if hidden {
             current.insert(index)
@@ -985,6 +1049,8 @@ extension WalletManager {
             for i in 0...maxQuantumAddressIndex { hidden.insert(Self.quantumIndexBase + i) }
         }
         hiddenSpendingIndices = hidden
+        // hidden by hand now: none comes back by itself when funded (audit 2026-11-28 L14)
+        setWaitingReceiveIndices([], owner: nil)
     }
 
     /// Read-only snapshot of the hidden set, so Manage Addresses can apply bulk
@@ -1011,7 +1077,8 @@ extension WalletManager {
     func getSpendingAddressList() async -> [SpendingAddressEntry] {
         let maxIndex = maxSpendingAddressIndex
         let activeIndex = currentSpendingAddressIndex
-        let hidden = hiddenSpendingIndices
+        var hidden = hiddenSpendingIndices
+        let owner = currentWallet?.publicAddress
         let labels = spendingLabels
 
         // from the derived-address cache, the seed only for misses; all before the first await,
@@ -1033,6 +1100,20 @@ extension WalletManager {
             // than every row showing 0 and Manage Addresses saving those zeros over it.
             for entry in cachedSpendingAddressList() {
                 balanceByAddress[entry.address] = entry.balanceSompi
+            }
+        }
+
+        // a receive address K hid while it waited: back on the list once it holds Kaspa
+        if let owner, currentWallet?.publicAddress == owner {
+            var waiting = waitingReceiveIndices(owner: owner)
+            let funded = waiting.filter { (balanceByAddress[addressesByIndex[$0] ?? ""] ?? 0) > 0 }
+            if !funded.isEmpty {
+                waiting.subtract(funded)
+                setWaitingReceiveIndices(waiting, owner: owner)
+                var stored = hiddenIndices(owner: owner)
+                stored.subtract(funded)
+                setHiddenIndices(stored, owner: owner)
+                hidden.subtract(funded)
             }
         }
 
@@ -1445,4 +1526,10 @@ extension Notification.Name {
     /// `isCurrent` star or gate actions on "not the primary" reload on it so the old primary
     /// row becomes hideable right away.
     static let spendingPrimaryChanged = Notification.Name("spendingPrimaryChanged")
+}
+
+/// The last live address list and when it loaded (`recentSpendingAddressList`).
+@MainActor
+enum RecentSpendingList {
+    static var value: (owner: String?, at: Date, entries: [SpendingAddressEntry])?
 }

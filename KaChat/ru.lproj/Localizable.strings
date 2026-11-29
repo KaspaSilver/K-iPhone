@@ -1016,8 +1016,6 @@
 "Use All Files" = "Использовать все файлы";
 "Use This Folder" = "Использовать эту папку";
 "No subfolders." = "Вложенных папок нет.";
-"Chatting" = "Чат";
-"Spending" = "Траты";
 "What is a passphrase?" = "Что такое парольная фраза?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Если вы не уверены, то ответ почти наверняка «нет». Парольную фразу вы бы ввели сами и намеренно.";
 "No" = "Нет";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "Видимость адресов %@";
-"%@ Balance" = "Баланс %@";
 "%@ History" = "История %@";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ можно отправить только на обычный адрес Kaspa, а не на квантово-устойчивый или другой скриптовый адрес.";
 "%@ held with it" = "%@ хранится вместе";
-"%d Addresses" = "Адресов: %d";
 "%d coins into 1" = "%d монет в 1";
 "%d found so far" = "Найдено: %d";
 "%d hidden: they still count in the total." = "Скрыто: %d. Они всё равно учитываются в сумме.";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "Найдено адресов с %2$@: %1$d.";
 "Generate New Address" = "Создать новый адрес";
 "Goes With It" = "Отправляется вместе";
-"Held On" = "Хранится на";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "Он поступает на этот аккаунт и учитывается в расходной сумме. Используйте его для всего, кроме имён .kachat.";
 "KAS Held With It" = "Вложенные KAS";
 "KAS Paid From" = "KAS оплачен с";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "Отправки, получения и объединения на этом телефоне будут видны здесь с этого момента.";
 "Swapped" = "Обменено";
 "Swipe up to Combine" = "Смахните вверх, чтобы объединить";
-"Tap to Manage" = "Нажмите, чтобы управлять";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Эта сумма разбросана более чем по 3 монетам kUSDT на этом адресе. Пока отправьте меньшую сумму.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "KAS на комиссию берётся с того же адреса, поэтому отправка не связывает его с другими вашими адресами.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "Отправленные KAS ещё не появились на этом адресе. Обычно это занимает несколько секунд.";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "Вы получаете уведомления о новых сообщениях здесь, даже когда приложение закрыто.";
 "Your post" = "Ваш пост";
 "Your posts will show up here." = "Здесь появятся ваши посты.";
-"not yet on chain" = "ещё не в блокчейне";
 "the Level %lld bot" = "бот уровня %lld";
 "· edited" = "· изменено";
 "Tip In" = "Чаевые в";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Прочитать Условия обслуживания Trestly";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Я понимаю, что Trestly — третья сторона, а не K, и принимаю Условия обслуживания Trestly.";
 "Before You Swap" = "Перед обменом";
-"The swap's KAS and kUSDT both stay on this address." = "KAS и kUSDT обмена остаются на этом адресе.";
-"Swap From" = "Обменять с адреса";
 "The pool gives nothing for this amount." = "Пул ничего не даёт за эту сумму.";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Пул Trestly сейчас приостановлен, поэтому обмены временно остановлены.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "Предохранитель пула сейчас ограничивает продажи. Попробуйте меньшую сумму или позже.";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "Вы получите минимум";
 "Through Trestly's pool" = "Через пул Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "Пул сейчас платит меньше вашего минимума, поэтому это будет отклонено. Вернитесь и получите новую котировку.";
-"Swap From (kUSDT Lands Here)" = "Обменять с адреса (сюда придут kUSDT)";
-"Swap From (KAS Lands Here)" = "Обменять с адреса (сюда придут KAS)";
 "Search coins" = "Поиск монет";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "Мост";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "Ethereum-адрес K получается из слов этого аккаунта, так же как его создал бы любой Ethereum-кошелёк.";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "Новый, ещё не использованный адрес, чтобы эта покупка была отделена от вашего имени пользователя и чатов.";
-"The address people message and pay you on." = "Адрес, на который вам пишут и платят.";
 "Reload" = "Обновить";
 "Tap to View History" = "Нажмите, чтобы открыть историю";
 "Quantum Protected" = "Защищён от квантовых атак";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "Очистить все уведомления?";
 "They're removed from this list on this phone. New notifications still come in." = "Они будут удалены из этого списка на этом телефоне. Новые уведомления продолжат приходить.";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "Откуда вы продаёте?";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa отправляется с этого адреса, а kUSDT приходит на тот же адрес.";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Оплатите Kaspa с одного из своих адресов. kUSDT придёт на этот адрес.";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "Квантово-защищённый адрес здесь использовать нельзя.";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT нельзя хранить на квантово-защищённом адресе, поэтому продать отсюда нельзя.";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "На %@ — %@. Для покупки kUSDT на этом адресе нужно больше %@, поэтому эту покупку не сделать.";
+"Needs more than %@ to buy kUSDT." = "Для покупки kUSDT нужно больше %@.";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Кроме адреса для чатов, ни на одном вашем адресе нет Kaspa. Сначала отправьте немного на другой свой адрес: kUSDT не покупается на адрес для чатов.";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "Чат";
+"Spending" = "Траты";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "Показывать счётчик профиля";
+"Your Kaspa is sent from this address." = "Kaspa отправляется с этого адреса.";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Чтобы продать за kUSDT, выберите обычный адрес, а не адрес для чатов.";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Выберите, что показывает Kaspa Hub.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Если включён один раздел, Kaspa Hub сразу открывает его. Если ни одного — Kaspa Hub пропадает с панели. Отключение Постов отключает всю функцию: она исчезает из профиля, и её уведомления прекращаются.";
+"Tap To Fund Your Chatting Address" = "Нажмите, чтобы пополнить адрес для чатов";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "Адрес, на который вам пишут и платят.";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "Новый, ни разу не использованный адрес: этот платёж не связан с вашим именем пользователя и чатами.";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "Покажите QR-код адреса для чатов, чтобы вам заплатили, или скопируйте адрес.";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "Удерживайте и перетаскивайте, чтобы изменить порядок.";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "Репост";
+"Shows this message in %@." = "Показывает это сообщение на языке: %@.";
+"Enter as host:port, grpcs://host or wss://host" = "Введите как host:port, grpcs://host или wss://host";
+"%@ (default)" = "%@ (по умолчанию)";
+"Notification permission denied" = "Уведомления не разрешены";
+"No device token available. Please enable notifications." = "Нет токена устройства. Включите уведомления.";
+"Invalid response from server" = "Неверный ответ сервера";
+"Registration failed (status: %lld): %@" = "Ошибка регистрации (статус: %lld): %@";
+"Registration failed (status: %lld)" = "Ошибка регистрации (статус: %lld)";
+"Failed to update push registration" = "Не удалось обновить регистрацию уведомлений";
+"Push registration timed out" = "Время регистрации уведомлений истекло";
+"Push registration already in progress" = "Регистрация уведомлений уже идёт";
+"No addresses available for push notifications" = "Нет адресов для уведомлений";
+"Push auth failed: %@" = "Ошибка проверки уведомлений: %@";
+"Invalid KaPost indexer URL" = "Неверный URL индексатора KaPost";
+"Unexpected response from the KaPost indexer" = "Неожиданный ответ индексатора KaPost";
+"No active wallet" = "Нет активного кошелька";
+"Invalid translation service URL" = "Неверный URL службы перевода";
+"Unexpected response from the translation service" = "Неожиданный ответ службы перевода";
+"Unsupported audio format. %@" = "Неподдерживаемый формат аудио. %@";
+"Audio conversion failed. %@" = "Не удалось преобразовать аудио. %@";
+"Audio read failed. %@" = "Не удалось прочитать аудио. %@";
+"Opus encoder init failed (%@)." = "Не удалось запустить кодировщик Opus (%@).";
+"Opus encoder setting failed (%@)." = "Не удалось настроить кодировщик Opus (%@).";
+"Opus encoding failed (%@)." = "Ошибка кодирования Opus (%@).";
+"No audio samples to encode." = "Нет аудио для кодирования.";
+"Audio encoding is not supported on this platform." = "Кодирование аудио не поддерживается на этой платформе.";
+"Which address pays for the kUSDT?" = "С какого адреса оплатить kUSDT?";
+"%@ has %@, less than this sale." = "На %@ %@ — меньше этой продажи.";
+"This address isn't part of the account you're signed in to." = "Этот адрес не относится к аккаунту, в который вы вошли.";

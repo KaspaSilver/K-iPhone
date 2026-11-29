@@ -1016,8 +1016,6 @@
 "Use All Files" = "Usar todos os arquivos";
 "Use This Folder" = "Usar esta pasta";
 "No subfolders." = "Nenhuma subpasta.";
-"Chatting" = "Chat";
-"Spending" = "Gasto";
 "What is a passphrase?" = "O que é uma frase secreta?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "Se você não tem certeza, a resposta é quase certamente não. Uma frase secreta é algo que você teria digitado de propósito.";
 "No" = "Não";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "Visibilidade de endereços %@";
-"%@ Balance" = "Saldo de %@";
 "%@ History" = "Histórico de %@";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ só pode ir para um endereço Kaspa comum, não para um endereço resistente a quântica ou outro endereço de script.";
 "%@ held with it" = "%@ guardados junto";
-"%d Addresses" = "%d endereços";
 "%d coins into 1" = "%d moedas em 1";
 "%d found so far" = "%d encontrados até agora";
 "%d hidden: they still count in the total." = "%d ocultos: ainda contam no total.";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "%d endereços com %@ encontrados.";
 "Generate New Address" = "Gerar novo endereco";
 "Goes With It" = "Vai junto";
-"Held On" = "Mantido em";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "Ele chega nesta conta e entra no seu total de gastos. Use-o para tudo, menos nomes .kachat.";
 "KAS Held With It" = "KAS incluído";
 "KAS Paid From" = "KAS pago de";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "Envios, recebimentos e junções feitos neste celular aparecem aqui a partir de agora.";
 "Swapped" = "Trocado";
 "Swipe up to Combine" = "Deslize para cima para juntar";
-"Tap to Manage" = "Toque para gerenciar";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Esse valor está dividido em mais de 3 moedas kUSDT neste endereço. Por enquanto, envie um valor menor.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "O KAS da taxa sai do mesmo endereço, então o envio não o liga aos seus outros endereços.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "O KAS que você enviou ainda não apareceu neste endereço. Costuma levar alguns segundos.";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "Você é avisado de novas mensagens aqui, mesmo com o app fechado.";
 "Your post" = "Seu post";
 "Your posts will show up here." = "Seus posts aparecerão aqui.";
-"not yet on chain" = "ainda não está na blockchain";
 "the Level %lld bot" = "o bot de nível %lld";
 "· edited" = "· editado";
 "Tip In" = "Gorjeta em";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Ler os Termos de serviço da Trestly";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Entendo que a Trestly é um terceiro, não o K, e aceito os Termos de serviço da Trestly.";
 "Before You Swap" = "Antes de trocar";
-"The swap's KAS and kUSDT both stay on this address." = "Os KAS e os kUSDT da troca ficam neste endereço.";
-"Swap From" = "Trocar de";
 "The pool gives nothing for this amount." = "O pool não dá nada por este valor.";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "O pool da Trestly está pausado agora, então as trocas estão paradas por enquanto.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "O disjuntor do pool está limitando vendas agora. Tente um valor menor ou mais tarde.";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "Mínimo que você recebe";
 "Through Trestly's pool" = "Pelo pool da Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "O pool paga agora menos que o seu mínimo, então isso seria recusado. Volte e peça uma nova cotação.";
-"Swap From (kUSDT Lands Here)" = "Trocar de (os kUSDT chegam aqui)";
-"Swap From (KAS Lands Here)" = "Trocar de (os KAS chegam aqui)";
 "Search coins" = "Buscar moedas";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "Ponte";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "O endereço Ethereum do K vem das palavras desta conta, como qualquer carteira Ethereum o criaria.";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "Um endereço novo, nunca usado, para que esta compra fique separada do seu nome de usuário e das suas conversas.";
-"The address people message and pay you on." = "O endereço em que as pessoas falam com você e pagam você.";
 "Reload" = "Recarregar";
 "Tap to View History" = "Toque para ver o histórico";
 "Quantum Protected" = "Protegido contra quântica";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "Limpar todas as notificações?";
 "They're removed from this list on this phone. New notifications still come in." = "Elas são removidas desta lista neste telefone. Novas notificações continuam chegando.";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "De onde você está vendendo?";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Seu Kaspa sai deste endereço, e seus kUSDT chegam nesse mesmo endereço.";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Pague com Kaspa de um dos seus endereços. Os kUSDT chegam nesse endereço.";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "Um endereço com proteção quântica não pode ser usado aqui.";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT não pode ficar em um endereço com proteção quântica, então não dá para vender daqui.";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ tem %@. Comprar kUSDT exige mais de %@ neste endereço, então esta compra não pode ser feita.";
+"Needs more than %@ to buy kUSDT." = "Precisa de mais de %@ para comprar kUSDT.";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "Nenhum dos seus endereços, além do Endereço de Chat, tem Kaspa. Envie primeiro para outro endereço seu: kUSDT não é comprado no Endereço de Chat.";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "Chat";
+"Spending" = "Gasto";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "Mostrar indicador do Perfil";
+"Your Kaspa is sent from this address." = "Seu Kaspa sai deste endereço.";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "Para vender por kUSDT, escolha um endereço comum que não seja o Endereço de Chat.";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Escolha o que o Kaspa Hub mostra.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Com uma só seção ativa, o Kaspa Hub a abre direto. Sem nenhuma, o Kaspa Hub sai da barra. Desativar Posts desativa o recurso inteiro: ele sai do Perfil e suas notificações param.";
+"Tap To Fund Your Chatting Address" = "Toque para abastecer seu Endereço de Chat";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "O endereço em que as pessoas falam com você e pagam você.";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "Um endereço novo, nunca usado, para que este pagamento fique separado do seu nome de usuário e das suas conversas.";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "Mostre o código QR do seu Endereço de Chat para receber, ou copie o endereço.";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "Toque e segure, depois arraste para reordenar.";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "Repostar";
+"Shows this message in %@." = "Mostra esta mensagem em %@.";
+"Enter as host:port, grpcs://host or wss://host" = "Digite como host:port, grpcs://host ou wss://host";
+"%@ (default)" = "%@ (padrão)";
+"Notification permission denied" = "Permissão de notificações negada";
+"No device token available. Please enable notifications." = "Nenhum token do dispositivo. Ative as notificações.";
+"Invalid response from server" = "Resposta inválida do servidor";
+"Registration failed (status: %lld): %@" = "Falha no registro (status: %lld): %@";
+"Registration failed (status: %lld)" = "Falha no registro (status: %lld)";
+"Failed to update push registration" = "Falha ao atualizar o registro de notificações";
+"Push registration timed out" = "O registro de notificações expirou";
+"Push registration already in progress" = "O registro de notificações já está em andamento";
+"No addresses available for push notifications" = "Nenhum endereço para as notificações";
+"Push auth failed: %@" = "Falha na autenticação das notificações: %@";
+"Invalid KaPost indexer URL" = "URL do indexador KaPost inválida";
+"Unexpected response from the KaPost indexer" = "Resposta inesperada do indexador KaPost";
+"No active wallet" = "Nenhuma carteira ativa";
+"Invalid translation service URL" = "URL do serviço de tradução inválida";
+"Unexpected response from the translation service" = "Resposta inesperada do serviço de tradução";
+"Unsupported audio format. %@" = "Formato de áudio não suportado. %@";
+"Audio conversion failed. %@" = "Falha na conversão do áudio. %@";
+"Audio read failed. %@" = "Falha ao ler o áudio. %@";
+"Opus encoder init failed (%@)." = "Falha ao iniciar o codificador Opus (%@).";
+"Opus encoder setting failed (%@)." = "Falha na configuração do codificador Opus (%@).";
+"Opus encoding failed (%@)." = "Falha na codificação Opus (%@).";
+"No audio samples to encode." = "Nenhum áudio para codificar.";
+"Audio encoding is not supported on this platform." = "A codificação de áudio não é suportada nesta plataforma.";
+"Which address pays for the kUSDT?" = "Qual endereço paga os kUSDT?";
+"%@ has %@, less than this sale." = "%@ tem %@, menos que esta venda.";
+"This address isn't part of the account you're signed in to." = "Este endereço não faz parte da conta em que você entrou.";

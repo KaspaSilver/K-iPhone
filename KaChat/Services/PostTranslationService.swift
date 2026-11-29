@@ -93,6 +93,8 @@ final class PostTranslationService: ObservableObject {
     /// The same floor for text in another script, where a character carries far more: "大家好"
     /// ("hello everyone") is three characters and showed no Translate link (owner, 2026-11-28).
     nonisolated private static let minimumNonLatinLettersToDetect = 2
+    /// How sure a two- or three-letter non-Latin text must be (audit 2026-11-28 L10).
+    nonisolated private static let shortNonLatinConfidence = 0.5
 
     /// Stable per-post key. On-chain posts key by their txid so a translation survives the feed
     /// being re-sorted or re-paged; local session posts fall back to their UUID.
@@ -154,6 +156,12 @@ final class PostTranslationService: ObservableObject {
         let dominant = dominantScript(of: stripped)
         let nonLatin = dominant.map { $0 != Self.latinScript } ?? false
         guard letterCount >= (nonLatin ? minimumNonLatinLettersToDetect : minimumLettersToDetect) else { return nil }
+        // Hangul letters on their own ("ㅋㅋ", "ㅠㅠ") are laughter and crying, not Korean to
+        // translate (audit 2026-11-28 L10)
+        let letters = stripped.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        if !letters.isEmpty, letters.allSatisfy({ (0x1100...0x11FF).contains($0.value) || (0x3130...0x318F).contains($0.value) }) {
+            return nil
+        }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(stripped)
         let hypotheses = recognizer.languageHypotheses(withMaximum: 8)
@@ -174,11 +182,18 @@ final class PostTranslationService: ObservableObject {
         // readable English; neither is needed to know that Cyrillic text is not Swedish - the
         // script already said so - and five letters of kana identify as Japanese at 1.00.
         if let script = dominant, script != Self.latinScript {
-            if scriptCode(of: best.key) != script,
-               let sameScript = hypotheses.first(where: { scriptCode(of: $0.key) == script }) {
-                return Locale.Language(identifier: sameScript.key.rawValue)
+            let pick = scriptCode(of: best.key) != script
+                ? hypotheses.first(where: { scriptCode(of: $0.key) == script }) ?? best
+                : best
+            // Two or three letters: only a fairly sure answer (L10), counting the language's
+            // variants together ("大家好" is zh-Hant 0.46 + zh-Hans 0.45). Longer text keeps no floor.
+            if letterCount < minimumLettersToDetect {
+                let base = pick.key.rawValue.split(separator: "-").first.map(String.init) ?? pick.key.rawValue
+                let total = hypotheses.filter { ($0.key.rawValue.split(separator: "-").first.map(String.init) ?? $0.key.rawValue) == base }
+                    .reduce(0) { $0 + $1.value }
+                if total < shortNonLatinConfidence { return nil }
             }
-            return Locale.Language(identifier: best.key.rawValue)
+            return Locale.Language(identifier: pick.key.rawValue)
         }
 
         // Latin script: the floor scales with length. Short text is where the coin-flips live,
@@ -232,6 +247,15 @@ final class PostTranslationService: ObservableObject {
         case 0x3040...0x30FF, 0x31F0...0x31FF: return "Jpan"
         case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF: return "Hani"
         default: return latinScript
+        }
+    }
+
+    /// Under four letters, every one a Han character (no kana).
+    nonisolated private static func isShortHanOnly(_ text: String) -> Bool {
+        let letters = strippedForDetection(text).filter(\.isLetter)
+        guard !letters.isEmpty, letters.count < minimumLettersToDetect else { return false }
+        return letters.allSatisfy { character in
+            character.unicodeScalars.first.map { scriptName(for: $0.value) == "Hani" } ?? false
         }
     }
 
@@ -340,6 +364,8 @@ final class PostTranslationService: ObservableObject {
               let detected = Self.detectedLanguage(of: text),
               let source = detected.languageCode?.identifier,
               source != target else { return false }
+        // A few Kanji read as Chinese, but a Japanese reader reads them as they are (L10).
+        if source == "zh", target == "ja", Self.isShortHanOnly(text) { return false }
         guard let supported = supportedLanguages,
               supportedLanguagesURL == Self.currentServiceURL else { return true }
         return supported.source.contains(source) && supported.target.contains(target)
@@ -365,8 +391,9 @@ final class PostTranslationService: ObservableObject {
             await MainActor.run {
                 let service = PostTranslationService.shared
                 service.detectionPending.remove(text)
-                // one redraw for a burst of rows, not one per row
-                guard !service.detectionBumpScheduled else { return }
+                // only a text that now offers Translate redraws the rows (audit 2026-11-28 M10:
+                // every batch redrew the whole open room); one redraw for a burst of them
+                guard service.canOffer(for: text), !service.detectionBumpScheduled else { return }
                 service.detectionBumpScheduled = true
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                     service.detectionBumpScheduled = false
@@ -600,8 +627,8 @@ final class PostTranslationService: ObservableObject {
 
         var errorDescription: String? {
             switch self {
-            case .badURL: return "Invalid translation service URL"
-            case .badResponse: return "Unexpected response from the translation service"
+            case .badURL: return AppLocalization.string("Invalid translation service URL")
+            case .badResponse: return AppLocalization.string("Unexpected response from the translation service")
             case .server(let message, _): return message
             }
         }

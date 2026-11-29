@@ -74,7 +74,8 @@ struct ManageAddressesView: View {
         walletManager.currentSpendingAddressIndex
     }
 
-    /// The spending rows shown: everything not hidden.
+    /// The spending rows shown: everything not hidden. (A receive address waiting for its first
+    /// payment is hidden until it gets one: `WalletManager.hideWaitingReceiveAddress`.)
     private var visibleEntries: [SpendingAddressEntry] {
         entries.filter { !$0.hidden }
     }
@@ -408,7 +409,11 @@ struct ManageAddressesView: View {
     @ViewBuilder
     private var accountSummary: some View {
         if let totalBalanceSompi {
-            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi)
+            // what makes it up, under it (owner, 2026-11-28): the Chatting Address, then the rest
+            KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: totalBalanceSompi, parts: [
+                (AppLocalization.string("Chatting"), walletManager.currentWallet?.balanceSompi),
+                (AppLocalization.string("Spending"), entries.reduce(0) { $0 + $1.balanceSompi }),
+            ])
         } else {
             AddressBalanceCard(label: AppLocalization.string("Total Balance"), amount: "-- \(KaspaUnit.symbol)", detail: nil)
         }
@@ -2713,7 +2718,10 @@ private struct SpendingAddressVisibilityView: View {
     /// Every revealed address hidden, both chains: the list starts from nothing.
     private func hideAll() {
         walletManager.hideAllSpendingAddresses()
-        // what Manage kUSDT lists stays shown here too
+        // An empty address on Manage kUSDT's list comes off it too (owner, 2026-11-28: Hide All
+        // left an address with nothing on it): only one holding kUSDT stays, shown here as well,
+        // since an address Manage kUSDT lists always shows here.
+        TokenWallet.shared.setShownEmptyIndices([], of: .kusdt)
         let listed = TokenWallet.shared.listedSpendingIndices()
         entries = entries.map { var e = $0; e.hidden = !listed.contains(e.index); return e }
         Task {

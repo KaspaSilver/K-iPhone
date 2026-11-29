@@ -1798,6 +1798,10 @@ struct ChatListView: View {
     }
 
     private var balanceToolbarView: some View {
+        FundOrBalance(balanceSompi: walletManager.currentWallet?.balanceSompi) { copyableBalance }
+    }
+
+    private var copyableBalance: some View {
         let sompi = walletManager.currentWallet?.balanceSompi
         let exact = sompi.map(formatKasExact) ?? "--"
         // Kaspa logo + bold.

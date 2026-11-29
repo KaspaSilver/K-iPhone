@@ -54,6 +54,28 @@ final class SwapService: ObservableObject {
     /// Bought Kaspa lands on the Chatting Address (picked on the "where" step).
     @Published private(set) var toChatting = false
     @Published private(set) var toAddress: String = ""
+    /// A sale's address, picked on Sell's first step, by ChangeNOW exchange id: "Send KAS from K"
+    /// on its deposit screen sends from it (owner, 2026-11-28). In memory: a sale reopened from the
+    /// history after K restarts asks for the address again.
+    var sellSourceBySwapId: [String: TrestlyTarget] = [:]
+    /// The address `kusdtFromKasSompi` was read for.
+    private var kusdtFromKasAddress: String?
+
+    /// A new swap screen (audit 2026-11-28 M5): no address picked for an earlier swap carries in.
+    func resetPickedAddress() {
+        kusdtFrom = nil
+        refreshKusdtBalances()
+    }
+
+    /// Where ChangeNOW refunds a Kaspa sale: the address sold from when it's a regular one, else
+    /// the Chatting Address (audit 2026-11-28 L6). None for other coins (paid from elsewhere).
+    private func saleRefundAddress(from: SwapCoin) -> String? {
+        guard from == .kas else { return nil }
+        if let target = kusdtTarget, let index = target.spendingIndex, !WalletManager.isQuantumIndex(index) {
+            return target.address
+        }
+        return WalletManager.shared.currentWallet?.publicAddress
+    }
 
     enum EstimateStatus { case idle, loading, success, failed }
     struct EstimateUiState {
@@ -132,10 +154,15 @@ final class SwapService: ObservableObject {
     /// script address, so they aren't counted).
     func refreshKusdtBalances() {
         balanceTask?.cancel()
-        guard isKusdt, let address = kusdtTarget?.address else {
+        // a Kaspa sale too (audit 2026-11-28 L5): what the picked address holds is checked
+        guard isKusdt || kasIsSendSide, let address = kusdtTarget?.address else {
             kusdtFromKasSompi = nil
+            kusdtFromKasAddress = nil
             return
         }
+        // another address: the last one's balance never stands in for it (audit L2)
+        if kusdtFromKasAddress != address { kusdtFromKasSompi = nil }
+        kusdtFromKasAddress = address
         if let wallet = WalletManager.shared.currentWallet, wallet.publicAddress == address, let known = wallet.balanceSompi {
             kusdtFromKasSompi = known
         }
@@ -206,6 +233,7 @@ final class SwapService: ObservableObject {
         let now = Self.currentAccount
         guard now != account else { return }
         account = now
+        sellSourceBySwapId = [:]
         history = Self.loadHistory(account: now)
         estimateTask?.cancel()
         kusdtFrom = nil
@@ -625,7 +653,8 @@ final class SwapService: ObservableObject {
                     toNetwork: to.network,
                     fromAmount: amountStr,
                     address: payoutAddress,
-                    extraId: extraId
+                    extraId: extraId,
+                    refundAddress: saleRefundAddress(from: from)
                 )
                 guard let payinAddress = response.payinAddress?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !payinAddress.isEmpty else {

@@ -110,6 +110,12 @@ final class GlobalNotificationCenter: ObservableObject {
     private var entriesKey: String { "globalNotifCenter.entries.\(loadedAddress)" }
     private var seenKey: String { "globalNotifCenter.seenAt.\(loadedAddress)" }
     private var removedKey: String { "globalNotifCenter.removed.\(loadedAddress)" }
+    private var mentionsClearedKey: String { "globalNotifCenter.mentionsCleared.\(loadedAddress)" }
+
+    /// The newest mention Clear All took away (audit 2026-11-28 L8): a room's backfill of older
+    /// mentions doesn't refill a cleared bell. Mentions only: a receive found late by the
+    /// catch-up is still news.
+    private var mentionsClearedThrough: Int64 = 0
 
     /// Rows the person deleted or cleared (owner, 2026-11-28), oldest first, newest 1,000 kept:
     /// `record` refuses them, so a room's mention backfill or a reminder can't bring one back.
@@ -123,6 +129,7 @@ final class GlobalNotificationCenter: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.entries.\(walletAddress)")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.seenAt.\(walletAddress)")
         UserDefaults.standard.removeObject(forKey: "globalNotifCenter.removed.\(walletAddress)")
+        UserDefaults.standard.removeObject(forKey: "globalNotifCenter.mentionsCleared.\(walletAddress)")
         let center = shared
         if !walletAddress.isEmpty, center.loadedAddress == walletAddress {
             // a save still waiting would write the feed back
@@ -132,6 +139,7 @@ final class GlobalNotificationCenter: ObservableObject {
             center.lastSeenAt = 0
             center.removedIdList = []
             center.removedIds = []
+            center.mentionsClearedThrough = 0
         }
     }
 
@@ -143,8 +151,10 @@ final class GlobalNotificationCenter: ObservableObject {
             lastSeenAt = 0
             removedIdList = []
             removedIds = []
+            mentionsClearedThrough = 0
             return
         }
+        mentionsClearedThrough = (UserDefaults.standard.object(forKey: mentionsClearedKey) as? NSNumber)?.int64Value ?? 0
         removedIdList = UserDefaults.standard.stringArray(forKey: removedKey) ?? []
         removedIds = Set(removedIdList)
         if let data = UserDefaults.standard.data(forKey: entriesKey),
@@ -197,6 +207,7 @@ final class GlobalNotificationCenter: ObservableObject {
         // no one signed in: there is no account to keep it for
         guard !loadedAddress.isEmpty else { return }
         guard !id.isEmpty, !removedIds.contains(id), !entries.contains(where: { $0.id == id }) else { return }
+        if source == .mention, timestamp <= mentionsClearedThrough { return }
         // newest first by when it happened, so the trim drops the oldest, not whatever came in
         // first (audit 2026-11-27 M8: a room's backfill pushed out yesterday's rows). Put in its
         // place (ahead of rows with the same time, as the old insert-then-sort did) instead of
@@ -244,6 +255,11 @@ final class GlobalNotificationCenter: ObservableObject {
     /// The bell's Clear All (owner, 2026-11-28).
     func clearAll() {
         guard !loadedAddress.isEmpty, !entries.isEmpty else { return }
+        if let newestMention = entries.filter({ $0.source == .mention }).map(\.timestamp).max(),
+           newestMention > mentionsClearedThrough {
+            mentionsClearedThrough = newestMention
+            UserDefaults.standard.set(NSNumber(value: newestMention), forKey: mentionsClearedKey)
+        }
         rememberRemoved(entries.map(\.id))
         entries = []
         pendingSave?.cancel()
@@ -354,7 +370,9 @@ extension Notification.Name {
 /// Profile's bell: the unseen count across KaPosts activity and the wallet's notifications.
 struct AllNotificationsBadge {
     @MainActor static var count: Int {
-        KaPostsNotificationCenter.shared.unseenCount + GlobalNotificationCenter.shared.unreadCount
+        // Posts switched off (Settings > Customization > Kaspa Hub): its activity doesn't count
+        (KaPostsFeature.isEnabled ? KaPostsNotificationCenter.shared.unseenCount : 0)
+            + GlobalNotificationCenter.shared.unreadCount
     }
 }
 
@@ -382,7 +400,8 @@ struct AllNotificationsBell: View {
     @ObservedObject private var walletCenter = GlobalNotificationCenter.shared
 
     var body: some View {
-        let count = kaPostsCenter.unseenCount + walletCenter.unreadCount
+        // Posts switched off: its activity doesn't count (audit 2026-11-28 L13)
+        let count = (KaPostsFeature.isEnabled ? kaPostsCenter.unseenCount : 0) + walletCenter.unreadCount
         Button(action: action) {
             Image(systemName: count > 0 ? "bell.badge" : "bell")
                 .symbolRenderingMode(count > 0 ? .palette : .monochrome)

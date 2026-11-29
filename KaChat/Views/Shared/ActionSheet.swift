@@ -747,7 +747,7 @@ struct MessageAction: Identifiable {
         MessageAction(title: "Open Link", subtitle: "Opens it in your browser.", systemImage: "safari", action: action)
     }
     static func translate(into language: String, _ action: @escaping () -> Void) -> MessageAction {
-        MessageAction(title: "Translate", subtitle: "Shows this message in \(language).", systemImage: "character.bubble", action: action)
+        MessageAction(title: "Translate", subtitle: String(format: AppLocalization.string("Shows this message in %@."), language), systemImage: "character.bubble", action: action)
     }
     static func showOriginal(_ action: @escaping () -> Void) -> MessageAction {
         MessageAction(title: "Show Original", subtitle: "Back to the text as it was sent.", systemImage: "arrow.uturn.backward", action: action)

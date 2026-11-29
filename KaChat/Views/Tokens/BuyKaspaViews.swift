@@ -73,18 +73,25 @@ struct BuyKaspaView: View {
     }
 
     @State private var step: Step
-    /// Fresh Address (owner, 2026-11-26: "so kUSDT lands in a fresh address") or the Chatting Address.
+    /// Fresh Address first (owner, 2026-11-26: "so kUSDT lands in a fresh address"), or Choose an
+    /// Address: any regular address of the account, the Chatting Address too (owner, 2026-11-28).
     @State private var useFresh = true
+    /// The address picked under Choose an Address.
+    @State private var picked: TrestlyTarget?
     /// The next unused regular address (`TokenWallet.freshReceiveAddress`), revealed on Continue.
     @State private var fresh: FreshAddress?
     /// K's Ethereum address for this account; nil when its words aren't on this phone.
     @State private var ethereumAddress: String?
     @State private var checkedWords = false
 
-    /// Opened to fund the chatting address (a chat's "Fund your chatting address" card): the
-    /// Chatting Address is picked to start with, not a fresh one.
+    /// Opened to fund the chatting address (a chat's "Fund your chatting address" card): Choose an
+    /// Address with the Chatting Address picked to start with.
     init(resume: CardBuy?, preferChatting: Bool = false) {
         _useFresh = State(initialValue: !preferChatting)
+        if preferChatting, let chatting = WalletManager.shared.currentWallet?.publicAddress {
+            _picked = State(initialValue: TrestlyTarget(label: AppLocalization.string("Chatting Address"),
+                                                        address: chatting, spendingIndex: nil))
+        }
         self.resume = resume
         _step = State(initialValue: resume.map { .page($0.target, session: $0.session) } ?? .address)
     }
@@ -137,7 +144,7 @@ struct BuyKaspaView: View {
     }
 
     private var canContinue: Bool {
-        ethereumAddress != nil && (!useFresh || fresh != nil)
+        ethereumAddress != nil && (useFresh ? fresh != nil : picked != nil)
     }
 
     private var addressStep: some View {
@@ -152,8 +159,8 @@ struct BuyKaspaView: View {
                 // not put on Manage Addresses' list yet: only once an order to it is paid
                 // (`CardBuyTracker`), so opening Buy Kaspa and leaving doesn't use up an address
             } else {
-                guard let address = WalletManager.shared.currentWallet?.publicAddress else { return }
-                target = TrestlyTarget(label: AppLocalization.string("Chatting Address"), address: address, spendingIndex: nil)
+                guard let picked else { return }
+                target = picked
             }
             TokenWallet.shared.noteReceiveAddressShown(target.address)
             withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = .page(target, session: nil) }
@@ -165,7 +172,7 @@ struct BuyKaspaView: View {
                         SelectablePill(title: "Fresh Address", selected: useFresh) {
                             useFresh = true
                         }
-                        SelectablePill(title: "Chatting Address", selected: !useFresh) {
+                        SelectablePill(title: "Choose an Address", selected: !useFresh) {
                             useFresh = false
                         }
                     }
@@ -174,9 +181,19 @@ struct BuyKaspaView: View {
                             String(format: AppLocalization.string("Address #%lld"), WalletManager.addressNumber(forIndex: $0.index))
                         } ?? AppLocalization.string("Fresh Address"), address: fresh?.address,
                                     note: "A new address that has never been used, so this purchase stays apart from your username and chats.")
-                    } else if let wallet = WalletManager.shared.currentWallet {
-                        addressCard(title: AppLocalization.string("Chatting Address"), address: wallet.publicAddress,
-                                    note: "The address people message and pay you on.")
+                    } else {
+                        // regular addresses only (kUSDT can't be on a quantum one)
+                        OwnAddressList(selected: picked?.address, excludeQuantum: true) { source in
+                            switch source {
+                            case .chatting:
+                                if let chatting = WalletManager.shared.currentWallet?.publicAddress {
+                                    picked = TrestlyTarget(label: AppLocalization.string("Chatting Address"),
+                                                           address: chatting, spendingIndex: nil)
+                                }
+                            case .spending(let index, let address, let label):
+                                picked = TrestlyTarget(label: label, address: address, spendingIndex: index)
+                            }
+                        }
                     }
                     if checkedWords && ethereumAddress == nil {
                         Text("K needs this account's recovery words on this phone to buy with a card.")

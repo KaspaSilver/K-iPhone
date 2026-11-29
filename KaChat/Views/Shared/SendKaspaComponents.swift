@@ -1920,6 +1920,29 @@ struct SelectablePill: View {
 /// The address list itself, to sit on a screen (Request Payment's "Where do you want to be
 /// paid?"): the chatting address, then the spending addresses,
 /// as tappable cards with Used / Unused and the balance; the picked one has a check.
+/// Why an address in a chooser can't be picked: full strength, with a warning sign, under the
+/// dimmed address (owner, 2026-11-28: the reason has to be easy to read).
+struct BlockedAddressNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.footnote)
+            Text(verbatim: text)
+                .font(.footnote.weight(.medium))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundColor(.orange)
+        .padding(10)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.orange.opacity(0.14))
+        )
+    }
+}
+
 struct OwnAddressList: View {
     let selected: String?
     var excludeQuantum: Bool = false
@@ -1942,7 +1965,11 @@ struct OwnAddressList: View {
                 .padding(.top, 8)
             if let entries {
                 ForEach(entries) { entry in
-                    row(title: entry.displayLabel, address: entry.address, balance: entry.balanceSompi) {
+                    // where quantum ones can't be used, one holding Kaspa still shows (owner,
+                    // 2026-11-28: every address with a balance is listed), just not pickable
+                    let blocked = excludeQuantum && entry.isQuantum
+                    row(title: entry.displayLabel, address: entry.address, balance: entry.balanceSompi,
+                        blockedNote: blocked ? AppLocalization.string("A quantum-protected address can't be used here.") : nil) {
                         .spending(index: entry.index, address: entry.address, label: entry.displayLabel)
                     }
                 }
@@ -1952,23 +1979,36 @@ struct OwnAddressList: View {
             }
         }
         .task {
-            let all = await WalletManager.shared.getSpendingAddressList()
-            let shown = all
-                .filter { !$0.hidden || $0.balanceSompi > 0 }
-                .filter { !excludeQuantum || !$0.isQuantum }
-                // regular ones by number, then the quantum ones by number
-                .sorted { ($0.isQuantum ? 1 : 0, $0.index) < ($1.isQuantum ? 1 : 0, $1.index) }
-            // From this phone's spend marks, as Manage Addresses first shows them: a quantum
-            // address that spent has its key on chain.
-            var tags: [String: QuantumProtection] = [:]
-            for entry in shown where entry.isQuantum {
-                let spent = WalletManager.shared.isQuantumAddressSpentLocally(entry.address)
-                tags[entry.address] = !spent ? .protected : (entry.balanceSompi > 0 ? .revealedWithFunds : .notProtected)
-            }
-            quantumTags = tags
-            entries = shown
+            // the saved list at once, so every address with a balance is there the moment the
+            // step shows (owner, 2026-11-28); the node's answer replaces it a moment later
+            let saved = WalletManager.shared.cachedSpendingAddressList()
+            if entries == nil, !saved.isEmpty { apply(shownEntries(saved)) }
+            let shown = shownEntries(await WalletManager.shared.recentSpendingAddressList())
+            apply(shown)
             await checkUsed(shown)
         }
+    }
+
+    /// Every address not hidden, and every hidden one holding Kaspa. Where quantum ones can't be
+    /// used (`excludeQuantum`), only those holding Kaspa, shown but not pickable.
+    private func shownEntries(_ all: [SpendingAddressEntry]) -> [SpendingAddressEntry] {
+        all
+            .filter { !$0.hidden || $0.balanceSompi > 0 }
+            .filter { !excludeQuantum || !$0.isQuantum || $0.balanceSompi > 0 }
+            // regular ones by number, then the quantum ones by number
+            .sorted { ($0.isQuantum ? 1 : 0, $0.index) < ($1.isQuantum ? 1 : 0, $1.index) }
+    }
+
+    private func apply(_ shown: [SpendingAddressEntry]) {
+        // From this phone's spend marks, as Manage Addresses first shows them: a quantum
+        // address that spent has its key on chain.
+        var tags: [String: QuantumProtection] = [:]
+        for entry in shown where entry.isQuantum {
+            let spent = WalletManager.shared.isQuantumAddressSpentLocally(entry.address)
+            tags[entry.address] = !spent ? .protected : (entry.balanceSompi > 0 ? .revealedWithFunds : .notProtected)
+        }
+        if tags != quantumTags { quantumTags = tags }
+        if shown != entries { entries = shown }
     }
 
     private func sectionTitle(_ text: LocalizedStringKey) -> some View {
@@ -2049,12 +2089,14 @@ struct OwnAddressList: View {
         }
     }
 
-    private func row(title: String, address: String, balance: UInt64?, source: @escaping () -> SendSource) -> some View {
-        let isSelected = address == selected
+    private func row(title: String, address: String, balance: UInt64?, blockedNote: String? = nil,
+                     source: @escaping () -> SendSource) -> some View {
+        let isSelected = address == selected && blockedNote == nil
         return Button {
             Haptics.impact(.light)
             onPick(source())
         } label: {
+          VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
@@ -2075,9 +2117,15 @@ struct OwnAddressList: View {
                         .font(.subheadline.monospacedDigit())
                         .foregroundColor(balance > 0 ? .primary : .secondary)
                 }
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                Image(systemName: blockedNote != nil ? "lock.fill" : (isSelected ? "checkmark.circle.fill" : "circle"))
                     .foregroundColor(isSelected ? .accentColor : .secondary)
             }
+            // the address dimmed when it can't be picked; the reason below stays full strength
+            .opacity(blockedNote == nil ? 1 : 0.55)
+            if let blockedNote {
+                BlockedAddressNote(text: blockedNote)
+            }
+          }
             .padding(14)
             // A flat fill, not the glass: a blur behind every row of a long list cost frames
             // (smoothness audit L2).
@@ -2096,6 +2144,7 @@ struct OwnAddressList: View {
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        .disabled(blockedNote != nil)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

@@ -1016,8 +1016,6 @@
 "Use All Files" = "使用所有文件";
 "Use This Folder" = "使用此文件夹";
 "No subfolders." = "没有子文件夹。";
-"Chatting" = "聊天";
-"Spending" = "支出";
 "What is a passphrase?" = "什么是密码短语？";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "如果你不确定，答案几乎肯定是没有。密码短语是你特意输入过的东西。";
 "No" = "否";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "%@ 地址显示";
-"%@ Balance" = "%@ 余额";
 "%@ History" = "%@ 记录";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ 只能发送到普通 Kaspa 地址，不能发送到抗量子地址或其他脚本地址。";
 "%@ held with it" = "随附 %@";
-"%d Addresses" = "%d 个地址";
 "%d coins into 1" = "%d 个合为 1 个";
 "%d found so far" = "目前已找到 %d 个";
 "%d hidden: they still count in the total." = "已隐藏 %d 个：仍计入总额。";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "找到 %1$d 个持有 %2$@ 的地址。";
 "Generate New Address" = "生成新地址";
 "Goes With It" = "随附";
-"Held On" = "存放于";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "款项进入此账户，计入你的支出总额。除 .kachat 名称外都可使用。";
 "KAS Held With It" = "所含 KAS";
 "KAS Paid From" = "KAS 支付地址";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "从现在起，此手机上的发送、接收和合并会显示在这里。";
 "Swapped" = "已兑换";
 "Swipe up to Combine" = "上滑以合并";
-"Tap to Manage" = "轻点以管理";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "该金额分散在此地址超过 3 个 kUSDT 币上。请先发送较小的金额。";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "手续费的 KAS 来自同一地址，因此这次发送不会把它与你的其他地址关联起来。";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "你发送的 KAS 还没有出现在此地址上。通常只需几秒钟。";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "即使应用已关闭，这里有新消息时也会通知你。";
 "Your post" = "你的帖子";
 "Your posts will show up here." = "你的帖子会显示在这里。";
-"not yet on chain" = "尚未上链";
 "the Level %lld bot" = "%lld 级机器人";
 "· edited" = "· 已编辑";
 "Tip In" = "打赏币种";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "阅读 Trestly 的服务条款";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "我了解 Trestly 是第三方，而不是 K，并同意 Trestly 的服务条款。";
 "Before You Swap" = "兑换之前";
-"The swap's KAS and kUSDT both stay on this address." = "此次兑换的 KAS 和 kUSDT 都留在这个地址上。";
-"Swap From" = "兑换来源";
 "The pool gives nothing for this amount." = "按这个金额，资金池什么也不给。";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly 的资金池目前已暂停，兑换暂时停止。";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "资金池的熔断机制目前限制卖出。请尝试更小的金额，或稍后再试。";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "你最少获得";
 "Through Trestly's pool" = "通过 Trestly 的资金池";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "资金池现在支付的低于你的最低值，因此会被拒绝。请返回并获取新的报价。";
-"Swap From (kUSDT Lands Here)" = "兑换来源（kUSDT 到账于此）";
-"Swap From (KAS Lands Here)" = "兑换来源（KAS 到账于此）";
 "Search coins" = "搜索币种";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "跨链桥";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "K 的以太坊地址由这个账户的助记词生成,和任何以太坊钱包生成的一样。";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "一个从未使用过的新地址,让这笔购买与你的用户名和聊天分开。";
-"The address people message and pay you on." = "别人给你发消息和付款的地址。";
 "Reload" = "重新加载";
 "Tap to View History" = "轻点查看历史记录";
 "Quantum Protected" = "抗量子保护";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "清除所有通知？";
 "They're removed from this list on this phone. New notifications still come in." = "它们会从这台手机的此列表中移除。新通知仍会照常收到。";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "从哪里出售？";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "您的 Kaspa 从此地址发出，kUSDT 也会到达同一地址。";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "用您某个地址上的 Kaspa 支付，kUSDT 会到达该地址。";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "此处不能使用抗量子地址。";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT 不能存放在抗量子地址上，因此无法从这里出售。";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ 有 %@。购买 kUSDT 需要此地址上有超过 %@，因此无法完成此次购买。";
+"Needs more than %@ to buy kUSDT." = "购买 kUSDT 需要超过 %@。";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "除聊天地址外，您的地址都没有 Kaspa。请先向您的另一个地址转入一些：kUSDT 不在聊天地址上购买。";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "聊天";
+"Spending" = "支出";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "显示个人资料角标";
+"Your Kaspa is sent from this address." = "您的 Kaspa 从此地址发出。";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "要换成 kUSDT，请选择聊天地址以外的普通地址。";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "选择 Kaspa Hub 显示的内容。";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "只开启一个版块时，Kaspa Hub 会直接打开它。一个都不开时，Kaspa Hub 会从底栏消失。关闭“动态”会关闭整个功能：它会从个人资料中消失，相关通知也会停止。";
+"Tap To Fund Your Chatting Address" = "点按为聊天地址充值";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "别人给你发消息和付款的地址。";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "一个从未用过的新地址，让这笔付款与您的用户名和聊天分开。";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "显示聊天地址的二维码以便收款，或复制地址。";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "按住并拖动以重新排序。";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "转发";
+"Shows this message in %@." = "以%@显示此消息。";
+"Enter as host:port, grpcs://host or wss://host" = "请输入 host:port、grpcs://host 或 wss://host";
+"%@ (default)" = "%@（默认）";
+"Notification permission denied" = "通知权限被拒绝";
+"No device token available. Please enable notifications." = "没有设备令牌。请开启通知。";
+"Invalid response from server" = "服务器响应无效";
+"Registration failed (status: %lld): %@" = "注册失败（状态：%lld）：%@";
+"Registration failed (status: %lld)" = "注册失败（状态：%lld）";
+"Failed to update push registration" = "无法更新推送注册";
+"Push registration timed out" = "推送注册超时";
+"Push registration already in progress" = "推送注册已在进行中";
+"No addresses available for push notifications" = "没有可用于推送通知的地址";
+"Push auth failed: %@" = "推送认证失败：%@";
+"Invalid KaPost indexer URL" = "KaPost 索引器网址无效";
+"Unexpected response from the KaPost indexer" = "KaPost 索引器返回了意外的响应";
+"No active wallet" = "没有活动的钱包";
+"Invalid translation service URL" = "翻译服务网址无效";
+"Unexpected response from the translation service" = "翻译服务返回了意外的响应";
+"Unsupported audio format. %@" = "不支持的音频格式。%@";
+"Audio conversion failed. %@" = "音频转换失败。%@";
+"Audio read failed. %@" = "读取音频失败。%@";
+"Opus encoder init failed (%@)." = "Opus 编码器初始化失败（%@）。";
+"Opus encoder setting failed (%@)." = "Opus 编码器设置失败（%@）。";
+"Opus encoding failed (%@)." = "Opus 编码失败（%@）。";
+"No audio samples to encode." = "没有可编码的音频。";
+"Audio encoding is not supported on this platform." = "此平台不支持音频编码。";
+"Which address pays for the kUSDT?" = "用哪个地址支付 kUSDT？";
+"%@ has %@, less than this sale." = "%@ 只有 %@，少于这次出售的数量。";
+"This address isn't part of the account you're signed in to." = "此地址不属于你当前登录的账户。";

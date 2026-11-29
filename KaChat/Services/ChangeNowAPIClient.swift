@@ -30,6 +30,9 @@ private struct ChangeNowCreateTransactionRequest: Encodable {
     /// The payout's tag (XRP's destination tag, a memo), ChangeNOW v2's `extraId`; left out of the
     /// body when nil (audit 2026-11-24 #1).
     let extraId: String?
+    /// Where ChangeNOW refunds a failed exchange: on a Kaspa sale, a regular address of the
+    /// account (audit 2026-11-28 L6), never a quantum one whose key the deposit revealed.
+    let refundAddress: String?
     let flow: String
 }
 
@@ -154,7 +157,7 @@ final class ChangeNowAPIClient {
 
     /// Opens a new exchange — the response's `payinAddress` is where the "from" coin needs to
     /// arrive.
-    func createTransaction(fromCurrency: String, fromNetwork: String, toCurrency: String, toNetwork: String, fromAmount: String, address: String, extraId: String? = nil) async throws -> ChangeNowTransactionResponse {
+    func createTransaction(fromCurrency: String, fromNetwork: String, toCurrency: String, toNetwork: String, fromAmount: String, address: String, extraId: String? = nil, refundAddress: String? = nil) async throws -> ChangeNowTransactionResponse {
         let body = ChangeNowCreateTransactionRequest(
             fromCurrency: fromCurrency,
             fromNetwork: fromNetwork,
@@ -163,6 +166,7 @@ final class ChangeNowAPIClient {
             fromAmount: fromAmount,
             address: address,
             extraId: extraId,
+            refundAddress: refundAddress,
             flow: "standard"
         )
         let bodyData = try JSONEncoder().encode(body)

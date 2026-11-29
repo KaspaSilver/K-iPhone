@@ -19,7 +19,7 @@ enum AppTabBadge {
         // renewed or lapses, so the renewal isn't missed.
         case .wallet: return KachatExpiredNamesModel.shared.expired.count
         // what the tabs inside it hold, so moving one there never hides its badge
-        case .hub: return DockLayout.shared.hub.reduce(0) { $0 + unreadCount(for: $1) }
+        case .hub: return DockLayout.shared.visibleHub.reduce(0) { $0 + unreadCount(for: $1) }
         default: return 0
         }
     }
@@ -49,7 +49,8 @@ enum AppTabBadge {
 
     /// What the app icon shows: chats and groups, bell-on rooms and KaPosts' unseen activity.
     static var appIconCount: Int {
-        unreadCount(for: .chats) + publicRoomUnreadCount + max(0, KaPostsNotificationCenter.shared.unseenCount)
+        unreadCount(for: .chats) + publicRoomUnreadCount
+            + (KaPostsFeature.isEnabled ? max(0, KaPostsNotificationCenter.shared.unseenCount) : 0)
     }
 
     /// Capped in the LABEL, not in the stored count: the real number survives a long absence and
@@ -62,7 +63,15 @@ enum AppTabBadge {
     /// What the dock shows on `tab`: Profile a red dot while the bell holds anything unread (the
     /// bell itself is a dot, so the dock says the same thing), Chats their unread
     /// message count.
+    /// Settings > Customization > Show Profile Badge (owner, 2026-11-28): off, Profile's dock
+    /// icon shows no number. The bell inside Profile and the app icon still count.
+    static let profileBadgeKey = "kachat_dock_profile_badge_shown"
+    static var profileBadgeShown: Bool {
+        UserDefaults.standard.object(forKey: profileBadgeKey) as? Bool ?? true
+    }
+
     static func dockLabel(for tab: AppTab) -> String? {
+        if tab == .profile, !profileBadgeShown { return nil }
         let count = unreadCount(for: tab)
         guard count > 0 else { return nil }
         // Wallet's is a dot, not a number: an expired username needs renewing.

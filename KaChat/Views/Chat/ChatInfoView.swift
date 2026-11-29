@@ -548,7 +548,8 @@ struct ChatInfoView: View {
                 .buttonStyle(.plain)
                 .padding(.top, -38)
                 Spacer(minLength: 12)
-                if !isBot {
+                // Posts switched off: no way into it from here (audit 2026-11-28 M2)
+                if !isBot, KaPostsFeature.isEnabled {
                     Button {
                         Haptics.impact(.light)
                         openKaPostsProfile()
@@ -563,7 +564,7 @@ struct ChatInfoView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 nameRow
-                if !isBot {
+                if !isBot, KaPostsFeature.isEnabled {
                     HStack(spacing: 16) {
                         followCountButton(followingCount, label: "Following", kind: .following)
                         followCountButton(followersCount, label: "Followers", kind: .followers)

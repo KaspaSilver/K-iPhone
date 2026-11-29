@@ -53,8 +53,9 @@ connection dot is only at the top of Settings and on the dock's Settings icon (`
 screen. **Kaspa Hub is a menu** (owner, 2026-11-26): tapping it
 on the dock, from any tab or from a Hub section, never shows a Hub screen. A glass panel rises from
 the dock's left side, like iMessage's + (`KaspaHubMenu`: about the first three dock icons wide, up
-to half the screen tall, every section in a scrollable list with its badge, alphabetical by the name shown (owner, 2026-11-27,
-`alphabeticalTabs`); a tap outside closes
+to half the screen tall, every section in a scrollable list with its badge, in the order set in Settings > Customization > Kaspa Hub (owner, 2026-11-28: hold and drag
+to reorder there, saved with Save, `DockLayout.setHubOrder`, `kachat_hub_order_v1`; alphabetical by
+the name shown until reordered); a tap outside closes
 it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. A section picked opens as a Hub section, the normal way: the dock in view with Kaspa Hub lit
 (`MainTabView.openHubSection`). The section you last picked is what Kaspa Hub then shows (owner,
 2026-11-27, `MainTabView.hubTapped`): from another tab, tapping Kaspa Hub goes straight back to
@@ -68,7 +69,18 @@ Kaspa Hub on KaPost's dock copy opens the menu. There is no Hub grid (removed 20
 `HubPresentation.asMenu`, and its hold sheet's Copy Link with it): `KaspaHubView`
 (`Views/Ecosystem/KaspaHubView.swift`) only draws the open section full screen, and the sections
 it doesn't keep alive (Kasshi, Websites) only while the Hub tab shows (`HubRouter.hubOnScreen`,
-audit 2026-11-27 L17). Signing out resets `HubRouter`. A section's link is
+audit 2026-11-27 L17). Signing out resets `HubRouter`. **Choosing the sections** (owner,
+2026-11-28): Settings > Customization > Kaspa Hub (`KaspaHubSettingsView`; nothing changes until its Save, top right, which applies all and closes the screen) switches each section
+on or off (`DockLayout.hidden`, `kachat_hub_hidden_sections`, `visibleHub`). The menu and the
+Hub's dock badge list only those on; with one on, a Kaspa Hub tap opens it, never the menu; with
+none, Kaspa Hub leaves the dock (Wallet, Chats, Profile, Settings), and anything that opens a
+section shows it full screen with an X (`sectionWithoutHub`). Posts off turns the feature off
+(`KaPostsFeature`): no poll, no KaPost key in the push registration, no Posts rows or counts in
+the bell, dock badge or app icon, its links don't open, Settings > Posts hides, and Profile keeps
+only who you are (no See All Posts, follows, Posts / Replies or compose). The top bar's chatting
+balance at exactly 0 KAS is a "Tap To Fund Your Chatting Address" button instead
+(`FundChattingAddressButton`, owner 2026-11-28): the Buy half sheet with Receive Kaspa too (the Chatting Address QR, to copy it; `buyKaspaFlow(offersReceive:)`), buying with Crypto or Debit Card landing on the
+Chatting Address. A section's link is
 `https://kachat.app/hub/<slug>` (`AppTab.linkSlug`, fixed words: contacts, portfolio,
 cold-storage, usernames, kapost, kaplay, websites, explorer, kasshi; also `kachat://hub/<slug>`), which opens
 that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
@@ -126,10 +138,12 @@ member rows show Invited or Declined. Creating a group and adding members confir
 every transaction in a progress half sheet (`GroupActionSheets.swift`, fed by `GroupChatService`'s
 `GroupActionReport`: setting up, each invite or "Sending the new group key: 3 of 10", the recovery
 copy, the photo), which can't be swiped away until Done (owner, 2026-11-24). Chats'
-floating + opens a half sheet: New Chat or New Group Chat. Wallet (`WalletView`, since 2026-11-04)
-holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): the balance card (swipes
-Kaspa ⇄ kUSDT; Tap to Manage opens Manage Addresses or Manage kUSDT), then Send, Receive,
-Buy and Sell (see "Swap"), Backup Hygiene when due, and the Chatting Address, Request Payment, Your Usernames
+floating + opens a half sheet: New Chat or New Group Chat. Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
+half sheet, owner 2026-11-28)
+holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): the balance list (owner,
+2026-11-28: a row per asset, Kaspa and kUSDT with their logos and totals; the Chatting / Spending breakdown is on Manage Addresses' Total Balance card; Kaspa opens Manage
+Addresses, kUSDT Manage kUSDT; it replaced the cards swiped between), then Send, Receive,
+Buy and Sell (see "Swap"), Backup Hygiene when due, and Request Payment (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
 (`YourDomainsCard`, labeled Your Usernames since 2026-11-23: the account's .kachat names, opening
 `KachatLiveDomainsTab`, whose empty state says No usernames yet and Claim a Username) and Buy/Sell
 History cards.
@@ -157,7 +171,7 @@ back arrow (owner's calls). Clear All sits top left (asks first) and a row swipe
 `record`); KaPost rows, which the indexer serves again on every load, by id and by a "cleared
 through" time (`KaPostsNotificationCenter.dismiss` / `clearAll(through:)`, `isRemoved`), and the
 list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's profile over Profile itself,
-sliding in (`AllNotificationsView(onOpenProfile:)`, owner 2026-11-26), never the Posts feed first. The dock badge on Profile adds both unseen counts up. Beside the avatar
+sliding in (`AllNotificationsView(onOpenProfile:)`, owner 2026-11-26), never the Posts feed first. The dock badge on Profile adds both unseen counts up; Settings > Customization > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
 is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose button. Neither the Wallet tab nor the KaPosts menu
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts
 and Replies on a profile change only with the cycle button, fading as KaPost's feeds do (owner,
@@ -380,6 +394,21 @@ The old Add to Contacts row and the big Share Profile button are gone.
   follow midnight and a language switch. A room's first open settles at its newest message.
 - Release: `KACHAT_IS_RELEASE = YES` and `KACHAT_BUILD_NUMBER = $(CURRENT_PROJECT_VERSION)`
   (Version.xcconfig). The Explorer shows "–" in Release where it had demo numbers.
+**Rules from the 2026-11-28 audit (AUDIT_2026-11-28.md):**
+- The fund button stays while its Buy flow is open (`FundOrBalance`, `BuyKaspaFlowPresence`), so
+  Kaspa landing doesn't close the screens it opened.
+- Posts off means every Posts path refuses: `show` / `openHubSection`, pending deep links
+  cleared, every `kaposts_notify_*` sent false and the App Group's kinds empty.
+- Revealing an address hides it only when that call newly revealed it
+  (`revealSpendingAddress(shown:)`); never re-hide an address the person picked or showed.
+- Address pickers read `recentSpendingAddressList()` (the live list, reused 20 s, cleared on any
+  hide, label or reveal); screens that must be current call `getSpendingAddressList()`.
+- A send acted on by index refuses when that index's address isn't the source's. ChangeNOW
+  sales send a `refundAddress` (the regular address sold from, else the Chatting Address).
+- `SwipeBackEnabler` restores UIKit's delegate however it goes away and refuses mid-transition.
+- Short language detection: Hangul jamo alone offers nothing; 2-3 non-Latin letters need 0.5 for
+  the language (variants summed); a detection redraws a room only when it now offers Translate.
+- The used-address cache (`kachat_used_addresses_v1`) lives in memory with coalesced writes.
 **Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone: KaChat's
 Nextcloud backs up contacts only), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's
 `CoinControlView` there, showing spending and KasSigner coin labels), the full `.kachat` market (claim,
@@ -1287,16 +1316,28 @@ asked for exchange licensing per country): the Wallet tab's Buy and Sell buttons
 (`Views/Tokens/SwapView.swift`, `SwapService`, `SwapModels`, `ChangeNowAPIClient`).
 - Buy / sell words, step by step (owner, 2026-11-26): the Wallet's buttons are Send, Receive,
   **Buy** and **Sell** (Swap is gone; Request Payment and Buy/Sell History are cards in the list
-  under them). Buy opens `BuyKaspaSheet` on mainnet: Buy Kaspa with Crypto or Buy Kaspa with Debit
-  Card (its order's stage as the subtitle; the Wallet card it replaced is gone, `DebitCardBuy`,
-  and the Wallet tab keeps the order followed); on testnet it goes straight to crypto. Sell goes
-  straight in (`SwapView(start:)` as the cover's item). Buy asks "What do you want to pay with?", Sell "What
-  do you want for your Kaspa?" (`SwapCoinChoiceList`: kUSDT, USD Coin and Tether folded by
-  network, the rest), then, when buying, "Where should your Kaspa land?" (`SwapDestinationStep`; through ChangeNOW:
+  under them). Buy opens `BuyKaspaSheet`: Buy Kaspa with Crypto, Buy Kaspa with Debit
+  Card on mainnet (its order's stage as the subtitle; the Wallet card it replaced is gone, `DebitCardBuy`,
+  and the Wallet tab keeps the order followed), and on the Wallet tab Buy kUSDT (owner,
+  2026-11-28: `SwapView(start: .buyKusdt)`, the same flow as Sell then kUSDT; a chat's funding
+  card's sheet doesn't offer it). Sell goes
+  straight in (`SwapView(start:)` as the cover's item). Buy asks "What do you want to pay with?"; Sell
+  first asks "Where are you selling from?" (owner, 2026-11-28: `SwapSellFromStep(anyCoin:)`, every
+  address holding Kaspa, the Chatting Address and quantum ones too), then "What do you want for your
+  Kaspa?" (`SwapCoinChoiceList`: kUSDT, USD Coin and Tether folded by network, the rest; kUSDT only
+  from a regular address other than the Chatting Address, else left out with a note; a ChangeNOW
+  sale's Send KAS from K sends from the picked address, `sellSourceBySwapId`), then, when buying, "Where should your Kaspa land?" (`SwapDestinationStep`; through ChangeNOW:
   Fresh Address, the default, or Choose an Address from `OwnAddressList`, the Chatting Address
   too, `SwapService.useFreshToAddress` / `useChattingToAddress` / `selectToSpendingAddress`; with
   kUSDT: the Chatting Address or an address holding kUSDT, which pays and receives the Kaspa,
-  `setKusdtFrom`, so the order has no Swap From row on a buy), then the
+  `setKusdtFrom`; when selling for kUSDT, "Where are you selling from?" (`SwapSellFromStep`, owner
+  2026-11-28: every regular address holding Kaspa or kUSDT, hidden ones too, with its KAS and
+  kUSDT; the kUSDT lands on it. Never the Chatting Address: buying kUSDT there is discouraged, so
+  the first other address that can buy is picked, and with none it says so in red. Funded quantum addresses are listed with
+  their tag but can't be picked. The saved balances show at once, the node's replace them).
+  Every address chooser lists every address with a balance from the moment it opens
+  (`OwnAddressList` too: the saved list first; with `excludeQuantum` a quantum one holding Kaspa
+  still shows, not pickable). The order has no Swap From row either way), then the
   order (Buy Kaspa with X / Sell Kaspa for X: You Pay / You Get, either typed; no flip, no coin
   picker, no Receiving KAS At row) and its Buy Kaspa / Sell Kaspa button. A ChangeNOW order
   goes on to `SwapDepositScreen` (Send X to buy Kaspa / to sell it for Y, the QR and deposit
@@ -1333,8 +1374,7 @@ asked for exchange licensing per country): the Wallet tab's Buy and Sell buttons
 - kUSDT (first in the coin picker, `SwapCoin.kusdt`) goes through Trestly's pool instead: the quote
   is Trestly's `prepare` (only "You Send" is typed), Swap runs `TrestlyTrade.run` with a minimum 1%
   under the quote, shown in `TrestlyApprovalSheet` (`native`), signed only on Approve, from the
-  Chatting Address or one picked under Swap From (`KusdtSwapFromPicker`: addresses holding kUSDT or
-  KAS, never quantum). `TrestlyTrade` is the one trade path, shared with `TrestlyProvider`: holds,
+  address picked on the step before the order (never quantum). `TrestlyTrade` is the one trade path, shared with `TrestlyProvider`: holds,
   requotes, reserved coins and the swap's notification all live there. After a trade K looks the
   kUSDT balances up again on a widening schedule (3 s to about 1.5 min) until a coin from the
   swap shows (`TokenWallet.followTrade`): Trestly lists new coins late, and the poll runs every
@@ -1349,8 +1389,9 @@ mainnet) opens one flow, `BuyKaspaView`
 (`Views/Tokens/BuyKaspaViews.swift`):
 1. "Where should your kUSDT land?": Fresh Address (the default, owner 2026-11-26: the next unused
    regular address, `TokenWallet.freshReceiveAddress`, put on Manage Addresses' list only once an
-   order to it is paid, so leaving without paying uses nothing up) or the Chatting
-   Address. No other address is offered.
+   order to it is paid, so leaving without paying uses nothing up) or Choose an Address (owner,
+   2026-11-28: any regular address, the Chatting Address too, `OwnAddressList(excludeQuantum:)`;
+   a chat's funding card starts there with the Chatting Address picked).
 2. Trestly's buy page, `trestly.io/buy` (`CardBuyBrowserView`, in `TrestlyWebView`). Stripe sells
    USDC on Ethereum into the buyer's own Ethereum wallet. That wallet first signs one EIP-2612
    permit, and Trestly's bridge then deposits the USDC to the Kaspa address as kUSDT (no ETH
@@ -1396,12 +1437,12 @@ permit is refused above the order's amount plus 1% (L2).
 
 Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full reference; keep the two in step). Since 2026-11-21 KaChat trades too (all-in-one): Wallet's Swap trades KAS ⇄ kUSDT itself (see "Swap"); Trestly's site inside KaChat (no longer opened from anywhere since Swap Stablecoins left on 2026-11-23) connects to one address (`TrestlyProvider`, kusdt-open SPEC section 14); trades are checked and built by Trestly's own pool code (`kusdt-wallet.js`, pinned) in the hidden builder page, which a content rule list keeps off the network except the public Kaspa node WebSockets (`wss://*.kaspa.stream|red|green|blue`); its HTTP goes through `KusdtNetRelay`'s allow-list. Swaps are approved in `TrestlyApprovalSheet`.
 - `Services/Tokens/`: `Kusdt` (deployment ids, the pinned KCC20 template `Resources/kusdt-kcc20-template.json` checked by SHA-256, the 112-byte state and its P2SH script), `KusdtBalances` (Trestly's API, each coin believed only once the node holds that outpoint at the recomputed script with kUSDT's covenant id; `Expected` coins a send just made), `KusdtCore` (Trestly's WebAssembly builder in a hidden, offline `WKWebView`, files in `Resources/KusdtCore/` hash-pinned), `KusdtTransfer` (sends of at most 3 coins, KAS for the fee and change coin from the same address, fee from the token's own KAS on a whole send, every output checked before submit; Combine Coins). A send marks itself with `AddressActivityNotifier.markOwnTransaction`, so its KAS change is never "Received KAS".
-- `Views/Tokens/`: `TokenWallet` (refresh, Discover, visibility, fresh addresses, pending coins, Received notifications polled on the foreground beat from `MainTabView` (90 s until 2026-11-22; watching only the chatting address and addresses that hold, held or were handed out for kUSDT), titled just "Received 1.00 kUSDT" with no address line, history kept on the phone, cleared with the account), `TokenBalanceCard` + `SlidingCardPager` + `BalancePagePills` (the Wallet tab's card swipes Kaspa ⇄ kUSDT; each says Tap to Manage: Kaspa opens Manage Addresses, kUSDT opens `TokenManageView`), `TokenManageView` / `TokenAddressView` / `TokenAddressVisibilityView`, `TokenSendView` (with Fund This Address), `TokenCombineView`, `SendAssetChooser` (Wallet's Send asks "What are you sending?"), `TokenSupport.swift` (`fittedSheetDetents`, `lowercasedKaspaAddress`, `SwipeUpLabels.transaction`).
+- `Views/Tokens/`: `TokenWallet` (refresh, Discover, visibility, fresh addresses, pending coins, Received notifications polled on the foreground beat from `MainTabView` (90 s until 2026-11-22; watching only the chatting address and addresses that hold, held or were handed out for kUSDT), titled just "Received 1.00 kUSDT" with no address line, history kept on the phone, cleared with the account), the Wallet tab's balance list (owner, 2026-11-28, `WalletView.balanceList`, `WalletBalanceRow`, `WalletTokenRows`: a row per asset with its logo, total and worth, Kaspa opening Manage Addresses and kUSDT `TokenManageView`; it replaced the cards swiped between), `TokenManageView` / `TokenAddressView` / `TokenAddressVisibilityView`, `TokenSendView` (with Fund This Address), `TokenCombineView`, `SendAssetChooser` (Wallet's Send asks "What are you sending?"), `TokenSupport.swift` (`fittedSheetDetents`, `lowercasedKaspaAddress`, `SwipeUpLabels.transaction`).
 - A tapped "Received kUSDT" notification (thread `token-received`) sets `TokenRoute.pending` and opens Manage kUSDT on the Wallet tab; the Notifications list has the `.token` source.
-- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`), and Manage Addresses' floating + asks Regular Address or Quantum-Protected Address in a half sheet that says kUSDT can't be sent to or received on a quantum-protected one (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy).
+- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`; owner 2026-11-28: revealed and watched, but hidden from Manage Addresses while it waits for its first payment, `hideWaitingReceiveAddress`, and back on the list by itself once it holds Kaspa, or kUSDT via Manage kUSDT's list; the kUSDT Receive and card buy addresses too, `revealFreshReceiveAddress`; Generate New Address stays shown), and Manage Addresses' floating + asks Regular Address or Quantum-Protected Address in a half sheet that says kUSDT can't be sent to or received on a quantum-protected one (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy).
 - Manage kUSDT is laid out as Manage Addresses (owner, 2026-11-26): each address on `ManagedAddressCard` (no quantum tag: kUSDT is never on a quantum address) with Copy, Send, Receive and Rename (not the Chatting Address) and Tap to View History; the ⋮ holds Send to Chatting Address, Combine Coins (more than one coin) and Hide, the Chatting Address's only Combine Coins. kUSDT Address Visibility is the top-right button, the floating + adds a fresh regular address, and pulling down runs Discover kUSDT Addresses. `TokenAddressView` shows the full address on its card and has no Send / Receive.
 - Each Manage kUSDT row carries Manage Addresses' Used / Unused tag (owner's call, 2026-11-20, as KaPay has it; `TokenManageView.isUsed`): orange Used, green Unused. The Chatting Address is always Used; another address is Used once it holds kUSDT (units or coins), has kUSDT history on this phone (`TokenWallet.activity(of:at:)`), or Manage Addresses knows it as used (a `SpendingAddressEntry` with `everUsed` or a balance: the cached list first, then the live one). No "Checking" state: it shows what's known now.
-- Every address Manage kUSDT lists also shows in Manage Addresses (owner's call, 2026-11-20, as KaPay has it). **One way only, never a two-way sync:** an address using kUSDT needs KAS on it (the network fee, and the 1.5 KAS every kUSDT coin carries), so it must always be visible on the Kaspa side; a Kaspa address doesn't need kUSDT, so Manage kUSDT never has to list Kaspa addresses. `TokenWallet.listedSpendingIndices(of:)` is that set. Manage Addresses shows any of them that's hidden again once its list loads (`showKusdtListedAddresses`). Its row ⋮ Hide refuses with a toast. Address Visibility shows them locked and dimmed, and a tap gives the "Shown for kUSDT" alert. Hide All leaves them shown. Once one is hidden from Manage kUSDT, it hides here as usual.
+- Every address Manage kUSDT lists also shows in Manage Addresses (owner's call, 2026-11-20, as KaPay has it). **One way only, never a two-way sync:** an address using kUSDT needs KAS on it (the network fee, and the 1.5 KAS every kUSDT coin carries), so it must always be visible on the Kaspa side; a Kaspa address doesn't need kUSDT, so Manage kUSDT never has to list Kaspa addresses. `TokenWallet.listedSpendingIndices(of:)` is that set. Manage Addresses shows any of them that's hidden again once its list loads (`showKusdtListedAddresses`). Its row ⋮ Hide refuses with a toast. Address Visibility shows them locked and dimmed, and a tap gives the "Shown for kUSDT" alert. Hide All leaves shown only the ones holding kUSDT: it takes every empty address off Manage kUSDT's list too (owner, 2026-11-28), so nothing without a balance lingers. Once one is hidden from Manage kUSDT, it hides here as usual.
 
 ## Documentation
 
@@ -1430,6 +1471,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 | `DETERMINISTIC_ALIASES.md` | Deterministic alias derivation (shipped protocol - see `Utilities/DeterministicAlias.swift`): algorithm, migration notes, legacy-alias compatibility |
 | `NO_HANDSHAKE_MESSAGING.md` | No-handshake 1:1 chats (5.2): the inbox tag on a first message, Message Requests, private chats, the indexer handoff and porting notes |
 | `KASSHI_INTEGRATION.md` | For the Kasshi team (kasshi.io): signing in and paying with K inside K's built-in browser through the same `window.kachat` provider as the K browser extension (which Kasshi already supports); K's side is built (`KaChatSiteWallet`) except the `kachat.app/open?url=` link |
+| `TRESTLY_QUANTUM_ADDRESSES.md` | For Trestly: the request to support kUSDT on quantum-resistant (KIP-22, P2SH) addresses: the KCC-2 `0x03` owner rule, the API, `kusdt-wallet.js`, results to a fresh owner, the pool, test vectors. Until then K never puts kUSDT on a quantum address |
 | `QUANTUM_SAFE_CHATS.md` | Plan, not built: hybrid post-quantum (X-Wing) chats against harvest-now-decrypt-later, with seed-derived self-sealing, per-conversation setup, groups, UI and rollout |
 
 Historical plan/design documents were removed from the repo in the 4.0 hygiene pass; shipped code is the source of truth for those features.

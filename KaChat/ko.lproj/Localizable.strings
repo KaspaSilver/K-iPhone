@@ -1016,8 +1016,6 @@
 "Use All Files" = "모든 파일 사용";
 "Use This Folder" = "이 폴더 사용";
 "No subfolders." = "하위 폴더가 없습니다.";
-"Chatting" = "채팅";
-"Spending" = "지출";
 "What is a passphrase?" = "패스프레이즈란?";
 "If you are not sure, the answer is almost certainly no. A passphrase is something you would have typed in on purpose." = "잘 모르겠다면 거의 확실히 아니요입니다. 패스프레이즈는 직접 일부러 입력했던 것입니다.";
 "No" = "아니요";
@@ -1395,11 +1393,9 @@
 
 /* kUSDT: hold, receive, send (from KaPay, 2026-11-19) */
 "%@ Address Visibility" = "%@ 주소 표시";
-"%@ Balance" = "%@ 잔액";
 "%@ History" = "%@ 내역";
 "%@ can only go to a regular Kaspa address, not a quantum-safe or other script address." = "%@ 토큰은 일반 Kaspa 주소로만 보낼 수 있으며, 양자 내성 주소나 다른 스크립트 주소로는 보낼 수 없습니다.";
 "%@ held with it" = "함께 보관된 %@";
-"%d Addresses" = "주소 %d개";
 "%d coins into 1" = "%d개를 1개로";
 "%d found so far" = "지금까지 %d개 찾음";
 "%d hidden: they still count in the total." = "%d개 숨김: 합계에는 계속 포함돼요.";
@@ -1434,7 +1430,6 @@
 "Found %d addresses with %@." = "%2$@ 있는 주소 %1$d개를 찾았어요.";
 "Generate New Address" = "새 주소 생성";
 "Goes With It" = "함께 전송";
-"Held On" = "보관 위치";
 "It lands in this account and shows in your spending total. Use it for everything except .kachat names." = "이 계정으로 들어오고 지출 합계에 포함돼요. .kachat 이름을 빼고 모든 것에 쓰세요.";
 "KAS Held With It" = "포함된 KAS";
 "KAS Paid From" = "KAS 결제 주소";
@@ -1465,7 +1460,6 @@
 "Sends, receives and combines on this phone show here from now on." = "이제부터 이 휴대폰에서 보내고 받고 합친 내역이 여기에 표시돼요.";
 "Swapped" = "스왑 완료";
 "Swipe up to Combine" = "위로 밀어서 합치기";
-"Tap to Manage" = "탭하여 관리";
 "That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "그 금액은 이 주소의 kUSDT 코인 3개 이상에 나뉘어 있어요. 지금은 더 적은 금액을 보내세요.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "수수료 KAS는 같은 주소에서 나가므로, 이 전송이 다른 주소와 연결되지 않아요.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "보낸 KAS가 아직 이 주소에 보이지 않아요. 보통 몇 초면 도착해요.";
@@ -2386,7 +2380,6 @@
 "You're notified of new messages here, even when the app is closed." = "앱이 닫혀 있어도 여기의 새 메시지가 알림으로 옵니다.";
 "Your post" = "내 게시물";
 "Your posts will show up here." = "내 게시물이 여기에 표시됩니다.";
-"not yet on chain" = "아직 체인에 없음";
 "the Level %lld bot" = "레벨 %lld 봇";
 "· edited" = "· 편집됨";
 "Tip In" = "팁 통화";
@@ -2796,8 +2789,6 @@
 "Read Trestly's Terms of Service" = "Trestly 서비스 약관 읽기";
 "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Trestly는 K가 아닌 제3자임을 이해하며, Trestly 서비스 약관에 동의합니다.";
 "Before You Swap" = "스왑하기 전에";
-"The swap's KAS and kUSDT both stay on this address." = "스왑의 KAS와 kUSDT 모두 이 주소에 남습니다.";
-"Swap From" = "스왑할 주소";
 "The pool gives nothing for this amount." = "이 금액에 대해 풀이 주는 것이 없습니다.";
 "Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly의 풀이 지금 일시 중지되어 스왑이 잠시 멈췄습니다.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "풀의 서킷 브레이커가 지금 판매를 제한하고 있습니다. 더 적은 금액으로 시도하거나 나중에 다시 시도하세요.";
@@ -2807,8 +2798,6 @@
 "Minimum You Get" = "최소 받는 금액";
 "Through Trestly's pool" = "Trestly 풀을 통해";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "지금 풀이 최소 금액보다 적게 지급하므로 거부됩니다. 돌아가서 새 견적을 받으세요.";
-"Swap From (kUSDT Lands Here)" = "스왑할 주소 (kUSDT가 여기로 들어옴)";
-"Swap From (KAS Lands Here)" = "스왑할 주소 (KAS가 여기로 들어옴)";
 "Search coins" = "코인 검색";
 
 /* Tips in chats, Username (2026-11-23) */
@@ -3251,7 +3240,6 @@
 "Bridge" = "브리지";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "K의 이더리움 주소는 어느 이더리움 지갑이든 그렇듯 이 계정의 단어로 만들어집니다.";
 "A new address that has never been used, so this purchase stays apart from your username and chats." = "한 번도 쓰지 않은 새 주소라서 이 구매가 사용자 이름과 채팅과 분리됩니다.";
-"The address people message and pay you on." = "사람들이 메시지를 보내고 결제하는 주소입니다.";
 "Reload" = "새로고침";
 "Tap to View History" = "탭하여 기록 보기";
 "Quantum Protected" = "양자 보호됨";
@@ -3458,3 +3446,76 @@
 /* Profile bell: Clear All (2026-11-28) */
 "Clear All Notifications?" = "모든 알림을 지울까요?";
 "They're removed from this list on this phone. New notifications still come in." = "이 휴대폰의 목록에서 삭제됩니다. 새 알림은 계속 받습니다.";
+
+/* Sell Kaspa for kUSDT: where from (2026-11-28) */
+"Where are you selling from?" = "어디에서 판매하시나요?";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa는 이 주소에서 보내지고, kUSDT는 같은 주소로 들어옵니다.";
+"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "내 주소 중 하나의 Kaspa로 결제합니다. kUSDT는 그 주소로 들어옵니다.";
+
+/* Funded quantum addresses in address choosers (2026-11-28) */
+"A quantum-protected address can't be used here." = "양자 보호 주소는 여기에서 사용할 수 없습니다.";
+"kUSDT can't be held on a quantum-protected address, so it can't be sold from here." = "kUSDT는 양자 보호 주소에 보관할 수 없어 여기서 판매할 수 없습니다.";
+
+/* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@에는 %@이 있습니다. kUSDT를 사려면 이 주소에 %@보다 많이 필요하므로 이 구매는 할 수 없습니다.";
+"Needs more than %@ to buy kUSDT." = "kUSDT를 사려면 %@보다 많이 필요합니다.";
+
+/* Buying kUSDT: never on the Chatting Address (2026-11-28) */
+"None of your addresses other than the Chatting Address holds Kaspa. Send some to another of your addresses first: kUSDT isn't bought on the Chatting Address." = "채팅 주소 외에는 Kaspa가 있는 주소가 없습니다. 먼저 다른 주소로 보내 주세요. kUSDT는 채팅 주소에서 사지 않습니다.";
+
+/* Wallet: Kaspa breakdown (2026-11-28) */
+"Chatting" = "채팅";
+"Spending" = "지출";
+
+
+/* Sell: address first; Profile badge switch (2026-11-28) */
+"Show Profile Badge" = "프로필 배지 표시";
+"Your Kaspa is sent from this address." = "Kaspa는 이 주소에서 보내집니다.";
+"To sell for kUSDT, pick a regular address other than the Chatting Address." = "kUSDT로 팔려면 채팅 주소가 아닌 일반 주소를 고르세요.";
+
+/* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
+"Choose what Kaspa Hub shows." = "Kaspa Hub에 표시할 항목을 고르세요.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "섹션이 하나만 켜져 있으면 Kaspa Hub가 바로 엽니다. 하나도 없으면 Kaspa Hub가 독에서 사라집니다. 게시물을 끄면 기능 전체가 꺼져 프로필에서 사라지고 알림도 멈춥니다.";
+"Tap To Fund Your Chatting Address" = "눌러서 채팅 주소 충전하기";
+
+/* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
+"The address people message and pay you on." = "사람들이 메시지를 보내고 결제하는 주소입니다.";
+"A new address that has never been used, so this payment stays apart from your username and chats." = "한 번도 사용하지 않은 새 주소라, 이 결제가 사용자 이름이나 채팅과 분리됩니다.";
+
+/* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
+"Show your Chatting Address's QR code to be paid, or copy the address." = "채팅 주소의 QR 코드를 보여 결제를 받거나 주소를 복사하세요.";
+
+/* Kaspa Hub settings: reorder (2026-11-28) */
+"Hold and drag to reorder." = "길게 눌러 끌면 순서를 바꿀 수 있습니다.";
+
+/* Audit 2026-11-28: untranslated texts and new messages */
+"Repost" = "재게시";
+"Shows this message in %@." = "이 메시지를 %@(으)로 보여 줍니다.";
+"Enter as host:port, grpcs://host or wss://host" = "host:port, grpcs://host 또는 wss://host 형식으로 입력하세요";
+"%@ (default)" = "%@ (기본값)";
+"Notification permission denied" = "알림 권한이 거부됨";
+"No device token available. Please enable notifications." = "기기 토큰이 없습니다. 알림을 켜 주세요.";
+"Invalid response from server" = "서버 응답이 올바르지 않음";
+"Registration failed (status: %lld): %@" = "등록 실패(상태: %lld): %@";
+"Registration failed (status: %lld)" = "등록 실패(상태: %lld)";
+"Failed to update push registration" = "푸시 등록을 업데이트하지 못함";
+"Push registration timed out" = "푸시 등록 시간 초과";
+"Push registration already in progress" = "푸시 등록이 이미 진행 중";
+"No addresses available for push notifications" = "푸시 알림에 쓸 주소가 없음";
+"Push auth failed: %@" = "푸시 인증 실패: %@";
+"Invalid KaPost indexer URL" = "KaPost 인덱서 URL이 올바르지 않음";
+"Unexpected response from the KaPost indexer" = "KaPost 인덱서의 예기치 않은 응답";
+"No active wallet" = "활성 지갑이 없음";
+"Invalid translation service URL" = "번역 서비스 URL이 올바르지 않음";
+"Unexpected response from the translation service" = "번역 서비스의 예기치 않은 응답";
+"Unsupported audio format. %@" = "지원하지 않는 오디오 형식입니다. %@";
+"Audio conversion failed. %@" = "오디오 변환 실패. %@";
+"Audio read failed. %@" = "오디오 읽기 실패. %@";
+"Opus encoder init failed (%@)." = "Opus 인코더 초기화 실패(%@).";
+"Opus encoder setting failed (%@)." = "Opus 인코더 설정 실패(%@).";
+"Opus encoding failed (%@)." = "Opus 인코딩 실패(%@).";
+"No audio samples to encode." = "인코딩할 오디오가 없습니다.";
+"Audio encoding is not supported on this platform." = "이 플랫폼에서는 오디오 인코딩을 지원하지 않습니다.";
+"Which address pays for the kUSDT?" = "어느 주소로 kUSDT 값을 낼까요?";
+"%@ has %@, less than this sale." = "%@에는 %@가 있어 이 판매액보다 적습니다.";
+"This address isn't part of the account you're signed in to." = "이 주소는 로그인한 계정의 주소가 아닙니다.";

@@ -36,6 +36,9 @@ struct MainTabView: View {
     }
     /// The dock tab you were on before a Hub section opened: where its close (Kasshi's X) goes back.
     @State private var tabBeforeHub = AppTab.chats.tag
+    /// A Hub section opened (a link, Wallet's Your Usernames) while Kaspa Hub is off the dock
+    /// (every section switched off): it shows full screen, closed with its X.
+    @State private var sectionWithoutHub: AppTab?
     @Environment(\.scenePhase) private var scenePhase
     /// Not observed. This view only CALLS into these two (start/stop polling, onboarding holds,
     /// pending routes) and renders nothing from them, but as @EnvironmentObjects every chat
@@ -125,6 +128,24 @@ struct MainTabView: View {
         // KaPosts and Public Chats links, pushes and the KaPosts dock copy (its own modifier, for
         // the type checker).
         .modifier(KaPostsRoutes(show: show))
+        .fullScreenCover(item: $sectionWithoutHub) { tab in
+            AppTabContent(tab: tab)
+                .overlay(alignment: .topTrailing) {
+                    Button {
+                        Haptics.impact(.light)
+                        sectionWithoutHub = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.headline)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(.regularMaterial))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 16)
+                    .padding(.top, 4)
+                    .accessibilityLabel(Text("Close"))
+                }
+        }
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
         // (as KaPay has it; `KachatNamesActions.resume` sets it on activation)
         .modifier(KachatRegistrationPresenter())
@@ -275,6 +296,19 @@ struct MainTabView: View {
     @discardableResult
     private func hubTapped() -> Bool {
         Haptics.impact(.light)
+        // no section on: there's no Kaspa Hub to open (audit 2026-11-28 L4)
+        guard !layout.visibleHub.isEmpty else { return false }
+        // One section left on (Settings > Customization > Kaspa Hub, owner 2026-11-28): Kaspa Hub
+        // opens it, never the menu. True once it opened, so the tab binding's fallback stays
+        // (audit L3).
+        if layout.visibleHub.count == 1, let only = layout.visibleHub.first {
+            showHubMenu = false
+            if selectedTab != AppTab.hub.tag || HubRouter.shared.openSection != only {
+                openHubSection(only)
+                return true
+            }
+            return false
+        }
         if showHubMenu {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { showHubMenu = false }
             return false
@@ -291,6 +325,12 @@ struct MainTabView: View {
 
     /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there.
     private func show(_ tab: AppTab) {
+        // Posts switched off: nothing opens it, a cold-start push or a link included, and a
+        // target left waiting for it is dropped (audit 2026-11-28 M2)
+        if tab == .kaposts, !KaPostsFeature.isEnabled {
+            KaPostsDeepLink.clearPending()
+            return
+        }
         if tab == .hub {
             // Kaspa Hub (the dock copy over KaPost's screens): as a dock tap, never a Hub screen
             hubTapped()
@@ -307,6 +347,11 @@ struct MainTabView: View {
     /// tapped again" and closed the section just opened.
     private func openHubSection(_ tab: AppTab) {
         showHubMenu = false
+        // no Kaspa Hub on the dock (every section off): the section full screen instead
+        guard layout.dock.contains(.hub) else {
+            sectionWithoutHub = tab
+            return
+        }
         if selectedTab != AppTab.hub.tag {
             tabBeforeHub = selectedTab
             handleTabSelectionChange(AppTab.hub.tag)
@@ -587,10 +632,13 @@ private struct KaPostsRoutes: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // Posts switched off (Settings > Customization > Kaspa Hub): its links don't open
             .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { _ in
+                guard KaPostsFeature.isEnabled else { return }
                 show(.kaposts)
             }
             .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
+                guard KaPostsFeature.isEnabled else { return }
                 show(.kaposts)
             }
             .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in
@@ -601,6 +649,7 @@ private struct KaPostsRoutes: ViewModifier {
             }
             .onReceive(NotificationCenter.default.publisher(for: .kaPostsSelectDockTab)) { note in
                 guard let tab = note.object as? AppTab else { return }
+                if tab == .kaposts, !KaPostsFeature.isEnabled { return }
                 show(tab)
             }
             // A bot challenge from a post's card (`ChessBotLinks.open`): the Games tab, which opens

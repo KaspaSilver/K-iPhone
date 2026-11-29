@@ -1038,19 +1038,6 @@ final class TokenWallet: ObservableObject {
         return holdings[token.id]
     }
 
-    /// KAS held with the token's coins (1.5 KAS each for kUSDT), returned to you as they're merged
-    /// or sent.
-    func kasHeld(by token: WalletToken) -> UInt64 {
-        UInt64(holdings(of: token).reduce(0) { $0 + $1.coins }) * token.kasPerCoinSompi
-    }
-
-    /// "Chatting Address", "Address #3", or "2 Addresses".
-    func heldOnText(_ token: WalletToken) -> String {
-        let list = holdings(of: token)
-        if list.count == 1 { return list[0].label }
-        return String(format: AppLocalization.string("%d Addresses"), list.count)
-    }
-
     /// A brand-new regular address to receive on: the next legacy slot, never revealed, funded or
     /// handed out. Derived only; `revealFreshReceiveAddress` puts it on the list once it's copied
     /// or shared.
@@ -1069,22 +1056,32 @@ final class TokenWallet: ObservableObject {
     /// nothing yet. Answers its number ("#5"), or nil if no address could be derived.
     func generateFreshAddress(for token: WalletToken) async -> Int? {
         guard let fresh = freshReceiveAddress() else { return nil }
-        await revealFreshReceiveAddress(fresh.index)
+        // made on purpose: on both lists at once, empty as it is
+        await revealFreshReceiveAddress(fresh.index, shown: true)
         var shown = shownEmptyIndices(of: token)
         shown.insert(fresh.index)
         setShownEmptyIndices(shown, of: token)
         return WalletManager.addressNumber(forIndex: fresh.index)
     }
 
-    /// The fresh receive address goes on Manage Addresses' list (and is watched) once it's handed out.
-    func revealFreshReceiveAddress(_ index: Int) async {
+    /// The fresh receive address is revealed (so it's watched) once it's handed out. While it
+    /// waits for its first payment it stays off Manage Addresses (owner, 2026-11-28): it shows
+    /// there once it holds Kaspa, or kUSDT (then it's on Manage kUSDT's list, which Manage
+    /// Addresses always shows). `shown`: made on purpose (Generate New Address), listed at once.
+    func revealFreshReceiveAddress(_ index: Int, shown: Bool = false) async {
         let manager = WalletManager.shared
+        // only a slot handed out now is hidden: one picked from the list (a card buy's Choose an
+        // Address) stays as it was (audit 2026-11-28 M4)
+        let newlyRevealed = index > manager.maxSpendingAddressIndex
         // up to that slot (a fresh address can skip one already holding a token)
         while index > manager.maxSpendingAddressIndex {
             let before = manager.maxSpendingAddressIndex
             await manager.generateNextSpendingAddress()
             if manager.maxSpendingAddressIndex <= before { break }
         }
+        guard !shown, newlyRevealed, index <= manager.maxSpendingAddressIndex,
+              !holdings(of: .kusdt).contains(where: { $0.spendingIndex == index }) else { return }
+        manager.hideWaitingReceiveAddress(index: index)
     }
 }
 

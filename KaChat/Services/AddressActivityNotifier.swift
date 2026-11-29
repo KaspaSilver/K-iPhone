@@ -118,7 +118,9 @@ final class AddressActivityNotifier: ObservableObject {
     /// Addresses whose Received notification is off (owner, 2026-11-28: Manage Addresses' ⋮ turns
     /// one address off or on), per wallet, lowercased. Like every switch here, it only stops the
     /// ping: the receive still goes in the bell. Kept out of the push registration too.
-    @Published private(set) var mutedAddresses: Set<String> = []
+    /// Not `@Published`: loading it for a new account happens while a card draws, and publishing
+    /// there is a change during a view update (audit 2026-11-28 L9). A switch publishes itself.
+    private(set) var mutedAddresses: Set<String> = []
     private var mutedLoadedForWallet: String?
     private static func mutedKey(wallet: String) -> String {
         "kachat_receive_notify_muted_\(wallet.replacingOccurrences(of: ":", with: "_"))"
@@ -129,8 +131,7 @@ final class AddressActivityNotifier: ObservableObject {
               mutedLoadedForWallet != wallet else { return }
         mutedLoadedForWallet = wallet
         let stored = UserDefaults.standard.stringArray(forKey: Self.mutedKey(wallet: wallet)) ?? []
-        let set = Set(stored)
-        if set != mutedAddresses { mutedAddresses = set }
+        mutedAddresses = Set(stored)
     }
 
     /// Whether this address's own switch is on (whatever the app-wide switches say).
@@ -145,6 +146,7 @@ final class AddressActivityNotifier: ObservableObject {
         var set = mutedAddresses
         if on { set.remove(address.lowercased()) } else { set.insert(address.lowercased()) }
         guard set != mutedAddresses else { return }
+        objectWillChange.send()
         mutedAddresses = set
         UserDefaults.standard.set(Array(set).sorted(), forKey: Self.mutedKey(wallet: wallet))
         Self.pushAddressesMayHaveChanged()

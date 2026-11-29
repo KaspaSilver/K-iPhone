@@ -284,13 +284,15 @@ final class SharedDataManager {
         // settings, so without these copies it rang for pushes the person had switched off
         // (audit 2026-11-24 notifications).
         setIfChanged(settings.notificationMode != .disabled, forKey: Keys.notificationsEnabled)
+        // Posts switched off: every kind off for the extension too (audit 2026-11-28 M3)
+        let postsOn = KaPostsFeature.isEnabled
         setIfChanged([
-            "likes": settings.kaPostsNotifyLikes,
-            "dislikes": settings.kaPostsNotifyDislikes,
-            "comments": settings.kaPostsNotifyComments,
-            "reposts": settings.kaPostsNotifyReposts,
-            "follows": settings.kaPostsNotifyFollows,
-            "mentions": settings.kaPostsNotifyMentions
+            "likes": postsOn && settings.kaPostsNotifyLikes,
+            "dislikes": postsOn && settings.kaPostsNotifyDislikes,
+            "comments": postsOn && settings.kaPostsNotifyComments,
+            "reposts": postsOn && settings.kaPostsNotifyReposts,
+            "follows": postsOn && settings.kaPostsNotifyFollows,
+            "mentions": postsOn && settings.kaPostsNotifyMentions
         ], forKey: Keys.kaPostsNotificationKinds)
         setIfChanged(settings.incomingNotificationSoundEnabled, forKey: Keys.incomingNotificationSoundEnabled)
         setIfChanged(settings.incomingNotificationVibrationEnabled, forKey: Keys.incomingNotificationVibrationEnabled)
