@@ -1024,6 +1024,26 @@ struct ColdStorageDetailView: View {
         }
     }
 
+    /// Which quantum addresses have SENT something out, putting their key on chain: they read
+    /// Not Quantum Protected (owner, 2026-11-30). Receiving, or being Used, never counts; only
+    /// an input spending from the address does. Local marks (sends from this phone) show at
+    /// once, the chain's history answers for the rest; a mark is never taken back.
+    private func refreshQuantumSpent(_ list: [ColdStorageAddressEntry], token: UUID) {
+        let quantum = list.filter(\.isQuantum).map { $0.address.lowercased() }
+        guard !quantum.isEmpty else { return }
+        let local = quantum.filter { WalletManager.shared.isQuantumAddressSpentLocally($0) }
+        if !local.isEmpty { quantumSpentAddresses.formUnion(local) }
+        let toCheck = quantum.filter { !quantumSpentAddresses.contains($0) }
+        guard !toCheck.isEmpty else { return }
+        Task {
+            var spent = Set<String>()
+            for address in toCheck where await ChatService.shared.quantumAddressSpentState(address) == true {
+                spent.insert(address)
+            }
+            if loadToken == token, !spent.isEmpty { quantumSpentAddresses.formUnion(spent) }
+        }
+    }
+
     private func loadEntries(balancesOnly: Bool = false) async {
         isLoading = true
         let token = UUID()
@@ -1047,6 +1067,8 @@ struct ColdStorageDetailView: View {
                 return entry
             }.sorted { $0.index < $1.index }
             isLoading = false
+            // coins moved: a quantum address that just sent out loses its tag now, not on a pull
+            refreshQuantumSpent(baseEntries, token: token)
             // Still probe the rows whose balance moved and the ones whose last probe failed, so
             // a just-used change address doesn't stay Unused until a pull (release audit C1).
             let toProbe = entries.filter { entry in
@@ -1084,17 +1106,7 @@ struct ColdStorageDetailView: View {
         }.sorted { $0.index < $1.index }
         isLoading = false
 
-        // Which quantum addresses have spent, putting their key on chain (the slashed shield).
-        let quantum = baseEntries.filter(\.isQuantum).map(\.address)
-        if !quantum.isEmpty {
-            Task {
-                var spent = Set<String>()
-                for address in quantum where await ChatService.shared.quantumAddressSpentState(address) == true {
-                    spent.insert(address.lowercased())
-                }
-                if loadToken == token { quantumSpentAddresses = spent }
-            }
-        }
+        refreshQuantumSpent(baseEntries, token: token)
 
         // Backfills the "Used"/"Unused" badge for zero-balance addresses in the background.
         // Sequential, not concurrent — same rate-limit reasoning as Manage Addresses'

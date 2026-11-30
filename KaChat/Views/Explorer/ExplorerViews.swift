@@ -111,7 +111,10 @@ struct ExplorerView: View {
                 ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
             }
             .navigationDestination(for: ExplorerRoute.self) { route in
+                // its route as its identity: a link that swaps the page on top for another
+                // address kept the old page's loaded data (2026-11-30)
                 ExplorerPage(route: route)
+                    .id(route)
             }
             .alert("Nothing Found", isPresented: $notFound) {
                 Button("OK", role: .cancel) {}
@@ -1267,6 +1270,8 @@ struct ExplorerAddressView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 20)
                 .textSelection(.enabled)
+            ExplorerKeyExposureTag(address: info.address, loaded: info.transactions,
+                                   nextPageBefore: info.nextPageBefore)
             HStack(spacing: 10) {
                 ExplorerActionChip(title: "Copy", icon: "doc.on.doc") {
                     UIPasteboard.general.string = info.address
@@ -1614,6 +1619,106 @@ struct ExplorerDAAScore: View {
                 .contentTransition(.numericText())
                 .animation(.easeOut(duration: 0.35), value: score)
         }
+    }
+}
+
+/// Whether an address shows its public key or is quantum resistant (owner, 2026-11-30): a small
+/// tag under the address on its Explorer page, no explanation (owner: "just something simple").
+/// - a regular (P2PK) address IS its public key: Public Key Exposed from the start;
+/// - a script-hash (P2SH, e.g. K's KIP-22 quantum addresses) hides its script and key behind a
+///   hash until it SENDS something out: an input spending from it puts them on chain for good.
+///   Receiving, however often, reveals nothing.
+/// The P2SH answer walks the history for a spend (a few pages at most, then "Couldn't Check"
+/// rather than a guess). English only, as the rest of the Explorer for now.
+struct ExplorerKeyExposureTag: View {
+    let address: String
+    let loaded: [ExplorerTransaction]
+    let nextPageBefore: Int64?
+
+    enum Exposure: Equatable {
+        case checking
+        /// A regular address: the address is the key.
+        case regular
+        /// A script hash that has never sent anything out.
+        case hidden
+        /// A script hash that has sent something out.
+        case exposedBySpend
+        /// Too much history to walk, or it couldn't be read.
+        case unknown
+    }
+
+    @State private var exposure: Exposure = .checking
+
+    /// How many more pages of history the check reads before it gives up.
+    private static let maxPages = 25
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.caption.weight(.semibold))
+            Text(verbatim: title)
+                .font(.caption.weight(.semibold))
+        }
+        .foregroundColor(color)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(color.opacity(0.15)))
+        .task(id: address) { exposure = await Self.check(address, loaded: loaded, next: nextPageBefore) }
+    }
+
+    private var title: String {
+        switch exposure {
+        case .checking: return "Checking…"
+        case .regular, .exposedBySpend: return "Public Key Exposed"
+        case .hidden: return "Quantum Resistant"
+        case .unknown: return "Couldn't Check"
+        }
+    }
+
+    private var icon: String {
+        switch exposure {
+        case .checking: return "shield"
+        case .regular, .exposedBySpend: return "lock.open.fill"
+        case .hidden: return "lock.shield.fill"
+        case .unknown: return "questionmark.circle"
+        }
+    }
+
+    private var color: Color {
+        switch exposure {
+        case .checking, .unknown: return .secondary
+        case .regular: return .red
+        case .exposedBySpend: return .orange
+        case .hidden: return .green
+        }
+    }
+
+    private static func check(_ address: String, loaded: [ExplorerTransaction], next: Int64?) async -> Exposure {
+        guard let parsed = KaspaAddress(address: address) else { return .unknown }
+        switch parsed.type {
+        case .pubKey, .pubKeyECDSA:
+            return .regular
+        case .scriptHash:
+            break
+        }
+        let lowered = address.lowercased()
+        // Any spend counts, accepted or not: a transaction in a block shows its scripts either way.
+        func spends(_ txs: [ExplorerTransaction]) -> Bool {
+            txs.contains { tx in tx.inputs.contains { $0.address.lowercased() == lowered } }
+        }
+        if spends(loaded) { return .exposedBySpend }
+        var cursor = next
+        var pages = 0
+        while let before = cursor {
+            guard pages < maxPages, !Task.isCancelled,
+                  let (txs, following) = try? await ExplorerAPI.addressPage(address, before: before) else {
+                return .unknown
+            }
+            if spends(txs) { return .exposedBySpend }
+            cursor = following
+            pages += 1
+        }
+        return .hidden
     }
 }
 

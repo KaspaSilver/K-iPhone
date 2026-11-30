@@ -1092,11 +1092,6 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                             .layoutPriority(1)
                     }
                     nameAccessory()
-                    // Beside the name (owner, 2026-11-26); out of the way while it's typed
-                    if let quantum, !isRenaming {
-                        QuantumProtectionTag(state: quantum)
-                            .minimumScaleFactor(0.6)
-                    }
                     Spacer(minLength: 4)
                     if let onMore {
                         Button {
@@ -1113,6 +1108,11 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text(moreIsHide ? "Hide Address" : "More"))
                     }
+                }
+                // Its own line under the name, above the balance (owner, 2026-11-30): beside the
+                // name it squeezed both until neither read well.
+                if let quantum {
+                    QuantumProtectionTag(state: quantum)
                 }
                 Text(verbatim: amount)
                     .font(.title.weight(.bold))

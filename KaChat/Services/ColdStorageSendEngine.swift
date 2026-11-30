@@ -819,6 +819,14 @@ final class ColdStorageSendEngine {
         )
 
         let (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false)
+        // A quantum address that sent out has its key on chain now: Not Quantum Protected at
+        // once, not only when the REST history catches up (owner, 2026-11-30). Only a send
+        // reveals it; receiving never does.
+        if unsignedTx.isQuantumSource {
+            for address in Set(unsignedTx.inputUtxos.map { $0.address.lowercased() }) {
+                WalletManager.shared.markQuantumAddressSpent(address)
+            }
+        }
         return txId
     }
 }

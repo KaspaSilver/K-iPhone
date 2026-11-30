@@ -1558,7 +1558,8 @@ private struct SendProgressScreen: View {
             // first thing that comes into view.
             ZStack {
                 // 60 fps, not the display's 120, and still once it's Sent or Failed and dimmed
-                // (smoothness audit T6)
+                // (smoothness audit T6). The owner kept it still for battery (2026-11-30): don't
+                // animate it behind Sent.
                 BlockDAGAnimationView(highlight: isSending && failure == nil, paused: finished,
                                       minimumInterval: 1.0 / 60)
                     .frame(height: 200)

@@ -612,6 +612,7 @@ other transaction the network didn't accept
 (`ExplorerTransaction.isAccepted`, from kaspa.stream's `is_accepted`; above all the coinbase copies
 every block merging a found block carries) reads Not Accepted, dimmed with its amount struck
 through, and doesn't count in an address's Received / Sent. Address
+pages carry a small tag under the address saying whether it shows its public key (`ExplorerKeyExposureTag`, owner 2026-11-30, a tag, no explanation): a regular (P2PK) address is Public Key Exposed from the start; a script-hash one is Quantum Resistant until it has sent something out (any input spending from it, found by walking its history, up to 25 more pages, else Couldn't Check), then Public Key Exposed. Address
 pages cycle History and Assets (Kaspa and kUSDT, kUSDT shown at 0 too; the Coins page was removed,
 owner 2026-11-25). Hashrate, KAS Price,
 Block Reward, Market Cap and Network Fee open a full chart (`ExplorerChartView`: 24 Hours / 7 Days
@@ -1303,14 +1304,14 @@ first, then the spending addresses. Each address there is a card like the Total 
 `ManagedAddressCard`): its name, balance, worth in your currency, Used / Unused (large) and a Quantum Protected / Not
 Quantum Protected tag (`QuantumProtectionTag`, in place of the shield icon), then Copy, Send,
 Receive and Rename (no Rename on the Chatting Address), and "Tap to View History"; the address
-itself isn't on the card; the quantum tag sits beside the name. The ⋮ keeps Send to Chatting Address and Hide, and has Turn Off / On Notifications
+itself isn't on the card; the quantum tag has its own line under the name, above the balance (owner, 2026-11-30). A quantum address reads Not Quantum Protected once it has sent something out (an input spending from it, which puts its key on chain), never merely for being Used or receiving; Cold Storage marks it at its own broadcast and checks the chain on every reload, the balances-only one too. The ⋮ keeps Send to Chatting Address and Hide, and has Turn Off / On Notifications
 (owner, 2026-11-28): Received KAS for that address alone (`AddressActivityNotifier.setAddressSwitch`,
 `kachat_receive_notify_muted_<wallet>`; the push registration's watched addresses leave it out). The
 Chatting Address gets a ⋮ with only that. Each card says Notifies (bell) or Silent
 (`ReceiveNotifyTag`, from `ringsOnReceive`: the master switch, Settings' spending-address switch and
 this one). The bell still lists what arrives; the switch only decides the ping.
 **Rename is in place, never a pop-up** (owner, 2026-11-27, `InlineRename` / `InlineRenameField`): Rename turns
-the name into a text field with the keyboard up (the quantum tag steps aside, the button reads Done),
+the name into a text field with the keyboard up (the button reads Done),
 each keystroke is saved, an empty name goes back to the default, and the keyboard going away ends
 it. The same on Manage kUSDT, Cold Storage's address cards and its account cards. The history page puts the
 full address on its card and has no Send / Receive (kept only when a notification opened it,
