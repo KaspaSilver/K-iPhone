@@ -1675,11 +1675,14 @@ final class KachatSocialImageResolver: ObservableObject {
     /// lookup when there is none or it is stale. Nil, with no lookup and no cached answer, when
     /// `mayLookUp(address:)` says no. Views read this in `body`; the published cache re-renders
     /// them when the lookup lands.
-    func profile(for link: String?, address: String?) -> KachatNames.SocialProfile? {
-        guard link != nil, mayLookUp(address: address) else { return nil }
+    /// `allowLookUp`: inside Posts, any author may be looked up (owner, 2026-11-30). Otherwise an
+    /// address `mayLookUp` refuses starts no lookup, but an answer already saved still shows
+    /// (the in-memory `openedAddresses` emptied on every restart, so avatars went blank again).
+    func profile(for link: String?, address: String?, allowLookUp: Bool = false) -> KachatNames.SocialProfile? {
         guard let link, let source = avatarSource(link) else { return nil }
         let key = source.link
         let entry = entries[key]
+        guard allowLookUp || mayLookUp(address: address) else { return entry?.profile }
         let now = Date()
         let stale = entry.map { now.timeIntervalSince($0.checkedAt) > Self.freshFor } ?? true
         let unreachableRecently = unreachableAt[key].map { now.timeIntervalSince($0) < Self.unreachableRetry } ?? false

@@ -58,14 +58,17 @@ struct KNSAvatarView: View {
     private var kachatRegistry: KachatNamesRegistry { .shared }
     private var socialImages: KachatSocialImageResolver { .shared }
     private var addressBook: AddressBookManager { .shared }
+    /// Set inside Posts: any author's avatar may be looked up there (`avatarLooksUpAnyone`).
+    @Environment(\.avatarLooksUpAnyone) private var looksUpAnyone
 
     /// The URL this avatar shows: the caller's, except for an address on testnet, where it is
     /// the `.kachat` profile's avatar (or none).
     private var effectiveAvatarURLString: String? {
         guard KachatNamesService.isEnabled, let contactAddress else { return avatarURLString }
         let link = kachatRegistry.cachedIdentity(for: contactAddress)?.profile?.avatar
-        // only your own, your contacts' and opened profiles are looked up (audit 2026-11-21, #17)
-        return socialImages.profile(for: link, address: contactAddress)?.avatar
+        // outside Posts only your own, your contacts' and opened profiles are looked up (audit
+        // 2026-11-21, #17); inside Posts anyone (owner, 2026-11-30); a saved answer shows anywhere
+        return socialImages.profile(for: link, address: contactAddress, allowLookUp: looksUpAnyone)?.avatar
     }
     /// The photo you assigned to this address in Contacts. Your own choice, so it wins over the
     /// avatar the address set for itself, as it does on the Contacts screen.
@@ -1297,5 +1300,20 @@ final class DockAvatar: ObservableObject {
             source.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
         }
         return rendered.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// Inside Posts (owner, 2026-11-30, as K Android build 13): every author's avatar may be looked
+/// up, not only yours, your contacts', your chats' and profiles you opened. Platforms (X, GitHub
+/// and the rest) then see the viewer's IP for each author whose avatar loads; the owner accepted
+/// that. Outside Posts the gate stays, though a picture already saved shows.
+private struct AvatarLooksUpAnyoneKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var avatarLooksUpAnyone: Bool {
+        get { self[AvatarLooksUpAnyoneKey.self] }
+        set { self[AvatarLooksUpAnyoneKey.self] = newValue }
     }
 }

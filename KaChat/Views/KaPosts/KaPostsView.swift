@@ -629,6 +629,13 @@ struct KaPostsView: View {
     }
 
     var body: some View {
+        // Inside Posts every author's avatar may be looked up (owner, 2026-11-30, as K Android
+        // build 13): feed, threads, profiles, search, notifications.
+        postsBody.environment(\.avatarLooksUpAnyone, true)
+    }
+
+    @ViewBuilder
+    private var postsBody: some View {
         // No KaPost indexer on this network (testnet has none yet): say so, rather than run a
         // feed that can only spin. The feed's tasks live on `feedBody`, so none of them start.
         if KaPostsAPIClient.hasIndexer {
@@ -11546,6 +11553,10 @@ struct KaPostsFollowListView: View {
     }
 
     var body: some View {
+        followListBody.environment(\.avatarLooksUpAnyone, true)
+    }
+
+    private var followListBody: some View {
         Group {
             if isLoading, entries.isEmpty {
                 ProgressView()
@@ -11862,6 +11873,10 @@ struct KaPostsNotificationsView: View {
     }
 
     var body: some View {
+        notificationsBody.environment(\.avatarLooksUpAnyone, true)
+    }
+
+    private var notificationsBody: some View {
         NavigationStack {
             listContent
                 .navigationTitle("Notifications")

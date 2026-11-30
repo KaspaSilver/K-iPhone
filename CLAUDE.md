@@ -225,8 +225,12 @@ The old Add to Contacts row and the big Share Profile button are gone.
 - Their web views ignore the keyboard's safe area (`.ignoresSafeArea(.keyboard)`): WebKit moves the
   page for the keyboard itself. SwiftUI resizing it too made Trestly's page jump on every tap in
   Stripe's fields, so Paste, AutoFill and texted codes failed (2026-11-26).
-- `.kachat` social avatars resolve only for you, your contacts and chats, and profiles you opened
-  (`KachatSocialImageResolver.mayLookUp`); identity lookups are batched (`/identity/batch`).
+- `.kachat` social avatars are looked up only for you, your contacts and chats, and profiles you
+  opened (`KachatSocialImageResolver.mayLookUp`), except inside Posts, where any author's may be
+  (owner, 2026-11-30, as K Android build 13: `\.avatarLooksUpAnyone`, set on KaPostsView, the
+  follow lists and the Posts notifications; platforms see the viewer's IP, accepted). Outside
+  Posts a saved answer still shows; only new lookups are gated. Identity lookups are batched
+  (`/identity/batch`). In 5.5 (5.4 is on the App Store).
 - Delete Account removes every ported store (`WalletManager.removeLocalData`); Log Out keeps the
   `.kachat` reminders (`kachat-reminder-` ids). The Profile bell reloads per account.
 - Banners while the app is open (owner, 2026-11-22): the app banners new 1:1, group and room
