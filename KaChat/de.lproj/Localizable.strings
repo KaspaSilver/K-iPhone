@@ -3545,3 +3545,6 @@
 "Pay with Debit Card" = "Mit Debitkarte bezahlen";
 "Pay by card. The kUSDT lands on one of your addresses." = "Per Karte bezahlen. Die kUSDT landen auf einer deiner Adressen.";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Mit Kaspa oder Debitkarte bezahlen. Die kUSDT landen auf einer deiner Adressen.";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Der Pool von Trestly nimmt deinen Trade an. Lass K geöffnet; das dauert ein paar Sekunden.";

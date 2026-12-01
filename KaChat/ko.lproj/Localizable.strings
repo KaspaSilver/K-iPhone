@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "체크카드로 결제";
 "Pay by card. The kUSDT lands on one of your addresses." = "카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa 또는 체크카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 풀이 거래를 받고 있습니다. K를 열어 두세요. 몇 초 걸립니다.";

@@ -1094,7 +1094,9 @@ senders and your contacts, plus a looked-up name for 2+ letters (rooms, KaPost).
 (`mentionsAsNames`), and "Only Notify if I'm Mentioned" works again. Rooms and KaPost send plain
 `@username`: room bubbles style and link each one (`UsernameMention.attributed`, tap opens the
 profile) and outline a message that @'s you; KaPost signs the mentioned keys
-(`mentionedPubkeys`), which drives its "mentioned you" notification. Room mention pushes for
+(`mentionedPubkeys`), which drives its "mentioned you" notification. KaPost's suggestions follow
+the caret, not the end of the text (`KaPostsMentionToken.token(in:selection:)`, owner 2026-11-30),
+so editing a post or typing mid-post offers names; an edit opens with the caret at the end. Room mention pushes for
 bell-off rooms are an indexer handoff (INDEXER_HANDOFF.md).
 
 ### Notification switches (audit 2026-11-24)
@@ -1315,7 +1317,14 @@ the name into a text field with the keyboard up (the button reads Done),
 each keystroke is saved, an empty name goes back to the default, and the keyboard going away ends
 it. The same on Manage kUSDT, Cold Storage's address cards and its account cards. The history page puts the
 full address on its card and has no Send / Receive (kept only when a notification opened it,
-`showsSendReceive`).
+`showsSendReceive`). A transaction there offers Add to Portfolio, as Cold Storage's does (owner,
+2026-11-30). History opens on the last list read for that address while K runs
+(`AddressHistoryMemory`, also Cold Storage's), else the newest 25 first, then up to 200; a history
+page's retry takes a fresh connection (`fetchFullTransactionsResult`: a quietly dead pooled
+connection held every try, and only a force close brought history back).
+A send from a spending address reveals its fresh change slot only when the transaction pays change
+to it (`KaspaRpcTransaction.pays(to:)`): a Max send leaves no empty quantum address behind (owner,
+2026-11-30).
 
 | Piece | What it is |
 |---|---|
@@ -1401,7 +1410,9 @@ asked for exchange licensing per country): the Wallet tab's Buy and Sell buttons
 - kUSDT (first in the coin picker, `SwapCoin.kusdt`) goes through Trestly's pool instead: the quote
   is Trestly's `prepare` (only "You Send" is typed), Swap runs `TrestlyTrade.run` with a minimum 1%
   under the quote, shown in `TrestlyApprovalSheet` (`native`), signed only on Approve, from the
-  address picked on the step before the order (never quantum). `TrestlyTrade` is the one trade path, shared with `TrestlyProvider`: holds,
+  address picked on the step before the order (never quantum). Once approved, "Sending…" covers
+  Swap until the pool answers (`SwapSendingOverlay`, `SwapService.kusdtExecuting`, owner
+  2026-11-30: a few seconds of nothing read as a dead tap). `TrestlyTrade` is the one trade path, shared with `TrestlyProvider`: holds,
   requotes, reserved coins and the swap's notification all live there. After a trade K looks the
   kUSDT balances up again on a widening schedule (3 s to about 1.5 min) until a coin from the
   swap shows (`TokenWallet.followTrade`): Trestly lists new coins late, and the poll runs every

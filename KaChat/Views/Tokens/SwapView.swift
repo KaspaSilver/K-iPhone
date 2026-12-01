@@ -211,6 +211,15 @@ struct SwapView: View {
                 Text("This only removes it from your local history - it doesn't affect the actual exchange.")
             }
         }
+        // An approved kUSDT trade: "Sending…" over whichever step is showing until the pool
+        // answers, then Order Sent (or the order again with the error) (owner, 2026-11-30).
+        .overlay {
+            if swapService.kusdtExecuting {
+                SwapSendingOverlay(summary: swapService.kusdtExecutingSummary)
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: swapService.kusdtExecuting)
     }
 
     // MARK: - The steps
@@ -1962,6 +1971,48 @@ private struct SwapCompleteScreen: View {
         .padding(20)
         .navigationTitle(Text(LocalizedStringKey(swap?.toTicker == "kas" ? "Purchase Complete" : "Sale Complete")))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// An approved kUSDT trade on its way to Trestly's pool: the send screen's BlockDAG and
+/// "Sending…", covering the order so nothing can be tapped twice. Seconds long; the DAG runs only
+/// while it shows.
+private struct SwapSendingOverlay: View {
+    let summary: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            BlockDAGAnimationView(highlight: true, minimumInterval: 1.0 / 60)
+                .frame(height: 200)
+                .padding(.top, 60)
+            VStack(spacing: 8) {
+                Text("Sending…")
+                    .font(.largeTitle.weight(.bold))
+                if !summary.isEmpty {
+                    Text(verbatim: summary)
+                        .font(.title3.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                        .multilineTextAlignment(.center)
+                }
+                Text("Trestly's pool is taking your trade. Keep K open; this takes a few seconds.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                ProgressView()
+                    .padding(.top, 16)
+            }
+            .padding(.horizontal, 32)
+            .padding(.top, 24)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground).ignoresSafeArea())
+        // nothing under it takes a tap, VoiceOver included
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isModal)
     }
 }
 

@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "Banka Kartıyla Öde";
 "Pay by card. The kUSDT lands on one of your addresses." = "Kartla ödeyin. kUSDT adreslerinizden birine gelir.";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa veya banka kartıyla ödeyin. kUSDT adreslerinizden birine gelir.";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly havuzu işleminizi alıyor. K'yi açık tutun; bu birkaç saniye sürer.";

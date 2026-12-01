@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "デビットカードで支払う";
 "Pay by card. The kUSDT lands on one of your addresses." = "カードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspaまたはデビットカードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestlyのプールが取引を受け付けています。Kを開いたままにしてください。数秒かかります。";

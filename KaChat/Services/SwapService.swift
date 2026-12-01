@@ -121,6 +121,12 @@ final class SwapService: ObservableObject {
     @Published private(set) var kusdtQuote: UInt64?
     /// The trade waiting for Approve or Decline, shown as `TrestlyApprovalSheet`.
     @Published var kusdtApproval: TrestlyApproval?
+    /// A kUSDT trade approved and on its way to Trestly's pool: Swap covers the order with a
+    /// "Sending…" screen until it answers (owner, 2026-11-30: a few seconds of nothing read as
+    /// a tap that did nothing). Off again for a requote's second approval.
+    @Published private(set) var kusdtExecuting = false
+    /// What that screen says is being traded ("10 kUSDT → 52.3 KAS"), taken at the approval.
+    private(set) var kusdtExecutingSummary = ""
     /// "Swapped 10 KAS for 0.26 kUSDT", for the screen's toast; cleared once shown.
     @Published var notice: String?
 
@@ -807,7 +813,11 @@ final class SwapService: ObservableObject {
         guard let amountIn = kusdtAmountIn, let quote = kusdtQuote, let target = kusdtTarget else { return }
         let buying = kasIsSendSide
         createSwapState = CreateSwapUiState(status: .creating)
+        let paying = "\(amountText) \(buying ? "KAS" : "kUSDT")"
+        kusdtExecutingSummary = receiveAmountText.isEmpty ? paying
+            : "\(paying) → \(receiveAmountText) \(buying ? "kUSDT" : "KAS")"
         Task {
+            defer { kusdtExecuting = false }
             do {
                 let done = try await TrestlyTrade.run(
                     method: "kusdt_swap",
@@ -815,7 +825,12 @@ final class SwapService: ObservableObject {
                              "minOut": String(Self.minimumOut(quote))],
                     target: target,
                     native: true,
-                    ask: { await self.askKusdt($0) }
+                    ask: { request in
+                        self.kusdtExecuting = false
+                        let approved = await self.askKusdt(request)
+                        self.kusdtExecuting = approved
+                        return approved
+                    }
                 )
                 Haptics.success()
                 notice = TrestlyTrade.recordSwap(done, target: target) ?? AppLocalization.string("Swap sent")

@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "用借记卡支付";
 "Pay by card. The kUSDT lands on one of your addresses." = "用卡支付。kUSDT 会到达你的一个地址。";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "用 Kaspa 或借记卡支付。kUSDT 会到达你的一个地址。";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这需要几秒钟。";

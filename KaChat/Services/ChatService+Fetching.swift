@@ -672,14 +672,20 @@ extension ChatService {
             // This page, retried on a backoff. Nil means every attempt failed, which is a
             // genuinely incomplete fetch rather than the end of the list.
             var pageTransactions: [KaspaFullTransactionResponse]?
-            let pageRequest = Self.timedRequest(url)
             for (attempt, delay) in Self.historyPageRetryDelaysSeconds.enumerated() {
                 if delay > 0 {
                     try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 }
                 if Task.isCancelled { return HistoryFetchResult(transactions: allTransactions, complete: false) }
+                // The first try on the shared connection, 10 s idle; a retry on a connection of its
+                // own, 20 s. A pooled HTTP/2 connection that died quietly (the phone slept, the
+                // network changed) held every try until its timeout, so history spun for over a
+                // minute and only a force close brought it back (owner, 2026-11-30).
+                let session = attempt == 0 ? URLSession.shared : URLSession(configuration: .ephemeral)
+                defer { if attempt > 0 { session.finishTasksAndInvalidate() } }
+                let pageRequest = Self.timedRequest(url, timeout: attempt == 0 ? 10 : 20)
                 do {
-                    let (data, response) = try await URLSession.shared.data(for: pageRequest)
+                    let (data, response) = try await session.data(for: pageRequest)
                     guard let httpResponse = response as? HTTPURLResponse else { continue }
                     guard (200...299).contains(httpResponse.statusCode) else {
                         // 4xx other than 429 will not improve by asking again.

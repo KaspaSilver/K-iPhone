@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "ডেবিট কার্ড দিয়ে পেমেন্ট";
 "Pay by card. The kUSDT lands on one of your addresses." = "কার্ডে পেমেন্ট করুন। kUSDT আপনার একটি ঠিকানায় আসে।";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa বা ডেবিট কার্ড দিয়ে পেমেন্ট করুন। kUSDT আপনার একটি ঠিকানায় আসে।";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly-এর পুল আপনার ট্রেড নিচ্ছে। K খোলা রাখুন; এতে কয়েক সেকেন্ড লাগে।";

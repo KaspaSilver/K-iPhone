@@ -2448,6 +2448,12 @@ struct CoinControlView: View {
 struct ColdStorageAddressTransactionHistoryView: View {
     let entry: ColdStorageAddressEntry
 
+    init(entry: ColdStorageAddressEntry) {
+        self.entry = entry
+        // the last list read for this address, drawn at once while a fresh read runs
+        _transactions = State(initialValue: AddressHistoryMemory.transactions(for: entry.address) ?? [])
+    }
+
     /// The tapped transaction, while its action chooser is up.
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
     @State private var pendingPortfolioCandidate: PortfolioCandidateTransaction?
@@ -2847,8 +2853,12 @@ struct ColdStorageAddressTransactionHistoryView: View {
         // Confirmed live against api.kaspa.org that limit=500 works fine in a single call
         // (~0.7s) - cuts this from up to 4 sequential round trips down to 1.
         let result = await ChatService.shared.fetchFullTransactionsResult(for: entry.address, pageSize: 200, maxTransactions: 200)
-        // block rewards the chain never accepted paid nothing: not history
-        transactions = result.transactions.filter(\.belongsInHistory)
+        // A read that failed with nothing keeps what's shown (the last list read).
+        if result.complete || !result.transactions.isEmpty {
+            // block rewards the chain never accepted paid nothing: not history
+            transactions = result.transactions.filter(\.belongsInHistory)
+            if result.complete { AddressHistoryMemory.store(transactions, for: entry.address) }
+        }
         historyIncomplete = !result.complete
         isLoading = false
     }

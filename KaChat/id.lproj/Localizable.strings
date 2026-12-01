@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "Bayar dengan Kartu Debit";
 "Pay by card. The kUSDT lands on one of your addresses." = "Bayar dengan kartu. kUSDT masuk ke salah satu alamat Anda.";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Bayar dengan Kaspa atau kartu debit. kUSDT masuk ke salah satu alamat Anda.";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Pool Trestly sedang menerima transaksi Anda. Biarkan K tetap terbuka; ini butuh beberapa detik.";

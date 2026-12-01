@@ -9343,17 +9343,30 @@ enum KaPostRepostAction {
 /// source as KaPostComposerView (chatted contacts' KNS domains + a live-resolved any-KNS
 /// match). Rendered above the input so the keyboard can never hide it; tapping a row
 /// completes the @token in the bound text.
-/// The @token being typed at the end of `text` ("" right after "@"), lowercased, or nil. It must
-/// start the text or follow whitespace or opening punctuation, so emails don't trigger it. Walks
-/// back over the token only: the regex it replaced (`(^|[\s(\[{<"'])@([a-z0-9-]*)$`) scanned the
-/// whole post, several times per keystroke (audit 2026-11-27 P6).
+/// The @token being typed at the caret ("" right after "@"), lowercased, or nil. It must start
+/// the text or follow whitespace or opening punctuation, so emails don't trigger it. Walks back
+/// over the token only: the regex it replaced (`(^|[\s(\[{<"'])@([a-z0-9-]*)$`) scanned the whole
+/// post, several times per keystroke (audit 2026-11-27 P6).
+///
+/// At the caret, not the end of the text (owner, 2026-11-30): editing a post puts the caret
+/// inside text that's already there, and an @ typed mid-post offered nothing.
 enum KaPostsMentionToken {
-    static func query(in text: String) -> String? {
-        var start = text.endIndex
+    private static func isTokenChar(_ ch: Character) -> Bool {
+        ch.isASCII && (ch.isLetter || ch.isNumber || ch == "-")
+    }
+
+    /// The token around a collapsed caret: from its "@" up to the caret (what's typed so far) and
+    /// on to the end of the word (what a completion replaces). nil for a highlighted range.
+    static func token(in text: String, selection: ClosedRange<Int>) -> (replace: Range<String.Index>, query: String)? {
+        guard selection.lowerBound == selection.upperBound else { return nil }
+        let count = text.count
+        let offset = max(0, min(selection.upperBound, count))
+        // The usual case (typing at the end) costs no walk from the start.
+        let caret = offset == count ? text.endIndex : text.index(text.startIndex, offsetBy: offset)
+        var start = caret
         while start > text.startIndex {
             let before = text.index(before: start)
-            let ch = text[before]
-            guard ch.isASCII, ch.isLetter || ch.isNumber || ch == "-" else { break }
+            guard isTokenChar(text[before]) else { break }
             start = before
         }
         guard start > text.startIndex else { return nil }
@@ -9363,7 +9376,26 @@ enum KaPostsMentionToken {
             let lead = text[text.index(before: at)]
             guard lead.isWhitespace || "([{<\"'".contains(lead) else { return nil }
         }
-        return String(text[start...]).lowercased()
+        var end = caret
+        while end < text.endIndex, isTokenChar(text[end]) { end = text.index(after: end) }
+        return (at..<end, String(text[start..<caret]).lowercased())
+    }
+
+    static func query(in text: String, selection: ClosedRange<Int>) -> String? {
+        token(in: text, selection: selection)?.query
+    }
+
+    /// Replaces the token at the caret with "@handle " and returns the caret just after it, or
+    /// nil when there's no token there (the text is left alone).
+    static func complete(_ handle: String, in text: inout String, selection: ClosedRange<Int>) -> Int? {
+        guard let token = token(in: text, selection: selection) else { return nil }
+        let inserted = "@\(handle)"
+        // No doubled space when the caret sits before one already.
+        let followedBySpace = token.replace.upperBound < text.endIndex && text[token.replace.upperBound].isWhitespace
+        let replacement = followedBySpace ? inserted : inserted + " "
+        let caret = text.distance(from: text.startIndex, to: token.replace.lowerBound) + replacement.count + (followedBySpace ? 1 : 0)
+        text.replaceSubrange(token.replace, with: replacement)
+        return min(caret, text.count)
     }
 }
 
@@ -9444,14 +9476,13 @@ private struct KaPostMentionSuggestionBar: View {
     /// Names landing redraw the list (usernames are looked up as people are considered).
     @ObservedObject private var registry = KachatNamesRegistry.shared
     @Binding var text: String
-    /// The bound field's caret. Completing a mention rewrites the text from OUTSIDE the field, so
-    /// without this the caret keeps its old offset and lands mid-sentence; the completion always
-    /// happens at the end, so that is where the caret belongs.
-    var selection: Binding<ClosedRange<Int>>? = nil
+    /// The bound field's caret: the @token is the one at the caret, and completing it rewrites the
+    /// text from OUTSIDE the field, so the caret is moved to just after the name.
+    @Binding var selection: ClosedRange<Int>
     @State private var resolvedAnyDomain: String? = nil
 
-    /// Read several times per keystroke; looks only at the end of the text.
-    private var mentionQuery: String? { KaPostsMentionToken.query(in: text) }
+    /// Read several times per keystroke; walks back from the caret over the token only.
+    private var mentionQuery: String? { KaPostsMentionToken.query(in: text, selection: selection) }
 
     /// Computed once per body pass (body binds it to a local): it walks every contact, and the
     /// old body read it four times, including once per row inside the ForEach.
@@ -9468,10 +9499,10 @@ private struct KaPostMentionSuggestionBar: View {
                 let rows = VStack(alignment: .leading, spacing: 0) {
                     ForEach(suggestions, id: \.self) { domain in
                         Button {
-                            if let range = text.range(of: "@[a-z0-9-]*$", options: [.regularExpression, .caseInsensitive]) {
-                                text.replaceSubrange(range, with: "@\(domain) ")
-                                let end = text.count
-                                DispatchQueue.main.async { selection?.wrappedValue = end...end }
+                            var updated = text
+                            if let caret = KaPostsMentionToken.complete(domain, in: &updated, selection: selection) {
+                                text = updated
+                                DispatchQueue.main.async { selection = caret...caret }
                             }
                         } label: {
                             HStack(spacing: 8) {
@@ -9834,6 +9865,12 @@ private struct KaPostComposerView: View {
                         text = text.replacingOccurrences(of: match.matchedText, with: "")
                     }
                     if attachedChallenge != nil { text = text.trimmingCharacters(in: .whitespacesAndNewlines) }
+                }
+                // The caret at the end of a seeded post (an edit, a draft), not before its
+                // first letter, so typing carries on from where it stops.
+                if !text.isEmpty {
+                    let end = text.count
+                    DispatchQueue.main.async { selection = end...end }
                 }
                 if !initialPollOptions.isEmpty {
                     pollEnabled = true
@@ -10396,17 +10433,17 @@ private struct KaPostComposerView: View {
 
     /// The @token currently being typed at the END of the text ("" right after "@"), or nil.
     /// Must start the text or follow whitespace/opening punctuation so emails don't trigger it.
-    private var mentionQuery: String? { KaPostsMentionToken.query(in: text) }
+    private var mentionQuery: String? { KaPostsMentionToken.query(in: text, selection: selection) }
 
-    /// Mentionable = your 1:1 contacts that have a KNS domain, filtered by the live @query.
+    /// Completes the @token at the caret (anywhere in the post: editing puts the caret inside
+    /// text that's already there).
     private func insertMention(_ domain: String) {
-        guard let range = text.range(of: "@[a-z0-9-]*$", options: [.regularExpression, .caseInsensitive]) else { return }
-        text.replaceSubrange(range, with: "@\(domain) ")
+        var updated = text
+        guard let caret = KaPostsMentionToken.complete(domain, in: &updated, selection: selection) else { return }
+        text = updated
         // The editor's caret has to be moved with it: this rewrites the text from OUTSIDE the
-        // field, so the old offset would leave the caret mid-sentence. The completion always
-        // happens at the end, so that is where the caret belongs.
-        let end = text.count
-        DispatchQueue.main.async { selection = end...end }
+        // field, so the old offset would leave the caret mid-sentence.
+        DispatchQueue.main.async { selection = caret...caret }
     }
 
     /// X-style embedded preview of the post being quoted. Quoting a plain repost (no words of

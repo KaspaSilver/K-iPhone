@@ -127,6 +127,15 @@ struct KaspaRpcTransactionOutput {
     let scriptPublicKey: KaspaScriptPublicKey
 }
 
+extension KaspaRpcTransaction {
+    /// Whether any output pays `address` (by script), e.g. whether a send left change on its
+    /// change address at all.
+    func pays(to address: String) -> Bool {
+        guard let script = KaspaAddress.scriptPublicKey(from: address) else { return false }
+        return outputs.contains { $0.scriptPublicKey.script == script }
+    }
+}
+
 struct KaspaScriptPublicKey {
     let version: UInt16
     let script: Data

@@ -2871,6 +2871,9 @@ extension ChatService {
         // the change slot stays off payment requests until this send ends
         defer { WalletManager.shared.releaseFreshChange(freshChangeIndex == nil ? nil : changeAddress) }
         let fromChattingAddress = sourceSpendingIndex == nil
+        // Set once the transaction is built: a send with no change (Max) leaves the fresh slot
+        // unrevealed, so no empty quantum address appears (owner, 2026-11-30).
+        var changeLanded = false
 
         if pendingTxId == nil {
             do {
@@ -3032,6 +3035,7 @@ extension ChatService {
             }
 
             try checkFeeAgainstReview(tx, spending: spendable, expectedFeeSompi: expectedFeeSompi)
+            changeLanded = changeAddress.map { tx.pays(to: $0) } ?? false
 
             // Submit via RPC manager
             AppLog.log("[ChatService] Submitting payment via RPC manager...")
@@ -3060,7 +3064,7 @@ extension ChatService {
             )
             clearNoInputRetryState(for: activePendingTxId)
             saveMessages()
-            if let freshChangeIndex {
+            if let freshChangeIndex, changeLanded {
                 // the account this send started on, even if another is active by now (IOS-109)
                 await WalletManager.shared.revealSpendingAddress(at: freshChangeIndex, owner: wallet.publicAddress)
             }
@@ -3087,7 +3091,7 @@ extension ChatService {
                 )
                 clearNoInputRetryState(for: activePendingTxId)
                 saveMessages()
-                if let freshChangeIndex {
+                if let freshChangeIndex, changeLanded {
                     await WalletManager.shared.revealSpendingAddress(at: freshChangeIndex, owner: wallet.publicAddress)
                 }
                 if !fromChattingAddress {
@@ -3101,7 +3105,7 @@ extension ChatService {
 
             if error is SendOutcomeUnknownError {
                 // It may have landed: its change may be on the fresh address, and its key on chain.
-                if let freshChangeIndex {
+                if let freshChangeIndex, changeLanded {
                     await WalletManager.shared.revealSpendingAddress(at: freshChangeIndex, owner: wallet.publicAddress)
                 }
                 if !fromChattingAddress, let spendingIndex = sourceSpendingIndex, WalletManager.isQuantumIndex(spendingIndex) {
@@ -3526,6 +3530,9 @@ extension ChatService {
             )
 
             try self.checkFeeAgainstReview(tx, spending: spendable, expectedFeeSompi: expectedFeeSompi)
+            // A send with no change (Max) leaves the fresh slot unrevealed and the primary where
+            // it is: no empty quantum address appears (owner, 2026-11-30).
+            if let changeAddress, !tx.pays(to: changeAddress) { freshChangeIndex = nil }
             AppLog.log("[ChatService] Submitting spending-address withdrawal via RPC manager...")
             let txId: String
             let endpoint: String

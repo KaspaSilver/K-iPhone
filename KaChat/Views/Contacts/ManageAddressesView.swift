@@ -2166,6 +2166,20 @@ struct SpendingAddressTransactionHistoryView: View {
 
     /// The tapped transaction, while its action chooser is up.
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
+    /// Add to Portfolio, as Cold Storage's history has it (owner, 2026-11-30): picked in the
+    /// chooser, presented once the chooser is gone.
+    @State private var pendingPortfolioCandidate: PortfolioCandidateTransaction?
+    /// The transaction being filed into a portfolio, if any - see `AddToPortfolioSheet`.
+    @State private var portfolioCandidate: PortfolioCandidateTransaction?
+    /// Name of the portfolio just added to, for the confirmation capsule.
+    @State private var addedPortfolioName: String?
+
+    init(entry: SpendingAddressEntry, showsSendReceive: Bool = false) {
+        self.entry = entry
+        self.showsSendReceive = showsSendReceive
+        // the last list read for this address, drawn at once while a fresh read runs
+        _transactions = State(initialValue: AddressHistoryMemory.transactions(for: entry.address) ?? [])
+    }
 
     /// Unobserved: only its methods are called (smoothness audit L3).
     private var chatService: ChatService { ChatService.shared }
@@ -2407,12 +2421,32 @@ struct SpendingAddressTransactionHistoryView: View {
         .listStyle(.insetGrouped)
         // The menu is a sheet rather than a confirmation dialog so each option can say what it
         // does, and so the transaction it applies to stays on screen while you choose.
-        .sheet(item: $transactionActionTarget) { tx in
+        .sheet(item: $transactionActionTarget, onDismiss: {
+            // Handing the portfolio sheet over only once this one is fully gone. Presenting a
+            // sheet from inside a sheet that is still dismissing drops it on the floor.
+            if let pending = pendingPortfolioCandidate {
+                pendingPortfolioCandidate = nil
+                portfolioCandidate = pending
+            }
+        }) { tx in
             TransactionActionsSheet(
                 transaction: tx,
                 address: entry.address,
-                onOpenExplorer: { openInExplorer(tx) }
+                onOpenExplorer: { openInExplorer(tx) },
+                onAddToPortfolio: { pendingPortfolioCandidate = $0 }
             )
+        }
+        .sheet(item: $portfolioCandidate) { candidate in
+            AddToPortfolioSheet(candidate: candidate) { portfolio in
+                addedPortfolioName = portfolio.name
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if let addedPortfolioName {
+                PortfolioAddedCapsule(portfolioName: addedPortfolioName) {
+                    self.addedPortfolioName = nil
+                }
+            }
         }
         .refreshable {
             await loadTransactions()
@@ -2627,13 +2661,30 @@ struct SpendingAddressTransactionHistoryView: View {
 
     private func loadTransactions() async {
         isLoading = true
+        defer { isLoading = false }
+        // Nothing on screen yet: the newest 25 first, which come back quickly, then the rest
+        // (owner, 2026-11-30: history took long to show).
+        if transactions.isEmpty {
+            let first = await chatService.fetchFullTransactionsResult(for: entry.address, pageSize: 25, maxTransactions: 25)
+            if transactions.isEmpty, !first.transactions.isEmpty {
+                transactions = first.transactions.filter(\.belongsInHistory)
+            }
+            if first.complete, first.transactions.count < 25 {
+                AddressHistoryMemory.store(transactions, for: entry.address)
+                historyIncomplete = false
+                return
+            }
+        }
         // Confirmed live against api.kaspa.org that limit=500 works fine in a single call
         // (~0.7s) - cuts this from up to 4 sequential round trips down to 1.
         let result = await chatService.fetchFullTransactionsResult(for: entry.address, pageSize: 200, maxTransactions: 200)
-        // block rewards the chain never accepted paid nothing: not history
-        transactions = result.transactions.filter(\.belongsInHistory)
+        // A read that failed with nothing keeps what's shown (the last list, or the first 25).
+        if result.complete || !result.transactions.isEmpty {
+            // block rewards the chain never accepted paid nothing: not history
+            transactions = result.transactions.filter(\.belongsInHistory)
+            if result.complete { AddressHistoryMemory.store(transactions, for: entry.address) }
+        }
         historyIncomplete = !result.complete
-        isLoading = false
     }
 
     private func openInExplorer(_ tx: KaspaFullTransactionResponse) {
@@ -3078,5 +3129,39 @@ private struct AddressVisibilityChainList: View {
                 }
             }
         }
+    }
+}
+
+/// The last history read for each address while K runs, so reopening an address's history draws
+/// it at once and refreshes underneath (owner, 2026-11-30). Memory only, a few addresses; cleared
+/// on an account switch.
+@MainActor
+enum AddressHistoryMemory {
+    private static var lists: [String: [KaspaFullTransactionResponse]] = [:]
+    private static var order: [String] = []
+    private static var account: String?
+    private static let limit = 12
+
+    private static func checkAccount() {
+        let current = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        if current != account {
+            lists = [:]
+            order = []
+            account = current
+        }
+    }
+
+    static func transactions(for address: String) -> [KaspaFullTransactionResponse]? {
+        checkAccount()
+        return lists[address.lowercased()]
+    }
+
+    static func store(_ transactions: [KaspaFullTransactionResponse], for address: String) {
+        checkAccount()
+        let key = address.lowercased()
+        lists[key] = transactions
+        order.removeAll { $0 == key }
+        order.append(key)
+        while order.count > limit { lists[order.removeFirst()] = nil }
     }
 }

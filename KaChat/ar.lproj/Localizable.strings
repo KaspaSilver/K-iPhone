@@ -3542,3 +3542,6 @@
 "Pay with Debit Card" = "الدفع ببطاقة الخصم";
 "Pay by card. The kUSDT lands on one of your addresses." = "ادفع بالبطاقة. يصل kUSDT إلى أحد عناوينك.";
 "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "ادفع بالكاسبا أو ببطاقة خصم. يصل kUSDT إلى أحد عناوينك.";
+
+/* Swap: a kUSDT trade on its way (2026-11-30) */
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "مجمع Trestly يستلم صفقتك. أبقِ K مفتوحًا؛ يستغرق ذلك بضع ثوانٍ.";
