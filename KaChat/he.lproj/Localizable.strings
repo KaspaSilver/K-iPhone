@@ -3545,3 +3545,10 @@
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "המאגר של Trestly מקבל את העסקה שלך. השאר את K פתוח; זה לוקח כמה שניות.";
+
+/* Usernames: fee stats (2026-12-01) */
+"Username Fees" = "עמלות שמות משתמש";
+"Last 7 Days" = "7 הימים האחרונים";
+"Last 30 Days" = "30 הימים האחרונים";
+"A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "מחיר שם המשתמש משולם לכורי Kaspa כעמלת רשת. K לא לוקחת דבר.";
+"Couldn't load username fees." = "לא ניתן לטעון את עמלות שמות המשתמש.";

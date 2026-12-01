@@ -439,7 +439,13 @@ Nextcloud backs up contacts only), Cold Storage (`Views/ColdStorage/`, KasSigner
 `CoinControlView` there, showing spending and KasSigner coin labels), the full `.kachat` market (claim,
 renew, list, buy, offers, reminders: `Views/Ecosystem/KachatMarketView.swift`,
 `KachatNamesLiveViews.swift`, the `.kachat` tab, labeled Usernames, its Hub tile an "@" symbol and its header and title "Usernames" (owner, 2026-11-26; the ".kachat" wordmark, `KachatTabIcon`, is only the dock image now); Your Domains' .kachat card is KaPay's
-`KachatLiveDomainsTab`; the .kachat tab's Your Names row, like For sale, shows only once the account owns a name), and Trestly trading (`TrestlyProvider` for Trestly's site inside K, `TrestlyConnectSheet` →
+`KachatLiveDomainsTab`; the .kachat tab's Your Names row, like For sale, shows only once the account owns a name). Usernames' top left
+is a stats button (owner, 2026-12-01: `KachatFeeStatsView`, `KachatNamesRegistry.feeStats`): what
+usernames have paid miners over the last 7 days, the last 30 days and all time, in KAS and your
+currency. 7 days and all time come from the indexer's `/names/activity/stats` fees. 30 days uses
+its `last30d` once served (INDEXER_HANDOFF.md); until then K adds up the registry prices of the
+last 30 days' `/names/activity` events. With no indexer, all three come from the walked events'
+prices, and Trestly trading (`TrestlyProvider` for Trestly's site inside K, `TrestlyConnectSheet` →
 `TrestlyBrowserView`; since 2026-11-23 nothing opens the site: Wallet's Swap trades kUSDT itself, see "Swap"). Each is a tab that starts in
 Kaspa Hub. The `.kachat` registry is KaPay's with KaChat's own parts merged back in (contact identity
 lookups and the unnamed sweep, the chain copy walked off the main thread, the profile resolver's

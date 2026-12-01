@@ -3545,3 +3545,10 @@
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "استخر Trestly در حال دریافت معاملهٔ شماست. K را باز نگه دارید؛ چند ثانیه طول می‌کشد.";
+
+/* Usernames: fee stats (2026-12-01) */
+"Username Fees" = "کارمزد نام‌های کاربری";
+"Last 7 Days" = "۷ روز گذشته";
+"Last 30 Days" = "۳۰ روز گذشته";
+"A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "قیمت نام کاربری به‌عنوان کارمزد شبکه به ماینرهای کاسپا پرداخت می‌شود. K چیزی برنمی‌دارد.";
+"Couldn't load username fees." = "بارگیری کارمزد نام‌های کاربری ممکن نشد.";

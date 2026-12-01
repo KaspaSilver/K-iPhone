@@ -1224,6 +1224,17 @@ extension KachatNames {
             }
         }
 
+        /// `GET /names/activity/stats` (the indexer's `/stats/names`): only the fee totals are
+        /// read. Sompi as decimal strings; `last30d` once the indexer serves it.
+        struct NamesStatsJSON: Decodable {
+            struct Fees: Decodable {
+                let total: String
+                let last7d: String?
+                let last30d: String?
+            }
+            let fees: Fees?
+        }
+
         struct StatusJSON: Decodable {
             let network: String?
             let registryCovenantId: String?

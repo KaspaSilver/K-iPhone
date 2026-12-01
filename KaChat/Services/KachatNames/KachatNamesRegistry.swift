@@ -805,6 +805,78 @@ final class KachatNamesRegistry: ObservableObject {
         return Array(try readChainState().events.reversed().prefix(200))
     }
 
+    /// What usernames have paid the network over the last 7 and 30 days and all time, in sompi
+    /// (the Usernames screen's stats button). A name's price is paid to miners as fee.
+    struct FeeStats: Equatable {
+        var last7d: UInt64
+        var last30d: UInt64
+        var total: UInt64
+    }
+
+    /// The indexer's `/names/activity/stats` fees (every .kachat transaction's inputs minus
+    /// outputs, once each) for 7 days and all time; 30 days from its `last30d` once served
+    /// (INDEXER_HANDOFF.md), until then the registry prices of the last 30 days' activity, which
+    /// leave out only the network fee (about 0.1%). Without an indexer, all three from the walked
+    /// events' prices.
+    func feeStats() async throws -> FeeStats {
+        try await prepare()
+        guard let params = service.manifest?.params else { throw KachatNames.Failure("no manifest") }
+        let now = KachatNames.nowMs()
+        let day: Int64 = 86_400_000
+        if case .indexer(let base) = source {
+            let stats: KachatNames.IndexerAPI.NamesStatsJSON = try await Self.get(base, "/names/activity/stats")
+            guard let fees = stats.fees, let total = UInt64(fees.total), let week = fees.last7d.flatMap(UInt64.init) else {
+                throw KachatNames.Failure("the names indexer has no fee totals")
+            }
+            if let month = fees.last30d.flatMap(UInt64.init) {
+                return FeeStats(last7d: week, last30d: month, total: total)
+            }
+            // Page the activity back past 30 days (about 200 events a page).
+            var events: [KachatNames.Event] = []
+            var cursor: String?
+            for _ in 0..<25 {
+                let path = "/names/activity?length=200" + (cursor.map { "&cursor=\($0)" } ?? "")
+                let page: KachatNames.IndexerAPI.EventsJSON = try await Self.get(base, path)
+                events += page.events.map(\.event)
+                cursor = page.next
+                guard let next = cursor, !next.isEmpty,
+                      let oldest = events.last?.at, oldest > now - 30 * day else { break }
+            }
+            let month = Self.pricesPaid(events, since: now - 30 * day, params: params)
+            // never below the week's own total, which includes network fees
+            return FeeStats(last7d: week, last30d: max(month, week), total: total)
+        }
+        let events = try readChainState().events
+        return FeeStats(
+            last7d: Self.pricesPaid(events, since: now - 7 * day, params: params),
+            last30d: Self.pricesPaid(events, since: now - 30 * day, params: params),
+            total: Self.pricesPaid(events, since: Int64.min, params: params)
+        )
+    }
+
+    /// The registry prices `events` paid after `since` (ms): a registration's first period at the
+    /// register price and the rest at the renewal price; renewals and extensions per period.
+    /// Imports paid nothing here, and the other operations pay only the network fee.
+    private nonisolated static func pricesPaid(_ events: [KachatNames.Event], since: Int64, params: KachatNames.Params) -> UInt64 {
+        var sum: UInt64 = 0
+        var seen = Set<String>()
+        for e in events {
+            guard let at = e.at, at > since, let name = e.name, seen.insert(e.id).inserted else { continue }
+            // a server's number: kept to what a name can hold, so the price can't overflow
+            let years = min(max(e.years ?? 1, 1), max(params.maxYears, 1))
+            let length = name.utf8.count
+            let paid: UInt64
+            switch e.op {
+            case "register": paid = params.registerCost(forLength: length, years: years)
+            case "renew", "extend": paid = params.renewPrice(forLength: length).multipliedReportingOverflow(by: UInt64(years)).partialValue
+            default: continue
+            }
+            let (next, overflow) = sum.addingReportingOverflow(paid)
+            if !overflow { sum = next }
+        }
+        return sum
+    }
+
     /// The fixed prices (registry v4, baked into the pinned templates): sompi for a name's first
     /// period, and for every further one, by length 1, 2, 3, 4, 5+ bytes. nil until a manifest loads.
     var registerPrices: [UInt64]? { service.manifest?.params.registerPrices }

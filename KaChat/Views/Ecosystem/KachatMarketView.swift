@@ -83,6 +83,8 @@ struct KachatMarketView: View {
     @State private var nameRoute: KachatNameRoute?
     /// The Marketplace page, opened by `kapay://market`.
     @State private var showMarketplace = false
+    /// The stats button (top left): `KachatFeeStatsView`.
+    @State private var showFeeStats = false
     /// An Available tile tapped outside its Claim button: the name opens.
     @State private var openName: KachatNames.NameInfo?
     @ObservedObject private var actions = KachatNamesActions.shared
@@ -123,6 +125,7 @@ struct KachatMarketView: View {
             }
             .modifier(KachatNameRouteDestination(route: $nameRoute))
             .navigationDestination(isPresented: $showMarketplace) { pageScreen(.market) }
+            .navigationDestination(isPresented: $showFeeStats) { KachatFeeStatsView() }
             .navigationDestination(isPresented: Binding(get: { openName != nil }, set: { if !$0 { openName = nil } })) {
                 if let openName { KachatListingDetailView(info: openName) }
             }
@@ -147,6 +150,17 @@ struct KachatMarketView: View {
             .navigationTitle("Usernames")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // what usernames have paid the network: 7 days, 30 days, all time
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if live.isLive {
+                        Button {
+                            showFeeStats = true
+                        } label: {
+                            Image(systemName: "chart.bar.xaxis")
+                        }
+                        .accessibilityLabel(Text("Username Fees"))
+                    }
+                }
                 ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
                 // names being claimed show on the screen itself (`claimsInFlight`)
                 ToolbarItem(placement: .navigationBarTrailing) {

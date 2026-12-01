@@ -207,6 +207,7 @@
 		KNMSBA4697AA56F62B676589 /* KachatOwnedNamesCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = KNMSF54B1E6BEED8FEB8532F /* KachatOwnedNamesCache.swift */; };
 		KNMSB781BD9DAF7C2364512D /* KachatMarketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KNMSF1BF21F91EC02122A8BE /* KachatMarketView.swift */; };
 		KNMSBF8F2039F10BDDE6F76E /* KachatHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KNMSFBA3EADB34641D367F2B /* KachatHelpView.swift */; };
+		KFEE0STATS0BUILDFILE0001 /* KachatFeeStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KFEE0STATS0FILEREF000001 /* KachatFeeStatsView.swift */; };
 		KPEDB0BE524EFF38D05C5C68 /* KachatProfileEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPEDF10D994711C9A1C5B292 /* KachatProfileEditorView.swift */; };
 		TRSTB546979518F5194AF697 /* KusdtWalletRelays.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTF11678887B12CB3FE87D /* KusdtWalletRelays.swift */; };
 		TRSTBE271E75C8A92F78F886 /* TrestlyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTFE5E6C7543C38BAE7D55 /* TrestlyProvider.swift */; };
@@ -559,6 +560,7 @@
 		KNMSF54B1E6BEED8FEB8532F /* KachatOwnedNamesCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatOwnedNamesCache.swift; sourceTree = "<group>"; };
 		KNMSF1BF21F91EC02122A8BE /* KachatMarketView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatMarketView.swift; sourceTree = "<group>"; };
 		KNMSFBA3EADB34641D367F2B /* KachatHelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatHelpView.swift; sourceTree = "<group>"; };
+		KFEE0STATS0FILEREF000001 /* KachatFeeStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatFeeStatsView.swift; sourceTree = "<group>"; };
 		KPEDF10D994711C9A1C5B292 /* KachatProfileEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatProfileEditorView.swift; sourceTree = "<group>"; };
 		TRSTF11678887B12CB3FE87D /* KusdtWalletRelays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtWalletRelays.swift; sourceTree = "<group>"; };
 		TRSTFE5E6C7543C38BAE7D55 /* TrestlyProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrestlyProvider.swift; sourceTree = "<group>"; };
@@ -1097,6 +1099,7 @@
 				P5FB7D7D3BAB15B749134713 /* KaspaWebsitesView.swift */,
 				KPEDF10D994711C9A1C5B292 /* KachatProfileEditorView.swift */,
 				KNMSFBA3EADB34641D367F2B /* KachatHelpView.swift */,
+				KFEE0STATS0FILEREF000001 /* KachatFeeStatsView.swift */,
 				KNMSF1BF21F91EC02122A8BE /* KachatMarketView.swift */,
 				KCM0002A000000000000001 /* KachatNamesLiveViews.swift */,
 				KBOT001A000000000000001 /* KaChatBot.swift */,
@@ -1570,6 +1573,7 @@
 				TRSTB546979518F5194AF697 /* KusdtWalletRelays.swift in Sources */,
 				KPEDB0BE524EFF38D05C5C68 /* KachatProfileEditorView.swift in Sources */,
 				KNMSBF8F2039F10BDDE6F76E /* KachatHelpView.swift in Sources */,
+				KFEE0STATS0BUILDFILE0001 /* KachatFeeStatsView.swift in Sources */,
 				KNMSB781BD9DAF7C2364512D /* KachatMarketView.swift in Sources */,
 				KNMSBA4697AA56F62B676589 /* KachatOwnedNamesCache.swift in Sources */,
 				KNMSB3476542D68281529CBB /* KachatNamesBuilder.swift in Sources */,

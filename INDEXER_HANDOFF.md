@@ -21,6 +21,13 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-01 - Username fees over 30 days.** `KachatFeeStatsView`, `KachatNamesRegistry.feeStats`
+  (Usernames > the stats button: 7 days, 30 days, all time). K reads `fees.last7d` and
+  `fees.total` from `GET /names/activity/stats`; add `fees.last30d` (sompi string, the same sum as
+  `last7d` over 30 days). Until then K adds up the registry prices of the last 30 days'
+  `/names/activity` events (network fees left out). In the indexer repo as
+  `docs/NAMES_FEES_30D.md`.
+
 - **2026-11-25 - A room message's sender deletes it for everyone.** Not yet committed here;
   `MessageDeleteCodec`, `PublicChatService.deletePublicChatMessage` / `applyIncomingDeletes`. A
   room message `{"type":"delete","targetTxId":...}` from the target's own sender: the indexer

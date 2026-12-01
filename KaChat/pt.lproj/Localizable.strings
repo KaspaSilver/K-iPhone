@@ -3545,3 +3545,10 @@
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "O pool da Trestly está recebendo sua troca. Mantenha o K aberto; leva alguns segundos.";
+
+/* Usernames: fee stats (2026-12-01) */
+"Username Fees" = "Taxas de nomes de usuário";
+"Last 7 Days" = "Últimos 7 dias";
+"Last 30 Days" = "Últimos 30 dias";
+"A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "O preço de um nome de usuário é pago aos mineradores da Kaspa como taxa de rede. O K não fica com nada.";
+"Couldn't load username fees." = "Não foi possível carregar as taxas de nomes de usuário.";

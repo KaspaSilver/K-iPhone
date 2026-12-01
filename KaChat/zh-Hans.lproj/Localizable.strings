@@ -3545,3 +3545,10 @@
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这需要几秒钟。";
+
+/* Usernames: fee stats (2026-12-01) */
+"Username Fees" = "用户名费用";
+"Last 7 Days" = "过去 7 天";
+"Last 30 Days" = "过去 30 天";
+"A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "用户名的价格作为网络手续费支付给 Kaspa 矿工。K 不收取任何费用。";
+"Couldn't load username fees." = "无法加载用户名费用。";
