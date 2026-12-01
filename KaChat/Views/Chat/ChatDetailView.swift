@@ -386,6 +386,8 @@ struct ChatDetailView: View {
     @State private var isEstimatingPaymentMax = false
     /// The fee estimate failed: the swipe waits, and Try Again works it out again.
     @State private var paymentFeeError: String?
+    /// A quantum source's coins one transaction can't carry (audit 2026-12-01 M2).
+    @State private var paymentCoinsLeftBehind = 0
     /// The running Max: a late answer for an older speed, From or coin pick is dropped.
     @State private var paymentMaxRequest = UUID()
     /// The amount Max set when it was capped at one transaction's coins (the note shows while
@@ -1173,6 +1175,7 @@ struct ChatDetailView: View {
                             Image(systemName: "trash")
                         }
                         .foregroundColor(.red)
+                        .accessibilityLabel(Text("Delete"))
                         .disabled(selectedMessageIDs.isEmpty)
                     }
                 }
@@ -1228,7 +1231,7 @@ struct ChatDetailView: View {
                 },
                 onCancel: { showPhotoQualitySheet = false }
             )
-            .presentationDetents([.height(PhotoQualitySheet.height)])
+            .fittedSheetDetent(estimate: PhotoQualitySheet.height)
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $reactionsSheetTarget) { target in
@@ -3095,6 +3098,7 @@ struct ChatDetailView: View {
                         } label: {
                             Image(systemName: "trash")
                                 .foregroundColor(.red)
+                                .accessibilityLabel(Text("Discard"))
                         }
                     } else if isEncodingAudio {
                         ProgressView()
@@ -3106,6 +3110,7 @@ struct ChatDetailView: View {
                         } label: {
                             Image(systemName: "trash")
                                 .foregroundColor(.red)
+                                .accessibilityLabel(Text("Discard"))
                         }
                     } else if recordedAudioPreviewURL != nil {
                         Button {
@@ -3113,6 +3118,7 @@ struct ChatDetailView: View {
                         } label: {
                             Image(systemName: previewIsPlaying ? "pause.circle.fill" : "play.circle.fill")
                                 .foregroundColor(.accentColor)
+                                .accessibilityLabel(previewIsPlaying ? Text("Pause") : Text("Play"))
                         }
                         VoicePreviewReadyLabel(player: previewIsPlaying ? previewPlayer : nil, idleLabel: previewLabel)
                         Spacer()
@@ -3122,6 +3128,7 @@ struct ChatDetailView: View {
                         } label: {
                             Image(systemName: "trash")
                                 .foregroundColor(.red)
+                                .accessibilityLabel(Text("Discard"))
                         }
                     } else {
                         Text("Tap send to record")
@@ -3132,6 +3139,7 @@ struct ChatDetailView: View {
                         } label: {
                             Image(systemName: "trash")
                                 .foregroundColor(.red)
+                                .accessibilityLabel(Text("Discard"))
                         }
                     }
                 }
@@ -3237,6 +3245,7 @@ struct ChatDetailView: View {
             } label: {
                 Image(systemName: "trash")
                     .foregroundColor(.red)
+                    .accessibilityLabel(Text("Discard"))
             }
             .disabled(isCompressingPhoto)
         }
@@ -3698,10 +3707,20 @@ struct ChatDetailView: View {
                         isEditingPaymentFee = true
                     },
                     onCommit: commitPaymentCustomFee,
+                    // A quantum source spends every coin it has (M2), so there's nothing to pick.
+                    showsCoinControl: (paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase,
                     coinControlSummary: coinControlSummary(paymentManualUtxos),
                     onCoinControl: { showPaymentCoinControl = true },
                     onEditFee: openPaymentFeeEditor
                 )
+
+                if paymentCoinsLeftBehind > 0 {
+                    Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                                locale: AppLocalization.locale, Int64(paymentCoinsLeftBehind)))
+                        .font(.footnote)
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if let message = paymentError ?? paymentFeeError {
                     Text(message)
@@ -4508,6 +4527,7 @@ struct ChatDetailView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -4546,6 +4566,7 @@ struct ChatDetailView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -4772,6 +4793,7 @@ struct ChatDetailView: View {
                     paymentFeeSompi = base.networkFee
                     paymentBuiltFeeSompi = paid.networkFee + paid.foldedChange
                     paymentNoticeFeeSompi = noticeFee
+                    paymentCoinsLeftBehind = paid.coinsLeftBehind
                     paymentFeeError = nil
                     isEstimatingPaymentFee = false
                 }
@@ -4781,6 +4803,7 @@ struct ChatDetailView: View {
                     paymentFeeSompi = nil
                     paymentNoticeFeeSompi = nil
                     paymentBuiltFeeSompi = nil
+                    paymentCoinsLeftBehind = 0
                     paymentFeeError = UserFacingError.message(for: error)
                     isEstimatingPaymentFee = false
                 }

@@ -494,21 +494,34 @@ final class CardBuyTracker: ObservableObject {
         // 2026-11-26): its progress and its kUSDT-arrived shortcut would be lost. A new order that
         // is paid takes over (K follows one order at a time).
         if let current = buy, current.paidSeen == true, !current.isFinished, !paid {
+            // not followed, but its address is handed out all the same (audit 2026-12-01 L5)
+            revealFreshSlot(address: target.address, index: target.spendingIndex)
             return
         }
         buy = CardBuy(session: session, address: target.address, label: target.label,
                       spendingIndex: target.spendingIndex, startedAt: Date(), paidSeen: paid ? true : nil)
         save()
-        if paid, let buy { revealAddress(of: buy) }
+        // An order exists for this address now, paid or not (audit 2026-12-01 L5): its fresh slot
+        // is recorded as handed out (revealed hidden, as a receive address waiting for its first
+        // payment), so it's watched, and after a relaunch no other screen gives it out again
+        // while the order may still be paid. Still off Manage Addresses until something lands.
+        if let buy { revealAddress(of: buy) }
         // the regular kUSDT look covers this address from now on
         TokenWallet.shared.noteReceiveAddressShown(target.address)
         ensurePolling()
     }
 
-    /// A paid order's fresh address goes on Manage Addresses' list (Buy Kaspa only derives it, so
-    /// leaving without paying uses nothing up). Nothing for the Chatting Address or one already listed.
+    /// An order's fresh address is revealed hidden, waiting for its first payment (Buy Kaspa only
+    /// derives it, so leaving before an order is made uses nothing up). It shows on Manage
+    /// Addresses once something lands. Nothing for the Chatting Address or one already listed.
     private func revealAddress(of buy: CardBuy) {
-        guard let index = buy.spendingIndex else { return }
+        revealFreshSlot(address: buy.address, index: buy.spendingIndex)
+    }
+
+    /// Only a slot of the signed-in account: an order reported after an account switch never
+    /// extends this account's chain for the other one's address.
+    private func revealFreshSlot(address: String, index: Int?) {
+        guard let index, WalletManager.shared.isOwnRegularAddress(address, spendingIndex: index) else { return }
         Task { await TokenWallet.shared.revealFreshReceiveAddress(index) }
     }
 
@@ -577,7 +590,11 @@ final class CardBuyTracker: ObservableObject {
         defer { if loopToken == token { loop = nil } }
         while !Task.isCancelled, loopToken == token {
             guard let current = buy, current.isFollowed else { return }
-            await poll(current)
+            // asks Trestly only while K is in front (audit 2026-12-01 L27): in the background, or
+            // under Control Center, the turn is skipped and the loop waits for the next one
+            if UIApplication.shared.applicationState == .active {
+                await poll(current)
+            }
             guard !Task.isCancelled, loopToken == token, let after = buy, after.isFollowed else { return }
             await wait()
         }

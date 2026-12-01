@@ -109,7 +109,21 @@ extension ChatService {
             try? await Task.sleep(nanoseconds: 300_000_000)
             guard !Task.isCancelled else { return }
             persistChatListSnapshotIfPossible(offMain: true)
+            // Written: nothing is pending, so backgrounding has nothing to flush (audit
+            // 2026-12-01 L23). No await since the check above, so no newer task can be here yet.
+            chatListSnapshotPersistTask = nil
         }
+    }
+
+    /// Backgrounding: a debounced snapshot write still waiting for its timer is done now, off
+    /// the main thread, inside the background task `KaChatApp` holds for these flushes. With none
+    /// pending the snapshot on disk is current and nothing is written (audit 2026-12-01 L23: every
+    /// backgrounding encoded the whole list on the main thread, changed or not).
+    func flushPendingChatListSnapshotForBackground() {
+        guard let pending = chatListSnapshotPersistTask else { return }
+        pending.cancel()
+        chatListSnapshotPersistTask = nil
+        persistChatListSnapshotIfPossible(offMain: true)
     }
 
     /// `offMain` moves the encode and the defaults write onto `chatListSnapshotQueue`. The
@@ -118,9 +132,8 @@ extension ChatService {
     /// pass, and during a sync that landed on the main actor every 300ms. The queue is serial,
     /// so a slow encode can never be overtaken by a newer one and written stale on top of it.
     ///
-    /// The scene-phase flush in `KaChatApp` keeps the default (synchronous): it runs as the app
-    /// backgrounds precisely so the write lands before iOS can suspend the process, and a
-    /// queued write would defeat that.
+    /// The scene-phase flush (`flushPendingChatListSnapshotForBackground`) queues it too: it runs
+    /// inside the background task `KaChatApp` begins first, which gives the queue time to land.
     func persistChatListSnapshotIfPossible(offMain: Bool = false) {
         guard !suppressChatListSnapshotPersistence else { return }
         guard let walletAddress = WalletManager.shared.currentWallet?.publicAddress else { return }

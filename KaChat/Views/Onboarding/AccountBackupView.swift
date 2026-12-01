@@ -85,7 +85,6 @@ struct AccountBackupView: View {
     @State private var wordPage = 0
     @State private var checkIndexes: [Int] = []
     @State private var answers: [Int: String] = [:]
-    @FocusState private var focusedWord: Int?
     @State private var wrongIndexes: Set<Int> = []
     @State private var passphraseAnswer = ""
     @State private var revealPassphraseAnswer = false
@@ -335,43 +334,35 @@ struct AccountBackupView: View {
         go(to: passphrase != nil ? .passphrase : .tips)
     }
 
-    private func wordBorderColor(for index: Int) -> Color {
-        if wrongIndexes.contains(index) { return .red }
-        return focusedWord == index ? .accentColor : Color.secondary.opacity(0.5)
-    }
-
-    private var wordCheckStep: some View {
-        screen(
-            buttonTitle: "Check My Words",
-            buttonEnabled: checkIndexes.allSatisfy { !normalized(answers[$0] ?? "").isEmpty },
-            action: checkWords
-        ) {
-            heading("Check your paper", "Tap each box and type that word from what you wrote down, to be sure your copy is right.")
-            ForEach(checkIndexes, id: \.self) { index in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Word \(index + 1)")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(.secondary)
-                    TextField("Type word \(index + 1) here", text: Binding(
-                        get: { answers[index] ?? "" },
-                        set: { answers[index] = $0; wrongIndexes.remove(index) }
-                    ))
-                    .focused($focusedWord, equals: index)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.asciiCapable)
-                    .padding(12)
-                    .background(Color(.systemGray6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10)
-                            .stroke(wordBorderColor(for: index), lineWidth: 1.5)
-                    )
-                    // The whole box takes the tap, not just the text inside its padding.
-                    .contentShape(RoundedRectangle(cornerRadius: 10))
-                    .onTapGesture { focusedWord = index }
+    /// The checked words in `checkIndexes` order, for the in-app keyboard. Seed words are typed
+    /// there, never into the system or a third-party keyboard, as Import and Backup Hygiene do
+    /// (audit 2026-12-01 L9). A changed word clears its wrong mark.
+    private var checkAnswers: Binding<[String]> {
+        Binding(
+            get: { checkIndexes.map { answers[$0] ?? "" } },
+            set: { newValue in
+                for (offset, index) in checkIndexes.enumerated() where offset < newValue.count {
+                    if (answers[index] ?? "") != newValue[offset] { wrongIndexes.remove(index) }
+                    answers[index] = newValue[offset]
                 }
             }
+        )
+    }
+
+    /// Not in `screen`'s scroll view: the in-app keyboard scrolls its own word boxes, and a
+    /// scroll view inside another collapses.
+    private var wordCheckStep: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ProgressView(
+                value: Double((steps.firstIndex(of: step) ?? 0) + 1),
+                total: Double(steps.count)
+            )
+            heading("Check your paper", "Tap each box and type that word from what you wrote down, to be sure your copy is right.")
+            SeedPhraseKeyboardView(
+                words: checkAnswers,
+                wordCount: checkIndexes.count,
+                slotNumbers: checkIndexes.map { $0 + 1 }
+            )
             if !wrongIndexes.isEmpty {
                 Text("That doesn't match. Check your paper, or go back to see the words again.")
                     .font(.footnote)
@@ -383,6 +374,19 @@ struct AccountBackupView: View {
                 }
                 .font(.subheadline.weight(.semibold))
             }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .safeAreaInset(edge: .bottom) {
+            CreateWalletNextButton(
+                title: "Check My Words",
+                enabled: checkIndexes.allSatisfy { !normalized(answers[$0] ?? "").isEmpty },
+                action: checkWords
+            )
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .background(.bar)
         }
     }
 

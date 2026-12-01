@@ -3341,7 +3341,6 @@
 "Back to Top" = "Nach oben";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Beiträge sind im Testnet noch nicht verfügbar";
-"Their profile: posts, replies and followers." = "Das Profil: Beiträge, Antworten und Follower.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "Warte auf Antwort";
@@ -3555,3 +3554,157 @@
 "Last 30 Days" = "Letzte 30 Tage";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "Der Preis eines Benutzernamens geht als Netzwerkgebühr an die Kaspa-Miner. K behält nichts.";
 "Couldn't load username fees." = "Benutzernamen-Gebühren konnten nicht geladen werden.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "Geplanten Beitrag bearbeiten";
+"This post is about to go out, so it can't be edited." = "Dieser Beitrag wird gleich veröffentlicht und kann nicht mehr bearbeitet werden.";
+"This post has already gone out, so it can't be edited." = "Dieser Beitrag wurde bereits veröffentlicht und kann nicht bearbeitet werden.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "Der bearbeitete Beitrag konnte nicht geplant werden. Er ist in den Entwürfen gespeichert.";
+"Couldn't save the changes" = "Änderungen konnten nicht gespeichert werden";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "Die Änderungen an diesem Beitrag werden gerade gespeichert. Versuche es gleich noch einmal.";
+"This post is busy right now. Try again in a moment." = "Dieser Beitrag wird gerade bearbeitet. Versuche es gleich noch einmal.";
+"This post changed while you were editing it, so your changes weren't saved." = "Dieser Beitrag hat sich geändert, während du ihn bearbeitet hast, daher wurden deine Änderungen nicht gespeichert.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "Es ließ sich nicht prüfen, ob dieser Beitrag schon veröffentlicht wurde, daher wurde er nicht geändert. Versuche es gleich noch einmal.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "Das Konto hat gewechselt, daher wurde der bearbeitete Beitrag nicht geplant. Er ist in den Entwürfen dieses Kontos gespeichert.";
+"Posts is turned off." = "Beiträge sind ausgeschaltet.";
+"%@ liked your post" = "%@ gefällt dein Beitrag";
+"%@ disliked your post" = "%@ gefällt dein Beitrag nicht";
+"%@ tipped your post" = "%@ hat deinem Beitrag Trinkgeld gegeben";
+"%1$@ tipped your post: %2$@" = "%1$@ hat deinem Beitrag Trinkgeld gegeben: %2$@";
+"%@ replied to your post" = "%@ hat auf deinen Beitrag geantwortet";
+"%@ quoted your post" = "%@ hat deinen Beitrag zitiert";
+"%@ reposted your post" = "%@ hat deinen Beitrag geteilt";
+"%@ followed you" = "%@ folgt dir jetzt";
+"%@ mentioned you in a post" = "%@ hat dich in einem Beitrag erwähnt";
+"%@ interacted with your post" = "%@ hat mit deinem Beitrag interagiert";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "Dieser Beitrag ist zu lang für die Coins, auf denen er geplant wurde. Brich ihn ab und plane ihn neu.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "Beim Zusammenführen kommt der Schlüssel dieser Adresse auf die Chain, daher wandern ihre Coins an eine neue quantensichere Adresse dieses Kontos.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K konnte die Coins dieser Adresse vor dem Handel nicht lesen, um sie zu prüfen. Es wurde nichts gesendet. Versuch es gleich noch einmal.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "Ein geplanter Post hält Coins auf dieser Adresse, bis er veröffentlicht wird. Es wurde nichts gesendet. Handle von einer anderen Adresse aus oder nachdem der Post erschienen ist.";
+"Not Saved" = "Nicht gespeichert";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "Diese Adresse gehört zu einem deiner eigenen Konten, daher wurden ihr Name und ihre Mitteilungseinstellung nicht gespeichert.";
+"%@ expires in 3 days" = "%@ läuft in 3 Tagen ab";
+"%@ expires tomorrow" = "%@ läuft morgen ab";
+"No .kachat registry manifest: %@" = "Kein Manifest der .kachat-Registry: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "Das .kachat-Manifest stammt aus einem Probelauf; diese Registry gibt es nicht";
+"The node is on %@, not %@" = "Der Node ist auf %@, nicht auf %@";
+"The signing key is not the key the transaction was built for" = "Der Signaturschlüssel ist nicht der Schlüssel, für den die Transaktion erstellt wurde";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ ist nicht auf der Chain (oder nicht mit der Covenant-ID der Registry)";
+"Profile: %@" = "Profil: %@";
+"The node accepted %@, expected %@" = "Der Node hat %@ angenommen, erwartet war %@";
+"Amount is empty" = "Betrag ist leer";
+"Amount is zero" = "Betrag ist null";
+"Amount must be greater than zero" = "Der Betrag muss größer als null sein";
+"Invalid amount format" = "Ungültiges Betragsformat";
+"Use up to 8 decimal places" = "Höchstens 8 Nachkommastellen";
+"Could not derive spending address" = "Ausgabeadresse konnte nicht abgeleitet werden";
+"Could not derive this spending address" = "Diese Ausgabeadresse konnte nicht abgeleitet werden";
+"Could not derive the quantum address's key" = "Der Schlüssel der Quantenadresse konnte nicht abgeleitet werden";
+"Selected UTXOs are no longer available - please reselect" = "Die ausgewählten UTXOs sind nicht mehr verfügbar - bitte neu auswählen";
+"Insufficient spendable funds for compaction" = "Nicht genug ausgebbares Guthaben zum Zusammenführen";
+"Not enough spendable UTXOs for compaction" = "Nicht genug ausgebbare UTXOs zum Zusammenführen";
+"No UTXOs available. Your account may be empty." = "Keine UTXOs verfügbar. Dein Account ist möglicherweise leer.";
+"Zero balance: add funds to your wallet and try again." = "Guthaben ist null: Lade deine Wallet auf und versuche es erneut.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "Das sind Mining-Belohnungen (Coinbase), die noch nicht gereift sind. Jede wird kurz nach dem Mining ausgebbar (etwa 1–2 Minuten) - versuche es gleich noch einmal.";
+"The network is still confirming your last message. Please try again in a moment." = "Das Netzwerk bestätigt noch deine letzte Nachricht. Bitte versuche es gleich noch einmal.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "Dieses iPhone konnte den sicheren Schlüssel, der deine Wallet schützt, nicht erstellen. Starte es neu und versuche es erneut.";
+"Only the group admin can change membership." = "Nur der Gruppenadmin kann die Mitglieder ändern.";
+"Only the group admin can change the group photo." = "Nur der Gruppenadmin kann das Gruppenbild ändern.";
+"Only the group admin can rename the group." = "Nur der Gruppenadmin kann die Gruppe umbenennen.";
+"Only the group admin can resend invites." = "Nur der Gruppenadmin kann Einladungen erneut senden.";
+"Missing group secrets" = "Gruppenschlüssel fehlen";
+"Unknown group." = "Unbekannte Gruppe.";
+"No account to save group keys for" = "Kein Account, für den die Gruppenschlüssel gespeichert werden können";
+"Message is empty" = "Die Nachricht ist leer";
+"Audio file is empty" = "Die Audiodatei ist leer";
+"Unsupported audio format" = "Nicht unterstütztes Audioformat";
+"Image is empty" = "Das Bild ist leer";
+"Could not locate shared image" = "Das geteilte Bild wurde nicht gefunden";
+"Shared image could not be decoded" = "Das geteilte Bild konnte nicht gelesen werden";
+"Invalid channel name" = "Ungültiger Raumname";
+"Invalid node address" = "Ungültige Node-Adresse";
+"Invalid Kaspa REST API URL" = "Ungültige Kaspa-REST-API-URL";
+"The Kaspa REST API is busy" = "Die Kaspa-REST-API ist ausgelastet";
+"The indexer isn't answering" = "Der Indexer antwortet nicht";
+"Too much history to read from the chain" = "Zu viel Verlauf, um ihn von der Chain zu lesen";
+"No active nodes available" = "Keine aktiven Nodes verfügbar";
+"Connection timeout" = "Zeitüberschreitung der Verbindung";
+"Request timeout" = "Zeitüberschreitung der Anfrage";
+"Connection lost" = "Verbindung unterbrochen";
+"Connection failed" = "Verbindung fehlgeschlagen";
+"Pending payment not found for retry" = "Ausstehende Zahlung für den erneuten Versuch nicht gefunden";
+"Invalid URL" = "Ungültige URL";
+"Server error" = "Serverfehler";
+"Resource not found" = "Ressource nicht gefunden";
+"Bad request" = "Ungültige Anfrage";
+"Invalid response" = "Ungültige Antwort";
+"Unexpected response" = "Unerwartete Antwort";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Nicht genug Kaspa: Du hast %@ KAS, benötigt werden %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "Diese Sendung braucht mehr als %lld Inputs. Führe zuerst die UTXOs dieser Adresse zusammen und versuche es dann erneut.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "Zu viele Inputs ausgewählt (%lld). Kaspa-Transaktionen sind auf etwa %lld Inputs begrenzt - wähle weniger aus oder führe diese Adresse zuerst zusammen.";
+"Renamed, but %lld member(s) may not have received the update yet." = "Umbenannt, aber %lld Mitglied(er) haben die Änderung möglicherweise noch nicht erhalten.";
+"The group key changed, but %lld member(s) may not have received it yet." = "Der Gruppenschlüssel wurde geändert, aber %lld Mitglied(er) haben ihn möglicherweise noch nicht erhalten.";
+"%lld invite(s) still could not be sent." = "%lld Einladung(en) konnten weiterhin nicht gesendet werden.";
+"The scan was cancelled." = "Der Scan wurde abgebrochen.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "Rechtzeitig wurde keine Karte gefunden. Versuche es erneut und halte die Karte flach an die obere Rückseite deines iPhone.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "Die Karte wurde zu früh entfernt. Halte sie ruhig und versuche es erneut. Wurde ein Speichern unterbrochen, ist dein vorheriges Backup noch auf der Karte.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "Auf dieser Karte ist die KaChat-NFC-Software noch nicht installiert. Lade sie über die Seite NFC Card in Kaspa Quick Start.";
+"Wrong PIN. %lld tries left." = "Falsche PIN. Noch %lld Versuche.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "Die PIN dieser Karte ist nach zu vielen Fehlversuchen gesperrt, ein Backup darauf kann nicht mehr gelesen werden. Verwende stattdessen deine 12 oder 24 Wörter.";
+"There's no backup on this card." = "Auf dieser Karte ist kein Backup.";
+"This card has no PIN yet, so it has no backup on it." = "Diese Karte hat noch keine PIN, also ist auch kein Backup darauf.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "Das ist nicht die Karte, die du zuerst gescannt hast. Fang mit der Karte, die du verwenden möchtest, noch einmal an.";
+"This account's backup is too large for the card." = "Das Backup dieses Accounts ist zu groß für die Karte.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "Diese Passphrase passt nicht zu diesem Backup. Sie muss exakt stimmen, einschließlich Groß- und Kleinschreibung und Leerzeichen.";
+"This account has no passphrase, so it can't be backed up to a card." = "Dieser Account hat keine Passphrase, daher kann er nicht auf einer Karte gesichert werden.";
+"This backup can't be read. It may have been made by a newer version of K." = "Dieses Backup kann nicht gelesen werden. Es wurde möglicherweise mit einer neueren Version von K erstellt.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "Das Speichern konnte nicht bestätigt werden, verlass dich also nicht auf diese Karte. Versuche es erneut.";
+"This account's 12 or 24 words couldn't be read on this device." = "Die 12 oder 24 Wörter dieses Accounts konnten auf diesem Gerät nicht gelesen werden.";
+"The card reported a problem (%@). Try again." = "Die Karte hat ein Problem gemeldet (%@). Versuche es erneut.";
+"Hold your card flat against the top back of your iPhone." = "Halte deine Karte flach an die obere Rückseite deines iPhone.";
+"More than one card was found. Hold just one." = "Mehr als eine Karte gefunden. Halte nur eine.";
+"Card found." = "Karte gefunden.";
+"Backup saved." = "Backup gespeichert.";
+"Backup erased." = "Backup gelöscht.";
+"Backup read." = "Backup gelesen.";
+"Saving. Keep the card still." = "Wird gespeichert. Halte die Karte ruhig.";
+"Reading. Keep the card still." = "Wird gelesen. Halte die Karte ruhig.";
+"You need 12 or 24 words - the clipboard holds %lld." = "Du brauchst 12 oder 24 Wörter - in der Zwischenablage sind %lld.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld der eingefügten Wörter sind keine gültigen Wörter. Prüfe deine Abschrift und versuche es erneut.";
+"Never" = "Nie";
+"In progress" = "Läuft";
+"Connecting" = "Verbindet";
+"Pause" = "Pause";
+"Minimum payment amount is 0.10000001 KAS" = "Der Mindestbetrag für Zahlungen ist 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "Die Zahlung an %@ wartet darauf, dass deine Coins bestätigt werden. Sie wird gleich von selbst gesendet, also sende sie nicht noch einmal.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "Was möchtest du tauschen?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "Richtung tauschen";
+"What do you want to get?" = "Was möchtest du bekommen?";
+"Choose a Coin" = "Coin wählen";
+"Which address do you want to swap with?" = "Mit welcher Adresse möchtest du tauschen?";
+"Your Kaspa and kUSDT both come from and land on this address." = "Dein Kaspa und dein kUSDT kommen beide von dieser Adresse und landen auch dort.";
+"Buy kUSDT with Debit Card" = "kUSDT mit Debitkarte kaufen";
+"Buying with a debit card is only available on mainnet." = "Kaufen mit Debitkarte gibt es nur im Mainnet.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "%lld Tausche löschen?";
+"Selected" = "Ausgewählt";
+"Not Selected" = "Nicht ausgewählt";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "Was möchtest du kaufen?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa mit kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa mit anderen Kryptowährungen";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Tausche zwischen Kaspa und kUSDT, direkt auf einer deiner Adressen.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Tausche zwischen Kaspa und Bitcoin, Ethereum, USDT und mehr.";

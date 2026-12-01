@@ -3338,7 +3338,6 @@
 "Back to Top" = "トップに戻る";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "投稿はまだテストネットでは利用できません";
-"Their profile: posts, replies and followers." = "プロフィール：投稿、返信、フォロワー。";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "返答待ち";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "過去30日間";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "ユーザー名の価格はネットワーク手数料としてKaspaのマイナーに支払われます。Kは何も受け取りません。";
 "Couldn't load username fees." = "ユーザー名の手数料を読み込めませんでした。";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "予約投稿を編集";
+"This post is about to go out, so it can't be edited." = "この投稿はまもなく公開されるため、編集できません。";
+"This post has already gone out, so it can't be edited." = "この投稿はすでに公開されたため、編集できません。";
+"Couldn't schedule the edited post. It's saved in Drafts." = "編集した投稿を予約できませんでした。下書きに保存されています。";
+"Couldn't save the changes" = "変更を保存できませんでした";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "この投稿の変更を保存しています。しばらくしてからもう一度お試しください。";
+"This post is busy right now. Try again in a moment." = "この投稿は現在処理中です。しばらくしてからもう一度お試しください。";
+"This post changed while you were editing it, so your changes weren't saved." = "編集中にこの投稿が変更されたため、変更は保存されませんでした。";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "この投稿がすでに送信されたか確認できなかったため、変更されませんでした。しばらくしてからもう一度お試しください。";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "アカウントが切り替わったため、編集した投稿は予約されませんでした。そのアカウントの下書きに保存されています。";
+"Posts is turned off." = "投稿はオフになっています。";
+"%@ liked your post" = "%@があなたの投稿にいいねしました";
+"%@ disliked your post" = "%@があなたの投稿によくないねしました";
+"%@ tipped your post" = "%@があなたの投稿にチップを送りました";
+"%1$@ tipped your post: %2$@" = "%1$@があなたの投稿にチップを送りました: %2$@";
+"%@ replied to your post" = "%@があなたの投稿に返信しました";
+"%@ quoted your post" = "%@があなたの投稿を引用しました";
+"%@ reposted your post" = "%@があなたの投稿をリポストしました";
+"%@ followed you" = "%@があなたをフォローしました";
+"%@ mentioned you in a post" = "%@が投稿であなたをメンションしました";
+"%@ interacted with your post" = "%@があなたの投稿に反応しました";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "この投稿は、予約に使ったコインには長すぎます。キャンセルして、もう一度予約してください。";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "統合するとこのアドレスの鍵がチェーン上に公開されるため、コインはこのアカウントの新しい量子耐性アドレスに移ります。";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "取引の前に確認するため、Kはこのアドレスのコインを読み取れませんでした。何も送信されていません。少し待ってからもう一度お試しください。";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "予約投稿が公開されるまで、このアドレスのコインを確保しています。何も送信されていません。別のアドレスから取引するか、投稿の公開後に取引してください。";
+"Not Saved" = "保存されませんでした";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "このアドレスはあなた自身のアカウントの一つのため、名前と通知設定は保存されませんでした。";
+"%@ expires in 3 days" = "%@ の期限まであと3日です";
+"%@ expires tomorrow" = "%@ の期限は明日です";
+"No .kachat registry manifest: %@" = ".kachat レジストリのマニフェストがありません: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = ".kachat のマニフェストは試験実行のもので、そのレジストリは存在しません";
+"The node is on %@, not %@" = "ノードは %@ にあり、%@ ではありません";
+"The signing key is not the key the transaction was built for" = "署名鍵が、取引の作成に使われた鍵と一致しません";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ はチェーン上にありません（またはレジストリのコベナント ID ではありません）";
+"Profile: %@" = "プロフィール: %@";
+"The node accepted %@, expected %@" = "ノードは %@ を受け入れました（想定は %@）";
+"Amount is empty" = "金額が空です";
+"Amount is zero" = "金額がゼロです";
+"Amount must be greater than zero" = "金額は0より大きくする必要があります";
+"Invalid amount format" = "金額の形式が正しくありません";
+"Use up to 8 decimal places" = "小数点以下は8桁までにしてください";
+"Could not derive spending address" = "支出用アドレスを導出できませんでした";
+"Could not derive this spending address" = "この支出用アドレスを導出できませんでした";
+"Could not derive the quantum address's key" = "量子アドレスの鍵を導出できませんでした";
+"Selected UTXOs are no longer available - please reselect" = "選択したUTXOは使用できなくなりました。選び直してください";
+"Insufficient spendable funds for compaction" = "統合に使える残高が足りません";
+"Not enough spendable UTXOs for compaction" = "統合に使えるUTXOが足りません";
+"No UTXOs available. Your account may be empty." = "使用できるUTXOがありません。アカウントが空の可能性があります。";
+"Zero balance: add funds to your wallet and try again." = "残高がゼロです。ウォレットに入金してからもう一度お試しください。";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "これらはまだ成熟していないマイニング報酬（coinbase）です。それぞれマイニングから少し経つと（約1〜2分）使えるようになります。少し待ってからもう一度お試しください。";
+"The network is still confirming your last message. Please try again in a moment." = "ネットワークが前回のメッセージをまだ確認しています。少し待ってからもう一度お試しください。";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "このiPhoneでウォレットを保護する安全な鍵を作成できませんでした。再起動してからもう一度お試しください。";
+"Only the group admin can change membership." = "メンバーを変更できるのはグループの管理者だけです。";
+"Only the group admin can change the group photo." = "グループの写真を変更できるのはグループの管理者だけです。";
+"Only the group admin can rename the group." = "グループ名を変更できるのはグループの管理者だけです。";
+"Only the group admin can resend invites." = "招待を再送できるのはグループの管理者だけです。";
+"Missing group secrets" = "グループの秘密鍵がありません";
+"Unknown group." = "不明なグループです。";
+"No account to save group keys for" = "グループの鍵を保存するアカウントがありません";
+"Message is empty" = "メッセージが空です";
+"Audio file is empty" = "音声ファイルが空です";
+"Unsupported audio format" = "対応していない音声形式です";
+"Image is empty" = "画像が空です";
+"Could not locate shared image" = "共有された画像が見つかりませんでした";
+"Shared image could not be decoded" = "共有された画像を読み込めませんでした";
+"Invalid channel name" = "ルーム名が正しくありません";
+"Invalid node address" = "ノードのアドレスが正しくありません";
+"Invalid Kaspa REST API URL" = "Kaspa REST APIのURLが正しくありません";
+"The Kaspa REST API is busy" = "Kaspa REST APIが混み合っています";
+"The indexer isn't answering" = "インデクサーが応答していません";
+"Too much history to read from the chain" = "チェーンから読み込むには履歴が多すぎます";
+"No active nodes available" = "利用できるアクティブなノードがありません";
+"Connection timeout" = "接続がタイムアウトしました";
+"Request timeout" = "リクエストがタイムアウトしました";
+"Connection lost" = "接続が切れました";
+"Connection failed" = "接続に失敗しました";
+"Pending payment not found for retry" = "再試行する保留中の支払いが見つかりません";
+"Invalid URL" = "URLが正しくありません";
+"Server error" = "サーバーエラー";
+"Resource not found" = "リソースが見つかりません";
+"Bad request" = "不正なリクエストです";
+"Invalid response" = "無効な応答です";
+"Unexpected response" = "予期しない応答です";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Kaspaが足りません。保有額は%@ KASで、必要額は%@ KASです。";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "この送金には%lld個を超える入力が必要です。先にこのアドレスのUTXOを統合してから、もう一度お試しください。";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "選択した入力が多すぎます（%lld）。Kaspaの取引は約%lld個の入力までです。減らすか、先にこのアドレスを統合してください。";
+"Renamed, but %lld member(s) may not have received the update yet." = "名前を変更しましたが、%lld人のメンバーにはまだ更新が届いていない可能性があります。";
+"The group key changed, but %lld member(s) may not have received it yet." = "グループの鍵を変更しましたが、%lld人のメンバーにはまだ届いていない可能性があります。";
+"%lld invite(s) still could not be sent." = "%lld件の招待をまだ送信できませんでした。";
+"The scan was cancelled." = "スキャンをキャンセルしました。";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "時間内にカードが見つかりませんでした。カードをiPhone背面の上部に平らに当てたまま、もう一度お試しください。";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "カードが早く離れすぎました。動かさずに持って、もう一度お試しください。保存が中断された場合も、カード上の以前のバックアップは残っています。";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "このカードにはまだKaChat-NFCソフトウェアが入っていません。Kaspa Quick StartのNFC Cardページから読み込んでください。";
+"Wrong PIN. %lld tries left." = "PINが違います。残り%lld回です。";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "誤った入力が多すぎたため、このカードのPINはブロックされ、カード上のバックアップは読み取れなくなりました。代わりに12語または24語を使ってください。";
+"There's no backup on this card." = "このカードにはバックアップがありません。";
+"This card has no PIN yet, so it has no backup on it." = "このカードにはまだPINがないため、バックアップもありません。";
+"This isn't the card you scanned first. Start again with the card you want to use." = "最初にスキャンしたカードではありません。使いたいカードで最初からやり直してください。";
+"This account's backup is too large for the card." = "このアカウントのバックアップはカードには大きすぎます。";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "このパスフレーズはこのバックアップと一致しません。大文字やスペースも含めて正確に入力してください。";
+"This account has no passphrase, so it can't be backed up to a card." = "このアカウントにはパスフレーズがないため、カードにバックアップできません。";
+"This backup can't be read. It may have been made by a newer version of K." = "このバックアップを読み取れません。新しいバージョンのKで作成された可能性があります。";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "保存を確認できなかったため、このカードには頼らないでください。もう一度お試しください。";
+"This account's 12 or 24 words couldn't be read on this device." = "このデバイスでこのアカウントの12語または24語を読み取れませんでした。";
+"The card reported a problem (%@). Try again." = "カードが問題を報告しました（%@）。もう一度お試しください。";
+"Hold your card flat against the top back of your iPhone." = "カードをiPhone背面の上部に平らに当ててください。";
+"More than one card was found. Hold just one." = "複数のカードが見つかりました。1枚だけ当ててください。";
+"Card found." = "カードが見つかりました。";
+"Backup saved." = "バックアップを保存しました。";
+"Backup erased." = "バックアップを消去しました。";
+"Backup read." = "バックアップを読み取りました。";
+"Saving. Keep the card still." = "保存しています。カードを動かさないでください。";
+"Reading. Keep the card still." = "読み取っています。カードを動かさないでください。";
+"You need 12 or 24 words - the clipboard holds %lld." = "12語または24語が必要です。クリップボードには%lld語あります。";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "貼り付けた単語のうち%lld語が有効な単語ではありません。控えを確認して、もう一度お試しください。";
+"Never" = "なし";
+"In progress" = "進行中";
+"Connecting" = "接続中";
+"Pause" = "一時停止";
+"Minimum payment amount is 0.10000001 KAS" = "最低支払額は0.10000001 KASです";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "%@への支払いは、コインの承認を待っています。まもなく自動的に送信されるので、もう一度送らないでください。";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "何をスワップしますか？";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "方向を入れ替え";
+"What do you want to get?" = "何を受け取りますか？";
+"Choose a Coin" = "コインを選択";
+"Which address do you want to swap with?" = "どのアドレスでスワップしますか？";
+"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa と kUSDT はどちらもこのアドレスから出て、このアドレスに届きます。";
+"Buy kUSDT with Debit Card" = "デビットカードで kUSDT を購入";
+"Buying with a debit card is only available on mainnet." = "デビットカードでの購入はメインネットでのみ利用できます。";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "%lld 件のスワップを削除しますか？";
+"Selected" = "選択済み";
+"Not Selected" = "未選択";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "何を購入しますか？";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa と kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa とその他の暗号資産";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "あなたのアドレスの一つで、Kaspa と kUSDT の間をスワップします。";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa と Bitcoin、Ethereum、USDT などの間をスワップします。";

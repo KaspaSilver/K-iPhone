@@ -444,6 +444,9 @@ struct ChessGameView: View {
                 Text(error ?? "")
             }
         }
+        // An Explorer link waits for the board to close instead of closing it (audit 2026-12-01 L17).
+        .onAppear { GameCoverPresence.set("chess-1v1", up: true) }
+        .onDisappear { GameCoverPresence.set("chess-1v1", up: false) }
     }
 
     private var chatHistorySection: some View {
@@ -555,7 +558,7 @@ struct ChessGameView: View {
             do {
                 try await chatService.retryOutgoingMessage(message, contact: contact)
             } catch {
-                self.error = error.localizedDescription
+                self.error = UserFacingError.message(for: error)
             }
         }
     }
@@ -701,7 +704,7 @@ struct ChessGameView: View {
             do {
                 try await chatService.sendMessage(to: contact, content: message.content)
             } catch {
-                self.error = error.localizedDescription
+                self.error = UserFacingError.message(for: error)
             }
             isSending = false
         }
@@ -904,7 +907,7 @@ struct ChessGameView: View {
             do {
                 try await ChessGameService.sendMove(move, gameId: gameId, clockMs: clockMs, to: contact)
             } catch {
-                self.error = error.localizedDescription
+                self.error = UserFacingError.message(for: error)
             }
             isSending = false
         }
@@ -921,7 +924,7 @@ struct ChessGameView: View {
                 isSending = false
                 dismiss()
             } catch {
-                self.error = error.localizedDescription
+                self.error = UserFacingError.message(for: error)
                 isSending = false
             }
         }
@@ -986,7 +989,7 @@ private struct ChessChatComposer: View {
             do {
                 try await chatService.sendMessage(to: contact, content: text)
             } catch {
-                self.error = error.localizedDescription
+                self.error = UserFacingError.message(for: error)
             }
             isSending = false
         }

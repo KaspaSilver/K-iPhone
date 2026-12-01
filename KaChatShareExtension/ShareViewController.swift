@@ -63,6 +63,25 @@ private struct SharePayload {
     }
 }
 
+/// The share sheet's text in the language picked in K (Settings > Customization > Language),
+/// which the app copies to the App Group as `shared_app_language` ("de", "zh-Hans"); with none
+/// picked, or no table for it here, the phone's language (audit 2026-12-01 L29, M11).
+private enum ShareL10n {
+    static let bundle: Bundle = {
+        guard let code = UserDefaults(suiteName: ShareStore.appGroupIdentifier)?.string(forKey: "shared_app_language"),
+              !code.isEmpty,
+              let path = Bundle.main.path(forResource: code, ofType: "lproj"),
+              let bundle = Bundle(path: path) else {
+            return .main
+        }
+        return bundle
+    }()
+
+    static func string(_ key: String) -> String {
+        bundle.localizedString(forKey: key, value: nil, table: nil)
+    }
+}
+
 private enum ShareStore {
     static let appGroupIdentifier = "group.com.kachat.app"
     static let contactsKey = "shared_contacts"
@@ -593,7 +612,7 @@ private final class ShareViewModel: ObservableObject {
         }
 
         if !extracted.hasContent {
-            errorMessage = "No text, link, or image found in this share."
+            errorMessage = ShareL10n.string("No text, link, or image found in this share.")
         }
 
         // The user tapped a KaChat conversation direct target in the share sheet
@@ -631,12 +650,12 @@ private final class ShareViewModel: ObservableObject {
             cleaned = String(cleaned.prefix(maxPayloadLength))
         }
         guard !cleaned.isEmpty || imageAttachment != nil else {
-            errorMessage = "Nothing to send - type a message first."
+            errorMessage = ShareL10n.string("Nothing to send - type a message first.")
             return nil
         }
 
         guard let selectedContactAddress else {
-            errorMessage = "Select a contact first."
+            errorMessage = ShareL10n.string("Select a contact first.")
             return nil
         }
 
@@ -647,7 +666,7 @@ private final class ShareViewModel: ObservableObject {
             image: imageAttachment,
             autoSend: autoSend
         ) else {
-            errorMessage = "Could not queue this share. Please try again."
+            errorMessage = ShareL10n.string("Could not queue this share. Please try again.")
             return nil
         }
         return shareId
@@ -678,12 +697,12 @@ private struct ShareRootView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     switch viewModel.stage {
                     case .picking:
-                        Button("Cancel", action: onCancel)
+                        Button(ShareL10n.string("Cancel"), action: onCancel)
                     case .composing:
                         Button {
                             viewModel.backToPicker()
                         } label: {
-                            Label("Back", systemImage: "chevron.backward")
+                            Label(ShareL10n.string("Back"), systemImage: "chevron.backward")
                                 .labelStyle(.titleAndIcon)
                         }
                         .disabled(viewModel.isSending)
@@ -693,7 +712,7 @@ private struct ShareRootView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     if viewModel.stage == .composing {
-                        Button("Cancel", action: onCancel)
+                        Button(ShareL10n.string("Cancel"), action: onCancel)
                             .disabled(viewModel.isSending)
                     }
                 }
@@ -703,8 +722,8 @@ private struct ShareRootView: View {
 
     private var navigationTitle: String {
         switch viewModel.stage {
-        case .picking: return "Share to K"
-        case .composing: return viewModel.selectedContact?.displayName ?? "New Message"
+        case .picking: return ShareL10n.string("Share to K")
+        case .composing: return viewModel.selectedContact?.displayName ?? ShareL10n.string("New Message")
         case .queued: return ""
         }
     }
@@ -717,26 +736,26 @@ private struct ShareRootView: View {
                 Section {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text("Preparing share...")
+                        Text(ShareL10n.string("Preparing share..."))
                             .foregroundStyle(.secondary)
                     }
                 }
             }
 
             if !viewModel.recentContacts.isEmpty && !viewModel.isSearching {
-                Section("Recent") {
+                Section(ShareL10n.string("Recent")) {
                     ForEach(viewModel.recentContacts) { contact in
                         contactRow(contact)
                     }
                 }
             }
 
-            Section("Choose Contact") {
+            Section(ShareL10n.string("Choose Contact")) {
                 if viewModel.contacts.isEmpty && viewModel.recentContacts.isEmpty {
-                    Text("No contacts available. Add contacts in K first.")
+                    Text(ShareL10n.string("No contacts available. Add contacts in K first."))
                         .foregroundStyle(.secondary)
                 } else {
-                    TextField("Search", text: $viewModel.searchText)
+                    TextField(ShareL10n.string("Search"), text: $viewModel.searchText)
                         .textInputAutocapitalization(.never)
                         .disableAutocorrection(true)
 
@@ -789,7 +808,7 @@ private struct ShareRootView: View {
     private var composeView: some View {
         List {
             if let contact = viewModel.selectedContact {
-                Section("To") {
+                Section(ShareL10n.string("To")) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(contact.displayName)
                             .foregroundStyle(.primary)
@@ -801,7 +820,7 @@ private struct ShareRootView: View {
                 }
             }
 
-            Section("Message") {
+            Section(ShareL10n.string("Message")) {
                 if let image = viewModel.imageAttachment,
                    let previewImage = image.previewImage {
                     VStack(alignment: .leading, spacing: 8) {
@@ -817,7 +836,7 @@ private struct ShareRootView: View {
                     }
                 }
 
-                TextField("Message", text: $viewModel.composeText, axis: .vertical)
+                TextField(ShareL10n.string("Message"), text: $viewModel.composeText, axis: .vertical)
                     .lineLimit(3...8)
                     .disabled(viewModel.isSending)
             }
@@ -833,7 +852,7 @@ private struct ShareRootView: View {
                             Image(systemName: "paperplane.fill")
                                 .padding(.trailing, 2)
                         }
-                        Text(viewModel.isSending ? "Queuing..." : "Send")
+                        Text(ShareL10n.string(viewModel.isSending ? "Queuing..." : "Send"))
                             .fontWeight(.semibold)
                         Spacer()
                     }
@@ -843,14 +862,14 @@ private struct ShareRootView: View {
                 Button(action: onQueueForApp) {
                     HStack {
                         Spacer()
-                        Text("Edit in K instead")
+                        Text(ShareL10n.string("Edit in K instead"))
                             .font(.subheadline)
                         Spacer()
                     }
                 }
                 .disabled(!viewModel.canSend)
             } footer: {
-                Text("Send queues the message; K delivers it on-chain the moment it next opens.")
+                Text(ShareL10n.string("Send queues the message; K delivers it on-chain the moment it next opens."))
             }
 
             if let errorMessage = viewModel.errorMessage {
@@ -950,8 +969,8 @@ final class ShareViewController: UIViewController {
         }
 
         viewModel.queuedConfirmationText = autoSend
-            ? "Queued - sends the moment K opens."
-            : "Queued - K opens this chat with your message ready to edit."
+            ? ShareL10n.string("Queued - sends the moment K opens.")
+            : ShareL10n.string("Queued - K opens this chat with your message ready to edit.")
         viewModel.stage = .queued
 
         var components = URLComponents()

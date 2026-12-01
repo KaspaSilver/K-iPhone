@@ -347,12 +347,25 @@ enum ExplorerDeepLink {
 
     /// The page waiting for the Explorer to show (a cold start, or the section not open yet).
     @MainActor static var pending: ExplorerRoute?
+    /// A link came while a game was on screen (`GameCoverPresence`): it opens when the game closes.
+    @MainActor private static var waitingForGame = false
 
     /// Opens Kaspa Hub's Explorer on `route`. Most of these links are tapped in a sheet (a
     /// payment's details, a message's menu): the sheets close first, or the Explorer would open
     /// behind them.
     @MainActor static func open(_ route: ExplorerRoute) {
         pending = route
+        // A game on screen (an arcade round, a chess board) isn't closed by a link: the page
+        // waits for it to close (audit 2026-12-01 L17). Later links only replace the page.
+        if GameCoverPresence.isUp {
+            guard !waitingForGame else { return }
+            waitingForGame = true
+            GameCoverPresence.afterGames {
+                waitingForGame = false
+                if let route = pending { open(route) }
+            }
+            return
+        }
         PendingTabRoute.pending = .explorer
         let go = {
             NotificationCenter.default.post(name: .openHubSection, object: nil)

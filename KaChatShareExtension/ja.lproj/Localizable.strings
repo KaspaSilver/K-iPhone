@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "キャンセル";
+"Back" = "戻る";
+"Search" = "検索";
+"To" = "宛先";
+"Message" = "メッセージ";
+"Send" = "送信";
+"Share to K" = "Kに共有";
+"New Message" = "新規メッセージ";
+"Preparing share..." = "共有を準備中...";
+"Recent" = "最近";
+"Choose Contact" = "連絡先を選択";
+"No contacts available. Add contacts in K first." = "連絡先がありません。先にKで連絡先を追加してください。";
+"Queuing..." = "キューに追加中...";
+"Edit in K instead" = "Kで編集する";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "送信するとメッセージがキューに入り、次にKを開いた時点でオンチェーンで届けられます。";
+"Queued - sends the moment K opens." = "キューに追加しました。Kを開くとすぐに送信されます。";
+"Queued - K opens this chat with your message ready to edit." = "キューに追加しました。Kがこのチャットを開き、メッセージを編集できる状態にします。";
+"No text, link, or image found in this share." = "この共有にはテキスト、リンク、画像が見つかりません。";
+"Nothing to send - type a message first." = "送信する内容がありません。先にメッセージを入力してください。";
+"Select a contact first." = "先に連絡先を選択してください。";
+"Could not queue this share. Please try again." = "この共有をキューに追加できませんでした。もう一度お試しください。";

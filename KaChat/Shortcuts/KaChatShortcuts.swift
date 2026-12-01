@@ -24,6 +24,32 @@ private struct ShortcutMessagePayload: Codable {
     let deliveryStatus: String
 }
 
+/// What Siri and Shortcuts say when an intent fails: a sentence in the app's language, never
+/// KasiaError's "Network error: " prefix (audit 2026-12-01 L34).
+@available(iOS 16.0, macCatalyst 16.0, *)
+private struct ShortcutIntentError: LocalizedError {
+    let message: String
+
+    /// A sentence already in the app's language.
+    init(message: String) {
+        self.message = message
+    }
+
+    /// A sentence from Localizable.strings.
+    init(key: String) {
+        message = AppLocalization.string(key)
+    }
+
+    /// Anything the app threw, as a person should read it.
+    init(wrapping error: Error) {
+        message = (error as? ShortcutIntentError)?.message ?? UserFacingError.message(for: error)
+    }
+
+    static var cancelled: ShortcutIntentError { ShortcutIntentError(key: "Cancelled.") }
+
+    var errorDescription: String? { message }
+}
+
 @available(iOS 16.0, macCatalyst 16.0, *)
 private enum KaChatShortcutHelpers {
     static func jsonString<T: Encodable>(for payload: T) -> String {
@@ -45,7 +71,11 @@ private enum KaChatShortcutHelpers {
         if let existing = ContactsManager.shared.getContact(byAddress: entity.id) {
             return existing
         }
-        return try ContactsManager.shared.addContact(address: entity.id, alias: entity.alias, isAutoAdded: false)
+        do {
+            return try ContactsManager.shared.addContact(address: entity.id, alias: entity.alias, isAutoAdded: false)
+        } catch {
+            throw ShortcutIntentError(wrapping: error)
+        }
     }
 
     static func parseSompi(from kasText: String) throws -> UInt64 {
@@ -53,23 +83,23 @@ private enum KaChatShortcutHelpers {
             .replacingOccurrences(of: ",", with: ".")
 
         guard !trimmed.isEmpty else {
-            throw KasiaError.networkError("Amount is empty")
+            throw ShortcutIntentError(key: "Amount is empty")
         }
 
         let parts = trimmed.split(separator: ".", omittingEmptySubsequences: false)
         if parts.count > 2 {
-            throw KasiaError.networkError("Invalid amount format")
+            throw ShortcutIntentError(key: "Invalid amount format")
         }
         if parts.count == 2, parts[1].count > 8 {
-            throw KasiaError.networkError("Use up to 8 decimal places")
+            throw ShortcutIntentError(key: "Use up to 8 decimal places")
         }
 
         // the app's exact parser: digits only, nil above the supply (never a wrapped value)
         guard let sompi = KaspaUnit.sompi(fromUserText: trimmed) else {
-            throw KasiaError.networkError("Invalid amount format")
+            throw ShortcutIntentError(key: "Invalid amount format")
         }
         guard sompi > 0 else {
-            throw KasiaError.networkError("Amount must be greater than zero")
+            throw ShortcutIntentError(key: "Amount must be greater than zero")
         }
         return sompi
     }
@@ -215,7 +245,7 @@ struct GetKaChatMessagesIntent: AppIntent {
                 try await requestConfirmation(actionName: .`continue`, dialog: IntentDialog(stringLiteral: question))
             } else {
                 guard try await $limit.requestConfirmation(for: limit, dialog: IntentDialog(stringLiteral: question)) else {
-                    throw KasiaError.networkError(AppLocalization.string("Cancelled."))
+                    throw ShortcutIntentError.cancelled
                 }
             }
         }
@@ -241,7 +271,7 @@ struct SendKaChatMessageIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
-            throw KasiaError.networkError("Message is empty")
+            throw ShortcutIntentError(key: "Message is empty")
         }
 
         let target = try KaChatShortcutHelpers.resolveContact(from: contact)
@@ -256,11 +286,15 @@ struct SendKaChatMessageIntent: AppIntent {
             try await requestConfirmation(actionName: .send, dialog: IntentDialog(stringLiteral: question))
         } else {
             guard try await $message.requestConfirmation(for: message, dialog: IntentDialog(stringLiteral: question)) else {
-                throw KasiaError.networkError(AppLocalization.string("Cancelled."))
+                throw ShortcutIntentError.cancelled
             }
         }
 
-        try await ChatService.shared.sendMessage(to: target, content: text)
+        do {
+            try await ChatService.shared.sendMessage(to: target, content: text)
+        } catch {
+            throw ShortcutIntentError(wrapping: error)
+        }
         return .result(dialog: "Message sent to \(target.alias)")
     }
 }
@@ -287,7 +321,7 @@ struct SendKaChatPaymentIntent: AppIntent {
 
         // Match in-app guard from ChatDetailView.
         if amountSompi < 10_000_001 {
-            throw KasiaError.networkError(KaspaUnit.label("Minimum payment amount is 0.10000001 KAS"))
+            throw ShortcutIntentError(message: KaspaUnit.label(AppLocalization.string("Minimum payment amount is 0.10000001 KAS")))
         }
 
         let target = try KaChatShortcutHelpers.resolveContact(from: contact)
@@ -309,14 +343,19 @@ struct SendKaChatPaymentIntent: AppIntent {
             // iOS 16-17: confirm the amount parameter with the same question (the intent-level
             // result-based form is deprecated)
             guard try await $amountKAS.requestConfirmation(for: amountKAS, dialog: IntentDialog(stringLiteral: question)) else {
-                throw KasiaError.networkError(AppLocalization.string("Cancelled."))
+                throw ShortcutIntentError.cancelled
             }
         }
 
         // The Confirm above is the confirmation, on an unlocked phone (`.requiresAuthentication`):
         // no Face ID on sends, as in the app.
 
-        let txId = try await ChatService.shared.sendPayment(to: target, amountSompi: amountSompi, note: paymentNote)
+        let txId: String?
+        do {
+            txId = try await ChatService.shared.sendPayment(to: target, amountSompi: amountSompi, note: paymentNote)
+        } catch {
+            throw ShortcutIntentError(wrapping: error)
+        }
         // nil: deferred until your coins confirm. It sends on its own, so it isn't "sent" yet.
         guard txId != nil else {
             return .result(dialog: "Payment to \(recipient) is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again.")
@@ -344,12 +383,12 @@ struct SendKaChatAudioIntent: AppIntent {
 
         let data = audioFile.data
         guard !data.isEmpty else {
-            throw KasiaError.networkError("Audio file is empty")
+            throw ShortcutIntentError(key: "Audio file is empty")
         }
 
         let fileName = audioFile.filename.isEmpty ? "audio.webm" : audioFile.filename
         guard let mimeType = KaChatShortcutHelpers.audioMimeType(for: fileName) else {
-            throw KasiaError.networkError("Unsupported audio format")
+            throw ShortcutIntentError(key: "Unsupported audio format")
         }
 
         // Confirmed first, as a text message is (release audit 2026-11-27 C8).
@@ -360,11 +399,15 @@ struct SendKaChatAudioIntent: AppIntent {
             try await requestConfirmation(actionName: .send, dialog: IntentDialog(stringLiteral: question))
         } else {
             guard try await $audioFile.requestConfirmation(for: audioFile, dialog: IntentDialog(stringLiteral: question)) else {
-                throw KasiaError.networkError(AppLocalization.string("Cancelled."))
+                throw ShortcutIntentError.cancelled
             }
         }
 
-        try await ChatService.shared.sendAudio(to: target, audioData: data, fileName: fileName, mimeType: mimeType)
+        do {
+            try await ChatService.shared.sendAudio(to: target, audioData: data, fileName: fileName, mimeType: mimeType)
+        } catch {
+            throw ShortcutIntentError(wrapping: error)
+        }
         return .result(dialog: "Audio sent to \(target.alias)")
     }
 }
@@ -398,7 +441,7 @@ struct KaChatShortcutsProvider: AppShortcutsProvider {
             intent: SendKaChatMessageIntent(),
             phrases: [
                 "Send message in \(.applicationName)",
-                "Send a KaChat message in \(.applicationName)"
+                "Send a message in \(.applicationName)"
             ],
             shortTitle: "Send Message",
             systemImageName: "paperplane"

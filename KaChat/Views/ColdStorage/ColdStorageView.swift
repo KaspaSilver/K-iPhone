@@ -1855,7 +1855,7 @@ private struct ColdSendFlowView: View {
                     let frames = try QrFrameChunker.chunk(ColdStorageSendEngine.shared.toKspt(withoutHint))
                     step = .showingQR(withoutHint, frames)
                 } catch {
-                    step = .failed(error.localizedDescription)
+                    step = .failed(UserFacingError.message(for: error))
                 }
             } label: {
                 Text("Sign Without the Address Number")
@@ -2123,7 +2123,7 @@ private struct ColdSendFlowView: View {
             compoundHasMoreRounds = hasMore
             setMaxAmount()
         } catch {
-            step = .failed(error.localizedDescription)
+            step = .failed(UserFacingError.message(for: error))
         }
     }
 
@@ -2205,7 +2205,7 @@ private struct ColdSendFlowView: View {
                     reservedChange = nil
                 }
                 await MainActor.run {
-                    step = .failed(error.localizedDescription)
+                    step = .failed(UserFacingError.message(for: error))
                 }
             }
         }
@@ -2221,7 +2221,7 @@ private struct ColdSendFlowView: View {
                 step = .signed(unsignedTx, frames, decoded)
             }
         } catch {
-            step = .failed(error.localizedDescription)
+            step = .failed(UserFacingError.message(for: error))
         }
     }
 
@@ -2248,7 +2248,7 @@ private struct ColdSendFlowView: View {
             } catch {
                 await MainActor.run {
                     isBroadcasting = false
-                    broadcastError = error.localizedDescription
+                    broadcastError = UserFacingError.message(for: error)
                 }
             }
         }
@@ -2411,6 +2411,7 @@ struct CoinControlView: View {
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
+                    .accessibilityLabel(Text("More"))
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -2772,6 +2773,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Rename"))
         }
         .padding(.vertical, 4)
     }
@@ -2997,6 +2999,7 @@ private struct ColdStorageAddressVisibilityView: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Previous"))
             .disabled(page == 0)
             Spacer()
             Text("#\(page * pageSize) - #\(page * pageSize + pageSize - 1)")
@@ -3010,6 +3013,7 @@ private struct ColdStorageAddressVisibilityView: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Next"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -3062,7 +3066,7 @@ private struct ColdStorageAddressVisibilityView: View {
     @ViewBuilder
     private func usedTag(_ entry: ColdStorageAddressEntry, funded: Bool) -> some View {
         if funded {
-            Text(verbatim: "\(String(format: "%.4f", Double(entry.balanceSompi) / 100_000_000.0)) \(KaspaUnit.symbol)")
+            Text(verbatim: "\(KaspaUnit.plain(entry.balanceSompi)) \(KaspaUnit.symbol)")
                 .font(.caption2.weight(.semibold))
                 .foregroundColor(.accentColor)
         } else if let used = usedByAddress[entry.address] {
@@ -3354,7 +3358,7 @@ private struct ColdQuantumAddressAddSheet: View {
             onAdded(added)
             dismiss()
         case .failure(let error):
-            errorText = error.localizedDescription
+            errorText = UserFacingError.message(for: error)
         }
     }
 }

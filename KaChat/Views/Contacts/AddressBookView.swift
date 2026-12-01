@@ -258,7 +258,7 @@ struct AddressBookView: View {
             }
             showToast(message)
         } catch {
-            showToast(error.localizedDescription, style: .error)
+            showToast(UserFacingError.message(for: error), style: .error)
         }
     }
 
@@ -797,7 +797,7 @@ struct AddressBookEntryEditor: View {
             onDone(.saved)
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = UserFacingError.message(for: error)
         }
     }
 }

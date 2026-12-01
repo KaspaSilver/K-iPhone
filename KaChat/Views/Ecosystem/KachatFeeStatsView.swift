@@ -48,7 +48,8 @@ struct KachatFeeStatsView: View {
         .task { if stats == nil { await load() } }
     }
 
-    private func allTimeCard(_ sompi: UInt64) -> some View {
+    /// nil: the source can't tell (the chain copy's oldest events were trimmed), shown as "–".
+    private func allTimeCard(_ sompi: UInt64?) -> some View {
         VStack(spacing: 8) {
             Image(systemName: "chart.bar.xaxis")
                 .font(.title2)
@@ -56,11 +57,11 @@ struct KachatFeeStatsView: View {
             Text("All Time")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
-            Text(verbatim: kasText(sompi))
+            Text(verbatim: sompi.map(kasText) ?? "\u{2013}")
                 .font(.system(size: 34, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-            if let fiat = fiatText(sompi) {
+            if let fiat = sompi.flatMap(fiatText) {
                 Text(verbatim: fiat)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -73,16 +74,16 @@ struct KachatFeeStatsView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func periodCard(_ title: LocalizedStringKey, _ sompi: UInt64) -> some View {
+    private func periodCard(_ title: LocalizedStringKey, _ sompi: UInt64?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
-            Text(verbatim: kasText(sompi))
+            Text(verbatim: sompi.map(kasText) ?? "\u{2013}")
                 .font(.system(size: 22, weight: .bold, design: .rounded))
                 .minimumScaleFactor(0.5)
                 .lineLimit(1)
-            Text(verbatim: fiatText(sompi) ?? " ")
+            Text(verbatim: sompi.flatMap(fiatText) ?? " ")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }

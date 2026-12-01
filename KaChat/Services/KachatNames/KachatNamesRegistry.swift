@@ -806,75 +806,64 @@ final class KachatNamesRegistry: ObservableObject {
     }
 
     /// What usernames have paid the network over the last 7 and 30 days and all time, in sompi
-    /// (the Usernames screen's stats button). A name's price is paid to miners as fee.
+    /// (the Usernames screen's stats button). A name's price is paid to miners as fee. nil: this
+    /// source can't tell (the screen shows "–").
     struct FeeStats: Equatable {
-        var last7d: UInt64
-        var last30d: UInt64
-        var total: UInt64
+        var last7d: UInt64?
+        var last30d: UInt64?
+        var total: UInt64?
     }
 
     /// The indexer's `/names/activity/stats` fees (every .kachat transaction's inputs minus
     /// outputs, once each) for 7 days and all time; 30 days from its `last30d` once served
     /// (INDEXER_HANDOFF.md), until then the registry prices of the last 30 days' activity, which
-    /// leave out only the network fee (about 0.1%). Without an indexer, all three from the walked
-    /// events' prices.
+    /// leave out only the network fee (about 0.1%). Without an indexer, or one with no fee totals,
+    /// all three from the chain copy: its walked events and its day totals, which unlike the
+    /// events are never trimmed (audit 2026-12-01 M10).
     func feeStats() async throws -> FeeStats {
-        try await prepare()
-        guard let params = service.manifest?.params else { throw KachatNames.Failure("no manifest") }
+        let m = try await prepare()
+        let params = m.params
         let now = KachatNames.nowMs()
         let day: Int64 = 86_400_000
         if case .indexer(let base) = source {
-            let stats: KachatNames.IndexerAPI.NamesStatsJSON = try await Self.get(base, "/names/activity/stats")
-            guard let fees = stats.fees, let total = UInt64(fees.total), let week = fees.last7d.flatMap(UInt64.init) else {
-                throw KachatNames.Failure("the names indexer has no fee totals")
+            let stats: KachatNames.IndexerAPI.NamesStatsJSON? = try? await Self.get(base, "/names/activity/stats")
+            if let fees = stats?.fees, let total = UInt64(fees.total), let week = fees.last7d.flatMap(UInt64.init) {
+                if let month = fees.last30d.flatMap(UInt64.init) {
+                    return FeeStats(last7d: week, last30d: month, total: total)
+                }
+                // Page the activity back past 30 days (about 200 events a page).
+                var events: [KachatNames.Event] = []
+                var cursor: String?
+                for _ in 0..<25 {
+                    let path = "/names/activity?length=200" + (cursor.map { "&cursor=\($0)" } ?? "")
+                    let page: KachatNames.IndexerAPI.EventsJSON = try await Self.get(base, path)
+                    events += page.events.map(\.event)
+                    cursor = page.next
+                    guard let next = cursor, !next.isEmpty,
+                          let oldest = events.last?.at, oldest > now - 30 * day else { break }
+                }
+                let month = KachatNames.RegistryState.pricesPaid(events, since: now - 30 * day, params: params)
+                // never below the week's own total, which includes network fees
+                return FeeStats(last7d: week, last30d: max(month, week), total: total)
             }
-            if let month = fees.last30d.flatMap(UInt64.init) {
-                return FeeStats(last7d: week, last30d: month, total: total)
-            }
-            // Page the activity back past 30 days (about 200 events a page).
-            var events: [KachatNames.Event] = []
-            var cursor: String?
-            for _ in 0..<25 {
-                let path = "/names/activity?length=200" + (cursor.map { "&cursor=\($0)" } ?? "")
-                let page: KachatNames.IndexerAPI.EventsJSON = try await Self.get(base, path)
-                events += page.events.map(\.event)
-                cursor = page.next
-                guard let next = cursor, !next.isEmpty,
-                      let oldest = events.last?.at, oldest > now - 30 * day else { break }
-            }
-            let month = Self.pricesPaid(events, since: now - 30 * day, params: params)
-            // never below the week's own total, which includes network fees
-            return FeeStats(last7d: week, last30d: max(month, week), total: total)
+            AppLog.log("[KachatNames] the names indexer sent no fee totals; counting them from the chain copy")
         }
-        let events = try readChainState().events
+        let state: KachatNames.RegistryState
+        if source == .chain {
+            state = try readChainState()
+        } else {
+            // the standby copy: fee totals don't need it to the minute, only read to the tip once
+            await loadChainCopyIfNeeded(m)
+            guard let st = chainState, st.reachedTip == true else {
+                throw KachatNames.Failure("the names indexer has no fee totals and the chain copy isn't read yet")
+            }
+            state = st
+        }
         return FeeStats(
-            last7d: Self.pricesPaid(events, since: now - 7 * day, params: params),
-            last30d: Self.pricesPaid(events, since: now - 30 * day, params: params),
-            total: Self.pricesPaid(events, since: Int64.min, params: params)
+            last7d: state.pricesPaid(since: now - 7 * day, params: params),
+            last30d: state.pricesPaid(since: now - 30 * day, params: params),
+            total: state.pricesPaid(since: Int64.min, params: params)
         )
-    }
-
-    /// The registry prices `events` paid after `since` (ms): a registration's first period at the
-    /// register price and the rest at the renewal price; renewals and extensions per period.
-    /// Imports paid nothing here, and the other operations pay only the network fee.
-    private nonisolated static func pricesPaid(_ events: [KachatNames.Event], since: Int64, params: KachatNames.Params) -> UInt64 {
-        var sum: UInt64 = 0
-        var seen = Set<String>()
-        for e in events {
-            guard let at = e.at, at > since, let name = e.name, seen.insert(e.id).inserted else { continue }
-            // a server's number: kept to what a name can hold, so the price can't overflow
-            let years = min(max(e.years ?? 1, 1), max(params.maxYears, 1))
-            let length = name.utf8.count
-            let paid: UInt64
-            switch e.op {
-            case "register": paid = params.registerCost(forLength: length, years: years)
-            case "renew", "extend": paid = params.renewPrice(forLength: length).multipliedReportingOverflow(by: UInt64(years)).partialValue
-            default: continue
-            }
-            let (next, overflow) = sum.addingReportingOverflow(paid)
-            if !overflow { sum = next }
-        }
-        return sum
     }
 
     /// The fixed prices (registry v4, baked into the pinned templates): sompi for a name's first
@@ -2192,8 +2181,8 @@ final class KachatNamesNotifier {
     }
 }
 
-/// Local reminders for this wallet's .kachat names: renewal opens, the name expired, a week
-/// before grace ends (mainnet) and a day before (the last call). The indexer's renewal and expiry
+/// Local reminders for this wallet's .kachat names: renewal opens, 3 days and 1 day before
+/// expiry, the name expired, a week before grace ends (mainnet) and a day before (the last call). The indexer's renewal and expiry
 /// pushes reach only the chatting address and stop at expiry, so the phone schedules every
 /// reminder for a name on another address (XP-024) or when push is off, and the grace-ending ones
 /// for every name (owner, 2026-11-27). Nothing leaves the phone. Rescheduled on every notifier check: a
@@ -2206,6 +2195,10 @@ enum KachatNameReminders {
     private static let root = "kachat-reminder-"
     /// The first build's ids, one device-wide set: removed wherever they are found.
     private static let legacyPrefix = "kachat-local-"
+    /// The most reminders waiting at once across this phone's accounts (iOS keeps 64 in all,
+    /// for every kind of notification), and what the signed-in account always gets.
+    private static let maximumPending = 48
+    private static let minimumBudget = 12
 
     /// A short, stable tag for a wallet in the ids (the address's last 12 characters).
     private static func walletTag(_ wallet: String) -> String {
@@ -2284,9 +2277,21 @@ enum KachatNameReminders {
             let pushCovered = pushCoversChatting && chattingKey != nil && n.owner == chattingKey
             if !pushCovered {
                 let renewAt = p.renewOpens(expiresAt: n.expiresAt)
+                let renewBody = S("Renewal is open: renew it before %@ to keep it.", KachatNamesActions.dayString(n.expiresAt))
                 if renewAt > now {
-                    wanted[base + "renew"] = (renewAt, S("Renew %@", display),
-                                              S("Renewal is open: renew it before %@ to keep it.", KachatNamesActions.dayString(n.expiresAt)), n.name)
+                    wanted[base + "renew"] = (renewAt, S("Renew %@", display), renewBody, n.name)
+                }
+                // 3 days and 1 day before expiry, as the indexer's pushes for the chatting address
+                // (audit 2026-12-01 M9). Never before renewal opens: on testnet's short clock both
+                // land on renewal opening, where the renew reminder already rings, so they're skipped.
+                let day: Int64 = 86_400_000
+                let threeDays = max(KachatNames.clampedSum(n.expiresAt, -3 * day), renewAt)
+                let oneDay = max(KachatNames.clampedSum(n.expiresAt, -day), renewAt)
+                if threeDays > now, threeDays != renewAt, threeDays < n.expiresAt {
+                    wanted[base + "3days"] = (threeDays, S("%@ expires in 3 days", display), renewBody, n.name)
+                }
+                if oneDay > now, oneDay != renewAt, oneDay != threeDays, oneDay < n.expiresAt {
+                    wanted[base + "1day"] = (oneDay, S("%@ expires tomorrow", display), renewBody, n.name)
                 }
                 if n.expiresAt > now {
                     wanted[base + "grace"] = (n.expiresAt, S("%@ has expired", display), renewBy, n.name)
@@ -2306,9 +2311,17 @@ enum KachatNameReminders {
                 wanted[base + "lastcall"] = (lastCall, S("%@ has expired", display), renewBy, n.name)
             }
         }
-        let stale = pending.filter { wanted[$0] == nil }
+        // iOS keeps at most 64 waiting notifications and silently drops the rest, so only the
+        // soonest are scheduled, leaving room for the app's others and other accounts' reminders;
+        // the later ones are added by a later check as these ring (audit 2026-12-01 M9). What's
+        // planned is all that's added, so nothing iOS dropped is re-added on every check.
+        let otherWallets = all.filter { $0.hasPrefix(root) && !$0.hasPrefix(prefix) }.count
+        let budget = max(Self.minimumBudget, Self.maximumPending - otherWallets)
+        let planned = Dictionary(
+            uniqueKeysWithValues: wanted.sorted { ($0.value.date, $0.key) < ($1.value.date, $1.key) }.prefix(budget).map { ($0.key, $0.value) })
+        let stale = pending.filter { planned[$0] == nil }
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
-        for (id, r) in wanted where pendingSound[id] != playSound {
+        for (id, r) in planned where pendingSound[id] != playSound {
             let content = UNMutableNotificationContent()
             content.title = r.title
             content.body = r.body

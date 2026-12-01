@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Отмена";
+"Back" = "Назад";
+"Search" = "Поиск";
+"To" = "Кому";
+"Message" = "Сообщение";
+"Send" = "Отправить";
+"Share to K" = "Поделиться в K";
+"New Message" = "Новое сообщение";
+"Preparing share..." = "Подготовка...";
+"Recent" = "Недавние";
+"Choose Contact" = "Выберите контакт";
+"No contacts available. Add contacts in K first." = "Нет контактов. Сначала добавьте контакты в K.";
+"Queuing..." = "Добавление в очередь...";
+"Edit in K instead" = "Редактировать в K";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "«Отправить» ставит сообщение в очередь; K доставит его в блокчейн, как только откроется.";
+"Queued - sends the moment K opens." = "В очереди - отправится, как только откроется K.";
+"Queued - K opens this chat with your message ready to edit." = "В очереди - K откроет этот чат с вашим сообщением, готовым к правке.";
+"No text, link, or image found in this share." = "В этом материале нет текста, ссылки или изображения.";
+"Nothing to send - type a message first." = "Нечего отправлять - сначала введите сообщение.";
+"Select a contact first." = "Сначала выберите контакт.";
+"Could not queue this share. Please try again." = "Не удалось поставить в очередь. Попробуйте ещё раз.";

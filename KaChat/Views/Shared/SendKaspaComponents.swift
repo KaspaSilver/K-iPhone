@@ -742,6 +742,47 @@ struct SendStepChip: View {
 }
 
 /// The question a step asks, big, at the top of its content ("Who are you sending to?").
+/// A first step that slides up as a full-height sheet, as Send's "What are you sending?" (owner,
+/// 2026-12-01: Receive, Swap and Buy open the same way): the title in the step header, the big
+/// question, the choices, and Cancel pinned at the bottom.
+struct StepChoiceSheet<Content: View>: View {
+    let title: LocalizedStringKey
+    let question: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text(title))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    SendStepQuestion(text: question)
+                    content()
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(Color(.systemBackground))
+        .safeAreaInset(edge: .bottom) {
+            Button { dismiss() } label: {
+                Text("Cancel")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background(Capsule().fill(.regularMaterial))
+                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+    }
+}
+
 struct SendStepQuestion: View {
     let text: LocalizedStringKey
 
@@ -1848,7 +1889,8 @@ extension SendSource {
             : index <= wallet.maxSpendingAddressIndex
         guard index >= 0, revealed, let address = wallet.spendingAddress(at: index) else { return nil }
         let label = wallet.ownAddressLabel(for: address)
-            ?? "Address #\(WalletManager.addressNumber(forIndex: index))"
+            ?? String(format: AppLocalization.string("Address #%lld"), locale: AppLocalization.locale,
+                      Int64(WalletManager.addressNumber(forIndex: index)))
         return .spending(index: index, address: address, label: label)
     }
 }

@@ -368,8 +368,11 @@ final class NodePoolService: ObservableObject {
     /// doesn't resume scanning on a tab that paused it, nor does the Chats tab resume it while
     /// the app is in the background.
     private enum DiscoveryPauseReason: Hashable {
-        /// Off the Chats tab, or browsing a website (`pauseDiscovery()`).
+        /// Off the Chats tab (`pauseDiscovery()`).
         case screen
+        /// Browsing a website (`pauseDiscoveryForBrowsing()`): closing the site lifts only this,
+        /// so a site closed over another tab doesn't resume scanning there (audit 2026-12-01 L20).
+        case browsing
         /// The app is in the background (`enterBackground`).
         case background
     }
@@ -388,6 +391,18 @@ final class NodePoolService: ObservableObject {
     /// which is the destructive all-or-nothing teardown.
     func pauseDiscovery() async {
         await pauseDiscovery(for: .screen)
+    }
+
+    /// A website opened in K's browser (`InAppBrowserScreen`): paused for as long as it shows,
+    /// whatever tab is under it.
+    func pauseDiscoveryForBrowsing() async {
+        await pauseDiscovery(for: .browsing)
+    }
+
+    /// The website closed: lifts only the browsing pause, so a tab that paused discovery keeps it
+    /// paused.
+    func resumeDiscoveryAfterBrowsing() async {
+        await resumeDiscovery(for: .browsing)
     }
 
     private func pauseDiscovery(for reason: DiscoveryPauseReason) async {
@@ -772,8 +787,10 @@ final class NodePoolService: ObservableObject {
             return sent
         } catch let unknown as SendOutcomeUnknownError {
             // Coins are deliberately not held: a resend then picks the same ones, so at most one
-            // of the two can land. Held, it would pick others and both could pay.
+            // of the two can land. Held, it would pick others and both could pay. Remembered, so
+            // the next automatic pick leads with one of them (`conflictingOutpoint`).
             ChatService.shared.releaseSubmitHold(hold)
+            ChatService.shared.markUnknownOutcome(spent)
             ChatService.shared.invalidateUtxoCache()
             throw unknown
         } catch {
@@ -1740,13 +1757,23 @@ final class NodePoolService: ObservableObject {
                     deadStandInKeys.insert(endpoint.key)
                     await connectionPool.removeConnection(for: endpoint)
                 }
+                await subscriptionManager?.forgetStandby(amongKeys: Set(dead.map(\.key)))
                 AppLog.log("[NodePool] Public wss node(s) stopped answering, replacing: %@",
                            dead.map(\.key).joined(separator: ", "))
                 standIns = await registry.publicFallbackEndpoints()
             }
         }
-        if !standIns.isEmpty {
-            await considerHandBack(standIns: Set(standIns.map(\.key)), now: now)
+        // A subscription live on a node the registry no longer has is on a stand-in that was
+        // dropped (a failover onto a stand-in standby): the hand-back must still run, or it
+        // stays there (audit 2026-12-01 M8). Only while subscribed: one that failed there moves
+        // on by itself, and the search for new stand-ins below must not wait on it.
+        var standInKeys = Set(standIns.map(\.key))
+        if let manager = subscriptionManager, manager.state == .subscribed,
+           let primary = manager.primaryEndpoint, await registry.get(primary) == nil {
+            standInKeys.insert(primary.key)
+        }
+        if !standInKeys.isEmpty {
+            await considerHandBack(standIns: standInKeys, now: now)
             return
         }
         if usingPublicFallback {
@@ -1903,6 +1930,9 @@ final class NodePoolService: ObservableObject {
         publicFallbackCooldown = 60
         deadStandInKeys = []
         for endpoint in gone { await connectionPool.removeConnection(for: endpoint) }
+        // A stand-in left as the subscription's standby goes too, or the next failover lands on
+        // a node that's gone (audit 2026-12-01 M8).
+        await subscriptionManager?.forgetStandby(amongKeys: Set(gone.map(\.key)))
         guard !gone.isEmpty || wasUsing else { return }
         AppLog.log("[NodePool] Public wss nodes dropped (%@)", reason)
         if reconnect { await subscriptionManager?.reconnectToBestNodeIfNeeded() }

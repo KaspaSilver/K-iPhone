@@ -1,7 +1,7 @@
 /* Permission prompts (Info.plist usage descriptions). Keep in step with KaChat/Resources/Info.plist. */
 "NSCameraUsageDescription" = "K, kişi eklerken QR kodlarını taramak ve sohbette göndermek üzere fotoğraf ve video çekmek için kamerayı kullanır.";
 "NSMicrophoneUsageDescription" = "K, sesli mesajları ve sohbette göndermek için çektiğiniz videoların sesini kaydetmek için mikrofonu kullanır.";
-"NSFaceIDUsageDescription" = "Face ID, Ayarlar’da açıksa kurtarma ifadenizin kilidini açmak ve yeniden giriş yapmak için kullanılır.";
+"NSFaceIDUsageDescription" = "K, kurtarma ifadenizi ve özel anahtarlarınızı göstermek, hesap silmeyi ve .kachat ad işlemlerini onaylamak ve Ayarlar’da açıksa yeniden giriş yapmak için Face ID kullanır.";
 "NSLocalNetworkUsageDescription" = "K, yerel ağınızdaki bir Kaspa düğümüne veya Nextcloud sunucusuna yalnızca siz birini ayarlarsanız bağlanır.";
 "NFCReaderUsageDescription" = "K, kurtarma ifadenizin şifreli yedeğini akıllı kartınıza kaydetmek ve geri yüklemek için NFC kullanır.";
 "NSPhotoLibraryAddUsageDescription" = "K, alınan görüntüleri fotoğraf arşivinize kaydeder.";

@@ -627,6 +627,9 @@ final class WalletManager: ObservableObject {
 
         await PushNotificationManager.shared.unregister()
         ChatService.shared.stopPolling()
+        // Posts notifications stop with the account (audit 2026-12-01 M7); the next sign-in
+        // starts them again (MainTabView's onAppear, or the service's own account watcher).
+        KaPostsNotificationService.shared.stop()
         // Its half-typed messages and its banners go with it: the next account to sign in
         // must not find them, and a banner's Reply would send from that account.
         ChatService.shared.discardDrafts(forWallet: wallet.publicAddress)

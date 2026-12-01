@@ -3338,7 +3338,6 @@
 "Back to Top" = "بازگشت به بالا";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "پست‌ها هنوز در تست‌نت در دسترس نیستند";
-"Their profile: posts, replies and followers." = "نمایه او: پست‌ها، پاسخ‌ها و دنبال‌کنندگان.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "در انتظار پاسخ";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "۳۰ روز گذشته";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "قیمت نام کاربری به‌عنوان کارمزد شبکه به ماینرهای کاسپا پرداخت می‌شود. K چیزی برنمی‌دارد.";
 "Couldn't load username fees." = "بارگیری کارمزد نام‌های کاربری ممکن نشد.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "ویرایش پست زمان‌بندی‌شده";
+"This post is about to go out, so it can't be edited." = "این پست در آستانهٔ انتشار است، بنابراین نمی‌توان آن را ویرایش کرد.";
+"This post has already gone out, so it can't be edited." = "این پست قبلاً منتشر شده است، بنابراین نمی‌توان آن را ویرایش کرد.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "پست ویرایش‌شده زمان‌بندی نشد. در پیش‌نویس‌ها ذخیره شده است.";
+"Couldn't save the changes" = "ذخیرهٔ تغییرات ممکن نشد";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "تغییرات این پست در حال ذخیره است. چند لحظه دیگر دوباره امتحان کنید.";
+"This post is busy right now. Try again in a moment." = "این پست در حال حاضر مشغول است. چند لحظه دیگر دوباره امتحان کنید.";
+"This post changed while you were editing it, so your changes weren't saved." = "این پست در حین ویرایش شما تغییر کرد، بنابراین تغییرات شما ذخیره نشد.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "نتوانستیم بررسی کنیم که این پست ارسال شده است یا نه، بنابراین تغییری نکرد. چند لحظه دیگر دوباره امتحان کنید.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "حساب عوض شد، بنابراین پست ویرایش‌شده زمان‌بندی نشد. در پیش‌نویس‌های همان حساب ذخیره شده است.";
+"Posts is turned off." = "پست‌ها خاموش است.";
+"%@ liked your post" = "%@ پست شما را پسندید";
+"%@ disliked your post" = "%@ پست شما را نپسندید";
+"%@ tipped your post" = "%@ به پست شما انعام داد";
+"%1$@ tipped your post: %2$@" = "%1$@ به پست شما انعام داد: %2$@";
+"%@ replied to your post" = "%@ به پست شما پاسخ داد";
+"%@ quoted your post" = "%@ پست شما را نقل کرد";
+"%@ reposted your post" = "%@ پست شما را بازنشر کرد";
+"%@ followed you" = "%@ شما را دنبال کرد";
+"%@ mentioned you in a post" = "%@ در یک پست از شما نام برد";
+"%@ interacted with your post" = "%@ با پست شما تعامل کرد";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "این پست برای سکه‌هایی که روی آن‌ها زمان‌بندی شده بیش از حد طولانی است. آن را لغو کنید و دوباره زمان‌بندی کنید.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "تجمیع، کلید این نشانی را روی زنجیره می‌گذارد، پس سکه‌های آن به یک نشانی جدید محافظت‌شده در برابر کوانتوم در این حساب منتقل می‌شوند.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K نتوانست سکه‌های این آدرس را پیش از معامله برای بررسی بخواند. چیزی ارسال نشد. کمی بعد دوباره امتحان کنید.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "یک پست زمان‌بندی‌شده تا زمان انتشار، سکه‌هایی را روی این آدرس نگه داشته است. چیزی ارسال نشد. از آدرس دیگری معامله کنید، یا پس از انتشار پست.";
+"Not Saved" = "ذخیره نشد";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "این نشانی یکی از حساب‌های خود شماست، بنابراین نام و تنظیم اعلان آن ذخیره نشد.";
+"%@ expires in 3 days" = "%@ تا ۳ روز دیگر منقضی می‌شود";
+"%@ expires tomorrow" = "%@ فردا منقضی می‌شود";
+"No .kachat registry manifest: %@" = "مانیفست رجیستری .kachat وجود ندارد: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "مانیفست .kachat از یک اجرای آزمایشی است؛ آن رجیستری وجود ندارد";
+"The node is on %@, not %@" = "نود روی %@ است، نه %@";
+"The signing key is not the key the transaction was built for" = "کلید امضا همان کلیدی نیست که تراکنش برای آن ساخته شده است";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ روی زنجیره نیست (یا با شناسه کاوننت رجیستری نیست)";
+"Profile: %@" = "پروفایل: %@";
+"The node accepted %@, expected %@" = "نود %@ را پذیرفت، انتظار می‌رفت %@";
+"Amount is empty" = "مبلغ خالی است";
+"Amount is zero" = "مبلغ صفر است";
+"Amount must be greater than zero" = "مبلغ باید بیشتر از صفر باشد";
+"Invalid amount format" = "قالب مبلغ نامعتبر است";
+"Use up to 8 decimal places" = "حداکثر ۸ رقم اعشار وارد کنید";
+"Could not derive spending address" = "آدرس خرج ساخته نشد";
+"Could not derive this spending address" = "این آدرس خرج ساخته نشد";
+"Could not derive the quantum address's key" = "کلید آدرس کوانتومی ساخته نشد";
+"Selected UTXOs are no longer available - please reselect" = "UTXOهای انتخاب‌شده دیگر در دسترس نیستند - دوباره انتخاب کنید";
+"Insufficient spendable funds for compaction" = "موجودی قابل خرج برای ادغام کافی نیست";
+"Not enough spendable UTXOs for compaction" = "UTXO قابل خرج برای ادغام کافی نیست";
+"No UTXOs available. Your account may be empty." = "هیچ UTXOای در دسترس نیست. ممکن است حسابتان خالی باشد.";
+"Zero balance: add funds to your wallet and try again." = "موجودی صفر است: به کیف پولتان وجه اضافه کنید و دوباره امتحان کنید.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "این‌ها پاداش‌های استخراج (coinbase) هستند که هنوز بالغ نشده‌اند. هر کدام مدت کوتاهی (حدود ۱ تا ۲ دقیقه) پس از استخراج قابل خرج می‌شود - کمی بعد دوباره امتحان کنید.";
+"The network is still confirming your last message. Please try again in a moment." = "شبکه هنوز در حال تأیید آخرین پیام شماست. لطفاً کمی بعد دوباره امتحان کنید.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "این iPhone نتوانست کلید امنی را که از کیف پولتان محافظت می‌کند بسازد. آن را دوباره راه‌اندازی کنید و دوباره امتحان کنید.";
+"Only the group admin can change membership." = "فقط مدیر گروه می‌تواند اعضا را تغییر دهد.";
+"Only the group admin can change the group photo." = "فقط مدیر گروه می‌تواند عکس گروه را تغییر دهد.";
+"Only the group admin can rename the group." = "فقط مدیر گروه می‌تواند نام گروه را تغییر دهد.";
+"Only the group admin can resend invites." = "فقط مدیر گروه می‌تواند دعوت‌ها را دوباره بفرستد.";
+"Missing group secrets" = "کلیدهای گروه موجود نیستند";
+"Unknown group." = "گروه ناشناخته.";
+"No account to save group keys for" = "حسابی برای ذخیرهٔ کلیدهای گروه وجود ندارد";
+"Message is empty" = "پیام خالی است";
+"Audio file is empty" = "فایل صوتی خالی است";
+"Unsupported audio format" = "قالب صوتی پشتیبانی نمی‌شود";
+"Image is empty" = "تصویر خالی است";
+"Could not locate shared image" = "تصویر هم‌رسانی‌شده پیدا نشد";
+"Shared image could not be decoded" = "تصویر هم‌رسانی‌شده خوانده نشد";
+"Invalid channel name" = "نام اتاق نامعتبر است";
+"Invalid node address" = "آدرس نود نامعتبر است";
+"Invalid Kaspa REST API URL" = "نشانی Kaspa REST API نامعتبر است";
+"The Kaspa REST API is busy" = "Kaspa REST API مشغول است";
+"The indexer isn't answering" = "ایندکسر پاسخ نمی‌دهد";
+"Too much history to read from the chain" = "تاریخچه برای خواندن از زنجیره بیش از حد زیاد است";
+"No active nodes available" = "هیچ نود فعالی در دسترس نیست";
+"Connection timeout" = "مهلت اتصال تمام شد";
+"Request timeout" = "مهلت درخواست تمام شد";
+"Connection lost" = "اتصال قطع شد";
+"Connection failed" = "اتصال ناموفق بود";
+"Pending payment not found for retry" = "پرداخت در انتظار برای تلاش دوباره پیدا نشد";
+"Invalid URL" = "نشانی نامعتبر است";
+"Server error" = "خطای سرور";
+"Resource not found" = "منبع پیدا نشد";
+"Bad request" = "درخواست نامعتبر";
+"Invalid response" = "پاسخ نامعتبر";
+"Unexpected response" = "پاسخ غیرمنتظره";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Kaspa کافی نیست: %@ KAS دارید و این کار %@ KAS لازم دارد.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "این ارسال به بیش از %lld ورودی نیاز دارد. اول UTXOهای این آدرس را ادغام کنید، سپس دوباره امتحان کنید.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "ورودی‌های زیادی انتخاب شده‌اند (%lld). تراکنش‌های Kaspa حدود %lld ورودی را می‌پذیرند - کمتر انتخاب کنید یا اول این آدرس را ادغام کنید.";
+"Renamed, but %lld member(s) may not have received the update yet." = "نام تغییر کرد، اما ممکن است %lld عضو هنوز به‌روزرسانی را دریافت نکرده باشند.";
+"The group key changed, but %lld member(s) may not have received it yet." = "کلید گروه تغییر کرد، اما ممکن است %lld عضو هنوز آن را دریافت نکرده باشند.";
+"%lld invite(s) still could not be sent." = "هنوز %lld دعوت ارسال نشد.";
+"The scan was cancelled." = "اسکن لغو شد.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "کارتی به‌موقع پیدا نشد. دوباره امتحان کنید و کارت را صاف روی بالای پشت iPhone نگه دارید.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "کارت خیلی زود دور شد. آن را ثابت نگه دارید و دوباره امتحان کنید. اگر ذخیره نیمه‌کاره ماند، پشتیبان قبلی هنوز روی کارت است.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "این کارت هنوز نرم‌افزار KaChat-NFC را ندارد. آن را از صفحهٔ NFC Card در Kaspa Quick Start بارگذاری کنید.";
+"Wrong PIN. %lld tries left." = "PIN اشتباه است. %lld تلاش باقی مانده است.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "PIN این کارت پس از تلاش‌های اشتباه زیاد قفل شده و دیگر نمی‌توان پشتیبانی را از آن خواند. به جای آن از ۱۲ یا ۲۴ کلمهٔ خود استفاده کنید.";
+"There's no backup on this card." = "پشتیبانی روی این کارت نیست.";
+"This card has no PIN yet, so it has no backup on it." = "این کارت هنوز PIN ندارد، پس پشتیبانی هم روی آن نیست.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "این کارتی نیست که اول اسکن کردید. با کارتی که می‌خواهید استفاده کنید از نو شروع کنید.";
+"This account's backup is too large for the card." = "پشتیبان این حساب برای کارت بیش از حد بزرگ است.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "این عبارت عبور با این پشتیبان مطابقت ندارد. باید دقیقاً یکسان باشد، از جمله حروف بزرگ و فاصله‌ها.";
+"This account has no passphrase, so it can't be backed up to a card." = "این حساب عبارت عبور ندارد، پس نمی‌توان از آن روی کارت پشتیبان گرفت.";
+"This backup can't be read. It may have been made by a newer version of K." = "این پشتیبان خوانده نمی‌شود. ممکن است با نسخهٔ جدیدتری از K ساخته شده باشد.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "ذخیره تأیید نشد، پس به این کارت اعتماد نکنید. دوباره امتحان کنید.";
+"This account's 12 or 24 words couldn't be read on this device." = "۱۲ یا ۲۴ کلمهٔ این حساب روی این دستگاه خوانده نشد.";
+"The card reported a problem (%@). Try again." = "کارت مشکلی گزارش کرد (%@). دوباره امتحان کنید.";
+"Hold your card flat against the top back of your iPhone." = "کارت را صاف روی بالای پشت iPhone نگه دارید.";
+"More than one card was found. Hold just one." = "بیش از یک کارت پیدا شد. فقط یکی را نگه دارید.";
+"Card found." = "کارت پیدا شد.";
+"Backup saved." = "پشتیبان ذخیره شد.";
+"Backup erased." = "پشتیبان پاک شد.";
+"Backup read." = "پشتیبان خوانده شد.";
+"Saving. Keep the card still." = "در حال ذخیره. کارت را ثابت نگه دارید.";
+"Reading. Keep the card still." = "در حال خواندن. کارت را ثابت نگه دارید.";
+"You need 12 or 24 words - the clipboard holds %lld." = "به ۱۲ یا ۲۴ کلمه نیاز دارید - کلیپ‌بورد %lld کلمه دارد.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld کلمه از کلمات جای‌گذاری‌شده معتبر نیستند. نسخهٔ خود را بررسی کنید و دوباره امتحان کنید.";
+"Never" = "هرگز";
+"In progress" = "در حال انجام";
+"Connecting" = "در حال اتصال";
+"Pause" = "توقف";
+"Minimum payment amount is 0.10000001 KAS" = "حداقل مبلغ پرداخت 0.10000001 KAS است";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "پرداخت به %@ منتظر تأیید کوین‌های شماست. کمی بعد خودش ارسال می‌شود، پس دوباره نفرستید.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "چه چیزی را می‌خواهید مبادله کنید؟";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "تغییر جهت";
+"What do you want to get?" = "چه چیزی می‌خواهید دریافت کنید؟";
+"Choose a Coin" = "یک کوین انتخاب کنید";
+"Which address do you want to swap with?" = "با کدام آدرس می‌خواهید مبادله کنید؟";
+"Your Kaspa and kUSDT both come from and land on this address." = "کاسپا و kUSDT شما هر دو از این آدرس می‌روند و به همین آدرس می‌رسند.";
+"Buy kUSDT with Debit Card" = "خرید kUSDT با کارت بانکی";
+"Buying with a debit card is only available on mainnet." = "خرید با کارت بانکی فقط در شبکهٔ اصلی در دسترس است.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "%lld مبادله حذف شود؟";
+"Selected" = "انتخاب‌شده";
+"Not Selected" = "انتخاب‌نشده";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "چه چیزی می‌خواهید بخرید؟";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "کاسپا با kUSDT";
+"Kaspa with Other Cryptos" = "کاسپا با رمزارزهای دیگر";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "بین کاسپا و kUSDT، مستقیماً روی یکی از آدرس‌هایتان مبادله کنید.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "بین کاسپا و بیت‌کوین، اتریوم، USDT و بیشتر مبادله کنید.";

@@ -55,6 +55,10 @@ final class KaPostsAPIClient: ObservableObject {
         case tooLong
         /// The action was made as another account than the one open now: never signed or sent.
         case accountChanged
+        /// An edited scheduled post: a coin the original spends is gone, so it has gone out.
+        case scheduledAlreadySent
+        /// Posts is turned off: nothing is scheduled with the indexer (audit 2026-12-01 L13).
+        case postsOff
 
         /// The indexer's own "nothing like that here" answer (`NOT_FOUND`): for a cancel, it
         /// holds no still-scheduled post with that id. Every other answer (rate limit, bad
@@ -73,6 +77,8 @@ final class KaPostsAPIClient: ObservableObject {
             case .badResponse: return AppLocalization.string("Unexpected response from the KaPost indexer")
             case .missingWallet: return AppLocalization.string("No active wallet")
             case .accountChanged: return AppLocalization.string("The account changed, so this wasn't sent.")
+            case .scheduledAlreadySent: return AppLocalization.string("This post has already gone out, so it can't be edited.")
+            case .postsOff: return AppLocalization.string("Posts is turned off.")
             }
         }
     }
@@ -1190,7 +1196,10 @@ extension KaPostsAPIClient {
     /// Builds and signs the post transaction for `text` without submitting it. `expectedOwner`
     /// is the account the post was scheduled as: checked here, after the caller's mention lookup
     /// waited, and again in the send queue, so another account never signs it (audit 2026-11-29).
-    func buildScheduledPost(text: String, mentionedPubkeys: [String] = [], expectedOwner: String? = nil) async throws -> ScheduledTransaction {
+    /// `reusing` (an edit, owner 2026-12-01) is the original's coins: the new version spends only
+    /// those, so at most one of the two can ever go out; `avoidingIds` is the id of every version
+    /// so far (`KaPostScheduledEntry.allIds`), none of which the new one may have.
+    func buildScheduledPost(text: String, mentionedPubkeys: [String] = [], expectedOwner: String? = nil, reusing: [String]? = nil, avoidingIds: Set<String> = []) async throws -> ScheduledTransaction {
         try Self.checkOwner(expectedOwner)
         let marked = Self.kaChatMarker + text
         let b64 = KaPostsProtocol.b64(marked)
@@ -1217,7 +1226,7 @@ extension KaPostsAPIClient {
             // The queue may have waited behind other sends.
             try Self.checkOwner(expectedOwner ?? wallet.publicAddress)
             let scheduled = try await Self.buildScheduledTransaction(
-                payload: payload, address: wallet.publicAddress, privateKey: privateKey
+                payload: payload, address: wallet.publicAddress, privateKey: privateKey, reusing: reusing, avoidingIds: avoidingIds
             )
             ChatService.shared.reserveOutpointKeys(scheduled.spentOutpoints)
             return scheduled
@@ -1230,8 +1239,34 @@ extension KaPostsAPIClient {
     private static let scheduledPostCoinSompi: UInt64 = 100_000_000
 
     @MainActor
-    private static func buildScheduledTransaction(payload: String, address: String, privateKey: Data) async throws -> ScheduledTransaction {
+    private static func buildScheduledTransaction(payload: String, address: String, privateKey: Data, reusing: [String]? = nil, avoidingIds: Set<String> = []) async throws -> ScheduledTransaction {
         let payloadData = Data(payload.utf8)
+        if let reusing {
+            // An edit: exactly the original's coins, still reserved for it, so no reservation
+            // filter. One missing means the original was spent: it has gone out.
+            let wanted = Set(reusing)
+            let coins = try await NodePoolService.shared.getUtxosByAddresses([address])
+                .filter { wanted.contains("\($0.outpoint.transactionId):\($0.outpoint.index)") }
+            guard !wanted.isEmpty, Set(coins.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" }) == wanted else {
+                throw KaPostsAPIError.scheduledAlreadySent
+            }
+            // In the original's order. Signatures are deterministic, so the same text on the same
+            // coins builds an earlier version's id again, and the indexer answers "scheduled" for
+            // an id it already holds as cancelled, so the post would never go out (audit
+            // 2026-12-01 H1). 1, 2, 3... sompi more fee until the id is one no version had: each
+            // fee gives another id, so at most `avoidingIds.count` bumps.
+            let ordered = reusing.compactMap { key in coins.first { "\($0.outpoint.transactionId):\($0.outpoint.index)" == key } }
+            for extraFee in 0...UInt64(avoidingIds.count) {
+                let tx = try KasiaTransactionBuilder.buildPayloadSelfSendTxSpendingAll(
+                    from: address, senderPrivateKey: privateKey, utxos: ordered, payload: payloadData, extraFeeSompi: extraFee
+                )
+                if !avoidingIds.contains(KasiaTransactionBuilder.computeTransactionId(tx)) {
+                    return scheduledTransaction(tx, payload: payload)
+                }
+            }
+            // Not reached: count + 1 different fees give count + 1 different ids.
+            throw KaPostsAPIError.badResponse
+        }
         // Nor coins a send still in flight spent.
         let utxos = ChatService.shared.unreservedUtxos(KaPostsScheduledStore.shared.excludingReserved(
             try await NodePoolService.shared.getUtxosByAddresses([address])
@@ -1337,6 +1372,8 @@ extension KaPostsAPIClient {
 
     /// Hands a signed post to the indexer for submission at `notBefore`.
     func scheduleOnServer(_ scheduled: ScheduledTransaction, notBefore: Date) async throws {
+        // Owed cancels are the only scheduled-post calls made with Posts off (audit 2026-12-01 L13).
+        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let notBeforeMs = Int64(notBefore.timeIntervalSince1970 * 1000)
         let signature = try WalletManager.shared.signArbitraryMessage(
@@ -1361,6 +1398,7 @@ extension KaPostsAPIClient {
 
     func fetchScheduledPosts() async throws -> [KScheduledPost] {
         struct Page: Decodable { let posts: [KScheduledPost] }
+        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
         let pubkey = try requesterPubkey()
         let page: Page = try await get("scheduled-posts", query: ["pubkey": pubkey])
         return page.posts
@@ -1673,6 +1711,8 @@ enum KaPostsFeature {
             // Likes, reposts and posts still in their 5 s undo countdown don't go out once Posts
             // is off (audit 2026-11-29).
             KaPostsActionScheduler.shared.cancelAll()
+            // Every scheduled post is cancelled and deleted (owner, 2026-12-01; audit L13).
+            Task { await KaPostsScheduledStore.shared.purgeForPostsOff() }
         }
         SharedDataManager.syncNotificationSettingsForExtension()
         if !isEnabled { KaPostsDeepLink.clearPending() }
@@ -1912,27 +1952,33 @@ final class KaPostsNotificationService {
         // Its push already came (maybe the one you tapped to open K): no second banner.
         guard !InAppBanner.pushArrived("kaposts:" + ledgerKey), KaPostsBannerLedger.claim(ledgerKey) else { return }
 
-        let action: String
-        // in the app's language (audit 2026-11-27 M10)
+        // In the app's language (audit 2026-11-27 M10), one key per action with the name in it,
+        // so each language puts the name where its word order wants it (audit 2026-12-01 L35).
         let L = AppLocalization.string
+        let name = actorName(for: address)
+        let locale = AppLocalization.locale
+        func line(_ key: String) -> String { String(format: L(key), locale: locale, name) }
+        let headline: String
         switch kind {
-        case "like": action = L("liked your post")
-        case "dislike": action = L("disliked your post")
+        case "like": headline = line("%@ liked your post")
+        case "dislike": headline = line("%@ disliked your post")
         case "tip":
-            action = notification.tipAmountSompi.map {
-                String(format: L("tipped your post: %@"), "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)")
-            } ?? L("tipped your post")
-        case "reply": action = L("replied to your post")
-        case "quote": action = L("quoted your post")
-        case "repost": action = L("reposted your post")
-        case "follow": action = L("followed you")
-        case "mention": action = L("mentioned you in a post")
-        default: action = L("interacted with your post")
+            if let sompi = notification.tipAmountSompi {
+                headline = String(format: L("%1$@ tipped your post: %2$@"), locale: locale, name, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
+            } else {
+                headline = line("%@ tipped your post")
+            }
+        case "reply": headline = line("%@ replied to your post")
+        case "quote": headline = line("%@ quoted your post")
+        case "repost": headline = line("%@ reposted your post")
+        case "follow": headline = line("%@ followed you")
+        case "mention": headline = line("%@ mentioned you in a post")
+        default: headline = line("%@ interacted with your post")
         }
 
         let content = UNMutableNotificationContent()
         content.title = "KaPost"
-        content.body = "\(actorName(for: address)) \(action)" + (text.isEmpty ? "" : ": \(String(text.prefix(200)))")
+        content.body = headline + (text.isEmpty ? "" : ": \(String(text.prefix(200)))")
         content.threadIdentifier = "kaposts"
         // Sounds (and so vibrates) as the other in-app banners do (`InAppBanner.post`); it was
         // always silent (audit 2026-11-24 notifications).

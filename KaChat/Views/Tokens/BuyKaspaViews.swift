@@ -27,6 +27,16 @@ enum DebitCardBuy {
         openPage(nil)
     }
 
+    /// Buy kUSDT with Debit Card (owner, 2026-12-01): an order still on its way, or refunded,
+    /// opens on its page; one that's over is cleared and a new one starts (nil).
+    @MainActor static func kusdtOnlyResume() -> CardBuy? {
+        if let buy = shownOrder {
+            if !buy.isFinished || buy.stage == .refunded { return buy }
+            CardBuyTracker.shared.clear()
+        }
+        return nil
+    }
+
     /// The order to show: only one that was paid (one never paid is dropped once Buy Kaspa closes,
     /// and never shows, even before that check runs). A refused one shows too.
     @MainActor static var shownOrder: CardBuy? {
@@ -169,8 +179,9 @@ struct BuyKaspaView: View {
                 target = TrestlyTarget(label: String(format: AppLocalization.string("Address #%lld"),
                                                      WalletManager.addressNumber(forIndex: fresh.index)),
                                        address: fresh.address, spendingIndex: fresh.index)
-                // not put on Manage Addresses' list yet: only once an order to it is paid
-                // (`CardBuyTracker`), so opening Buy Kaspa and leaving doesn't use up an address
+                // not revealed yet: only once the page makes an order to it (`CardBuyTracker.follow`
+                // records it as handed out, audit 2026-12-01 L5), so opening Buy Kaspa and leaving
+                // doesn't use up an address
             } else {
                 guard let picked else { return }
                 target = picked
@@ -454,10 +465,14 @@ struct CardBuyBrowserView: View {
 struct CardBuySignSheet: View {
     let request: PermitRequest
     let onAnswer: (Bool) -> Void
+    /// Approve wakes a moment after the sheet appears, so a tap meant for the page behind can't
+    /// land on it (as `TrestlyApprovalSheet`; audit 2026-12-01 L7).
+    @State private var armed = false
 
     var body: some View {
         SendStepScreen(title: Text("Approve the Bridge"), onCancel: { onAnswer(false) },
-                       continueTitle: "Approve", canContinue: true) {
+                       continueTitle: "Approve", canContinue: armed) {
+            guard armed else { return }
             onAnswer(true)
         } content: {
             ScrollView {
@@ -519,6 +534,10 @@ struct CardBuySignSheet: View {
             }
         }
         .interactiveDismissDisabled(false)
+        .task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            armed = true
+        }
     }
 
     private func row<Value: View>(_ title: LocalizedStringKey, @ViewBuilder value: () -> Value) -> some View {

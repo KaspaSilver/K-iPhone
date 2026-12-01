@@ -57,6 +57,9 @@ enum TrestlyTrade {
         if let minutes = await heldMinutes(for: target.address) {
             throw ProviderError(code: Code.busy, message: "Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about \(minutes) min.")
         }
+        // a coin a scheduled post holds is never offered to the trade (audit 2026-12-01 M3):
+        // refused before the approval is even shown
+        _ = try await coinsClearOfK(address: target.address)
         let paramsJSON: Any = params ?? NSNull()
         var wallet = try wallet(for: target)
         var prepared = try await walletCall("prepare", ["method": method, "params": paramsJSON, "wallet": wallet])
@@ -69,8 +72,13 @@ enum TrestlyTrade {
             }
 
             // the address's coins as they were before the trade: if it gives no answer, these are
-            // held, and the hold ends early once one of them is spent (the trade landed)
-            let coinsBefore = (try? await NodePoolService.shared.getUtxosByAddresses([target.address]))?.map(\.id) ?? []
+            // held, and the hold ends early once one of them is spent (the trade landed). Checked
+            // again right before the key goes in: no coin a scheduled post holds, and a K send
+            // still going out is let settle first (M3).
+            let coinsBefore = try await coinsClearOfK(address: target.address, settleHeld: true)
+            guard !isClosed() else {
+                throw ProviderError(code: Code.rejected, message: "You declined in K. Nothing was sent.")
+            }
 
             guard var secret = target.spendingIndex.map({ WalletManager.shared.spendingPrivateKey(at: $0) }) ?? WalletManager.shared.getPrivateKey() else {
                 throw ProviderError(code: Code.failed, message: "K couldn't unlock this address's key.")
@@ -177,6 +185,47 @@ enum TrestlyTrade {
         return text
     }
 
+    // MARK: K's own reservations (audit 2026-12-01 M3)
+
+    // Trestly's pinned code picks the address's KAS coins itself. It leaves out coins it spent
+    // (its own pending set, private to the page) and coins already spent in the mempool, but it
+    // can't see K's reservations: the coins a scheduled KaPost's signed transaction will spend
+    // (`KaPostsScheduledStore`) and the coins a K send is submitting right now (`ChatService`'s
+    // holds, placed just before the submit). The page offers no hook to mark coins as taken, and
+    // its files are pinned, so K checks the address itself instead:
+    // - a coin a scheduled post holds: the trade is refused (it would make the post invalid at
+    //   its time), until the post goes out or from another address;
+    // - a coin a K send holds: the trade waits a few seconds for that send to reach the mempool
+    //   (where Trestly's code sees it as spent) or a block. A hold still there after that is one
+    //   left from a send that already landed or a trade that gave no answer; at worst one of the
+    //   two transactions is refused by the network and nothing is lost.
+
+    /// The address's coin ids ("txid:index") from K's node, once none is reserved by K. Throws
+    /// when a scheduled post holds one, or when the coins can't be read while scheduled posts
+    /// hold coins (K can't tell which address they're on). An unreadable list with nothing
+    /// scheduled answers empty, as before.
+    private static func coinsClearOfK(address: String, settleHeld: Bool = false) async throws -> [String] {
+        var waits = 0
+        while true {
+            guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else {
+                let scheduled = KaPostsScheduledStore.shared.entries.contains { $0.status == .scheduled }
+                guard !scheduled else {
+                    throw ProviderError(code: Code.busy, message: AppLocalization.string("K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment."))
+                }
+                return []
+            }
+            if KaPostsScheduledStore.filterReserved(utxos).count != utxos.count {
+                throw ProviderError(code: Code.busy, message: AppLocalization.string("A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out."))
+            }
+            let ids = utxos.map(\.id)
+            guard settleHeld, waits < 4 else { return ids }
+            let held = ChatService.shared.heldOutpointKeys()
+            guard ids.contains(where: { held.contains($0) }) else { return ids }
+            waits += 1
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+    }
+
     /// One call into Trestly's code; its refusal becomes the provider's error (their message, their code).
     static func walletCall(_ function: String, _ request: [String: Any]) async throws -> [String: Any] {
         let answer: [String: Any]
@@ -185,7 +234,7 @@ enum TrestlyTrade {
         } catch KusdtCore.CoreError.maybeSent(let why) {
             throw ProviderError(code: Code.failed, message: maybeSentMessage(why), maybeSent: true)
         } catch {
-            throw ProviderError(code: Code.failed, message: error.localizedDescription)
+            throw ProviderError(code: Code.failed, message: UserFacingError.message(for: error))
         }
         if let message = answer["error"] as? String {
             let code = (answer["code"] as? NSNumber)?.intValue ?? Code.failed

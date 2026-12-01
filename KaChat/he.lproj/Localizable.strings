@@ -3338,7 +3338,6 @@
 "Back to Top" = "חזרה למעלה";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "פוסטים עדיין לא זמינים ב-Testnet";
-"Their profile: posts, replies and followers." = "הפרופיל שלו: פוסטים, תגובות ועוקבים.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "ממתין לתגובה";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "30 הימים האחרונים";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "מחיר שם המשתמש משולם לכורי Kaspa כעמלת רשת. K לא לוקחת דבר.";
 "Couldn't load username fees." = "לא ניתן לטעון את עמלות שמות המשתמש.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "עריכת פוסט מתוזמן";
+"This post is about to go out, so it can't be edited." = "הפוסט עומד להתפרסם, ולכן אי אפשר לערוך אותו.";
+"This post has already gone out, so it can't be edited." = "הפוסט כבר פורסם, ולכן אי אפשר לערוך אותו.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "לא ניתן לתזמן את הפוסט הערוך. הוא נשמר בטיוטות.";
+"Couldn't save the changes" = "לא ניתן לשמור את השינויים";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "השינויים בפוסט הזה נשמרים כעת. נסה שוב בעוד רגע.";
+"This post is busy right now. Try again in a moment." = "הפוסט הזה עסוק כרגע. נסה שוב בעוד רגע.";
+"This post changed while you were editing it, so your changes weren't saved." = "הפוסט הזה השתנה בזמן שערכת אותו, ולכן השינויים שלך לא נשמרו.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "לא ניתן היה לבדוק אם הפוסט הזה כבר יצא, ולכן הוא לא שונה. נסה שוב בעוד רגע.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "החשבון השתנה, ולכן הפוסט הערוך לא תוזמן. הוא נשמר בטיוטות של אותו חשבון.";
+"Posts is turned off." = "הפוסטים כבויים.";
+"%@ liked your post" = "%@ אהב/ה את הפוסט שלך";
+"%@ disliked your post" = "%@ לא אהב/ה את הפוסט שלך";
+"%@ tipped your post" = "%@ נתן/ה טיפ לפוסט שלך";
+"%1$@ tipped your post: %2$@" = "%1$@ נתן/ה טיפ לפוסט שלך: %2$@";
+"%@ replied to your post" = "%@ הגיב/ה לפוסט שלך";
+"%@ quoted your post" = "%@ ציטט/ה את הפוסט שלך";
+"%@ reposted your post" = "%@ שיתף/ה מחדש את הפוסט שלך";
+"%@ followed you" = "%@ התחיל/ה לעקוב אחריך";
+"%@ mentioned you in a post" = "%@ הזכיר/ה אותך בפוסט";
+"%@ interacted with your post" = "%@ הגיב/ה לפוסט שלך";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "הפוסט הזה ארוך מדי עבור המטבעות שעליהם הוא תוזמן. בטלו אותו ותזמנו אותו מחדש.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "איחוד חושף את המפתח של הכתובת הזו בשרשרת, ולכן המטבעות שלה עוברים לכתובת חדשה מוגנת מפני קוונטים בחשבון הזה.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "‏K לא הצליח לקרוא את המטבעות של הכתובת הזו כדי לבדוק אותם לפני העסקה. שום דבר לא נשלח. נסו שוב בעוד רגע.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "‏פוסט מתוזמן מחזיק מטבעות בכתובת הזו עד שיתפרסם. שום דבר לא נשלח. סחרו מכתובת אחרת, או אחרי שהפוסט יתפרסם.";
+"Not Saved" = "לא נשמר";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "הכתובת הזו היא אחד החשבונות שלך, לכן השם והגדרת ההתראות שלה לא נשמרו.";
+"%@ expires in 3 days" = "%@ יפוג בעוד 3 ימים";
+"%@ expires tomorrow" = "%@ יפוג מחר";
+"No .kachat registry manifest: %@" = "אין מניפסט לרישום ‎.kachat: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "המניפסט של ‎.kachat הוא מהרצת ניסיון; הרישום הזה לא קיים";
+"The node is on %@, not %@" = "הצומת נמצא ב-%@, לא ב-%@";
+"The signing key is not the key the transaction was built for" = "מפתח החתימה אינו המפתח שעבורו נבנתה העסקה";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ לא נמצא בשרשרת (או לא עם מזהה ה-covenant של הרישום)";
+"Profile: %@" = "פרופיל: %@";
+"The node accepted %@, expected %@" = "הצומת קיבל את %@, היה צפוי %@";
+"Amount is empty" = "הסכום ריק";
+"Amount is zero" = "הסכום הוא אפס";
+"Amount must be greater than zero" = "הסכום חייב להיות גדול מאפס";
+"Invalid amount format" = "פורמט סכום לא תקין";
+"Use up to 8 decimal places" = "השתמשו בעד 8 ספרות אחרי הנקודה";
+"Could not derive spending address" = "לא ניתן היה לגזור את כתובת ההוצאה";
+"Could not derive this spending address" = "לא ניתן היה לגזור את כתובת ההוצאה הזו";
+"Could not derive the quantum address's key" = "לא ניתן היה לגזור את המפתח של הכתובת הקוונטית";
+"Selected UTXOs are no longer available - please reselect" = "ה-UTXO שנבחרו כבר לא זמינים - בחרו שוב";
+"Insufficient spendable funds for compaction" = "אין מספיק כספים זמינים לאיחוד";
+"Not enough spendable UTXOs for compaction" = "אין מספיק UTXO זמינים לאיחוד";
+"No UTXOs available. Your account may be empty." = "אין UTXO זמינים. ייתכן שהחשבון שלכם ריק.";
+"Zero balance: add funds to your wallet and try again." = "היתרה אפס: הוסיפו כסף לארנק ונסו שוב.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "אלה תגמולי כרייה (coinbase) שעוד לא הבשילו. כל אחד ניתן להוצאה זמן קצר (כ-1–2 דקות) אחרי שנכרה - נסו שוב בעוד רגע.";
+"The network is still confirming your last message. Please try again in a moment." = "הרשת עדיין מאשרת את ההודעה האחרונה שלכם. נסו שוב בעוד רגע.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "ה-iPhone הזה לא הצליח ליצור את המפתח המאובטח שמגן על הארנק שלכם. הפעילו אותו מחדש ונסו שוב.";
+"Only the group admin can change membership." = "רק מנהל הקבוצה יכול לשנות את החברים.";
+"Only the group admin can change the group photo." = "רק מנהל הקבוצה יכול לשנות את תמונת הקבוצה.";
+"Only the group admin can rename the group." = "רק מנהל הקבוצה יכול לשנות את שם הקבוצה.";
+"Only the group admin can resend invites." = "רק מנהל הקבוצה יכול לשלוח שוב הזמנות.";
+"Missing group secrets" = "סודות הקבוצה חסרים";
+"Unknown group." = "קבוצה לא ידועה.";
+"No account to save group keys for" = "אין חשבון לשמור עבורו את מפתחות הקבוצה";
+"Message is empty" = "ההודעה ריקה";
+"Audio file is empty" = "קובץ השמע ריק";
+"Unsupported audio format" = "פורמט שמע לא נתמך";
+"Image is empty" = "התמונה ריקה";
+"Could not locate shared image" = "התמונה ששותפה לא נמצאה";
+"Shared image could not be decoded" = "לא ניתן היה לקרוא את התמונה ששותפה";
+"Invalid channel name" = "שם חדר לא תקין";
+"Invalid node address" = "כתובת צומת לא תקינה";
+"Invalid Kaspa REST API URL" = "כתובת Kaspa REST API לא תקינה";
+"The Kaspa REST API is busy" = "Kaspa REST API עמוס";
+"The indexer isn't answering" = "האינדקסר לא עונה";
+"Too much history to read from the chain" = "יש יותר מדי היסטוריה לקריאה מהשרשרת";
+"No active nodes available" = "אין צמתים פעילים זמינים";
+"Connection timeout" = "תם הזמן להתחברות";
+"Request timeout" = "תם הזמן לבקשה";
+"Connection lost" = "החיבור נותק";
+"Connection failed" = "החיבור נכשל";
+"Pending payment not found for retry" = "התשלום הממתין לניסיון חוזר לא נמצא";
+"Invalid URL" = "כתובת URL לא תקינה";
+"Server error" = "שגיאת שרת";
+"Resource not found" = "המשאב לא נמצא";
+"Bad request" = "בקשה שגויה";
+"Invalid response" = "תשובה לא תקינה";
+"Unexpected response" = "תשובה לא צפויה";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "אין מספיק Kaspa: יש לכם %@ KAS ונדרשים %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "השליחה הזו צריכה יותר מ-%lld קלטים. אחדו קודם את ה-UTXO של הכתובת הזו ונסו שוב.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "נבחרו יותר מדי קלטים (%lld). עסקאות Kaspa מוגבלות לכ-%lld קלטים - בחרו פחות, או אחדו קודם את הכתובת הזו.";
+"Renamed, but %lld member(s) may not have received the update yet." = "השם שונה, אבל ייתכן ש-%lld חברים עוד לא קיבלו את העדכון.";
+"The group key changed, but %lld member(s) may not have received it yet." = "מפתח הקבוצה השתנה, אבל ייתכן ש-%lld חברים עוד לא קיבלו אותו.";
+"%lld invite(s) still could not be sent." = "עדיין לא ניתן היה לשלוח %lld הזמנות.";
+"The scan was cancelled." = "הסריקה בוטלה.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "לא נמצא כרטיס בזמן. נסו שוב, והחזיקו את הכרטיס שטוח על החלק העליון של גב ה-iPhone.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "הכרטיס הורחק מוקדם מדי. החזיקו אותו יציב ונסו שוב. אם שמירה נקטעה, הגיבוי הקודם עדיין על הכרטיס.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "בכרטיס הזה עוד אין את תוכנת KaChat-NFC. טענו אותה מעמוד NFC Card ב-Kaspa Quick Start.";
+"Wrong PIN. %lld tries left." = "PIN שגוי. נותרו %lld ניסיונות.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "ה-PIN של הכרטיס נחסם אחרי יותר מדי ניסיונות שגויים, ולכן אי אפשר עוד לקרוא גיבוי שעליו. השתמשו במקום זאת ב-12 או 24 המילים שלכם.";
+"There's no backup on this card." = "אין גיבוי על הכרטיס הזה.";
+"This card has no PIN yet, so it has no backup on it." = "לכרטיס הזה עוד אין PIN, ולכן אין עליו גיבוי.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "זה לא הכרטיס שסרקתם קודם. התחילו מחדש עם הכרטיס שבו אתם רוצים להשתמש.";
+"This account's backup is too large for the card." = "הגיבוי של החשבון הזה גדול מדי לכרטיס.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "משפט הסיסמה לא תואם לגיבוי הזה. הוא חייב להיות מדויק, כולל אותיות גדולות ורווחים.";
+"This account has no passphrase, so it can't be backed up to a card." = "לחשבון הזה אין משפט סיסמה, ולכן אי אפשר לגבות אותו לכרטיס.";
+"This backup can't be read. It may have been made by a newer version of K." = "אי אפשר לקרוא את הגיבוי הזה. ייתכן שהוא נוצר בגרסה חדשה יותר של K.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "לא ניתן היה לאשר את השמירה, אז אל תסמכו על הכרטיס הזה. נסו שוב.";
+"This account's 12 or 24 words couldn't be read on this device." = "לא ניתן היה לקרוא במכשיר הזה את 12 או 24 המילים של החשבון.";
+"The card reported a problem (%@). Try again." = "הכרטיס דיווח על בעיה (%@). נסו שוב.";
+"Hold your card flat against the top back of your iPhone." = "החזיקו את הכרטיס שטוח על החלק העליון של גב ה-iPhone.";
+"More than one card was found. Hold just one." = "נמצא יותר מכרטיס אחד. החזיקו רק אחד.";
+"Card found." = "הכרטיס נמצא.";
+"Backup saved." = "הגיבוי נשמר.";
+"Backup erased." = "הגיבוי נמחק.";
+"Backup read." = "הגיבוי נקרא.";
+"Saving. Keep the card still." = "שומר. החזיקו את הכרטיס יציב.";
+"Reading. Keep the card still." = "קורא. החזיקו את הכרטיס יציב.";
+"You need 12 or 24 words - the clipboard holds %lld." = "צריך 12 או 24 מילים - בלוח יש %lld.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld מהמילים שהודבקו אינן מילים תקינות. בדקו את העותק ונסו שוב.";
+"Never" = "אף פעם";
+"In progress" = "בתהליך";
+"Connecting" = "מתחבר";
+"Pause" = "השהיה";
+"Minimum payment amount is 0.10000001 KAS" = "סכום התשלום המינימלי הוא 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "התשלום ל-%@ ממתין לאישור המטבעות שלכם. הוא יישלח מעצמו בעוד רגע, אז אל תשלחו אותו שוב.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "מה תרצה להחליף?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "היפוך כיוון";
+"What do you want to get?" = "מה תרצה לקבל?";
+"Choose a Coin" = "בחר מטבע";
+"Which address do you want to swap with?" = "עם איזו כתובת תרצה להחליף?";
+"Your Kaspa and kUSDT both come from and land on this address." = "ה-Kaspa וה-kUSDT שלך יוצאים מהכתובת הזו ומגיעים אליה.";
+"Buy kUSDT with Debit Card" = "קנה kUSDT בכרטיס חיוב";
+"Buying with a debit card is only available on mainnet." = "קנייה בכרטיס חיוב זמינה רק ברשת הראשית.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "למחוק %lld החלפות?";
+"Selected" = "נבחר";
+"Not Selected" = "לא נבחר";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "מה תרצה לקנות?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa עם kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa עם מטבעות קריפטו אחרים";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "החלף בין Kaspa ל-kUSDT, ישירות באחת מהכתובות שלך.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "החלף בין Kaspa לביטקוין, את'ריום, USDT ועוד.";

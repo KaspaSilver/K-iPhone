@@ -2528,6 +2528,8 @@ extension ChatService {
     func markUnknownOutcome(_ outpoints: [UTXO.Outpoint]) {
         let expiration = Date().addingTimeInterval(reservedOutpointTTL)
         for outpoint in outpoints { unknownOutcomeOutpoints[outpointKey(outpoint)] = expiration }
+        // the hot wallet's selectors read them off the main actor (KasiaTransactionBuilder, M1)
+        KasiaTransactionBuilder.UnknownOutcomeCoins.mark(outpoints.map { outpointKey($0) }, until: expiration)
     }
 
     /// The coin an automatic pick should lead with after a "Not confirmed" send (KaPay's rule): one
@@ -2999,6 +3001,7 @@ extension ChatService {
                                                              authorPubkey: tip.authorPubkey, sealedHex: sealed).utf8)
             }
             let tx: KaspaRpcTransaction
+            var quantumCoins: [UTXO]?
             if fromChattingAddress {
                 tx = try KasiaTransactionBuilder.buildPaymentTx(
                     from: sourceAddress,
@@ -3021,6 +3024,10 @@ extension ChatService {
                         throw KasiaError.keychainError("Could not derive the quantum address's key")
                     }
                     senderRedeemScript = redeem
+                    // Every confirmed coin, up to the cap, whatever coin control picked: the
+                    // spend makes this key public, and a coin left here would sit behind it (M2).
+                    // `estimatePaymentFee` prices the same set.
+                    quantumCoins = KasiaTransactionBuilder.quantumSourceCoins(confirmed)
                 }
                 tx = try KasiaTransactionBuilder.buildPlainTransferTx(
                     from: sourceAddress,
@@ -3028,13 +3035,14 @@ extension ChatService {
                     amount: amountSompi,
                     senderPrivateKey: sourcePrivateKey,
                     utxos: spendable,
+                    manualUtxos: quantumCoins,
                     extraFeeSompi: extraFeeSompi,
                     changeAddress: changeAddress,
                     senderRedeemScript: senderRedeemScript
                 )
             }
 
-            try checkFeeAgainstReview(tx, spending: spendable, expectedFeeSompi: expectedFeeSompi)
+            try checkFeeAgainstReview(tx, spending: quantumCoins ?? spendable, expectedFeeSompi: expectedFeeSompi)
             changeLanded = changeAddress.map { tx.pays(to: $0) } ?? false
 
             // Submit via RPC manager
@@ -3421,7 +3429,10 @@ extension ChatService {
     /// the primary sitting on the address it had just spent from. The old primary keeps
     /// whatever it still holds, listed in Manage Addresses like any other revealed slot.
     /// `expectedFeeSompi` as in `sendWithdrawal`.
-    func sendFromSpendingAddress(index: Int, toAddress: String, amountSompi: UInt64, manualUtxos: [UTXO]? = nil, extraFeeSompi: UInt64 = 0, expectedFeeSompi: UInt64? = nil) async throws -> String {
+    /// `expectedAddress`: the address the caller shows for `index`. The send is acted on by
+    /// index, so it refuses when that index is now another address (an account switched under
+    /// the screen; audit 2026-11-28 L7, 2026-12-01 L1). Nil skips the check.
+    func sendFromSpendingAddress(index: Int, toAddress: String, amountSompi: UInt64, manualUtxos: [UTXO]? = nil, extraFeeSompi: UInt64 = 0, expectedFeeSompi: UInt64? = nil, expectedAddress: String? = nil) async throws -> String {
         // the account this send belongs to: what it writes after the network answers goes here,
         // even if another account is active by then (IOS-109)
         let owner = WalletManager.shared.currentWallet?.publicAddress
@@ -3440,7 +3451,20 @@ extension ChatService {
               let privateKey = WalletManager.shared.spendingPrivateKey(at: index) else {
             throw KasiaError.keychainError("Could not derive this spending address")
         }
+        if let expectedAddress, expectedAddress.lowercased() != fromAddress.lowercased() {
+            throw KasiaError.networkError(AppLocalization.string("This address isn't part of the account you're signed in to."))
+        }
         return try await enqueueOutgoingTxOperation {
+            // The key above is the owner's; the change slot below comes from the account active
+            // now. A queued send that starts after a switch would mix the two: refused, as
+            // `sendPaymentInternal` refuses (audit 2026-12-01 L1).
+            guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+                AppLog.log("[ChatService] Refused a queued spending-address send: the account changed")
+                throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+            }
+            guard WalletManager.shared.spendingAddress(at: index)?.lowercased() == fromAddress.lowercased() else {
+                throw KasiaError.networkError(AppLocalization.string("This address isn't part of the account you're signed in to."))
+            }
             // Picked inside the queue, as `sendPaymentInternal` does: two queued sends must not
             // both take the same fresh slot.
             // Fresh change index for the primary only: past the all-time max, so it has never been
@@ -3453,12 +3477,15 @@ extension ChatService {
             // address nor rotates.
             var freshChangeIndex: Int?
             var changeAddress: String?
+            var target = toAddress
             let isSelfSend = toAddress.lowercased() == fromAddress.lowercased()
             let isPrimarySource = index == WalletManager.shared.currentSpendingAddressIndex
+            let isQuantumSource = WalletManager.isQuantumIndex(index)
             // A quantum source's change must NEVER return to it - the spend reveals its key, and
             // change back would park funds on a revealed address (KIP-22). A legacy primary keeps
-            // rotating as before; both rotate onto a fresh quantum slot now. A self-send (Compound)
-            // still consolidates into the address itself, shield off.
+            // rotating as before; both rotate onto a fresh quantum slot now. A legacy self-send
+            // (Compound) still consolidates into the address itself; a quantum one moves to a
+            // fresh quantum slot (below).
             if !isSelfSend, WalletManager.isQuantumIndex(index) || isPrimarySource {
                 if let slot = await WalletManager.shared.claimFreshChangeSlot() {
                     freshChangeIndex = slot.index
@@ -3467,6 +3494,16 @@ extension ChatService {
                     // never change back onto the key this spend reveals (IOS-104)
                     throw KasiaError.keychainError(AppLocalization.string("Couldn't prepare the next address. Try again."))
                 }
+            } else if isSelfSend, isQuantumSource {
+                // Compound of a quantum address: the spend puts its key on chain, so the coins
+                // move to a fresh quantum slot instead of back onto it (audit 2026-12-01 M2, as
+                // Cold Storage's compound). Same script length, so the Review's fee holds.
+                guard let slot = await WalletManager.shared.claimFreshChangeSlot() else {
+                    throw KasiaError.keychainError(AppLocalization.string("Couldn't prepare the next address. Try again."))
+                }
+                freshChangeIndex = slot.index
+                changeAddress = slot.address
+                target = slot.address
             }
             // the change slot stays off payment requests until this send ends
             defer { WalletManager.shared.releaseFreshChange(changeAddress) }
@@ -3499,7 +3536,8 @@ extension ChatService {
             // aged out, etc.) - re-resolve by outpoint against the fresh `spendable` fetch above
             // rather than trusting the picker's snapshot outright.
             var resolvedManualUtxos: [UTXO]?
-            if let manualUtxos, !manualUtxos.isEmpty {
+            // (a quantum source spends every coin, so its picks don't matter: below)
+            if !isQuantumSource, let manualUtxos, !manualUtxos.isEmpty {
                 func outpointKey(_ utxo: UTXO) -> String { "\(utxo.outpoint.transactionId):\(utxo.outpoint.index)" }
                 let spendableByOutpoint = Dictionary(spendable.map { (outpointKey($0), $0) }, uniquingKeysWith: { first, _ in first })
                 let resolved = manualUtxos.compactMap { spendableByOutpoint[outpointKey($0)] }
@@ -3510,15 +3548,19 @@ extension ChatService {
             }
 
             var senderRedeemScript: Data?
-            if WalletManager.isQuantumIndex(index) {
+            if isQuantumSource {
                 guard let redeem = WalletManager.shared.quantumRedeemScript(at: index) else {
                     throw KasiaError.keychainError("Could not derive the quantum address's key")
                 }
                 senderRedeemScript = redeem
+                // Every coin goes, up to one transaction's cap: a coin left here would sit
+                // behind the key this spend makes public (M2). Coin control has no say, as in
+                // Cold Storage; the Review prices the same set (`estimateSpendingAddressWithdrawalFee`).
+                resolvedManualUtxos = KasiaTransactionBuilder.quantumSourceCoins(spendable)
             }
             let tx = try KasiaTransactionBuilder.buildPlainTransferTx(
                 from: fromAddress,
-                to: toAddress,
+                to: target,
                 amount: amountSompi,
                 senderPrivateKey: privateKey,
                 utxos: spendable,
@@ -3634,8 +3676,11 @@ extension ChatService {
             }
             throw KasiaError.networkError("No spendable UTXOs available")
         }
-        // Largest-first, capped to what fits one transaction's mass.
-        let chunk = Array(spendable.sorted { $0.amount > $1.amount }.prefix(KasiaTransactionBuilder.maxInputsPerTransaction))
+        // Largest-first, capped to what fits one transaction's mass. A quantum source's chunk is
+        // the set its send spends (`quantumSourceCoins`, M2), so the two agree.
+        let chunk = WalletManager.isQuantumIndex(index)
+            ? KasiaTransactionBuilder.quantumSourceCoins(spendable)
+            : Array(spendable.sorted { $0.amount > $1.amount }.prefix(KasiaTransactionBuilder.maxInputsPerTransaction))
         let amount = try await estimateMaxSpendingAddressAmount(index: index, toAddress: fromAddress, manualUtxos: chunk, extraFeeSompi: extraFeeSompi, availableUtxos: utxos, virtualDaaScore: virtualDaaScore).amountSompi
         return (amount, chunk)
     }
@@ -3660,7 +3705,10 @@ extension ChatService {
         guard !spendable.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
         }
-        let resolvedManualUtxos = try resolveReviewSelection(manualUtxos, against: spendable)
+        // A quantum source spends every coin it can, whatever coin control says (M2): priced
+        // on that set, and the coins past the cap are named on the Review.
+        let quantumCoins = WalletManager.isQuantumIndex(index) ? KasiaTransactionBuilder.quantumSourceCoins(spendable) : nil
+        let resolvedManualUtxos = try quantumCoins ?? resolveReviewSelection(manualUtxos, against: spendable)
 
         // Change is priced at the script the send will put it on (`sendFromSpendingAddress`): a
         // legacy primary's goes to a fresh quantum slot, a byte longer than its own P2PK, which
@@ -3674,7 +3722,7 @@ extension ChatService {
             changeScriptPubKey = slotScript
         }
 
-        return try KasiaTransactionBuilder.estimatePlainTransferFee(
+        var estimate = try KasiaTransactionBuilder.estimatePlainTransferFee(
             utxos: spendable,
             amount: amountSompi,
             recipientScriptPubKey: recipientScriptPubKey,
@@ -3685,6 +3733,8 @@ extension ChatService {
             signatureScriptSize: WalletManager.isQuantumIndex(index)
                 ? KasiaTransactionBuilder.kip22SignatureScriptSize : 66
         )
+        if let quantumCoins { estimate.coinsLeftBehind = spendable.count - quantumCoins.count }
+        return estimate
     }
 
     /// Maximum sendable amount from a specific spending address (balance minus the send-all
@@ -3708,7 +3758,9 @@ extension ChatService {
         guard !spendable.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
         }
-        let resolvedManualUtxos = try resolveReviewSelection(manualUtxos, against: spendable)
+        // a quantum source's Max is over the coins its send spends (M2)
+        let quantumCoins = WalletManager.isQuantumIndex(index) ? KasiaTransactionBuilder.quantumSourceCoins(spendable) : nil
+        let resolvedManualUtxos = try quantumCoins ?? resolveReviewSelection(manualUtxos, against: spendable)
         // more coins than one transaction can spend: Max is what its largest coins can send
         let chunk = resolvedManualUtxos == nil ? Self.oneTransactionChunk(spendable) : nil
         let maxSet = resolvedManualUtxos ?? chunk ?? spendable
@@ -3730,7 +3782,8 @@ extension ChatService {
             throw KasiaError.networkError("Balance too low to cover fee")
         }
 
-        return (totalBalance - fee, chunk != nil)
+        let quantumCapped = quantumCoins.map { $0.count < spendable.count } ?? false
+        return (totalBalance - fee, chunk != nil || quantumCapped)
     }
 
     /// Re-resolves a coin-control selection by outpoint against a freshly-fetched spendable
@@ -4069,15 +4122,21 @@ extension ChatService {
                let slotScript = KaspaAddress.scriptPublicKey(from: slotAddress) {
                 changeScriptPubKey = slotScript
             }
-            return try KasiaTransactionBuilder.estimatePlainTransferFee(
+            // A quantum source spends every coin (the send's own set, M2), past the cap named.
+            let quantumCoins = WalletManager.isQuantumIndex(spendingIndex)
+                ? KasiaTransactionBuilder.quantumSourceCoins(candidates) : nil
+            var estimate = try KasiaTransactionBuilder.estimatePlainTransferFee(
                 utxos: spendable,
                 amount: amountSompi,
                 recipientScriptPubKey: recipientScriptPubKey,
                 senderScriptPubKey: changeScriptPubKey,
+                manualUtxos: quantumCoins,
                 extraFeeSompi: extraFeeSompi,
                 signatureScriptSize: WalletManager.isQuantumIndex(spendingIndex)
                     ? KasiaTransactionBuilder.kip22SignatureScriptSize : 66
             )
+            if let quantumCoins { estimate.coinsLeftBehind = candidates.count - quantumCoins.count }
+            return estimate
         }
 
         return try KasiaTransactionBuilder.estimatePaymentFee(
@@ -4124,7 +4183,11 @@ extension ChatService {
         // transaction can spend: with more coins than that, Max is what its largest ones carry.
         let candidates = try await withdrawalSpendableUtxos(for: sourceAddress)
         let picked = try resolveReviewSelection(manualUtxos, against: candidates) ?? candidates
-        let spendable = manualUtxos?.isEmpty == false ? picked : (Self.oneTransactionChunk(picked) ?? picked)
+        // a quantum source's Max is over every coin its send spends, coin control aside (M2)
+        let isQuantumSource = sourceSpendingIndex.map(WalletManager.isQuantumIndex) == true
+        let spendable = isQuantumSource
+            ? KasiaTransactionBuilder.quantumSourceCoins(candidates)
+            : (manualUtxos?.isEmpty == false ? picked : (Self.oneTransactionChunk(picked) ?? picked))
         guard !spendable.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
         }
@@ -4156,7 +4219,7 @@ extension ChatService {
             throw KasiaError.networkError("Balance too low to cover fee")
         }
 
-        return (totalBalance - totalFee, spendable.count < picked.count)
+        return (totalBalance - totalFee, spendable.count < (isQuantumSource ? candidates.count : picked.count))
     }
 
     func sendHandshake(to contact: Contact, isResponse: Bool, pendingTxId: String? = nil) async throws {

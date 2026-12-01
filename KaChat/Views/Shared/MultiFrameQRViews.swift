@@ -52,16 +52,19 @@ struct AnimatedQRDisplayView: View {
                     } label: {
                         Image(systemName: "backward.frame.fill")
                     }
+                    .accessibilityLabel(Text("Previous"))
                     Button {
                         isPlaying.toggle()
                     } label: {
                         Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                     }
+                    .accessibilityLabel(isPlaying ? Text("Pause") : Text("Play"))
                     Button {
                         frameIndex = (frameIndex + 1) % frames.count
                     } label: {
                         Image(systemName: "forward.frame.fill")
                     }
+                    .accessibilityLabel(Text("Next"))
                 }
                 .foregroundColor(.accentColor)
                 Text("Frame \(frameIndex + 1) / \(frames.count)")

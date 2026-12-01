@@ -104,11 +104,14 @@ struct ActionSheetRow: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(tint == .accentColor ? .primary : tint)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(LocalizedStringKey(subtitle))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // an empty subtitle: the title alone (Swap's choices, owner 2026-12-01)
+                    if !subtitle.isEmpty {
+                        Text(LocalizedStringKey(subtitle))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 if isBusy { ProgressView().controlSize(.small) }

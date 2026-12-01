@@ -256,8 +256,15 @@ struct ArcadePlayView: View {
         }
         .toast(message: notice, style: noticeStyle)
         // A round on screen holds challenge links until it closes (audit 2026-11-24 #11).
-        .onAppear { ArcadeLinkRouter.shared.arcadeRoundOpen = true }
-        .onDisappear { ArcadeLinkRouter.shared.arcadeRoundOpen = false }
+        // Explorer links wait for it too, instead of closing it (audit 2026-12-01 L17).
+        .onAppear {
+            ArcadeLinkRouter.shared.arcadeRoundOpen = true
+            GameCoverPresence.set("arcade", up: true)
+        }
+        .onDisappear {
+            ArcadeLinkRouter.shared.arcadeRoundOpen = false
+            GameCoverPresence.set("arcade", up: false)
+        }
     }
 
     private func shareIfAsked() {

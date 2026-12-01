@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Cancel";
+"Back" = "Back";
+"Search" = "Search";
+"To" = "To";
+"Message" = "Message";
+"Send" = "Send";
+"Share to K" = "Share to K";
+"New Message" = "New Message";
+"Preparing share..." = "Preparing share...";
+"Recent" = "Recent";
+"Choose Contact" = "Choose Contact";
+"No contacts available. Add contacts in K first." = "No contacts available. Add contacts in K first.";
+"Queuing..." = "Queuing...";
+"Edit in K instead" = "Edit in K instead";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Send queues the message; K delivers it on-chain the moment it next opens.";
+"Queued - sends the moment K opens." = "Queued - sends the moment K opens.";
+"Queued - K opens this chat with your message ready to edit." = "Queued - K opens this chat with your message ready to edit.";
+"No text, link, or image found in this share." = "No text, link, or image found in this share.";
+"Nothing to send - type a message first." = "Nothing to send - type a message first.";
+"Select a contact first." = "Select a contact first.";
+"Could not queue this share. Please try again." = "Could not queue this share. Please try again.";

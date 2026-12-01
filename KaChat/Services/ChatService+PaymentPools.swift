@@ -646,7 +646,7 @@ extension ChatService {
         let what = verified ? TokenAmount.amount(notice.amount, token: token) : token.symbol
         InAppBanner.post(
             txId: noticeMessage.txId,
-            title: contact.alias,
+            title: contactsManager.displayName(for: contact),
             body: String(format: AppLocalization.string("Sent you %@"), what),
             threadIdentifier: contactAddress,
             categoryIdentifier: AppDelegate.messageCategoryId,

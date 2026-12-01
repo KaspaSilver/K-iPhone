@@ -13,6 +13,26 @@ import P256K
 import Security
 import UserNotifications
 
+/// A push's text in the language picked in K (Settings > Customization > Language), which the
+/// app copies to the App Group as `shared_app_language` ("de", "zh-Hans"); with none picked, or
+/// no table for it here, the phone's language as before. Plain `NSLocalizedString` followed the
+/// phone only: this process can't see the app's own `AppleLanguages` (audit 2026-12-01 M11).
+/// Resolved on every call, so a language changed while this extension stays loaded applies to
+/// the next push; `Bundle(path:)` reuses its bundle per path.
+func localizedPushString(_ key: String, comment: String) -> String {
+    pushLocalizationBundle().localizedString(forKey: key, value: nil, table: nil)
+}
+
+private func pushLocalizationBundle() -> Bundle {
+    guard let code = UserDefaults(suiteName: "group.com.kachat.app")?.string(forKey: "shared_app_language"),
+          !code.isEmpty,
+          let path = Bundle.main.path(forResource: code, ofType: "lproj"),
+          let bundle = Bundle(path: path) else {
+        return .main
+    }
+    return bundle
+}
+
 class NotificationService: UNNotificationServiceExtension {
     private let logger = Logger(subsystem: "com.kachat.app", category: "NotificationService")
 
@@ -101,6 +121,12 @@ class NotificationService: UNNotificationServiceExtension {
         let address: String
         let alias: String
         let notificationModeOverride: String?
+        /// The app's `SharedContact.accepted`: an ordinary chat, not a would-be Message Request
+        /// (a contact made only by looking at someone). Absent (a list from an older app) reads
+        /// as accepted.
+        let accepted: Bool?
+
+        var isAccepted: Bool { accepted ?? true }
     }
 
     override func didReceive(_ request: UNNotificationRequest, withContentHandler deliver: @escaping (UNNotificationContent) -> Void) {
@@ -349,9 +375,9 @@ class NotificationService: UNNotificationServiceExtension {
                 content.badge = nil
                 content.interruptionLevel = .passive
             case .newRequest:
-                content.title = NSLocalizedString("New message request", comment: "Push title for the first message from someone you haven't accepted")
+                content.title = localizedPushString("New message request", comment: "Push title for the first message from someone you haven't accepted")
                 content.body = String(
-                    format: NSLocalizedString("%@ wants to chat with you.", comment: "Push body for a new message request"),
+                    format: localizedPushString("%@ wants to chat with you.", comment: "Push body for a new message request"),
                     formatAddress(senderAddress)
                 )
                 content.threadIdentifier = "message_requests"
@@ -464,7 +490,7 @@ class NotificationService: UNNotificationServiceExtension {
                 // voice message lands here - which is why they all read "New message" however
                 // good the preview sniffs below are. The message is on chain and this extension
                 // holds the key, so read it and say what it actually is.
-                content.body = NSLocalizedString("New message", comment: "Fallback body for contextual push notification")
+                content.body = localizedPushString("New message", comment: "Fallback body for contextual push notification")
                 fetchChainPreview(txId: txId, sender: senderAddress) { [weak self] read in
                     guard let self else { return }
                     switch read {
@@ -538,11 +564,11 @@ class NotificationService: UNNotificationServiceExtension {
             }
             return
         case "handshake":
-            content.body = NSLocalizedString("Started a conversation", comment: "Push body for handshake notification")
+            content.body = localizedPushString("Started a conversation", comment: "Push body for handshake notification")
         case "audio":
-            content.body = NSLocalizedString("Voice message", comment: "Push body for audio notification")
+            content.body = localizedPushString("Voice message", comment: "Push body for audio notification")
         default:
-            content.body = NSLocalizedString("New message", comment: "Generic push body")
+            content.body = localizedPushString("New message", comment: "Generic push body")
         }
 
         finishContextual(
@@ -601,9 +627,9 @@ class NotificationService: UNNotificationServiceExtension {
     private func applyTipWording(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any], amountText: String? = nil) {
         let kas = amountText ?? Self.kasText(userInfo["amount"])
         if let kas {
-            content.body = String(format: unitLabel(NSLocalizedString("Received a tip: %@ KAS", comment: "Push body for a KaPost tip; the title is who tipped")), kas)
+            content.body = String(format: unitLabel(localizedPushString("Received a tip: %@ KAS", comment: "Push body for a KaPost tip; the title is who tipped")), kas)
         } else {
-            content.body = NSLocalizedString("Received a tip", comment: "Push body for a KaPost tip, amount unknown")
+            content.body = localizedPushString("Received a tip", comment: "Push body for a KaPost tip, amount unknown")
         }
         if pushSeenBefore {
             content.sound = nil
@@ -907,13 +933,13 @@ class NotificationService: UNNotificationServiceExtension {
             sompi = nil
         }
         guard let sompi, sompi > 0 else {
-            content.body = NSLocalizedString("Sent you a payment", comment: "Push body for an incoming payment, amount unknown")
+            content.body = localizedPushString("Sent you a payment", comment: "Push body for an incoming payment, amount unknown")
             return
         }
         var kas = String(format: "%.8f", Double(sompi) / 100_000_000.0)
         while kas.hasSuffix("0") { kas.removeLast() }
         if kas.hasSuffix(".") { kas.removeLast() }
-        let format = unitLabel(NSLocalizedString("Sent you %@ KAS", comment: "Push body for an incoming payment; the title is who sent it"))
+        let format = unitLabel(localizedPushString("Sent you %@ KAS", comment: "Push body for an incoming payment; the title is who sent it"))
         content.body = String(format: format, kas)
     }
 
@@ -1128,8 +1154,8 @@ class NotificationService: UNNotificationServiceExtension {
                 addPendingMessage(txId: txId, sender: "group", type: messageType)
                 return
             }
-            content.title = NSLocalizedString("New message request", comment: "Push title for the first message from someone new")
-            let format = NSLocalizedString("You were invited to \"%@\"", comment: "Push body for being invited to a group")
+            content.title = localizedPushString("New message request", comment: "Push title for the first message from someone new")
+            let format = localizedPushString("You were invited to \"%@\"", comment: "Push body for being invited to a group")
             // The name is the inviter's, unbounded and signed by nobody who has to care.
             let groupName = control.name.count > Self.maxGroupInviteNameLength
                 ? String(control.name.prefix(Self.maxGroupInviteNameLength)) + "\u{2026}"
@@ -1263,12 +1289,12 @@ class NotificationService: UNNotificationServiceExtension {
         // group title + the resolved sender name as subtitle - alias (which is the contact's KNS
         // primary name when auto-aliased, else the name you gave them) or a shortened address -
         // mirroring the decrypt-success branch so a can't-decrypt-yet push still reads correctly.
-        content.title = NSLocalizedString("Group chat", comment: "Fallback title for an undecryptable group push")
+        content.title = localizedPushString("Group chat", comment: "Fallback title for an undecryptable group push")
         if let senderAddress, !senderAddress.isEmpty {
             content.subtitle = getSharedContact(address: senderAddress)?.alias ?? formatAddress(senderAddress)
         }
         let bodyKey = messageType == "group_control" ? "Group update" : "New group message"
-        content.body = NSLocalizedString(bodyKey, comment: "Fallback body for an undecryptable group push")
+        content.body = localizedPushString(bodyKey, comment: "Fallback body for an undecryptable group push")
         content.threadIdentifier = "group"
         // An unreadable part of a photo or voice note after the first: quiet, as in
         // `handleGroupPushResolved`.
@@ -1439,8 +1465,12 @@ class NotificationService: UNNotificationServiceExtension {
         let address = sender.lowercased()
         if Set(defaults.stringArray(forKey: "chat_blocked_addresses") ?? []).contains(address) { return .silent }
         if Set(defaults.stringArray(forKey: "chat_request_addresses") ?? []).contains(address) { return .silent }
-        // Someone the app already knows and hasn't listed as a request: an ordinary chat.
-        if getSharedContact(address: sender) != nil { return nil }
+        // Someone the app already knows as a chat and hasn't listed as a request: an ordinary
+        // chat. A contact the app made only by looking at someone (a group or room member, a
+        // profile link) isn't one: their first message is a stranger's, through Who Can Message
+        // You? and the request below, as the app's `isMessageRequest` decides it (audit
+        // 2026-12-01 M6).
+        if getSharedContact(address: sender)?.isAccepted == true { return nil }
         // Who Can Message You? set to usernames only (the app's `WhoCanMessage`): a first message
         // from someone with no .kachat name this phone knows rings nothing, and isn't recorded as
         // rung, so a later message once their name is known can still announce the request.
@@ -1740,13 +1770,16 @@ class NotificationService: UNNotificationServiceExtension {
         // Check for duplicates
         guard !pending.contains(where: { ($0["txId"] as? String) == txId }) else { return }
 
-        // Add new message
-        pending.append([
+        // Add new message, stamped with the account it came for (the one signed in), so the app
+        // never files it under another account (audit 2026-12-01 L10).
+        var entry: [String: Any] = [
             "txId": txId,
             "sender": sender,
             "type": type,
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
-        ])
+        ]
+        if let wallet = getWalletAddress()?.lowercased() { entry["wallet"] = wallet }
+        pending.append(entry)
 
         // Keep only last 100 pending messages
         if pending.count > 100 {
@@ -1843,7 +1876,7 @@ class NotificationService: UNNotificationServiceExtension {
         let lowered = text.lowercased()
         guard lowered.contains("kachat://pay/") || lowered.contains("kachat.app/pay/"),
               lowered.contains("amount=") else { return nil }
-        return NSLocalizedString("Requested for payment", comment: "Push body for a message holding a payment request link")
+        return localizedPushString("Requested for payment", comment: "Push body for a message holding a payment request link")
     }
 
     /// True when `content` is a reply envelope (see `PushReplyEnvelope`) whose `replyToSender` is
@@ -1897,20 +1930,20 @@ class NotificationService: UNNotificationServiceExtension {
               let parsed = try? JSONDecoder().decode(PushChessEnvelope.self, from: data) else { return nil }
         switch parsed.type {
         case "chess_invite":
-            return "♟️ " + NSLocalizedString("Invited you to a game of chess", comment: "Push body for a chess invite")
+            return "♟️ " + localizedPushString("Invited you to a game of chess", comment: "Push body for a chess invite")
         case "chess_response":
             return "♟️ " + (parsed.accepted == true
-                ? NSLocalizedString("Accepted your chess game", comment: "Push body for an accepted chess invite")
-                : NSLocalizedString("Declined your chess game", comment: "Push body for a declined chess invite"))
+                ? localizedPushString("Accepted your chess game", comment: "Push body for an accepted chess invite")
+                : localizedPushString("Declined your chess game", comment: "Push body for a declined chess invite"))
         case "chess_move":
             guard let from = parsed.from, let to = parsed.to else {
-                return "♟️ " + NSLocalizedString("Played a chess move", comment: "Push body for a chess move")
+                return "♟️ " + localizedPushString("Played a chess move", comment: "Push body for a chess move")
             }
-            return "♟️ " + String(format: NSLocalizedString("Played %@ → %@", comment: "Push body for a chess move: from and to squares"), from, to)
+            return "♟️ " + String(format: localizedPushString("Played %@ → %@", comment: "Push body for a chess move: from and to squares"), from, to)
         case "chess_resign":
             return "♟️ " + (parsed.reason == "timeout"
-                ? NSLocalizedString("Lost on time", comment: "Push body: the opponent's chess clock ran out")
-                : NSLocalizedString("Resigned the chess game", comment: "Push body: the opponent resigned"))
+                ? localizedPushString("Lost on time", comment: "Push body: the opponent's chess clock ran out")
+                : localizedPushString("Resigned the chess game", comment: "Push body: the opponent resigned"))
         default:
             return nil
         }
@@ -1941,10 +1974,10 @@ class NotificationService: UNNotificationServiceExtension {
               let parsed = try? JSONDecoder().decode(PushReactionEnvelope.self, from: data),
               parsed.type == "reaction", Self.isReactionEmoji(parsed.emoji) else { return nil }
         let format = parsed.action == "remove"
-            ? NSLocalizedString("Removed their %@ reaction", comment: "Push body: someone took back a reaction")
+            ? localizedPushString("Removed their %@ reaction", comment: "Push body: someone took back a reaction")
             : (inGroup
-                ? NSLocalizedString("Reacted %@ to a message", comment: "Push body: a reaction in a group")
-                : NSLocalizedString("Reacted %@ to your message", comment: "Push body: a reaction to your message"))
+                ? localizedPushString("Reacted %@ to a message", comment: "Push body: a reaction in a group")
+                : localizedPushString("Reacted %@ to your message", comment: "Push body: a reaction to your message"))
         return String(format: format, parsed.emoji)
     }
 
@@ -2067,9 +2100,9 @@ class NotificationService: UNNotificationServiceExtension {
         // name: "Sent you kUSDT". No amount: it is only the sender's claim until the app checks
         // the coin on chain (its own banner then says the amount).
         if parsed.type == "token_payment_notice", parsed.token?.lowercased() == "kusdt" {
-            return String(format: NSLocalizedString("Sent you %@", comment: "Push body for a token payment in a chat; the title is who sent it"), "kUSDT")
+            return String(format: localizedPushString("Sent you %@", comment: "Push body for a token payment in a chat; the title is who sent it"), "kUSDT")
         }
-        return NSLocalizedString("Received payment", comment: "Push body for incoming payment")
+        return localizedPushString("Received payment", comment: "Push body for incoming payment")
     }
 
     /// Local mirror of the main app's `MessageReplyCodec.previewText` for BROADCAST push bodies,
@@ -2124,15 +2157,15 @@ class NotificationService: UNNotificationServiceExtension {
             if let text = Self.looseJSONString(named: "text", in: trimmed) { return text }
             // The server cut the envelope before its `text` (the txid and sender alone fill
             // most of a 150-char preview): the reply's words are not in this push at all.
-            return NSLocalizedString("Replied to a message", comment: "Push body for a reply whose text was cut off")
+            return localizedPushString("Replied to a message", comment: "Push body for a reply whose text was cut off")
         }
         // Any other envelope that reached here: never the raw JSON on a lock screen.
-        if compact.contains("\"mimeType\":\"audio") { return NSLocalizedString("Voice message", comment: "Push body for audio notification") }
-        if compact.contains("\"mimeType\":\"image") { return NSLocalizedString("Photo", comment: "Push body for a photo") }
-        if compact.contains("\"mimeType\":\"video") { return NSLocalizedString("Video", comment: "Push body for a video") }
-        if compact.contains("\"type\":\"edit\"") { return NSLocalizedString("Edited a message", comment: "Push body for an edited message") }
+        if compact.contains("\"mimeType\":\"audio") { return localizedPushString("Voice message", comment: "Push body for audio notification") }
+        if compact.contains("\"mimeType\":\"image") { return localizedPushString("Photo", comment: "Push body for a photo") }
+        if compact.contains("\"mimeType\":\"video") { return localizedPushString("Video", comment: "Push body for a video") }
+        if compact.contains("\"type\":\"edit\"") { return localizedPushString("Edited a message", comment: "Push body for an edited message") }
         if let text = Self.looseJSONString(named: "text", in: trimmed) { return text }
-        return NSLocalizedString("New message", comment: "Generic push body")
+        return localizedPushString("New message", comment: "Generic push body")
     }
 
     /// The value of a string field in JSON that may be truncated: everything after `"name":"`
@@ -2172,9 +2205,9 @@ class NotificationService: UNNotificationServiceExtension {
         // Matches the main app's `ChatService.formatNotificationBody` wording exactly (its title
         // already carries the sender's name, so the body doesn't repeat it - same here, since the
         // notification's own title/subtitle already is the sender's name by the time this runs).
-        if mimeType.hasPrefix("image/") { return NSLocalizedString("Sent a photo", comment: "Push body for a photo") }
-        if mimeType.hasPrefix("audio/") { return NSLocalizedString("Sent a voice message", comment: "Push body for a voice message") }
-        if mimeType.hasPrefix("video/") { return NSLocalizedString("Sent a video", comment: "Push body for a video") }
+        if mimeType.hasPrefix("image/") { return localizedPushString("Sent a photo", comment: "Push body for a photo") }
+        if mimeType.hasPrefix("audio/") { return localizedPushString("Sent a voice message", comment: "Push body for a voice message") }
+        if mimeType.hasPrefix("video/") { return localizedPushString("Sent a video", comment: "Push body for a video") }
         return text
     }
 

@@ -25,6 +25,15 @@ struct ChatInfoView: View {
 
     @State private var editedAlias: String = ""
     @State private var notificationModeOverride: ContactNotificationMode? = nil
+    /// The name and notification choice as the screen opened with them: Save writes only when
+    /// one of them changed, so looking at someone (a room member) and tapping Save never makes
+    /// them a contact (audit 2026-12-01 M6).
+    @State private var shownAlias: String = ""
+    @State private var shownNotificationMode: ContactNotificationMode? = nil
+    /// Why a save didn't happen (the add was refused: one of your own accounts), for the alert.
+    @State private var saveRefusal: String?
+    /// The same, when the Notifications sheet's choice couldn't be kept; shown over that sheet.
+    @State private var notificationRefusal: String?
     /// Which section's half sheet is up.
     @State private var activeSheet: InfoSheet?
 
@@ -192,6 +201,8 @@ struct ChatInfoView: View {
                         contact.alias = fresh.alias
                     }
                     editedAlias = contact.assignedName ?? addressBook.entry(for: contact.address)?.customName ?? ""
+                    // saved there: nothing left for this screen's Save to write
+                    shownAlias = editedAlias
                     switch result {
                     case .saved: showToast(localized("Saved to Contacts."))
                     case .removed: showToast(localized("Removed from Contacts."))
@@ -242,8 +253,8 @@ struct ChatInfoView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Save") {
-                            saveChanges()
-                            dismiss()
+                            // stays open when the save was refused, so the alert can say why
+                            if saveChanges() { dismiss() }
                         }
                     }
                 }
@@ -252,6 +263,19 @@ struct ChatInfoView: View {
                 // the name you gave them, wherever you gave it (the chat or the Address Book)
                 editedAlias = contact.assignedName ?? addressBook.entry(for: contact.address)?.customName ?? ""
                 notificationModeOverride = contact.notificationModeOverride
+                shownAlias = editedAlias
+                shownNotificationMode = notificationModeOverride
+            }
+            .alert(
+                "Not Saved",
+                isPresented: Binding(
+                    get: { saveRefusal != nil },
+                    set: { if !$0 { saveRefusal = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: saveRefusal ?? "")
             }
             .task {
                 let stats = await MessageStore.shared.messageStats(contactAddress: contact.address)
@@ -451,6 +475,17 @@ struct ChatInfoView: View {
             }
             .navigationTitle("Notifications")
             .navigationBarTitleDisplayMode(.inline)
+            .alert(
+                "Not Saved",
+                isPresented: Binding(
+                    get: { notificationRefusal != nil },
+                    set: { if !$0 { notificationRefusal = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: notificationRefusal ?? "")
+            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -813,28 +848,69 @@ struct ChatInfoView: View {
     /// 2026-11-24 notifications). Saved onto the stored contact, so nothing else on it goes stale;
     /// Save writes the same value again with the rest.
     private func applyNotificationMode(_ mode: ContactNotificationMode?) {
+        let previous = notificationModeOverride
         notificationModeOverride = mode
         if contact.notificationModeOverride != mode { contact.notificationModeOverride = mode }
         var stored = contactsManager.getContact(byAddress: contact.address) ?? contact
         guard stored.notificationModeOverride != mode else { return }
         stored.notificationModeOverride = mode
-        contactsManager.updateContact(stored)
+        if let refusal = saveContact(stored) {
+            // Not kept: the picker goes back to what it was, and says why.
+            notificationModeOverride = previous
+            if contact.notificationModeOverride != previous { contact.notificationModeOverride = previous }
+            notificationRefusal = refusal
+        }
     }
 
-    private func saveChanges() {
-        var updatedContact = contact
+    /// Writes the contact, adding it first when it isn't one yet: User Info opened from a public
+    /// room shows a contact made only for looking, which `updateContact` alone would drop.
+    /// Returns why it wasn't written (the add was refused: one of your own accounts), else nil.
+    private func saveContact(_ updated: Contact) -> String? {
+        guard contactsManager.getContact(byAddress: updated.address) == nil else {
+            contactsManager.updateContact(updated)
+            return nil
+        }
+        do {
+            var added = try contactsManager.addContact(address: updated.address, isAutoAdded: true)
+            added.alias = updated.alias
+            added.notificationModeOverride = updated.notificationModeOverride
+            contactsManager.updateContact(added)
+            contact = added
+            return nil
+        } catch KasiaError.ownAccountAddress {
+            return localized("This address is one of your own accounts, so its name and notification setting weren't saved.")
+        } catch {
+            return UserFacingError.message(for: error)
+        }
+    }
+
+    /// Writes what changed, and only that: nothing changed, nothing is written, so Save on
+    /// someone who isn't a contact (a room member) just closes (audit 2026-12-01 M6). False when
+    /// the write was refused; `saveRefusal` then says why.
+    private func saveChanges() -> Bool {
         let trimmedAlias = editedAlias.trimmingCharacters(in: .whitespaces)
+        let nameChanged = trimmedAlias != shownAlias.trimmingCharacters(in: .whitespaces)
+        let modeChanged = notificationModeOverride != shownNotificationMode
+        guard nameChanged || modeChanged else { return true }
+
+        var updatedContact = contact
         updatedContact.alias = trimmedAlias.isEmpty
             ? Contact.generateDefaultAlias(from: contact.address)
             : trimmedAlias
         updatedContact.notificationModeOverride = notificationModeOverride
-        contactsManager.updateContact(updatedContact)
-        contact = updatedContact
+        if let refusal = saveContact(updatedContact) {
+            saveRefusal = refusal
+            return false
+        }
+        contact = contactsManager.getContact(byAddress: updatedContact.address) ?? updatedContact
         // One name per person: the Address Book entry, if there is one, takes the same name - so
         // clearing it here really clears it, and they go by their .kachat name or their address.
-        if let entry = addressBook.entry(for: contact.address), entry.customName != (trimmedAlias.isEmpty ? nil : trimmedAlias) {
+        if nameChanged, let entry = addressBook.entry(for: contact.address), entry.customName != (trimmedAlias.isEmpty ? nil : trimmedAlias) {
             _ = try? addressBook.save(address: entry.address, name: trimmedAlias, note: entry.note)
         }
+        shownAlias = editedAlias
+        shownNotificationMode = notificationModeOverride
+        return true
     }
 
     private func copyProfileFieldValue(_ value: String, fieldName: String) {

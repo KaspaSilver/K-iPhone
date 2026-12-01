@@ -310,7 +310,8 @@ final class TokenWallet: ObservableObject {
             scheduleFollowUpIfPending()
         } catch {
             if Self.isCancellation(error) { return }
-            if lastError != error.localizedDescription { lastError = error.localizedDescription }
+            let shown = UserFacingError.message(for: error)
+            if lastError != shown { lastError = shown }
             AppLog.log("[kUSDT] lookup failed: %@", error.localizedDescription)
         }
     }
@@ -957,7 +958,10 @@ final class TokenWallet: ObservableObject {
                 progress(checkedThrough.map(WalletManager.addressNumber(forIndex:)) ?? 0, soFar)
             }
         } catch {
-            if !Self.isCancellation(error), lastError != error.localizedDescription { lastError = error.localizedDescription }
+            if !Self.isCancellation(error) {
+                let shown = UserFacingError.message(for: error)
+                if lastError != shown { lastError = shown }
+            }
             return 0
         }
         if lastLookupFailures > 0 {

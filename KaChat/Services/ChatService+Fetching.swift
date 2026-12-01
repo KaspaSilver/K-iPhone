@@ -3475,7 +3475,7 @@ extension ChatService {
                 let isTip = await KaPostTipLedger.shared.tipPostId(txId: message.txId) != nil
                 InAppBanner.post(
                     txId: message.txId,
-                    title: contact.alias,
+                    title: self.contactsManager.displayName(for: contact),
                     body: isTip ? String(format: KaspaUnit.label(AppLocalization.string("Received a tip: %@ KAS")), amount.amountText) : body,
                     threadIdentifier: contact.address,
                     categoryIdentifier: AppDelegate.messageCategoryId,
@@ -3486,7 +3486,7 @@ extension ChatService {
         }
         InAppBanner.post(
             txId: message.txId,
-            title: contact.alias,
+            title: contactsManager.displayName(for: contact),
             body: body,
             threadIdentifier: contact.address,
             categoryIdentifier: AppDelegate.messageCategoryId,

@@ -1083,6 +1083,9 @@ struct WithdrawKaspaView: View {
     /// land. A site's request is answered "may have been sent" (4002) with the txid, and Swap's
     /// deposit is marked sent, so neither invites paying again (audit 2026-11-27 M1, M3).
     var onOutcomeUnknown: ((String) -> Void)? = nil
+    /// A site's send ended "may have been sent" (4002): this sheet sends nothing more. A second
+    /// transaction's id would never reach the page (audit 2026-12-01 L6).
+    @State private var siteSendSettled = false
 
     /// The request this send pays, if any (`paymentRequest`, or one pasted in).
     @State private var activeRequest: PaymentRequest?
@@ -1137,6 +1140,13 @@ struct WithdrawKaspaView: View {
 
     @State private var manualUtxos: [UTXO]?
     @State private var showCoinControl = false
+    /// A quantum source's coins one transaction can't carry (audit 2026-12-01 M2): they stay
+    /// behind the key this send reveals, and the Review says so.
+    @State private var coinsLeftBehind = 0
+    /// The send comes from a quantum (KIP-22) spending address.
+    private var sourceIsQuantum: Bool {
+        (source.spendingIndex ?? -1) >= WalletManager.quantumIndexBase
+    }
 
     /// The step on screen; nil until the first move (then `initialStep`).
     @State private var step: Step?
@@ -1364,11 +1374,13 @@ struct WithdrawKaspaView: View {
                     guard !Task.isCancelled else { return }
                     normalFeeSompi = base.networkFee
                     builtFeeSompi = paid.networkFee + paid.foldedChange
+                    coinsLeftBehind = paid.coinsLeftBehind
                     feeError = nil
                 } catch {
                     guard !Task.isCancelled else { return }
                     normalFeeSompi = nil
                     builtFeeSompi = nil
+                    coinsLeftBehind = 0
                     feeError = UserFacingError.message(for: error)
                 }
                 isEstimatingFee = false
@@ -1656,10 +1668,20 @@ struct WithdrawKaspaView: View {
                     feeText: totalFeeSompi.map { "\(formatKasTrimmed($0)) \(KaspaUnit.symbol)" },
                     onStartEditing: startEditingFee,
                     onCommit: commitCustomFee,
+                    // A quantum source spends every coin it has (M2), so there's nothing to pick.
+                    showsCoinControl: !sourceIsQuantum,
                     coinControlSummary: coinControlSummary(manualUtxos),
                     onCoinControl: { showCoinControl = true },
                     onEditFee: openFeeEditor
                 )
+
+                if coinsLeftBehind > 0 {
+                    Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                                locale: AppLocalization.locale, Int64(coinsLeftBehind)))
+                        .font(.footnote)
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
                 if let message = errorMessage ?? feeError {
                     Text(message)
@@ -1944,6 +1966,8 @@ struct WithdrawKaspaView: View {
     private func send() {
         // one send at a time: a second swipe or activation must never build a second transaction
         guard let amountSompi, !isSending else { return }
+        // a site's payment that may already have gone out is never sent a second time from here
+        guard !siteSendSettled else { return }
         // the source is acted on by index: refuse if that index isn't the address shown (an
         // account switched under a locked source; audit 2026-11-28 L7)
         if case .spending(let index, let address, _) = source,
@@ -1985,7 +2009,7 @@ struct WithdrawKaspaView: View {
                     }
                     txId = paid
                 } else if let spendingIndex {
-                    txId = try await chatService.sendFromSpendingAddress(index: spendingIndex, toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
+                    txId = try await chatService.sendFromSpendingAddress(index: spendingIndex, toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee, expectedAddress: source.address)
                 } else {
                     txId = try await chatService.sendWithdrawal(toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
                 }
@@ -2002,8 +2026,17 @@ struct WithdrawKaspaView: View {
             } catch {
                 await MainActor.run {
                     isSending = false
-                    errorMessage = UserFacingError.message(for: error)
-                    if let unknown = error as? SendOutcomeUnknownError { onOutcomeUnknown?(unknown.txId) }
+                    if let unknown = error as? SendOutcomeUnknownError {
+                        // exactly this sentence: the sending screen then reads "Not confirmed"
+                        // ("check your balance before sending again") with Done, which closes,
+                        // never Try Again. For a site it's final: the page gets 4002 with this
+                        // txid, and a second send would be one it never hears of (L6).
+                        errorMessage = SendOutcomeUnknownError.message
+                        if siteHost != nil { siteSendSettled = true }
+                        onOutcomeUnknown?(unknown.txId)
+                    } else {
+                        errorMessage = UserFacingError.message(for: error)
+                    }
                     // nothing went out; Try Again goes back to a Review with the fee of today's coins
                     if error is SendFeeChangedError { feeRefresh += 1 }
                 }
@@ -2373,7 +2406,7 @@ struct InAppBrowserScreen: View {
 
     private func powerDownForBrowsing() {
         Task { @MainActor in
-            await NodePoolService.shared.pauseDiscovery()
+            await NodePoolService.shared.pauseDiscoveryForBrowsing()
             ChatService.shared.stopPollingTimerOnly()
             if AppSettings.load().notificationMode == .remotePush {
                 ChatService.shared.pauseUtxoSubscriptionForRemotePush()
@@ -2383,7 +2416,9 @@ struct InAppBrowserScreen: View {
 
     private func powerUpAfterBrowsing() {
         Task { @MainActor in
-            await NodePoolService.shared.resumeDiscovery()
+            // only the browsing pause: a tab that paused discovery keeps it paused (audit
+            // 2026-12-01 L20)
+            await NodePoolService.shared.resumeDiscoveryAfterBrowsing()
             ChatService.shared.startPolling()
             if AppSettings.load().notificationMode == .remotePush {
                 await ChatService.shared.resumeUtxoSubscriptionForRemotePush()

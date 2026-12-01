@@ -1034,8 +1034,6 @@ final class KachatNamesActions: ObservableObject {
 
     // MARK: - Profile record
 
-    /// Writes the address profile (`kchat:1:profile:`): a self-transfer, network fee only.
-    @discardableResult
     /// What saving `profile` will cost: the profile record is a self-transfer from the main
     /// address, so the network fee is all it spends. Built (and signed) the same way the save
     /// builds it, never sent.
@@ -1053,6 +1051,8 @@ final class KachatNamesActions: ObservableObject {
         return spent > back ? spent - back : 0
     }
 
+    /// Writes the address profile (`kchat:1:profile:`): a self-transfer, network fee only.
+    @discardableResult
     func saveProfile(_ profile: KachatNames.Profile) async throws -> String {
         let s = try profileSigner()
         let clean = profile.sanitized()

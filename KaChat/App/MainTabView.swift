@@ -129,21 +129,27 @@ struct MainTabView: View {
         // the type checker).
         .modifier(KaPostsRoutes(show: show))
         .fullScreenCover(item: $sectionWithoutHub) { tab in
+            // Close sits in its own strip at the bottom, which the section's safe area makes room
+            // for: floated over the top-right corner, it covered each section's own button there
+            // (Usernames' How it works, Portfolio, Cold Storage, the Explorer; audit 2026-12-01
+            // L16), and the section's floating buttons now sit above it rather than under it.
             AppTabContent(tab: tab)
-                .overlay(alignment: .topTrailing) {
+                .safeAreaInset(edge: .bottom, spacing: 0) {
                     Button {
                         Haptics.impact(.light)
                         sectionWithoutHub = nil
                     } label: {
-                        Image(systemName: "xmark")
-                            .font(.headline)
-                            .frame(width: 36, height: 36)
-                            .background(Circle().fill(.regularMaterial))
+                        Label("Close", systemImage: "xmark")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 18)
+                            .frame(height: 40)
+                            .background(Capsule().fill(.regularMaterial))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
-                    .padding(.trailing, 16)
-                    .padding(.top, 4)
-                    .accessibilityLabel(Text("Close"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
                 }
         }
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
@@ -165,6 +171,22 @@ struct MainTabView: View {
             chatService.startPolling()
             // kUSDT is checked while the app is open, so a token that arrives is announced
             TokenWallet.shared.startPolling()
+            // Posts notifications for the account just signed in: a fresh launch or a launch
+            // after Log Out never started them, since `start()` refuses while signed out (audit
+            // 2026-12-01 M7). It refuses Posts off and no indexer itself, and does nothing when
+            // already polling.
+            KaPostsNotificationService.shared.start()
+            // Discovery as the tab on screen wants it: a pause from the last sign-in's tab
+            // (Profile, say) outlives the sign-out, and this sign-in opens on Chats (audit
+            // 2026-12-01 L20).
+            let landing = selectedTab
+            Task { @MainActor in
+                if Self.chatsOnScreen(tab: landing) {
+                    await NodePoolService.shared.resumeDiscovery()
+                } else {
+                    await NodePoolService.shared.pauseDiscovery()
+                }
+            }
             // The rooms' stored messages, so the Public Chats badge counts before the list opens.
             PublicChatService.shared.primeChannelSummaries()
             preloadProfileResources()
@@ -430,10 +452,7 @@ struct MainTabView: View {
         tabWorkTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 500_000_000)
             if Task.isCancelled { return }
-            // Chats wants live traffic (in its dock slot, or open in Kaspa Hub).
-            let chatsOnScreen = newValue == AppTab.chats.tag
-                || (newValue == AppTab.hub.tag && HubRouter.shared.openSection == .chats)
-            if chatsOnScreen {
+            if Self.chatsOnScreen(tab: newValue) {
                 await NodePoolService.shared.resumeDiscovery()
                 chatService.startPolling()
             } else {
@@ -441,6 +460,12 @@ struct MainTabView: View {
                 chatService.stopPollingTimerOnly()
             }
         }
+    }
+
+    /// Chats wants live traffic (in its dock slot, or open in Kaspa Hub).
+    @MainActor private static func chatsOnScreen(tab: Int) -> Bool {
+        tab == AppTab.chats.tag
+            || (tab == AppTab.hub.tag && HubRouter.shared.openSection == .chats)
     }
 
     // MARK: - Notification routing

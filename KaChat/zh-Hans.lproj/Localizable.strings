@@ -3338,7 +3338,6 @@
 "Back to Top" = "回到顶部";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "测试网暂不支持帖子";
-"Their profile: posts, replies and followers." = "其主页：帖子、回复和关注者。";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "等待回应";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "过去 30 天";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "用户名的价格作为网络手续费支付给 Kaspa 矿工。K 不收取任何费用。";
 "Couldn't load username fees." = "无法加载用户名费用。";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "编辑定时帖子";
+"This post is about to go out, so it can't be edited." = "这条帖子即将发出，因此无法编辑。";
+"This post has already gone out, so it can't be edited." = "这条帖子已经发出，因此无法编辑。";
+"Couldn't schedule the edited post. It's saved in Drafts." = "无法定时发布编辑后的帖子。它已保存在草稿中。";
+"Couldn't save the changes" = "无法保存更改";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "正在保存此帖子的更改。请稍后再试。";
+"This post is busy right now. Try again in a moment." = "此帖子正在处理中。请稍后再试。";
+"This post changed while you were editing it, so your changes weren't saved." = "此帖子在你编辑时已发生变化，因此你的更改未保存。";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "无法确认此帖子是否已发出，因此未作更改。请稍后再试。";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "账户已切换，因此编辑后的帖子未能定时发布。它已保存在该账户的草稿中。";
+"Posts is turned off." = "帖子功能已关闭。";
+"%@ liked your post" = "%@赞了你的帖子";
+"%@ disliked your post" = "%@踩了你的帖子";
+"%@ tipped your post" = "%@打赏了你的帖子";
+"%1$@ tipped your post: %2$@" = "%1$@打赏了你的帖子：%2$@";
+"%@ replied to your post" = "%@回复了你的帖子";
+"%@ quoted your post" = "%@引用了你的帖子";
+"%@ reposted your post" = "%@转发了你的帖子";
+"%@ followed you" = "%@关注了你";
+"%@ mentioned you in a post" = "%@在帖子中提到了你";
+"%@ interacted with your post" = "%@与你的帖子互动了";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "这条帖子对其预约时使用的币来说太长了。请取消后重新预约。";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "合并会将此地址的密钥公开到链上，因此其币会转到此账户的一个新的抗量子保护地址。";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K 无法在交易前读取此地址的币来进行检查。未发送任何内容。请稍后再试。";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "一篇定时帖子在发布前占用着此地址上的币。未发送任何内容。请从其他地址交易，或等帖子发布后再交易。";
+"Not Saved" = "未保存";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "此地址是你自己的账户之一，因此其名称和通知设置未保存。";
+"%@ expires in 3 days" = "%@ 将在 3 天后过期";
+"%@ expires tomorrow" = "%@ 将在明天过期";
+"No .kachat registry manifest: %@" = "没有 .kachat 注册表清单：%@";
+"The .kachat manifest is from a dry run; that registry does not exist" = ".kachat 清单来自试运行；该注册表不存在";
+"The node is on %@, not %@" = "节点在 %@ 上，而不是 %@";
+"The signing key is not the key the transaction was built for" = "签名密钥不是构建此交易所用的密钥";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ 不在链上（或不带注册表的契约 ID）";
+"Profile: %@" = "个人资料：%@";
+"The node accepted %@, expected %@" = "节点接受了 %@，预期为 %@";
+"Amount is empty" = "金额为空";
+"Amount is zero" = "金额为零";
+"Amount must be greater than zero" = "金额必须大于零";
+"Invalid amount format" = "金额格式无效";
+"Use up to 8 decimal places" = "最多使用 8 位小数";
+"Could not derive spending address" = "无法派生支出地址";
+"Could not derive this spending address" = "无法派生此支出地址";
+"Could not derive the quantum address's key" = "无法派生量子地址的密钥";
+"Selected UTXOs are no longer available - please reselect" = "所选的 UTXO 已不可用，请重新选择";
+"Insufficient spendable funds for compaction" = "可用资金不足，无法合并";
+"Not enough spendable UTXOs for compaction" = "可用的 UTXO 不足，无法合并";
+"No UTXOs available. Your account may be empty." = "没有可用的 UTXO。你的账户可能是空的。";
+"Zero balance: add funds to your wallet and try again." = "余额为零：请向钱包充值后重试。";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "这些是尚未成熟的挖矿（coinbase）奖励。每笔在挖出后不久（约 1–2 分钟）即可使用，请稍后再试。";
+"The network is still confirming your last message. Please try again in a moment." = "网络仍在确认你的上一条消息，请稍后再试。";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "这台 iPhone 无法创建保护你钱包的安全密钥。请重启后重试。";
+"Only the group admin can change membership." = "只有群管理员可以更改成员。";
+"Only the group admin can change the group photo." = "只有群管理员可以更改群头像。";
+"Only the group admin can rename the group." = "只有群管理员可以重命名群组。";
+"Only the group admin can resend invites." = "只有群管理员可以重新发送邀请。";
+"Missing group secrets" = "缺少群组密钥";
+"Unknown group." = "未知群组。";
+"No account to save group keys for" = "没有可保存群组密钥的账户";
+"Message is empty" = "消息为空";
+"Audio file is empty" = "音频文件为空";
+"Unsupported audio format" = "不支持的音频格式";
+"Image is empty" = "图片为空";
+"Could not locate shared image" = "找不到分享的图片";
+"Shared image could not be decoded" = "无法读取分享的图片";
+"Invalid channel name" = "房间名称无效";
+"Invalid node address" = "节点地址无效";
+"Invalid Kaspa REST API URL" = "Kaspa REST API 网址无效";
+"The Kaspa REST API is busy" = "Kaspa REST API 繁忙";
+"The indexer isn't answering" = "索引器没有响应";
+"Too much history to read from the chain" = "历史记录过多，无法从链上读取";
+"No active nodes available" = "没有可用的活跃节点";
+"Connection timeout" = "连接超时";
+"Request timeout" = "请求超时";
+"Connection lost" = "连接已断开";
+"Connection failed" = "连接失败";
+"Pending payment not found for retry" = "找不到要重试的待处理付款";
+"Invalid URL" = "网址无效";
+"Server error" = "服务器错误";
+"Resource not found" = "找不到资源";
+"Bad request" = "请求无效";
+"Invalid response" = "响应无效";
+"Unexpected response" = "意外的响应";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Kaspa 不足：你有 %@ KAS，需要 %@ KAS。";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "此次发送需要超过 %lld 个输入。请先合并此地址的 UTXO，然后重试。";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "选择的输入过多（%lld 个）。Kaspa 交易最多约 %lld 个输入，请少选一些，或先合并此地址。";
+"Renamed, but %lld member(s) may not have received the update yet." = "已重命名，但可能有 %lld 位成员尚未收到更新。";
+"The group key changed, but %lld member(s) may not have received it yet." = "群组密钥已更改，但可能有 %lld 位成员尚未收到。";
+"%lld invite(s) still could not be sent." = "仍有 %lld 个邀请无法发送。";
+"The scan was cancelled." = "扫描已取消。";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "未能及时找到卡片。请重试，并将卡片平贴在 iPhone 背面顶部。";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "卡片移开得太早。请保持不动后重试。如果保存被中断，卡上之前的备份仍然保留。";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "此卡尚未装载 KaChat-NFC 软件。请在 Kaspa Quick Start 的 NFC Card 页面中装载。";
+"Wrong PIN. %lld tries left." = "PIN 错误。还剩 %lld 次机会。";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "此卡的 PIN 因错误次数过多已被锁定，卡上的备份无法再读取。请改用你的 12 或 24 个单词。";
+"There's no backup on this card." = "此卡上没有备份。";
+"This card has no PIN yet, so it has no backup on it." = "此卡尚未设置 PIN，因此卡上没有备份。";
+"This isn't the card you scanned first. Start again with the card you want to use." = "这不是你最先扫描的那张卡。请用你想使用的卡重新开始。";
+"This account's backup is too large for the card." = "此账户的备份太大，卡上放不下。";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "该密码短语与此备份不匹配。必须完全一致，包括大小写和空格。";
+"This account has no passphrase, so it can't be backed up to a card." = "此账户没有密码短语，因此无法备份到卡上。";
+"This backup can't be read. It may have been made by a newer version of K." = "无法读取此备份。它可能是由更新版本的 K 创建的。";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "无法确认保存，请勿依赖此卡。请重试。";
+"This account's 12 or 24 words couldn't be read on this device." = "无法在此设备上读取此账户的 12 或 24 个单词。";
+"The card reported a problem (%@). Try again." = "卡片报告了一个问题（%@）。请重试。";
+"Hold your card flat against the top back of your iPhone." = "请将卡片平贴在 iPhone 背面顶部。";
+"More than one card was found. Hold just one." = "检测到多张卡片。请只放一张。";
+"Card found." = "已找到卡片。";
+"Backup saved." = "备份已保存。";
+"Backup erased." = "备份已清除。";
+"Backup read." = "已读取备份。";
+"Saving. Keep the card still." = "正在保存，请保持卡片不动。";
+"Reading. Keep the card still." = "正在读取，请保持卡片不动。";
+"You need 12 or 24 words - the clipboard holds %lld." = "需要 12 或 24 个单词，剪贴板中有 %lld 个。";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "粘贴的单词中有 %lld 个无效。请检查你的副本后重试。";
+"Never" = "从未";
+"In progress" = "进行中";
+"Connecting" = "正在连接";
+"Pause" = "暂停";
+"Minimum payment amount is 0.10000001 KAS" = "最低付款金额为 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "付给 %@ 的款项正在等待你的币确认。稍后会自动发送，请勿重复发送。";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "你想兑换什么？";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "互换方向";
+"What do you want to get?" = "你想获得什么？";
+"Choose a Coin" = "选择币种";
+"Which address do you want to swap with?" = "你想用哪个地址兑换？";
+"Your Kaspa and kUSDT both come from and land on this address." = "你的 Kaspa 和 kUSDT 都从这个地址发出，也到达这个地址。";
+"Buy kUSDT with Debit Card" = "用借记卡购买 kUSDT";
+"Buying with a debit card is only available on mainnet." = "借记卡购买仅在主网可用。";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "删除 %lld 笔兑换？";
+"Selected" = "已选择";
+"Not Selected" = "未选择";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "你想买什么？";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa 与 kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa 与其他加密货币";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "直接在你的某个地址上，在 Kaspa 和 kUSDT 之间兑换。";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "在 Kaspa 和比特币、以太坊、USDT 等之间兑换。";

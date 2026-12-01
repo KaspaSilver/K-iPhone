@@ -109,8 +109,8 @@ struct AccountSwitcherSheet: View {
     @State private var keysMissingFor: SavedAccountSummary?
     @State private var showLogOutConfirm = false
 
-    private static let rowHeight: CGFloat = 64
-    private static let visibleRows = 4
+    /// A row's least height; a long name or larger text makes it taller (audit 2026-12-01 L30).
+    private static let rowMinHeight: CGFloat = 64
 
     private var currentAddress: String? { walletManager.currentWallet?.publicAddress }
 
@@ -131,30 +131,28 @@ struct AccountSwitcherSheet: View {
             Text("Accounts")
                 .font(.headline)
                 .padding(.top, 22)
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(accounts) { account in
-                        row(account)
-                    }
+            // No scroll view of its own: the fitted sheet measures every row and scrolls once
+            // they're taller than the screen.
+            VStack(spacing: 8) {
+                ForEach(accounts) { account in
+                    row(account)
                 }
             }
-            .frame(height: CGFloat(min(max(accounts.count, 1), Self.visibleRows)) * (Self.rowHeight + 8))
-            .scrollDisabled(accounts.count <= Self.visibleRows)
             Button {
                 showLogOutConfirm = true
             } label: {
                 Label("Add Another Account", systemImage: "plus.circle")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .frame(height: 44)
+                    .frame(minHeight: 44)
             }
             .buttonStyle(.plain)
             .foregroundColor(.accentColor)
             .disabled(switchingId != nil)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .presentationDetents([.height(sheetHeight)])
+        .padding(.bottom, 30)
+        .fittedSheetDetent(estimate: estimatedHeight)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(switchingId != nil)
         .alert("Recovery Phrase Needed", isPresented: Binding(
@@ -176,9 +174,10 @@ struct AccountSwitcherSheet: View {
         }
     }
 
-    private var sheetHeight: CGFloat {
-        let rows = CGFloat(min(max(accounts.count, 1), Self.visibleRows))
-        return 22 + 24 + 12 + rows * (Self.rowHeight + 8) + 12 + 44 + 30
+    /// Only the first frame's height, until the sheet has measured itself.
+    private var estimatedHeight: CGFloat {
+        let rows = CGFloat(max(accounts.count, 1))
+        return 22 + 24 + 12 + rows * (Self.rowMinHeight + 8) + 12 + 44 + 30
     }
 
     private func row(_ account: SavedAccountSummary) -> some View {
@@ -192,7 +191,7 @@ struct AccountSwitcherSheet: View {
                     Text(verbatim: account.displayAlias)
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
-                        .lineLimit(1)
+                        .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: account.formattedPublicAddress)
                         .font(.scaled(size: 11, weight: .regular, design: .monospaced))
                         .foregroundColor(.secondary)
@@ -210,7 +209,8 @@ struct AccountSwitcherSheet: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: Self.rowHeight)
+            .padding(.vertical, 8)
+            .frame(minHeight: Self.rowMinHeight)
             .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(current ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1.5))
             .contentShape(Rectangle())

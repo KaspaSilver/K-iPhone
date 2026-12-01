@@ -1625,7 +1625,10 @@ private actor HTTP1Client {
                 }
             }
 
-            if isComplete, headers != nil {
+            if isComplete {
+                // The peer closed before the headers ended: nothing more will come, so fail now
+                // rather than read a closed connection until the timeout (audit 2026-12-01 L25).
+                guard headers != nil else { throw HTTP1ClientError.invalidResponse }
                 return try parseHTTPResponse(data: buffer, url: url)
             }
         }

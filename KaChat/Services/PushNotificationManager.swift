@@ -1244,7 +1244,17 @@ final class PushNotificationManager: ObservableObject {
             // Each id comes off the queue on its own, as it's dealt with: the extension can add
             // ids during this long loop, and writing the queue back whole would erase them.
             let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+            // No account loaded yet (a cold launch): the queue waits for the next pass. Log Out
+            // clears it (`SharedDataManager.syncWalletAddressForExtension`).
+            guard let signedIn = WalletManager.shared.currentWallet?.publicAddress else { return }
             for pending in pendingMessages {
+                // Queued for another account (audit 2026-12-01 L10): never fetched into this
+                // one's chats. That account catches up with its own sync when it signs in.
+                if !pending.belongs(to: signedIn) {
+                    AppLog.log("[Push] Dropping pending message queued for another account: %@", pending.txId)
+                    SharedDataManager.removePendingMessage(txId: pending.txId)
+                    continue
+                }
                 if pending.type == "group_message" || pending.type == "group_control" {
                     SharedDataManager.removePendingMessage(txId: pending.txId)
                     continue

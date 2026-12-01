@@ -102,12 +102,26 @@ struct TokenManageView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             } else {
+                // Swipe left to hide, as on Manage Addresses (owner, 2026-12-01): a partial swipe
+                // shows the Hide button, a full swipe hides at once. The same rule as the ⋮'s Hide
+                // Address; never the Chatting Address.
                 ForEach(rows) { holding in
                     addressRow(holding)
                         .padding(.vertical, 6)
                         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            if !holding.isChatting {
+                                Button {
+                                    Haptics.impact(.medium)
+                                    if tokens.isListed(holding, of: token) { tokens.toggleListed(holding, of: token) }
+                                } label: {
+                                    Label("Hide", systemImage: "eye.slash.fill")
+                                }
+                                .tint(.orange)
+                            }
+                        }
                 }
                 if hiddenCount > 0 {
                     Button {
@@ -474,11 +488,14 @@ struct TokenManageView: View {
 
 // MARK: - Address Visibility
 
-/// kUSDT Address Visibility: the same screen as Kaspa's Non-Quantum Addresses
-/// (`AddressVisibilityChainList`), for the token. Tokens never live on quantum addresses, so there's
-/// no chain to choose. Every regular address in pages of 50 (#0 the Chatting Address, always on),
-/// a checkmark per row (checked = on Manage kUSDT's list), and the token's amount on the right, or
-/// Unused. A tap saves at once; Hide All starts the list over with only the Chatting Address.
+/// kUSDT Address Visibility: laid out and behaving as Kaspa's Address Visibility list
+/// (`AddressVisibilityChainList` in ManageAddressesView.swift; owner, 2026-12-01), for the token.
+/// Tokens never live on quantum addresses, so there's no chain to choose. Every regular address in
+/// pages of 50 (#0 the Chatting Address, always on, dimmed), a checkmark per row (checked = on
+/// Manage kUSDT's list), the address's name when it has one, and on the right what it holds: its
+/// kUSDT, its KAS, then Used or Unused. Balances come from what K already holds (TokenWallet's
+/// lookup, Manage Addresses' list): one not known yet shows nothing, never 0. A tap saves at once;
+/// Hide All starts the list over with only the Chatting Address.
 struct TokenAddressVisibilityView: View {
     let token: WalletToken
     @Environment(\.dismiss) private var dismiss
@@ -488,19 +505,26 @@ struct TokenAddressVisibilityView: View {
     @State private var page = 0
     @State private var pageRows: [TokenHolding] = []
     @State private var showHideAllConfirm = false
+    /// Manage Addresses' list by slot (the saved snapshot, then the live one): each row's KAS, its
+    /// name and whether it was ever used. Read once for the screen, not per row.
+    @State private var spendingByIndex: [Int: SpendingAddressEntry] = [:]
+    /// KAS balances the last read couldn't learn: shown as nothing, never 0.
+    @State private var unknownKas: Set<String> = []
+    /// History probes for rows nothing else marks used (address -> ever used), as Kaspa's list.
+    @State private var usedByAddress: [String: Bool] = [:]
     private let pageSize = 50
 
     var body: some View {
         NavigationStack {
             List {
-                if page == 0, let wallet = walletManager.currentWallet {
-                    chattingRow(wallet)
-                }
                 if pageRows.isEmpty {
                     Text("These addresses couldn't be derived right now. Go back a page or reopen this screen to retry.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .listRowSeparator(.hidden)
+                }
+                if page == 0, let wallet = walletManager.currentWallet {
+                    chattingRow(wallet)
                 }
                 ForEach(pageRows) { holding in
                     row(holding)
@@ -531,13 +555,33 @@ struct TokenAddressVisibilityView: View {
             }
             .onAppear { rebuildPage() }
             .onChange(of: page) { _ in rebuildPage() }
+            // a lookup that lands while the screen is open fills the amounts in
+            .onReceive(tokens.$holdings) { _ in rebuildPage() }
+            .task { await loadSpendingList() }
         }
+    }
+
+    /// Manage Addresses' list: the saved snapshot at once, then the live one (reused for 20 s).
+    private func loadSpendingList() async {
+        let owner = walletManager.currentWallet?.publicAddress
+        apply(walletManager.cachedSpendingAddressList())
+        let live = await walletManager.recentSpendingAddressList()
+        guard walletManager.currentWallet?.publicAddress == owner else { return }
+        apply(live)
+    }
+
+    private func apply(_ entries: [SpendingAddressEntry]) {
+        var byIndex = spendingByIndex
+        for entry in entries where !entry.isQuantum { byIndex[entry.index] = entry }
+        spendingByIndex = byIndex
+        unknownKas = walletManager.unknownSpendingBalances()
     }
 
     /// The page's regular addresses (#1 on: #0 is the Chatting Address), derived in one go, with
     /// the token's amount where they hold some.
     private func rebuildPage() {
-        let held = Dictionary(uniqueKeysWithValues: tokens.holdings(of: token).compactMap { h in h.spendingIndex.map { ($0, h) } })
+        let held = Dictionary(tokens.holdings(of: token).compactMap { h in h.spendingIndex.map { ($0, h) } },
+                              uniquingKeysWith: { first, _ in first })
         let range = (page * pageSize)..<(page * pageSize + pageSize)
         let derived = walletManager.spendingAddresses(inRange: range)
         pageRows = range.compactMap { index in
@@ -547,6 +591,7 @@ struct TokenAddressVisibilityView: View {
         }
     }
 
+    /// Bottom pager: "#start - #end" with arrows; the right arrow never runs out.
     private var pagerBar: some View {
         HStack {
             Button {
@@ -556,6 +601,7 @@ struct TokenAddressVisibilityView: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Previous"))
             .disabled(page == 0)
             Spacer()
             Text(verbatim: "#\(page == 0 ? 0 : WalletManager.addressNumber(forIndex: page * pageSize)) - #\(WalletManager.addressNumber(forIndex: page * pageSize + pageSize - 1))")
@@ -569,13 +615,14 @@ struct TokenAddressVisibilityView: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Next"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         .background(.thinMaterial)
     }
 
-    /// #0: always on Manage kUSDT, so it's checked and a tap does nothing.
+    /// #0: always on Manage kUSDT, so it's checked, dimmed, and a tap does nothing.
     private func chattingRow(_ wallet: Wallet) -> some View {
         let units = tokens.holdings(of: token).first(where: \.isChatting)?.units ?? 0
         return HStack(spacing: 10) {
@@ -599,28 +646,43 @@ struct TokenAddressVisibilityView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            amountTag(units)
+            // the Chatting Address is always Used
+            balanceTags(units: units, kasSompi: wallet.balanceSompi, used: true)
         }
         .listRowSeparatorTint(Color.secondary.opacity(0.2))
     }
 
     private func row(_ holding: TokenHolding) -> some View {
         let listed = tokens.isListed(holding, of: token)
+        let index = holding.spendingIndex ?? 0
+        let entry = spendingByIndex[index]
+        let name = entry?.label?.trimmingCharacters(in: .whitespaces)
+        // KAS only when the last read knew it (never a guessed 0)
+        let kas: UInt64? = entry.flatMap { unknownKas.contains($0.address) ? nil : $0.balanceSompi }
+        let used = knownUsed(holding, entry: entry)
         return HStack(spacing: 10) {
             Image(systemName: listed ? "checkmark.circle.fill" : "circle")
                 .font(.scaled(size: 20))
                 .foregroundColor(listed ? .accentColor : .secondary)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "#\(WalletManager.addressNumber(forIndex: holding.spendingIndex ?? 0))")
-                    .font(.subheadline.weight(.bold))
-                    .monospacedDigit()
+                HStack(spacing: 6) {
+                    Text(verbatim: "#\(WalletManager.addressNumber(forIndex: index))")
+                        .font(.subheadline.weight(.bold))
+                        .monospacedDigit()
+                    if let name, !name.isEmpty {
+                        Text(verbatim: name)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
                 Text(verbatim: "\(holding.address.prefix(16))…\(holding.address.suffix(6))")
                     .font(.system(.caption2, design: .monospaced))
                     .foregroundColor(.secondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            amountTag(holding.units)
+            balanceTags(units: holding.units, kasSompi: kas, used: used ?? usedByAddress[holding.address])
         }
         .contentShape(Rectangle())
         .onTapGesture {
@@ -628,20 +690,50 @@ struct TokenAddressVisibilityView: View {
             tokens.toggleListed(holding, of: token)
         }
         .listRowSeparatorTint(Color.secondary.opacity(0.2))
+        .task(id: holding.address) {
+            // as Kaspa's list: one history probe for a row nothing else marks used
+            guard used == nil, usedByAddress[holding.address] == nil else { return }
+            if let probed = await ChatService.shared.spendingAddressUsedState(holding.address) {
+                usedByAddress[holding.address] = probed
+            }
+        }
     }
 
-    /// The token's amount in accent, as Kaspa's rows show KAS, or Unused.
-    @ViewBuilder
-    private func amountTag(_ units: UInt64) -> some View {
-        if units > 0 {
-            Text(verbatim: TokenAmount.amount(units, token: token))
-                .font(.caption2.weight(.semibold))
-                .foregroundColor(.accentColor)
-        } else {
-            Text("Unused")
-                .font(.caption2.weight(.semibold))
-                .foregroundColor(.secondary)
+    /// Used when anything K knows says so (the token on it now or before, its coins, Manage
+    /// Addresses' used flag or KAS, kUSDT history on this phone); nil when that can't tell.
+    private func knownUsed(_ holding: TokenHolding, entry: SpendingAddressEntry?) -> Bool? {
+        if holding.units > 0 || holding.coins > 0 { return true }
+        if let entry, entry.everUsed || entry.balanceSompi > 0 { return true }
+        if !tokens.activity(of: token, at: holding).isEmpty { return true }
+        return nil
+    }
+
+    /// The right side, as Kaspa's rows: the token's amount in accent, the KAS on the address,
+    /// then Used (orange) or Unused, "…" while that's still being checked. An amount K doesn't
+    /// know, or that is zero, isn't shown.
+    private func balanceTags(units: UInt64, kasSompi: UInt64?, used: Bool?) -> some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if tokens.holdingsKnown, units > 0 {
+                Text(verbatim: TokenAmount.amount(units, token: token))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.accentColor)
+            }
+            if let kasSompi, kasSompi > 0 {
+                Text(verbatim: "\(KaspaUnit.plain(kasSompi)) \(KaspaUnit.symbol)")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.secondary)
+            }
+            if let used {
+                Text(used ? "Used" : "Unused")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(used ? .orange : .secondary)
+            } else {
+                Text(verbatim: "…")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+            }
         }
+        .lineLimit(1)
     }
 }
 

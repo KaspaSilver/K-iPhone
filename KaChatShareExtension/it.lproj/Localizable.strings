@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Annulla";
+"Back" = "Indietro";
+"Search" = "Cerca";
+"To" = "A";
+"Message" = "Messaggio";
+"Send" = "Invia";
+"Share to K" = "Condividi su K";
+"New Message" = "Nuovo messaggio";
+"Preparing share..." = "Preparazione della condivisione...";
+"Recent" = "Recenti";
+"Choose Contact" = "Scegli contatto";
+"No contacts available. Add contacts in K first." = "Nessun contatto. Aggiungi prima dei contatti in K.";
+"Queuing..." = "In coda...";
+"Edit in K instead" = "Modifica invece in K";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Invia mette il messaggio in coda; K lo consegna on-chain non appena viene riaperta.";
+"Queued - sends the moment K opens." = "In coda: verrà inviato appena apri K.";
+"Queued - K opens this chat with your message ready to edit." = "In coda: K apre questa chat con il tuo messaggio pronto da modificare.";
+"No text, link, or image found in this share." = "Nessun testo, link o immagine in questa condivisione.";
+"Nothing to send - type a message first." = "Niente da inviare: scrivi prima un messaggio.";
+"Select a contact first." = "Scegli prima un contatto.";
+"Could not queue this share. Please try again." = "Impossibile mettere in coda questa condivisione. Riprova.";

@@ -11,6 +11,16 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
     let amountKas: Double
     let isOutgoing: Bool
     let timestamp: Date
+    /// What the row is recorded under, so adding it again warns: the txid, or for a swap
+    /// `PortfolioViewModel.swapSourceTxId(id)` (the same key the swap screens always used).
+    var sourceTxId: String
+    /// A swap from Buy/Sell History (owner, 2026-12-01: the same two steps as a transaction):
+    /// its type, its price when the other coin was dollars in the app's currency, and its note.
+    var isSwap = false
+    var presetType: PortfolioTransactionType?
+    var presetPricePerKas: Double?
+    var presetPriceCurrency: AppCurrency?
+    var presetNotes: String?
 
     var id: String { txId }
 
@@ -25,6 +35,24 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
         // A transaction with no block time yet is still in the mempool; "now" is the honest
         // stand-in and the date is editable anyway.
         timestamp = transaction.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+        sourceTxId = transaction.transactionId
+    }
+
+    /// A ChangeNOW or Trestly swap. `shownId` is what the Transaction section shows (ChangeNOW's
+    /// exchange id, or the Trestly trade's Kaspa txid).
+    init(swapId: String, shownId: String, address: String, amountKas: Double, type: PortfolioTransactionType,
+         timestamp: Date, pricePerKas: Double?, priceCurrency: AppCurrency?, notes: String) {
+        txId = shownId
+        self.address = address
+        self.amountKas = amountKas
+        isOutgoing = type == .sell
+        self.timestamp = timestamp
+        sourceTxId = PortfolioViewModel.swapSourceTxId(swapId)
+        isSwap = true
+        presetType = type
+        presetPricePerKas = pricePerKas
+        presetPriceCurrency = priceCurrency
+        presetNotes = notes
     }
 }
 
@@ -33,8 +61,8 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
 ///
 /// Two steps rather than one long form. The portfolio is the decision that changes what
 /// everything else means, and a medium detent cannot hold a picker AND five fields without
-/// becoming a scroll. Presented at `.medium` like the portfolio card sheet, so this reads as the
-/// same kind of object.
+/// becoming a scroll. Presented as a full sheet (owner, 2026-12-01) from every history and Buy/Sell
+/// History.
 struct AddToPortfolioSheet: View {
     let candidate: PortfolioCandidateTransaction
     /// Called after a successful add, so the caller can show its own confirmation.
@@ -96,7 +124,8 @@ struct AddToPortfolioSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // A full sheet everywhere it opens (owner, 2026-12-01): the details step is a whole form.
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onAppear(perform: prefill)
     }
@@ -222,7 +251,7 @@ struct AddToPortfolioSheet: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             } header: {
-                Text("Transaction")
+                Text(candidate.isSwap ? "Swap" : "Transaction")
             } footer: {
                 // Recording the txid is what lets a later add of the same transaction warn
                 // instead of silently double-counting it.
@@ -238,11 +267,18 @@ struct AddToPortfolioSheet: View {
         amountText = Self.trimmed(candidate.amountKas)
         // Money leaving the address is a sale, money arriving is a buy. Both are editable: a
         // move between your own addresses is a Transfer, and only you know which it was.
-        type = candidate.isOutgoing ? .sell : .buy
+        type = candidate.presetType ?? (candidate.isOutgoing ? .sell : .buy)
         date = candidate.timestamp
+        if let presetNotes = candidate.presetNotes { notes = presetNotes }
         selected = portfolioManager.portfolios.first { $0.id == portfolioManager.activePortfolioId }
             ?? portfolioManager.portfolios.first
-        lookUpHistoricalPrice()
+        // A swap paid in dollars carries its own price, used when the app counts in dollars too;
+        // otherwise the day's price, as for any transaction.
+        if let price = candidate.presetPricePerKas, price > 0, candidate.presetPriceCurrency == currency {
+            priceText = Self.trimmed(price, maxDecimals: 6)
+        } else {
+            lookUpHistoricalPrice()
+        }
     }
 
     /// The price on the day it happened, not today's - a transaction from last year priced at
@@ -265,7 +301,7 @@ struct AddToPortfolioSheet: View {
     /// Portfolios that already hold this transaction. Same question the ChangeNOW swap chooser
     /// asks, through the same view-model helper, so a duplicate reads the same either way.
     private var duplicatePortfolioIds: Set<UUID> {
-        viewModel.portfolioIdsContaining(sourceTxId: candidate.txId)
+        viewModel.portfolioIdsContaining(sourceTxId: candidate.sourceTxId)
     }
 
     private func checkForDuplicate(in portfolio: Portfolio) {
@@ -283,8 +319,8 @@ struct AddToPortfolioSheet: View {
             timestamp: date,
             notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes,
             portfolioId: selected.id,
-            sourceAddress: candidate.address,
-            sourceTxId: candidate.txId,
+            sourceAddress: candidate.address.isEmpty ? nil : candidate.address,
+            sourceTxId: candidate.sourceTxId,
             // The price was looked up in it (audit 2026-11-29).
             currency: currency
         )

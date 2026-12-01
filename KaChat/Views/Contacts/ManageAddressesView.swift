@@ -1401,6 +1401,9 @@ struct SpendingAddressWithdrawView: View {
     /// The fee this exact send pays at the chosen speed (network fee, extra and any change too
     /// small to keep), from an estimate made with that extra; nil until it is known.
     @State private var builtFeeSompi: UInt64?
+    /// A quantum source's coins past one transaction's cap: they stay behind the key this send
+    /// makes public (M2), so the Review says so.
+    @State private var coinsLeftBehind = 0
     @State private var isEstimatingFee = false
     /// The amount a Max set that is what one transaction can carry, not the whole balance: the
     /// note shows while the amount is still that one.
@@ -1545,6 +1548,14 @@ struct SpendingAddressWithdrawView: View {
                             } else {
                                 ProgressView().frame(height: 48)
                             }
+                            // the send moves a quantum address's coins to a fresh quantum slot (M2)
+                            if source.isQuantum {
+                                Text("Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account.")
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.center)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.top, 8)
@@ -1603,6 +1614,12 @@ struct SpendingAddressWithdrawView: View {
                             Button("Try Again") { feeRefresh += 1 }
                                 .font(.footnote.weight(.semibold))
                         }
+                    } else if coinsLeftBehind > 0 {
+                        Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                                    locale: AppLocalization.locale, Int64(coinsLeftBehind)))
+                            .font(.footnote)
+                            .foregroundColor(.orange)
+                            .multilineTextAlignment(.center)
                     } else if let cappedMaxAmount, cappedMaxAmount == amountInput {
                         // Why Max isn't the whole balance: one transaction spends at most
                         // `maxInputsPerTransaction` coins, and this address holds more.
@@ -1632,6 +1649,7 @@ struct SpendingAddressWithdrawView: View {
                 guard hasValidRecipient, let amountSompi else {
                     normalFeeSompi = nil
                     builtFeeSompi = nil
+                    coinsLeftBehind = 0
                     feeError = nil
                     isEstimatingFee = false
                     return
@@ -1656,11 +1674,13 @@ struct SpendingAddressWithdrawView: View {
                     guard !Task.isCancelled else { return }
                     normalFeeSompi = base.networkFee
                     builtFeeSompi = paid.networkFee + paid.foldedChange
+                    coinsLeftBehind = paid.coinsLeftBehind
                     feeError = nil
                 } catch {
                     guard !Task.isCancelled else { return }
                     normalFeeSompi = nil
                     builtFeeSompi = nil
+                    coinsLeftBehind = 0
                     feeError = UserFacingError.message(for: error)
                 }
                 isEstimatingFee = false
@@ -1895,10 +1915,13 @@ struct SpendingAddressWithdrawView: View {
         let tipSompi = extraFeeSompi
         // what the Review showed: a send rebuilt at the swipe that would pay more doesn't go
         let expectedFee = totalFeeSompi
+        // acted on by index: the send refuses if that index is no longer this address (L1)
+        let sourceIndex = source.index
+        let sourceAddress = source.address
         Task {
             do {
                 try await SendFailureSimulation.failIfEnabled()
-                let txId = try await chatService.sendFromSpendingAddress(index: source.index, toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee)
+                let txId = try await chatService.sendFromSpendingAddress(index: sourceIndex, toAddress: recipient, amountSompi: amountSompi, manualUtxos: manualUtxos, extraFeeSompi: tipSompi, expectedFeeSompi: expectedFee, expectedAddress: sourceAddress)
                 await MainActor.run {
                     isSending = false
                     sentTransaction = SentTransaction(
@@ -2536,6 +2559,7 @@ struct SpendingAddressTransactionHistoryView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(Text("Rename"))
         }
         .padding(.vertical, 4)
     }
@@ -2979,6 +3003,7 @@ private struct AddressVisibilityChainList: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Previous"))
             .disabled(page == 0)
             Spacer()
             Text("#\(pagerRange.lowerBound) - #\(pagerRange.upperBound)")
@@ -2992,6 +3017,7 @@ private struct AddressVisibilityChainList: View {
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
+            .accessibilityLabel(Text("Next"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
@@ -3030,7 +3056,7 @@ private struct AddressVisibilityChainList: View {
             }
             Spacer(minLength: 6)
             if let balance = wallet.balanceSompi, balance > 0 {
-                Text(verbatim: "\(String(format: "%.4f", Double(balance) / 100_000_000.0)) \(KaspaUnit.symbol)")
+                Text(verbatim: "\(KaspaUnit.plain(balance)) \(KaspaUnit.symbol)")
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.accentColor)
             }
@@ -3085,7 +3111,7 @@ private struct AddressVisibilityChainList: View {
     @ViewBuilder
     private func usedTag(_ entry: SpendingAddressEntry, funded: Bool) -> some View {
         if funded {
-            Text(verbatim: "\(String(format: "%.4f", Double(entry.balanceSompi) / 100_000_000.0)) \(KaspaUnit.symbol)")
+            Text(verbatim: "\(KaspaUnit.plain(entry.balanceSompi)) \(KaspaUnit.symbol)")
                 .font(.caption2.weight(.semibold))
                 .foregroundColor(.accentColor)
         } else if let used = usedByAddress[entry.address] {

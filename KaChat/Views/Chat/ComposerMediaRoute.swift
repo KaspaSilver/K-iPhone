@@ -116,6 +116,8 @@ struct PhotoQualitySheet: View {
     let onChoose: (PhotoTier) -> Void
     let onCancel: () -> Void
 
+    /// The first frame's height; the sheet then measures itself (`fittedSheetDetent`), so larger
+    /// text and longer languages never clip Cancel (audit 2026-12-01 L30).
     static let height: CGFloat = 330
 
     var body: some View {
@@ -134,12 +136,10 @@ struct PhotoQualitySheet: View {
             Button("Cancel", action: onCancel)
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 4)
-
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, alignment: .top)
     }
 
     private func icon(for tier: PhotoTier) -> String {

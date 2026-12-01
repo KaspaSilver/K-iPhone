@@ -3338,7 +3338,6 @@
 "Back to Top" = "العودة إلى الأعلى";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "المنشورات غير متاحة على الشبكة التجريبية بعد";
-"Their profile: posts, replies and followers." = "ملفه الشخصي: المنشورات والردود والمتابعون.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "في انتظار الرد";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "آخر 30 يومًا";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "يُدفع سعر اسم المستخدم لمُعدّني كاسبا كرسوم شبكة. لا يأخذ K شيئًا.";
 "Couldn't load username fees." = "تعذّر تحميل رسوم أسماء المستخدمين.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "تعديل منشور مجدول";
+"This post is about to go out, so it can't be edited." = "هذا المنشور على وشك النشر، لذا لا يمكن تعديله.";
+"This post has already gone out, so it can't be edited." = "تم نشر هذا المنشور بالفعل، لذا لا يمكن تعديله.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "تعذّر جدولة المنشور المعدّل. تم حفظه في المسودات.";
+"Couldn't save the changes" = "تعذّر حفظ التغييرات";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "جارٍ حفظ تغييرات هذا المنشور. حاول مرة أخرى بعد قليل.";
+"This post is busy right now. Try again in a moment." = "هذا المنشور قيد المعالجة الآن. حاول مرة أخرى بعد قليل.";
+"This post changed while you were editing it, so your changes weren't saved." = "تغيّر هذا المنشور أثناء تعديلك له، لذا لم تُحفظ تغييراتك.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "تعذّر التحقق مما إذا كان هذا المنشور قد نُشر، لذا لم يُغيَّر. حاول مرة أخرى بعد قليل.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "تغيّر الحساب، لذا لم تتم جدولة المنشور المعدّل. حُفظ في مسودات ذلك الحساب.";
+"Posts is turned off." = "المنشورات متوقفة.";
+"%@ liked your post" = "أعجب %@ بمنشورك";
+"%@ disliked your post" = "لم يعجب %@ منشورك";
+"%@ tipped your post" = "أرسل %@ إكرامية لمنشورك";
+"%1$@ tipped your post: %2$@" = "أرسل %1$@ إكرامية لمنشورك: %2$@";
+"%@ replied to your post" = "ردّ %@ على منشورك";
+"%@ quoted your post" = "اقتبس %@ منشورك";
+"%@ reposted your post" = "أعاد %@ نشر منشورك";
+"%@ followed you" = "تابعك %@";
+"%@ mentioned you in a post" = "أشار إليك %@ في منشور";
+"%@ interacted with your post" = "تفاعل %@ مع منشورك";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "هذا المنشور أطول من أن تحمله العملات التي جُدول عليها. ألغِه وجدوله مرة أخرى.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "يضع الدمج مفتاح هذا العنوان على السلسلة، لذا تنتقل عملاته إلى عنوان جديد محمي من الكم في هذا الحساب.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "تعذّر على K قراءة عملات هذا العنوان للتحقق منها قبل التداول. لم يُرسَل شيء. حاول مرة أخرى بعد لحظة.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "منشور مجدول يحجز عملات على هذا العنوان حتى يُنشر. لم يُرسَل شيء. تداول من عنوان آخر، أو بعد نشر المنشور.";
+"Not Saved" = "لم يُحفظ";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "هذا العنوان أحد حساباتك، لذا لم يُحفظ اسمه وإعداد إشعاراته.";
+"%@ expires in 3 days" = "تنتهي صلاحية %@ خلال 3 أيام";
+"%@ expires tomorrow" = "تنتهي صلاحية %@ غدًا";
+"No .kachat registry manifest: %@" = "لا يوجد بيان لسجل .kachat: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "بيان .kachat من تجربة تشغيل؛ هذا السجل غير موجود";
+"The node is on %@, not %@" = "العقدة على %@ وليست على %@";
+"The signing key is not the key the transaction was built for" = "مفتاح التوقيع ليس المفتاح الذي بُنيت له المعاملة";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ ليس على السلسلة (أو ليس بمعرّف عهد السجل)";
+"Profile: %@" = "الملف الشخصي: %@";
+"The node accepted %@, expected %@" = "قبلت العقدة %@، والمتوقع %@";
+"Amount is empty" = "المبلغ فارغ";
+"Amount is zero" = "المبلغ صفر";
+"Amount must be greater than zero" = "يجب أن يكون المبلغ أكبر من صفر";
+"Invalid amount format" = "صيغة المبلغ غير صالحة";
+"Use up to 8 decimal places" = "استخدم 8 خانات عشرية كحد أقصى";
+"Could not derive spending address" = "تعذّر اشتقاق عنوان الإنفاق";
+"Could not derive this spending address" = "تعذّر اشتقاق عنوان الإنفاق هذا";
+"Could not derive the quantum address's key" = "تعذّر اشتقاق مفتاح العنوان الكمي";
+"Selected UTXOs are no longer available - please reselect" = "لم تعد UTXOs المحددة متاحة - يُرجى تحديدها من جديد";
+"Insufficient spendable funds for compaction" = "لا توجد أموال قابلة للإنفاق تكفي للدمج";
+"Not enough spendable UTXOs for compaction" = "لا توجد UTXOs قابلة للإنفاق تكفي للدمج";
+"No UTXOs available. Your account may be empty." = "لا توجد UTXOs متاحة. ربما يكون حسابك فارغًا.";
+"Zero balance: add funds to your wallet and try again." = "الرصيد صفر: أضف أموالًا إلى محفظتك ثم حاول مرة أخرى.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "هذه مكافآت تعدين (coinbase) لم تنضج بعد. تصبح كل منها قابلة للإنفاق بعد وقت قصير (نحو 1–2 دقيقة) من تعدينها - حاول مرة أخرى بعد قليل.";
+"The network is still confirming your last message. Please try again in a moment." = "لا تزال الشبكة تؤكد رسالتك الأخيرة. يُرجى المحاولة مرة أخرى بعد لحظات.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "تعذّر على هذا الـ iPhone إنشاء المفتاح الآمن الذي يحمي محفظتك. أعد تشغيله ثم حاول مرة أخرى.";
+"Only the group admin can change membership." = "يمكن لمشرف المجموعة فقط تغيير الأعضاء.";
+"Only the group admin can change the group photo." = "يمكن لمشرف المجموعة فقط تغيير صورة المجموعة.";
+"Only the group admin can rename the group." = "يمكن لمشرف المجموعة فقط إعادة تسمية المجموعة.";
+"Only the group admin can resend invites." = "يمكن لمشرف المجموعة فقط إعادة إرسال الدعوات.";
+"Missing group secrets" = "أسرار المجموعة مفقودة";
+"Unknown group." = "مجموعة غير معروفة.";
+"No account to save group keys for" = "لا يوجد حساب لحفظ مفاتيح المجموعة له";
+"Message is empty" = "الرسالة فارغة";
+"Audio file is empty" = "الملف الصوتي فارغ";
+"Unsupported audio format" = "صيغة صوت غير مدعومة";
+"Image is empty" = "الصورة فارغة";
+"Could not locate shared image" = "تعذّر العثور على الصورة المشتركة";
+"Shared image could not be decoded" = "تعذّر فك ترميز الصورة المشتركة";
+"Invalid channel name" = "اسم الغرفة غير صالح";
+"Invalid node address" = "عنوان العقدة غير صالح";
+"Invalid Kaspa REST API URL" = "رابط Kaspa REST API غير صالح";
+"The Kaspa REST API is busy" = "Kaspa REST API مشغول";
+"The indexer isn't answering" = "المفهرس لا يستجيب";
+"Too much history to read from the chain" = "السجل أكبر من أن يُقرأ من السلسلة";
+"No active nodes available" = "لا توجد عقد نشطة متاحة";
+"Connection timeout" = "انتهت مهلة الاتصال";
+"Request timeout" = "انتهت مهلة الطلب";
+"Connection lost" = "انقطع الاتصال";
+"Connection failed" = "فشل الاتصال";
+"Pending payment not found for retry" = "لم يُعثر على الدفعة المعلّقة لإعادة المحاولة";
+"Invalid URL" = "رابط غير صالح";
+"Server error" = "خطأ في الخادم";
+"Resource not found" = "المورد غير موجود";
+"Bad request" = "طلب غير صالح";
+"Invalid response" = "استجابة غير صالحة";
+"Unexpected response" = "استجابة غير متوقعة";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "لا يوجد Kaspa كافٍ: لديك %@ KAS وهذا يحتاج إلى %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "يحتاج هذا الإرسال إلى أكثر من %lld مُدخل. ادمج UTXOs هذا العنوان أولًا، ثم حاول مرة أخرى.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "تم تحديد مُدخلات كثيرة (%lld). معاملات Kaspa محدودة بنحو %lld مُدخل - حدّد عددًا أقل، أو ادمج هذا العنوان أولًا.";
+"Renamed, but %lld member(s) may not have received the update yet." = "تمت إعادة التسمية، لكن ربما لم يتلقَّ %lld من الأعضاء التحديث بعد.";
+"The group key changed, but %lld member(s) may not have received it yet." = "تغيّر مفتاح المجموعة، لكن ربما لم يتلقَّه %lld من الأعضاء بعد.";
+"%lld invite(s) still could not be sent." = "لا يزال تعذّر إرسال %lld من الدعوات.";
+"The scan was cancelled." = "تم إلغاء المسح.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "لم يُعثر على أي بطاقة في الوقت المحدد. حاول مرة أخرى، وأبقِ البطاقة مسطحة على الجزء العلوي من ظهر الـ iPhone.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "ابتعدت البطاقة مبكرًا جدًا. أبقِها ثابتة وحاول مرة أخرى. إذا انقطع الحفظ، فلا تزال نسختك الاحتياطية السابقة على البطاقة.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "لا يحتوي هذا الكارت على برنامج KaChat-NFC بعد. حمّله من صفحة NFC Card في Kaspa Quick Start.";
+"Wrong PIN. %lld tries left." = "رمز PIN خاطئ. تبقّت %lld محاولات.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "حُظر رمز PIN لهذه البطاقة بعد محاولات خاطئة كثيرة، لذا لم يعد بالإمكان قراءة أي نسخة احتياطية عليها. استخدم كلماتك الـ 12 أو 24 بدلًا من ذلك.";
+"There's no backup on this card." = "لا توجد نسخة احتياطية على هذه البطاقة.";
+"This card has no PIN yet, so it has no backup on it." = "لا يوجد رمز PIN لهذه البطاقة بعد، لذا لا توجد عليها نسخة احتياطية.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "هذه ليست البطاقة التي مسحتها أولًا. ابدأ من جديد بالبطاقة التي تريد استخدامها.";
+"This account's backup is too large for the card." = "النسخة الاحتياطية لهذا الحساب أكبر من سعة البطاقة.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "عبارة المرور هذه لا تطابق هذه النسخة الاحتياطية. يجب أن تكون مطابقة تمامًا، بما في ذلك الأحرف الكبيرة والمسافات.";
+"This account has no passphrase, so it can't be backed up to a card." = "لا يحتوي هذا الحساب على عبارة مرور، لذا لا يمكن نسخه احتياطيًا إلى بطاقة.";
+"This backup can't be read. It may have been made by a newer version of K." = "تتعذّر قراءة هذه النسخة الاحتياطية. ربما أُنشئت بإصدار أحدث من K.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "تعذّر تأكيد الحفظ، لذا لا تعتمد على هذه البطاقة. حاول مرة أخرى.";
+"This account's 12 or 24 words couldn't be read on this device." = "تعذّرت قراءة الكلمات الـ 12 أو 24 لهذا الحساب على هذا الجهاز.";
+"The card reported a problem (%@). Try again." = "أبلغت البطاقة عن مشكلة (%@). حاول مرة أخرى.";
+"Hold your card flat against the top back of your iPhone." = "أمسك بطاقتك مسطحة على الجزء العلوي من ظهر الـ iPhone.";
+"More than one card was found. Hold just one." = "عُثر على أكثر من بطاقة. أمسك بطاقة واحدة فقط.";
+"Card found." = "تم العثور على البطاقة.";
+"Backup saved." = "تم حفظ النسخة الاحتياطية.";
+"Backup erased." = "تم مسح النسخة الاحتياطية.";
+"Backup read." = "تمت قراءة النسخة الاحتياطية.";
+"Saving. Keep the card still." = "جارٍ الحفظ. أبقِ البطاقة ثابتة.";
+"Reading. Keep the card still." = "جارٍ القراءة. أبقِ البطاقة ثابتة.";
+"You need 12 or 24 words - the clipboard holds %lld." = "تحتاج إلى 12 أو 24 كلمة - والحافظة تحتوي على %lld.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld من الكلمات الملصقة ليست كلمات صالحة. تحقّق من نسختك وحاول مرة أخرى.";
+"Never" = "أبدًا";
+"In progress" = "قيد التنفيذ";
+"Connecting" = "جارٍ الاتصال";
+"Pause" = "إيقاف مؤقت";
+"Minimum payment amount is 0.10000001 KAS" = "الحد الأدنى لمبلغ الدفع هو 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "الدفعة إلى %@ في انتظار تأكيد عملاتك. ستُرسَل تلقائيًا بعد لحظات، فلا ترسلها مرة أخرى.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "ماذا تريد أن تبادل؟";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "عكس الاتجاه";
+"What do you want to get?" = "ماذا تريد أن تحصل عليه؟";
+"Choose a Coin" = "اختر عملة";
+"Which address do you want to swap with?" = "بأي عنوان تريد أن تبادل؟";
+"Your Kaspa and kUSDT both come from and land on this address." = "يأتي كاسبا وkUSDT الخاصان بك من هذا العنوان ويصلان إليه.";
+"Buy kUSDT with Debit Card" = "شراء kUSDT ببطاقة الخصم";
+"Buying with a debit card is only available on mainnet." = "الشراء ببطاقة الخصم متاح على الشبكة الرئيسية فقط.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "حذف %lld من عمليات المبادلة؟";
+"Selected" = "محدد";
+"Not Selected" = "غير محدد";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "ماذا تريد أن تشتري؟";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "كاسبا مع kUSDT";
+"Kaspa with Other Cryptos" = "كاسبا مع عملات رقمية أخرى";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "بادل بين كاسبا وkUSDT، مباشرةً على أحد عناوينك.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "بادل بين كاسبا وبيتكوين وإيثيريوم وUSDT وغيرها.";

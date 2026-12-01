@@ -1002,7 +1002,7 @@ final class PortfolioViewModel: ObservableObject {
     }
 
     /// The key a ChangeNOW swap is recorded under.
-    static func swapSourceTxId(_ swapId: String) -> String { "changenow:\(swapId)" }
+    nonisolated static func swapSourceTxId(_ swapId: String) -> String { "changenow:\(swapId)" }
 
     /// `sourceAddress`/`sourceTxId` are set when the row came from a real on-chain transaction
     /// (see `AddToPortfolioSheet`), so a later add of the same transaction can be recognised

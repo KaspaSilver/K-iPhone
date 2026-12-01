@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Abbrechen";
+"Back" = "Zurück";
+"Search" = "Suchen";
+"To" = "An";
+"Message" = "Nachricht";
+"Send" = "Senden";
+"Share to K" = "Mit K teilen";
+"New Message" = "Neue Nachricht";
+"Preparing share..." = "Teilen wird vorbereitet...";
+"Recent" = "Zuletzt";
+"Choose Contact" = "Kontakt wählen";
+"No contacts available. Add contacts in K first." = "Keine Kontakte vorhanden. Füge zuerst in K Kontakte hinzu.";
+"Queuing..." = "Wird eingereiht...";
+"Edit in K instead" = "Stattdessen in K bearbeiten";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Senden reiht die Nachricht ein; K stellt sie on-chain zu, sobald es das nächste Mal geöffnet wird.";
+"Queued - sends the moment K opens." = "Eingereiht - wird gesendet, sobald K geöffnet wird.";
+"Queued - K opens this chat with your message ready to edit." = "Eingereiht - K öffnet diesen Chat mit deiner Nachricht zum Bearbeiten.";
+"No text, link, or image found in this share." = "In dieser Freigabe wurde kein Text, Link oder Bild gefunden.";
+"Nothing to send - type a message first." = "Nichts zu senden - schreib zuerst eine Nachricht.";
+"Select a contact first." = "Wähle zuerst einen Kontakt.";
+"Could not queue this share. Please try again." = "Diese Freigabe konnte nicht eingereiht werden. Bitte versuch es erneut.";

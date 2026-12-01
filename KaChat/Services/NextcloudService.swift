@@ -257,7 +257,8 @@ final class NextcloudService: ObservableObject {
     nonisolated static let autoSyncMinIntervalExpensive: TimeInterval = 300
     /// Foreground change-watcher cadence: how often the contacts file's ETag is polled while the
     /// app is active (a tiny Depth-0 PROPFIND, no body), relaxed on expensive paths. Resolved per
-    /// tick, so a WiFi/cellular flip takes effect on the next loop iteration.
+    /// tick, so a WiFi/cellular flip takes effect on the next loop iteration. The waits fall on
+    /// `ForegroundBeat` (the same 30 / 60 s); these only size the backoff in beats.
     nonisolated static let changeWatchInterval: TimeInterval = 30
     nonisolated static let changeWatchIntervalExpensive: TimeInterval = 60
     /// Failed polls back off from the CURRENT tier's base (x3 per consecutive failure,
@@ -690,8 +691,16 @@ final class NextcloudService: ObservableObject {
         await migrateLegacyFolderIfNeeded()
         var backoffFactor: Double = 1
         while !Task.isCancelled {
-            let interval = min(currentChangeWatchInterval * backoffFactor, Self.changeWatchBackoffMax)
-            await sleepInterruptibly(seconds: interval, epoch: epoch)
+            // On the shared foreground beat (audit 2026-12-01 L24), so this poll never wakes the
+            // radio by itself. A failed poll waits as many beats as its backoff asks for (at
+            // most `changeWatchBackoffMax`: two beats on Wi-Fi, one on cellular). A stop cancels
+            // the task, and a cancelled sleep returns at once.
+            let wanted = min(currentChangeWatchInterval * backoffFactor, Self.changeWatchBackoffMax)
+            let beats = max(1, Int((wanted / ForegroundBeat.interval).rounded(.up)))
+            for _ in 0..<beats {
+                guard !Task.isCancelled, changeWatcherEpoch == epoch else { break }
+                await ForegroundBeat.sleepUntilNextBeat(offset: 1.9)
+            }
             guard !Task.isCancelled, changeWatcherEpoch == epoch else { break }
             guard currentWalletAddress == walletAtStart, autoBackupEnabled, isConnected else { break }
             do {
@@ -704,15 +713,6 @@ final class NextcloudService: ObservableObject {
         if changeWatcherEpoch == epoch {
             changeWatcherTask = nil
         }
-    }
-
-    /// Sleeps `seconds` in one `Task.sleep` (audit 2026-11-25 B12: the old half-second slices woke
-    /// the main actor about 120 times a minute). `stopChangeWatcher` cancels the task along with
-    /// the epoch bump, and a cancelled sleep returns at once, so a stop still ends the wait
-    /// promptly; the caller re-checks the epoch after it.
-    private func sleepInterruptibly(seconds: TimeInterval, epoch: Int) async {
-        guard !Task.isCancelled, changeWatcherEpoch == epoch, seconds > 0 else { return }
-        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
     }
 
     /// One poll: fetch the ETag, and merge the file if it changed. Skips silently (leaving the

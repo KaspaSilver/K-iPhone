@@ -129,7 +129,7 @@ struct TokenCombineView: View {
             await prepare(attempt: attempt + 1)
         } catch {
             prepared = nil
-            prepareError = error.localizedDescription
+            prepareError = UserFacingError.message(for: error)
         }
     }
 
@@ -166,7 +166,7 @@ struct TokenCombineView: View {
                 // its coins stay: a rebuild picks one of them first, so at most one send lands
                 failureMessage = AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Try Again resends the same transaction, so it can't be paid twice.")
             } catch {
-                failureMessage = error.localizedDescription
+                failureMessage = UserFacingError.message(for: error)
             }
         }
     }

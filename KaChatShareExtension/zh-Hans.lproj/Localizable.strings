@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "取消";
+"Back" = "返回";
+"Search" = "搜索";
+"To" = "收件人";
+"Message" = "消息";
+"Send" = "发送";
+"Share to K" = "分享到 K";
+"New Message" = "新消息";
+"Preparing share..." = "正在准备分享...";
+"Recent" = "最近";
+"Choose Contact" = "选择联系人";
+"No contacts available. Add contacts in K first." = "没有联系人。请先在 K 中添加联系人。";
+"Queuing..." = "正在排队...";
+"Edit in K instead" = "改为在 K 中编辑";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "“发送”会将消息排队；K 下次打开时会立即在链上发送。";
+"Queued - sends the moment K opens." = "已排队 - K 打开后立即发送。";
+"Queued - K opens this chat with your message ready to edit." = "已排队 - K 会打开此聊天，消息可供编辑。";
+"No text, link, or image found in this share." = "此分享中没有文本、链接或图片。";
+"Nothing to send - type a message first." = "没有可发送的内容 - 请先输入消息。";
+"Select a contact first." = "请先选择联系人。";
+"Could not queue this share. Please try again." = "无法将此分享排队。请重试。";

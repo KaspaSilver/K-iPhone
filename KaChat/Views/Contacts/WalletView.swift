@@ -29,14 +29,10 @@ struct WalletView: View {
     /// a flag beside a separate start: a flag's cover read the start before it was set, so Swap
     /// History opened Swap.
     @State private var swapCover: SwapView.Start?
-    /// The Buy button's half sheet (`BuyKaspaSheet`, owner 2026-11-26): Buy Kaspa with Crypto or
-    /// with Debit Card (mainnet; elsewhere Buy goes straight to crypto).
+    /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
     @State private var showSwapChoice = false
-    /// What that sheet picked, opened once it has closed.
-    @State private var afterSwapChoice: (() -> Void)?
-    /// Buy Kaspa with Debit Card (owner, 2026-11-26): the flow, full screen, with an order still
-    /// on its way to open on its page. An item, as `swapCover`, so the order is never stale.
-    @State private var buyKaspaCover: BuyKaspaOpen?
+    /// Swap's sheet (`SwapStartSheet`, owner 2026-12-01): kUSDT or Other Cryptos, going on in it.
+    @State private var showSwapStart = false
     /// The balance card's page: 0 is Kaspa, then one per token (`TokenWallet.tokens`).
     /// The pull's address sweep is still going (it runs on after the spinner ends).
     @State private var isScanningAddresses = false
@@ -45,9 +41,9 @@ struct WalletView: View {
     @ObservedObject private var expiredKachatNames = KachatExpiredNamesModel.shared
 
     private enum WalletAction: String, Identifiable {
-        /// `receiveChoice`: Receive's half sheet first, Chatting Address or Fresh Address (owner,
-        /// 2026-11-28), then `receiveChatting` or `receive` (the fresh one).
-        case send, receive, receiveChoice, receiveChatting, request
+        /// `receiveChoice`: Receive's sheet, the QR at once with Chatting Address and Fresh Address
+        /// a switch apart (owner, 2026-12-01).
+        case send, receiveChoice, request
         var id: String { rawValue }
     }
     /// The screen a half-sheet choice opens, once the half sheet has closed.
@@ -82,30 +78,8 @@ struct WalletView: View {
                 case .send:
                     // "What are you sending?" first: Kaspa or a token
                     SendAssetChooser(kaspaTotal: totalSompi(walletManager.currentWallet))
-                case .receive:
-                    NavigationStack {
-                        ReceiveKaspaQRView()
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Done") { self.action = nil }
-                                }
-                            }
-                    }
                 case .receiveChoice:
                     receiveChoiceSheet
-                case .receiveChatting:
-                    NavigationStack {
-                        if let wallet = walletManager.currentWallet {
-                            ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
-                                .navigationBarTitleDisplayMode(.inline)
-                                .toolbar {
-                                    ToolbarItem(placement: .confirmationAction) {
-                                        Button("Done") { self.action = nil }
-                                    }
-                                }
-                        }
-                    }
                 case .request:
                     CreatePaymentRequestView()
                 }
@@ -124,22 +98,13 @@ struct WalletView: View {
             .fullScreenCover(item: $swapCover) { start in
                 SwapView(start: start)
             }
-            .sheet(isPresented: $showSwapChoice, onDismiss: {
-                let next = afterSwapChoice
-                afterSwapChoice = nil
-                next?()
-            }) {
-                BuyKaspaSheet(
-                    onCrypto: { choose { swapCover = .buy } },
-                    onDebitCard: DebitCardBuy.isOffered ? { choose { openDebitCardBuy() } } : nil,
-                    // the same as Sell then kUSDT (owner, 2026-11-28)
-                    onKusdt: { choose { swapCover = .buyKusdt } }
-                )
-                .fittedSheetDetents(270)
-                .presentationDragIndicator(.visible)
+            // Buy and Swap: a full-height sheet whose choice goes on in the same sheet, as Send's
+            // (owner, 2026-12-01)
+            .sheet(isPresented: $showSwapChoice) {
+                BuyStartSheet()
             }
-            .fullScreenCover(item: $buyKaspaCover) { open in
-                BuyKaspaView(resume: open.resume)
+            .sheet(isPresented: $showSwapStart) {
+                SwapStartSheet()
             }
             // keeps a debit card order followed (it was the Wallet card's job)
             .task(id: walletManager.currentWallet?.publicAddress) {
@@ -201,7 +166,7 @@ struct WalletView: View {
             listCard("Request Payment", systemImage: "doc.text") { action = .request }
             // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
             YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-            listCard("Buy/Sell History", systemImage: "clock.arrow.circlepath") { swapCover = .history }
+            listCard("Buy/Sell History", systemImage: "clock.arrow.circlepath", showsSwapCount: true) { swapCover = .history }
             // No Notifications card: they are behind Profile's bell since 2026-11-21, with KaPost's.
         }
         .padding(.horizontal, 16)
@@ -289,55 +254,19 @@ struct WalletView: View {
         HStack(alignment: .top, spacing: 12) {
             actionButton(title: "Send", icon: "arrow.up") { action = .send }
             actionButton(title: "Receive", icon: "arrow.down") { action = .receiveChoice }
-            // Buy and Sell, each its own button (owner, 2026-11-26); Request is a card below
-            // the sheet on every network now: Buy kUSDT is offered on testnet too
+            // Swap (kUSDT or other cryptos, either way round), then Buy on its right (by debit
+            // card: Kaspa or kUSDT) (owner, 2026-12-01; they replaced Buy and Sell)
+            actionButton(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true }
             actionButton(title: "Buy", icon: "plus") { showSwapChoice = true }
-            actionButton(title: "Sell", icon: "minus") { swapCover = .sell }
         }
     }
 
     /// Receive's half sheet (owner, 2026-11-28): which address to show, the Chatting Address or a
     /// fresh one.
+    /// Receive (owner, 2026-12-01): a full-height sheet showing the QR at once, a fresh address
+    /// first, with Fresh Address and Chatting Address buttons to switch.
     private var receiveChoiceSheet: some View {
-        VStack(spacing: 12) {
-            Text("Receive")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "Chatting Address",
-                subtitle: "The address people message and pay you on.",
-                systemImage: "bubble.left.and.bubble.right"
-            ) {
-                actionAfterSheet = .receiveChatting
-                action = nil
-            }
-            ActionSheetRow(
-                title: "Fresh Address",
-                subtitle: "A new address that has never been used, so this payment stays apart from your username and chats.",
-                systemImage: "sparkles"
-            ) {
-                actionAfterSheet = .receive
-                action = nil
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .fittedSheetDetent(estimate: 270)
-        .presentationDragIndicator(.visible)
-    }
-
-    /// A Buy sheet choice, run once the sheet has closed.
-    private func choose(_ next: @escaping () -> Void) {
-        afterSwapChoice = next
-        showSwapChoice = false
-    }
-
-    /// Buy Kaspa with Debit Card: a paid order whose kUSDT arrived goes on to Buy Kaspa with that
-    /// kUSDT; one still on its way opens on its page; anything else starts a new order.
-    private func openDebitCardBuy() {
-        DebitCardBuy.open(openSwap: { swapCover = $0 }, openPage: { buyKaspaCover = BuyKaspaOpen(resume: $0) })
+        ReceiveSwitcherSheet()
     }
 
     private func actionButton(title: LocalizedStringKey, icon: String, perform: @escaping () -> Void) -> some View {
@@ -363,7 +292,10 @@ struct WalletView: View {
 
     /// The Chatting Address's QR page, as a card in the list (as KaPay's Wallet tab has it).
     /// A row of the list under the buttons, drawn as the Chatting Address one is.
-    private func listCard(_ title: LocalizedStringKey, systemImage: String, perform: @escaping () -> Void) -> some View {
+    /// `showsSwapCount`: Buy/Sell History's card shows how many swaps it holds (owner, 2026-12-01),
+    /// as Your Usernames shows its names.
+    private func listCard(_ title: LocalizedStringKey, systemImage: String, showsSwapCount: Bool = false,
+                          perform: @escaping () -> Void) -> some View {
         Button {
             Haptics.impact(.light)
             perform()
@@ -372,6 +304,7 @@ struct WalletView: View {
                 Label(title, systemImage: systemImage)
                     .foregroundColor(.primary)
                 Spacer()
+                if showsSwapCount { SwapHistoryCountText() }
                 Image(systemName: "chevron.right")
                     .font(.caption)
                     .foregroundColor(.secondary)
@@ -544,5 +477,157 @@ private struct WalletTokenRows: View {
             }
         }
         .task { await tokens.refreshIfStale() }
+    }
+}
+
+/// How many swaps Buy/Sell History holds, beside its card's chevron (owner, 2026-12-01). Read from
+/// what's saved (`SwapService.savedHistoryCount`), not the service, which would hold a fresh payout
+/// address just to show a number; again on every history change and account switch.
+private struct SwapHistoryCountText: View {
+    @EnvironmentObject private var walletManager: WalletManager
+    @State private var count = 0
+
+    var body: some View {
+        Text(verbatim: "\(count)")
+            .foregroundColor(.secondary)
+            .task(id: walletManager.currentWallet?.publicAddress) { count = SwapService.savedHistoryCount() }
+            .onReceive(NotificationCenter.default.publisher(for: SwapService.historyDidChange)) { _ in
+                count = SwapService.savedHistoryCount()
+            }
+    }
+}
+
+/// Receive, from the Wallet tab (owner, 2026-12-01): the QR right away instead of a choice first.
+/// A fresh address shows first; two buttons switch between Fresh Address (left) and the Chatting
+/// Address (right). Done at the bottom,
+/// as Send's first step has Cancel.
+private struct ReceiveSwitcherSheet: View {
+    private enum Page: Hashable { case chatting, fresh }
+    @EnvironmentObject private var walletManager: WalletManager
+    @Environment(\.dismiss) private var dismiss
+    @State private var page: Page = .fresh
+
+    var body: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Receive"))
+            // two buttons, Fresh Address on the left (owner, 2026-12-01), as Send's From step
+            HStack(spacing: 10) {
+                SelectablePill(title: "Fresh Address", selected: page == .fresh) { page = .fresh }
+                SelectablePill(title: "Chatting Address", selected: page == .chatting) { page = .chatting }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 6)
+            Group {
+                switch page {
+                case .chatting:
+                    if let wallet = walletManager.currentWallet {
+                        ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
+                    }
+                case .fresh:
+                    ReceiveKaspaQRView()
+                }
+            }
+            .id(page)
+            .transition(.opacity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            // one screen, no scrolling (owner, 2026-12-01): the QR shrinks to fit
+            .environment(\.receiveFitsScreen, true)
+        }
+        .animation(.easeInOut(duration: 0.2), value: page)
+        .background(Color(.systemBackground))
+        .safeAreaInset(edge: .bottom) {
+            Button { dismiss() } label: {
+                Text("Done")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background(Capsule().fill(.regularMaterial))
+                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+    }
+}
+
+/// Swap, from the Wallet tab (owner, 2026-12-01): "What do you want to swap?", then the chosen swap
+/// slides in within the same sheet, as Send's steps do (`SendAssetChooser`).
+private struct SwapStartSheet: View {
+    @State private var start: SwapView.Start?
+
+    var body: some View {
+        ZStack {
+            if let start {
+                SwapView(start: start)
+                    .transition(.move(edge: .trailing))
+            } else {
+                StepChoiceSheet(title: "Swap", question: "What do you want to swap?") {
+                    ActionSheetRow(
+                        title: "Kaspa with kUSDT",
+                        subtitle: "Swap between Kaspa and kUSDT, right on one of your addresses.",
+                        systemImage: "dollarsign.circle",
+                        customIcon: BuyKaspaSheet.kusdtLogo
+                    ) { pick(.swapKusdt) }
+                    ActionSheetRow(
+                        title: "Kaspa with Other Cryptos",
+                        subtitle: "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.",
+                        systemImage: "bitcoinsign.circle",
+                        customIcon: Image("KaspaLogo")
+                    ) { pick(.swapOther) }
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+    }
+
+    private func pick(_ next: SwapView.Start) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { start = next }
+    }
+}
+
+/// Buy, from the Wallet tab (owner, 2026-12-01): "What do you want to buy?", then the card purchase
+/// slides in within the same sheet. A paid order whose kUSDT arrived goes on to Buy Kaspa with it.
+private struct BuyStartSheet: View {
+    private enum Next {
+        case kaspa(CardBuy?)
+        case kusdt(CardBuy?)
+        case swap(SwapView.Start)
+    }
+    @State private var next: Next?
+
+    var body: some View {
+        ZStack {
+            switch next {
+            case .kaspa(let resume):
+                BuyKaspaView(resume: resume)
+                    .transition(.move(edge: .trailing))
+            case .kusdt(let resume):
+                BuyKaspaView(resume: resume, kusdtOnly: true)
+                    .transition(.move(edge: .trailing))
+            case .swap(let start):
+                SwapView(start: start)
+                    .transition(.move(edge: .trailing))
+            case .none:
+                StepChoiceSheet(title: "Buy", question: "What do you want to buy?") {
+                    BuyKaspaSheet(
+                        title: "Buy",
+                        showsTitle: false,
+                        onDebitCard: DebitCardBuy.isOffered ? {
+                            DebitCardBuy.open(openSwap: { go(.swap($0)) }, openPage: { go(.kaspa($0)) })
+                        } : nil,
+                        onKusdtCard: DebitCardBuy.isOffered ? { go(.kusdt(DebitCardBuy.kusdtOnlyResume())) } : nil
+                    )
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+    }
+
+    private func go(_ step: Next) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { next = step }
     }
 }

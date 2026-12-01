@@ -1092,32 +1092,44 @@ extension ChatService {
         }
 
         var receiver = myAddress
-        if isOutgoing || resolvedAmount == nil {
-            if let details = await resolvePaymentDetailsFromKaspa(
-                txId: txId,
-                senderHint: sender,
-                myAddress: myAddress
-            ) {
-                receiver = details.receiver
-                if resolvedAmount == nil {
-                    resolvedAmount = details.amount
+        // An incoming payment is always checked against its transaction (audit 2026-12-01 L10):
+        // one that pays nothing to this account (a push queued for another account, or a
+        // made-up one) isn't filed with `receiver = myAddress`, and the amount shown is what the
+        // transaction pays here, not what the push or its payload claims. Not on the API yet
+        // reads the same way: the caller queues it and tries again.
+        if let details = await resolvePaymentDetailsFromKaspa(
+            txId: txId,
+            senderHint: sender,
+            myAddress: myAddress
+        ) {
+            receiver = details.receiver
+            if !isOutgoing {
+                if let claimed = resolvedAmount, claimed != details.amount {
+                    AppLog.log("[ChatService] Push payment %@ claimed %llu sompi, the transaction pays %llu",
+                               String(txId.prefix(12)), claimed, details.amount)
                 }
-                if decryptedPayment == nil,
-                   let privateKey,
-                   let payloadHex = details.payload,
-                   let decrypted = await decryptPaymentPayloadFromRawPayload(payloadHex, privateKey: privateKey) {
-                    decryptedPayment = decrypted
-                    if resolvedAmount == nil {
-                        resolvedAmount = decrypted.amount
-                    }
-                    if let data = try? JSONEncoder().encode(decrypted) {
-                        messagePayloadHex = data.hexString
-                    }
-                }
-            } else if isOutgoing {
-                AppLog.log("[ChatService] Outgoing payment push: unable to resolve receiver for %@", txId)
-                return false
+                resolvedAmount = details.amount
+            } else if resolvedAmount == nil {
+                resolvedAmount = details.amount
             }
+            if decryptedPayment == nil,
+               let privateKey,
+               let payloadHex = details.payload,
+               let decrypted = await decryptPaymentPayloadFromRawPayload(payloadHex, privateKey: privateKey) {
+                decryptedPayment = decrypted
+                if resolvedAmount == nil {
+                    resolvedAmount = decrypted.amount
+                }
+                if let data = try? JSONEncoder().encode(decrypted) {
+                    messagePayloadHex = data.hexString
+                }
+            }
+        } else if isOutgoing {
+            AppLog.log("[ChatService] Outgoing payment push: unable to resolve receiver for %@", txId)
+            return false
+        } else {
+            AppLog.log("[ChatService] Incoming payment push %@ pays nothing to this account (or isn't readable yet)", String(txId.prefix(12)))
+            return false
         }
 
         let blockTime = timestamp > 0 ? UInt64(timestamp) : nil

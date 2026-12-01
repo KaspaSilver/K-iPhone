@@ -54,14 +54,19 @@ final class KachatNamesService: ObservableObject {
                 return AppLocalization.string("The .kachat registry is being upgraded. Names open here again once the new registry is live.")
             case .testnetOnly: return AppLocalization.string(".kachat names aren't live on this network yet")
             case .wrongAddressNetwork: return AppLocalization.string("This address is on a different network than the app.")
-            case .noManifest(let why): return "No .kachat registry manifest: \(why)"
-            case .dryRunManifest: return "The .kachat manifest is from a dry run; that registry does not exist"
-            case .wrongNodeNetwork(let n): return "The node is on \(n), not \(KachatNamesService.networkName)"
-            case .keyMismatch: return "The signing key is not the key the transaction was built for"
-            case .notOnChain(let what): return "\(what) is not on chain (or not with the registry covenant id)"
-            case .badProfile(let why): return "Profile: \(why)"
-            case .submitMismatch(let e, let g): return "The node accepted \(g), expected \(e)"
+            // the details (`why`, `what`, transaction ids) stay as the code wrote them
+            case .noManifest(let why): return Self.format("No .kachat registry manifest: %@", why)
+            case .dryRunManifest: return AppLocalization.string("The .kachat manifest is from a dry run; that registry does not exist")
+            case .wrongNodeNetwork(let n): return Self.format("The node is on %@, not %@", n, KachatNamesService.networkName)
+            case .keyMismatch: return AppLocalization.string("The signing key is not the key the transaction was built for")
+            case .notOnChain(let what): return Self.format("%@ is not on chain (or not with the registry covenant id)", what)
+            case .badProfile(let why): return Self.format("Profile: %@", why)
+            case .submitMismatch(let e, let g): return Self.format("The node accepted %@, expected %@", g, e)
             }
+        }
+
+        private static func format(_ key: String, _ args: CVarArg...) -> String {
+            String(format: AppLocalization.string(key), locale: AppLocalization.locale, arguments: args)
         }
     }
 

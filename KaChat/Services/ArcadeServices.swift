@@ -354,23 +354,31 @@ final class ArcadeLeaderboardService: ObservableObject {
     @Published private var boards: [String: [ArcadeBoardRow]] = [:]
     /// Per game: Snake's board failing says nothing about 2048's (audit 2026-11-24 #19).
     @Published private var unreachable: Set<ArcadeGame> = []
-    private var lastFetch: [ArcadeGame: Date] = [:]
+    /// By network and game (`fetchKey`): testnet's boards are never mainnet's (audit 2026-12-01 L18).
+    private var lastFetch: [String: Date] = [:]
     /// The most rows a board keeps, and the most bytes an answer may be (audit 2026-11-24 #22).
     private static let limit = 100
     private static let maxResponseBytes = 512 * 1024
 
     func serverUnreachable(_ game: ArcadeGame) -> Bool { unreachable.contains(game) }
 
-    private static func key(_ game: ArcadeGame, _ period: ChessLeaderboardPeriod) -> String { "\(game.rawValue)|\(period.rawValue)" }
+    /// Boards are kept per network: a network switch never shows the other network's board.
+    private static func key(_ game: ArcadeGame, _ period: ChessLeaderboardPeriod,
+                            network: NetworkType = AppSettings.activeNetwork) -> String {
+        "\(network)|\(game.rawValue)|\(period.rawValue)"
+    }
+
+    private static func fetchKey(_ game: ArcadeGame, network: NetworkType) -> String { "\(network)|\(game.rawValue)" }
 
     /// At most every 20 s per game unless forced.
     func refresh(_ game: ArcadeGame, force: Bool = false) {
         ArcadeProgress.shared.recheckUnconfirmed()
-        if !force, let last = lastFetch[game], Date().timeIntervalSince(last) < 20 { return }
+        let network = AppSettings.activeNetwork
+        if !force, let last = lastFetch[Self.fetchKey(game, network: network)], Date().timeIntervalSince(last) < 20 { return }
         var base = PublicChatService.indexerBaseURL(forChannel: ArcadeStamp.channel)
         if base.hasSuffix("/") { base = String(base.dropLast()) }
         guard !base.isEmpty else { return }
-        lastFetch[game] = Date()
+        lastFetch[Self.fetchKey(game, network: network)] = Date()
         Task {
             var answered = false
             for period in ChessLeaderboardPeriod.allCases {
@@ -409,7 +417,8 @@ final class ArcadeLeaderboardService: ObservableObject {
                     rows.append(ArcadeBoardRow(address: player.address, score: player.score, at: player.at))
                     if rows.count == Self.limit { break }
                 }
-                boards[Self.key(game, period)] = rows
+                // filed under the network asked, even if it switched meanwhile
+                boards[Self.key(game, period, network: network)] = rows
             }
             if answered { unreachable.remove(game) } else { unreachable.insert(game) }
         }
@@ -528,6 +537,35 @@ struct ArcadeChallenge: Identifiable, Equatable {
             stop.pointee = true
         }
         return found
+    }
+}
+
+/// Game screens shown as full-screen covers (an arcade round, a 1:1 chess board, the tournament
+/// waiting room). An Explorer link (`ExplorerDeepLink.open`), which any app can send, closes
+/// every sheet on its way; while one of these is up it waits for the game to close instead, so
+/// it never ends a run (audit 2026-12-01 L17).
+@MainActor
+enum GameCoverPresence {
+    private static var open: Set<String> = []
+    private static var waiting: [@MainActor () -> Void] = []
+
+    static var isUp: Bool { !open.isEmpty }
+
+    static func set(_ id: String, up: Bool) {
+        if up { open.insert(id) } else { open.remove(id) }
+        guard open.isEmpty, !waiting.isEmpty else { return }
+        let run = waiting
+        waiting = []
+        // after the cover's own closing slide; a game opened meanwhile holds them again
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            for action in run { afterGames(action) }
+        }
+    }
+
+    /// Runs `action` now, or once no game cover is up.
+    static func afterGames(_ action: @escaping @MainActor () -> Void) {
+        if isUp { waiting.append(action) } else { action() }
     }
 }
 

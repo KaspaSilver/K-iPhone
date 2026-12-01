@@ -54,16 +54,41 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
     @State private var qrImage: UIImage?
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
+    /// Wallet's Receive sheet (owner, 2026-12-01): everything on one screen, no scrolling. The
+    /// title row goes (the sheet's header and buttons say it) and the QR shrinks to the space left.
+    @Environment(\.receiveFitsScreen) private var fitsScreen
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                HStack(spacing: 10) {
-                    icon()
-                    Text(verbatim: title)
-                        .font(.title3.weight(.bold))
+        Group {
+            if fitsScreen {
+                content
+            } else {
+                ScrollView { content }
+            }
+        }
+        .toast(message: toastMessage)
+        .task(id: address) {
+            guard !address.isEmpty else { qrImage = nil; return }
+            // a token sent here is noticed by kUSDT's regular look (it watches shown addresses)
+            TokenWallet.shared.noteReceiveAddressShown(address)
+            // drawn off the main thread, so the sheet slides up without a hitch
+            let text = address
+            let image = await Task.detached(priority: .userInitiated) { Self.qrImage(for: text) }.value
+            guard !Task.isCancelled, text == address else { return }
+            qrImage = image
+        }
+    }
+
+    private var content: some View {
+            VStack(spacing: fitsScreen ? 12 : 18) {
+                if !fitsScreen {
+                    HStack(spacing: 10) {
+                        icon()
+                        Text(verbatim: title)
+                            .font(.title3.weight(.bold))
+                    }
+                    .padding(.top, 8)
                 }
-                .padding(.top, 8)
 
                 choices()
 
@@ -93,9 +118,13 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                         ProgressView()
                     }
                 }
-                .frame(width: 240, height: 240)
-                .padding(16)
+                // fitting the screen: as big as the space left allows, up to the usual 240
+                .frame(width: fitsScreen ? nil : 240, height: fitsScreen ? nil : 240)
+                .frame(maxWidth: fitsScreen ? 240 : nil, maxHeight: fitsScreen ? 240 : nil)
+                .aspectRatio(1, contentMode: .fit)
+                .padding(fitsScreen ? 12 : 16)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                .layoutPriority(fitsScreen ? -1 : 0)
 
                 VStack(spacing: 6) {
                     // Wraps with no hyphen (`wrappingAnywhere`); the whole screen copies it, so no
@@ -143,22 +172,22 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                 }
             }
             .padding(.horizontal, 20)
-            .padding(.bottom, 24)
+            .padding(.bottom, fitsScreen ? 8 : 24)
             // the whole screen copies; the choice pills are buttons and still switch
             .contentShape(Rectangle())
             .onTapGesture { copy() }
-        }
-        .toast(message: toastMessage)
-        .task(id: address) {
-            guard !address.isEmpty else { qrImage = nil; return }
-            // a token sent here is noticed by kUSDT's regular look (it watches shown addresses)
-            TokenWallet.shared.noteReceiveAddressShown(address)
-            // drawn off the main thread, so the sheet slides up without a hitch
-            let text = address
-            let image = await Task.detached(priority: .userInitiated) { Self.qrImage(for: text) }.value
-            guard !Task.isCancelled, text == address else { return }
-            qrImage = image
-        }
+    }
+}
+
+private struct ReceiveFitsScreenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// `AddressReceiveView` lays out on one screen, no scrolling (Wallet's Receive sheet).
+    var receiveFitsScreen: Bool {
+        get { self[ReceiveFitsScreenKey.self] }
+        set { self[ReceiveFitsScreenKey.self] = newValue }
     }
 }
 

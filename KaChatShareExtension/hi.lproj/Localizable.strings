@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "रद्द करें";
+"Back" = "वापस";
+"Search" = "खोजें";
+"To" = "को";
+"Message" = "संदेश";
+"Send" = "भेजें";
+"Share to K" = "K पर शेयर करें";
+"New Message" = "नया संदेश";
+"Preparing share..." = "शेयर तैयार हो रहा है...";
+"Recent" = "हाल के";
+"Choose Contact" = "संपर्क चुनें";
+"No contacts available. Add contacts in K first." = "कोई संपर्क नहीं है। पहले K में संपर्क जोड़ें।";
+"Queuing..." = "कतार में डाला जा रहा है...";
+"Edit in K instead" = "इसके बजाय K में संपादित करें";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "भेजें संदेश को कतार में रखता है; K अगली बार खुलते ही इसे ऑन-चेन भेज देता है।";
+"Queued - sends the moment K opens." = "कतार में - K खुलते ही भेजा जाएगा।";
+"Queued - K opens this chat with your message ready to edit." = "कतार में - K यह चैट खोलेगा, आपका संदेश संपादन के लिए तैयार रहेगा।";
+"No text, link, or image found in this share." = "इस शेयर में कोई टेक्स्ट, लिंक या छवि नहीं मिली।";
+"Nothing to send - type a message first." = "भेजने के लिए कुछ नहीं - पहले एक संदेश लिखें।";
+"Select a contact first." = "पहले एक संपर्क चुनें।";
+"Could not queue this share. Please try again." = "इस शेयर को कतार में नहीं डाला जा सका। कृपया फिर से कोशिश करें।";

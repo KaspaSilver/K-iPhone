@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "لغو";
+"Back" = "بازگشت";
+"Search" = "جستجو";
+"To" = "به";
+"Message" = "پیام";
+"Send" = "ارسال";
+"Share to K" = "اشتراک‌گذاری در K";
+"New Message" = "پیام جدید";
+"Preparing share..." = "در حال آماده‌سازی...";
+"Recent" = "اخیر";
+"Choose Contact" = "انتخاب مخاطب";
+"No contacts available. Add contacts in K first." = "مخاطبی وجود ندارد. ابتدا در K مخاطب اضافه کنید.";
+"Queuing..." = "در حال افزودن به صف...";
+"Edit in K instead" = "به‌جای آن در K ویرایش کنید";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "«ارسال» پیام را در صف می‌گذارد؛ K به‌محض باز شدن بعدی آن را روی زنجیره می‌فرستد.";
+"Queued - sends the moment K opens." = "در صف قرار گرفت - به‌محض باز شدن K ارسال می‌شود.";
+"Queued - K opens this chat with your message ready to edit." = "در صف قرار گرفت - K این گفتگو را با پیام شما آماده ویرایش باز می‌کند.";
+"No text, link, or image found in this share." = "در این اشتراک‌گذاری متن، پیوند یا تصویری پیدا نشد.";
+"Nothing to send - type a message first." = "چیزی برای ارسال نیست - ابتدا پیامی بنویسید.";
+"Select a contact first." = "ابتدا یک مخاطب انتخاب کنید.";
+"Could not queue this share. Please try again." = "افزودن این اشتراک‌گذاری به صف ممکن نشد. دوباره تلاش کنید.";

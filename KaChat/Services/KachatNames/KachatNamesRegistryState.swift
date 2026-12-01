@@ -704,6 +704,11 @@ extension KachatNames {
         /// A walk has reached the live UTXOs at least once. Until then this copy is only part of
         /// the registry: a name missing from it may well exist, so nothing is answered from it.
         var reachedTip: Bool? = nil
+        /// The registry prices paid per UTC day (`at / dayMs` -> sompi), from every event the walker
+        /// applied, never trimmed (`events` keeps only the newest `eventsKeep`): Usernames' fee
+        /// stats (audit 2026-12-01 M10). nil in a copy saved before it existed; filled in from
+        /// `events` while those were never trimmed.
+        var feeDays: [Int: UInt64]? = nil
 
         /// The genesis: the lone genesis gap.
         static func atGenesis(_ m: Manifest) -> RegistryState {
@@ -711,13 +716,75 @@ extension KachatNames {
                 network: m.network,
                 registryCovenantId: hex(m.registryCovenantId),
                 gaps: [Gap(txid: hex(m.genesisTxid), index: 0, lo: hex(m.genesisState.lo), hi: hex(m.genesisState.hi), value: m.params.gapValue)],
-                names: [], offers: [], applied: [hex(m.genesisTxid)], events: [], verifiedAt: nil
+                names: [], offers: [], applied: [hex(m.genesisTxid)], events: [], verifiedAt: nil, feeDays: [:]
             )
         }
 
         /// Whether this cache belongs to `m`'s registry.
         func matches(_ m: Manifest) -> Bool {
             version == RegistryState.formatVersion && network == m.network && registryCovenantId == hex(m.registryCovenantId)
+        }
+
+        // MARK: Fees paid (Usernames' stats)
+
+        static let dayMs: Int64 = 86_400_000
+
+        /// The registry price `e` paid: a registration's first period at the register price and
+        /// the rest at the renewal price; renewals and extensions per period. Imports paid nothing
+        /// here, and the other operations pay only the network fee (nil).
+        static func pricePaid(_ e: Event, params: Params) -> UInt64? {
+            guard let name = e.name else { return nil }
+            // a server's number: kept to what a name can hold, so the price can't overflow
+            let years = min(max(e.years ?? 1, 1), max(params.maxYears, 1))
+            let length = name.utf8.count
+            switch e.op {
+            case "register": return params.registerCost(forLength: length, years: years)
+            case "renew", "extend": return params.renewPrice(forLength: length).multipliedReportingOverflow(by: UInt64(years)).partialValue
+            default: return nil
+            }
+        }
+
+        /// What `events` paid after `since` (ms), each event once.
+        static func pricesPaid(_ events: [Event], since: Int64, params: Params) -> UInt64 {
+            var sum: UInt64 = 0
+            var seen = Set<String>()
+            for e in events {
+                guard let at = e.at, at > since, seen.insert(e.id).inserted, let paid = pricePaid(e, params: params) else { continue }
+                let (next, overflow) = sum.addingReportingOverflow(paid)
+                if !overflow { sum = next }
+            }
+            return sum
+        }
+
+        /// `events`' prices by UTC day, each event once.
+        static func dayTotals(of events: [Event], params: Params) -> [Int: UInt64] {
+            var days: [Int: UInt64] = [:]
+            var seen = Set<String>()
+            for e in events {
+                guard let at = e.at, seen.insert(e.id).inserted, let paid = pricePaid(e, params: params) else { continue }
+                let day = Int(at / dayMs)
+                let (next, overflow) = (days[day] ?? 0).addingReportingOverflow(paid)
+                if !overflow { days[day] = next }
+            }
+            return days
+        }
+
+        /// What this copy's names paid after `since` (ms), or nil when it can't tell: exact from
+        /// `events` while they reach back past `since` (or were never trimmed), else from the
+        /// day totals (whole UTC days, so a window can take in a few hours more), else nil.
+        func pricesPaid(since: Int64, params: Params) -> UInt64? {
+            let complete = events.count < RegistryState.eventsKeep
+            if complete || (events.first?.at).map({ $0 <= since }) == true {
+                return RegistryState.pricesPaid(events, since: since, params: params)
+            }
+            guard let days = feeDays else { return nil }
+            let firstDay = since == .min ? Int.min : Int(since / RegistryState.dayMs)
+            var sum: UInt64 = 0
+            for (day, paid) in days where day >= firstDay {
+                let (next, overflow) = sum.addingReportingOverflow(paid)
+                if !overflow { sum = next }
+            }
+            return sum
         }
 
         // MARK: Reading
@@ -1088,6 +1155,18 @@ extension KachatNames {
             }
             applied.append(id)
             if applied.count > RegistryState.appliedKeep { applied.removeFirst(applied.count - RegistryState.appliedKeep) }
+            // the day totals: a copy saved before they existed starts them from its events while
+            // none were ever trimmed (the list only ever shrinks to `eventsKeep`)
+            if feeDays == nil, self.events.count < RegistryState.eventsKeep {
+                feeDays = RegistryState.dayTotals(of: self.events, params: m.params)
+            }
+            if var days = feeDays {
+                for (day, paid) in RegistryState.dayTotals(of: events, params: m.params) {
+                    let (next, overflow) = (days[day] ?? 0).addingReportingOverflow(paid)
+                    if !overflow { days[day] = next }
+                }
+                feeDays = days
+            }
             self.events.append(contentsOf: events)
             if self.events.count > RegistryState.eventsKeep { self.events.removeFirst(self.events.count - RegistryState.eventsKeep) }
             return events

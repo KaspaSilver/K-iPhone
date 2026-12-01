@@ -176,16 +176,20 @@ struct KaChatApp: App {
             ReadStatusSyncManager.shared.flushPendingUpdates()
             // And the messages themselves: a debounced save could otherwise die with the app.
             ChatService.shared.flushMessageStoreForBackground()
-            // Flush the debounced chat-list snapshot write immediately too, rather than leaving
-            // it in-flight for a 300ms timer that iOS could suspend the process before firing.
-            ChatService.shared.chatListSnapshotPersistTask?.cancel()
-            ChatService.shared.persistChatListSnapshotIfPossible()
+            // Flush a debounced chat-list snapshot write now too, rather than leaving it for a
+            // 300ms timer that iOS could suspend the process before firing. Only when one is
+            // pending, and off the main thread, inside the background task begun above (audit
+            // 2026-12-01 L23).
+            ChatService.shared.flushPendingChatListSnapshotForBackground()
             // Checkpoint WAL when going to background to reduce file size
             MessageStore.shared.checkpointWAL()
             // Give the async saves above a moment to actually land before releasing the
             // background task, since iOS can suspend the process as soon as it ends.
+            // Only this backgrounding's task: a quick back-and-forth begins a second one, which
+            // the first one's timer must not end early (audit 2026-12-01 L28).
+            let flushTask = appDelegate.currentBackgroundFlushTaskId
             DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
-                appDelegate.endBackgroundFlushIfNeeded()
+                appDelegate.endBackgroundFlush(flushTask)
             }
         case .active:
             LaunchTrace.mark("scene active")
@@ -565,6 +569,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         guard backgroundFlushTaskId != .invalid else { return }
         UIApplication.shared.endBackgroundTask(backgroundFlushTaskId)
         backgroundFlushTaskId = .invalid
+    }
+
+    /// The flush task running now (`.invalid` when none), for a delayed end that must end only
+    /// the task it was scheduled for.
+    var currentBackgroundFlushTaskId: UIBackgroundTaskIdentifier { backgroundFlushTaskId }
+
+    /// Ends `taskId` if it is still the running flush task; a newer one is left alone (audit
+    /// 2026-12-01 L28).
+    func endBackgroundFlush(_ taskId: UIBackgroundTaskIdentifier) {
+        guard taskId != .invalid, taskId == backgroundFlushTaskId else { return }
+        endBackgroundFlushIfNeeded()
     }
 
     /// No third-party keyboards anywhere in the app, as in KaPost and KaPay: the 12 or 24 words,

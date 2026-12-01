@@ -3338,7 +3338,6 @@
 "Back to Top" = "맨 위로";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "게시물은 아직 테스트넷에서 사용할 수 없습니다";
-"Their profile: posts, replies and followers." = "프로필: 게시물, 답글, 팔로워.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "응답 대기 중";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "최근 30일";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "사용자 이름의 가격은 네트워크 수수료로 Kaspa 채굴자에게 지급됩니다. K는 아무것도 가져가지 않습니다.";
 "Couldn't load username fees." = "사용자 이름 수수료를 불러올 수 없습니다.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "예약된 게시물 편집";
+"This post is about to go out, so it can't be edited." = "이 게시물은 곧 게시되므로 편집할 수 없습니다.";
+"This post has already gone out, so it can't be edited." = "이 게시물은 이미 게시되어 편집할 수 없습니다.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "편집한 게시물을 예약하지 못했습니다. 임시 저장함에 저장되었습니다.";
+"Couldn't save the changes" = "변경 사항을 저장하지 못했습니다";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "이 게시물의 변경 사항을 저장하는 중입니다. 잠시 후 다시 시도하세요.";
+"This post is busy right now. Try again in a moment." = "이 게시물은 지금 처리 중입니다. 잠시 후 다시 시도하세요.";
+"This post changed while you were editing it, so your changes weren't saved." = "편집하는 동안 이 게시물이 바뀌어 변경 사항이 저장되지 않았습니다.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "이 게시물이 이미 나갔는지 확인할 수 없어 변경하지 않았습니다. 잠시 후 다시 시도하세요.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "계정이 바뀌어 편집한 게시물이 예약되지 않았습니다. 해당 계정의 임시 저장에 보관되어 있습니다.";
+"Posts is turned off." = "게시물이 꺼져 있습니다.";
+"%@ liked your post" = "%@님이 내 게시물을 좋아합니다";
+"%@ disliked your post" = "%@님이 내 게시물을 싫어합니다";
+"%@ tipped your post" = "%@님이 내 게시물에 팁을 보냈습니다";
+"%1$@ tipped your post: %2$@" = "%1$@님이 내 게시물에 팁을 보냈습니다: %2$@";
+"%@ replied to your post" = "%@님이 내 게시물에 답글을 남겼습니다";
+"%@ quoted your post" = "%@님이 내 게시물을 인용했습니다";
+"%@ reposted your post" = "%@님이 내 게시물을 재게시했습니다";
+"%@ followed you" = "%@님이 나를 팔로우했습니다";
+"%@ mentioned you in a post" = "%@님이 게시물에서 나를 언급했습니다";
+"%@ interacted with your post" = "%@님이 내 게시물에 반응했습니다";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "이 게시물은 예약에 사용된 코인으로는 너무 깁니다. 취소한 뒤 다시 예약하세요.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "통합하면 이 주소의 키가 체인에 공개되므로, 코인은 이 계정의 새 양자 보호 주소로 옮겨집니다.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "거래 전에 확인하려고 했지만 K가 이 주소의 코인을 읽지 못했습니다. 아무것도 전송되지 않았습니다. 잠시 후 다시 시도하세요.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "예약된 게시물이 게시될 때까지 이 주소의 코인을 보류하고 있습니다. 아무것도 전송되지 않았습니다. 다른 주소에서 거래하거나 게시물이 올라간 후에 거래하세요.";
+"Not Saved" = "저장되지 않음";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "이 주소는 내 계정 중 하나이므로 이름과 알림 설정이 저장되지 않았습니다.";
+"%@ expires in 3 days" = "%@ 3일 후 만료";
+"%@ expires tomorrow" = "%@ 내일 만료";
+"No .kachat registry manifest: %@" = ".kachat 레지스트리 매니페스트가 없습니다: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = ".kachat 매니페스트가 시험 실행용이며 해당 레지스트리는 존재하지 않습니다";
+"The node is on %@, not %@" = "노드가 %@에 있으며 %@이(가) 아닙니다";
+"The signing key is not the key the transaction was built for" = "서명 키가 거래를 만든 키와 다릅니다";
+"%@ is not on chain (or not with the registry covenant id)" = "%@이(가) 체인에 없습니다(또는 레지스트리 코버넌트 ID가 아닙니다)";
+"Profile: %@" = "프로필: %@";
+"The node accepted %@, expected %@" = "노드가 %@을(를) 수락했습니다. 예상: %@";
+"Amount is empty" = "금액이 비어 있습니다";
+"Amount is zero" = "금액이 0입니다";
+"Amount must be greater than zero" = "금액은 0보다 커야 합니다";
+"Invalid amount format" = "금액 형식이 올바르지 않습니다";
+"Use up to 8 decimal places" = "소수점 이하 8자리까지 사용하세요";
+"Could not derive spending address" = "지출 주소를 만들 수 없습니다";
+"Could not derive this spending address" = "이 지출 주소를 만들 수 없습니다";
+"Could not derive the quantum address's key" = "양자 주소의 키를 만들 수 없습니다";
+"Selected UTXOs are no longer available - please reselect" = "선택한 UTXO를 더 이상 사용할 수 없습니다. 다시 선택하세요";
+"Insufficient spendable funds for compaction" = "통합에 쓸 수 있는 잔액이 부족합니다";
+"Not enough spendable UTXOs for compaction" = "통합에 쓸 수 있는 UTXO가 부족합니다";
+"No UTXOs available. Your account may be empty." = "사용할 수 있는 UTXO가 없습니다. 계정이 비어 있을 수 있습니다.";
+"Zero balance: add funds to your wallet and try again." = "잔액이 0입니다. 지갑에 자금을 추가한 뒤 다시 시도하세요.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "아직 성숙하지 않은 채굴(coinbase) 보상입니다. 각 보상은 채굴 후 잠시(약 1–2분) 지나면 사용할 수 있습니다. 잠시 후 다시 시도하세요.";
+"The network is still confirming your last message. Please try again in a moment." = "네트워크가 아직 마지막 메시지를 확인하고 있습니다. 잠시 후 다시 시도하세요.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "이 iPhone에서 지갑을 보호하는 보안 키를 만들 수 없습니다. 재시동한 뒤 다시 시도하세요.";
+"Only the group admin can change membership." = "그룹 관리자만 멤버를 변경할 수 있습니다.";
+"Only the group admin can change the group photo." = "그룹 관리자만 그룹 사진을 변경할 수 있습니다.";
+"Only the group admin can rename the group." = "그룹 관리자만 그룹 이름을 바꿀 수 있습니다.";
+"Only the group admin can resend invites." = "그룹 관리자만 초대를 다시 보낼 수 있습니다.";
+"Missing group secrets" = "그룹 비밀 키가 없습니다";
+"Unknown group." = "알 수 없는 그룹입니다.";
+"No account to save group keys for" = "그룹 키를 저장할 계정이 없습니다";
+"Message is empty" = "메시지가 비어 있습니다";
+"Audio file is empty" = "오디오 파일이 비어 있습니다";
+"Unsupported audio format" = "지원하지 않는 오디오 형식입니다";
+"Image is empty" = "이미지가 비어 있습니다";
+"Could not locate shared image" = "공유한 이미지를 찾을 수 없습니다";
+"Shared image could not be decoded" = "공유한 이미지를 읽을 수 없습니다";
+"Invalid channel name" = "방 이름이 올바르지 않습니다";
+"Invalid node address" = "노드 주소가 올바르지 않습니다";
+"Invalid Kaspa REST API URL" = "Kaspa REST API URL이 올바르지 않습니다";
+"The Kaspa REST API is busy" = "Kaspa REST API가 사용 중입니다";
+"The indexer isn't answering" = "인덱서가 응답하지 않습니다";
+"Too much history to read from the chain" = "체인에서 읽기에는 기록이 너무 많습니다";
+"No active nodes available" = "사용할 수 있는 활성 노드가 없습니다";
+"Connection timeout" = "연결 시간이 초과되었습니다";
+"Request timeout" = "요청 시간이 초과되었습니다";
+"Connection lost" = "연결이 끊겼습니다";
+"Connection failed" = "연결하지 못했습니다";
+"Pending payment not found for retry" = "다시 시도할 대기 중인 결제를 찾을 수 없습니다";
+"Invalid URL" = "URL이 올바르지 않습니다";
+"Server error" = "서버 오류";
+"Resource not found" = "리소스를 찾을 수 없습니다";
+"Bad request" = "잘못된 요청입니다";
+"Invalid response" = "올바르지 않은 응답입니다";
+"Unexpected response" = "예상하지 못한 응답입니다";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Kaspa가 부족합니다. 보유: %@ KAS, 필요: %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "이 전송에는 입력이 %lld개보다 많이 필요합니다. 먼저 이 주소의 UTXO를 통합한 뒤 다시 시도하세요.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "선택한 입력이 너무 많습니다(%lld개). Kaspa 거래는 약 %lld개의 입력으로 제한됩니다. 더 적게 선택하거나 먼저 이 주소를 통합하세요.";
+"Renamed, but %lld member(s) may not have received the update yet." = "이름을 바꿨지만 멤버 %lld명은 아직 업데이트를 받지 못했을 수 있습니다.";
+"The group key changed, but %lld member(s) may not have received it yet." = "그룹 키가 바뀌었지만 멤버 %lld명은 아직 받지 못했을 수 있습니다.";
+"%lld invite(s) still could not be sent." = "초대 %lld개를 아직 보내지 못했습니다.";
+"The scan was cancelled." = "스캔이 취소되었습니다.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "제시간에 카드를 찾지 못했습니다. iPhone 뒷면 위쪽에 카드를 평평하게 댄 채로 다시 시도하세요.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "카드가 너무 빨리 떨어졌습니다. 움직이지 않게 대고 다시 시도하세요. 저장이 중단되었더라도 카드의 이전 백업은 그대로 있습니다.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "이 카드에는 아직 KaChat-NFC 소프트웨어가 없습니다. Kaspa Quick Start의 NFC Card 페이지에서 설치하세요.";
+"Wrong PIN. %lld tries left." = "PIN이 틀렸습니다. %lld번 남았습니다.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "잘못된 시도가 너무 많아 이 카드의 PIN이 차단되었으므로 카드의 백업을 더 이상 읽을 수 없습니다. 대신 12개 또는 24개 단어를 사용하세요.";
+"There's no backup on this card." = "이 카드에는 백업이 없습니다.";
+"This card has no PIN yet, so it has no backup on it." = "이 카드에는 아직 PIN이 없으므로 백업도 없습니다.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "처음에 스캔한 카드가 아닙니다. 사용할 카드로 처음부터 다시 시작하세요.";
+"This account's backup is too large for the card." = "이 계정의 백업이 카드에 비해 너무 큽니다.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "이 암호 문구가 이 백업과 일치하지 않습니다. 대문자와 공백까지 정확해야 합니다.";
+"This account has no passphrase, so it can't be backed up to a card." = "이 계정에는 암호 문구가 없어 카드에 백업할 수 없습니다.";
+"This backup can't be read. It may have been made by a newer version of K." = "이 백업을 읽을 수 없습니다. 최신 버전의 K로 만들었을 수 있습니다.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "저장을 확인할 수 없으니 이 카드에 의존하지 마세요. 다시 시도하세요.";
+"This account's 12 or 24 words couldn't be read on this device." = "이 기기에서 이 계정의 12개 또는 24개 단어를 읽을 수 없습니다.";
+"The card reported a problem (%@). Try again." = "카드에서 문제를 알렸습니다(%@). 다시 시도하세요.";
+"Hold your card flat against the top back of your iPhone." = "카드를 iPhone 뒷면 위쪽에 평평하게 대세요.";
+"More than one card was found. Hold just one." = "카드가 두 장 이상 감지되었습니다. 한 장만 대세요.";
+"Card found." = "카드를 찾았습니다.";
+"Backup saved." = "백업을 저장했습니다.";
+"Backup erased." = "백업을 지웠습니다.";
+"Backup read." = "백업을 읽었습니다.";
+"Saving. Keep the card still." = "저장하는 중입니다. 카드를 움직이지 마세요.";
+"Reading. Keep the card still." = "읽는 중입니다. 카드를 움직이지 마세요.";
+"You need 12 or 24 words - the clipboard holds %lld." = "12개 또는 24개 단어가 필요합니다. 클립보드에는 %lld개가 있습니다.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "붙여 넣은 단어 중 %lld개가 올바른 단어가 아닙니다. 사본을 확인하고 다시 시도하세요.";
+"Never" = "없음";
+"In progress" = "진행 중";
+"Connecting" = "연결 중";
+"Pause" = "일시 정지";
+"Minimum payment amount is 0.10000001 KAS" = "최소 결제 금액은 0.10000001 KAS입니다";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "%@에게 보내는 결제가 코인 확인을 기다리고 있습니다. 곧 자동으로 전송되니 다시 보내지 마세요.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "무엇을 스왑하시겠어요?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "방향 바꾸기";
+"What do you want to get?" = "무엇을 받으시겠어요?";
+"Choose a Coin" = "코인 선택";
+"Which address do you want to swap with?" = "어느 주소로 스왑하시겠어요?";
+"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa와 kUSDT 모두 이 주소에서 나가고 이 주소로 들어옵니다.";
+"Buy kUSDT with Debit Card" = "직불카드로 kUSDT 구매";
+"Buying with a debit card is only available on mainnet." = "직불카드 구매는 메인넷에서만 가능합니다.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "스왑 %lld개를 삭제할까요?";
+"Selected" = "선택됨";
+"Not Selected" = "선택 안 됨";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "무엇을 구매하시겠어요?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa와 kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa와 다른 암호화폐";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "내 주소 중 하나에서 바로 Kaspa와 kUSDT 사이를 스왑합니다.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa와 비트코인, 이더리움, USDT 등 사이를 스왑합니다.";

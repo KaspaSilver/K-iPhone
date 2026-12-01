@@ -83,6 +83,17 @@ final class SharedDataManager {
         static let chatRequestAddresses = "chat_request_addresses"
         static let chatBlockedAddresses = "chat_blocked_addresses"
         static let chatRequestsWallet = "chat_requests_wallet"
+        /// The language picked in K (Settings > Customization > Language), as its `.lproj` code
+        /// ("de", "zh-Hans"); absent = the phone's language. The extensions run in their own
+        /// processes and can't read the app's `AppleLanguages`, so pushes and the share sheet
+        /// followed the phone instead (audit 2026-12-01 M11).
+        static let appLanguage = "shared_app_language"
+    }
+
+    /// Copies the language picked in K for the notification and share extensions (nil: follow
+    /// the phone).
+    static func syncAppLanguageForExtensions(_ code: String?) {
+        setIfChanged(code, forKey: Keys.appLanguage)
     }
 
     // MARK: - Message Requests
@@ -95,7 +106,18 @@ final class SharedDataManager {
         sharedDefaults?.set(requests.map { $0.lowercased() }, forKey: Keys.chatRequestAddresses)
         sharedDefaults?.set(blocked.map { $0.lowercased() }, forKey: Keys.chatBlockedAddresses)
         sharedDefaults?.set(WalletManager.shared.currentWallet?.publicAddress, forKey: Keys.chatRequestsWallet)
+        // An Accept (or a chat turned Private) changes a contact's `accepted` in the shared list:
+        // re-sync it then, not on every call (this runs on every conversations change).
+        let accepted = acceptedChatAddresses()
+        if accepted != lastSharedAcceptedChats {
+            lastSharedAcceptedChats = accepted
+            syncContactsForExtension()
+        }
     }
+
+    /// The accepted set the contacts were last shared with, so `syncChatRequestsForExtension`
+    /// re-syncs them only when it moved.
+    @MainActor private static var lastSharedAcceptedChats: Set<String> = []
 
     // MARK: - Contact Sync
 
@@ -103,6 +125,7 @@ final class SharedDataManager {
     @MainActor
     static func syncContactsForExtension() {
         let ownAddress = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        let acceptedChats = acceptedChatAddresses()
         let contacts = ContactsManager.shared.contacts.map { contact in
             SharedContact(
                 address: contact.address,
@@ -110,7 +133,8 @@ final class SharedDataManager {
                 // .kachat name, else the short address - so a push from someone with a .kachat
                 // name says it, not their address.
                 alias: extensionAlias(for: contact, ownAddress: ownAddress),
-                notificationModeOverride: contact.notificationModeOverride
+                notificationModeOverride: contact.notificationModeOverride,
+                accepted: isAcceptedForExtension(contact, ownAddress: ownAddress, acceptedChats: acceptedChats)
             )
         }
 
@@ -131,6 +155,35 @@ final class SharedDataManager {
         sharedDefaults?.set(WalletManager.shared.currentWallet?.publicAddress, forKey: Keys.contactsWallet)
         AppLog.log("[SharedData] Synced %d contacts to shared container", contacts.count)
         syncIdentityNamesForExtension()
+    }
+
+    /// Whether a 1:1 push from this contact is an ordinary chat for the extension, as
+    /// `ChatService.isMessageRequest` decides it in the app: added on purpose, written to, or
+    /// accepted (Accept, a Private chat, or a chat from before Message Requests). A contact made
+    /// by looking at someone (a group member, a room member's User Info, a profile link) is not,
+    /// so their first message goes through Who Can Message You? and Message Requests like any
+    /// stranger's (audit 2026-12-01 M6).
+    @MainActor
+    private static func isAcceptedForExtension(_ contact: Contact, ownAddress: String?, acceptedChats: Set<String>) -> Bool {
+        if !contact.isAutoAdded || contact.hasSentOutgoingMessage { return true }
+        let key = contact.address.lowercased()
+        return key == ownAddress || acceptedChats.contains(key)
+    }
+
+    /// The signed-in account's chats that aren't Message Requests (lowercased): accepted and
+    /// Private ones, and every chat with messages the app shows as an ordinary chat
+    /// (`isMessageRequest` false: one you wrote in, or one from before Message Requests).
+    @MainActor
+    private static func acceptedChatAddresses() -> Set<String> {
+        guard WalletManager.shared.currentWallet != nil else { return [] }
+        let chats = ChatService.shared
+        let state = chats.chatRequestState()
+        var accepted = state.accepted.union(state.privateChats)
+        for conversation in chats.conversations
+        where !conversation.messages.isEmpty && !chats.isMessageRequest(conversation) {
+            accepted.insert(conversation.contact.address.lowercased())
+        }
+        return accepted
     }
 
     /// `ContactsManager.displayName(for:)`'s order, from what's already cached: that one queues
@@ -298,6 +351,8 @@ final class SharedDataManager {
         setIfChanged(settings.incomingNotificationVibrationEnabled, forKey: Keys.incomingNotificationVibrationEnabled)
         setIfChanged(settings.verboseAPILogging, forKey: Keys.verboseAPILogging)
         setIfChanged(settings.kaspaRestAPIURL, forKey: Keys.kaspaRestAPIURL)
+        // every activation: a language picked before the extensions read it reaches them too
+        syncAppLanguageForExtensions(settings.language.appleLanguageCode)
         if !settings.verboseAPILogging {
             // Turning verbose logging off also clears the last captured push payload, so no
             // encrypted-payload residue outlives the diagnostics session that recorded it.
@@ -310,6 +365,9 @@ final class SharedDataManager {
     static func syncWalletAddressForExtension() {
         let address = WalletManager.shared.currentWallet?.publicAddress
         setIfChanged(address, forKey: Keys.walletAddress)
+        // Signed out (Log Out, an account switch's first half, no account): the pushes queued for
+        // fetching belonged to the account that left (audit 2026-12-01 L10).
+        if address == nil { clearPendingMessages() }
     }
 
     /// Get contact by address (called from notification extension)
@@ -354,7 +412,9 @@ final class SharedDataManager {
 
     // MARK: - Pending Messages (txId only, need to fetch payload)
 
-    /// Add a pending message that needs to be fetched when app opens
+    /// Add a pending message that needs to be fetched when app opens. Stamped with the account
+    /// signed in now (the App Group's wallet address), so another account never processes it
+    /// (audit 2026-12-01 L10).
     static func addPendingMessage(txId: String, sender: String, type: String? = nil) {
         var pending = getPendingMessages()
 
@@ -365,7 +425,8 @@ final class SharedDataManager {
             txId: txId,
             sender: sender,
             type: type,
-            timestamp: Int64(Date().timeIntervalSince1970 * 1000)
+            timestamp: Int64(Date().timeIntervalSince1970 * 1000),
+            wallet: sharedDefaults?.string(forKey: Keys.walletAddress)?.lowercased()
         ))
 
         // Keep only last 100 pending messages
@@ -401,7 +462,8 @@ final class SharedDataManager {
             }
             let type = dict["type"] as? String
             let timestamp = (dict["timestamp"] as? Int64) ?? Int64(Date().timeIntervalSince1970 * 1000)
-            return SharedPendingMessage(txId: txId, sender: sender, type: type, timestamp: timestamp)
+            let wallet = (dict["wallet"] as? String)?.lowercased()
+            return SharedPendingMessage(txId: txId, sender: sender, type: type, timestamp: timestamp, wallet: wallet)
         }
     }
 
@@ -578,6 +640,25 @@ struct SharedContact: Codable {
     let address: String
     let alias: String
     let notificationModeOverride: ContactNotificationMode?
+    /// An ordinary chat, not a would-be Message Request (`isAcceptedForExtension`). Absent in a
+    /// list written before this field: read as accepted, so nothing changes until the next sync
+    /// rewrites it.
+    let accepted: Bool
+
+    init(address: String, alias: String, notificationModeOverride: ContactNotificationMode?, accepted: Bool) {
+        self.address = address
+        self.alias = alias
+        self.notificationModeOverride = notificationModeOverride
+        self.accepted = accepted
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        address = try container.decode(String.self, forKey: .address)
+        alias = try container.decode(String.self, forKey: .alias)
+        notificationModeOverride = try container.decodeIfPresent(ContactNotificationMode.self, forKey: .notificationModeOverride)
+        accepted = try container.decodeIfPresent(Bool.self, forKey: .accepted) ?? true
+    }
 }
 
 /// Group roster info shared with notification extension (see `syncGroupsForExtension`).
@@ -612,12 +693,22 @@ struct SharedPendingMessage: Codable {
     let sender: String
     let type: String?
     let timestamp: Int64
+    /// The account it was queued for (lowercased chatting address); nil in entries from before
+    /// this field (audit 2026-12-01 L10).
+    let wallet: String?
 
-    init(txId: String, sender: String, type: String? = nil, timestamp: Int64) {
+    init(txId: String, sender: String, type: String? = nil, timestamp: Int64, wallet: String? = nil) {
         self.txId = txId
         self.sender = sender
         self.type = type
         self.timestamp = timestamp
+        self.wallet = wallet
+    }
+
+    /// False when it was queued for another account than `walletAddress`.
+    func belongs(to walletAddress: String?) -> Bool {
+        guard let wallet else { return true }
+        return wallet == walletAddress?.lowercased()
     }
 
     // Handle both old format (without type) and new format (with type)
@@ -627,5 +718,6 @@ struct SharedPendingMessage: Codable {
         sender = try container.decode(String.self, forKey: .sender)
         type = try container.decodeIfPresent(String.self, forKey: .type)
         timestamp = try container.decode(Int64.self, forKey: .timestamp)
+        wallet = try container.decodeIfPresent(String.self, forKey: .wallet)?.lowercased()
     }
 }

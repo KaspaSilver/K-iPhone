@@ -545,11 +545,33 @@ extension WalletManager {
     /// (IOS-109). A spend that started on that account keeps its change there even if another
     /// account is active by the time the probe returns. nil when the seed is unavailable.
     func verifiedFreshQuantumSlot() async -> (index: Int, address: String)? {
+        await verifiedFreshQuantumSlot(skippingHandedOut: false, holdAsChange: false)
+    }
+
+    /// The probe awaits, and meanwhile a payment request (`reserveFreshSpendingAddresses`) or
+    /// another send's change may take the same slot (audit 2026-12-01 L2). So after every await
+    /// the slot is checked again - still past the chain's end, not a send's change in flight,
+    /// and for a change claim not handed out this run (a request's preview) - and the next one
+    /// is probed when it was taken. A change claim is held in flight in the same step as that
+    /// check, with no await between them.
+    private func verifiedFreshQuantumSlot(skippingHandedOut: Bool, holdAsChange: Bool) async -> (index: Int, address: String)? {
         guard let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey() else { return nil }
-        let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey)
-        guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return nil }
-        Self.quantumSlotsHandedOut.insert(Self.handedOutKey(owner: owner, index: index))
-        return (index, address)
+        var atLeast = 0
+        for _ in 0..<20 {
+            let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast)
+            guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return nil }
+            let key = Self.handedOutKey(owner: owner, index: index)
+            if index < nextFreshQuantumIndex(owner: owner)
+                || isFreshChangeInFlight(address)
+                || (skippingHandedOut && Self.quantumSlotsHandedOut.contains(key)) {
+                atLeast = max(index + 1, nextFreshQuantumIndex(owner: owner))
+                continue
+            }
+            Self.quantumSlotsHandedOut.insert(key)
+            if holdAsChange { Self.changeSlotsInFlight[address.lowercased()] = key }
+            return (index, address)
+        }
+        return nil
     }
 
     /// `verifiedFreshQuantumSlot()` for a send's change, held as in flight until the send ends
@@ -558,21 +580,25 @@ extension WalletManager {
     /// request address would also hold your change. Every change-slot caller pairs this with a
     /// `defer` release.
     func claimFreshChangeSlot() async -> (index: Int, address: String)? {
-        guard let slot = await verifiedFreshQuantumSlot() else { return nil }
-        Self.changeSlotsInFlight.insert(slot.address.lowercased())
-        return slot
+        await verifiedFreshQuantumSlot(skippingHandedOut: true, holdAsChange: true)
     }
 
+    /// The send that held this change slot ended. A slot it revealed is behind the chain's end
+    /// by now; one it didn't (no change, a failed send) is free for the next change again, so it
+    /// leaves the handed-out set too rather than leaving a gap in the chain.
     func releaseFreshChange(_ address: String?) {
         guard let address else { return }
-        Self.changeSlotsInFlight.remove(address.lowercased())
+        if let key = Self.changeSlotsInFlight.removeValue(forKey: address.lowercased()) {
+            Self.quantumSlotsHandedOut.remove(key)
+        }
     }
 
     func isFreshChangeInFlight(_ address: String) -> Bool {
-        Self.changeSlotsInFlight.contains(address.lowercased())
+        Self.changeSlotsInFlight[address.lowercased()] != nil
     }
 
-    private static var changeSlotsInFlight: Set<String> = []
+    /// A send's change slot while the send is out: its address -> its handed-out key.
+    private static var changeSlotsInFlight: [String: String] = [:]
 
     /// Slots given to a send's change or a payment request in this run. A slot only joins the
     /// chain once its send is accepted, and until the chain shows it, a probe still calls it
@@ -585,8 +611,9 @@ extension WalletManager {
     /// its slots are derived from that account's chain node and a used slot raises THAT
     /// account's chain end, even if another account is active when a probe returns. Once the
     /// account has been removed it writes nothing more.
-    private func verifiedFreshQuantumIndex(owner: String, chainKey: (key: Data, chainCode: Data)?) async -> Int {
-        var index = nextFreshQuantumIndex(owner: owner)
+    /// `atLeast`: start no lower than this slot (one just found taken by another claim).
+    private func verifiedFreshQuantumIndex(owner: String, chainKey: (key: Data, chainCode: Data)?, atLeast: Int = 0) async -> Int {
+        var index = max(nextFreshQuantumIndex(owner: owner), atLeast)
         guard let chainKey else { return index }
         for _ in 0..<20 {
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner),
@@ -594,7 +621,7 @@ extension WalletManager {
             AppLog.log("[WalletManager] Quantum slot %d already has history - skipping it", index - Self.quantumIndexBase)
             guard accountStillSaved(owner) else { return index + 1 }
             setMaxQuantumAddressIndex(index - Self.quantumIndexBase, owner: owner)
-            index = nextFreshQuantumIndex(owner: owner)
+            index = max(nextFreshQuantumIndex(owner: owner), index + 1)
         }
         return index
     }
@@ -900,13 +927,23 @@ extension WalletManager {
         // Fresh addresses handed to someone else are exactly what the quantum chain is for
         // (KIP-22): never revealed, never funded, key hidden until they spend. Probe, addresses
         // and the raised chain end all belong to the account active at the start (IOS-109).
-        var base = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey) - Self.quantumIndexBase
-        // past a slot a send's change holds right now (claimFreshChangeSlot): the chain's end
-        // doesn't cover it until that send is accepted
-        while let address = quantumAddress(at: Self.quantumIndexBase + base, chainKey: chainKey, owner: owner),
-              isFreshChangeInFlight(address) {
-            base += 1
+        // Past a slot a send's change holds right now (claimFreshChangeSlot): the chain's end
+        // doesn't cover it until that send is accepted. Checked again after every probe's
+        // await, with the chain's end, which another request may have moved meanwhile (L2).
+        var found: Int?
+        var atLeast = 0
+        for _ in 0..<20 {
+            let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast)
+            guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return [] }
+            if index < nextFreshQuantumIndex(owner: owner) || isFreshChangeInFlight(address) {
+                atLeast = max(index + 1, nextFreshQuantumIndex(owner: owner))
+                continue
+            }
+            found = index
+            break
         }
+        guard let found else { return [] }
+        let base = found - Self.quantumIndexBase
         var result: [(index: Int, address: String)] = []
         for offset in 0..<count {
             let index = Self.quantumIndexBase + base + offset

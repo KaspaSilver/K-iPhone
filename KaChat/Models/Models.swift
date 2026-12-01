@@ -98,7 +98,8 @@ struct SpendingAddressEntry: Identifiable, Equatable, Codable {
     /// The row's number on its own chain, both named "Address #n" (see
     /// `WalletManager.addressNumber`; the shield is what tells the chains apart).
     var displayTitle: String {
-        "Address #\(WalletManager.addressNumber(forIndex: index))"
+        String(format: AppLocalization.string("Address #%lld"), locale: AppLocalization.locale,
+               Int64(WalletManager.addressNumber(forIndex: index)))
     }
     /// Whether this address is hidden from the main Manage Addresses list. Enforced
     /// server-side (WalletManager.setSpendingAddressHidden refuses to hide the primary
@@ -3595,7 +3596,7 @@ enum UserFacingError {
         if let kasia = error as? KasiaError {
             switch kasia {
             case .networkError(let text), .apiError(let text), .keychainError(let text), .encryptionError(let text):
-                return text.isEmpty ? kasia.localizedDescription : AppLocalization.string(text)
+                return text.isEmpty ? kasia.localizedDescription : message(text)
             default:
                 return kasia.localizedDescription
             }
@@ -3636,8 +3637,49 @@ enum UserFacingError {
         for prefix in ["Network error: ", "API error: ", "Keychain error: ", "Encryption error: "] {
             if cleaned.hasPrefix(prefix) { cleaned = String(cleaned.dropFirst(prefix.count)) }
         }
+        if let filled = filledIn(cleaned) { return filled }
         // the app's own common error sentences have translations (an unknown text comes back as is)
         return AppLocalization.string(cleaned.isEmpty ? "Something went wrong. Please try again." : cleaned)
+    }
+
+    /// The error sentences built with numbers in them, which can't be keys as they are: matched
+    /// here and rebuilt from a format key (audit 2026-12-01 M11). The thrown English stays as it
+    /// is, since send paths match on it ("insufficient funds").
+    private static func filledIn(_ text: String) -> String? {
+        func numbers(_ pattern: String) -> [String]? {
+            guard let regex = try? NSRegularExpression(pattern: "^" + pattern + "$"),
+                  let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+            return (1..<match.numberOfRanges).compactMap { index in
+                Range(match.range(at: index), in: text).map { String(text[$0]) }
+            }
+        }
+        func format(_ key: String, _ args: CVarArg...) -> String {
+            String(format: AppLocalization.string(key), locale: AppLocalization.locale, arguments: args)
+        }
+        // KaChatTransactionBuilder's coin selection, in sompi
+        if let n = numbers(#"Insufficient funds\. Have (\d+), need (\d+)"#), n.count == 2,
+           let have = UInt64(n[0]), let need = UInt64(n[1]) {
+            return KaspaUnit.label(format("Not enough Kaspa: you have %@ KAS and this needs %@ KAS.",
+                                          KaspaUnit.plain(have), KaspaUnit.plain(need)))
+        }
+        if let n = numbers(#"This send needs more than (\d+) inputs\. .*"#), let max = Int64(n.first ?? "") {
+            return format("This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again.", max)
+        }
+        if let n = numbers(#"Too many inputs selected \((\d+)\)\. Kaspa transactions are limited to about (\d+) inputs.*"#),
+           n.count == 2, let selected = Int64(n[0]), let max = Int64(n[1]) {
+            return format("Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first.", selected, max)
+        }
+        // GroupChatService
+        if let n = numbers(#"Renamed, but (\d+) member\(s\) may not have received the update yet\."#), let count = Int64(n.first ?? "") {
+            return format("Renamed, but %lld member(s) may not have received the update yet.", count)
+        }
+        if let n = numbers(#"Epoch rotated, but (\d+) member\(s\) may not have received the update yet\."#), let count = Int64(n.first ?? "") {
+            return format("The group key changed, but %lld member(s) may not have received it yet.", count)
+        }
+        if let n = numbers(#"(\d+) invite\(s\) still could not be sent\."#), let count = Int64(n.first ?? "") {
+            return format("%lld invite(s) still could not be sent.", count)
+        }
+        return nil
     }
 }
 

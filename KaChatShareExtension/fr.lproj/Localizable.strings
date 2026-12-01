@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Annuler";
+"Back" = "Retour";
+"Search" = "Rechercher";
+"To" = "À";
+"Message" = "Message";
+"Send" = "Envoyer";
+"Share to K" = "Partager vers K";
+"New Message" = "Nouveau message";
+"Preparing share..." = "Préparation du partage...";
+"Recent" = "Récents";
+"Choose Contact" = "Choisir un contact";
+"No contacts available. Add contacts in K first." = "Aucun contact. Ajoutez d'abord des contacts dans K.";
+"Queuing..." = "Mise en file d'attente...";
+"Edit in K instead" = "Modifier plutôt dans K";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Envoyer met le message en file d'attente ; K le livre sur la chaîne dès sa prochaine ouverture.";
+"Queued - sends the moment K opens." = "En file d'attente - envoyé dès l'ouverture de K.";
+"Queued - K opens this chat with your message ready to edit." = "En file d'attente - K ouvre cette discussion avec votre message prêt à modifier.";
+"No text, link, or image found in this share." = "Aucun texte, lien ni image dans ce partage.";
+"Nothing to send - type a message first." = "Rien à envoyer - écrivez d'abord un message.";
+"Select a contact first." = "Choisissez d'abord un contact.";
+"Could not queue this share. Please try again." = "Impossible de mettre ce partage en file d'attente. Réessayez.";

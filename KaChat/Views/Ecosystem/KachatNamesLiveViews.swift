@@ -377,7 +377,7 @@ final class KachatHubModel: ObservableObject {
         } catch {
             ready = false
             upgrading = KachatNamesService.isRegistryUpgrading(error)
-            setupError = error.localizedDescription
+            setupError = UserFacingError.message(for: error)
             return
         }
         KachatNamesActions.shared.resume()
@@ -425,7 +425,7 @@ final class KachatHubModel: ObservableObject {
             activity = try await registry.activity()
             loadError = nil
         } catch {
-            loadError = error.localizedDescription
+            loadError = UserFacingError.message(for: error)
         }
         loaded = true
     }
@@ -441,7 +441,7 @@ final class KachatHubModel: ObservableObject {
             case .free(let name, let gap): search = .free(name, gap)
             }
         } catch {
-            search = .failed(error.localizedDescription)
+            search = .failed(UserFacingError.message(for: error))
         }
     }
 }
@@ -987,7 +987,7 @@ struct KachatRegistrationCard: View {
             working = true
             error = nil
             Task { @MainActor in
-                do { try await actions.cancel(registration) } catch { self.error = error.localizedDescription }
+                do { try await actions.cancel(registration) } catch { self.error = UserFacingError.message(for: error) }
                 working = false
             }
         }
@@ -2031,7 +2031,7 @@ struct KachatTxSheet<Inputs: View>: View {
             // Cancelled (the choice changed): not an error to show, and the new build owns the
             // sheet. Showing it left "Swift.CancellationError" and a disabled button.
             guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else { return }
-            planError = error.localizedDescription
+            planError = UserFacingError.message(for: error)
         }
         building = false
     }
@@ -2058,7 +2058,7 @@ struct KachatTxSheet<Inputs: View>: View {
             txId = id
             onDone(id)
         } catch {
-            sendError = error.localizedDescription
+            sendError = UserFacingError.message(for: error)
             // the price or the fee moved: show the new plan so the person can confirm it
             switch error as? KachatNamesActions.ActionError {
             case .priceChanged?, .feeChanged?:
@@ -2196,13 +2196,13 @@ struct KachatClaimSheet: View {
                                                                       feeTier: feeTier, customFeerate: customFeerate)
                 } catch let error as KachatNamesActions.ActionError {
                     if error.isNotOpenYet {
-                        notOpen = error.localizedDescription
+                        notOpen = UserFacingError.message(for: error)
                         if case .registrationNotOpen = error { notOpenIsMigration = true } else { notOpenIsMigration = false }
                     } else {
-                        quoteError = error.localizedDescription
+                        quoteError = UserFacingError.message(for: error)
                     }
                 } catch {
-                    quoteError = error.localizedDescription
+                    quoteError = UserFacingError.message(for: error)
                 }
             }
             .task {
@@ -2482,7 +2482,7 @@ struct KachatClaimSheet: View {
             // no registration to follow (it finished at once): nothing left to show
             if progressId == nil { dismiss() }
         } catch {
-            startError = error.localizedDescription
+            startError = UserFacingError.message(for: error)
         }
         starting = false
     }
@@ -3827,7 +3827,7 @@ struct KachatProfileSaveSheet: View {
                 quoteError = Self.notEnoughFundsMessage
                 noteShortOfFunds()
             } else {
-                quoteError = error.localizedDescription
+                quoteError = UserFacingError.message(for: error)
             }
         }
     }
@@ -3848,7 +3848,7 @@ struct KachatProfileSaveSheet: View {
                         sendError = Self.notEnoughFundsMessage
                         noteShortOfFunds()
                     } else {
-                        sendError = error.localizedDescription
+                        sendError = UserFacingError.message(for: error)
                     }
                 }
                 sending = false

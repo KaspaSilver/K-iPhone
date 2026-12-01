@@ -3338,7 +3338,6 @@
 "Back to Top" = "Наверх";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Посты пока недоступны в тестнете";
-"Their profile: posts, replies and followers." = "Профиль: посты, ответы и подписчики.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "Ожидание ответа";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "Последние 30 дней";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "Цена имени пользователя уходит майнерам Kaspa как комиссия сети. K ничего не берёт.";
 "Couldn't load username fees." = "Не удалось загрузить комиссии за имена пользователей.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "Изменить запланированный пост";
+"This post is about to go out, so it can't be edited." = "Этот пост вот-вот выйдет, поэтому его нельзя изменить.";
+"This post has already gone out, so it can't be edited." = "Этот пост уже вышел, поэтому его нельзя изменить.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "Не удалось запланировать изменённый пост. Он сохранён в черновиках.";
+"Couldn't save the changes" = "Не удалось сохранить изменения";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "Изменения этого поста сохраняются. Попробуйте ещё раз через минуту.";
+"This post is busy right now. Try again in a moment." = "Этот пост сейчас занят. Попробуйте ещё раз через минуту.";
+"This post changed while you were editing it, so your changes weren't saved." = "Пост изменился, пока вы его редактировали, поэтому ваши изменения не сохранены.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "Не удалось проверить, ушёл ли этот пост, поэтому он не изменён. Попробуйте ещё раз через минуту.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "Аккаунт сменился, поэтому отредактированный пост не запланирован. Он сохранён в черновиках того аккаунта.";
+"Posts is turned off." = "Посты отключены.";
+"%@ liked your post" = "%@ оценил(а) ваш пост";
+"%@ disliked your post" = "%@ поставил(а) дизлайк вашему посту";
+"%@ tipped your post" = "%@ отправил(а) чаевые за ваш пост";
+"%1$@ tipped your post: %2$@" = "%1$@ отправил(а) чаевые за ваш пост: %2$@";
+"%@ replied to your post" = "%@ ответил(а) на ваш пост";
+"%@ quoted your post" = "%@ процитировал(а) ваш пост";
+"%@ reposted your post" = "%@ сделал(а) репост вашего поста";
+"%@ followed you" = "%@ подписался(-ась) на вас";
+"%@ mentioned you in a post" = "%@ упомянул(а) вас в посте";
+"%@ interacted with your post" = "%@ взаимодействовал(а) с вашим постом";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "Этот пост слишком длинный для монет, на которых он был запланирован. Отмените его и запланируйте снова.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "При объединении ключ этого адреса попадает в блокчейн, поэтому его монеты переходят на новый адрес этого аккаунта с защитой от квантовых атак.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K не удалось прочитать монеты этого адреса, чтобы проверить их перед сделкой. Ничего не отправлено. Повторите попытку чуть позже.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "Запланированный пост удерживает монеты на этом адресе до публикации. Ничего не отправлено. Совершите сделку с другого адреса или после выхода поста.";
+"Not Saved" = "Не сохранено";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "Этот адрес принадлежит одному из ваших аккаунтов, поэтому его имя и настройка уведомлений не сохранены.";
+"%@ expires in 3 days" = "Срок %@ истекает через 3 дня";
+"%@ expires tomorrow" = "Срок %@ истекает завтра";
+"No .kachat registry manifest: %@" = "Нет манифеста реестра .kachat: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "Манифест .kachat взят из пробного запуска; такого реестра не существует";
+"The node is on %@, not %@" = "Узел работает в %@, а не в %@";
+"The signing key is not the key the transaction was built for" = "Ключ подписи не тот, для которого создана транзакция";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ нет в сети (или не с идентификатором ковенанта реестра)";
+"Profile: %@" = "Профиль: %@";
+"The node accepted %@, expected %@" = "Узел принял %@, ожидалось %@";
+"Amount is empty" = "Сумма не указана";
+"Amount is zero" = "Сумма равна нулю";
+"Amount must be greater than zero" = "Сумма должна быть больше нуля";
+"Invalid amount format" = "Неверный формат суммы";
+"Use up to 8 decimal places" = "Не больше 8 знаков после запятой";
+"Could not derive spending address" = "Не удалось получить адрес для расходов";
+"Could not derive this spending address" = "Не удалось получить этот адрес для расходов";
+"Could not derive the quantum address's key" = "Не удалось получить ключ квантового адреса";
+"Selected UTXOs are no longer available - please reselect" = "Выбранные UTXO больше недоступны - выберите заново";
+"Insufficient spendable funds for compaction" = "Недостаточно доступных средств для объединения";
+"Not enough spendable UTXOs for compaction" = "Недостаточно доступных UTXO для объединения";
+"No UTXOs available. Your account may be empty." = "Нет доступных UTXO. Возможно, ваш аккаунт пуст.";
+"Zero balance: add funds to your wallet and try again." = "Нулевой баланс: пополните кошелёк и попробуйте снова.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "Это награды за майнинг (coinbase), которые ещё не созрели. Каждая становится доступной вскоре после добычи (примерно через 1–2 минуты) - попробуйте чуть позже.";
+"The network is still confirming your last message. Please try again in a moment." = "Сеть ещё подтверждает ваше последнее сообщение. Попробуйте чуть позже.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "Этот iPhone не смог создать защищённый ключ для вашего кошелька. Перезагрузите его и попробуйте снова.";
+"Only the group admin can change membership." = "Менять участников может только администратор группы.";
+"Only the group admin can change the group photo." = "Менять фото группы может только администратор группы.";
+"Only the group admin can rename the group." = "Переименовать группу может только администратор группы.";
+"Only the group admin can resend invites." = "Повторно отправлять приглашения может только администратор группы.";
+"Missing group secrets" = "Отсутствуют секреты группы";
+"Unknown group." = "Неизвестная группа.";
+"No account to save group keys for" = "Нет аккаунта, для которого можно сохранить ключи группы";
+"Message is empty" = "Сообщение пустое";
+"Audio file is empty" = "Аудиофайл пустой";
+"Unsupported audio format" = "Неподдерживаемый аудиоформат";
+"Image is empty" = "Изображение пустое";
+"Could not locate shared image" = "Не удалось найти отправленное изображение";
+"Shared image could not be decoded" = "Не удалось прочитать отправленное изображение";
+"Invalid channel name" = "Недопустимое название комнаты";
+"Invalid node address" = "Неверный адрес узла";
+"Invalid Kaspa REST API URL" = "Неверный URL Kaspa REST API";
+"The Kaspa REST API is busy" = "Kaspa REST API перегружен";
+"The indexer isn't answering" = "Индексатор не отвечает";
+"Too much history to read from the chain" = "Слишком большая история для чтения из сети";
+"No active nodes available" = "Нет активных узлов";
+"Connection timeout" = "Истекло время подключения";
+"Request timeout" = "Истекло время запроса";
+"Connection lost" = "Соединение потеряно";
+"Connection failed" = "Не удалось подключиться";
+"Pending payment not found for retry" = "Ожидающий платёж для повторной попытки не найден";
+"Invalid URL" = "Неверный URL";
+"Server error" = "Ошибка сервера";
+"Resource not found" = "Ресурс не найден";
+"Bad request" = "Неверный запрос";
+"Invalid response" = "Неверный ответ";
+"Unexpected response" = "Неожиданный ответ";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Недостаточно Kaspa: у вас %@ KAS, а нужно %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "Для этой отправки нужно больше %lld входов. Сначала объедините UTXO этого адреса, затем попробуйте снова.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "Выбрано слишком много входов (%lld). В транзакции Kaspa помещается около %lld входов - выберите меньше или сначала объедините этот адрес.";
+"Renamed, but %lld member(s) may not have received the update yet." = "Название изменено, но %lld участник(ов) могли ещё не получить обновление.";
+"The group key changed, but %lld member(s) may not have received it yet." = "Ключ группы изменён, но %lld участник(ов) могли ещё не получить его.";
+"%lld invite(s) still could not be sent." = "%lld приглашений по-прежнему не удалось отправить.";
+"The scan was cancelled." = "Сканирование отменено.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "Карта не найдена вовремя. Попробуйте снова и держите карту ровно у верхней части задней панели iPhone.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "Карту убрали слишком рано. Держите её неподвижно и попробуйте снова. Если сохранение прервалось, прежняя резервная копия на карте осталась.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "На этой карте ещё нет программы KaChat-NFC. Загрузите её на странице NFC Card в Kaspa Quick Start.";
+"Wrong PIN. %lld tries left." = "Неверный PIN. Осталось попыток: %lld.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "PIN этой карты заблокирован после слишком многих неверных попыток, поэтому резервную копию на ней больше нельзя прочитать. Используйте свои 12 или 24 слова.";
+"There's no backup on this card." = "На этой карте нет резервной копии.";
+"This card has no PIN yet, so it has no backup on it." = "У этой карты ещё нет PIN, значит, резервной копии на ней нет.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "Это не та карта, которую вы отсканировали первой. Начните заново с нужной картой.";
+"This account's backup is too large for the card." = "Резервная копия этого аккаунта слишком велика для карты.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "Эта парольная фраза не подходит к резервной копии. Она должна совпадать точно, включая заглавные буквы и пробелы.";
+"This account has no passphrase, so it can't be backed up to a card." = "У этого аккаунта нет парольной фразы, поэтому его нельзя сохранить на карту.";
+"This backup can't be read. It may have been made by a newer version of K." = "Не удаётся прочитать эту резервную копию. Возможно, она создана более новой версией K.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "Сохранение не подтвердилось, поэтому не полагайтесь на эту карту. Попробуйте снова.";
+"This account's 12 or 24 words couldn't be read on this device." = "Не удалось прочитать 12 или 24 слова этого аккаунта на этом устройстве.";
+"The card reported a problem (%@). Try again." = "Карта сообщила о проблеме (%@). Попробуйте снова.";
+"Hold your card flat against the top back of your iPhone." = "Приложите карту ровно к верхней части задней панели iPhone.";
+"More than one card was found. Hold just one." = "Найдено несколько карт. Приложите только одну.";
+"Card found." = "Карта найдена.";
+"Backup saved." = "Резервная копия сохранена.";
+"Backup erased." = "Резервная копия стёрта.";
+"Backup read." = "Резервная копия прочитана.";
+"Saving. Keep the card still." = "Сохранение. Не двигайте карту.";
+"Reading. Keep the card still." = "Чтение. Не двигайте карту.";
+"You need 12 or 24 words - the clipboard holds %lld." = "Нужно 12 или 24 слова - в буфере обмена %lld.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld из вставленных слов недопустимы. Проверьте запись и попробуйте снова.";
+"Never" = "Никогда";
+"In progress" = "Выполняется";
+"Connecting" = "Подключение";
+"Pause" = "Пауза";
+"Minimum payment amount is 0.10000001 KAS" = "Минимальная сумма платежа: 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "Платёж для %@ ждёт подтверждения ваших монет. Он отправится сам через мгновение, не отправляйте его повторно.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "Что вы хотите обменять?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "Поменять направление";
+"What do you want to get?" = "Что вы хотите получить?";
+"Choose a Coin" = "Выберите монету";
+"Which address do you want to swap with?" = "С какого адреса вы хотите обменять?";
+"Your Kaspa and kUSDT both come from and land on this address." = "Ваши Kaspa и kUSDT уходят с этого адреса и приходят на него.";
+"Buy kUSDT with Debit Card" = "Купить kUSDT дебетовой картой";
+"Buying with a debit card is only available on mainnet." = "Покупка дебетовой картой доступна только в основной сети.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "Удалить обмены (%lld)?";
+"Selected" = "Выбрано";
+"Not Selected" = "Не выбрано";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "Что вы хотите купить?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa и kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa и другие криптовалюты";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Обменивайте Kaspa и kUSDT друг на друга прямо на одном из ваших адресов.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Обменивайте Kaspa на Bitcoin, Ethereum, USDT и другие и обратно.";

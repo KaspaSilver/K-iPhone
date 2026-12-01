@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "İptal";
+"Back" = "Geri";
+"Search" = "Ara";
+"To" = "Alıcı";
+"Message" = "Mesaj";
+"Send" = "Gönder";
+"Share to K" = "K ile paylaş";
+"New Message" = "Yeni Mesaj";
+"Preparing share..." = "Paylaşım hazırlanıyor...";
+"Recent" = "Son";
+"Choose Contact" = "Kişi Seç";
+"No contacts available. Add contacts in K first." = "Kişi yok. Önce K'de kişi ekleyin.";
+"Queuing..." = "Sıraya alınıyor...";
+"Edit in K instead" = "Bunun yerine K'de düzenle";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Gönder mesajı sıraya alır; K bir sonraki açılışında mesajı zincir üzerinde iletir.";
+"Queued - sends the moment K opens." = "Sıraya alındı - K açıldığı anda gönderilir.";
+"Queued - K opens this chat with your message ready to edit." = "Sıraya alındı - K bu sohbeti mesajınız düzenlenmeye hazır şekilde açar.";
+"No text, link, or image found in this share." = "Bu paylaşımda metin, bağlantı veya görsel bulunamadı.";
+"Nothing to send - type a message first." = "Gönderilecek bir şey yok - önce bir mesaj yazın.";
+"Select a contact first." = "Önce bir kişi seçin.";
+"Could not queue this share. Please try again." = "Bu paylaşım sıraya alınamadı. Lütfen tekrar deneyin.";

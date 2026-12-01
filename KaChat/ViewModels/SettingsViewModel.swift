@@ -242,6 +242,9 @@ final class SettingsViewModel: ObservableObject {
         } else {
             UserDefaults.standard.removeObject(forKey: "AppleLanguages")
         }
+        // The app's own defaults never reach the extensions: they read the App Group's copy
+        // (audit 2026-12-01 M11).
+        SharedDataManager.syncAppLanguageForExtensions(language.appleLanguageCode)
     }
 }
 

@@ -273,16 +273,19 @@ final class UtxoSubscriptionManager: ObservableObject {
                 // Start health monitoring
                 startHealthCheck()
 
-                // Select standby from remaining nodes
-                let standbyNodes = await selector.pickBest(
+                // Select standby from remaining nodes: the best of them. `[1]` of a pick that
+                // already left the primary out took the third best, and none with one other node
+                // (audit 2026-12-01 M8). Set even when there's none, so a standby from an earlier
+                // subscription (a stand-in since dropped, say) isn't kept.
+                let standby = await selector.pickBest(
                     for: .subscribeUtxosChanged,
-                    count: 2,
+                    count: 1,
                     excluding: Set([endpoint.key])
-                )
-                if standbyNodes.count > 1 {
-                    standbyEndpoint = standbyNodes[1]
+                ).first
+                standbyEndpoint = standby
+                if let standby {
                     Task {
-                        await warmupStandby(standbyNodes[1])
+                        await warmupStandby(standby)
                     }
                 }
 
@@ -581,6 +584,11 @@ final class UtxoSubscriptionManager: ObservableObject {
               bestLatency,
               currentLatency.map { String(format: "%.0fms", $0) } ?? "none")
 
+        // A live subscription moves without a teardown: subscribed on the new node first, then
+        // stopped on the old one, whose pooled connection stays up for what's in flight on it
+        // (audit 2026-12-01 L26). Anything else (failed, disconnected) takes the full path.
+        if state == .subscribed, await moveSubscriptionInQueue(to: bestNode.endpoint) { return }
+
         // Resubscribe to best node
         let wasSubscribed = state == .subscribed
         do {
@@ -627,6 +635,10 @@ final class UtxoSubscriptionManager: ObservableObject {
               targetLatency,
               currentLatency.map { String(format: "%.0fms", $0) } ?? "none")
 
+        // Moved live, as in `reconnectToBestNodeIfNeeded` (audit 2026-12-01 L26); the full
+        // path only when the move didn't apply.
+        if await moveSubscriptionInQueue(to: endpoint) { return }
+
         // Resubscribe to target node
         do {
             try await subscribe(addresses: subscribedAddresses)
@@ -635,9 +647,100 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
     }
 
+    /// The live move didn't apply (`moveSubscriptionInQueue`).
+    private struct LiveMoveNotApplied: Error {}
+
+    /// `moveLiveSubscription`, in line with subscribes and failovers (`subscribeInFlight`). True
+    /// when it applied: moved, or the target refused and the subscription stayed where it was.
+    private func moveSubscriptionInQueue(to target: Endpoint) async -> Bool {
+        let previous = subscribeInFlight
+        let task = Task<Void, Error> { @MainActor in
+            _ = try? await previous?.value
+            try Task.checkCancellation()
+            guard await self.moveLiveSubscription(to: target) else { throw LiveMoveNotApplied() }
+        }
+        subscribeInFlight = task
+        defer { if subscribeInFlight == task { subscribeInFlight = nil } }
+        do {
+            try await task.value
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Moves a live subscription to `target` without tearing it down (audit 2026-12-01 L26). The
+    /// full path (`cleanupExistingSubscription`) disconnected the old primary, the pooled
+    /// connection every other request to that node shares, failing whatever was in flight on it
+    /// and leaving a gap with nothing subscribed. Here the target is subscribed first; only then
+    /// is the old node told to stop (utxosChanged and block-added), its connection left in the
+    /// pool. A target that refuses leaves the old subscription as it was. The overlap may deliver
+    /// a batch twice, which every consumer dedupes (by txid). False when it doesn't apply: not
+    /// subscribed, already on the target, or the target can't serve subscriptions.
+    private func moveLiveSubscription(to target: Endpoint) async -> Bool {
+        guard state == .subscribed, !subscribedAddresses.isEmpty,
+              let oldConn = primaryConnection, let oldEndpoint = primaryEndpoint,
+              oldEndpoint.key != target.key, await oldConn.isConnected else { return false }
+        let eligible = await selector.eligibleNodes(for: .subscribeUtxosChanged)
+        guard eligible.contains(where: { $0.endpoint.key == target.key }) else { return false }
+        // read again after the awaits: a failover or unsubscribe may have run meanwhile
+        guard state == .subscribed, primaryConnection === oldConn else { return false }
+        let addresses = subscribedAddresses
+        let blocksWereOn = blockAddedOnPrimary
+        do {
+            try await subscribeOn(endpoint: target, isPrimary: true, keepingOldConnection: true)
+        } catch {
+            AppLog.log("[UtxoSub] Moving to %@ failed (%@); staying on %@",
+                       target.key, error.localizedDescription, oldEndpoint.key)
+            await registry.recordResult(
+                endpoint: target,
+                epochId: epochMonitor.epochId,
+                latencyMs: nil,
+                isTimeout: error.localizedDescription.lowercased().contains("timeout"),
+                isError: true
+            )
+            return true
+        }
+        if Task.isCancelled {
+            // unsubscribed meanwhile: its queued stop covers the old node; the new one is undone
+            await undoCancelledSubscribe(addresses: addresses)
+            return true
+        }
+        primaryEndpoint = target
+        state = .subscribed
+        lastHealthyAt = Date()
+        primaryFailures = 0
+        failoverAttempts = 0
+        lastFailoverAttemptAt = nil
+        AppLog.log("[UtxoSub] Subscription moved live from %@ to %@", oldEndpoint.key, target.key)
+
+        // The old node stops sending this subscription; its connection stays for its requests.
+        await Self.sendNotifyStop(addresses: addresses, on: oldConn)
+        if blocksWereOn, await oldConn.isConnected {
+            await sendNotifyBlockAdded(on: oldConn, start: false)
+        }
+
+        // The standby is picked again, as after a subscribe: the old primary, often, whose
+        // connection is already warm.
+        standbyConnection = nil
+        let standby = await selector.pickBest(
+            for: .subscribeUtxosChanged,
+            count: 1,
+            excluding: Set([target.key])
+        ).first
+        guard primaryEndpoint?.key == target.key else { return true }
+        standbyEndpoint = standby
+        if let standby {
+            Task { await self.warmupStandby(standby) }
+        }
+        return true
+    }
+
     // MARK: - Internal Subscription
 
-    private func subscribeOn(endpoint: Endpoint, isPrimary: Bool) async throws {
+    /// `keepingOldConnection`: the old primary's handler goes, but its connection stays up (a
+    /// live move, `moveLiveSubscription`): it's the pooled one other requests to that node share.
+    private func subscribeOn(endpoint: Endpoint, isPrimary: Bool, keepingOldConnection: Bool = false) async throws {
         let conn = await connectionPool.connection(for: endpoint)
 
         // Connect if needed
@@ -670,7 +773,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         if isPrimary, let old = primaryConnection {
             if let oldId = primaryHandlerId { await old.removeNotificationHandler(oldId) }
             primaryHandlerId = nil
-            if old !== conn {
+            if old !== conn, !keepingOldConnection {
                 await old.disconnect()
                 primaryConnection = nil
             }
@@ -962,10 +1065,17 @@ final class UtxoSubscriptionManager: ObservableObject {
             do {
                 try await subscribeOn(endpoint: standby, isPrimary: true)
 
-                // Demote old primary, promote standby
+                // Demote old primary, promote standby. The standby's connection is the primary's
+                // now: kept as the standby's too, a later failover "to the standby" went back to
+                // the same node (audit 2026-12-01 M8). The old primary is warmed as the standby,
+                // to recover later.
                 let oldPrimary = primaryEndpoint
                 primaryEndpoint = standby
-                standbyEndpoint = oldPrimary  // Can try to recover later
+                standbyConnection = nil
+                standbyEndpoint = oldPrimary
+                if let oldPrimary, oldPrimary.key != standby.key {
+                    Task { await self.warmupStandby(oldPrimary) }
+                }
 
                 // Resync state by fetching current UTXOs
                 await resyncUtxoState()
@@ -989,7 +1099,12 @@ final class UtxoSubscriptionManager: ObservableObject {
             do {
                 try await subscribeOn(endpoint: selection.primary, isPrimary: true)
                 primaryEndpoint = selection.primary
+                // the old standby's connection goes with it (it may even be the new primary's)
+                standbyConnection = nil
                 standbyEndpoint = selection.standby
+                if let standby = selection.standby, standby.key != selection.primary.key {
+                    Task { await self.warmupStandby(standby) }
+                }
 
                 await resyncUtxoState()
 
@@ -1064,6 +1179,27 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
     }
 
+    /// Stand-ins left the pool (`NodePoolService.dropPublicFallback`, or a dead one replaced):
+    /// a standby among them is forgotten, so a failover never lands on a node that's gone and
+    /// stays there with no hand-back (audit 2026-12-01 M8). The best remaining node is warmed
+    /// in its place.
+    func forgetStandby(amongKeys keys: Set<String>) async {
+        guard let standby = standbyEndpoint, keys.contains(standby.key) else { return }
+        standbyEndpoint = nil
+        standbyConnection = nil
+        AppLog.log("[UtxoSub] Standby %@ left the pool - forgotten", standby.key)
+        guard state == .subscribed, let primary = primaryEndpoint else { return }
+        let next = await selector.pickBest(
+            for: .subscribeUtxosChanged,
+            count: 1,
+            excluding: keys.union([primary.key])
+        ).first
+        // something else picked a standby meanwhile, or the primary moved
+        guard let next, standbyEndpoint == nil, primaryEndpoint?.key == primary.key else { return }
+        standbyEndpoint = next
+        await warmupStandby(next)
+    }
+
     private func warmupStandby(_ endpoint: Endpoint) async {
         let conn = await connectionPool.connection(for: endpoint)
 
@@ -1080,6 +1216,8 @@ final class UtxoSubscriptionManager: ObservableObject {
             // Explicitly reset circuit breaker after successful warmup
             await conn.resetCircuitBreaker()
 
+            // Replaced or promoted while it warmed: not the standby's connection any more.
+            guard standbyEndpoint?.key == endpoint.key, primaryEndpoint?.key != endpoint.key else { return }
             standbyConnection = conn
             lastStandbyPingAt = Date()
             AppLog.log("[UtxoSub] Standby warmed up: %@", endpoint.key)
@@ -1126,6 +1264,13 @@ final class UtxoSubscriptionManager: ObservableObject {
         // already disconnected just stayed disconnected until something else happened to retry.
         guard state != .connecting, state != .failover else { return }
         guard !subscribedAddresses.isEmpty else { return }
+        // Offline: nothing can be reached, so a resubscribe only tears the subscription down
+        // and fails on every node. Coming back online is an epoch change of its own, which runs
+        // this again (audit 2026-12-01 L21).
+        guard epochMonitor.isOnline else {
+            AppLog.log("[UtxoSub] Network epoch changed while offline - waiting for the network")
+            return
+        }
 
         // Many path changes leave the primary's socket working (a VPN coming up, an interface
         // appearing beside the one in use). Ask it first: if it answers, the subscription is

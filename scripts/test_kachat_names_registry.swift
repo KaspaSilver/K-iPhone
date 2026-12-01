@@ -22,6 +22,9 @@ import Foundation
 /// Bech32.swift's `KaspaAddress.fromPublicKey` takes the app's NetworkType.
 enum NetworkType { case mainnet, testnet }
 
+/// The app's label rule (Models.swift) for `NameInfo.display`: names are shown bare.
+enum KachatNameLabel { static func display(_ name: String) -> String { name } }
+
 typealias KN = KachatNames
 typealias J = [String: Any]
 
@@ -203,6 +206,17 @@ func runWalker(_ v: J, _ r: Report) {
         }
     }
     r.eq(state.offers.count, 0, "offers left after the e2e plan")
+    // the fee day totals (never trimmed) add up to what the events paid
+    let paid = KN.RegistryState.pricesPaid(state.events, since: .min, params: m.params)
+    r.check(paid > 0, "fees: the e2e plan paid registry prices")
+    r.eq(state.feeDays.map { $0.values.reduce(0, +) }, paid, "fees: day totals = the events' prices")
+    r.eq(state.pricesPaid(since: .min, params: m.params), paid, "fees: all time from the walked copy")
+    var trimmed = state
+    trimmed.events = Array(repeating: KN.Event(txId: "00", op: "list", name: "x", at: 5_000, from: nil, to: nil, price: nil, years: nil),
+                           count: KN.RegistryState.eventsKeep)
+    r.eq(trimmed.pricesPaid(since: .min, params: m.params), paid, "fees: all time survives trimmed events")
+    trimmed.feeDays = nil
+    r.eq(trimmed.pricesPaid(since: .min, params: m.params), nil, "fees: unknown without day totals once events were trimmed")
     let accepted = state.events.first { $0.op == "offer_accepted" }
     r.check((accepted?.price ?? 0) > 9 * 100_000_000 && (accepted?.price ?? 0) < 10 * 100_000_000, "accepted offer payout is the offer less the fee")
     let alpha = state.name("alpha-tn")

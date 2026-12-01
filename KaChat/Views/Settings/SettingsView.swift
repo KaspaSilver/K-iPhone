@@ -3047,7 +3047,7 @@ struct BalanceToolbarLabel: View {
                 .scaledToFit()
                 .frame(width: 15, height: 15)
             // "--" until the balance is known, as Wallet shows - never a "0" that looks real.
-            Text(verbatim: "\(walletManager.currentWallet?.balanceSompi.map { String(format: "%.8f", Double($0) / 100_000_000.0) } ?? "--") \(KaspaUnit.symbol)")
+            Text(verbatim: "\(walletManager.currentWallet?.balanceSompi.map { KaspaUnit.plain($0) } ?? "--") \(KaspaUnit.symbol)")
                 .font(.footnote.weight(.semibold))
                 .monospacedDigit()
                 .foregroundColor(.secondary)
@@ -3181,7 +3181,7 @@ struct ConnectionStatusDetailView: View {
                     Circle()
                         .fill(statusColor)
                         .frame(width: 10, height: 10)
-                    Text(chatService.connectionStatus.description)
+                    nodeStatusText
                         .foregroundColor(.secondary)
                 }
             }
@@ -3550,14 +3550,23 @@ struct ConnectionStatusDetailView: View {
         return nodeRecords.first { $0.endpoint.key == primary.key }
     }
 
+    /// Node Status in the app's language (`ConnectionStatus.description` is English, for logs).
+    private var nodeStatusText: Text {
+        switch chatService.connectionStatus {
+        case .connected: return Text("Connected")
+        case .connecting: return Text("Connecting")
+        case .disconnected: return Text("Disconnected")
+        }
+    }
+
     private var lastSyncText: String {
         if chatService.isSyncInProgress {
-            return "in progress"
+            return AppLocalization.string("In progress")
         }
         if let lastSync = chatService.lastSuccessfulSyncDate {
             return formatDate(lastSync)
         }
-        return "Never"
+        return AppLocalization.string("Never")
     }
 
     private var lastSyncColor: Color {
@@ -3595,6 +3604,7 @@ struct ConnectionStatusDetailView: View {
 
     private func formatDate(_ date: Date) -> String {
         let formatter = RelativeDateTimeFormatter()
+        formatter.locale = AppLocalization.locale
         formatter.unitsStyle = .abbreviated
         return formatter.localizedString(for: date, relativeTo: Date())
     }

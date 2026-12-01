@@ -549,6 +549,8 @@ struct KaPostsView: View {
     @State private var draftSourceFailedId: String?
     /// Why the Scheduled screen's Cancel didn't, with the post still scheduled.
     @State private var scheduledCancelError: String?
+    /// A scheduled post opened to edit (owner, 2026-12-01).
+    @State private var editingScheduledEntry: KaPostScheduledEntry?
     // Two KaPostsView roots stay alive (Profile and the KaPost feed), so everything observed
     // here re-runs both whole bodies when it changes (audit 2026-11-21 #32). Stores only one
     // sheet shows are read through `KaPostsObserving` in that sheet instead, and the wallet
@@ -6024,13 +6026,104 @@ struct KaPostsView: View {
                 let built = try await KaPostsAPIClient.shared.buildScheduledPost(text: text, mentionedPubkeys: mentions, expectedOwner: owner)
                 // Filed under the account that signed it (`add` files under the current one).
                 try KaPostsAPIClient.checkOwner(owner)
-                let entry = await scheduledStore.add(built, text: text, notBefore: date)
+                guard let entry = await scheduledStore.add(built, text: text, notBefore: date) else {
+                    throw KaPostsAPIClient.KaPostsAPIError.postsOff
+                }
                 let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
                 // No explorer link: the transaction is not on chain until its time comes.
                 showActionToast(String(format: AppLocalization.string(entry.onServer ? "Scheduled for %@" : "Scheduled for %@ - sends from this phone"), when), txId: "")
             } catch {
                 AppLog.log("[KaPosts] Scheduling failed: %@", error.localizedDescription)
                 showActionToast(Self.failureText(AppLocalization.string("Couldn't schedule"), error), txId: "", isFailure: true)
+            }
+        }
+    }
+
+    /// How close to its time a scheduled post can still be edited: the indexer sends it on its
+    /// next minute tick, so a later edit could lose to the original.
+    private static let scheduledEditMargin: TimeInterval = 120
+
+    /// `now` is the Scheduled list's minute tick, so the pencil goes at the cutoff (audit
+    /// 2026-12-01 M5).
+    private func canEditScheduled(_ entry: KaPostScheduledEntry, now: Date = Date()) -> Bool {
+        entry.status == .scheduled && entry.notBefore.timeIntervalSince(now) > Self.scheduledEditMargin
+            && !scheduledStore.editing.contains(entry.id)
+    }
+
+    /// Saves an edited scheduled post: a new version signed on the original's own coins (so the
+    /// two can never both go out), the original cancelled, then the new one scheduled. If the
+    /// original can't be cancelled it stays as it was; if the new one can't be scheduled after
+    /// that, its text is kept as a draft of the account it belonged to.
+    ///
+    /// Audit 2026-12-01 M5: the original is held busy for the whole edit (no submit, cancel,
+    /// remove or second edit meanwhile); the store reads it afresh and checks the margin again
+    /// right before the cancel, and treats NOT_FOUND for one the indexer held as "maybe sent".
+    /// H1: the new version's id is one no earlier version had, and the list of them goes on.
+    private func saveScheduledEdit(_ entry: KaPostScheduledEntry, text: String, at date: Date) {
+        guard text != entry.text || date != entry.notBefore else { return }
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        // Everything is said on the Scheduled screen's own alert: the feed's toasts sit behind
+        // its sheet.
+        guard scheduledStore.beginEditing(entry.id) else {
+            scheduledCancelError = AppLocalization.string("This post is busy right now. Try again in a moment.")
+            return
+        }
+        Task {
+            defer { scheduledStore.endEditing(entry.id) }
+            var cancelled = false
+            do {
+                guard let owner else { throw KaPostsAPIClient.KaPostsAPIError.missingWallet }
+                guard KaPostsFeature.isEnabled else { throw KaPostsAPIClient.KaPostsAPIError.postsOff }
+                // The stored copy: it carries every earlier version's id.
+                guard let current = scheduledStore.entries.first(where: { $0.id == entry.id }),
+                      current.status == .scheduled else {
+                    scheduledCancelError = AppLocalization.string("This post changed while you were editing it, so your changes weren't saved.")
+                    return
+                }
+                guard current.notBefore.timeIntervalSinceNow > Self.scheduledEditMargin else {
+                    scheduledCancelError = AppLocalization.string("This post is about to go out, so it can't be edited.")
+                    return
+                }
+                let mentions = await Self.mentionedPubkeys(in: text)
+                // Built (and its mass checked) before anything is cancelled.
+                let built = try await KaPostsAPIClient.shared.buildScheduledPost(
+                    text: text, mentionedPubkeys: mentions, expectedOwner: owner,
+                    reusing: current.spentOutpoints, avoidingIds: current.allIds
+                )
+                try KaPostsAPIClient.checkOwner(owner)
+                let previousIds: [String]
+                switch await scheduledStore.cancelForEdit(entry.id, margin: Self.scheduledEditMargin) {
+                case .refused(let message):
+                    scheduledCancelError = message
+                    return
+                case .cancelled(let original):
+                    previousIds = (original.previousIds ?? []) + [original.id]
+                }
+                cancelled = true
+                try KaPostsAPIClient.checkOwner(owner)
+                guard let added = await scheduledStore.add(built, text: text, notBefore: date, previousIds: previousIds) else {
+                    throw KaPostsAPIClient.KaPostsAPIError.postsOff
+                }
+                if !added.onServer {
+                    let when = DateFormatter.localizedString(from: date, dateStyle: .medium, timeStyle: .short)
+                    scheduledCancelError = String(format: AppLocalization.string("Scheduled for %@ - sends from this phone"), when)
+                }
+            } catch {
+                AppLog.log("[KaPosts] Editing a scheduled post failed: %@", error.localizedDescription)
+                if cancelled {
+                    // The original is gone and the new version isn't scheduled: keep the words,
+                    // under the account the post belonged to.
+                    let current = WalletManager.shared.currentWallet?.publicAddress
+                    if let owner, draftStore.saveRescued(text: text, forWallet: owner) {
+                        scheduledCancelError = owner == current
+                            ? AppLocalization.string("Couldn't schedule the edited post. It's saved in Drafts.")
+                            : AppLocalization.string("The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts.")
+                    } else {
+                        scheduledCancelError = Self.failureText(AppLocalization.string("Couldn't save the changes"), error)
+                    }
+                } else {
+                    scheduledCancelError = Self.failureText(AppLocalization.string("Couldn't save the changes"), error)
+                }
             }
         }
     }
@@ -6054,8 +6147,13 @@ struct KaPostsView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
+                    // Redrawn each minute, so the pencil and the tap go at the edit cutoff
+                    // (audit 2026-12-01 M5).
+                    TimelineView(.everyMinute) { timeline in
                     List {
                         ForEach(scheduledStore.entries) { entry in
+                            let editable = canEditScheduled(entry, now: timeline.date)
+                            let saving = scheduledStore.editing.contains(entry.id)
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(entry.text)
                                     .font(.subheadline)
@@ -6065,6 +6163,16 @@ struct KaPostsView: View {
                                         .font(.caption)
                                     Text(scheduledLine(entry))
                                         .font(.caption)
+                                    if saving {
+                                        Spacer(minLength: 8)
+                                        ProgressView()
+                                            .controlSize(.mini)
+                                    } else if editable {
+                                        Spacer(minLength: 8)
+                                        Image(systemName: "pencil")
+                                            .font(.caption)
+                                            .accessibilityHidden(true)
+                                    }
                                 }
                                 .foregroundColor(scheduledTint(entry))
                                 if let error = entry.error, entry.status == .failed {
@@ -6074,8 +6182,25 @@ struct KaPostsView: View {
                                 }
                             }
                             .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if canEditScheduled(entry) { editingScheduledEntry = entry }
+                            }
+                            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                                if editable {
+                                    Button {
+                                        editingScheduledEntry = entry
+                                    } label: {
+                                        Label("Edit", systemImage: "pencil")
+                                    }
+                                    .tint(.accentColor)
+                                }
+                            }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if entry.status == .scheduled {
+                                // Nothing while its edit is being saved (audit 2026-12-01 M5).
+                                if saving {
+                                    EmptyView()
+                                } else if entry.status == .scheduled {
                                     Button(role: .destructive) {
                                         Task { scheduledCancelError = await scheduledStore.cancel(entry) }
                                     } label: {
@@ -6096,12 +6221,24 @@ struct KaPostsView: View {
                         await scheduledStore.sendDueLocally()
                         await scheduledStore.refreshFromServer()
                     }
+                    }
                 }
             }
             }
             .navigationTitle("Scheduled")
             .navigationBarTitleDisplayMode(.inline)
             .kaPostsStatusChrome()
+            .fullScreenCover(item: $editingScheduledEntry) { entry in
+                KaPostComposerView(
+                    onPost: { _ in },
+                    onSchedulePost: { text, date in
+                        saveScheduledEdit(entry, text: text, at: date)
+                    },
+                    editingScheduled: true,
+                    initialScheduledAt: entry.notBefore,
+                    initialText: entry.text
+                )
+            }
             .alert("Posts", isPresented: Binding(get: { scheduledCancelError != nil }, set: { if !$0 { scheduledCancelError = nil } })) {
                 Button("OK", role: .cancel) { scheduledCancelError = nil }
             } message: {
@@ -9615,6 +9752,12 @@ private struct KaPostComposerView: View {
     /// Editing an existing post's text (the two-hour window): no threading, no quote or reply
     /// framing, "Save" instead of "Post", and closing discards rather than offering a draft.
     var editingPost: Bool = false
+    /// Editing a scheduled post that hasn't gone out (owner, 2026-12-01): its text and time,
+    /// "Save" through `onSchedulePost`. No poll or thread, the time can't be cleared, and
+    /// closing discards the changes.
+    var editingScheduled: Bool = false
+    /// The scheduled post's time, when editing one.
+    var initialScheduledAt: Date? = nil
     /// Prefilled when reopening a draft, or with the current text of a post being edited.
     var initialText: String = ""
     var initialThreadSegments: [String] = []
@@ -9712,6 +9855,7 @@ private struct KaPostComposerView: View {
     /// The composer's title. One `Text` per case, each its own key (audit 2026-11-24 #31).
     private var composerTitle: Text {
         if editingPost { return Text("Edit Post") }
+        if editingScheduled { return Text("Edit Scheduled Post") }
         if replyTarget != nil { return Text("Reply to Post") }
         if quotedPost != nil { return Text("Quote Post") }
         return threadSegments.isEmpty ? Text("New Post") : Text("New Thread")
@@ -9719,7 +9863,7 @@ private struct KaPostComposerView: View {
 
     /// The post button's label, as `composerTitle` (audit 2026-11-24 #31).
     private var postButtonTitle: Text {
-        if editingPost { return Text("Save") }
+        if editingPost || editingScheduled { return Text("Save") }
         if replyTarget != nil { return Text("Reply") }
         if pollEnabled { return Text("Post Poll") }
         if scheduledAt != nil { return Text("Schedule") }
@@ -9743,7 +9887,7 @@ private struct KaPostComposerView: View {
                 Button {
                     // Anything written is worth asking about - closing used to throw it away
                     // silently, which is the whole reason drafts exist.
-                    if hasUnsavedContent, !editingPost {
+                    if hasUnsavedContent, !editingPost, !editingScheduled {
                         showCloseOptions = true
                     } else {
                         dismiss()
@@ -9875,6 +10019,7 @@ private struct KaPostComposerView: View {
                     let end = text.count
                     DispatchQueue.main.async { selection = end...end }
                 }
+                if let initialScheduledAt { scheduledAt = initialScheduledAt }
                 if !initialPollOptions.isEmpty {
                     pollEnabled = true
                     pollOptions = initialPollOptions.count >= 2 ? Array(initialPollOptions.prefix(4))
@@ -10076,7 +10221,7 @@ private struct KaPostComposerView: View {
         HStack {
             Spacer()
             if settingsViewModel.settings.showFeeEstimate, !postBody.isEmpty, let fee = feeEstimate {
-                KaspaUnit.text("Est. fee: %@ KAS", String(format: "%.8f", Double(fee) / 100_000_000.0))
+                KaspaUnit.text("Est. fee: %@ KAS", KaspaUnit.plain(fee))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundColor(.secondary)
@@ -10275,8 +10420,9 @@ private struct KaPostComposerView: View {
     /// Poll and Schedule, as chips under the editor - only on a fresh post.
     @ViewBuilder
     private var extrasRow: some View {
-        if extrasAvailable {
+        if extrasAvailable || editingScheduled {
             HStack(spacing: 10) {
+                if !editingScheduled {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         pollEnabled.toggle()
@@ -10291,6 +10437,7 @@ private struct KaPostComposerView: View {
                         .background(Capsule().fill(pollEnabled ? Color.accentColor : Color.accentColor.opacity(0.15)))
                 }
                 .buttonStyle(.plain)
+                }
                 Button {
                     pickerDate = scheduledAt ?? Date().addingTimeInterval(3600)
                     showSchedulePicker = true
@@ -10421,13 +10568,16 @@ private struct KaPostComposerView: View {
                 Text("Scheduled for \(DateFormatter.localizedString(from: scheduledAt, dateStyle: .medium, timeStyle: .short))")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { self.scheduledAt = nil }
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.secondary)
+                // An edited scheduled post keeps a time: Reschedule moves it.
+                if !editingScheduled {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { self.scheduledAt = nil }
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding(.horizontal, 16)
             .padding(.top, 10)

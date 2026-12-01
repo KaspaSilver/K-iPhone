@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Batal";
+"Back" = "Kembali";
+"Search" = "Cari";
+"To" = "Kepada";
+"Message" = "Pesan";
+"Send" = "Kirim";
+"Share to K" = "Bagikan ke K";
+"New Message" = "Pesan Baru";
+"Preparing share..." = "Menyiapkan...";
+"Recent" = "Terbaru";
+"Choose Contact" = "Pilih Kontak";
+"No contacts available. Add contacts in K first." = "Tidak ada kontak. Tambahkan kontak di K terlebih dahulu.";
+"Queuing..." = "Mengantrekan...";
+"Edit in K instead" = "Edit di K saja";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Kirim mengantrekan pesan; K mengirimkannya on-chain begitu dibuka berikutnya.";
+"Queued - sends the moment K opens." = "Dalam antrean - terkirim begitu K dibuka.";
+"Queued - K opens this chat with your message ready to edit." = "Dalam antrean - K membuka obrolan ini dengan pesan Anda siap diedit.";
+"No text, link, or image found in this share." = "Tidak ada teks, tautan, atau gambar dalam bagikan ini.";
+"Nothing to send - type a message first." = "Tidak ada yang dikirim - ketik pesan terlebih dahulu.";
+"Select a contact first." = "Pilih kontak terlebih dahulu.";
+"Could not queue this share. Please try again." = "Tidak dapat mengantrekan bagikan ini. Coba lagi.";

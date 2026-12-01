@@ -137,6 +137,28 @@ final class KaPostsDraftStore: ObservableObject {
         return draft
     }
 
+    /// Saves `text` as a new draft of `address`, whichever account is open now: the words of a
+    /// scheduled post's edit that couldn't be scheduled, kept with the account the post belonged
+    /// to after a switch (audit 2026-12-01 M5). False, nothing written, when there's no text or
+    /// that account is no longer on this phone.
+    @discardableResult
+    func saveRescued(text: String, forWallet address: String) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !address.isEmpty else { return false }
+        if address == Self.currentAddress {
+            return save(text: text, threadSegments: [], quotedRemoteId: nil) != nil
+        }
+        guard WalletManager.shared.savedAccounts.contains(where: { WalletManager.isSameAccount($0.publicAddress, address) }) else { return false }
+        let storeKey = key(for: address)
+        var stored = UserDefaults.standard.data(forKey: storeKey)
+            .flatMap { try? JSONDecoder().decode([KaPostSavedDraft].self, from: $0) } ?? []
+        stored.insert(KaPostSavedDraft(
+            id: UUID(), text: text, threadSegments: [], quotedRemoteId: nil, replyRemoteId: nil, savedAt: Date()
+        ), at: 0)
+        guard let data = try? JSONEncoder().encode(stored) else { return false }
+        UserDefaults.standard.set(data, forKey: storeKey)
+        return true
+    }
+
     func delete(_ id: UUID) {
         guard syncToCurrentWallet(), drafts.contains(where: { $0.id == id }) else { return }
         drafts.removeAll { $0.id == id }

@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "ביטול";
+"Back" = "חזרה";
+"Search" = "חיפוש";
+"To" = "אל";
+"Message" = "הודעה";
+"Send" = "שלח";
+"Share to K" = "שיתוף ל-K";
+"New Message" = "הודעה חדשה";
+"Preparing share..." = "מכין את השיתוף...";
+"Recent" = "אחרונים";
+"Choose Contact" = "בחירת איש קשר";
+"No contacts available. Add contacts in K first." = "אין אנשי קשר. הוסיפו קודם אנשי קשר ב-K.";
+"Queuing..." = "מוסיף לתור...";
+"Edit in K instead" = "לערוך ב-K במקום";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "\"שלח\" מוסיף את ההודעה לתור; K שולח אותה על השרשרת ברגע שייפתח שוב.";
+"Queued - sends the moment K opens." = "בתור - יישלח ברגע ש-K ייפתח.";
+"Queued - K opens this chat with your message ready to edit." = "בתור - K יפתח את הצ'אט הזה עם ההודעה שלך מוכנה לעריכה.";
+"No text, link, or image found in this share." = "לא נמצאו טקסט, קישור או תמונה בשיתוף הזה.";
+"Nothing to send - type a message first." = "אין מה לשלוח - כתבו הודעה קודם.";
+"Select a contact first." = "בחרו קודם איש קשר.";
+"Could not queue this share. Please try again." = "לא ניתן להוסיף את השיתוף לתור. נסו שוב.";

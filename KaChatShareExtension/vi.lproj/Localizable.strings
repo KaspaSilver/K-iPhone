@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Hủy";
+"Back" = "Quay lại";
+"Search" = "Tìm kiếm";
+"To" = "Đến";
+"Message" = "Tin nhắn";
+"Send" = "Gửi";
+"Share to K" = "Chia sẻ đến K";
+"New Message" = "Tin nhắn mới";
+"Preparing share..." = "Đang chuẩn bị...";
+"Recent" = "Gần đây";
+"Choose Contact" = "Chọn liên hệ";
+"No contacts available. Add contacts in K first." = "Chưa có liên hệ. Hãy thêm liên hệ trong K trước.";
+"Queuing..." = "Đang đưa vào hàng đợi...";
+"Edit in K instead" = "Chỉnh sửa trong K";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Gửi sẽ đưa tin nhắn vào hàng đợi; K gửi nó lên chuỗi ngay khi được mở lần tới.";
+"Queued - sends the moment K opens." = "Đã vào hàng đợi - gửi ngay khi K mở.";
+"Queued - K opens this chat with your message ready to edit." = "Đã vào hàng đợi - K mở cuộc trò chuyện này với tin nhắn sẵn sàng để chỉnh sửa.";
+"No text, link, or image found in this share." = "Không tìm thấy văn bản, liên kết hoặc hình ảnh trong nội dung chia sẻ này.";
+"Nothing to send - type a message first." = "Không có gì để gửi - hãy nhập tin nhắn trước.";
+"Select a contact first." = "Hãy chọn một liên hệ trước.";
+"Could not queue this share. Please try again." = "Không thể đưa nội dung này vào hàng đợi. Vui lòng thử lại.";

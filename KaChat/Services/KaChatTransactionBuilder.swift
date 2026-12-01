@@ -59,6 +59,58 @@ struct KasiaTransactionBuilder {
     /// this must consolidate them one transaction at a time (see ChatService.maxConsolidatableChunk).
     static let maxInputsPerTransaction = 80
 
+    /// Coins a send spent whose outcome is unknown (the node took it and never answered:
+    /// `ChatService.markUnknownOutcome`), with when that stops mattering. The builder isn't on
+    /// the main actor, so ChatService copies them here under a lock, and every automatic
+    /// selection leads with one of them that is still listed: a resend then conflicts with the
+    /// earlier send, so at most one of the two can land (audit 2026-12-01 M1; Cold Storage's
+    /// `conflictingOutpoint` rule).
+    enum UnknownOutcomeCoins {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var expirations: [String: Date] = [:]
+
+        static func mark(_ keys: [String], until expiration: Date) {
+            lock.lock()
+            for key in keys { expirations[key] = expiration }
+            lock.unlock()
+        }
+
+        /// The largest of `utxos` an unknown-outcome send spent, as "txid:index"; nil when none.
+        static func leading(in utxos: [UTXO]) -> String? {
+            lock.lock()
+            let now = Date()
+            expirations = expirations.filter { $0.value > now }
+            let marked = expirations
+            lock.unlock()
+            guard !marked.isEmpty else { return nil }
+            return utxos
+                .filter { marked["\($0.outpoint.transactionId):\($0.outpoint.index)"] != nil }
+                .max { $0.amount < $1.amount }
+                .map { "\($0.outpoint.transactionId):\($0.outpoint.index)" }
+        }
+    }
+
+    /// `utxos` with the coin `leadingOutpoint` names moved to the front (order otherwise kept).
+    static func leadingWith(_ leadingOutpoint: String?, _ utxos: [UTXO]) -> [UTXO] {
+        guard let leadingOutpoint,
+              let index = utxos.firstIndex(where: { "\($0.outpoint.transactionId):\($0.outpoint.index)" == leadingOutpoint }),
+              index > 0 else { return utxos }
+        var ordered = utxos
+        ordered.insert(ordered.remove(at: index), at: 0)
+        return ordered
+    }
+
+    /// The coins a hot-wallet quantum (KIP-22) source spends (audit 2026-12-01 M2, as Cold
+    /// Storage's `quantumSourceCoins`): every one of them, up to one transaction's input cap -
+    /// the spend puts the address's key on chain, and a coin left there would sit behind a
+    /// public key. Largest first, a coin an unknown-outcome send spent leading. Coins past the
+    /// cap stay, and the Review says so (`SendFeeEstimate.coinsLeftBehind`).
+    static func quantumSourceCoins(_ spendable: [UTXO], leadingOutpoint: String? = nil) -> [UTXO] {
+        let lead = leadingOutpoint ?? UnknownOutcomeCoins.leading(in: spendable)
+        let sorted = leadingWith(lead, spendable.sorted { $0.amount > $1.amount })
+        return Array(sorted.prefix(maxInputsPerTransaction))
+    }
+
     static let standardSubnetworkId = Data(repeating: 0, count: 20)
     private static let selfStashScope = "saved_handshake"
 
@@ -175,6 +227,57 @@ struct KasiaTransactionBuilder {
             payload: payload
         )
         return try signTransaction(unsignedTx, privateKey: senderPrivateKey, utxos: selection.utxos)
+    }
+
+    /// An edited scheduled KaPost (owner, 2026-12-01): the same self-send shape, spending EVERY
+    /// coin in `utxos` - the original's, still reserved for it, so no reservation filter - so the
+    /// two versions conflict and at most one goes out. `extraFeeSompi` changes the transaction
+    /// when nothing else did (only the time moved), since the indexer keys posts by id.
+    static func buildPayloadSelfSendTxSpendingAll(
+        from senderAddress: String,
+        senderPrivateKey: Data,
+        utxos: [UTXO],
+        payload: Data,
+        extraFeeSompi: UInt64 = 0
+    ) throws -> KaspaRpcTransaction {
+        guard let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: senderAddress) else {
+            throw KasiaError.invalidAddress
+        }
+        guard !utxos.isEmpty else { throw KasiaError.networkError("Insufficient funds after fee") }
+        let outputTemplate = KaspaRpcTransactionOutput(
+            value: 0,
+            scriptPublicKey: KaspaScriptPublicKey(version: 0, script: senderScriptPubKey)
+        )
+        // Every coin goes in, so this one can't stop early the way `selectUtxosForContextualMessage`
+        // does: past the input cap or the network's mass limit the node would refuse it, after
+        // the original's coins were already promised to the edit (audit 2026-12-01 M1).
+        let mass = estimateFee(payload: payload, inputCount: utxos.count, outputs: [outputTemplate])
+            / KaspaFeePolicy.minimumRelayFeePerGramSompi
+        guard utxos.count <= maxInputsPerTransaction, mass <= maxStandardMass else {
+            throw KasiaError.networkError("This post is too long for the coins it was scheduled on. Cancel it and schedule it again.")
+        }
+        var total: UInt64 = 0
+        for utxo in utxos { total = try addSompiChecked(total, utxo.amount, context: "scheduled edit") }
+        let fee = estimateFee(payload: payload, inputCount: utxos.count, outputs: [outputTemplate]) + 3 + extraFeeSompi
+        guard total > fee,
+              fitsStorageMass(inputAmounts: utxos.map(\.amount), outputAmounts: [total - fee]) else {
+            throw KasiaError.networkError("Insufficient funds after fee")
+        }
+        let unsignedTx = KaspaRpcTransaction(
+            version: 0,
+            inputs: utxos.map { utxo in
+                KaspaRpcTransactionInput(previousOutpoint: utxo.outpoint, signatureScript: Data(), sequence: 0, sigOpCount: 1)
+            },
+            outputs: [KaspaRpcTransactionOutput(
+                value: total - fee,
+                scriptPublicKey: KaspaScriptPublicKey(version: 0, script: senderScriptPubKey)
+            )],
+            lockTime: 0,
+            subnetworkId: standardSubnetworkId,
+            gas: 0,
+            payload: payload
+        )
+        return try signTransaction(unsignedTx, privateKey: senderPrivateKey, utxos: utxos)
     }
 
     /// Estimate fee for a contextual message based on payload and input count
@@ -1413,7 +1516,10 @@ struct KasiaTransactionBuilder {
     ) throws -> PaymentSelection {
         // Sort largest first to reduce input count (lower mass). Immature coinbase is excluded up
         // front (mature coinbase is kept only when a virtual DAA score is supplied).
-        let sorted = spendableForBuild(utxos, virtualDaaScore: virtualDaaScore).sorted { $0.amount > $1.amount }
+        let usable = spendableForBuild(utxos, virtualDaaScore: virtualDaaScore)
+        // A coin of an earlier send whose outcome is unknown goes in first, so this send and
+        // that one conflict and at most one lands (M1).
+        let sorted = leadingWith(UnknownOutcomeCoins.leading(in: usable), usable.sorted { $0.amount > $1.amount })
         var selected: [UTXO] = []
         var total: UInt64 = 0
         // Funds were enough but no shape fit without giving away real change - see below.
@@ -1514,7 +1620,9 @@ struct KasiaTransactionBuilder {
         virtualDaaScore: UInt64? = nil,
         signatureScriptSize: Int = 66
     ) throws -> PaymentSelection {
-        let usable = spendableForBuild(utxos, virtualDaaScore: virtualDaaScore)
+        let picked = spendableForBuild(utxos, virtualDaaScore: virtualDaaScore)
+        // the set is fixed; a coin of an unknown-outcome send among it goes first (M1)
+        let usable = leadingWith(UnknownOutcomeCoins.leading(in: picked), picked)
         guard !usable.isEmpty else {
             throw KasiaError.networkError("Insufficient funds for payment")
         }
@@ -2473,6 +2581,9 @@ struct KasiaTransactionBuilder {
 struct SendFeeEstimate: Equatable {
     let networkFee: UInt64
     let foldedChange: UInt64
+    /// A quantum source's coins past one transaction's input cap: they stay on the address,
+    /// whose key this send makes public (M2). The Review says so.
+    var coinsLeftBehind: Int = 0
 
     func total(extra: UInt64) -> UInt64 {
         networkFee + max(extra, foldedChange)

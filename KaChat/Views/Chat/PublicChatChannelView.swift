@@ -88,6 +88,14 @@ struct PublicChatChannelView: View {
     @State private var toastToken = UUID()
     /// Send Kaspa from a member's menu: the send screen with their address filled in.
     @State private var sendTarget: SendTarget?
+    /// View Profile on someone else's avatar (owner, 2026-12-01): their User Info, as a group's
+    /// member does. A contact made for looking only, saved once something on it is saved.
+    /// The sheet is keyed by the address (`profileTarget`), not the contact: saving adds a
+    /// contact with a new id, which would close and reopen a sheet keyed by the contact.
+    /// `profileContact` outlives the sheet's close, so it never goes blank while it slides away
+    /// (audit 2026-12-01 L12).
+    @State private var profileTarget: SendTarget?
+    @State private var profileContact: Contact?
     private struct SendTarget: Identifiable {
         let address: String
         var id: String { address }
@@ -367,6 +375,20 @@ struct PublicChatChannelView: View {
         .sheet(item: $sendTarget) { target in
             NavigationStack {
                 WithdrawKaspaView(fromAddress: myAddress ?? "", availableBalanceSompi: nil, prefillAddress: target.address)
+            }
+        }
+        .sheet(item: $profileTarget) { target in
+            NavigationStack {
+                ChatInfoView(
+                    contact: Binding(
+                        get: {
+                            if let shown = profileContact, shown.address == target.address { return shown }
+                            return contactsManager.getContact(byAddress: target.address)
+                                ?? Contact(address: target.address, isAutoAdded: true)
+                        },
+                        set: { profileContact = $0 }
+                    )
+                )
             }
         }
     }
@@ -1226,6 +1248,7 @@ struct PublicChatChannelView: View {
                         .foregroundColor(.red)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text("Discard"))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -1242,6 +1265,7 @@ struct PublicChatChannelView: View {
             }
             .buttonStyle(.plain)
             .disabled(recorder.state == .encoding)
+            .accessibilityLabel(Text("Send Voice Message"))
         }
     }
 
@@ -1299,6 +1323,7 @@ struct PublicChatChannelView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -1331,6 +1356,7 @@ struct PublicChatChannelView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -1450,7 +1476,7 @@ struct PublicChatChannelView: View {
 
             ActionSheetRow(
                 title: "View Profile",
-                subtitle: "Their profile: posts, replies and followers.",
+                subtitle: "Their profile, .kachat name and address.",
                 systemImage: "person.crop.circle"
             ) {
                 dismissThen { viewProfile(address) }
@@ -1516,9 +1542,16 @@ struct PublicChatChannelView: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// Their KaPosts profile, on the Feed tab (KaPostsView presents it).
+    /// Someone else's User Info (`ChatInfoView`), over the room. Your own avatar opens the dock's
+    /// Profile tab, as your own @ does everywhere.
     private func viewProfile(_ address: String) {
-        KaPostsDeepLink.openProfile(address: address)
+        if address == myAddress {
+            KaPostsDeepLink.openProfile(address: address)
+            return
+        }
+        profileContact = contactsManager.getContact(byAddress: address)
+            ?? Contact(address: address, isAutoAdded: true)
+        profileTarget = SendTarget(address: address)
     }
 }
 

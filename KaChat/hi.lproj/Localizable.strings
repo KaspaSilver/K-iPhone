@@ -3338,7 +3338,6 @@
 "Back to Top" = "ऊपर जाएँ";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "टेस्टनेट पर पोस्ट अभी उपलब्ध नहीं हैं";
-"Their profile: posts, replies and followers." = "उनकी प्रोफ़ाइल: पोस्ट, जवाब और फ़ॉलोअर्स।";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "जवाब का इंतज़ार";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "पिछले 30 दिन";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "यूज़रनेम की कीमत नेटवर्क शुल्क के रूप में Kaspa माइनर्स को जाती है। K कुछ नहीं लेता।";
 "Couldn't load username fees." = "यूज़रनेम शुल्क लोड नहीं हो सका।";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "शेड्यूल की गई पोस्ट संपादित करें";
+"This post is about to go out, so it can't be edited." = "यह पोस्ट जाने ही वाली है, इसलिए इसे संपादित नहीं किया जा सकता।";
+"This post has already gone out, so it can't be edited." = "यह पोस्ट पहले ही जा चुकी है, इसलिए इसे संपादित नहीं किया जा सकता।";
+"Couldn't schedule the edited post. It's saved in Drafts." = "संपादित पोस्ट शेड्यूल नहीं हो सकी। यह ड्राफ़्ट में सहेजी गई है।";
+"Couldn't save the changes" = "बदलाव सहेजे नहीं जा सके";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "इस पोस्ट के बदलाव सहेजे जा रहे हैं। थोड़ी देर में फिर कोशिश करें।";
+"This post is busy right now. Try again in a moment." = "यह पोस्ट अभी व्यस्त है। थोड़ी देर में फिर कोशिश करें।";
+"This post changed while you were editing it, so your changes weren't saved." = "आपके संपादन के दौरान यह पोस्ट बदल गई, इसलिए आपके बदलाव सहेजे नहीं गए।";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "यह जाँचा नहीं जा सका कि यह पोस्ट जा चुकी है या नहीं, इसलिए इसे बदला नहीं गया। थोड़ी देर में फिर कोशिश करें।";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "खाता बदल गया, इसलिए संपादित पोस्ट शेड्यूल नहीं हुई। यह उस खाते के ड्राफ़्ट में सहेजी गई है।";
+"Posts is turned off." = "पोस्ट बंद हैं।";
+"%@ liked your post" = "%@ ने आपकी पोस्ट पसंद की";
+"%@ disliked your post" = "%@ ने आपकी पोस्ट नापसंद की";
+"%@ tipped your post" = "%@ ने आपकी पोस्ट पर टिप दी";
+"%1$@ tipped your post: %2$@" = "%1$@ ने आपकी पोस्ट पर टिप दी: %2$@";
+"%@ replied to your post" = "%@ ने आपकी पोस्ट का जवाब दिया";
+"%@ quoted your post" = "%@ ने आपकी पोस्ट को कोट किया";
+"%@ reposted your post" = "%@ ने आपकी पोस्ट रीपोस्ट की";
+"%@ followed you" = "%@ ने आपको फ़ॉलो किया";
+"%@ mentioned you in a post" = "%@ ने एक पोस्ट में आपका ज़िक्र किया";
+"%@ interacted with your post" = "%@ ने आपकी पोस्ट पर प्रतिक्रिया दी";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "यह पोस्ट उन कॉइन के लिए बहुत लंबी है जिन पर इसे शेड्यूल किया गया था। इसे रद्द करें और फिर से शेड्यूल करें।";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "कंपाउंड करने से इस पते की कुंजी चेन पर आ जाती है, इसलिए इसके कॉइन इस खाते के एक नए क्वांटम सुरक्षित पते पर चले जाते हैं।";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "ट्रेड से पहले जाँचने के लिए K इस पते के कॉइन नहीं पढ़ सका। कुछ भी नहीं भेजा गया। थोड़ी देर में फिर कोशिश करें।";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "एक शेड्यूल की गई पोस्ट प्रकाशित होने तक इस पते पर कॉइन रोके हुए है। कुछ भी नहीं भेजा गया। किसी दूसरे पते से ट्रेड करें, या पोस्ट प्रकाशित होने के बाद।";
+"Not Saved" = "सहेजा नहीं गया";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "यह पता आपके अपने खातों में से एक है, इसलिए इसका नाम और सूचना सेटिंग सहेजी नहीं गई।";
+"%@ expires in 3 days" = "%@ की अवधि 3 दिनों में समाप्त होगी";
+"%@ expires tomorrow" = "%@ की अवधि कल समाप्त होगी";
+"No .kachat registry manifest: %@" = ".kachat रजिस्ट्री का कोई मैनिफ़ेस्ट नहीं: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = ".kachat मैनिफ़ेस्ट एक परीक्षण रन से है; वह रजिस्ट्री मौजूद नहीं है";
+"The node is on %@, not %@" = "नोड %@ पर है, %@ पर नहीं";
+"The signing key is not the key the transaction was built for" = "हस्ताक्षर कुंजी वह कुंजी नहीं है जिसके लिए लेन-देन बनाया गया था";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ चेन पर नहीं है (या रजिस्ट्री की कवेनेंट आईडी के साथ नहीं)";
+"Profile: %@" = "प्रोफ़ाइल: %@";
+"The node accepted %@, expected %@" = "नोड ने %@ स्वीकार किया, अपेक्षित था %@";
+"Amount is empty" = "राशि खाली है";
+"Amount is zero" = "राशि शून्य है";
+"Amount must be greater than zero" = "राशि शून्य से अधिक होनी चाहिए";
+"Invalid amount format" = "राशि का फ़ॉर्मैट अमान्य है";
+"Use up to 8 decimal places" = "अधिकतम 8 दशमलव स्थान इस्तेमाल करें";
+"Could not derive spending address" = "खर्च करने वाला पता नहीं बनाया जा सका";
+"Could not derive this spending address" = "यह खर्च करने वाला पता नहीं बनाया जा सका";
+"Could not derive the quantum address's key" = "क्वांटम पते की की नहीं बनाई जा सकी";
+"Selected UTXOs are no longer available - please reselect" = "चुने गए UTXO अब उपलब्ध नहीं हैं - कृपया फिर से चुनें";
+"Insufficient spendable funds for compaction" = "समेकन के लिए खर्च योग्य राशि पर्याप्त नहीं है";
+"Not enough spendable UTXOs for compaction" = "समेकन के लिए पर्याप्त खर्च योग्य UTXO नहीं हैं";
+"No UTXOs available. Your account may be empty." = "कोई UTXO उपलब्ध नहीं है। आपका अकाउंट शायद खाली है।";
+"Zero balance: add funds to your wallet and try again." = "बैलेंस शून्य है: अपने वॉलेट में राशि जोड़ें और फिर से कोशिश करें।";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "ये माइनिंग (coinbase) इनाम हैं जो अभी परिपक्व नहीं हुए हैं। हर इनाम माइन होने के थोड़ी देर बाद (लगभग 1–2 मिनट) खर्च करने योग्य हो जाता है - थोड़ी देर में फिर से कोशिश करें।";
+"The network is still confirming your last message. Please try again in a moment." = "नेटवर्क अभी भी आपके पिछले मैसेज की पुष्टि कर रहा है। कृपया थोड़ी देर में फिर से कोशिश करें।";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "यह iPhone आपके वॉलेट की सुरक्षा करने वाली सुरक्षित की नहीं बना सका। इसे रीस्टार्ट करें और फिर से कोशिश करें।";
+"Only the group admin can change membership." = "सिर्फ़ ग्रुप एडमिन सदस्य बदल सकते हैं।";
+"Only the group admin can change the group photo." = "सिर्फ़ ग्रुप एडमिन ग्रुप की फ़ोटो बदल सकते हैं।";
+"Only the group admin can rename the group." = "सिर्फ़ ग्रुप एडमिन ग्रुप का नाम बदल सकते हैं।";
+"Only the group admin can resend invites." = "सिर्फ़ ग्रुप एडमिन निमंत्रण दोबारा भेज सकते हैं।";
+"Missing group secrets" = "ग्रुप की गुप्त कीज़ नहीं मिलीं";
+"Unknown group." = "अज्ञात ग्रुप।";
+"No account to save group keys for" = "ग्रुप कीज़ सेव करने के लिए कोई अकाउंट नहीं है";
+"Message is empty" = "मैसेज खाली है";
+"Audio file is empty" = "ऑडियो फ़ाइल खाली है";
+"Unsupported audio format" = "ऑडियो फ़ॉर्मैट समर्थित नहीं है";
+"Image is empty" = "इमेज खाली है";
+"Could not locate shared image" = "शेयर की गई इमेज नहीं मिली";
+"Shared image could not be decoded" = "शेयर की गई इमेज पढ़ी नहीं जा सकी";
+"Invalid channel name" = "रूम का नाम अमान्य है";
+"Invalid node address" = "नोड का पता अमान्य है";
+"Invalid Kaspa REST API URL" = "Kaspa REST API URL अमान्य है";
+"The Kaspa REST API is busy" = "Kaspa REST API व्यस्त है";
+"The indexer isn't answering" = "इंडेक्सर जवाब नहीं दे रहा";
+"Too much history to read from the chain" = "चेन से पढ़ने के लिए इतिहास बहुत ज़्यादा है";
+"No active nodes available" = "कोई सक्रिय नोड उपलब्ध नहीं है";
+"Connection timeout" = "कनेक्शन का समय समाप्त";
+"Request timeout" = "अनुरोध का समय समाप्त";
+"Connection lost" = "कनेक्शन टूट गया";
+"Connection failed" = "कनेक्शन विफल रहा";
+"Pending payment not found for retry" = "दोबारा कोशिश के लिए लंबित भुगतान नहीं मिला";
+"Invalid URL" = "URL अमान्य है";
+"Server error" = "सर्वर त्रुटि";
+"Resource not found" = "संसाधन नहीं मिला";
+"Bad request" = "अनुरोध गलत है";
+"Invalid response" = "अमान्य जवाब";
+"Unexpected response" = "अनपेक्षित जवाब";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "पर्याप्त Kaspa नहीं है: आपके पास %@ KAS है और इसके लिए %@ KAS चाहिए।";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "इस भेजने के लिए %lld से ज़्यादा इनपुट चाहिए। पहले इस पते के UTXO समेकित करें, फिर से कोशिश करें।";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "बहुत ज़्यादा इनपुट चुने गए (%lld)। Kaspa लेनदेन में लगभग %lld इनपुट की सीमा है - कम चुनें, या पहले इस पते को समेकित करें।";
+"Renamed, but %lld member(s) may not have received the update yet." = "नाम बदल दिया गया, लेकिन %lld सदस्यों को शायद अभी तक अपडेट नहीं मिला है।";
+"The group key changed, but %lld member(s) may not have received it yet." = "ग्रुप की बदल गई है, लेकिन %lld सदस्यों को शायद अभी तक यह नहीं मिली है।";
+"%lld invite(s) still could not be sent." = "%lld निमंत्रण अब भी नहीं भेजे जा सके।";
+"The scan was cancelled." = "स्कैन रद्द कर दिया गया।";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "समय पर कोई कार्ड नहीं मिला। फिर से कोशिश करें, और कार्ड को अपने iPhone के पीछे ऊपर की ओर सपाट रखें।";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "कार्ड बहुत जल्दी हट गया। उसे स्थिर रखें और फिर से कोशिश करें। अगर सेव बीच में रुका, तो कार्ड पर आपका पिछला बैकअप अब भी है।";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "इस कार्ड में अभी KaChat-NFC सॉफ़्टवेयर नहीं है। इसे Kaspa Quick Start के NFC Card पेज से लोड करें।";
+"Wrong PIN. %lld tries left." = "गलत PIN। %lld कोशिशें बाकी हैं।";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "बहुत ज़्यादा गलत कोशिशों के बाद इस कार्ड का PIN ब्लॉक हो गया है, इसलिए इस पर कोई बैकअप अब पढ़ा नहीं जा सकता। इसके बजाय अपने 12 या 24 शब्द इस्तेमाल करें।";
+"There's no backup on this card." = "इस कार्ड पर कोई बैकअप नहीं है।";
+"This card has no PIN yet, so it has no backup on it." = "इस कार्ड का अभी कोई PIN नहीं है, इसलिए इस पर कोई बैकअप नहीं है।";
+"This isn't the card you scanned first. Start again with the card you want to use." = "यह वह कार्ड नहीं है जिसे आपने पहले स्कैन किया था। जिस कार्ड का इस्तेमाल करना है उससे फिर से शुरू करें।";
+"This account's backup is too large for the card." = "इस अकाउंट का बैकअप कार्ड के लिए बहुत बड़ा है।";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "यह पासफ़्रेज़ इस बैकअप से मेल नहीं खाता। बड़े अक्षरों और स्पेस सहित यह बिल्कुल सही होना चाहिए।";
+"This account has no passphrase, so it can't be backed up to a card." = "इस अकाउंट का कोई पासफ़्रेज़ नहीं है, इसलिए इसका कार्ड पर बैकअप नहीं लिया जा सकता।";
+"This backup can't be read. It may have been made by a newer version of K." = "यह बैकअप पढ़ा नहीं जा सकता। हो सकता है यह K के नए संस्करण से बना हो।";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "सेव की पुष्टि नहीं हो सकी, इसलिए इस कार्ड पर भरोसा न करें। फिर से कोशिश करें।";
+"This account's 12 or 24 words couldn't be read on this device." = "इस डिवाइस पर इस अकाउंट के 12 या 24 शब्द पढ़े नहीं जा सके।";
+"The card reported a problem (%@). Try again." = "कार्ड ने एक समस्या बताई (%@)। फिर से कोशिश करें।";
+"Hold your card flat against the top back of your iPhone." = "अपने कार्ड को iPhone के पीछे ऊपर की ओर सपाट रखें।";
+"More than one card was found. Hold just one." = "एक से ज़्यादा कार्ड मिले। सिर्फ़ एक रखें।";
+"Card found." = "कार्ड मिल गया।";
+"Backup saved." = "बैकअप सेव हो गया।";
+"Backup erased." = "बैकअप मिटा दिया गया।";
+"Backup read." = "बैकअप पढ़ लिया गया।";
+"Saving. Keep the card still." = "सेव हो रहा है। कार्ड स्थिर रखें।";
+"Reading. Keep the card still." = "पढ़ा जा रहा है। कार्ड स्थिर रखें।";
+"You need 12 or 24 words - the clipboard holds %lld." = "आपको 12 या 24 शब्द चाहिए - क्लिपबोर्ड में %lld हैं।";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "पेस्ट किए गए शब्दों में से %lld मान्य शब्द नहीं हैं। अपनी कॉपी जांचें और फिर से कोशिश करें।";
+"Never" = "कभी नहीं";
+"In progress" = "जारी है";
+"Connecting" = "कनेक्ट हो रहा है";
+"Pause" = "रोकें";
+"Minimum payment amount is 0.10000001 KAS" = "न्यूनतम भुगतान राशि 0.10000001 KAS है";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "%@ को भुगतान आपके कॉइन की पुष्टि का इंतज़ार कर रहा है। यह थोड़ी देर में अपने आप चला जाएगा, इसलिए इसे दोबारा न भेजें।";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "आप क्या स्वैप करना चाहते हैं?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "दिशा बदलें";
+"What do you want to get?" = "आप क्या पाना चाहते हैं?";
+"Choose a Coin" = "एक कॉइन चुनें";
+"Which address do you want to swap with?" = "आप किस पते से स्वैप करना चाहते हैं?";
+"Your Kaspa and kUSDT both come from and land on this address." = "आपके Kaspa और kUSDT दोनों इसी पते से जाते हैं और इसी पर आते हैं।";
+"Buy kUSDT with Debit Card" = "डेबिट कार्ड से kUSDT खरीदें";
+"Buying with a debit card is only available on mainnet." = "डेबिट कार्ड से खरीदना सिर्फ़ मेननेट पर उपलब्ध है।";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "%lld स्वैप हटाएँ?";
+"Selected" = "चुना गया";
+"Not Selected" = "नहीं चुना गया";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "आप क्या खरीदना चाहते हैं?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "kUSDT के साथ Kaspa";
+"Kaspa with Other Cryptos" = "अन्य क्रिप्टो के साथ Kaspa";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "अपने किसी एक पते पर ही Kaspa और kUSDT के बीच स्वैप करें।";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa और Bitcoin, Ethereum, USDT व अन्य के बीच स्वैप करें।";

@@ -586,7 +586,7 @@ struct TokenSendView: View {
         } catch {
             prepared = nil
             fundShortfall = nil
-            prepareError = error.localizedDescription
+            prepareError = UserFacingError.message(for: error)
         }
     }
 
@@ -669,7 +669,7 @@ struct TokenSendView: View {
                 }
                 failureMessage = AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Try Again resends the same transaction, so it can't be paid twice.")
             } catch {
-                failureMessage = error.localizedDescription
+                failureMessage = UserFacingError.message(for: error)
             }
         }
     }

@@ -1,7 +1,7 @@
 /* Permission prompts (Info.plist usage descriptions). Keep in step with KaChat/Resources/Info.plist. */
 "NSCameraUsageDescription" = "K dùng camera để quét mã QR khi thêm liên hệ và để chụp ảnh, quay video gửi trong cuộc trò chuyện.";
 "NSMicrophoneUsageDescription" = "K dùng micrô để ghi tin nhắn thoại và âm thanh của video bạn quay để gửi trong cuộc trò chuyện.";
-"NSFaceIDUsageDescription" = "Face ID được dùng để mở cụm từ khôi phục của bạn và đăng nhập lại, khi được bật trong Cài đặt.";
+"NSFaceIDUsageDescription" = "K dùng Face ID để hiện cụm từ khôi phục và khóa riêng của bạn, xác nhận việc xóa tài khoản và các giao dịch tên .kachat, và đăng nhập lại khi được bật trong Cài đặt.";
 "NSLocalNetworkUsageDescription" = "K chỉ kết nối với một nút Kaspa hoặc máy chủ Nextcloud trong mạng cục bộ của bạn nếu bạn thiết lập.";
 "NFCReaderUsageDescription" = "K dùng NFC để lưu và khôi phục bản sao lưu đã mã hóa của cụm từ khôi phục trên thẻ thông minh của bạn.";
 "NSPhotoLibraryAddUsageDescription" = "K lưu hình ảnh nhận được vào thư viện ảnh của bạn.";

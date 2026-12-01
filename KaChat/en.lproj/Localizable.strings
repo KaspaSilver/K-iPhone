@@ -3338,7 +3338,6 @@
 "Back to Top" = "Back to Top";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Posts aren't available on Testnet yet";
-"Their profile: posts, replies and followers." = "Their profile: posts, replies and followers.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "Waiting for response";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "Last 30 Days";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "A username's price is paid to Kaspa miners as the network fee. K takes nothing.";
 "Couldn't load username fees." = "Couldn't load username fees.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "Edit Scheduled Post";
+"This post is about to go out, so it can't be edited." = "This post is about to go out, so it can't be edited.";
+"This post has already gone out, so it can't be edited." = "This post has already gone out, so it can't be edited.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "Couldn't schedule the edited post. It's saved in Drafts.";
+"Couldn't save the changes" = "Couldn't save the changes";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "This post's changes are being saved. Try again in a moment.";
+"This post is busy right now. Try again in a moment." = "This post is busy right now. Try again in a moment.";
+"This post changed while you were editing it, so your changes weren't saved." = "This post changed while you were editing it, so your changes weren't saved.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts.";
+"Posts is turned off." = "Posts is turned off.";
+"%@ liked your post" = "%@ liked your post";
+"%@ disliked your post" = "%@ disliked your post";
+"%@ tipped your post" = "%@ tipped your post";
+"%1$@ tipped your post: %2$@" = "%1$@ tipped your post: %2$@";
+"%@ replied to your post" = "%@ replied to your post";
+"%@ quoted your post" = "%@ quoted your post";
+"%@ reposted your post" = "%@ reposted your post";
+"%@ followed you" = "%@ followed you";
+"%@ mentioned you in a post" = "%@ mentioned you in a post";
+"%@ interacted with your post" = "%@ interacted with your post";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "This post is too long for the coins it was scheduled on. Cancel it and schedule it again.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out.";
+"Not Saved" = "Not Saved";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "This address is one of your own accounts, so its name and notification setting weren't saved.";
+"%@ expires in 3 days" = "%@ expires in 3 days";
+"%@ expires tomorrow" = "%@ expires tomorrow";
+"No .kachat registry manifest: %@" = "No .kachat registry manifest: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = "The .kachat manifest is from a dry run; that registry does not exist";
+"The node is on %@, not %@" = "The node is on %@, not %@";
+"The signing key is not the key the transaction was built for" = "The signing key is not the key the transaction was built for";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ is not on chain (or not with the registry covenant id)";
+"Profile: %@" = "Profile: %@";
+"The node accepted %@, expected %@" = "The node accepted %@, expected %@";
+"Amount is empty" = "Amount is empty";
+"Amount is zero" = "Amount is zero";
+"Amount must be greater than zero" = "Amount must be greater than zero";
+"Invalid amount format" = "Invalid amount format";
+"Use up to 8 decimal places" = "Use up to 8 decimal places";
+"Could not derive spending address" = "Could not derive spending address";
+"Could not derive this spending address" = "Could not derive this spending address";
+"Could not derive the quantum address's key" = "Could not derive the quantum address's key";
+"Selected UTXOs are no longer available - please reselect" = "Selected UTXOs are no longer available - please reselect";
+"Insufficient spendable funds for compaction" = "Insufficient spendable funds for compaction";
+"Not enough spendable UTXOs for compaction" = "Not enough spendable UTXOs for compaction";
+"No UTXOs available. Your account may be empty." = "No UTXOs available. Your account may be empty.";
+"Zero balance: add funds to your wallet and try again." = "Zero balance: add funds to your wallet and try again.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly.";
+"The network is still confirming your last message. Please try again in a moment." = "The network is still confirming your last message. Please try again in a moment.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "This iPhone couldn't create the secure key that protects your wallet. Restart it and try again.";
+"Only the group admin can change membership." = "Only the group admin can change membership.";
+"Only the group admin can change the group photo." = "Only the group admin can change the group photo.";
+"Only the group admin can rename the group." = "Only the group admin can rename the group.";
+"Only the group admin can resend invites." = "Only the group admin can resend invites.";
+"Missing group secrets" = "Missing group secrets";
+"Unknown group." = "Unknown group.";
+"No account to save group keys for" = "No account to save group keys for";
+"Message is empty" = "Message is empty";
+"Audio file is empty" = "Audio file is empty";
+"Unsupported audio format" = "Unsupported audio format";
+"Image is empty" = "Image is empty";
+"Could not locate shared image" = "Could not locate shared image";
+"Shared image could not be decoded" = "Shared image could not be decoded";
+"Invalid channel name" = "Invalid channel name";
+"Invalid node address" = "Invalid node address";
+"Invalid Kaspa REST API URL" = "Invalid Kaspa REST API URL";
+"The Kaspa REST API is busy" = "The Kaspa REST API is busy";
+"The indexer isn't answering" = "The indexer isn't answering";
+"Too much history to read from the chain" = "Too much history to read from the chain";
+"No active nodes available" = "No active nodes available";
+"Connection timeout" = "Connection timeout";
+"Request timeout" = "Request timeout";
+"Connection lost" = "Connection lost";
+"Connection failed" = "Connection failed";
+"Pending payment not found for retry" = "Pending payment not found for retry";
+"Invalid URL" = "Invalid URL";
+"Server error" = "Server error";
+"Resource not found" = "Resource not found";
+"Bad request" = "Bad request";
+"Invalid response" = "Invalid response";
+"Unexpected response" = "Unexpected response";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Not enough Kaspa: you have %@ KAS and this needs %@ KAS.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first.";
+"Renamed, but %lld member(s) may not have received the update yet." = "Renamed, but %lld member(s) may not have received the update yet.";
+"The group key changed, but %lld member(s) may not have received it yet." = "The group key changed, but %lld member(s) may not have received it yet.";
+"%lld invite(s) still could not be sent." = "%lld invite(s) still could not be sent.";
+"The scan was cancelled." = "The scan was cancelled.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "No card was found in time. Try again, and keep the card flat against the top back of your iPhone.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start.";
+"Wrong PIN. %lld tries left." = "Wrong PIN. %lld tries left.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead.";
+"There's no backup on this card." = "There's no backup on this card.";
+"This card has no PIN yet, so it has no backup on it." = "This card has no PIN yet, so it has no backup on it.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "This isn't the card you scanned first. Start again with the card you want to use.";
+"This account's backup is too large for the card." = "This account's backup is too large for the card.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "That passphrase doesn't match this backup. It has to be exact, including capitals and spaces.";
+"This account has no passphrase, so it can't be backed up to a card." = "This account has no passphrase, so it can't be backed up to a card.";
+"This backup can't be read. It may have been made by a newer version of K." = "This backup can't be read. It may have been made by a newer version of K.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "The save couldn't be confirmed, so don't rely on this card. Try again.";
+"This account's 12 or 24 words couldn't be read on this device." = "This account's 12 or 24 words couldn't be read on this device.";
+"The card reported a problem (%@). Try again." = "The card reported a problem (%@). Try again.";
+"Hold your card flat against the top back of your iPhone." = "Hold your card flat against the top back of your iPhone.";
+"More than one card was found. Hold just one." = "More than one card was found. Hold just one.";
+"Card found." = "Card found.";
+"Backup saved." = "Backup saved.";
+"Backup erased." = "Backup erased.";
+"Backup read." = "Backup read.";
+"Saving. Keep the card still." = "Saving. Keep the card still.";
+"Reading. Keep the card still." = "Reading. Keep the card still.";
+"You need 12 or 24 words - the clipboard holds %lld." = "You need 12 or 24 words - the clipboard holds %lld.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "%lld of the pasted words aren't valid words. Check your copy and try again.";
+"Never" = "Never";
+"In progress" = "In progress";
+"Connecting" = "Connecting";
+"Pause" = "Pause";
+"Minimum payment amount is 0.10000001 KAS" = "Minimum payment amount is 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "What do you want to swap?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "Swap Direction";
+"What do you want to get?" = "What do you want to get?";
+"Choose a Coin" = "Choose a Coin";
+"Which address do you want to swap with?" = "Which address do you want to swap with?";
+"Your Kaspa and kUSDT both come from and land on this address." = "Your Kaspa and kUSDT both come from and land on this address.";
+"Buy kUSDT with Debit Card" = "Buy kUSDT with Debit Card";
+"Buying with a debit card is only available on mainnet." = "Buying with a debit card is only available on mainnet.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "Delete %lld Swaps?";
+"Selected" = "Selected";
+"Not Selected" = "Not Selected";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "What do you want to buy?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "Kaspa with kUSDT";
+"Kaspa with Other Cryptos" = "Kaspa with Other Cryptos";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Swap between Kaspa and kUSDT, right on one of your addresses.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.";

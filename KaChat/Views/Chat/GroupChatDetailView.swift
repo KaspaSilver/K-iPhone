@@ -770,6 +770,7 @@ struct GroupChatDetailView: View {
                             Image(systemName: "trash")
                         }
                         .foregroundColor(.red)
+                        .accessibilityLabel(Text("Delete"))
                         .disabled(selectedMessageIDs.isEmpty)
                     }
                 }
@@ -806,7 +807,7 @@ struct GroupChatDetailView: View {
                 },
                 onCancel: { showPhotoQualitySheet = false }
             )
-            .presentationDetents([.height(PhotoQualitySheet.height)])
+            .fittedSheetDetent(estimate: PhotoQualitySheet.height)
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $emojiPickerTarget) { target in
@@ -1000,6 +1001,7 @@ struct GroupChatDetailView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -1031,6 +1033,7 @@ struct GroupChatDetailView: View {
                 Image(systemName: "xmark.circle.fill")
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Cancel"))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -1903,6 +1906,7 @@ struct GroupChatDetailView: View {
                     .font(.title3)
                     .foregroundColor(.secondary)
             }
+            .accessibilityLabel(Text("Remove Photo"))
             .disabled(isSendingPhoto)
 
             // Spins while the Nextcloud upload runs, not just while sending: the link has to be
@@ -1978,6 +1982,7 @@ struct GroupChatDetailView: View {
                             .foregroundColor(.accentColor)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(recorder.previewIsPlaying ? Text("Pause") : Text("Play"))
                     Text(verbatim: "\(AppLocalization.string("Audio ready")) • \(recorder.previewLabel)")
                         .monospacedDigit()
                 default:
@@ -1994,6 +1999,7 @@ struct GroupChatDetailView: View {
                         .foregroundColor(.red)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text("Discard"))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -2019,6 +2025,7 @@ struct GroupChatDetailView: View {
             .buttonStyle(.plain)
             .disabled(recorder.state == .encoding)
             .opacity(recorder.state == .encoding ? 0.5 : 1.0)
+            .accessibilityLabel(recorder.state == .recording ? Text("Stop Recording") : Text("Send Voice Message"))
         }
         .onChange(of: recorder.elapsedSeconds) { elapsed in
             // At the limit the recording stops into its preview, as in 1:1; it isn't sent.

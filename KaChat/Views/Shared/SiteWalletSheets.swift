@@ -82,12 +82,16 @@ struct SiteConnectView: View {
 
     @State private var source: SendSource = .chatting
     @State private var choosing = false
+    /// Its button wakes a moment after the sheet appears, so a tap meant for the page behind
+    /// can't land on it (as `TrestlyApprovalSheet`; audit 2026-12-01 L7).
+    @State private var armed = false
 
     var body: some View {
         SendStepScreen(title: signIn ? Text("Sign In to Kasshi") : Text("Connect to K"),
                        onCancel: onDecline,
                        continueTitle: signIn ? "Sign In" : "Connect",
-                       canContinue: !(choosing && source == .chatting)) {
+                       canContinue: armed && !(choosing && source == .chatting)) {
+            guard armed else { return }
             onConnect(source)
         } content: {
             ScrollView {
@@ -148,6 +152,10 @@ struct SiteConnectView: View {
             source = .spending(index: entry.index, address: entry.address, label: entry.displayLabel)
             choosing = true
         }
+        .task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            armed = true
+        }
     }
 }
 
@@ -158,12 +166,16 @@ struct SiteSignView: View {
     let message: String
     let onSign: () -> Void
     let onDecline: () -> Void
+    /// Its button wakes a moment after the sheet appears, so a tap meant for the page behind
+    /// can't land on it (as `TrestlyApprovalSheet`; audit 2026-12-01 L7).
+    @State private var armed = false
 
     var body: some View {
         SendStepScreen(title: Text("Sign Message"),
                        onCancel: onDecline,
                        continueTitle: "Sign",
-                       canContinue: true) {
+                       canContinue: armed) {
+            guard armed else { return }
             onSign()
         } content: {
             ScrollView {
@@ -185,6 +197,10 @@ struct SiteSignView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 24)
             }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            armed = true
         }
     }
 }

@@ -1663,8 +1663,19 @@ struct ExplorerKeyExposureTag: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 4)
         .background(Capsule().fill(color.opacity(0.15)))
-        .task(id: address) { exposure = await Self.check(address, loaded: loaded, next: nextPageBefore) }
+        .task(id: address) {
+            let result = await Self.check(address, loaded: loaded, next: nextPageBefore)
+            // a page left (or another address opened) mid-walk: its answer isn't this one's
+            guard !Task.isCancelled else { return }
+            exposure = result
+        }
     }
+
+    /// What the walk found per address while K runs, so coming back to an address page doesn't
+    /// walk its history again (audit 2026-12-01 L15). A spend is for good; "never spent" is
+    /// kept 10 minutes (and the newest page is still checked); Couldn't Check isn't kept.
+    @MainActor private static var memory: [String: (exposure: Exposure, at: Date)] = [:]
+    private static let hiddenKeptFor: TimeInterval = 600
 
     private var title: String {
         switch exposure {
@@ -1693,6 +1704,7 @@ struct ExplorerKeyExposureTag: View {
         }
     }
 
+    @MainActor
     private static func check(_ address: String, loaded: [ExplorerTransaction], next: Int64?) async -> Exposure {
         guard let parsed = KaspaAddress(address: address) else { return .unknown }
         switch parsed.type {
@@ -1706,7 +1718,20 @@ struct ExplorerKeyExposureTag: View {
         func spends(_ txs: [ExplorerTransaction]) -> Bool {
             txs.contains { tx in tx.inputs.contains { $0.address.lowercased() == lowered } }
         }
-        if spends(loaded) { return .exposedBySpend }
+        // An input kaspa.stream left unresolved (no address) could be this address's spend, so
+        // "never spent" can't be said (audit 2026-12-01 L14).
+        func unresolved(_ txs: [ExplorerTransaction]) -> Bool {
+            txs.contains { tx in tx.inputs.contains { $0.address.isEmpty } }
+        }
+        if spends(loaded) {
+            memory[lowered] = (.exposedBySpend, Date())
+            return .exposedBySpend
+        }
+        if let kept = memory[lowered],
+           kept.exposure == .exposedBySpend || Date().timeIntervalSince(kept.at) < hiddenKeptFor {
+            return kept.exposure
+        }
+        var sawUnresolved = unresolved(loaded)
         var cursor = next
         var pages = 0
         while let before = cursor {
@@ -1714,10 +1739,16 @@ struct ExplorerKeyExposureTag: View {
                   let (txs, following) = try? await ExplorerAPI.addressPage(address, before: before) else {
                 return .unknown
             }
-            if spends(txs) { return .exposedBySpend }
+            if spends(txs) {
+                memory[lowered] = (.exposedBySpend, Date())
+                return .exposedBySpend
+            }
+            if unresolved(txs) { sawUnresolved = true }
             cursor = following
             pages += 1
         }
+        if Task.isCancelled || sawUnresolved { return .unknown }
+        memory[lowered] = (.hidden, Date())
         return .hidden
     }
 }

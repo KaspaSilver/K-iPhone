@@ -664,10 +664,24 @@ actor GRPCStreamConnection {
         state = .disconnected
         connectedAt = nil
         closeSocket()
-        for pending in pendingRequests.values where pending.timedOut {
-            forgetTimedOutRequest(pending)
-        }
+        failRequestsOfClosedTransport()
         scheduleAutoReconnect()
+    }
+
+    /// The stream or socket every pending request went out on is gone, so none of them can be
+    /// answered: each fails now with "Connection lost" (as `markDisconnected` does) and its type's
+    /// slot is freed. Left to time out, they held their slots and counted as node failures
+    /// (audit 2026-12-01 L22). A submit failing this way reached the node, so it still takes the
+    /// lost-answer path and looks the transaction up (`NodePoolService.hedgedSubmit`).
+    private func failRequestsOfClosedTransport() {
+        let pending = pendingRequests
+        pendingRequests.removeAll()
+        requestQueues.removeAll()
+        releaseAllTypeSlots()
+        for (_, request) in pending {
+            request.timeoutTask.cancel()
+            request.continuation?.resume(throwing: KasiaError.networkError("Connection lost"))
+        }
     }
 
     /// Handle stream being closed (by server or error)
@@ -695,8 +709,8 @@ actor GRPCStreamConnection {
                   endpoint.key, error.localizedDescription)
         }
 
-        // Only mark as disconnected, but don't cancel pending requests
-        // They will timeout naturally if no response arrives
+        // Marked disconnected; the pending requests are failed below, since no answer can
+        // come on a stream that is gone.
         state = .disconnected
         connectedAt = nil
         stream = nil
@@ -716,10 +730,9 @@ actor GRPCStreamConnection {
             }
         }
 
-        // No late answer can come on a stream that is gone: don't let the next stream wait for one.
-        for pending in pendingRequests.values where pending.timedOut {
-            forgetTimedOutRequest(pending)
-        }
+        // No answer, late or not, can come on a stream that is gone: every request on it fails
+        // now and frees its slot for the next stream.
+        failRequestsOfClosedTransport()
 
         scheduleAutoReconnect()
     }

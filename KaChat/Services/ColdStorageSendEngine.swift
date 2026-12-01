@@ -818,13 +818,16 @@ final class ColdStorageSendEngine {
             payload: unsignedTx.transaction.payload
         )
 
+        // the account this send started on: the shield comes off there even if the person
+        // switched accounts while the submit was out (audit 2026-12-01 L3)
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         let (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false)
         // A quantum address that sent out has its key on chain now: Not Quantum Protected at
         // once, not only when the REST history catches up (owner, 2026-11-30). Only a send
         // reveals it; receiving never does.
         if unsignedTx.isQuantumSource {
             for address in Set(unsignedTx.inputUtxos.map { $0.address.lowercased() }) {
-                WalletManager.shared.markQuantumAddressSpent(address)
+                WalletManager.shared.markQuantumAddressSpent(address, owner: owner)
             }
         }
         return txId

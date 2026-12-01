@@ -3338,7 +3338,6 @@
 "Back to Top" = "En Üste Dön";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Gönderiler henüz Testnet'te kullanılamıyor";
-"Their profile: posts, replies and followers." = "Profili: gönderiler, yanıtlar ve takipçiler.";
 
 /* Release audit 2026-11-27: chess status, banner previews, errors, Posts/K names */
 "Waiting for response" = "Yanıt bekleniyor";
@@ -3552,3 +3551,157 @@
 "Last 30 Days" = "Son 30 Gün";
 "A username's price is paid to Kaspa miners as the network fee. K takes nothing." = "Bir kullanıcı adının fiyatı ağ ücreti olarak Kaspa madencilerine ödenir. K hiçbir şey almaz.";
 "Couldn't load username fees." = "Kullanıcı adı ücretleri yüklenemedi.";
+
+/* Editing a scheduled post (2026-12-01) */
+"Edit Scheduled Post" = "Zamanlanmış Gönderiyi Düzenle";
+"This post is about to go out, so it can't be edited." = "Bu gönderi birazdan yayınlanacak, bu yüzden düzenlenemez.";
+"This post has already gone out, so it can't be edited." = "Bu gönderi zaten yayınlandı, bu yüzden düzenlenemez.";
+"Couldn't schedule the edited post. It's saved in Drafts." = "Düzenlenen gönderi zamanlanamadı. Taslaklara kaydedildi.";
+"Couldn't save the changes" = "Değişiklikler kaydedilemedi";
+
+/* Audit 2026-12-01 fixes */
+"This post's changes are being saved. Try again in a moment." = "Bu gönderideki değişiklikler kaydediliyor. Birazdan tekrar dene.";
+"This post is busy right now. Try again in a moment." = "Bu gönderi şu anda meşgul. Birazdan tekrar dene.";
+"This post changed while you were editing it, so your changes weren't saved." = "Bu gönderi sen düzenlerken değişti, bu yüzden değişikliklerin kaydedilmedi.";
+"Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment." = "Bu gönderinin gönderilip gönderilmediği kontrol edilemedi, bu yüzden değiştirilmedi. Birazdan tekrar dene.";
+"The account changed, so the edited post wasn't scheduled. It's saved in that account's Drafts." = "Hesap değişti, bu yüzden düzenlenen gönderi zamanlanmadı. O hesabın taslaklarına kaydedildi.";
+"Posts is turned off." = "Gönderiler kapalı.";
+"%@ liked your post" = "%@ gönderini beğendi";
+"%@ disliked your post" = "%@ gönderini beğenmedi";
+"%@ tipped your post" = "%@ gönderine bahşiş verdi";
+"%1$@ tipped your post: %2$@" = "%1$@ gönderine bahşiş verdi: %2$@";
+"%@ replied to your post" = "%@ gönderine yanıt verdi";
+"%@ quoted your post" = "%@ gönderini alıntıladı";
+"%@ reposted your post" = "%@ gönderini yeniden paylaştı";
+"%@ followed you" = "%@ seni takip etti";
+"%@ mentioned you in a post" = "%@ bir gönderide senden bahsetti";
+"%@ interacted with your post" = "%@ gönderinle etkileşime geçti";
+"This post is too long for the coins it was scheduled on. Cancel it and schedule it again." = "Bu gönderi, zamanlandığı coinler için fazla uzun. İptal edip yeniden zamanlayın.";
+"Compounding puts this address's key on chain, so its coins move to a new quantum-protected address of this account." = "Birleştirme bu adresin anahtarını zincire koyar, bu yüzden coinleri bu hesabın yeni, kuantuma karşı korumalı bir adresine taşınır.";
+"K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment." = "K, işlemden önce kontrol etmek için bu adresin coinlerini okuyamadı. Hiçbir şey gönderilmedi. Birazdan tekrar deneyin.";
+"A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out." = "Zamanlanmış bir gönderi, yayınlanana kadar bu adresteki coinleri tutuyor. Hiçbir şey gönderilmedi. Başka bir adresten ya da gönderi yayınlandıktan sonra işlem yapın.";
+"Not Saved" = "Kaydedilmedi";
+"This address is one of your own accounts, so its name and notification setting weren't saved." = "Bu adres kendi hesaplarınızdan biri, bu yüzden adı ve bildirim ayarı kaydedilmedi.";
+"%@ expires in 3 days" = "%@ süresi 3 gün içinde doluyor";
+"%@ expires tomorrow" = "%@ süresi yarın doluyor";
+"No .kachat registry manifest: %@" = ".kachat kayıt manifestosu yok: %@";
+"The .kachat manifest is from a dry run; that registry does not exist" = ".kachat manifestosu bir deneme çalışmasına ait; o kayıt mevcut değil";
+"The node is on %@, not %@" = "Düğüm %@ üzerinde, %@ değil";
+"The signing key is not the key the transaction was built for" = "İmzalama anahtarı, işlemin oluşturulduğu anahtar değil";
+"%@ is not on chain (or not with the registry covenant id)" = "%@ zincirde değil (veya kayıt covenant kimliğiyle değil)";
+"Profile: %@" = "Profil: %@";
+"The node accepted %@, expected %@" = "Düğüm %@ kabul etti, beklenen %@";
+"Amount is empty" = "Tutar boş";
+"Amount is zero" = "Tutar sıfır";
+"Amount must be greater than zero" = "Tutar sıfırdan büyük olmalı";
+"Invalid amount format" = "Geçersiz tutar biçimi";
+"Use up to 8 decimal places" = "En fazla 8 ondalık basamak kullanın";
+"Could not derive spending address" = "Harcama adresi türetilemedi";
+"Could not derive this spending address" = "Bu harcama adresi türetilemedi";
+"Could not derive the quantum address's key" = "Kuantum adresinin anahtarı türetilemedi";
+"Selected UTXOs are no longer available - please reselect" = "Seçilen UTXO'lar artık kullanılamıyor - yeniden seçin";
+"Insufficient spendable funds for compaction" = "Birleştirme için harcanabilir bakiye yetersiz";
+"Not enough spendable UTXOs for compaction" = "Birleştirme için yeterli harcanabilir UTXO yok";
+"No UTXOs available. Your account may be empty." = "Kullanılabilir UTXO yok. Hesabınız boş olabilir.";
+"Zero balance: add funds to your wallet and try again." = "Bakiye sıfır: cüzdanınıza para ekleyip tekrar deneyin.";
+"These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly." = "Bunlar henüz olgunlaşmamış madencilik (coinbase) ödülleri. Her biri kazıldıktan kısa süre sonra (yaklaşık 1–2 dakika) harcanabilir olur - birazdan tekrar deneyin.";
+"The network is still confirming your last message. Please try again in a moment." = "Ağ son mesajınızı hâlâ onaylıyor. Lütfen birazdan tekrar deneyin.";
+"This iPhone couldn't create the secure key that protects your wallet. Restart it and try again." = "Bu iPhone cüzdanınızı koruyan güvenli anahtarı oluşturamadı. Yeniden başlatıp tekrar deneyin.";
+"Only the group admin can change membership." = "Üyeleri yalnızca grup yöneticisi değiştirebilir.";
+"Only the group admin can change the group photo." = "Grup fotoğrafını yalnızca grup yöneticisi değiştirebilir.";
+"Only the group admin can rename the group." = "Grubu yalnızca grup yöneticisi yeniden adlandırabilir.";
+"Only the group admin can resend invites." = "Davetleri yalnızca grup yöneticisi yeniden gönderebilir.";
+"Missing group secrets" = "Grup gizli anahtarları eksik";
+"Unknown group." = "Bilinmeyen grup.";
+"No account to save group keys for" = "Grup anahtarlarının kaydedileceği hesap yok";
+"Message is empty" = "Mesaj boş";
+"Audio file is empty" = "Ses dosyası boş";
+"Unsupported audio format" = "Desteklenmeyen ses biçimi";
+"Image is empty" = "Görsel boş";
+"Could not locate shared image" = "Paylaşılan görsel bulunamadı";
+"Shared image could not be decoded" = "Paylaşılan görsel okunamadı";
+"Invalid channel name" = "Geçersiz oda adı";
+"Invalid node address" = "Geçersiz düğüm adresi";
+"Invalid Kaspa REST API URL" = "Geçersiz Kaspa REST API URL'si";
+"The Kaspa REST API is busy" = "Kaspa REST API meşgul";
+"The indexer isn't answering" = "Dizinleyici yanıt vermiyor";
+"Too much history to read from the chain" = "Zincirden okunamayacak kadar çok geçmiş var";
+"No active nodes available" = "Kullanılabilir etkin düğüm yok";
+"Connection timeout" = "Bağlantı zaman aşımına uğradı";
+"Request timeout" = "İstek zaman aşımına uğradı";
+"Connection lost" = "Bağlantı koptu";
+"Connection failed" = "Bağlantı başarısız oldu";
+"Pending payment not found for retry" = "Yeniden denenecek bekleyen ödeme bulunamadı";
+"Invalid URL" = "Geçersiz URL";
+"Server error" = "Sunucu hatası";
+"Resource not found" = "Kaynak bulunamadı";
+"Bad request" = "Hatalı istek";
+"Invalid response" = "Geçersiz yanıt";
+"Unexpected response" = "Beklenmeyen yanıt";
+"Not enough Kaspa: you have %@ KAS and this needs %@ KAS." = "Yeterli Kaspa yok: %@ KAS'ınız var, bunun için %@ KAS gerekiyor.";
+"This send needs more than %lld inputs. Compound (consolidate) this address's UTXOs first, then try again." = "Bu gönderim %lld'den fazla girdi gerektiriyor. Önce bu adresin UTXO'larını birleştirin, sonra tekrar deneyin.";
+"Too many inputs selected (%lld). Kaspa transactions are limited to about %lld inputs - select fewer, or compound this address first." = "Çok fazla girdi seçildi (%lld). Kaspa işlemleri yaklaşık %lld girdiyle sınırlıdır - daha az seçin ya da önce bu adresi birleştirin.";
+"Renamed, but %lld member(s) may not have received the update yet." = "Yeniden adlandırıldı, ancak %lld üye güncellemeyi henüz almamış olabilir.";
+"The group key changed, but %lld member(s) may not have received it yet." = "Grup anahtarı değişti, ancak %lld üye henüz almamış olabilir.";
+"%lld invite(s) still could not be sent." = "%lld davet hâlâ gönderilemedi.";
+"The scan was cancelled." = "Tarama iptal edildi.";
+"No card was found in time. Try again, and keep the card flat against the top back of your iPhone." = "Zamanında kart bulunamadı. Tekrar deneyin ve kartı iPhone'unuzun arka yüzünün üst kısmına düz tutun.";
+"The card moved away too soon. Hold it still and try again. If a save was interrupted, your previous backup on the card is still there." = "Kart çok erken uzaklaştı. Sabit tutup tekrar deneyin. Bir kayıt yarıda kaldıysa karttaki önceki yedeğiniz hâlâ duruyor.";
+"This card doesn't have the KaChat-NFC software yet. Load it from the NFC Card page in Kaspa Quick Start." = "Bu kartta henüz KaChat-NFC yazılımı yok. Kaspa Quick Start'taki NFC Card sayfasından yükleyin.";
+"Wrong PIN. %lld tries left." = "Yanlış PIN. %lld deneme hakkınız kaldı.";
+"This card's PIN is blocked after too many wrong tries, so any backup on it can no longer be read. Use your 12 or 24 words instead." = "Bu kartın PIN'i çok fazla yanlış denemeden sonra kilitlendi, bu yüzden üzerindeki yedek artık okunamaz. Bunun yerine 12 veya 24 kelimenizi kullanın.";
+"There's no backup on this card." = "Bu kartta yedek yok.";
+"This card has no PIN yet, so it has no backup on it." = "Bu kartın henüz PIN'i yok, bu yüzden üzerinde yedek de yok.";
+"This isn't the card you scanned first. Start again with the card you want to use." = "Bu ilk taradığınız kart değil. Kullanmak istediğiniz kartla baştan başlayın.";
+"This account's backup is too large for the card." = "Bu hesabın yedeği kart için çok büyük.";
+"That passphrase doesn't match this backup. It has to be exact, including capitals and spaces." = "Bu parola ifadesi bu yedekle eşleşmiyor. Büyük harfler ve boşluklar dahil birebir aynı olmalı.";
+"This account has no passphrase, so it can't be backed up to a card." = "Bu hesabın parola ifadesi yok, bu yüzden karta yedeklenemez.";
+"This backup can't be read. It may have been made by a newer version of K." = "Bu yedek okunamıyor. K'nın daha yeni bir sürümüyle oluşturulmuş olabilir.";
+"The save couldn't be confirmed, so don't rely on this card. Try again." = "Kayıt doğrulanamadı, bu karta güvenmeyin. Tekrar deneyin.";
+"This account's 12 or 24 words couldn't be read on this device." = "Bu hesabın 12 veya 24 kelimesi bu cihazda okunamadı.";
+"The card reported a problem (%@). Try again." = "Kart bir sorun bildirdi (%@). Tekrar deneyin.";
+"Hold your card flat against the top back of your iPhone." = "Kartınızı iPhone'unuzun arka yüzünün üst kısmına düz tutun.";
+"More than one card was found. Hold just one." = "Birden fazla kart bulundu. Yalnızca birini tutun.";
+"Card found." = "Kart bulundu.";
+"Backup saved." = "Yedek kaydedildi.";
+"Backup erased." = "Yedek silindi.";
+"Backup read." = "Yedek okundu.";
+"Saving. Keep the card still." = "Kaydediliyor. Kartı sabit tutun.";
+"Reading. Keep the card still." = "Okunuyor. Kartı sabit tutun.";
+"You need 12 or 24 words - the clipboard holds %lld." = "12 veya 24 kelime gerekiyor - panoda %lld kelime var.";
+"%lld of the pasted words aren't valid words. Check your copy and try again." = "Yapıştırılan kelimelerden %lld tanesi geçerli değil. Kopyanızı kontrol edip tekrar deneyin.";
+"Never" = "Hiç";
+"In progress" = "Devam ediyor";
+"Connecting" = "Bağlanıyor";
+"Pause" = "Duraklat";
+"Minimum payment amount is 0.10000001 KAS" = "Minimum ödeme tutarı 0.10000001 KAS";
+"Payment to %@ is waiting for your coins to confirm. It sends on its own in a moment, so don't send it again." = "%@ kişisine ödeme, coin'lerinizin onaylanmasını bekliyor. Birazdan kendiliğinden gönderilecek, tekrar göndermeyin.";
+
+/* Swap and Buy (2026-12-01) */
+"What do you want to swap?" = "Neyi takas etmek istiyorsunuz?";
+"kUSDT" = "kUSDT";
+"Swap Direction" = "Yönü Değiştir";
+"What do you want to get?" = "Ne almak istiyorsunuz?";
+"Choose a Coin" = "Bir Coin Seçin";
+"Which address do you want to swap with?" = "Hangi adresle takas etmek istiyorsunuz?";
+"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa ve kUSDT'niz bu adresten çıkar ve bu adrese gelir.";
+"Buy kUSDT with Debit Card" = "Banka Kartıyla kUSDT Al";
+"Buying with a debit card is only available on mainnet." = "Banka kartıyla satın alma yalnızca ana ağda kullanılabilir.";
+
+/* Buy/Sell History select (2026-12-01) */
+"Delete %lld Swaps?" = "%lld takas silinsin mi?";
+"Selected" = "Seçildi";
+"Not Selected" = "Seçilmedi";
+
+/* Wallet first steps (2026-12-01) */
+"What do you want to buy?" = "Ne satın almak istiyorsunuz?";
+
+/* Receive and Swap sheets (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+
+/* Swap choices (2026-12-01) */
+"Kaspa with kUSDT" = "kUSDT ile Kaspa";
+"Kaspa with Other Cryptos" = "Diğer Kriptolarla Kaspa";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Kaspa ile kUSDT arasında, doğrudan adreslerinizden birinde takas yapın.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa ile Bitcoin, Ethereum, USDT ve daha fazlası arasında takas yapın.";

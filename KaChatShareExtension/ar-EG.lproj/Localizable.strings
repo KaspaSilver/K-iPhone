@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "إلغاء";
+"Back" = "رجوع";
+"Search" = "بحث";
+"To" = "إلى";
+"Message" = "رسالة";
+"Send" = "إرسال";
+"Share to K" = "مشاركة على K";
+"New Message" = "رسالة جديدة";
+"Preparing share..." = "بنجهّز المشاركة...";
+"Recent" = "الأخيرة";
+"Choose Contact" = "اختار جهة اتصال";
+"No contacts available. Add contacts in K first." = "مفيش جهات اتصال. ضيف جهات اتصال في K الأول.";
+"Queuing..." = "بنحطها في الطابور...";
+"Edit in K instead" = "عدّل في K بدل كده";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "«إرسال» بيحط الرسالة في الطابور، وK هيبعتها على السلسلة أول ما يتفتح المرة الجاية.";
+"Queued - sends the moment K opens." = "في الطابور - هتتبعت أول ما K يتفتح.";
+"Queued - K opens this chat with your message ready to edit." = "في الطابور - K هيفتح المحادثة دي ورسالتك جاهزة تتعدّل.";
+"No text, link, or image found in this share." = "مفيش نص أو لينك أو صورة في المشاركة دي.";
+"Nothing to send - type a message first." = "مفيش حاجة تتبعت - اكتب رسالة الأول.";
+"Select a contact first." = "اختار جهة اتصال الأول.";
+"Could not queue this share. Please try again." = "مقدرناش نحط المشاركة دي في الطابور. جرّب تاني.";

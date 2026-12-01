@@ -1,0 +1,22 @@
+/* K share extension (audit 2026-12-01 L29) */
+"Cancel" = "Cancelar";
+"Back" = "Voltar";
+"Search" = "Buscar";
+"To" = "Para";
+"Message" = "Mensagem";
+"Send" = "Enviar";
+"Share to K" = "Compartilhar no K";
+"New Message" = "Nova mensagem";
+"Preparing share..." = "Preparando o compartilhamento...";
+"Recent" = "Recentes";
+"Choose Contact" = "Escolher contato";
+"No contacts available. Add contacts in K first." = "Nenhum contato. Adicione contatos no K primeiro.";
+"Queuing..." = "Colocando na fila...";
+"Edit in K instead" = "Editar no K";
+"Send queues the message; K delivers it on-chain the moment it next opens." = "Enviar coloca a mensagem na fila; o K a entrega na blockchain assim que for aberto de novo.";
+"Queued - sends the moment K opens." = "Na fila: será enviada assim que o K abrir.";
+"Queued - K opens this chat with your message ready to edit." = "Na fila: o K abre esta conversa com sua mensagem pronta para editar.";
+"No text, link, or image found in this share." = "Nenhum texto, link ou imagem encontrado neste compartilhamento.";
+"Nothing to send - type a message first." = "Nada para enviar: digite uma mensagem primeiro.";
+"Select a contact first." = "Escolha um contato primeiro.";
+"Could not queue this share. Please try again." = "Não foi possível colocar na fila. Tente novamente.";

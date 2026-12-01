@@ -488,7 +488,7 @@ struct AddContactView: View {
 
             dismiss()
         } catch {
-            self.error = error.localizedDescription
+            self.error = UserFacingError.message(for: error)
         }
     }
 
@@ -908,7 +908,7 @@ struct AddContactView: View {
                         try await groupChatService.setGroupPhoto(group.id, photoHex: hex)
                         progress.set(photoStep, .done)
                     } catch {
-                        progress.set(photoStep, .failed(error.localizedDescription))
+                        progress.set(photoStep, .failed(UserFacingError.message(for: error)))
                     }
                 }
                 isCreatingGroup = false
@@ -916,8 +916,8 @@ struct AddContactView: View {
                 progress.finish()
             } catch {
                 isCreatingGroup = false
-                progress.finish(failing: error.localizedDescription)
-                self.error = error.localizedDescription
+                progress.finish(failing: UserFacingError.message(for: error))
+                self.error = UserFacingError.message(for: error)
             }
         }
     }

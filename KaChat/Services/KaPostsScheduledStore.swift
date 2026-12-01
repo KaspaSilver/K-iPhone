@@ -23,6 +23,15 @@ struct KaPostScheduledEntry: Codable, Identifiable, Equatable {
     var status: Status
     var error: String?
     var submittedAt: Date?
+    /// The ids of every earlier version of this post, oldest first (an edit cancels one and signs
+    /// the next on the same coins, owner 2026-12-01). Signatures are deterministic, so the same
+    /// text on the same coins builds the same id again, and the indexer answers "scheduled" for
+    /// an id it already has as cancelled: no new version may reuse any of these (audit
+    /// 2026-12-01 H1). Optional, so entries saved before it decode.
+    var previousIds: [String]?
+
+    /// This version's id and every earlier one's.
+    var allIds: Set<String> { Set([id] + (previousIds ?? [])) }
 
     /// `KaspaRpcTransaction` is not Codable; this is the same bytes, hex for the data fields.
     struct TransactionSnapshot: Codable, Equatable {
@@ -78,6 +87,10 @@ final class KaPostsScheduledStore: ObservableObject {
     /// Posts being handed to the indexer, submitted or cancelled right now. Whichever started
     /// first decides, so a cancel can't race a submit and a second pass can't submit again.
     private var inFlight: Set<String> = []
+    /// Posts whose edit is being saved right now (audit 2026-12-01 M5): held from Save until the
+    /// new version is scheduled or the edit gives up. Nothing submits, cancels or removes them
+    /// meanwhile, and their row can't be tapped. Published so the row shows it.
+    @Published private(set) var editing: Set<String> = []
     /// How long past its time a post is left to the indexer (it ticks once a minute, §5.10)
     /// before this phone sends it.
     private static let indexerGrace: TimeInterval = 150
@@ -159,6 +172,11 @@ final class KaPostsScheduledStore: ObservableObject {
             entries = []
         }
         publishReserved()
+        // Posts off (owner, 2026-12-01): an account signed in with Posts off has its scheduled
+        // posts cancelled and deleted too.
+        if !KaPostsFeature.isEnabled, !entries.isEmpty {
+            Task { await self.purgeForPostsOff() }
+        }
     }
 
     private func persist() {
@@ -193,13 +211,17 @@ final class KaPostsScheduledStore: ObservableObject {
 
     /// Records a signed post for `notBefore`, hands it to the indexer, and - when the indexer
     /// cannot be reached - keeps it for this phone to submit later, with a reminder.
-    func add(_ scheduled: KaPostsAPIClient.ScheduledTransaction, text: String, notBefore: Date) async -> KaPostScheduledEntry {
+    /// `previousIds`: an edit's earlier versions (`KaPostScheduledEntry.previousIds`). Nil, and
+    /// nothing recorded, while Posts is off: nothing scheduled then (audit 2026-12-01 L13).
+    func add(_ scheduled: KaPostsAPIClient.ScheduledTransaction, text: String, notBefore: Date, previousIds: [String]? = nil) async -> KaPostScheduledEntry? {
+        guard KaPostsFeature.isEnabled else { return nil }
         // Saved under the account that signed it: load that account's list first if it isn't.
         if loadedWallet != WalletManager.shared.currentWallet?.publicAddress { reloadForCurrentWallet() }
         var entry = KaPostScheduledEntry(
             id: scheduled.txId, text: text, notBefore: notBefore, createdAt: Date(),
             spentOutpoints: scheduled.spentOutpoints, transaction: .init(scheduled.transaction),
-            onServer: false, status: .scheduled, error: nil, submittedAt: nil
+            onServer: false, status: .scheduled, error: nil, submittedAt: nil,
+            previousIds: (previousIds?.isEmpty ?? true) ? nil : previousIds
         )
         entries.removeAll { $0.id == entry.id }
         entries.append(entry)
@@ -208,14 +230,22 @@ final class KaPostsScheduledStore: ObservableObject {
         inFlight.insert(entry.id)
         defer { inFlight.remove(entry.id) }
         let wallet = loadedWallet
+        let cancelsKey = pendingCancelsKey
         do {
             try await KaPostsAPIClient.shared.scheduleOnServer(scheduled, notBefore: notBefore)
             entry.onServer = true
+            // Posts turned off while the indexer was asked: the purge may have missed this
+            // one on the indexer, so its cancel is owed too (audit 2026-12-01 L13).
+            if !KaPostsFeature.isEnabled {
+                rememberCancel(entry.id, key: cancelsKey)
+                Task { await self.flushPendingCancels() }
+                return entry
+            }
             guard stillLoaded(wallet) else { return entry }
             update(entry)
         } catch {
             AppLog.log("[KaPosts] Scheduling on the indexer failed, keeping it local: %@", error.localizedDescription)
-            scheduleReminder(for: entry)
+            if KaPostsFeature.isEnabled { scheduleReminder(for: entry) }
         }
         return entry
     }
@@ -234,6 +264,9 @@ final class KaPostsScheduledStore: ObservableObject {
     func cancel(_ entry: KaPostScheduledEntry) async -> String? {
         guard !inFlight.contains(entry.id) else {
             return AppLocalization.string("This post is on its way right now, so it can't be cancelled.")
+        }
+        guard !editing.contains(entry.id) else {
+            return AppLocalization.string("This post's changes are being saved. Try again in a moment.")
         }
         // The account the post belongs to, captured before any wait: the cancel is signed by
         // the current account, so it must still be the one `entries` were loaded for.
@@ -329,13 +362,135 @@ final class KaPostsScheduledStore: ObservableObject {
     }
 
     func remove(_ entry: KaPostScheduledEntry) {
+        // Not one being submitted or edited right now (audit 2026-12-01 M5).
+        guard !inFlight.contains(entry.id), !editing.contains(entry.id) else { return }
         entries.removeAll { $0.id == entry.id }
         persist()
+    }
+
+    // MARK: - Editing (audit 2026-12-01 M5)
+
+    /// Holds `id` busy for a whole edit. False when it's being submitted, cancelled or edited.
+    func beginEditing(_ id: String) -> Bool {
+        guard !inFlight.contains(id), !editing.contains(id) else { return false }
+        editing.insert(id)
+        return true
+    }
+
+    func endEditing(_ id: String) {
+        editing.remove(id)
+    }
+
+    enum EditCancelOutcome {
+        /// The original is cancelled and gone from the list: this is it, as it was.
+        case cancelled(KaPostScheduledEntry)
+        /// Not cancelled, the original as it was (or already sent): what to tell the person.
+        case refused(String)
+    }
+
+    /// The cancel step of an edit, for an id held with `beginEditing`. The original is read
+    /// afresh and the margin checked again right before the indexer is asked, since the new
+    /// version took a while to build. For an original the indexer held, NOT_FOUND may mean it
+    /// just sent it: the node is asked, and if any of its coins are gone (or it's in the
+    /// mempool) the edit stops there.
+    func cancelForEdit(_ id: String, margin: TimeInterval) async -> EditCancelOutcome {
+        let wallet = loadedWallet
+        guard stillLoaded(wallet), let wallet else {
+            return .refused(KaPostsAPIClient.KaPostsAPIError.accountChanged.errorDescription ?? "")
+        }
+        guard let current = entries.first(where: { $0.id == id }) else {
+            return .refused(AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
+        }
+        guard current.status == .scheduled else {
+            return .refused(current.status == .submitted
+                ? AppLocalization.string("This post has already gone out, so it can't be edited.")
+                : AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
+        }
+        guard current.notBefore.timeIntervalSinceNow > margin else {
+            return .refused(AppLocalization.string("This post is about to go out, so it can't be edited."))
+        }
+        let cancelsKey = pendingCancelsKey
+        if let cancelsKey, UserDefaults.standard.stringArray(forKey: cancelsKey)?.contains(id) == true {
+            return .refused(AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
+        }
+        inFlight.insert(id)
+        defer { inFlight.remove(id) }
+        do {
+            try await KaPostsAPIClient.shared.cancelScheduledOnServer(txId: id)
+        } catch let apiError as KaPostsAPIClient.KaPostsAPIError where apiError.isNotFound {
+            if current.onServer {
+                // The indexer held it and now doesn't: maybe it just sent it.
+                switch await hasGoneOut(current, address: wallet) {
+                case .some(true):
+                    if stillLoaded(wallet), let index = entries.firstIndex(where: { $0.id == id }),
+                       entries[index].status == .scheduled {
+                        ChatService.shared.reserveOutpointKeys(entries[index].spentOutpoints)
+                        entries[index].status = .submitted
+                        entries[index].submittedAt = Date()
+                        persist()
+                    }
+                    return .refused(AppLocalization.string("This post has already gone out, so it can't be edited."))
+                case .some(false):
+                    break
+                case .none:
+                    return .refused(AppLocalization.string("Couldn't check whether this post has gone out, so it wasn't changed. Try again in a moment."))
+                }
+            }
+        } catch {
+            AppLog.log("[KaPosts] Cancelling a scheduled post for an edit failed: %@", error.localizedDescription)
+            if current.onServer {
+                return .refused(AppLocalization.string("Couldn't reach the server, so this post is still scheduled. Try again in a moment."))
+            }
+            // Only here, but the indexer may have it anyway (a lost answer): told again later,
+            // as `cancel` does. The new version spends the same coins, so only one can go out.
+            rememberCancel(id, key: cancelsKey)
+        }
+        removeEntry(id, forWallet: wallet)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(id)])
+        return .cancelled(current)
+    }
+
+    /// Whether `entry`'s transaction has left: in a node's mempool, or a coin it spends gone
+    /// from the address. Nil when the node couldn't be asked.
+    private func hasGoneOut(_ entry: KaPostScheduledEntry, address: String) async -> Bool? {
+        if await NodePoolService.shared.getMempoolEntry(txId: entry.id) != nil { return true }
+        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return nil }
+        let unspent = Set(utxos.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" })
+        return !entry.spentOutpoints.allSatisfy { unspent.contains($0) }
+    }
+
+    // MARK: - Posts off (owner, 2026-12-01; audit 2026-12-01 L13)
+
+    /// Posts turned off: every scheduled post of the loaded account is cancelled and deleted.
+    /// Each still scheduled becomes an owed cancel and the list is emptied at once, so this phone
+    /// never sends one; its coins and reminder go with it. The owed cancels then go to the
+    /// indexer (the one last call); any that fail stay owed, and owed cancels are the only Posts
+    /// indexer calls made while Posts is off (`sendDueLocally`, `refreshFromServer`).
+    func purgeForPostsOff() async {
+        guard let wallet = loadedWallet, stillLoaded(wallet) else { return }
+        if !entries.isEmpty {
+            let cancelsKey = pendingCancelsKey
+            let ids = entries.map(\.id)
+            for entry in entries where entry.status == .scheduled {
+                rememberCancel(entry.id, key: cancelsKey)
+            }
+            entries = []
+            persist()
+            let reminderIds = ids.map { Self.reminderId($0) }
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: reminderIds)
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: reminderIds)
+        }
+        await flushPendingCancels()
     }
 
     /// Submits, from this phone, every post whose time has come and that the indexer isn't going
     /// to send, and retries handing still-local future ones to the indexer.
     func sendDueLocally() async {
+        // Posts off: nothing is sent or scheduled, only owed cancels told (audit 2026-12-01 L13).
+        guard KaPostsFeature.isEnabled else {
+            await purgeForPostsOff()
+            return
+        }
         // What the indexer did with posts past their time comes first; with no answer from it,
         // the phone sends them.
         let wallet = loadedWallet
@@ -357,7 +512,9 @@ final class KaPostsScheduledStore: ObservableObject {
             guard stillLoaded(wallet) else { return }
             // Read afresh: an earlier turn of this loop may have waited on the network.
             guard let entry = entries.first(where: { $0.id == id }), entry.status == .scheduled,
-                  !inFlight.contains(id) else { continue }
+                  !inFlight.contains(id), !editing.contains(id) else { continue }
+            // Turned off during an earlier turn's wait: nothing more goes out (audit L13).
+            guard KaPostsFeature.isEnabled else { return }
             // Cancelled by the person, with the indexer not told yet: never sent from here
             // (audit 2026-11-29). Read each turn, since a cancel can land during a wait.
             if let cancelsKey = pendingCancelsKey,
@@ -414,6 +571,10 @@ final class KaPostsScheduledStore: ObservableObject {
 
     /// The indexer's view of this wallet's scheduled posts, then whatever is left for the phone.
     func refreshFromServer() async {
+        guard KaPostsFeature.isEnabled else {
+            await purgeForPostsOff()
+            return
+        }
         let wallet = loadedWallet
         await flushPendingCancels()
         guard stillLoaded(wallet) else { return }
@@ -426,7 +587,7 @@ final class KaPostsScheduledStore: ObservableObject {
     /// knows turns local, so `submitDue` settles it: on chain, or rejected and its coins freed.
     private func pullServerOutcomes() async {
         // Only posts the server holds have anything to learn from it.
-        guard entries.contains(where: { $0.onServer }) else { return }
+        guard KaPostsFeature.isEnabled, entries.contains(where: { $0.onServer }) else { return }
         let wallet = loadedWallet
         guard let remote = try? await KaPostsAPIClient.shared.fetchScheduledPosts() else { return }
         // The answer is the account that asked's: after a switch, `entries` are another's, and

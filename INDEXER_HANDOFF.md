@@ -21,6 +21,14 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-01 - Scheduled post edits.** `KaPostsView.saveScheduledEdit`,
+  `KaPostsAPIClient.buildScheduledPost(reusing:replacing:)`. K edits a scheduled post by
+  cancelling it and scheduling a new version on the same coins. Two `scheduled.rs` changes:
+  `schedule-post` answers 409 `ALREADY_FINISHED` for a txId whose row is already cancelled,
+  failed or submitted (today `ON CONFLICT DO NOTHING` says "scheduled"); and the tick claims a
+  row (`submitting`) before relaying it, so a cancel after the relay answers `NOT_FOUND`, not
+  `cancelled`. In the indexer repo as `docs/SCHEDULED_POST_EDITS.md`.
+
 - **2026-12-01 - Username fees over 30 days.** `KachatFeeStatsView`, `KachatNamesRegistry.feeStats`
   (Usernames > the stats button: 7 days, 30 days, all time). K reads `fees.last7d` and
   `fees.total` from `GET /names/activity/stats`; add `fees.last30d` (sompi string, the same sum as
