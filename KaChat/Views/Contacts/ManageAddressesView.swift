@@ -2674,6 +2674,12 @@ struct SpendingAddressTransactionHistoryView: View {
                 historyIncomplete = false
                 return
             }
+            // It failed with nothing: say so now, not after the long read's own retries too
+            // (K Desktop's review, 2026-11-30). Try Again and pulling down read again.
+            if !first.complete, first.transactions.isEmpty {
+                historyIncomplete = true
+                return
+            }
         }
         // Confirmed live against api.kaspa.org that limit=500 works fine in a single call
         // (~0.7s) - cuts this from up to 4 sequential round trips down to 1.

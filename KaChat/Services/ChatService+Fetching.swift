@@ -538,6 +538,13 @@ extension ChatService {
     /// are young, so one page covers them.
     func quantumAddressSpentState(_ address: String) async -> Bool? {
         if WalletManager.shared.isQuantumAddressSpentLocally(address) { return true }
+        // A "not spent" answer is reused for 10 minutes: Cold Storage asks on every reload, the
+        // balances-only one after each coin movement too (K Desktop's review, 2026-11-30). K's own
+        // spends are marked at broadcast and checked above, so only a spend made elsewhere waits.
+        let cacheKey = address.lowercased()
+        if let checked = Self.quantumNotSpentCheckedAt[cacheKey], Date().timeIntervalSince(checked) < 600 {
+            return false
+        }
         // the account whose address this is; the pages below can span an account switch
         let owner = WalletManager.shared.currentWallet?.publicAddress
         // The whole history, a page at a time: a spend buried under later activity still
@@ -566,12 +573,18 @@ extension ChatService {
                 WalletManager.shared.markQuantumAddressSpent(address, owner: owner)
                 return true
             }
-            if transactions.count < pageSize { return false }
+            if transactions.count < pageSize {
+                Self.quantumNotSpentCheckedAt[cacheKey] = Date()
+                return false
+            }
             offset += pageSize
         }
         // deeper than the walk goes: say so rather than claim the key is hidden
         return nil
     }
+
+    /// When each quantum address last read as not spent (`quantumAddressSpentState`), this run.
+    private static var quantumNotSpentCheckedAt: [String: Date] = [:]
 
     /// One transaction from the Kaspa REST API by id; nil when it can't be read.
     func fetchFullTransaction(txId: String, resolvePrevious: Bool = true) async -> KaspaFullTransactionResponse? {
