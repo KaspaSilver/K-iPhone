@@ -9385,15 +9385,18 @@ enum KaPostsMentionToken {
         token(in: text, selection: selection)?.query
     }
 
-    /// Replaces the token at the caret with "@handle " and returns the caret just after it, or
-    /// nil when there's no token there (the text is left alone).
+    /// Replaces the token at the caret with "@handle" and returns the caret after it, or nil when
+    /// there's no token there (the text is left alone). At the end of the text a space follows;
+    /// before a space the caret steps over it; before a line break or punctuation ("@al|,")
+    /// nothing is added and the caret stays right after the name (K Desktop's port, 2026-11-30:
+    /// it went past a line break, and wrote "@alice ,").
     static func complete(_ handle: String, in text: inout String, selection: ClosedRange<Int>) -> Int? {
         guard let token = token(in: text, selection: selection) else { return nil }
+        let next: Character? = token.replace.upperBound < text.endIndex ? text[token.replace.upperBound] : nil
         let inserted = "@\(handle)"
-        // No doubled space when the caret sits before one already.
-        let followedBySpace = token.replace.upperBound < text.endIndex && text[token.replace.upperBound].isWhitespace
-        let replacement = followedBySpace ? inserted : inserted + " "
-        let caret = text.distance(from: text.startIndex, to: token.replace.lowerBound) + replacement.count + (followedBySpace ? 1 : 0)
+        let replacement = next == nil ? inserted + " " : inserted
+        let start = text.distance(from: text.startIndex, to: token.replace.lowerBound)
+        let caret = start + replacement.count + (next == " " ? 1 : 0)
         text.replaceSubrange(token.replace, with: replacement)
         return min(caret, text.count)
     }
@@ -10431,8 +10434,8 @@ private struct KaPostComposerView: View {
         }
     }
 
-    /// The @token currently being typed at the END of the text ("" right after "@"), or nil.
-    /// Must start the text or follow whitespace/opening punctuation so emails don't trigger it.
+    /// The @token being typed at the caret ("" right after "@"), or nil. Must start the text or
+    /// follow whitespace/opening punctuation so emails don't trigger it.
     private var mentionQuery: String? { KaPostsMentionToken.query(in: text, selection: selection) }
 
     /// Completes the @token at the caret (anywhere in the post: editing puts the caret inside
