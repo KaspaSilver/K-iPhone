@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "输入 %lld 未签名，因此交易不会广播。";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "有一个签名返回的长度是 %lld 字节而不是 64，因此交易不会广播。";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "输入 %lld 使用了不覆盖整个交易的签名类型，因此不会广播。";
+"Create a Portfolio" = "创建投资组合";
+"Create Portfolio" = "创建投资组合";
+"You don't have a portfolio yet. Create one to add transactions to it." = "你还没有投资组合。创建一个以添加交易。";

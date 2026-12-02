@@ -34,6 +34,10 @@ struct PortfolioTransactionsView<Header: View>: View {
 
     @State private var editingTransaction: PortfolioTransaction?
     @State private var showAddSheet = false
+    /// The + with no portfolio (every one deleted, owner 2026-12-01): name one first, then the
+    /// actions sheet opens on it.
+    @State private var showCreateFirst = false
+    @State private var firstPortfolioName = ""
     @State private var showAddAddressSheet = false
     /// The floating +'s half sheet: every way to add to, import into or export this portfolio.
     @State private var showActions = false
@@ -135,6 +139,7 @@ struct PortfolioTransactionsView<Header: View>: View {
             PortfolioTransactionEditor(viewModel: viewModel, existing: tx)
         }
         .sheet(isPresented: $showActions) { actionsSheet }
+        .sheet(isPresented: $showCreateFirst) { createFirstPortfolioSheet }
         .sheet(item: $movingTransaction) { tx in moveSheet(tx) }
         .sheet(isPresented: $showAddAddressSheet) {
             AddPortfolioAddressSheet(viewModel: viewModel, presetAddress: addAddressPreset) { result in
@@ -446,7 +451,12 @@ struct PortfolioTransactionsView<Header: View>: View {
     private var actionsButton: some View {
         Button {
             Haptics.impact(.light)
-            showActions = true
+            if portfolioManager.portfolios.isEmpty {
+                firstPortfolioName = PortfolioManager.defaultName(1)
+                showCreateFirst = true
+            } else {
+                showActions = true
+            }
         } label: {
             Image(systemName: "plus")
                 .font(.scaled(size: 22, weight: .semibold))
@@ -612,6 +622,41 @@ struct PortfolioTransactionsView<Header: View>: View {
             .foregroundColor(.secondary)
             .textCase(.uppercase)
             .padding(.leading, 4)
+    }
+
+    /// No portfolio yet: name one, then the + sheet opens on it.
+    private var createFirstPortfolioSheet: some View {
+        let trimmed = firstPortfolioName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return NavigationStack {
+            Form {
+                Section {
+                    TextField("Portfolio Name", text: $firstPortfolioName)
+                } footer: {
+                    Text("You don't have a portfolio yet. Create one to add transactions to it.")
+                }
+            }
+            .navigationTitle("Create a Portfolio")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { showCreateFirst = false }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Create") {
+                        guard portfolioManager.addPortfolio(name: trimmed) != nil else {
+                            showCreateFirst = false
+                            return
+                        }
+                        Haptics.success()
+                        showCreateFirst = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showActions = true }
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(trimmed.isEmpty)
+                }
+            }
+        }
+        .fittedSheetDetents(220, scrolls: false)
     }
 
     /// Closes the actions sheet, then presents what a row opens - one sheet at a time.

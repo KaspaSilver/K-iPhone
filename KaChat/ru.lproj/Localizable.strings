@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "Вход %lld не подписан, поэтому транзакция не будет отправлена в сеть.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Подпись вернулась длиной %lld байт вместо 64, поэтому транзакция не будет отправлена в сеть.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "Вход %lld подписан типом подписи, который не охватывает всю транзакцию, поэтому она не будет отправлена в сеть.";
+"Create a Portfolio" = "Создать портфель";
+"Create Portfolio" = "Создать портфель";
+"You don't have a portfolio yet. Create one to add transactions to it." = "У вас пока нет портфеля. Создайте его, чтобы добавлять транзакции.";

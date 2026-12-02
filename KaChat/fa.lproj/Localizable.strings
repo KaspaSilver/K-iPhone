@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "ورودی %lld امضا نشده، پس تراکنش منتشر نمی‌شود.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "یک امضا به‌جای 64 بایت، %lld بایت برگشت، پس تراکنش منتشر نمی‌شود.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "ورودی %lld با نوعی امضا امضا شده که کل تراکنش را پوشش نمی‌دهد، پس منتشر نمی‌شود.";
+"Create a Portfolio" = "ساخت سبد دارایی";
+"Create Portfolio" = "ساخت سبد دارایی";
+"You don't have a portfolio yet. Create one to add transactions to it." = "هنوز سبد دارایی ندارید. یکی بسازید تا تراکنش‌ها را به آن اضافه کنید.";

@@ -82,6 +82,8 @@ struct AddToPortfolioSheet: View {
     private enum Step { case choosePortfolio, editDetails }
     @State private var step: Step = .choosePortfolio
     @State private var selected: Portfolio?
+    /// With no portfolio (every one deleted, owner 2026-12-01) step 1 makes one first.
+    @State private var newPortfolioName = PortfolioManager.defaultName(1)
 
     @State private var type: PortfolioTransactionType = .buy
     @State private var amountText = ""
@@ -147,6 +149,37 @@ struct AddToPortfolioSheet: View {
 
     private var choosePortfolio: some View {
         List {
+            if portfolioManager.portfolios.isEmpty {
+                createFirstPortfolio
+            } else {
+                portfolioChoices
+            }
+        }
+    }
+
+    /// No portfolio yet: name one, and the details step opens on it.
+    private var createFirstPortfolio: some View {
+        let trimmed = newPortfolioName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return Section {
+            TextField("Portfolio Name", text: $newPortfolioName)
+            Button {
+                guard let made = portfolioManager.addPortfolio(name: trimmed) else { return }
+                Haptics.impact(.light)
+                selected = made
+                checkForDuplicate(in: made)
+                withAnimation { step = .editDetails }
+            } label: {
+                Text("Create Portfolio").fontWeight(.semibold)
+            }
+            .disabled(trimmed.isEmpty)
+        } header: {
+            Text("Create a Portfolio")
+        } footer: {
+            Text("You don't have a portfolio yet. Create one to add transactions to it.")
+        }
+    }
+
+    private var portfolioChoices: some View {
             Section {
                 ForEach(portfolioManager.portfolios) { portfolio in
                     Button {
@@ -190,7 +223,6 @@ struct AddToPortfolioSheet: View {
             } footer: {
                 Text(summaryLine)
             }
-        }
     }
 
     /// What is about to be recorded, so the choice is made with the transaction in view.

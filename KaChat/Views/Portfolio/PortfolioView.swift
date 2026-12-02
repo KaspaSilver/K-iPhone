@@ -61,8 +61,9 @@ struct PortfolioView: View {
             .pinnedTabHeader("Portfolio")
             // Landing here after a while: a fresh price without the whole launch burst.
             .onAppear {
-                // never an empty picker: "Portfolio 1" if this account has none
-                viewModel.ensureActivePortfolio()
+                // ties Portfolio to the account; a wallet whose portfolios were all deleted stays
+                // empty until the person makes one (the + asks first)
+                viewModel.ensureActivePortfolio(seedIfNone: false)
                 viewModel.refreshSpotPriceIfStale()
             }
             // All three destinations live HERE, on the stack's root, not on the buttons that

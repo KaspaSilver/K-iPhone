@@ -39,9 +39,9 @@ final class PortfolioManager: ObservableObject {
         return names
     }()
 
-    /// Portfolios are scoped per wallet, same as the ledger itself. Ensures at least one
-    /// portfolio ("Portfolio 1") always exists for a wallet that has one, seeding it on first
-    /// load — this is also the default portfolio pre-existing transactions get back-filled into
+    /// Portfolios are scoped per wallet, same as the ledger itself. Seeds "Portfolio 1" on a
+    /// wallet's first load (never after the person deleted every portfolio, owner 2026-12-01:
+    /// then the list stays empty until they create one) — this is also the default portfolio pre-existing transactions get back-filled into
     /// (see `PortfolioLedgerStore`'s v1->v2 migration), so it must be resolved *before*
     /// `PortfolioViewModel.shared.setCurrentWallet` runs for the same wallet.
     func setCurrentWallet(_ walletAddress: String?) {
@@ -56,7 +56,7 @@ final class PortfolioManager: ObservableObject {
         }
 
         var loaded = PortfolioLedgerStore.loadPortfolios(walletAddress: normalizedAddress)
-        if loaded.isEmpty {
+        if loaded.isEmpty, !PortfolioLedgerStore.hasSavedPortfolioList(walletAddress: normalizedAddress) {
             let seeded = Portfolio(id: UUID(), name: Self.defaultName(1), sortOrder: 0, createdAt: Date())
             loaded = [seeded]
             PortfolioLedgerStore.savePortfolios(loaded, walletAddress: normalizedAddress)
@@ -136,10 +136,10 @@ final class PortfolioManager: ObservableObject {
         persist()
     }
 
-    /// Never allows deleting the last remaining portfolio — every wallet must always have at
-    /// least one. Also deletes that portfolio's own ledger rows.
+    /// Deletes a portfolio and its own ledger rows. The last one can go too (owner, 2026-12-01):
+    /// the list is then empty, and Portfolio's + asks for a new one first.
     func deletePortfolio(_ id: UUID) {
-        guard portfolios.count > 1, portfolios.contains(where: { $0.id == id }) else { return }
+        guard portfolios.contains(where: { $0.id == id }) else { return }
         portfolios = Self.normalizingSortOrder(portfolios.filter { $0.id != id })
         persist()
         PortfolioLedgerStore.deleteTransactions(portfolioId: id, walletAddress: activeWalletAddress)

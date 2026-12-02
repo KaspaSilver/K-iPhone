@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "Đầu vào %lld chưa được ký, nên giao dịch sẽ không được phát đi.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Một chữ ký trả về dài %lld byte thay vì 64, nên giao dịch sẽ không được phát đi.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "Đầu vào %lld được ký bằng loại chữ ký không bao trùm toàn bộ giao dịch, nên sẽ không được phát đi.";
+"Create a Portfolio" = "Tạo danh mục";
+"Create Portfolio" = "Tạo danh mục";
+"You don't have a portfolio yet. Create one to add transactions to it." = "Bạn chưa có danh mục nào. Hãy tạo một danh mục để thêm giao dịch.";

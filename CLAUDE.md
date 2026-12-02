@@ -558,7 +558,10 @@ an address to my list if I explicitly added one"):
 - Site signing refuses block / unblock and three-base64-field profile strings.
 
 **Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone: KaChat's
-Nextcloud backs up contacts only), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's
+Nextcloud backs up contacts only) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
+is never seeded again, `PortfolioLedgerStore.hasSavedPortfolioList`, only a wallet that never had one
+gets "Portfolio 1". With none, Portfolio's + first asks to Create a Portfolio, then opens its sheet,
+and Add to Portfolio's first step creates one; a CSV import still makes one), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's
 `CoinControlView` there, showing spending and KasSigner coin labels), the full `.kachat` market (claim,
 renew, list, buy, offers, reminders: `Views/Ecosystem/KachatMarketView.swift`,
 `KachatNamesLiveViews.swift`, the `.kachat` tab, labeled Usernames, its Hub tile an "@" symbol and its header and title "Usernames" (owner, 2026-11-26; the ".kachat" wordmark, `KachatTabIcon`, is only the dock image now); Your Domains' .kachat card is KaPay's

@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "La entrada %lld no se firmó, así que la transacción no se transmitirá.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Una firma volvió con %lld bytes en lugar de 64, así que la transacción no se transmitirá.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "La entrada %lld se firmó con un tipo de firma que no cubre toda la transacción, así que no se transmitirá.";
+"Create a Portfolio" = "Crear un portafolio";
+"Create Portfolio" = "Crear portafolio";
+"You don't have a portfolio yet. Create one to add transactions to it." = "Aún no tienes un portafolio. Crea uno para añadirle transacciones.";

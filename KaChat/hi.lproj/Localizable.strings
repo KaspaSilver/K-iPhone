@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "इनपुट %lld पर हस्ताक्षर नहीं हुआ, इसलिए लेन-देन प्रसारित नहीं किया जाएगा।";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "एक हस्ताक्षर 64 के बजाय %lld बाइट लंबा लौटा, इसलिए लेन-देन प्रसारित नहीं किया जाएगा।";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "इनपुट %lld पर ऐसे हस्ताक्षर प्रकार से हस्ताक्षर हुआ जो पूरे लेन-देन को कवर नहीं करता, इसलिए इसे प्रसारित नहीं किया जाएगा।";
+"Create a Portfolio" = "एक पोर्टफोलियो बनाएं";
+"Create Portfolio" = "पोर्टफोलियो बनाएं";
+"You don't have a portfolio yet. Create one to add transactions to it." = "आपके पास अभी कोई पोर्टफोलियो नहीं है। उसमें लेनदेन जोड़ने के लिए एक बनाएं।";

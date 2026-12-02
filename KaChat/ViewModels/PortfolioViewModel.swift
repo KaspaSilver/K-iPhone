@@ -1270,8 +1270,10 @@ final class PortfolioViewModel: ObservableObject {
     /// fail for want of one. Ties Portfolio to the signed-in account if that was missed, picks
     /// the first portfolio if none is active, and otherwise seeds an untouched "Portfolio 1" - which
     /// a CSV that names its portfolio then renames to that name (`resolveImportPortfolio`).
+    /// `seedIfNone: false` (opening Portfolio) leaves a wallet with no portfolios empty: the
+    /// person deleted them all (owner, 2026-12-01). An import still makes one.
     @discardableResult
-    func ensureActivePortfolio() -> UUID? {
+    func ensureActivePortfolio(seedIfNone: Bool = true) -> UUID? {
         let manager = PortfolioManager.shared
         if manager.activePortfolioId == nil, let wallet = WalletManager.shared.currentWallet?.publicAddress {
             manager.setCurrentWallet(wallet)
@@ -1280,7 +1282,7 @@ final class PortfolioViewModel: ObservableObject {
         if manager.activePortfolioId == nil, let first = manager.portfolios.first {
             manager.setActivePortfolio(first.id)
         }
-        if manager.activePortfolioId == nil {
+        if seedIfNone, manager.activePortfolioId == nil {
             manager.seedDefaultPortfolioIfEmpty()
         }
         return manager.activePortfolioId

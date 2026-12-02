@@ -123,6 +123,14 @@ enum PortfolioLedgerStore {
         return portfolios
     }
 
+    /// Whether this wallet has ever saved a portfolio list. An empty saved list means the person
+    /// deleted every portfolio (owner, 2026-12-01), so nothing is seeded again; no list at all is a
+    /// wallet that never had one, which gets its "Portfolio 1".
+    static func hasSavedPortfolioList(walletAddress: String?, userDefaults: UserDefaults = .standard) -> Bool {
+        guard let walletAddress else { return false }
+        return userDefaults.data(forKey: portfoliosKey(forNormalizedWalletAddress: walletAddress)) != nil
+    }
+
     static func savePortfolios(_ portfolios: [Portfolio], walletAddress: String?, userDefaults: UserDefaults = .standard) {
         guard let walletAddress else { return }
         let key = portfoliosKey(forNormalizedWalletAddress: walletAddress)

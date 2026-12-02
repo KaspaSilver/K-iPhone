@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "קלט %lld לא נחתם, ולכן העסקה לא תשודר.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "חתימה חזרה באורך %lld בתים במקום 64, ולכן העסקה לא תשודר.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "קלט %lld נחתם בסוג חתימה שלא מכסה את כל העסקה, ולכן היא לא תשודר.";
+"Create a Portfolio" = "יצירת תיק השקעות";
+"Create Portfolio" = "צור תיק השקעות";
+"You don't have a portfolio yet. Create one to add transactions to it." = "עדיין אין לך תיק השקעות. צור אחד כדי להוסיף אליו עסקאות.";

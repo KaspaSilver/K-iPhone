@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "입력 %lld에 서명이 없어 거래를 브로드캐스트하지 않습니다.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "서명 길이가 64바이트가 아니라 %lld바이트로 돌아와 거래를 브로드캐스트하지 않습니다.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "입력 %lld이(가) 거래 전체를 포함하지 않는 서명 유형으로 서명되어 브로드캐스트하지 않습니다.";
+"Create a Portfolio" = "포트폴리오 만들기";
+"Create Portfolio" = "포트폴리오 만들기";
+"You don't have a portfolio yet. Create one to add transactions to it." = "아직 포트폴리오가 없습니다. 거래를 추가하려면 하나 만드세요.";

@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "المدخل %lld متوقّعش، فالمعاملة مش هتتبث.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "فيه توقيع رجع طوله %lld بايت بدل 64، فالمعاملة مش هتتبث.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "المدخل %lld اتوقّع بنوع توقيع مش بيغطي المعاملة كلها، فمش هتتبث.";
+"Create a Portfolio" = "اعمل محفظة استثمارية";
+"Create Portfolio" = "اعمل المحفظة الاستثمارية";
+"You don't have a portfolio yet. Create one to add transactions to it." = "لسه معندكش محفظة استثمارية. اعمل واحدة عشان تضيف لها معاملات.";

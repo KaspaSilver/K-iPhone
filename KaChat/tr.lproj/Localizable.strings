@@ -3745,3 +3745,6 @@
 "Input %lld wasn't signed, so the transaction won't be broadcast." = "%lld numaralı girdi imzalanmadı, bu yüzden işlem yayınlanmayacak.";
 "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Bir imza 64 yerine %lld bayt uzunluğunda döndü, bu yüzden işlem yayınlanmayacak.";
 "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "%lld numaralı girdi, işlemin tamamını kapsamayan bir imza türüyle imzalandı, bu yüzden yayınlanmayacak.";
+"Create a Portfolio" = "Portföy Oluştur";
+"Create Portfolio" = "Portföy Oluştur";
+"You don't have a portfolio yet. Create one to add transactions to it." = "Henüz bir portföyünüz yok. İşlem eklemek için bir tane oluşturun.";

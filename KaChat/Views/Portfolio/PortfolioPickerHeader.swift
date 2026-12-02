@@ -213,8 +213,8 @@ private struct PortfolioActionsSheet: View {
         _renameText = State(initialValue: target.name)
     }
 
-    /// The last portfolio can't be deleted - every wallet keeps at least one - and there is
-    /// nothing to reorder with only one card.
+    /// There is nothing to reorder with only one card. The last one can still be deleted (owner,
+    /// 2026-12-01): Portfolio's + then asks for a new one first.
     private var hasOtherPortfolios: Bool { portfolios.count > 1 }
 
     private var trimmedRename: String {
@@ -268,15 +268,11 @@ private struct PortfolioActionsSheet: View {
                     } label: {
                         Label("Reorder Portfolios", systemImage: "arrow.up.arrow.down")
                     }
-                    Button(role: .destructive) {
-                        mode = .confirmDelete
-                    } label: {
-                        Label("Delete '\(target.name)'", systemImage: "trash")
-                    }
                 }
-            } footer: {
-                if !hasOtherPortfolios {
-                    Text("This is your only portfolio, so it can't be deleted or reordered.")
+                Button(role: .destructive) {
+                    mode = .confirmDelete
+                } label: {
+                    Label("Delete '\(target.name)'", systemImage: "trash")
                 }
             }
         }
