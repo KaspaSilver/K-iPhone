@@ -74,8 +74,12 @@ struct ChessWaitingRoomView: View {
         }
         .onAppear { appearedAt = clock.now; check() }
         // An Explorer link waits for the room to close instead of opening behind it (audit 2026-12-01 L17).
-        .onAppear { GameCoverPresence.set("chess-waiting", up: true) }
-        .onDisappear { GameCoverPresence.set("chess-waiting", up: false) }
+        // held while it hands over to the board (`onStarted` opens it 0.4 s after this cover
+        // goes, then the push), so a queued Explorer link can't land in between (L27). Through
+        // onScreenPresence: hidden in a kept-alive Arcade it must stop holding links (audit
+        // 2026-12-01-3 P2).
+        .onScreenPresence(appear: { GameCoverPresence.set("chess-waiting", up: true) },
+                          disappear: { GameCoverPresence.set("chess-waiting", up: false, holding: 2) })
         // Through onScreenPresence: Kaspa Hub keeps KaPlay alive (hidden) once left, and the arena
         // is watched only while this screen shows.
         .onScreenPresence(appear: { service.acquire() }, disappear: { service.release() })

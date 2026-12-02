@@ -540,18 +540,38 @@ struct ArcadeChallenge: Identifiable, Equatable {
     }
 }
 
-/// Game screens shown as full-screen covers (an arcade round, a 1:1 chess board, the tournament
-/// waiting room). An Explorer link (`ExplorerDeepLink.open`), which any app can send, closes
+/// Game screens on screen (an arcade round and the KaPost composer over it, a 1:1 chess board,
+/// the tournament waiting room, a tournament or 1v1 arena board you play on, a bot's board and
+/// its composer). An Explorer link (`ExplorerDeepLink.open`), which any app can send, closes
 /// every sheet on its way; while one of these is up it waits for the game to close instead, so
-/// it never ends a run (audit 2026-12-01 L17).
+/// it never ends a run (audit 2026-12-01 L17, L26, L27).
 @MainActor
 enum GameCoverPresence {
     private static var open: Set<String> = []
     private static var waiting: [@MainActor () -> Void] = []
+    /// Bumped on every `set` of an id: a held release lands only if nothing set it since.
+    private static var generation: [String: Int] = [:]
 
     static var isUp: Bool { !open.isEmpty }
 
-    static func set(_ id: String, up: Bool) {
+    /// `holding`: going down only after that many seconds, unless the id is set again first.
+    /// For a screen handing over to the next part of the game (the waiting room to the board,
+    /// a composer back to its game), so a queued link doesn't slip in between.
+    static func set(_ id: String, up: Bool, holding seconds: TimeInterval = 0) {
+        let mine = generation[id, default: 0] &+ 1
+        generation[id] = mine
+        guard !up, seconds > 0, open.contains(id) else {
+            apply(id, up: up)
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard generation[id] == mine else { return }
+            apply(id, up: false)
+        }
+    }
+
+    private static func apply(_ id: String, up: Bool) {
         if up { open.insert(id) } else { open.remove(id) }
         guard open.isEmpty, !waiting.isEmpty else { return }
         let run = waiting

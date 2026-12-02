@@ -654,6 +654,9 @@ final class WalletManager: ObservableObject {
         KaPostsModerationStore.shared.setCurrentWallet(nil)
         NextcloudService.shared.setCurrentWallet(nil)
         SharedDataManager.syncWalletAddressForExtension()
+        // The pushes queued for fetching belonged to the account that left (Log Out, and an
+        // account switch's first half; audit 2026-12-01 L10, 2026-12-01-2 L20).
+        SharedDataManager.clearPendingMessages()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
         SharedDataManager.setPrivateKeyAvailable(false)
     }

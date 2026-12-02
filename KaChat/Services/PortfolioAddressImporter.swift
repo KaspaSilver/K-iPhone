@@ -45,10 +45,10 @@ enum PortfolioAddressImporter {
 
         var errorDescription: String? {
             switch self {
-            case .invalidAddress: return "That doesn't look like a valid Kaspa address."
-            case .noTransactions: return "No new transactions found for this address."
-            case .noActivePortfolio: return "No active portfolio to import into."
-            case .historyFetchFailed: return "Couldn't fetch this address's transactions. Check your connection and try again."
+            case .invalidAddress: return AppLocalization.string("That doesn't look like a valid Kaspa address.")
+            case .noTransactions: return AppLocalization.string("No new transactions found for this address.")
+            case .noActivePortfolio: return AppLocalization.string("No active portfolio to import into.")
+            case .historyFetchFailed: return AppLocalization.string("Couldn't fetch this address's transactions. Check your connection and try again.")
             }
         }
     }
@@ -240,7 +240,7 @@ enum PortfolioAddressImporter {
             // a block reward the chain never accepted paid nothing: not a ledger row (the page's
             // full count still decides whether there is another page)
             all.append(contentsOf: page.filter(\.belongsInHistory))
-            onProgress("Fetching transactions… (\(all.count))")
+            onProgress(String(format: AppLocalization.string("Fetching transactions… (%lld)"), locale: AppLocalization.locale, Int64(all.count)))
             if page.count < pageSize { break }
             offset += pageSize
         }
@@ -266,7 +266,7 @@ enum PortfolioAddressImporter {
             return .failure(.invalidAddress)
         }
 
-        onProgress("Fetching transactions…")
+        onProgress(AppLocalization.string("Fetching transactions…"))
         let history = await fetchTransactionsResumable(
             address: trimmed,
             pageSize: 50,
@@ -318,7 +318,7 @@ enum PortfolioAddressImporter {
         // One BATCHED pricing pass: persistent day cache + a single market_chart range call
         // (see resolveDailyPrices) — not the old paced per-day burst. Anything still unpriced
         // is imported anyway and handed to the background backfill.
-        onProgress("Fetching prices…")
+        onProgress(AppLocalization.string("Fetching prices…"))
         let uniqueDays = Array(Set(candidates.map { $0.day } + feeCandidates.map { $0.day }))
         let priceByDay = await resolveDailyPrices(for: uniqueDays, currency: currency)
 

@@ -368,6 +368,18 @@ struct KaPostsView: View {
     @State private var showAllNotifications = false
     /// Poster being tipped via the quick-tip sheet (amount + direct send).
     @State private var tipTarget: TipTarget?
+    /// A Posts profile's Tip (owner, 2026-12-01): a tip to the person, from their profile, and
+    /// (audit 2026-12-01-3 P1) the tip sheet for a post tapped on that profile.
+    @State private var profileTipTarget: TipTarget?
+    /// The tip sheet for the open post and its comments, and for Bookmarks: the feed's
+    /// `$tipTarget` sheet can't present while those covers are up, so nothing showed until
+    /// they closed (audit 2026-12-01-3 P1). Each surface presents its own, one per tap.
+    @State private var threadTipTarget: TipTarget?
+    @State private var menuTipTarget: TipTarget?
+    /// A Posts profile's top-right QR (owner, 2026-12-01): their Chatting Address to copy.
+    @State private var profileQRAddress: String?
+    /// A Posts profile's avatar or banner, tapped to see it full screen (owner, 2026-12-01).
+    @State private var profilePhotoPreview: ProfilePhotoPreview?
     /// Zero-balance interception for the new-post entry point: with a CONFIRMED 0 KAS chatting
     /// balance (never on unknown/still-loading - see
     /// `WalletManager.hasConfirmedZeroChattingBalance`) the pencil button presents the shared
@@ -692,6 +704,10 @@ struct KaPostsView: View {
             .fullScreenCover(item: $menuReplyComposerTarget, onDismiss: { clearRestoredComposerDraft() }) { target in
                 replyComposerSheet(for: target)
             }
+            // Tip on a Bookmarks post, from inside this cover too (audit 2026-12-01-3 P1).
+            .sheet(item: $menuTipTarget) { target in
+                tipSheet(target)
+            }
             .kaPostsSlideCover { menuSheet = nil }
         }
         .fullScreenCover(isPresented: $showFeedDrawer, onDismiss: {
@@ -819,8 +835,7 @@ struct KaPostsView: View {
             )
         }
         .sheet(item: $tipTarget) { target in
-            KaPostTipFlow(address: target.address, displayName: posterDisplayName(target.address), tip: target.tip,
-                          initialError: target.failure, asset: target.asset, onTipped: { countTip(target.tip) })
+            tipSheet(target)
         }
         .alert("Posts", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
             if unconfirmedThreadId != nil {
@@ -4568,7 +4583,7 @@ struct KaPostsView: View {
             onViewEngagement: { threadEngagementTarget = item },
             onFollowToggle: { toggleFollowSubmitting(address: item.posterAddress, pubkey: item.posterPubkey) },
             onOpenProfile: { kaPostsPresent { profileTarget = PosterProfileTarget(address: item.posterAddress, pubkey: item.posterPubkey) } },
-            onTip: { tip(item) },
+            onTip: { tip(item, level: .thread) },
             onLike: { toggleLike(item) },
             onDislike: { toggleDislike(item) },
             onRepost: { handleRepostTap(item) },
@@ -5277,7 +5292,14 @@ struct KaPostsView: View {
                     // The whole banner at the full width (its own proportions, no crop); the
                     // gradient only when there is no banner.
                     if let banner = KachatLive.profileBanner(address) {
-                        KNSBannerImageView(bannerURLString: banner, height: 140, cornerRadius: 0, fitsWidth: true)
+                        // tap for the whole banner, full screen (owner, 2026-12-01)
+                        Button {
+                            profilePhotoPreview = ProfilePhotoPreview(address: address, isBanner: true, link: banner)
+                        } label: {
+                            KNSBannerImageView(bannerURLString: banner, height: 140, cornerRadius: 0, fitsWidth: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Banner"))
                     } else {
                         bannerFallback
                             .frame(height: 140)
@@ -5287,13 +5309,22 @@ struct KaPostsView: View {
                     // The avatar on its own; Follow and Chat sit under the follow counts (owner's
                     // call, 2026-11-23), so a long name never squeezes them.
                     HStack(alignment: .bottom, spacing: 8) {
-                        KNSAvatarView(
-                            avatarURLString: nil,
-                            fallbackText: posterDisplayName(address),
-                            size: 76,
-                            contactAddress: address
-                        )
-                        .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
+                        // tap for the avatar full screen (owner, 2026-12-01)
+                        Button {
+                            let link = KachatNamesRegistry.shared.cachedIdentity(for: address)?.profile?.avatar
+                            let avatar = KachatSocialImageResolver.shared.openedProfile(for: link, address: address)?.avatar
+                            profilePhotoPreview = ProfilePhotoPreview(address: address, isBanner: false, link: avatar)
+                        } label: {
+                            KNSAvatarView(
+                                avatarURLString: nil,
+                                fallbackText: posterDisplayName(address),
+                                size: 76,
+                                contactAddress: address
+                            )
+                            .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Avatar"))
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
@@ -5360,6 +5391,29 @@ struct KaPostsView: View {
                             .controlSize(.regular)
                             .tint(.accentColor)
                             .fixedSize()
+                            // Tip beside Chat (owner, 2026-12-01): the tip sheet, as Tip In sets
+                            if address != WalletManager.shared.currentWallet?.publicAddress {
+                                Button {
+                                    Haptics.impact(.light)
+                                    profileTipTarget = TipTarget(address: address, tip: nil,
+                                                                 asset: settingsViewModel.settings.kaPostsTipAssetInUse)
+                                } label: {
+                                    Label {
+                                        Text("Tip")
+                                    } icon: {
+                                        Image("KaspaLogo")
+                                            .resizable()
+                                            .scaledToFit()
+                                            .frame(width: 16, height: 16)
+                                    }
+                                    .font(.subheadline.weight(.bold))
+                                    .padding(.horizontal, 6)
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.regular)
+                                .tint(.accentColor)
+                                .fixedSize()
+                            }
                             Spacer(minLength: 0)
                         }
                         .padding(.top, 4)
@@ -5386,6 +5440,41 @@ struct KaPostsView: View {
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .kaPostsStatusChrome()
+            // Their Chatting Address as a QR, top right (owner, 2026-12-01)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        Haptics.impact(.light)
+                        profileQRAddress = address
+                    } label: {
+                        Image(systemName: "qrcode")
+                    }
+                    .accessibilityLabel(Text("Chatting Address"))
+                }
+            }
+            .sheet(item: Binding(
+                get: { profileQRAddress.map { PosterAddressQR(address: $0) } },
+                set: { profileQRAddress = $0?.address }
+            )) { item in
+                posterAddressQRSheet(item.address)
+            }
+            .fullScreenCover(item: $profilePhotoPreview) { preview in
+                if preview.isBanner {
+                    KNSBannerFullscreenView(bannerURLString: preview.link, title: posterDisplayName(preview.address))
+                } else {
+                    KNSAvatarFullscreenView(
+                        avatarURLString: preview.link,
+                        fallbackText: posterDisplayName(preview.address),
+                        title: posterDisplayName(preview.address),
+                        contactAddress: preview.address
+                    )
+                }
+            }
+            // The profile's Tip and a tip on one of its posts (audit 2026-12-01-3 P1): the
+            // feed's sheet can't present over this cover.
+            .sheet(item: $profileTipTarget) { target in
+                tipSheet(target)
+            }
             .navigationDestination(isPresented: Binding(
                 get: { posterProfileFollowListKind != nil },
                 set: { if !$0 { posterProfileFollowListKind = nil } }
@@ -5456,6 +5545,59 @@ struct KaPostsView: View {
         }
     }
 
+    struct ProfilePhotoPreview: Identifiable {
+        let address: String
+        let isBanner: Bool
+        let link: String?
+        var id: String { address + (isBanner ? "#banner" : "#avatar") }
+    }
+
+    private struct PosterAddressQR: Identifiable {
+        let address: String
+        var id: String { address }
+    }
+
+    /// Someone's Chatting Address from their Posts profile (owner, 2026-12-01): the QR, tap
+    /// anywhere to copy, and View in Explorer.
+    private func posterAddressQRSheet(_ address: String) -> some View {
+        NavigationStack {
+            AddressReceiveView(
+                title: posterDisplayName(address),
+                address: address,
+                addressLabel: AppLocalization.string("Chatting Address"),
+                notes: [ReceiveNotes.kaspaAndKusdt],
+                icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
+            )
+            .safeAreaInset(edge: .bottom) {
+                if let url = settingsViewModel.settings.kaspaExplorer.addressURL(for: address) {
+                    Button {
+                        Haptics.impact(.light)
+                        profileQRAddress = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { UIApplication.shared.open(url) }
+                    } label: {
+                        Label("View in Explorer", systemImage: "safari")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 50)
+                            .foregroundColor(.accentColor)
+                            .background(Capsule().fill(.regularMaterial))
+                            .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+                    .background(.bar)
+                }
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("Done") { profileQRAddress = nil }
+                }
+            }
+        }
+    }
+
     /// The 1:1 chat with this poster, right here in KaChat (Chats): every KaPosts screen closes
     /// first, as for a tap on the dock copy.
     private func openInKaChat(_ address: String) {
@@ -5477,11 +5619,31 @@ struct KaPostsView: View {
     /// Posts whose currency tip is waiting for a KAS price (`tip`).
     @MainActor private static var tipPriceWaits: Set<UUID> = []
 
+    /// The tip sheet, the same on every surface. A tip naming a post counts on it once sent.
+    private func tipSheet(_ target: TipTarget) -> some View {
+        KaPostTipFlow(address: target.address, displayName: posterDisplayName(target.address), tip: target.tip,
+                      initialError: target.failure, asset: target.asset, onTipped: { countTip(target.tip) })
+    }
+
+    /// Shows the tip sheet from the surface the tap came from: only the hierarchy on screen can
+    /// present over it, so a tip on an open post or a profile's post showed nothing until it
+    /// closed when this always set the feed's `tipTarget` (audit 2026-12-01-3 P1). Exactly one
+    /// state is set, so exactly one sheet presents.
+    private func presentTip(_ target: TipTarget, level: QuoteComposerLevel) {
+        switch level {
+        case .feed: tipTarget = target
+        case .profile: profileTipTarget = target
+        case .thread: threadTipTarget = target
+        case .menu: menuTipTarget = target
+        }
+    }
+
     /// KaPosts "Tip" button: quick amount dialog, then a DIRECT send through
     /// ChatService.sendPayment - destination and funding follow the same Chats Payment
     /// Privacy rules as an in-chat payment (privacy pool address when available, else the
     /// poster's chatting address), and the payment bubble lands in the 1:1 chat.
-    private func tip(_ post: DraftPost) {
+    /// `level` is the surface the tap came from, which owns the tip sheet (audit 2026-12-01-3 P1).
+    private func tip(_ post: DraftPost, level: QuoteComposerLevel = .feed) {
         let address = post.posterAddress
         let tipOwner = WalletManager.shared.currentWallet?.publicAddress
         guard address != tipOwner else { return }
@@ -5500,7 +5662,7 @@ struct KaPostsView: View {
         switch settings.kaPostsTipAssetInUse {
         case .kaspa: break
         case .kusdt, nil:
-            tipTarget = TipTarget(address: address, tip: target, asset: settings.kaPostsTipAssetInUse)
+            presentTip(TipTarget(address: address, tip: target, asset: settings.kaPostsTipAssetInUse), level: level)
             return
         }
         // A default tip set in a currency sends what it is worth in KAS right now.
@@ -5511,7 +5673,7 @@ struct KaPostsView: View {
             let send: (Double) -> Void = { price in
                 // Checked conversion: a huge saved amount at a tiny price would trap `UInt64(_:)`.
                 guard let sompi = KaPostsSettingsView.sompi(fiat: fiat, price: price) else {
-                    tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
+                    presentTip(TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice), level: level)
                     return
                 }
                 guard sompi >= KaPostsSettingsView.instantTipMinimumSompi else {
@@ -5519,7 +5681,7 @@ struct KaPostsView: View {
                     return
                 }
                 guard sompi <= KaPostsSettingsView.instantTipLimitSompi else {
-                    tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
+                    presentTip(TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice), level: level)
                     return
                 }
                 sendDefaultTip(sompi, to: address, tip: target, postId: postId, fiatText: fiatText)
@@ -5554,13 +5716,13 @@ struct KaPostsView: View {
                 return
             }
             guard amount <= KaPostsSettingsView.instantTipLimitSompi else {
-                tipTarget = TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice)
+                presentTip(TipTarget(address: address, tip: target, failure: KaPostsSettingsView.instantTipLimitNotice), level: level)
                 return
             }
             sendDefaultTip(amount, to: address, tip: target, postId: post.id)
             return
         }
-        tipTarget = TipTarget(address: address, tip: target)
+        presentTip(TipTarget(address: address, tip: target), level: level)
     }
 
     /// KaPosts > Settings > "Send a default tip instantly": the configured amount goes out at
@@ -5811,9 +5973,10 @@ struct KaPostsView: View {
             onLike: { toggleLike(post) },
             onDislike: { toggleDislike(post) },
             onRepost: { handleRepostTap(post) },
-            // My-profile cell: this profile lives inside the side-menu sheet (a level
-            // ABOVE feedLayer), so the composer has to present from that sheet.
-            onRepostAction: { handleRepostAction(post, $0, level: .menu) },
+            // My-profile cell: inside the side-menu sheet the composer presents from that sheet;
+            // on the Profile tab (rootMode .myProfile) the profile is the root, where only the
+            // profile-level composer is attached (the menu one never showed, so Quote did nothing).
+            onRepostAction: { handleRepostAction(post, $0, level: rootMode == .myProfile ? .profile : .menu) },
             onOpenQuoted: { txId in Task { await openSharedPost(txId: txId) } },
             onEdit: { editPost(post, newText: $0) },
                             onDelete: { deletePost(post) },
@@ -5844,7 +6007,7 @@ struct KaPostsView: View {
             onViewEngagement: { kaPostsPresent { engagementTarget = post } },
             onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
             onOpenProfile: {},
-            onTip: { tip(post) },
+            onTip: { tip(post, level: .profile) },
             onLike: { toggleLike(post) },
             onDislike: { toggleDislike(post) },
             onRepost: { handleRepostTap(post) },
@@ -6046,7 +6209,9 @@ struct KaPostsView: View {
     /// `now` is the Scheduled list's minute tick, so the pencil goes at the cutoff (audit
     /// 2026-12-01 M5).
     private func canEditScheduled(_ entry: KaPostScheduledEntry, now: Date = Date()) -> Bool {
-        entry.status == .scheduled && entry.notBefore.timeIntervalSince(now) > Self.scheduledEditMargin
+        // On the indexer's clock when it runs ahead of the phone's (audit 2026-12-01-2 L15).
+        entry.status == .scheduled
+            && entry.notBefore.timeIntervalSince(KaPostsAPIClient.shared.indexerAwareNow(now)) > Self.scheduledEditMargin
             && !scheduledStore.editing.contains(entry.id)
     }
 
@@ -6062,10 +6227,22 @@ struct KaPostsView: View {
     private func saveScheduledEdit(_ entry: KaPostScheduledEntry, text: String, at date: Date) {
         guard text != entry.text || date != entry.notBefore else { return }
         let owner = WalletManager.shared.currentWallet?.publicAddress
+        // Every refusal keeps the edited words in the owner's Drafts and says so (audit
+        // 2026-12-01-2 L12): the composer has closed, so they'd be gone otherwise.
+        func refuse(_ message: String) {
+            guard text != entry.text, let owner, draftStore.saveRescued(text: text, forWallet: owner) else {
+                scheduledCancelError = message
+                return
+            }
+            let kept = owner == WalletManager.shared.currentWallet?.publicAddress
+                ? AppLocalization.string("Your changes are saved in Drafts.")
+                : AppLocalization.string("Your changes are saved in that account's Drafts.")
+            scheduledCancelError = message + " " + kept
+        }
         // Everything is said on the Scheduled screen's own alert: the feed's toasts sit behind
         // its sheet.
         guard scheduledStore.beginEditing(entry.id) else {
-            scheduledCancelError = AppLocalization.string("This post is busy right now. Try again in a moment.")
+            refuse(AppLocalization.string("This post is busy right now. Try again in a moment."))
             return
         }
         Task {
@@ -6077,11 +6254,11 @@ struct KaPostsView: View {
                 // The stored copy: it carries every earlier version's id.
                 guard let current = scheduledStore.entries.first(where: { $0.id == entry.id }),
                       current.status == .scheduled else {
-                    scheduledCancelError = AppLocalization.string("This post changed while you were editing it, so your changes weren't saved.")
+                    refuse(AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
                     return
                 }
-                guard current.notBefore.timeIntervalSinceNow > Self.scheduledEditMargin else {
-                    scheduledCancelError = AppLocalization.string("This post is about to go out, so it can't be edited.")
+                guard current.notBefore.timeIntervalSince(KaPostsAPIClient.shared.indexerAwareNow()) > Self.scheduledEditMargin else {
+                    refuse(AppLocalization.string("This post is about to go out, so it can't be edited."))
                     return
                 }
                 let mentions = await Self.mentionedPubkeys(in: text)
@@ -6094,7 +6271,7 @@ struct KaPostsView: View {
                 let previousIds: [String]
                 switch await scheduledStore.cancelForEdit(entry.id, margin: Self.scheduledEditMargin) {
                 case .refused(let message):
-                    scheduledCancelError = message
+                    refuse(message)
                     return
                 case .cancelled(let original):
                     previousIds = (original.previousIds ?? []) + [original.id]
@@ -6122,7 +6299,7 @@ struct KaPostsView: View {
                         scheduledCancelError = Self.failureText(AppLocalization.string("Couldn't save the changes"), error)
                     }
                 } else {
-                    scheduledCancelError = Self.failureText(AppLocalization.string("Couldn't save the changes"), error)
+                    refuse(Self.failureText(AppLocalization.string("Couldn't save the changes"), error))
                 }
             }
         }
@@ -6175,7 +6352,8 @@ struct KaPostsView: View {
                                     }
                                 }
                                 .foregroundColor(scheduledTint(entry))
-                                if let error = entry.error, entry.status == .failed {
+                                // A cancel the indexer made says so too (audit 2026-12-01-2 M5).
+                                if let error = entry.error, entry.status == .failed || entry.status == .cancelled {
                                     Text(error)
                                         .font(.caption2)
                                         .foregroundColor(.secondary)
@@ -6397,7 +6575,7 @@ struct KaPostsView: View {
                                     onViewEngagement: { kaPostsPresent { engagementTarget = post } },
                                     onFollowToggle: { toggleFollowSubmitting(address: post.posterAddress, pubkey: post.posterPubkey) },
                                     onOpenProfile: {},
-                                    onTip: { tip(post) },
+                                    onTip: { tip(post, level: .menu) },
                             onLike: { toggleLike(post) },
                                     onDislike: { toggleDislike(post) },
                                     onRepost: { handleRepostTap(post) },
@@ -6587,6 +6765,11 @@ struct KaPostsView: View {
                     // Nested sheet on the thread sheet's own content, so the funding card
                     // presents from in here rather than from MainTabView.
                     ZeroBalanceFundingSheetView()
+                }
+                // Tip on the open post or a comment in it, from in here for the same reason
+                // (audit 2026-12-01-3 P1).
+                .sheet(item: $threadTipTarget) { target in
+                    tipSheet(target)
                 }
                 .sheet(item: $threadEngagementTarget) { target in
                     // Post Activity from INSIDE the open thread - same nested-sheet rule as
@@ -9192,25 +9375,15 @@ struct KaPostTipSheet: View {
                     .padding(.top, 8)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    reviewRow("To") {
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text(verbatim: displayName).fontWeight(.semibold)
-                            Text(verbatim: address)
-                                .font(.caption.monospaced())
-                                .foregroundColor(.secondary)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                        }
-                    }
+                    // both sides with their picture, name and full address, as every send's Review
+                    // (owner, 2026-12-01)
+                    SendReviewParty(label: "To", address: address, name: displayName, isRecipient: true)
                     Divider()
-                    reviewRow("From") {
-                        VStack(alignment: .trailing, spacing: 2) {
+                    if let fromAddress = source.address {
+                        SendReviewParty(label: "From", address: fromAddress, fallbackName: sourceTitle)
+                    } else {
+                        reviewRow("From") {
                             Text(verbatim: sourceTitle).fontWeight(.semibold)
-                            if let fromAddress = source.address {
-                                Text(verbatim: "\(fromAddress.prefix(14))...\(fromAddress.suffix(6))")
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                            }
                         }
                     }
                     Divider()
@@ -11981,18 +12154,18 @@ struct KaPostsNotificationsView: View {
                 }
             }
 
-            /// In the in-app language (audit 2026-11-24 #31): the row draws it after the name.
-            var actionText: String {
+            /// The row's key, with the name in it (audit 2026-12-01-2 L14).
+            var headlineKey: String {
                 switch self {
-                case .like: return AppLocalization.string("liked your post")
-                case .dislike: return AppLocalization.string("disliked your post")
-                case .reply: return AppLocalization.string("replied to your post")
-                case .quote: return AppLocalization.string("quoted your post")
-                case .repost: return AppLocalization.string("reposted your post")
-                case .follow: return AppLocalization.string("followed you")
-                case .mention: return AppLocalization.string("mentioned you in a post")
-                case .tip: return AppLocalization.string("tipped your post")
-                case .other: return AppLocalization.string("interacted with your post")
+                case .like: return "%@ liked your post"
+                case .dislike: return "%@ disliked your post"
+                case .reply: return "%@ replied to your post"
+                case .quote: return "%@ quoted your post"
+                case .repost: return "%@ reposted your post"
+                case .follow: return "%@ followed you"
+                case .mention: return "%@ mentioned you in a post"
+                case .tip: return "%@ tipped your post"
+                case .other: return "%@ interacted with your post"
                 }
             }
         }
@@ -12009,12 +12182,31 @@ struct KaPostsNotificationsView: View {
         /// Tips only: what the tip paid, in sompi.
         var tipAmountSompi: UInt64? = nil
 
-        /// "tipped your post: 1.5 KAS" for a tip, else the kind's own text.
-        var actionText: String {
+        /// The row's sentence with `name` in bold, from one key per action with the name in it,
+        /// so each language puts the name where its word order wants it (audit 2026-12-01-2 L14).
+        func headline(name: String) -> AttributedString {
+            let locale = AppLocalization.locale
+            // Formatted around a stand-in, then split there, so the bold range is the name's
+            // place in the sentence whatever the name contains.
+            let mark = "\u{E000}"
+            let sentence: String
             if kind == .tip, let tipAmountSompi {
-                return "\(kind.actionText): \(KaspaUnit.plain(tipAmountSompi)) \(KaspaUnit.symbol)"
+                sentence = String(format: AppLocalization.string("%1$@ tipped your post: %2$@"), locale: locale,
+                                  mark, "\(KaspaUnit.plain(tipAmountSompi)) \(KaspaUnit.symbol)")
+            } else {
+                sentence = String(format: AppLocalization.string(kind.headlineKey), locale: locale, mark)
             }
-            return kind.actionText
+            var result = AttributedString()
+            let pieces = sentence.components(separatedBy: mark)
+            for (position, piece) in pieces.enumerated() {
+                if position > 0 {
+                    var bold = AttributedString(name)
+                    bold.inlinePresentationIntent = .stronglyEmphasized
+                    result += bold
+                }
+                result += AttributedString(piece)
+            }
+            return result
         }
     }
 
@@ -12291,8 +12483,7 @@ struct KaPostsNotificationsView: View {
                     .offset(x: 4, y: 4)
             }
             VStack(alignment: .leading, spacing: 3) {
-                (Text(displayName(for: item.actorAddress)).fontWeight(.bold)
-                    + Text(verbatim: " \(item.actionText)"))
+                Text(item.headline(name: displayName(for: item.actorAddress)))
                     .font(.subheadline)
                     .lineLimit(2)
                 if let snippet = item.snippet, !snippet.isEmpty {

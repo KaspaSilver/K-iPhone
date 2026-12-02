@@ -14,6 +14,18 @@ enum ChessText {
         String(format: AppLocalization.string(key), locale: AppLocalization.locale, arguments: args)
     }
 
+    /// A piece's name, for VoiceOver on the promotion choices (audit 2026-12-01 L40).
+    static func pieceName(_ type: ChessPieceType) -> String {
+        switch type {
+        case .queen: return string("Queen")
+        case .rook: return string("Rook")
+        case .bishop: return string("Bishop")
+        case .knight: return string("Knight")
+        case .pawn: return string("Pawn")
+        case .king: return string("King")
+        }
+    }
+
     /// m:ss
     static func clock(_ ms: Int64) -> String {
         let seconds = Int(max(0, ms) / 1000)

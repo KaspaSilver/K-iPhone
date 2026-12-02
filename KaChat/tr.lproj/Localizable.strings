@@ -1088,8 +1088,6 @@
 "Check your paper" = "Kâğıdını kontrol et";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "Her kutuya dokunup o kelimeyi yazdığın kâğıttan yaz; böylece kopyanın doğru olduğundan emin ol.";
 "See My Words Again" = "Kelimelerimi Tekrar Göster";
-"Word %lld" = "Kelime %lld";
-"Type word %lld here" = "Buraya %lld. kelimeyi yaz";
 "Write down your passphrase" = "Parola ifadeni yaz";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "Bu hesap için parola ifadesi de gerekiyor. 12 veya 24 kelimen tek başına hesabı geri getirmez. Büyük harfler ve boşluklar dahil, aynen yaz.";
 "That doesn't match. Check your paper, or go back to see it again." = "Eşleşmiyor. Kâğıdını kontrol et veya tekrar görmek için geri dön.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "Yatırma Adresi";
 "Status: %@" = "Durum: %@";
 "Swap failed" = "Takas başarısız oldu";
-"Already holds this swap - adding it again double-counts it." = "Bu takas zaten var - tekrar eklemek onu iki kez sayar.";
-"The swap lands in this portfolio." = "Takas bu portföye eklenir.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "%1$@ KAS alımı, %2$@ fiyatla - hangi portföye ekleneceğini seçin.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "%1$@ KAS satışı, %2$@ fiyatla - hangi portföye ekleneceğini seçin.";
 "Destination tag (optional)" = "Hedef etiketi (isteğe bağlı)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "En son %lld gönderide arandı. Daha eskileri henüz okunmadı.";
 "Search older posts" = "Daha eski gönderilerde ara";
 "%lld read" = "%lld okundu";
-"liked your post" = "gönderini beğendi";
-"disliked your post" = "gönderini beğenmedi";
-"replied to your post" = "gönderine yanıt verdi";
-"quoted your post" = "gönderini alıntıladı";
-"reposted your post" = "gönderini yeniden paylaştı";
 "followed you" = "seni takip etti";
-"mentioned you in a post" = "bir gönderide senden bahsetti";
 "tipped your post" = "gönderine bahşiş verdi";
-"interacted with your post" = "gönderinle etkileşime geçti";
 "Bold" = "Kalın";
 "Italic" = "İtalik";
 "Underline" = "Altı çizili";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "Yaklaşık %@ %@ aldınız";
 "Added to Portfolio" = "Portföye eklendi";
 "What do you want to pay with?" = "Neyle ödemek istersiniz?";
-"What do you want for your Kaspa?" = "Kaspa'nız karşılığında ne istersiniz?";
 "Sell Kaspa" = "Kaspa Sat";
 "Buy/Sell History" = "Alım/Satım Geçmişi";
 "Sell Kaspa for %@" = "%@ karşılığında Kaspa sat";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld adresin";
 "Chatting address %@" = "Sohbet adresi %@";
 "Spending address %@" = "Harcama adresi %@";
-"tipped your post: %@" = "gönderine bahşiş verdi: %@";
 "Back to Top" = "En Üste Dön";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Gönderiler henüz Testnet'te kullanılamıyor";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Nereden satıyorsunuz?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa'nız bu adresten gönderilir ve kUSDT'niz aynı adrese gelir.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Adreslerinizden birindeki Kaspa ile ödeyin. kUSDT o adrese gelir.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Kuantum korumalı bir adres burada kullanılamaz.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "Sohbet Adresinize Para Yüklemek İçin Dokunun";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "İnsanların size mesaj attığı ve ödeme yaptığı adres.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "Hiç kullanılmamış yeni bir adres; böylece bu ödeme kullanıcı adınızdan ve sohbetlerinizden ayrı kalır.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "Ödeme almak için Sohbet Adresinizin QR kodunu gösterin veya adresi kopyalayın.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "Bu adres oturum açtığınız hesaba ait değil.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDT karşılığında satmak için normal bir adres seçin: kUSDT kuantum korumalı bir adreste tutulamaz.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT kuantum korumalı bir adreste tutulamaz, bu yüzden bu adres kUSDT için ödeme yapamaz.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "Bazı Adresler Görünür Kalıyor";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K kUSDT bakiyelerinizi kontrol edemedi, bu yüzden kUSDT tutuyor olabilecek adresler listede kalıyor. Bağlandığınızda Tümünü Gizle'yi tekrar deneyin.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K, Kaspa'nızın geleceği adresi hazırlayamadı. Hiçbir şey gönderilmedi. Tekrar deneyin.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS alımı – hangi portföye ekleneceğini seçin. Değeri otomatik olarak doldurulur.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS satışı – hangi portföye ekleneceğini seçin. Değeri otomatik olarak doldurulur.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Hiç kUSDT'niz yok. Önce kUSDT alın, sonra onunla Kaspa alın.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "Adreslerinizden birinden. kUSDT aynı adrese gelir.";
 "Pay with Debit Card" = "Banka Kartıyla Öde";
 "Pay by card. The kUSDT lands on one of your addresses." = "Kartla ödeyin. kUSDT adreslerinizden birine gelir.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa veya banka kartıyla ödeyin. kUSDT adreslerinizden birine gelir.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly havuzu işleminizi alıyor. K'yi açık tutun; bu birkaç saniye sürer.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Diğer Kriptolarla Kaspa";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "Kaspa ile kUSDT arasında, doğrudan adreslerinizden birinde takas yapın.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa ile Bitcoin, Ethereum, USDT ve daha fazlası arasında takas yapın.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "Cüzdan şifreleme anahtarına erişilemedi.";
+"Unsupported chat history format (version %lld)." = "Desteklenmeyen sohbet geçmişi biçimi (sürüm %lld).";
+"No messages found in the selected archive." = "Seçilen arşivde mesaj bulunamadı.";
+"No active account. Log in and try again." = "Etkin hesap yok. Giriş yapıp tekrar deneyin.";
+"The indexer connection is not available. Check Connection Settings and try again." = "İndeksleyici bağlantısı kullanılamıyor. Bağlantı Ayarları'nı kontrol edip tekrar deneyin.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "Yeniden eşitleme sırasında etkin hesap değişti. Kurtarılan mesajlar korundu.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "İletişim istekleri indeksleyiciden yeniden alınamadı. Kurtarılan mesajlar korundu; daha iyi bir bağlantıyla tekrar deneyin.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "Ödemeler indeksleyiciden yeniden alınamadı. Kurtarılan mesajlar korundu; daha iyi bir bağlantıyla tekrar deneyin.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "%2$lld sohbetten %1$lld tanesi yeniden eşitlenemedi. Kurtarılan mesajlar korundu; daha iyi bir bağlantıyla tekrar deneyin.";
+"Update K to use usernames." = "Kullanıcı adlarını kullanmak için K'yi güncelleyin.";
+"Usernames are still loading. Try again in a moment." = "Kullanıcı adları hâlâ yükleniyor. Birazdan tekrar deneyin.";
+"Something went wrong with usernames. Try again in a moment." = "Kullanıcı adlarında bir sorun oluştu. Birazdan tekrar deneyin.";
+"Queen" = "Vezir";
+"Rook" = "Kale";
+"Bishop" = "Fil";
+"Knight" = "At";
+"Pawn" = "Piyon";
+"King" = "Şah";
+"That doesn't look like a valid Kaspa address." = "Bu geçerli bir Kaspa adresine benzemiyor.";
+"No new transactions found for this address." = "Bu adres için yeni işlem bulunamadı.";
+"No active portfolio to import into." = "İçe aktarılacak etkin bir portföy yok.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "Bu adresin işlemleri alınamadı. Bağlantınızı kontrol edip tekrar deneyin.";
+"Fetching transactions…" = "İşlemler alınıyor…";
+"Fetching transactions… (%lld)" = "İşlemler alınıyor… (%lld)";
+"Fetching prices…" = "Fiyatlar alınıyor…";
+"Portfolio %lld" = "Portföy %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Bir Kaspa düğümüne ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.";
+"No Kaspa node answered. Try again in a moment." = "Hiçbir Kaspa düğümü yanıt vermedi. Birazdan tekrar deneyin.";
+"That doesn't look like a valid server URL." = "Bu geçerli bir sunucu URL'si gibi görünmüyor.";
+"Nextcloud rejected the username or app password." = "Nextcloud kullanıcı adını veya uygulama parolasını reddetti.";
+"Sign in to a K account before connecting Nextcloud." = "Nextcloud'u bağlamadan önce bir K hesabına giriş yapın.";
+"Nextcloud returned HTTP %lld." = "Nextcloud HTTP %lld döndürdü.";
+"Unexpected response from the Nextcloud server." = "Nextcloud sunucusundan beklenmeyen yanıt.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Yedek indirmesi erken durdu (%lld / %lld bayt). Sunucuda hiçbir şey değişmedi, bu yüzden tekrar denemek güvenli.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud yedek dosyasını kilitledi (HTTP 423): başka bir cihaz veya eşitleme şu anda onu okuyor ya da yazıyor. Bir dakika sonra tekrar deneyin. Sürekli oluyorsa sunucudaki kilit takılı kalmıştır - occ ile temizleyin (bakım modunu açın, dosya kilitlerini boşaltın, kapatın).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Yedek yüklemesi kesildi: sunucu %lld / %lld bayt kaydetti. Bu cihaz ile Nextcloud arasındaki bir şey büyük yüklemeleri erken sonlandırıyor.";
+"Could not decrypt the backup. It may belong to a different account." = "Yedeğin şifresi çözülemedi. Başka bir hesaba ait olabilir.";
+"The wallet key needed to encrypt the backup is not available." = "Yedeği şifrelemek için gereken cüzdan anahtarı kullanılamıyor.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "Bu dosya şifrelenmiş bir KaChat arşivi değil, bu yüzden içe aktarılamaz.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "Bu gönderinin coinleri şu anda kullanılamıyor, bu yüzden değişikliklerin kaydedilmedi. Birazdan tekrar dene.";
+"This post was cancelled on the server, so it won't go out." = "Bu gönderi sunucuda iptal edildi, bu yüzden gönderilmeyecek.";
+"Your changes are saved in Drafts." = "Değişikliklerin Taslaklara kaydedildi.";
+"Your changes are saved in that account's Drafts." = "Değişikliklerin o hesabın Taslaklarına kaydedildi.";
+"Turn Off Posts?" = "Gönderiler kapatılsın mı?";
+"Turn Off Posts" = "Gönderileri Kapat";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 zamanlanmış gönderi iptal edilecek. Metni Taslaklarda saklanır.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d zamanlanmış gönderi iptal edilecek. Metinleri Taslaklarda saklanır.";
+"Swap Outcome Unknown" = "Takasın Sonucu Bilinmiyor";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Bu tutar, para üstünün çoğu ağ ücreti olarak gitmeden bu coinlerden gönderilemez. Biraz daha büyük bir tutar deneyin veya önce bu adresi birleştirin.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "Bu geçerli bir Kaspa genişletilmiş açık anahtarı (kpub) gibi görünmüyor.";
+"The scanned transaction isn't signed." = "Taranan işlem imzalı değil.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "İmzalı işlemin girdi sayısı farklı, bu yüzden yayınlanmayacak.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "İmzalı işlemin çıktı sayısı farklı, bu yüzden yayınlanmayacak.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "İmzalı işlemin %lld numaralı çıktısı imzaya gönderilenle eşleşmiyor, bu yüzden yayınlanmayacak.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "İmzalı işlemin %lld numaralı girdisi imzaya gönderilenle eşleşmiyor, bu yüzden yayınlanmayacak.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "%lld numaralı girdi imzalanmadı, bu yüzden işlem yayınlanmayacak.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Bir imza 64 yerine %lld bayt uzunluğunda döndü, bu yüzden işlem yayınlanmayacak.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "%lld numaralı girdi, işlemin tamamını kapsamayan bir imza türüyle imzalandı, bu yüzden yayınlanmayacak.";

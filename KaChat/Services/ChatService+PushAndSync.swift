@@ -43,12 +43,14 @@ extension ChatService {
 
         var errorDescription: String? {
             switch self {
+            // shown in Settings' archive toasts, so in the app's language (audit 2026-12-01-2 M9)
             case .encryptionKeyUnavailable:
-                return "Failed to access wallet encryption key."
+                return AppLocalization.string("Failed to access wallet encryption key.")
             case .unsupportedVersion(let version):
-                return "Unsupported chat history format (version \(version))."
+                return String(format: AppLocalization.string("Unsupported chat history format (version %lld)."),
+                              locale: AppLocalization.locale, Int64(version))
             case .emptyArchive:
-                return "No messages found in the selected archive."
+                return AppLocalization.string("No messages found in the selected archive.")
             }
         }
     }
@@ -1037,7 +1039,9 @@ extension ChatService {
         sender: String,
         amount: UInt64?,
         payload: String?,
-        timestamp: Int64
+        timestamp: Int64,
+        mempoolEntry: MempoolEntryResult? = nil,
+        prefetchedTransaction: KaspaFullTransactionResponse? = nil
     ) async -> Bool {
         guard let wallet = WalletManager.shared.currentWallet else {
             AppLog.log("[ChatService] No wallet for push payment")
@@ -1058,9 +1062,17 @@ extension ChatService {
         let isOutgoing = sender == myAddress
         let privateKey = WalletManager.shared.getPrivateKey()
 
-        if let tx = await fetchKaspaTransaction(txId: txId),
+        // The transaction is read once and handed to the resolver below (audit 2026-12-01-2
+        // L21: it was fetched twice).
+        let fullTx: KaspaFullTransactionResponse?
+        if let prefetchedTransaction {
+            fullTx = prefetchedTransaction
+        } else {
+            fullTx = await fetchKaspaTransaction(txId: txId)
+        }
+        if let fullTx,
            await handleKNSOperationTransactionIfNeeded(
-            tx,
+            fullTx,
             myAddress: myAddress,
             source: "kns-push-payment"
            ) {
@@ -1095,13 +1107,41 @@ extension ChatService {
         // An incoming payment is always checked against its transaction (audit 2026-12-01 L10):
         // one that pays nothing to this account (a push queued for another account, or a
         // made-up one) isn't filed with `receiver = myAddress`, and the amount shown is what the
-        // transaction pays here, not what the push or its payload claims. Not on the API yet
-        // reads the same way: the caller queues it and tries again.
-        if let details = await resolvePaymentDetailsFromKaspa(
-            txId: txId,
-            senderHint: sender,
-            myAddress: myAddress
-        ) {
+        // transaction pays here, not what the push or its payload claims. Not on the REST API
+        // yet, the node's mempool copy answers the same question, so a fresh payment shows
+        // without waiting for the API (audit 2026-12-01-2 L21); in neither, the caller queues it
+        // and tries again.
+        let details: (receiver: String, amount: UInt64, payload: String?)?
+        // Filed from the node's mempool copy, not the REST API (audit 2026-12-01-3 C4).
+        var filedFromMempool = false
+        if let fullTx {
+            details = Self.paymentDetails(
+                outputs: fullTx.outputs.compactMap { output -> (address: String, amount: UInt64)? in
+                    guard let addr = output.scriptPublicKeyAddress, !addr.isEmpty else { return nil }
+                    return (address: addr, amount: output.amount)
+                },
+                payload: fullTx.payload,
+                senderHint: sender,
+                myAddress: myAddress
+            )
+        } else {
+            var entry = mempoolEntry
+            if entry == nil {
+                entry = await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1)
+            }
+            if let entry {
+                details = Self.paymentDetails(
+                    outputs: entry.outputs.filter { !$0.address.isEmpty },
+                    payload: entry.payload.isEmpty ? nil : entry.payload,
+                    senderHint: sender,
+                    myAddress: myAddress
+                )
+                filedFromMempool = details != nil
+            } else {
+                details = nil
+            }
+        }
+        if let details {
             receiver = details.receiver
             if !isOutgoing {
                 if let claimed = resolvedAmount, claimed != details.amount {
@@ -1151,7 +1191,63 @@ extension ChatService {
             myAddress: myAddress,
             privateKey: privateKey
         )
+        if filedFromMempool && !isOutgoing {
+            followMempoolFiledPayment(txId: txId, walletAddress: myAddress)
+        }
         return true
+    }
+
+    /// Incoming payments filed from the node's mempool copy and still being followed (audit
+    /// 2026-12-01-3 C4). In memory: a relaunch's sync reads payments from the indexer, which
+    /// only has accepted ones.
+    private static var followedMempoolPayments: Set<String> = []
+
+    /// A payment filed from the mempool may never be accepted (a double spend, or dropped), and
+    /// nothing corrected it (audit 2026-12-01-3 C4). Checked again against the REST API over
+    /// about 20 minutes: kept as soon as the API has it accepted, or while the API can't say or
+    /// the node still holds it; removed only when the API answers that it doesn't know it (or
+    /// that it wasn't accepted), the node no longer holds it, and 20 minutes have passed (an
+    /// accepted transaction is on the API within seconds). Not added to `DeletedMessageLog`, so if it was real after all, the next fetch
+    /// that serves it files it again.
+    private func followMempoolFiledPayment(txId: String, walletAddress: String) {
+        guard Self.followedMempoolPayments.insert(txId).inserted else { return }
+        Task { @MainActor [weak self] in
+            defer { Self.followedMempoolPayments.remove(txId) }
+            // seconds to wait before each check; the last is 20 minutes after filing
+            let waits: [UInt64] = [60, 240, 300, 600]
+            for (index, wait) in waits.enumerated() {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                guard let self, self.isActiveWallet(walletAddress) else { return }
+                guard let known = await self.restKnowsTransaction(txId: txId) else { continue }
+                if known { return }
+                guard index == waits.count - 1 else { continue }
+                if await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1) != nil { return }
+                guard self.isActiveWallet(walletAddress),
+                      let message = await self.findLocalMessage(txId: txId),
+                      message.messageType == .payment, !message.isOutgoing,
+                      !self.isNoticeBubble(txId) else { return }
+                AppLog.log("[ChatService] Payment %@ filed from the mempool never reached the API, removed",
+                           String(txId.prefix(12)))
+                self.removeMessage(txId: txId)
+                self.messageStore.deleteMessage(txId: txId)
+                self.saveMessages()
+                self.scheduleBadgeUpdate()
+            }
+        }
+    }
+
+    /// Whether the REST API has this transaction as accepted: true (served, not marked
+    /// unaccepted), false (404, or served with `is_accepted` false), nil when it can't say (no
+    /// URL, a network error, any other status). Only a definite answer counts (audit
+    /// 2026-12-01-3 C4), so an API outage never removes a payment.
+    private func restKnowsTransaction(txId: String) async -> Bool? {
+        guard let url = kaspaRestURL(path: "/transactions/\(txId)") else { return nil }
+        guard let result = try? await URLSession.shared.data(for: Self.timedRequest(url)),
+              let http = result.1 as? HTTPURLResponse else { return nil }
+        if http.statusCode == 404 { return false }
+        guard (200...299).contains(http.statusCode) else { return nil }
+        let tx = try? JSONDecoder().decode(KaspaFullTransactionResponse.self, from: result.0)
+        return tx?.isAccepted != false
     }
 
     /// Fetch a payment by txId (used when push payload is missing)
@@ -1184,18 +1280,18 @@ extension ChatService {
             )
         }
 
-        if let entry = await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1) {
-            if !entry.payload.isEmpty, Self.isPaymentRawPayload(entry.payload) {
-                if await addPaymentFromPush(
-                    txId: txId,
-                    sender: sender,
-                    amount: amount,
-                    payload: entry.payload,
-                    timestamp: timestamp
-                ) {
-                    return true
-                }
-            }
+        if let entry = await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1),
+           !entry.payload.isEmpty, Self.isPaymentRawPayload(entry.payload) {
+            // addPaymentFromPush reads the REST API itself and falls back to this entry, so a
+            // refusal there is final: no second round of fetches (audit 2026-12-01-2 L21).
+            return await addPaymentFromPush(
+                txId: txId,
+                sender: sender,
+                amount: amount,
+                payload: entry.payload,
+                timestamp: timestamp,
+                mempoolEntry: entry
+            )
         }
 
         if let fullTx = await fetchKaspaTransaction(txId: txId) {
@@ -1204,7 +1300,8 @@ extension ChatService {
                 sender: sender,
                 amount: amount,
                 payload: fullTx.payload,
-                timestamp: timestamp
+                timestamp: timestamp,
+                prefetchedTransaction: fullTx
             )
         }
 
@@ -1265,7 +1362,8 @@ extension ChatService {
                     sender: sender,
                     amount: nil,
                     payload: entry.payload,
-                    timestamp: timestamp
+                    timestamp: timestamp,
+                    mempoolEntry: entry
                 )
             }
             if let decrypted = await decryptContextualMessageFromRawPayload(entry.payload, privateKey: privateKey) {
@@ -1347,7 +1445,8 @@ extension ChatService {
                     sender: sender,
                     amount: nil,
                     payload: payload,
-                    timestamp: Int64(clamping: ts)
+                    timestamp: Int64(clamping: ts),
+                    prefetchedTransaction: fullTx
                 )
             }
             if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
@@ -1433,18 +1532,37 @@ extension ChatService {
             return nil
         }
 
+        return Self.paymentDetails(
+            outputs: fullTx.outputs.compactMap { output -> (address: String, amount: UInt64)? in
+                guard let addr = output.scriptPublicKeyAddress, !addr.isEmpty else { return nil }
+                return (address: addr, amount: output.amount)
+            },
+            payload: fullTx.payload,
+            senderHint: senderHint,
+            myAddress: myAddress
+        )
+    }
+
+    /// Who a payment went to and how much, from its outputs (the REST API's or the node's
+    /// mempool copy): outgoing, the smallest output to someone else; incoming, everything paid
+    /// to this account, nil when that's nothing.
+    nonisolated static func paymentDetails(
+        outputs: [(address: String, amount: UInt64)],
+        payload: String?,
+        senderHint: String,
+        myAddress: String
+    ) -> (receiver: String, amount: UInt64, payload: String?)? {
         var totalToUs: UInt64 = 0
         var outputsToOthers: [(address: String, amount: UInt64)] = []
 
-        for output in fullTx.outputs {
-            guard let addr = output.scriptPublicKeyAddress, !addr.isEmpty else { continue }
-            if addr == myAddress {
+        for output in outputs {
+            if output.address == myAddress {
                 // REST's amounts: a sum past UInt64.max is a made-up transaction, not a crash (R6)
                 let (sum, overflow) = totalToUs.addingReportingOverflow(output.amount)
                 if overflow { return nil }
                 totalToUs = sum
             } else {
-                outputsToOthers.append((address: addr, amount: output.amount))
+                outputsToOthers.append((address: output.address, amount: output.amount))
             }
         }
 
@@ -1452,13 +1570,13 @@ extension ChatService {
             guard let recipient = outputsToOthers.min(by: { $0.amount < $1.amount }) else {
                 return nil
             }
-            return (receiver: recipient.address, amount: recipient.amount, payload: fullTx.payload)
+            return (receiver: recipient.address, amount: recipient.amount, payload: payload)
         }
 
         guard totalToUs > 0 else {
             return nil
         }
-        return (receiver: myAddress, amount: totalToUs, payload: fullTx.payload)
+        return (receiver: myAddress, amount: totalToUs, payload: payload)
     }
 
 }

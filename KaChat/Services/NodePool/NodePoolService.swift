@@ -636,7 +636,7 @@ final class NodePoolService: ObservableObject {
         await updatePoolStats()
 
         guard allowRestFallback else {
-            throw lastError ?? KasiaError.networkError("All endpoints failed")
+            throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
         }
 
         // Every gRPC endpoint failed (or none were eligible) - fall back to the Kaspa REST API
@@ -652,7 +652,7 @@ final class NodePoolService: ObservableObject {
             AppLog.log("[NodePool] getUtxosByAddresses REST fallback failed: %@", error.localizedDescription)
         }
 
-        throw lastError ?? KasiaError.networkError("All endpoints failed")
+        throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
     }
 
     // MARK: - REST Fallback (UTXO reads)
@@ -776,7 +776,12 @@ final class NodePoolService: ObservableObject {
     ///
     /// `escalateOrphan: false` stops it resubmitting with `allowOrphan: true` after orphan
     /// rejections, for sends that move money and must not sit in a node's orphan pool.
-    func submitTransaction(_ transaction: KaspaRpcTransaction, allowOrphan: Bool = false, escalateOrphan: Bool = true) async throws -> (txId: String, endpoint: String) {
+    ///
+    /// `marksUnknownOutcome`: only a send that moves money out (a payment, a withdrawal, a swap's
+    /// send) has its coins remembered after an unknown outcome, so the next automatic pick leads
+    /// with one of them. A message's or a self-send's would steer the next payment onto a coin
+    /// that may already be spent, refused as a double spend (audit 2026-12-01-2 L3).
+    func submitTransaction(_ transaction: KaspaRpcTransaction, allowOrphan: Bool = false, escalateOrphan: Bool = true, marksUnknownOutcome: Bool = false) async throws -> (txId: String, endpoint: String) {
         let spent = transaction.inputs.map(\.previousOutpoint)
         // Held from before the submit, not after: a send running beside this one must not pick
         // the same coins while it is on its way.
@@ -790,7 +795,7 @@ final class NodePoolService: ObservableObject {
             // of the two can land. Held, it would pick others and both could pay. Remembered, so
             // the next automatic pick leads with one of them (`conflictingOutpoint`).
             ChatService.shared.releaseSubmitHold(hold)
-            ChatService.shared.markUnknownOutcome(spent)
+            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent) }
             ChatService.shared.invalidateUtxoCache()
             throw unknown
         } catch {
@@ -1396,6 +1401,13 @@ final class NodePoolService: ObservableObject {
 
     // MARK: - Request Execution
 
+    /// What a request (a send among them) says when no node could take it: a key, so
+    /// `UserFacingError.message(for:)` shows it in the app's language (audit 2026-12-01-2 M9).
+    /// It replaced "No suitable endpoints", which nothing matches on.
+    nonisolated static let noNodeMessage = "Couldn't reach a Kaspa node. Check your connection and try again."
+    /// Every node tried failed with no error of its own to pass on (was "All endpoints failed").
+    nonisolated static let noAnswerMessage = "No Kaspa node answered. Try again in a moment."
+
     /// Endpoints for a user-facing request, never an empty list while any node could possibly
     /// serve it. Strict selection first. If that is empty because the pool is still booting
     /// (cold launch, or a wallet switch re-initialising it), wait up to six seconds for
@@ -1437,7 +1449,7 @@ final class NodePoolService: ObservableObject {
         let endpoints = await endpointsForRequest(op: op, count: 5)
 
         guard !endpoints.isEmpty else {
-            throw KasiaError.networkError("No suitable endpoints")
+            throw KasiaError.networkError(NodePoolService.noNodeMessage)
         }
 
         // Get currently connected endpoints and sort them first
@@ -1492,7 +1504,7 @@ final class NodePoolService: ObservableObject {
         }
 
         await updatePoolStats()
-        throw lastError ?? KasiaError.networkError("All endpoints failed")
+        throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
     }
 
     /// Execute a hedged request to multiple nodes
@@ -1504,7 +1516,7 @@ final class NodePoolService: ObservableObject {
         let endpoints = await endpointsForRequest(op: op, count: 5)  // Get more candidates
 
         guard !endpoints.isEmpty else {
-            throw KasiaError.networkError("No suitable endpoints")
+            throw KasiaError.networkError(NodePoolService.noNodeMessage)
         }
 
         // Get currently connected endpoints
@@ -1599,7 +1611,7 @@ final class NodePoolService: ObservableObject {
             // that real per-node error behind a generic "All hedged requests failed" made both
             // cases look identical and impossible to tell apart from the error alone. Surface
             // whichever real error came back last instead.
-            var lastError: Error = KasiaError.networkError("All hedged requests failed")
+            var lastError: Error = KasiaError.networkError(NodePoolService.noAnswerMessage)
             while let outcome = await group.next() {
                 switch outcome {
                 case .success(let value):

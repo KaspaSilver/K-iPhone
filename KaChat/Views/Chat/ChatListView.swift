@@ -63,6 +63,13 @@ struct ChatListView: View {
 
     @State private var searchText = ""
     @State private var selectedContact: Contact?
+    /// The list is on screen. A chat asked for from another tab (Posts' Chat) is opened once it
+    /// is: pushed while the tab was still switching, it showed a blank screen (owner, 2026-12-01).
+    @State private var listOnScreen = false
+    /// The Chats tab has been showing for a moment (audit 2026-12-01-3 C1). With a group or room
+    /// pushed over the list, the list never appears, so a chat asked for then is held until the
+    /// tab shows rather than until `listOnScreen`, which would hold it for good.
+    @State private var chatsTabSettled = false
     @State private var selectedGroup: GroupChat?
     /// Group ids pinned up into the circles row, newest pin first, saved per wallet.
     @State private var groupPins: [String] = []
@@ -440,8 +447,29 @@ struct ChatListView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openChat)) { notification in
             handleOpenChatNotification(notification)
         }
+        // another tab shows, or a chat is pushed over the list
+        .onDisappear { listOnScreen = false }
+        // The tab showing (audit 2026-12-01-3 C1), for a chat asked for while a group or room is
+        // pushed over the list. Settled a moment after the switch, as onAppear waits a turn, so a
+        // chat is never pushed while the tab is still switching.
+        .onReceive(KaPostsDockRouter.shared.$selectedTab) { tab in
+            let showing = tab == .chats || (tab == .hub && HubRouter.shared.openSection == .chats)
+            guard showing else {
+                chatsTabSettled = false
+                return
+            }
+            guard !chatsTabSettled else { return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard MainTabView.chatsOnScreenNow else { return }
+                chatsTabSettled = true
+                checkPendingNavigation()
+            }
+        }
         .onAppear {
-            checkPendingNavigation()
+            listOnScreen = true
+            // on the next turn, once the tab switch that brought the list up has settled
+            DispatchQueue.main.async { checkPendingNavigation() }
             requestNotificationPermissionIfNeeded()
             // Back from a chat: its fully loaded history can go now, once the pop has finished
             // (audit 2026-11-27 C4: the trim's publish and the list rebuild ran during the slide).
@@ -522,7 +550,23 @@ struct ChatListView: View {
     private func handleOpenChatNotification(_ notification: Notification) {
         guard let contactAddress = notification.userInfo?["contactAddress"] as? String else { return }
         let startInPaymentMode = notification.userInfo?["paymentMode"] as? Bool ?? false
+        // Not on screen yet (the tab is switching to Chats): opened by `checkPendingNavigation`
+        // once the list appears, never pushed onto a stack that isn't showing.
+        if !startInPaymentMode && !pendingChatCanOpen {
+            chatService.pendingChatNavigation = contactAddress
+            return
+        }
         navigateToChat(address: contactAddress, startInPaymentMode: startInPaymentMode)
+    }
+
+    /// Whether a chat asked for now can be pushed (audit 2026-12-01-3 C1), checked on every path
+    /// into `checkPendingNavigation`: the list on screen, a chat already open (it swaps in
+    /// place), the iPad's split view, or a group or room pushed over the list while the Chats
+    /// tab is showing. Anything else waits for the list (or the tab) to appear.
+    private var pendingChatCanOpen: Bool {
+        if shouldUseSplitLayout || listOnScreen || selectedContact != nil { return true }
+        if selectedGroup != nil || selectedPublicRoom != nil { return chatsTabSettled }
+        return false
     }
 
     /// A profile link: that person's User Info. Someone new gets an auto-added contact, so the
@@ -546,6 +590,11 @@ struct ChatListView: View {
 
     private func checkPendingNavigation() {
         guard let contactAddress = chatService.pendingChatNavigation else { return }
+        // Held, not consumed, while the list isn't showing (audit 2026-12-01-3 C1): the
+        // pendingChatNavigation, conversations and contacts onChange handlers call this too, and
+        // pushed a chat onto a stack mid tab switch (a blank screen). The list's onAppear, or the
+        // tab settling with a group or room up, runs it again.
+        guard pendingChatCanOpen else { return }
         // Same rule as checkPendingGroupNavigation: don't consume the tap
         // until its contact actually exists locally. A notification from someone not in the address book yet (a
         // handshake, or a first message/payment whose contact the catch-up sync creates moments

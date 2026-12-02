@@ -54,7 +54,7 @@ final class PublicChatAudioRecorder: NSObject, ObservableObject, AVAudioRecorder
         Task {
             let granted = await Self.requestPermission()
             guard granted else {
-                state = .failed("Microphone access denied")
+                state = .failed(AppLocalization.string("Allow microphone access in Settings to record voice messages."))
                 return
             }
             beginRecording()
@@ -105,7 +105,7 @@ final class PublicChatAudioRecorder: NSObject, ObservableObject, AVAudioRecorder
             startTimer()
         } catch {
             releaseAudioSession()
-            state = .failed(error.localizedDescription)
+            state = .failed(UserFacingError.message(for: error))
         }
     }
 

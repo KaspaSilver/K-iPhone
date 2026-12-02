@@ -9,11 +9,41 @@ import Foundation
 /// the kachat-domains `kachat-names-vectors` generator from the CLI's own builders.
 enum KachatNames {
 
-    /// Errors the core throws. Messages are for logs and developer UI; the screens map them.
-    struct Failure: LocalizedError, Equatable {
+    /// Errors the core throws. `message` is the detail, in English, for logs and the code that
+    /// matches on it; never shown. What people see (`errorDescription`) is one of a few
+    /// translated sentences picked from it (`shownKey`, audit 2026-12-01 L28), or a sentence the
+    /// thrower already wrote for people (`init(forPeople:)`).
+    struct Failure: LocalizedError, Equatable, CustomStringConvertible {
         let message: String
-        init(_ message: String) { self.message = message }
-        var errorDescription: String? { message }
+        /// A sentence already written (and translated) for people, shown as it is.
+        let forPeople: String?
+        init(_ message: String) { self.message = message; self.forPeople = nil }
+        init(forPeople sentence: String) { self.message = sentence; self.forPeople = sentence }
+        var errorDescription: String? { forPeople ?? AppLocalization.string(shownKey) }
+        var description: String { message }
+
+        /// The translation key of the sentence people see for this failure.
+        var shownKey: String {
+            let m = message.lowercased()
+            func has(_ parts: String...) -> Bool { parts.contains { m.contains($0) } }
+            if self == Failure.outdatedRegistry {
+                return "The .kachat registry is being upgraded. Names open here again once the new registry is live."
+            }
+            if self == Failure.newerRegistry { return "Update K to use usernames." }
+            if has("insufficient funds") { return "Not enough KAS on your chatting address for this." }
+            if has("a name is 1..32") { return "A name is 1 to 32 characters." }
+            if has("a name is a-z") { return "Use a-z, 0-9 and hyphens only." }
+            if has("cannot start or end with") { return "A name can't start or end with a hyphen." }
+            if self == Failure.waitsForEarlierTransaction
+                || has("still being read", "yet - refresh", "no fee totals", "not on chain yet")
+                || m.hasPrefix("no gap") {
+                return "Usernames are still loading. Try again in a moment."
+            }
+            if has("indexer", "rest api", "not found") {
+                return "The registry can't be checked right now. Try again in a moment."
+            }
+            return "Something went wrong with usernames. Try again in a moment."
+        }
 
         /// The manifest describes a registry this app doesn't build for: an earlier one (v1 - v3)
         /// or a later one than v5 (`newerRegistry`). Not an error to show as one: the screens say
@@ -30,6 +60,12 @@ enum KachatNames {
         /// A registry transaction that spends a gap or name not tracked yet: it applies once the
         /// walk has reached the transaction that created that UTXO (`RegistryState.apply`).
         static let waitsForEarlierTransaction = Failure("a registry input is not tracked yet: an earlier registry transaction comes first")
+    }
+
+    /// An error's detail for the log: a `Failure`'s own message (its `localizedDescription` is
+    /// the sentence people see), anything else's description.
+    static func detail(_ error: Error) -> String {
+        (error as? Failure)?.message ?? error.localizedDescription
     }
 
     // MARK: - Constants (rusty-kaspa a41a333, kachat-domains params)

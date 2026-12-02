@@ -24,7 +24,8 @@ struct TokenManageView: View {
     @State private var usedSpendingIndices: Set<Int> = []
     /// The "Bridged by Trestly" pill under the balance: the details, in a sheet.
     @State private var showAbout = false
-    /// Open Trestly, under the balance card (owner's call, 2026-11-23): the address it should use,
+    /// Open Trestly, a pill on the balance card (owner's call, 2026-11-23; on the card since
+    /// 2026-12-01): the address it should use,
     /// then Trestly's site inside K (`TrestlyConnectSheet`), for its pool and everything else there.
     @State private var showTrestly = false
     @State private var showVisibility = false
@@ -45,32 +46,39 @@ struct TokenManageView: View {
     @State private var discoveryChecking = 0
     @State private var discoveryFound = 0
 
-    /// Trestly's site inside K, connected to the address picked first.
-    private var openTrestlyButton: some View {
+    /// Open Trestly, a pill on the Total Balance card beside "Bridged by Trestly" (owner,
+    /// 2026-12-01; it was a row under the card): Trestly's site inside K, connected to the address
+    /// picked first.
+    private var openTrestlyPill: some View {
         Button {
             Haptics.impact(.light)
             showTrestly = true
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: 5) {
                 Image(systemName: "safari")
-                    .font(.body.weight(.semibold))
-                    .foregroundColor(.accentColor)
+                    .font(.caption2.weight(.semibold))
                 Text("Open Trestly")
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(sendKaspaGlass(cornerRadius: 18))
-            .contentShape(RoundedRectangle(cornerRadius: 18))
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.accentColor)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $showTrestly) {
-            TrestlyConnectSheet(token: token)
+    }
+
+    /// The card's pills: side by side, or stacked when a language's words don't fit one line.
+    private var balancePills: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                bridgedPill
+                if token == .kusdt { openTrestlyPill }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                bridgedPill
+                if token == .kusdt { openTrestlyPill }
+            }
         }
     }
 
@@ -86,13 +94,6 @@ struct TokenManageView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
-            if token == .kusdt {
-                openTrestlyButton
-                    .padding(.bottom, 6)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
 
             let rows = tokens.listedHoldings(of: token)
             let hiddenCount = tokens.holdings(of: token).filter { !tokens.isListed($0, of: token) }.count
@@ -200,6 +201,31 @@ struct TokenManageView: View {
         .sheet(isPresented: $showAbout) {
             TokenAboutSheet(token: token)
         }
+        .sheet(isPresented: $showTrestly) {
+            TrestlyConnectSheet(token: token)
+        }
+    }
+
+    /// "Bridged by Trestly": the token's details, in a sheet.
+    private var bridgedPill: some View {
+        Button {
+            Haptics.impact(.light)
+            showAbout = true
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "building.columns")
+                    .font(.caption2.weight(.semibold))
+                Text(verbatim: String(format: AppLocalization.string("Bridged by %@"), token.issuer))
+                Image(systemName: "info.circle")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.accentColor)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+        }
+        .buttonStyle(.plain)
     }
 
     private var summary: some View {
@@ -210,25 +236,8 @@ struct TokenManageView: View {
             amount: total.map { TokenAmount.amount($0, token: token) } ?? "--",
             detail: total.flatMap { TokenAmount.dollars($0, token: token) }
         ) {
-            Button {
-                Haptics.impact(.light)
-                showAbout = true
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "building.columns")
-                        .font(.caption2.weight(.semibold))
-                    Text(verbatim: String(format: AppLocalization.string("Bridged by %@"), token.issuer))
-                    Image(systemName: "info.circle")
-                        .font(.caption2.weight(.semibold))
-                }
-                .font(.caption.weight(.semibold))
-                .foregroundColor(.accentColor)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 8)
+            balancePills
+                .padding(.top, 8)
             if let error = tokens.lastError {
                 Label(String(format: AppLocalization.string("Couldn't check %@ just now: %@ Pull down to try again."), token.symbol, error),
                       systemImage: "exclamationmark.triangle.fill")
@@ -572,7 +581,15 @@ struct TokenAddressVisibilityView: View {
 
     private func apply(_ entries: [SpendingAddressEntry]) {
         var byIndex = spendingByIndex
-        for entry in entries where !entry.isQuantum { byIndex[entry.index] = entry }
+        for entry in entries where !entry.isQuantum {
+            // the live list leaves `everUsed` false (Manage Addresses fills it in itself), so a
+            // "used" the saved list knew is kept: used never goes back
+            var merged = entry
+            if byIndex[entry.index]?.address == entry.address, byIndex[entry.index]?.everUsed == true {
+                merged.everUsed = true
+            }
+            byIndex[entry.index] = merged
+        }
         spendingByIndex = byIndex
         unknownKas = walletManager.unknownSpendingBalances()
     }
@@ -647,8 +664,10 @@ struct TokenAddressVisibilityView: View {
             }
             Spacer(minLength: 6)
             // the Chatting Address is always Used
-            balanceTags(units: units, kasSompi: wallet.balanceSompi, used: true)
+            balanceTags(units: units, used: true)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isSelected)
         .listRowSeparatorTint(Color.secondary.opacity(0.2))
     }
 
@@ -657,41 +676,48 @@ struct TokenAddressVisibilityView: View {
         let index = holding.spendingIndex ?? 0
         let entry = spendingByIndex[index]
         let name = entry?.label?.trimmingCharacters(in: .whitespaces)
-        // KAS only when the last read knew it (never a guessed 0)
-        let kas: UInt64? = entry.flatMap { unknownKas.contains($0.address) ? nil : $0.balanceSompi }
         let used = knownUsed(holding, entry: entry)
-        return HStack(spacing: 10) {
-            Image(systemName: listed ? "checkmark.circle.fill" : "circle")
-                .font(.scaled(size: 20))
-                .foregroundColor(listed ? .accentColor : .secondary)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 6) {
-                    Text(verbatim: "#\(WalletManager.addressNumber(forIndex: index))")
-                        .font(.subheadline.weight(.bold))
-                        .monospacedDigit()
-                    if let name, !name.isEmpty {
-                        Text(verbatim: name)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Text(verbatim: "\(holding.address.prefix(16))…\(holding.address.suffix(6))")
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            balanceTags(units: holding.units, kasSompi: kas, used: used ?? usedByAddress[holding.address])
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
+        // a Button with its state, so VoiceOver reads it as one you can switch (audit 2026-12-01-2 L40)
+        return Button {
             Haptics.impact(.light)
             tokens.toggleListed(holding, of: token)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: listed ? "checkmark.circle.fill" : "circle")
+                    .font(.scaled(size: 20))
+                    .foregroundColor(listed ? .accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(verbatim: "#\(WalletManager.addressNumber(forIndex: index))")
+                            .font(.subheadline.weight(.bold))
+                            .monospacedDigit()
+                        if let name, !name.isEmpty {
+                            Text(verbatim: name)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Text(verbatim: "\(holding.address.prefix(16))…\(holding.address.suffix(6))")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 6)
+                balanceTags(units: holding.units, used: used ?? usedByAddress[holding.address])
+            }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(listed ? .isSelected : [])
         .listRowSeparatorTint(Color.secondary.opacity(0.2))
-        .task(id: holding.address) {
-            // as Kaspa's list: one history probe for a row nothing else marks used
+        // As Kaspa's list: one history probe for a row nothing else marks used. The List is lazy,
+        // so only the rows on screen ask (about a dozen, not the page's 50; audit 2026-12-01-2
+        // L10), and a slot not on Manage Addresses' list is asked too: it may have been used
+        // from another wallet with the same words, and skipping it left the row blank. Keyed on
+        // whether `used` is known too: the saved list can say "used" and the live one, landing
+        // a moment later, not, and a probe skipped on the first draw left the row on "…".
+        .task(id: "\(holding.address)|\(used == nil)") {
             guard used == nil, usedByAddress[holding.address] == nil else { return }
             if let probed = await ChatService.shared.spendingAddressUsedState(holding.address) {
                 usedByAddress[holding.address] = probed
@@ -703,27 +729,24 @@ struct TokenAddressVisibilityView: View {
     /// Addresses' used flag or KAS, kUSDT history on this phone); nil when that can't tell.
     private func knownUsed(_ holding: TokenHolding, entry: SpendingAddressEntry?) -> Bool? {
         if holding.units > 0 || holding.coins > 0 { return true }
-        if let entry, entry.everUsed || entry.balanceSompi > 0 { return true }
+        // a KAS balance counts only when it's known now, not a stale cached one (K Desktop, D2)
+        if let entry, entry.everUsed || (entry.balanceSompi > 0 && !unknownKas.contains(entry.address)) { return true }
         if !tokens.activity(of: token, at: holding).isEmpty { return true }
         return nil
     }
 
-    /// The right side, as Kaspa's rows: the token's amount in accent, the KAS on the address,
-    /// then Used (orange) or Unused, "…" while that's still being checked. An amount K doesn't
-    /// know, or that is zero, isn't shown.
-    private func balanceTags(units: UInt64, kasSompi: UInt64?, used: Bool?) -> some View {
-        VStack(alignment: .trailing, spacing: 2) {
+    /// The right side, as Kaspa's list does for KAS but kUSDT only (owner, 2026-12-01): the
+    /// address's kUSDT when it holds some (the balance says it's used), else Used (orange) or
+    /// Unused. No KAS here. "…" while Used is still being checked (or the check failed), as
+    /// Kaspa's list shows it.
+    @ViewBuilder
+    private func balanceTags(units: UInt64, used: Bool?) -> some View {
+        Group {
             if tokens.holdingsKnown, units > 0 {
                 Text(verbatim: TokenAmount.amount(units, token: token))
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundColor(.accentColor)
-            }
-            if let kasSompi, kasSompi > 0 {
-                Text(verbatim: "\(KaspaUnit.plain(kasSompi)) \(KaspaUnit.symbol)")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundColor(.secondary)
-            }
-            if let used {
+            } else if let used {
                 Text(used ? "Used" : "Unused")
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(used ? .orange : .secondary)
@@ -1122,7 +1145,8 @@ struct TrestlyConnectSheet: View {
                     Text(verbatim: TokenAmount.amount(choice.units, token: token))
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(choice.units > 0 ? .primary : .secondary)
-                    Text(verbatim: kas.map { KaspaUnit.amount($0) } ?? "\u{2013} \(KaspaUnit.symbol)")
+                    // unknown: "--", as every unknown balance (audit 2026-12-01-2 L41)
+                    Text(verbatim: kas.map { KaspaUnit.amount($0) } ?? "--")
                         .font(.caption.weight(.semibold))
                         .foregroundColor((kas ?? 0) > 0 ? .primary : .secondary)
                 }

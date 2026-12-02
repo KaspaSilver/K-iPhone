@@ -149,6 +149,7 @@ final class KaPostsScheduledStore: ObservableObject {
         }
         defaults.removeObject(forKey: storeKey)
         defaults.removeObject(forKey: "\(storeKey)_pending_cancels")
+        defaults.removeObject(forKey: "\(storeKey)_lost_cancels")
         if !reminderIds.isEmpty {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: reminderIds)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: reminderIds)
@@ -279,6 +280,7 @@ final class KaPostsScheduledStore: ObservableObject {
         let current = entries.first { $0.id == entry.id } ?? entry
         // Filed under the account the post belongs to, whatever is current once the indexer answers.
         let cancelsKey = pendingCancelsKey
+        let lostKey = lostCancelsKey
         if current.status == .scheduled {
             do {
                 try await KaPostsAPIClient.shared.cancelScheduledOnServer(txId: entry.id)
@@ -289,14 +291,22 @@ final class KaPostsScheduledStore: ObservableObject {
             } catch {
                 AppLog.log("[KaPosts] Cancelling a scheduled post failed: %@", error.localizedDescription)
                 if current.onServer {
-                    return AppLocalization.string("Couldn't reach the server, so this post is still scheduled. Try again in a moment.")
+                    // The cancel may have landed with only its answer lost: asked once, and
+                    // carried on when the indexer lists it cancelled (audit 2026-12-01-2 M5). If
+                    // it did cancel it, the next look at the indexer marks it cancelled (the
+                    // person asked for that; only an edit's lost cancel is rescheduled).
+                    if await isCancelledOnServer(entry.id, wallet: wallet) != true {
+                        return AppLocalization.string("Couldn't reach the server, so this post is still scheduled. Try again in a moment.")
+                    }
+                } else {
+                    // Kept only here, but the indexer may have it anyway: a schedule whose answer
+                    // was lost reached it all the same. Cancelled here now, and told to the indexer
+                    // whenever it can be reached again, before the post's time if possible.
+                    rememberCancel(entry.id, key: cancelsKey)
                 }
-                // Kept only here, but the indexer may have it anyway: a schedule whose answer
-                // was lost reached it all the same. Cancelled here now, and told to the indexer
-                // whenever it can be reached again, before the post's time if possible.
-                rememberCancel(entry.id, key: cancelsKey)
             }
         }
+        forgetLostCancel(entry.id, key: lostKey)
         // Dropped from the owning account's list, even when another account loaded during the
         // indexer call: removing from whatever `entries` held then left the post scheduled on
         // its account, and a phone-only one still went out (audit 2026-11-29).
@@ -340,25 +350,93 @@ final class KaPostsScheduledStore: ObservableObject {
         guard let key = pendingCancelsKey,
               let ids = UserDefaults.standard.stringArray(forKey: key), !ids.isEmpty else { return }
         let wallet = loadedWallet
-        var left: [String] = []
-        for (position, id) in ids.enumerated() {
+        var answered: Set<String> = []
+        for id in ids {
             // The cancel is signed by the current account: after a switch, the rest wait for
             // their own account to come back.
-            guard stillLoaded(wallet) else {
-                left.append(contentsOf: ids[position...])
-                break
-            }
+            guard stillLoaded(wallet) else { break }
             do {
                 try await KaPostsAPIClient.shared.cancelScheduledOnServer(txId: id)
+                answered.insert(id)
             } catch let apiError as KaPostsAPIClient.KaPostsAPIError where apiError.isNotFound {
                 // Answered: it doesn't hold it.
+                answered.insert(id)
             } catch {
-                left.append(id)
+                // Kept for next time.
             }
         }
-        // Not written back when Delete Account removed the list during the wait.
-        guard UserDefaults.standard.object(forKey: key) != nil else { return }
-        UserDefaults.standard.set(left, forKey: key)
+        // Read again before writing: a cancel recorded during the waits stays owed (audit
+        // 2026-12-01-2 L11). Not written back when Delete Account removed the list meanwhile.
+        guard !answered.isEmpty, let current = UserDefaults.standard.stringArray(forKey: key) else { return }
+        UserDefaults.standard.set(current.filter { !answered.contains($0) }, forKey: key)
+    }
+
+    // MARK: - Cancels whose answer was lost (audit 2026-12-01-2 M5)
+
+    /// Posts the indexer held whose cancel got no answer, while the person was told they're
+    /// still scheduled. If the indexer turns out to have cancelled one after all,
+    /// `pullServerOutcomes` signs it again and reschedules it: it's meant to go out.
+    private var lostCancelsKey: String? { loadedKey.map { "\($0)_lost_cancels" } }
+
+    private func rememberLostCancel(_ txId: String, key: String?) {
+        guard let key else { return }
+        var ids = UserDefaults.standard.stringArray(forKey: key) ?? []
+        if !ids.contains(txId) { ids.append(txId) }
+        UserDefaults.standard.set(ids, forKey: key)
+    }
+
+    private func forgetLostCancel(_ txId: String, key: String?) {
+        guard let key, var ids = UserDefaults.standard.stringArray(forKey: key), ids.contains(txId) else { return }
+        ids.removeAll { $0 == txId }
+        UserDefaults.standard.set(ids, forKey: key)
+    }
+
+    /// Whether the indexer lists `txId` as cancelled: true or false from its answer, nil when it
+    /// couldn't be asked as `wallet`.
+    private func isCancelledOnServer(_ txId: String, wallet: String?) async -> Bool? {
+        guard stillLoaded(wallet),
+              let remote = try? await KaPostsAPIClient.shared.fetchScheduledPosts(),
+              stillLoaded(wallet) else { return nil }
+        return remote.first { $0.txId == txId }?.status == KaPostScheduledEntry.Status.cancelled.rawValue
+    }
+
+    /// Signs a post the indexer cancelled after a lost answer again, on the same coins with an
+    /// id no version had, and schedules it as it was: the person was told it's still going out.
+    private func rescheduleAfterLostCancel(_ id: String, wallet: String) async {
+        guard KaPostsFeature.isEnabled, stillLoaded(wallet),
+              let entry = entries.first(where: { $0.id == id }), entry.status == .scheduled,
+              !inFlight.contains(id), !editing.contains(id) else { return }
+        let lostKey = lostCancelsKey
+        inFlight.insert(id)
+        defer { inFlight.remove(id) }
+        do {
+            let mentions = await KaPostsView.mentionedPubkeys(in: entry.text)
+            let built = try await KaPostsAPIClient.shared.buildScheduledPost(
+                text: entry.text, mentionedPubkeys: mentions, expectedOwner: wallet,
+                reusing: entry.spentOutpoints, avoidingIds: entry.allIds
+            )
+            guard KaPostsFeature.isEnabled, stillLoaded(wallet),
+                  entries.contains(where: { $0.id == id && $0.status == .scheduled }) else { return }
+            entries.removeAll { $0.id == id }
+            persist()
+            forgetLostCancel(id, key: lostKey)
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(id)])
+            AppLog.log("[KaPosts] Rescheduling a post the indexer cancelled after a lost answer: %@", String(id.prefix(12)))
+            if await add(built, text: entry.text, notBefore: entry.notBefore, previousIds: (entry.previousIds ?? []) + [entry.id]) == nil {
+                // Posts went off meanwhile: the words go to Drafts, as the purge's do.
+                KaPostsDraftStore.shared.saveRescued(text: entry.text, forWallet: wallet)
+            }
+        } catch KaPostsAPIClient.KaPostsAPIError.scheduledAlreadySent {
+            // A version is in a mempool or on chain: nothing to reschedule.
+            guard stillLoaded(wallet), let index = entries.firstIndex(where: { $0.id == id }) else { return }
+            entries[index].status = .cancelled
+            entries[index].error = AppLocalization.string("This post was cancelled on the server, so it won't go out.")
+            persist()
+            forgetLostCancel(id, key: lostKey)
+        } catch {
+            // Tried again on the next look at the indexer.
+            AppLog.log("[KaPosts] Rescheduling after a lost cancel failed: %@", error.localizedDescription)
+        }
     }
 
     func remove(_ entry: KaPostScheduledEntry) {
@@ -406,10 +484,12 @@ final class KaPostsScheduledStore: ObservableObject {
                 ? AppLocalization.string("This post has already gone out, so it can't be edited.")
                 : AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
         }
-        guard current.notBefore.timeIntervalSinceNow > margin else {
+        // On the indexer's clock when it runs ahead of the phone's (audit 2026-12-01-2 L15).
+        guard current.notBefore.timeIntervalSince(KaPostsAPIClient.shared.indexerAwareNow()) > margin else {
             return .refused(AppLocalization.string("This post is about to go out, so it can't be edited."))
         }
         let cancelsKey = pendingCancelsKey
+        let lostKey = lostCancelsKey
         if let cancelsKey, UserDefaults.standard.stringArray(forKey: cancelsKey)?.contains(id) == true {
             return .refused(AppLocalization.string("This post changed while you were editing it, so your changes weren't saved."))
         }
@@ -439,24 +519,46 @@ final class KaPostsScheduledStore: ObservableObject {
         } catch {
             AppLog.log("[KaPosts] Cancelling a scheduled post for an edit failed: %@", error.localizedDescription)
             if current.onServer {
-                return .refused(AppLocalization.string("Couldn't reach the server, so this post is still scheduled. Try again in a moment."))
+                // The cancel may have landed with only its answer lost: the indexer is asked once,
+                // and the edit carries on when it lists the original cancelled. Otherwise the
+                // original stays, and if the indexer did cancel it, `pullServerOutcomes`
+                // reschedules it (audit 2026-12-01-2 M5).
+                if await isCancelledOnServer(id, wallet: wallet) != true {
+                    rememberLostCancel(id, key: lostKey)
+                    return .refused(AppLocalization.string("Couldn't reach the server, so this post is still scheduled. Try again in a moment."))
+                }
+            } else {
+                // Only here, but the indexer may have it anyway (a lost answer): told again later,
+                // as `cancel` does. The new version spends the same coins, so only one can go out.
+                rememberCancel(id, key: cancelsKey)
             }
-            // Only here, but the indexer may have it anyway (a lost answer): told again later,
-            // as `cancel` does. The new version spends the same coins, so only one can go out.
-            rememberCancel(id, key: cancelsKey)
         }
+        forgetLostCancel(id, key: lostKey)
         removeEntry(id, forWallet: wallet)
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(id)])
         return .cancelled(current)
     }
 
-    /// Whether `entry`'s transaction has left: in a node's mempool, or a coin it spends gone
-    /// from the address. Nil when the node couldn't be asked.
+    /// Whether `entry`'s transaction (this version or an earlier one: they spend the same coins)
+    /// has left: in a node's mempool, or on chain. False only when every coin it spends is still
+    /// on the address. Nil when that can't be settled: the node couldn't be asked, or a coin is
+    /// missing but no version is found in the mempool or on chain. A coin missing from one read
+    /// alone (a lagging node) used to count as gone out, so the edit was refused, the post marked
+    /// submitted, and it never posted (audit 2026-12-01-3 P4).
     private func hasGoneOut(_ entry: KaPostScheduledEntry, address: String) async -> Bool? {
-        if await NodePoolService.shared.getMempoolEntry(txId: entry.id) != nil { return true }
+        let ids = entry.allIds
+        for id in ids {
+            if await NodePoolService.shared.getMempoolEntry(txId: id) != nil { return true }
+        }
         guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return nil }
         let unspent = Set(utxos.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" })
-        return !entry.spentOutpoints.allSatisfy { unspent.contains($0) }
+        if entry.spentOutpoints.allSatisfy({ unspent.contains($0) }) { return false }
+        // A coin is missing: only a version seen in the mempool or on chain says it went out.
+        for id in ids {
+            if await NodePoolService.shared.getMempoolEntry(txId: id) != nil { return true }
+            if await KaPostChainReader.fetch(txId: id) != nil { return true }
+        }
+        return nil
     }
 
     // MARK: - Posts off (owner, 2026-12-01; audit 2026-12-01 L13)
@@ -473,7 +575,11 @@ final class KaPostsScheduledStore: ObservableObject {
             let ids = entries.map(\.id)
             for entry in entries where entry.status == .scheduled {
                 rememberCancel(entry.id, key: cancelsKey)
+                // The words are kept in the account's Drafts (audit 2026-12-01-2 M6, D4: an
+                // edit's new version still being scheduled is in `entries` too).
+                KaPostsDraftStore.shared.saveRescued(text: entry.text, forWallet: wallet)
             }
+            if let lostKey = lostCancelsKey { UserDefaults.standard.removeObject(forKey: lostKey) }
             entries = []
             persist()
             let reminderIds = ids.map { Self.reminderId($0) }
@@ -481,6 +587,13 @@ final class KaPostsScheduledStore: ObservableObject {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: reminderIds)
         }
         await flushPendingCancels()
+    }
+
+    /// How many posts of the open account are still scheduled: what turning Posts off would
+    /// cancel (Settings > Customization > Kaspa Hub asks first, audit 2026-12-01-2 M6).
+    func scheduledCountForCurrentAccount() -> Int {
+        if loadedWallet != WalletManager.shared.currentWallet?.publicAddress { reloadForCurrentWallet() }
+        return entries.filter { $0.status == .scheduled }.count
     }
 
     /// Submits, from this phone, every post whose time has come and that the indexer isn't going
@@ -497,7 +610,10 @@ final class KaPostsScheduledStore: ObservableObject {
         await flushPendingCancels()
         guard stillLoaded(wallet) else { return }
         let now = Date()
-        if entries.contains(where: { $0.onServer && $0.status == .scheduled && $0.notBefore <= now }) {
+        // Also while an edit's cancel got no answer: if the indexer did cancel it, it's
+        // rescheduled before its time (audit 2026-12-01-2 M5).
+        let lostCancels = lostCancelsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? []
+        if entries.contains(where: { $0.onServer && $0.status == .scheduled && ($0.notBefore <= now || lostCancels.contains($0.id)) }) {
             await pullServerOutcomes()
         }
         guard stillLoaded(wallet) else { return }
@@ -596,7 +712,11 @@ final class KaPostsScheduledStore: ObservableObject {
         let byId = Dictionary(remote.map { ($0.txId, $0) }, uniquingKeysWith: { a, _ in a })
         let now = Date()
         var changed = false
-        for index in entries.indices where entries[index].onServer && !inFlight.contains(entries[index].id) {
+        let lost = Set(lostCancelsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? [])
+        let owed = Set(pendingCancelsKey.flatMap { UserDefaults.standard.stringArray(forKey: $0) } ?? [])
+        var toReschedule: [String] = []
+        for index in entries.indices where entries[index].onServer && !inFlight.contains(entries[index].id)
+            && !editing.contains(entries[index].id) {
             guard let server = byId[entries[index].id] else {
                 if entries[index].status == .scheduled, entries[index].notBefore <= now {
                     entries[index].onServer = false
@@ -605,6 +725,20 @@ final class KaPostsScheduledStore: ObservableObject {
                 continue
             }
             let status = KaPostScheduledEntry.Status(rawValue: server.status) ?? entries[index].status
+            // Cancelled on the indexer while this phone still holds it as scheduled (audit
+            // 2026-12-01-2 M5). After a cancel whose answer was lost, the person was told it's
+            // still scheduled: it's signed again and rescheduled. Any other (another device
+            // holding the same words, say) is marked, and the row says so.
+            if status == .cancelled, entries[index].status == .scheduled, !owed.contains(entries[index].id) {
+                if lost.contains(entries[index].id) {
+                    toReschedule.append(entries[index].id)
+                    continue
+                }
+                entries[index].status = .cancelled
+                entries[index].error = AppLocalization.string("This post was cancelled on the server, so it won't go out.")
+                changed = true
+                continue
+            }
             if status != entries[index].status || server.error != entries[index].error {
                 // Sent by the indexer: the scheduled store stops holding its coins now, but the
                 // node lists them until the spend is in a block, so the send queue holds them on.
@@ -618,6 +752,12 @@ final class KaPostsScheduledStore: ObservableObject {
             }
         }
         if changed { persist() }
+        if let wallet {
+            for id in toReschedule {
+                guard stillLoaded(wallet) else { return }
+                await rescheduleAfterLostCancel(id, wallet: wallet)
+            }
+        }
     }
 
     // MARK: - Reminder (local fallback only)

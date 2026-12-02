@@ -50,7 +50,11 @@ struct GroupChatDetailNavigationDestination: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 17.0, *) {
             content.navigationDestination(item: $selectedGroup) { group in
+                // A fresh view per group (audit 2026-12-01-3 C3): group B's notification tapped
+                // with A open swapped the item in place, so A's view kept its identity - its
+                // `.task` (load, enter, mark read) never ran for B and A's draft was saved as B's.
                 GroupChatDetailView(group: group, onDeleted: { selectedGroup = nil })
+                    .id(group.id)
             }
         } else {
             content.navigationDestination(isPresented: Binding(
@@ -63,6 +67,7 @@ struct GroupChatDetailNavigationDestination: ViewModifier {
             )) {
                 if let group = selectedGroup {
                     GroupChatDetailView(group: group, onDeleted: { selectedGroup = nil })
+                        .id(group.id)
                 } else {
                     EmptyView()
                 }

@@ -1086,8 +1086,6 @@
 "Check your paper" = "בדקו את הנייר";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "הקישו על כל תיבה והקלידו את המילה כפי שכתבתם, כדי לוודא שההעתק שלכם נכון.";
 "See My Words Again" = "הצגת המילים שלי שוב";
-"Word %lld" = "מילה %lld";
-"Type word %lld here" = "הקלידו כאן את מילה %lld";
 "Write down your passphrase" = "כתבו את ביטוי הסיסמה שלכם";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "החשבון הזה צריך גם את ביטוי הסיסמה שלו. 12 או 24 המילים שלכם לבדן לא יחזירו אותו. כתבו אותו בדיוק, כולל אותיות גדולות ורווחים.";
 "That doesn't match. Check your paper, or go back to see it again." = "זה לא תואם. בדקו את הנייר, או חזרו כדי לראות אותו שוב.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "כתובת הפקדה";
 "Status: %@" = "מצב: %@";
 "Swap failed" = "ההחלפה נכשלה";
-"Already holds this swap - adding it again double-counts it." = "ההחלפה הזו כבר כלולה - הוספה חוזרת תספור אותה פעמיים.";
-"The swap lands in this portfolio." = "ההחלפה תיכנס לתיק הזה.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "קנייה של %@ KAS ב-%@ - בחרו לאיזה תיק להוסיף אותה.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "מכירה של %@ KAS ב-%@ - בחרו לאיזה תיק להוסיף אותה.";
 "Destination tag (optional)" = "תג יעד (אופציונלי)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "חיפשנו ב־%lld הפוסטים האחרונים. ישנים יותר עדיין לא נקראו.";
 "Search older posts" = "חפש בפוסטים ישנים יותר";
 "%lld read" = "%lld נקראו";
-"liked your post" = "אהב/ה את הפוסט שלך";
-"disliked your post" = "לא אהב/ה את הפוסט שלך";
-"replied to your post" = "הגיב/ה לפוסט שלך";
-"quoted your post" = "ציטט/ה את הפוסט שלך";
-"reposted your post" = "שיתף/ה מחדש את הפוסט שלך";
 "followed you" = "התחיל/ה לעקוב אחריך";
-"mentioned you in a post" = "הזכיר/ה אותך בפוסט";
 "tipped your post" = "נתן/ה טיפ לפוסט שלך";
-"interacted with your post" = "הגיב/ה לפוסט שלך";
 "Bold" = "מודגש";
 "Italic" = "נטוי";
 "Underline" = "קו תחתון";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "קיבלת בערך %@ %@";
 "Added to Portfolio" = "נוסף לתיק";
 "What do you want to pay with?" = "במה תרצה לשלם?";
-"What do you want for your Kaspa?" = "מה תרצה תמורת ה-Kaspa שלך?";
 "Sell Kaspa" = "מכירת Kaspa";
 "Buy/Sell History" = "היסטוריית קנייה/מכירה";
 "Sell Kaspa for %@" = "מכירת Kaspa תמורת %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld מהכתובות שלך";
 "Chatting address %@" = "כתובת הצ'אט %@";
 "Spending address %@" = "כתובת הוצאה %@";
-"tipped your post: %@" = "נתן טיפ לפוסט שלך: %@";
 "Back to Top" = "חזרה למעלה";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "פוסטים עדיין לא זמינים ב-Testnet";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "מאיפה אתה מוכר?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "ה-Kaspa שלך נשלח מהכתובת הזו, וה-kUSDT מגיע לאותה כתובת.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "שלם ב-Kaspa מאחת הכתובות שלך. ה-kUSDT מגיע לאותה כתובת.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "אי אפשר להשתמש כאן בכתובת מוגנת קוונטית.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "הקש כדי לטעון את כתובת הצ'אט";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "הכתובת שאליה שולחים לך הודעות ותשלומים.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "כתובת חדשה שמעולם לא שימשה, כך שהתשלום הזה נשאר נפרד משם המשתמש והצ'אטים שלך.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "הצג את קוד ה-QR של כתובת הצ'אט כדי לקבל תשלום, או העתק את הכתובת.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "הכתובת הזו אינה שייכת לחשבון שאליו נכנסת.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "כדי למכור תמורת kUSDT, בחר כתובת רגילה: אי אפשר להחזיק kUSDT בכתובת מוגנת קוונטית.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "אי אפשר להחזיק kUSDT בכתובת מוגנת קוונטית, ולכן היא לא יכולה לשלם על kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "חלק מהכתובות נשארות מוצגות";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K לא הצליח לבדוק את יתרות ה-kUSDT שלך, ולכן כתובות שעשויות להחזיק kUSDT נשארות ברשימה. נסה שוב את 'הסתר הכול' כשתהיה מחובר.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K לא הצליח להכין את הכתובת שאליה יגיע ה-Kaspa שלך. שום דבר לא נשלח. נסה שוב.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "קנייה של %@ KAS – בחר לאיזה תיק להוסיף אותה. הערך שלה יתמלא אוטומטית.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "מכירה של %@ KAS – בחר לאיזה תיק להוסיף אותה. הערך שלה יתמלא אוטומטית.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "אין לך kUSDT. קנה קודם kUSDT, ואז השתמש בו כדי לקנות Kaspa.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "מאחת הכתובות שלך. ה-kUSDT מגיע לאותה כתובת.";
 "Pay with Debit Card" = "תשלום בכרטיס חיוב";
 "Pay by card. The kUSDT lands on one of your addresses." = "שלם בכרטיס. ה-kUSDT מגיע לאחת הכתובות שלך.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "שלם ב-Kaspa או בכרטיס חיוב. ה-kUSDT מגיע לאחת הכתובות שלך.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "המאגר של Trestly מקבל את העסקה שלך. השאר את K פתוח; זה לוקח כמה שניות.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa עם מטבעות קריפטו אחרים";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "החלף בין Kaspa ל-kUSDT, ישירות באחת מהכתובות שלך.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "החלף בין Kaspa לביטקוין, את'ריום, USDT ועוד.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "לא ניתן לגשת למפתח ההצפנה של הארנק.";
+"Unsupported chat history format (version %lld)." = "פורמט היסטוריית הצ'אט אינו נתמך (גרסה %lld).";
+"No messages found in the selected archive." = "לא נמצאו הודעות בארכיון שנבחר.";
+"No active account. Log in and try again." = "אין חשבון פעיל. התחבר ונסה שוב.";
+"The indexer connection is not available. Check Connection Settings and try again." = "החיבור לאינדקסר אינו זמין. בדוק את הגדרות החיבור ונסה שוב.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "החשבון הפעיל השתנה במהלך הסנכרון מחדש. ההודעות שכבר שוחזרו נשמרו.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "לא ניתן היה למשוך שוב את בקשות התקשורת מהאינדקסר. ההודעות שכבר שוחזרו נשמרו; נסה שוב עם חיבור טוב יותר.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "לא ניתן היה למשוך שוב את התשלומים מהאינדקסר. ההודעות שכבר שוחזרו נשמרו; נסה שוב עם חיבור טוב יותר.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "לא ניתן היה לסנכרן מחדש %lld מתוך %lld צ'אטים. ההודעות שכבר שוחזרו נשמרו; נסה שוב עם חיבור טוב יותר.";
+"Update K to use usernames." = "עדכנו את K כדי להשתמש בשמות משתמש.";
+"Usernames are still loading. Try again in a moment." = "שמות המשתמש עדיין נטענים. נסו שוב בעוד רגע.";
+"Something went wrong with usernames. Try again in a moment." = "משהו השתבש בשמות המשתמש. נסו שוב בעוד רגע.";
+"Queen" = "מלכה";
+"Rook" = "צריח";
+"Bishop" = "רץ";
+"Knight" = "פרש";
+"Pawn" = "רגלי";
+"King" = "מלך";
+"That doesn't look like a valid Kaspa address." = "זו לא נראית כמו כתובת Kaspa תקינה.";
+"No new transactions found for this address." = "לא נמצאו עסקאות חדשות לכתובת הזו.";
+"No active portfolio to import into." = "אין תיק השקעות פעיל לייבוא אליו.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "לא ניתן היה לטעון את העסקאות של הכתובת. בדקו את החיבור ונסו שוב.";
+"Fetching transactions…" = "טוען עסקאות…";
+"Fetching transactions… (%lld)" = "טוען עסקאות… (%lld)";
+"Fetching prices…" = "טוען מחירים…";
+"Portfolio %lld" = "תיק השקעות %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "לא ניתן להתחבר לצומת Kaspa. בדקו את החיבור ונסו שוב.";
+"No Kaspa node answered. Try again in a moment." = "אף צומת Kaspa לא ענה. נסו שוב בעוד רגע.";
+"That doesn't look like a valid server URL." = "זו לא נראית כתובת URL תקינה של שרת.";
+"Nextcloud rejected the username or app password." = "Nextcloud דחה את שם המשתמש או את סיסמת האפליקציה.";
+"Sign in to a K account before connecting Nextcloud." = "יש להתחבר לחשבון K לפני חיבור Nextcloud.";
+"Nextcloud returned HTTP %lld." = "Nextcloud החזיר HTTP ‏%lld.";
+"Unexpected response from the Nextcloud server." = "תגובה לא צפויה משרת Nextcloud.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "הורדת הגיבוי נעצרה מוקדם (%lld מתוך %lld בתים). דבר לא השתנה בשרת, כך שבטוח לנסות שוב.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "קובץ הגיבוי נעול ב-Nextcloud ‏(HTTP 423): מכשיר אחר או סנכרון קוראים או כותבים אותו כרגע. נסו שוב בעוד דקה. אם זה ממשיך לקרות, הנעילה תקועה בשרת - נקו אותה עם occ (מצב תחזוקה פעיל, ריקון נעילות הקבצים, כיבוי).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "העלאת הגיבוי נקטעה: השרת שמר %lld מתוך %lld בתים. משהו בין המכשיר הזה ל-Nextcloud עוצר העלאות גדולות מוקדם מדי.";
+"Could not decrypt the backup. It may belong to a different account." = "לא ניתן לפענח את הגיבוי. ייתכן שהוא שייך לחשבון אחר.";
+"The wallet key needed to encrypt the backup is not available." = "מפתח הארנק הדרוש להצפנת הגיבוי אינו זמין.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "קובץ זה אינו ארכיון KaChat מוצפן, ולכן לא ניתן לייבא אותו.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "המטבעות של הפוסט הזה לא זמינים כרגע, ולכן השינויים שלך לא נשמרו. נסה שוב בעוד רגע.";
+"This post was cancelled on the server, so it won't go out." = "הפוסט הזה בוטל בשרת, ולכן הוא לא יישלח.";
+"Your changes are saved in Drafts." = "השינויים שלך נשמרו בטיוטות.";
+"Your changes are saved in that account's Drafts." = "השינויים שלך נשמרו בטיוטות של החשבון ההוא.";
+"Turn Off Posts?" = "לכבות את הפוסטים?";
+"Turn Off Posts" = "כבה את הפוסטים";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "פוסט מתוזמן אחד יבוטל. הטקסט שלו יישמר בטיוטות.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d פוסטים מתוזמנים יבוטלו. הטקסט שלהם יישמר בטיוטות.";
+"Swap Outcome Unknown" = "תוצאת ההחלפה לא ידועה";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "אי אפשר לשלוח את הסכום הזה מהמטבעות האלה בלי לתת את רוב העודף כעמלת רשת. נסו סכום מעט גדול יותר, או אחדו קודם את הכתובת הזו.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "זה לא נראה כמו מפתח ציבורי מורחב תקין של Kaspa ‏(kpub).";
+"The scanned transaction isn't signed." = "העסקה שנסרקה לא חתומה.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "בעסקה החתומה יש מספר שונה של קלטים, ולכן היא לא תשודר.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "בעסקה החתומה יש מספר שונה של פלטים, ולכן היא לא תשודר.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "פלט %lld בעסקה החתומה לא תואם למה שנשלח לחתימה, ולכן היא לא תשודר.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "קלט %lld בעסקה החתומה לא תואם למה שנשלח לחתימה, ולכן היא לא תשודר.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "קלט %lld לא נחתם, ולכן העסקה לא תשודר.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "חתימה חזרה באורך %lld בתים במקום 64, ולכן העסקה לא תשודר.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "קלט %lld נחתם בסוג חתימה שלא מכסה את כל העסקה, ולכן היא לא תשודר.";

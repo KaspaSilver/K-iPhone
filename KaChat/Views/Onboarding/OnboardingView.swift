@@ -451,7 +451,7 @@ struct OnboardingView: View {
                 let seedPhrase = try await walletManager.generateNewWalletSeedPhrase(wordCount: 24)
                 try await walletManager.commitCreatedWalletForOnboarding(seedPhrase: seedPhrase, passphrase: "")
             } catch {
-                createAccountError = error.localizedDescription
+                createAccountError = UserFacingError.message(for: error)
             }
             isCreatingAccount = false
         }

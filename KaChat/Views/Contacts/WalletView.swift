@@ -1,10 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// The Wallet tab: everything this account holds and what you can do with it. The total up top,
-/// split into the chatting and spending addresses, swiping to a card per token (kUSDT); Send,
-/// Receive and Request under it; then the Chatting Address and Your Domains, as cards in the list (laid out as
-/// KaPay's Wallet tab, 2026-11-19). Manage Addresses opens from the balance list's Kaspa row, Manage kUSDT from its kUSDT row.
+/// The Wallet tab: everything this account holds and what you can do with it. The balance list up
+/// top (a row per asset: Kaspa opens Manage Addresses, kUSDT Manage kUSDT); Send, Receive, Swap and
+/// Buy under it; then Request Payment, Your Usernames and Buy/Sell History as cards in the list.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
@@ -20,23 +19,19 @@ struct WalletView: View {
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
-    /// The balance card's Kaspa page, tapped: Manage Addresses, pushed.
+    /// The balance list's Kaspa row, tapped: Manage Addresses, pushed.
     @State private var showManageAddresses = false
-    /// A token's page of the balance card, tapped: Manage kUSDT (`TokenManageView`), pushed.
+    /// A token's row of the balance list, tapped: Manage kUSDT (`TokenManageView`), pushed.
     @State private var openToken: WalletToken?
-    /// Swap (owner's call, 2026-11-23: it replaced Swap Stablecoins): the agreements the first
-    /// time, then the swap screen (`SwapView`), full screen, opening where this says. An item, not
-    /// a flag beside a separate start: a flag's cover read the start before it was set, so Swap
-    /// History opened Swap.
+    /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
+    /// separate start: a flag's cover read the start before it was set, so Swap History opened Swap.
     @State private var swapCover: SwapView.Start?
     /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
     @State private var showSwapChoice = false
     /// Swap's sheet (`SwapStartSheet`, owner 2026-12-01): kUSDT or Other Cryptos, going on in it.
     @State private var showSwapStart = false
-    /// The balance card's page: 0 is Kaspa, then one per token (`TokenWallet.tokens`).
     /// The pull's address sweep is still going (it runs on after the spinner ends).
     @State private var isScanningAddresses = false
-    /// The tallest page, so the swipeable card is as tall as its content.
     /// .kachat names of this wallet in their grace period: the banner at the top.
     @ObservedObject private var expiredKachatNames = KachatExpiredNamesModel.shared
 
@@ -46,8 +41,6 @@ struct WalletView: View {
         case send, receiveChoice, request
         var id: String { rawValue }
     }
-    /// The screen a half-sheet choice opens, once the half sheet has closed.
-    @State private var actionAfterSheet: WalletAction?
 
     var body: some View {
         NavigationStack {
@@ -69,11 +62,7 @@ struct WalletView: View {
                 }
             }
             .toast(message: toastMessage, style: toastStyle)
-            .sheet(item: $action, onDismiss: {
-                let next = actionAfterSheet
-                actionAfterSheet = nil
-                if let next { action = next }
-            }) { action in
+            .sheet(item: $action) { action in
                 switch action {
                 case .send:
                     // "What are you sending?" first: Kaspa or a token
@@ -261,8 +250,6 @@ struct WalletView: View {
         }
     }
 
-    /// Receive's half sheet (owner, 2026-11-28): which address to show, the Chatting Address or a
-    /// fresh one.
     /// Receive (owner, 2026-12-01): a full-height sheet showing the QR at once, a fresh address
     /// first, with Fresh Address and Chatting Address buttons to switch.
     private var receiveChoiceSheet: some View {
@@ -290,8 +277,7 @@ struct WalletView: View {
         .buttonStyle(.plain)
     }
 
-    /// The Chatting Address's QR page, as a card in the list (as KaPay's Wallet tab has it).
-    /// A row of the list under the buttons, drawn as the Chatting Address one is.
+    /// A row of the list under the buttons (Request Payment, Buy/Sell History).
     /// `showsSwapCount`: Buy/Sell History's card shows how many swaps it holds (owner, 2026-12-01),
     /// as Your Usernames shows its names.
     private func listCard(_ title: LocalizedStringKey, systemImage: String, showsSwapCount: Bool = false,
@@ -499,39 +485,55 @@ private struct SwapHistoryCountText: View {
 
 /// Receive, from the Wallet tab (owner, 2026-12-01): the QR right away instead of a choice first.
 /// A fresh address shows first; two buttons switch between Fresh Address (left) and the Chatting
-/// Address (right). Done at the bottom,
-/// as Send's first step has Cancel.
+/// Address (right). Done at the bottom, as Send's first step has Cancel.
+///
+/// The fresh address is worked out once for the sheet (audit 2026-12-01-2 D5: switching the
+/// buttons rebuilt the page and asked again), from the one the Wallet tab warmed (the Receive
+/// pointer, reused while unpaid). It's revealed (watched for payments, kept off Manage Addresses
+/// until something lands) only once it's really handed out: on screen for a moment, or copied
+/// (L9: every open revealed one, even to show the Chatting Address). An account whose spending
+/// keys can't be derived here (no words on this phone) shows only the Chatting Address, without
+/// the two buttons (D1: Fresh Address could only say it was unlocking).
 private struct ReceiveSwitcherSheet: View {
     private enum Page: Hashable { case chatting, fresh }
     @EnvironmentObject private var walletManager: WalletManager
     @Environment(\.dismiss) private var dismiss
     @State private var page: Page = .fresh
+    /// nil until checked as the sheet opens.
+    @State private var keysAvailable: Bool?
+    @State private var freshAddress: String?
+    @State private var resolving = true
+    @State private var revealed = false
+
+    /// How long the fresh address is on screen before it counts as handed out.
+    private static let revealAfterNanoseconds: UInt64 = 1_000_000_000
+
+    private var offersFresh: Bool { keysAvailable != false }
 
     var body: some View {
         VStack(spacing: 0) {
             SendStepHeader(titleText: Text("Receive"))
             // two buttons, Fresh Address on the left (owner, 2026-12-01), as Send's From step
-            HStack(spacing: 10) {
-                SelectablePill(title: "Fresh Address", selected: page == .fresh) { page = .fresh }
-                SelectablePill(title: "Chatting Address", selected: page == .chatting) { page = .chatting }
+            if offersFresh {
+                HStack(spacing: 10) {
+                    SelectablePill(title: "Fresh Address", selected: page == .fresh) { page = .fresh }
+                    SelectablePill(title: "Chatting Address", selected: page == .chatting) { page = .chatting }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 6)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 6)
             Group {
-                switch page {
-                case .chatting:
-                    if let wallet = walletManager.currentWallet {
-                        ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
-                    }
-                case .fresh:
-                    ReceiveKaspaQRView()
+                if page == .fresh && offersFresh {
+                    freshPage
+                } else if let wallet = walletManager.currentWallet {
+                    ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
                 }
             }
             .id(page)
             .transition(.opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            // one screen, no scrolling (owner, 2026-12-01): the QR shrinks to fit
+            // one screen, no scrolling where it fits (owner, 2026-12-01): the QR shrinks to fit
             .environment(\.receiveFitsScreen, true)
         }
         .animation(.easeInOut(duration: 0.2), value: page)
@@ -551,6 +553,90 @@ private struct ReceiveSwitcherSheet: View {
             .padding(.vertical, 8)
             .background(.bar)
         }
+        .onAppear(perform: checkKeys)
+        .task { await resolveFresh() }
+        // handed out once it has been on screen a moment; leaving it sooner reveals nothing
+        .task(id: "\(page == .fresh)|\(freshAddress ?? "")") {
+            guard page == .fresh, offersFresh, freshAddress != nil, !revealed else { return }
+            try? await Task.sleep(nanoseconds: Self.revealAfterNanoseconds)
+            guard !Task.isCancelled, page == .fresh else { return }
+            await revealFresh()
+        }
+    }
+
+    /// The shared receive screen: a fresh REGULAR address, which takes
+    /// kUSDT as well as Kaspa.
+    @ViewBuilder
+    private var freshPage: some View {
+        if let freshAddress {
+            AddressReceiveView(
+                title: AppLocalization.string("Receive Kaspa"),
+                address: freshAddress,
+                addressLabel: walletManager.ownAddressLabel(for: freshAddress),
+                privacyNote: ReceiveNotes.freshAddress,
+                notes: [
+                    ReceiveNotes.kaspaAndKusdt,
+                    ReceiveNote(kind: .info, text: AppLocalization.string("It lands in this account and shows in your spending total. Use it for everything except .kachat names.")),
+                ],
+                // copied: handed out now
+                onHandedOut: { Task { await revealFresh() } },
+                icon: { KaspaLogoIcon() }
+            )
+        } else if resolving {
+            ProgressView("Preparing a fresh address")
+                .font(.subheadline)
+                .padding()
+        } else {
+            Text("Spending address is unlocking — go back and try again.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .padding()
+        }
+    }
+
+    /// Whether this account's spending addresses can be worked out here: the warmed address says
+    /// so at once, else one derivation (cached after the first).
+    private func checkKeys() {
+        guard keysAvailable == nil else { return }
+        let account = walletManager.currentWallet?.publicAddress
+        let available = ReceiveAddressWarmCache.address(for: account) != nil || walletManager.spendingAddress(at: 0) != nil
+        keysAvailable = available
+        if !available { page = .chatting }
+    }
+
+    /// The fresh address, once for the sheet: the warmed one at once, then confirmed without
+    /// revealing anything. It changes only if the warmed one went stale (a QR must not change
+    /// under a pointed camera for any lesser reason).
+    private func resolveFresh() async {
+        guard freshAddress == nil, keysAvailable != false else { resolving = false; return }
+        let account = walletManager.currentWallet?.publicAddress
+        if let warmed = ReceiveAddressWarmCache.address(for: account) {
+            freshAddress = warmed
+            resolving = false
+        }
+        let resolved = await walletManager.freshReceiveAddress(revealing: false)
+        guard walletManager.currentWallet?.publicAddress == account else { return }
+        if let resolved {
+            if resolved != freshAddress { freshAddress = resolved }
+            ReceiveAddressWarmCache.store(resolved, for: account)
+        } else if freshAddress == nil {
+            // nothing can be derived: only the Chatting Address (D1)
+            keysAvailable = false
+            page = .chatting
+        }
+        resolving = false
+    }
+
+    /// Reveals the fresh address shown, once: watched for payments, off Manage Addresses until
+    /// something lands (`freshReceiveAddress(revealing:)`, the same rules as before).
+    private func revealFresh() async {
+        guard !revealed, freshAddress != nil else { return }
+        revealed = true
+        let account = walletManager.currentWallet?.publicAddress
+        let resolved = await walletManager.freshReceiveAddress(revealing: true)
+        guard walletManager.currentWallet?.publicAddress == account, let resolved else { return }
+        if resolved != freshAddress { freshAddress = resolved }
+        ReceiveAddressWarmCache.store(resolved, for: account)
     }
 }
 
@@ -582,6 +668,8 @@ private struct SwapStartSheet: View {
                 .transition(.move(edge: .leading))
             }
         }
+        // the sheet closed: Swap's trade still waiting is let go (audit 2026-12-01-2 M2)
+        .onDisappear { if start != nil { SwapService.shared.swapScreenClosed() } }
     }
 
     private func pick(_ next: SwapView.Start) {
@@ -614,7 +702,6 @@ private struct BuyStartSheet: View {
             case .none:
                 StepChoiceSheet(title: "Buy", question: "What do you want to buy?") {
                     BuyKaspaSheet(
-                        title: "Buy",
                         showsTitle: false,
                         onDebitCard: DebitCardBuy.isOffered ? {
                             DebitCardBuy.open(openSwap: { go(.swap($0)) }, openPage: { go(.kaspa($0)) })
@@ -625,6 +712,8 @@ private struct BuyStartSheet: View {
                 .transition(.move(edge: .leading))
             }
         }
+        // the sheet closed: a Swap opened in it lets its waiting trade go (audit 2026-12-01-2 M2)
+        .onDisappear { if case .some(.swap) = next { SwapService.shared.swapScreenClosed() } }
     }
 
     private func go(_ step: Next) {

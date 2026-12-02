@@ -741,7 +741,79 @@ struct SendStepChip: View {
     }
 }
 
-/// The question a step asks, big, at the top of its content ("Who are you sending to?").
+/// One side of a send on its Review, To or From (owner, 2026-12-01): inside the Review's summary
+/// card, the picture (the address's own, else the default empty avatar) at a readable size on the
+/// left, then the "To" / "From" label, the name and the full address, all left-aligned. Every
+/// send's Review uses it for both rows, so they look alike.
+/// - `name`: shown as is (the username typed, an Address Book name).
+/// - `fallbackName`: shown only when the address has no username (From: "Chatting Address",
+///   "Address #3", "Cold Storage"), so your own address reads as your username when it has one.
+/// Paying someone counts as looking at them, so a To address's picture may be looked up.
+struct SendReviewParty: View {
+    let label: LocalizedStringKey
+    let address: String
+    var name: String? = nil
+    var fallbackName: String? = nil
+    /// To: the recipient's profile counts as opened, so their picture may be looked up.
+    var isRecipient = false
+    @State private var username: String?
+
+    private var shownName: String? {
+        if let name, !name.isEmpty { return name }
+        if let username { return KachatNameLabel.display(username) }
+        if let fallbackName, !fallbackName.isEmpty { return fallbackName }
+        return nil
+    }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 44, contactAddress: address)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(label)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                if let shownName {
+                    Text(verbatim: shownName)
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                SendReviewAddress(address: address)
+            }
+            Spacer(minLength: 0)
+        }
+        .task(id: address) {
+            username = nil
+            if isRecipient { KachatSocialImageResolver.shared.noteProfileOpened(address) }
+            guard KachatNamesService.isEnabled,
+                  let identity = try? await KachatNamesRegistry.shared.identity(address: address) else { return }
+            username = identity.label
+        }
+    }
+}
+
+/// An address on a send's Review, To or From: always in full, wrapped, never cut in the middle
+/// (owner, 2026-12-01: the last check before money moves, so every character must be there to
+/// compare).
+struct SendReviewAddress: View {
+    let address: String
+
+    var body: some View {
+        Text(verbatim: Self.wrappable(address))
+            .font(.caption.monospaced())
+            .foregroundColor(.secondary)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The address with a zero-width space after every character, so it wraps at the edge
+    /// without the hyphen iOS otherwise puts in a long "word" ("745rt-"), which reads as part of
+    /// the address. Display only: never copy or send this string (no text selection for that).
+    static func wrappable(_ address: String) -> String {
+        address.map(String.init).joined(separator: "\u{200B}")
+    }
+}
+
 /// A first step that slides up as a full-height sheet, as Send's "What are you sending?" (owner,
 /// 2026-12-01: Receive, Swap and Buy open the same way): the title in the step header, the big
 /// question, the choices, and Cancel pinned at the bottom.
@@ -783,6 +855,7 @@ struct StepChoiceSheet<Content: View>: View {
     }
 }
 
+/// The question a step asks, big, at the top of its content ("Who are you sending to?").
 struct SendStepQuestion: View {
     let text: LocalizedStringKey
 
@@ -1922,6 +1995,25 @@ final class KaPostsTipSourceStore: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: Self.key(address))
             }
         }
+    }
+
+    /// A send from the Tips From address put its change on a fresh quantum slot
+    /// (`ChatService.settleSpendingChange`): Tips From moves there with the coins. A quantum
+    /// (KIP-22) source spends every coin and puts its key on chain: left behind, the next
+    /// instant tip failed on an empty address, and anything sent to it later sat behind a public
+    /// key (audit 2026-12-01-2 M4). A regular source is followed only when the send emptied it
+    /// and the new address took its place (owner, 2026-12-01); the caller decides that. Only
+    /// when `owner`'s Tips From is `oldIndex`; call once the change slot is revealed. `owner`:
+    /// the account that sent.
+    func followChange(from oldIndex: Int, to newIndex: Int, owner: String?) {
+        guard oldIndex >= 0, WalletManager.isQuantumIndex(newIndex),
+              oldIndex != newIndex, let owner, !owner.isEmpty else { return }
+        let key = Self.key(owner)
+        guard (UserDefaults.standard.object(forKey: key) as? Int) == oldIndex else { return }
+        if owner.lowercased() == WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            objectWillChange.send()
+        }
+        UserDefaults.standard.set(newIndex, forKey: key)
     }
 
     /// Delete Account: one wallet's choice, from this device.

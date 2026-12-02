@@ -1088,8 +1088,6 @@
 "Check your paper" = "Check your paper";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "Tap each box and type that word from what you wrote down, to be sure your copy is right.";
 "See My Words Again" = "See My Words Again";
-"Word %lld" = "Word %lld";
-"Type word %lld here" = "Type word %lld here";
 "Write down your passphrase" = "Write down your passphrase";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces.";
 "That doesn't match. Check your paper, or go back to see it again." = "That doesn't match. Check your paper, or go back to see it again.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "Deposit Address";
 "Status: %@" = "Status: %@";
 "Swap failed" = "Swap failed";
-"Already holds this swap - adding it again double-counts it." = "Already holds this swap - adding it again double-counts it.";
-"The swap lands in this portfolio." = "The swap lands in this portfolio.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "Buy %@ KAS at %@ - choose which portfolio to add it to.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "Sell %@ KAS at %@ - choose which portfolio to add it to.";
 "Destination tag (optional)" = "Destination tag (optional)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "Searched the most recent %lld posts. Older ones have not been read yet.";
 "Search older posts" = "Search older posts";
 "%lld read" = "%lld read";
-"liked your post" = "liked your post";
-"disliked your post" = "disliked your post";
-"replied to your post" = "replied to your post";
-"quoted your post" = "quoted your post";
-"reposted your post" = "reposted your post";
 "followed you" = "followed you";
-"mentioned you in a post" = "mentioned you in a post";
 "tipped your post" = "tipped your post";
-"interacted with your post" = "interacted with your post";
 "Bold" = "Bold";
 "Italic" = "Italic";
 "Underline" = "Underline";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "You got about %@ %@";
 "Added to Portfolio" = "Added to Portfolio";
 "What do you want to pay with?" = "What do you want to pay with?";
-"What do you want for your Kaspa?" = "What do you want for your Kaspa?";
 "Sell Kaspa" = "Sell Kaspa";
 "Buy/Sell History" = "Buy/Sell History";
 "Sell Kaspa for %@" = "Sell Kaspa for %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld of your addresses";
 "Chatting address %@" = "Chatting address %@";
 "Spending address %@" = "Spending address %@";
-"tipped your post: %@" = "tipped your post: %@";
 "Back to Top" = "Back to Top";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Posts aren't available on Testnet yet";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Where are you selling from?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Your Kaspa is sent from this address, and your kUSDT lands on that same address.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Pay with Kaspa from one of your addresses. The kUSDT lands on that address.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "A quantum-protected address can't be used here.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "Tap To Fund Your Chatting Address";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "The address people message and pay you on.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "A new address that has never been used, so this payment stays apart from your username and chats.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "Show your Chatting Address's QR code to be paid, or copy the address.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "This address isn't part of the account you're signed in to.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "Some Addresses Stay Shown";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "From one of your addresses. The kUSDT lands on that same address.";
 "Pay with Debit Card" = "Pay with Debit Card";
 "Pay by card. The kUSDT lands on one of your addresses." = "Pay by card. The kUSDT lands on one of your addresses.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly's pool is taking your trade. Keep K open; this takes a few seconds.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa with Other Cryptos";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "Swap between Kaspa and kUSDT, right on one of your addresses.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "Failed to access wallet encryption key.";
+"Unsupported chat history format (version %lld)." = "Unsupported chat history format (version %lld).";
+"No messages found in the selected archive." = "No messages found in the selected archive.";
+"No active account. Log in and try again." = "No active account. Log in and try again.";
+"The indexer connection is not available. Check Connection Settings and try again." = "The indexer connection is not available. Check Connection Settings and try again.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "The active account changed while re-syncing. Messages already recovered were kept.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection.";
+"Update K to use usernames." = "Update K to use usernames.";
+"Usernames are still loading. Try again in a moment." = "Usernames are still loading. Try again in a moment.";
+"Something went wrong with usernames. Try again in a moment." = "Something went wrong with usernames. Try again in a moment.";
+"Queen" = "Queen";
+"Rook" = "Rook";
+"Bishop" = "Bishop";
+"Knight" = "Knight";
+"Pawn" = "Pawn";
+"King" = "King";
+"That doesn't look like a valid Kaspa address." = "That doesn't look like a valid Kaspa address.";
+"No new transactions found for this address." = "No new transactions found for this address.";
+"No active portfolio to import into." = "No active portfolio to import into.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "Couldn't fetch this address's transactions. Check your connection and try again.";
+"Fetching transactions…" = "Fetching transactions…";
+"Fetching transactions… (%lld)" = "Fetching transactions… (%lld)";
+"Fetching prices…" = "Fetching prices…";
+"Portfolio %lld" = "Portfolio %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Couldn't reach a Kaspa node. Check your connection and try again.";
+"No Kaspa node answered. Try again in a moment." = "No Kaspa node answered. Try again in a moment.";
+"That doesn't look like a valid server URL." = "That doesn't look like a valid server URL.";
+"Nextcloud rejected the username or app password." = "Nextcloud rejected the username or app password.";
+"Sign in to a K account before connecting Nextcloud." = "Sign in to a K account before connecting Nextcloud.";
+"Nextcloud returned HTTP %lld." = "Nextcloud returned HTTP %lld.";
+"Unexpected response from the Nextcloud server." = "Unexpected response from the Nextcloud server.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early.";
+"Could not decrypt the backup. It may belong to a different account." = "Could not decrypt the backup. It may belong to a different account.";
+"The wallet key needed to encrypt the backup is not available." = "The wallet key needed to encrypt the backup is not available.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "This file isn't an encrypted KaChat archive, so it can't be imported.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "This post's coins aren't available right now, so your changes weren't saved. Try again in a moment.";
+"This post was cancelled on the server, so it won't go out." = "This post was cancelled on the server, so it won't go out.";
+"Your changes are saved in Drafts." = "Your changes are saved in Drafts.";
+"Your changes are saved in that account's Drafts." = "Your changes are saved in that account's Drafts.";
+"Turn Off Posts?" = "Turn Off Posts?";
+"Turn Off Posts" = "Turn Off Posts";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 scheduled post will be cancelled. Its text is kept in Drafts.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d scheduled posts will be cancelled. Their text is kept in Drafts.";
+"Swap Outcome Unknown" = "Swap Outcome Unknown";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "That doesn't look like a valid Kaspa extended public key (kpub).";
+"The scanned transaction isn't signed." = "The scanned transaction isn't signed.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "The signed transaction has a different number of inputs, so it won't be broadcast.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "The signed transaction has a different number of outputs, so it won't be broadcast.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "Input %lld wasn't signed, so the transaction won't be broadcast.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast.";

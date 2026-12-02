@@ -58,12 +58,21 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
     /// title row goes (the sheet's header and buttons say it) and the QR shrinks to the space left.
     @Environment(\.receiveFitsScreen) private var fitsScreen
 
+    /// The smallest the QR gets when fitting the screen: below this phones struggle to scan it.
+    private static var minimumQRSide: CGFloat { 160 }
+
     var body: some View {
         Group {
             if fitsScreen {
-                content
+                // On one screen while it fits with a QR of at least `minimumQRSide`; else (an
+                // SE-size phone, large text) the same screen scrolls, so the notes never run under
+                // Done and the QR never gets too small to scan (audit 2026-12-01-2 M10)
+                ViewThatFits(in: .vertical) {
+                    content(qr: .shrinks)
+                    ScrollView { content(qr: .fixed(200)) }
+                }
             } else {
-                ScrollView { content }
+                ScrollView { content(qr: .fixed(240)) }
             }
         }
         .toast(message: toastMessage)
@@ -79,7 +88,14 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
         }
     }
 
-    private var content: some View {
+    /// How the QR is sized: shrinking into the space left (no smaller than `minimumQRSide`, no
+    /// bigger than 240), or a fixed side in a scrolling screen.
+    private enum QRSize {
+        case shrinks
+        case fixed(CGFloat)
+    }
+
+    private func content(qr: QRSize) -> some View {
             VStack(spacing: fitsScreen ? 12 : 18) {
                 if !fitsScreen {
                     HStack(spacing: 10) {
@@ -118,13 +134,10 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                         ProgressView()
                     }
                 }
-                // fitting the screen: as big as the space left allows, up to the usual 240
-                .frame(width: fitsScreen ? nil : 240, height: fitsScreen ? nil : 240)
-                .frame(maxWidth: fitsScreen ? 240 : nil, maxHeight: fitsScreen ? 240 : nil)
-                .aspectRatio(1, contentMode: .fit)
+                .modifier(QRFrame(size: qr, minimum: Self.minimumQRSide))
                 .padding(fitsScreen ? 12 : 16)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
-                .layoutPriority(fitsScreen ? -1 : 0)
+                .layoutPriority(shrinks(qr) ? -1 : 0)
 
                 VStack(spacing: 6) {
                     // Wraps with no hyphen (`wrappingAnywhere`); the whole screen copies it, so no
@@ -176,6 +189,33 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
             // the whole screen copies; the choice pills are buttons and still switch
             .contentShape(Rectangle())
             .onTapGesture { copy() }
+    }
+}
+
+extension AddressReceiveView {
+    private func shrinks(_ size: QRSize) -> Bool {
+        if case .shrinks = size { return true }
+        return false
+    }
+
+    /// The QR's frame. Shrinking: measured at `minimum` (what `ViewThatFits` checks the screen
+    /// against), then as big as the space left allows, up to the usual 240.
+    private struct QRFrame: ViewModifier {
+        let size: QRSize
+        let minimum: CGFloat
+
+        func body(content: Content) -> some View {
+            switch size {
+            case .shrinks:
+                content
+                    .frame(minWidth: minimum, idealWidth: minimum, maxWidth: 240,
+                           minHeight: minimum, idealHeight: minimum, maxHeight: 240)
+                    .aspectRatio(1, contentMode: .fit)
+            case .fixed(let side):
+                content
+                    .frame(width: side, height: side)
+            }
+        }
     }
 }
 

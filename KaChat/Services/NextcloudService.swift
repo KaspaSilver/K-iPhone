@@ -96,34 +96,33 @@ enum NextcloudError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidServerURL:
-            return "That doesn't look like a valid server URL."
+            return AppLocalization.string("That doesn't look like a valid server URL.")
         case .httpNotSupported:
-            return "Use https. Unencrypted connections are not supported."
+            return AppLocalization.string("Use https. Unencrypted connections are not supported.")
         case .badCredentials:
-            return "Nextcloud rejected the username or app password."
+            return AppLocalization.string("Nextcloud rejected the username or app password.")
         case .noActiveWallet:
-            return "Sign in to a K account before connecting Nextcloud."
+            return AppLocalization.string("Sign in to a K account before connecting Nextcloud.")
         case .offOnTestnet:
             return AppLocalization.string("Nextcloud is off while Testnet is on.")
         case .httpError(let code):
-            return "Nextcloud returned HTTP \(code)."
+            return String(format: AppLocalization.string("Nextcloud returned HTTP %lld."),
+                          locale: AppLocalization.locale, Int64(code))
         case .malformedResponse:
-            return "Unexpected response from the Nextcloud server."
+            return AppLocalization.string("Unexpected response from the Nextcloud server.")
         case .truncatedDownload(let received, let expected):
             // Worth its own case rather than folding into malformedResponse: an incomplete
             // transfer and a file that is not a KaChat backup need opposite advice - one is
             // "try again", the other is "your backup is gone".
-            return "The backup download stopped early (\(received) of \(expected) bytes). "
-                + "Nothing on the server was changed, so trying again is safe."
+            return String(format: AppLocalization.string("The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe."),
+                          locale: AppLocalization.locale, received, expected)
         case .backupNotFound:
             return AppLocalization.string("No K backup was found on this Nextcloud server.")
         case .backupLocked:
-            return "Nextcloud has the backup file locked (HTTP 423): another device or sync is reading "
-                + "or writing it right now. Try again in a minute. If it keeps happening, the lock is "
-                + "stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)."
+            return AppLocalization.string("Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off).")
         case .uploadCutOff(let sent, let stored):
-            return "The backup upload was cut off: the server stored \(stored) of \(sent) bytes. "
-                + "Something between this device and Nextcloud is ending large uploads early."
+            return String(format: AppLocalization.string("The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early."),
+                          locale: AppLocalization.locale, stored, Int64(sent))
         }
     }
 }
@@ -1345,11 +1344,52 @@ final class NextcloudService: ObservableObject {
     /// is re-checked around every await so a mid-flight account switch aborts.
     private func performBackup() async throws {
         await migrateLegacyFolderIfNeeded()
+        // The PUT is conditional on the file being the one this pass read (audit 2026-12-01-3
+        // R7): another device writing between the download and the upload used to be
+        // overwritten. When it was, the pass reads, merges and writes again, a few times.
+        var attempt = 0
+        while true {
+            do {
+                try await performBackupPass()
+                return
+            } catch is BackupChangedOnServer {
+                attempt += 1
+                guard attempt < Self.changedRetries else { throw NextcloudError.httpError(412) }
+                AppLog.log("%@", "[Nextcloud] The contacts file changed during the backup; merging again")
+            }
+        }
+    }
+
+    /// Another device wrote the contacts file after this pass read it (HTTP 412 on the PUT).
+    private struct BackupChangedOnServer: Error {}
+    private static let changedRetries = 3
+
+    /// What the backup PUT requires of the file on the server.
+    private enum UploadCondition {
+        /// still the version with this ETag (normalized)
+        case ifMatch(String)
+        /// no file yet
+        case ifNoneMatch
+        /// unknown (the ETag read failed): written as before
+        case none
+    }
+
+    private func performBackupPass() async throws {
         let walletAtStart = currentWalletAddress
         // Encryption key up front: writers ALWAYS encrypt (see BackupEnvelope), so if the
         // identity key is unavailable the backup is skipped rather than uploaded readable.
         guard let walletAddress = walletAtStart, let key = backupEncryptionKey() else {
             throw BackupEnvelope.EnvelopeError.keyUnavailable
+        }
+        // The ETag before the download, from WebDAV's getetag rather than the GET's header (a
+        // compressing proxy can rewrite that one, and the PUT would then never match). Read
+        // first, so a file replaced between the two makes the PUT fail and the pass run again:
+        // the safe direction. nil when it couldn't be read: the PUT goes unconditionally.
+        let condition: UploadCondition
+        do {
+            condition = try await fetchBackupETag().map { .ifMatch($0) } ?? .ifNoneMatch
+        } catch {
+            condition = .none
         }
         var serverCopy: Data?
         var replaceUnreadable = false
@@ -1383,7 +1423,7 @@ final class NextcloudService: ObservableObject {
             try book.exportData(includingDeleted: true), key: key, walletAddress: walletAddress
         )
         guard !Task.isCancelled, currentWalletAddress == walletAtStart else { throw CancellationError() }
-        var newETag = try await uploadBackup(body)
+        var newETag = try await uploadBackup(body, condition: condition)
         // Verify (NEXTCLOUD_SYNC.md §4.6): a relay that cuts a large PUT can leave a short file,
         // which the next sync would read as damaged. Say so plainly instead of looping.
         // Only our own write counts: another device may have replaced the file in between.
@@ -1415,13 +1455,14 @@ final class NextcloudService: ObservableObject {
 
     /// Uploads the contacts to `<backup folder>/kachat-contacts.json`, creating the folder first
     /// (MKCOL answers 405 when it already exists — fine; a user-picked folder always already
-    /// exists since it was chosen through the folder browser). Overwrites in place: private so
+    /// exists since it was chosen through the folder browser). Overwrites in place, only the
+    /// version `condition` names (a 412 throws `BackupChangedOnServer`): private so
     /// every caller goes through `runBackup` and the body is a merge, never a
     /// replacement. Returns the uploaded file's ETag when the server sent one on the PUT
     /// response (`OC-ETag` first - Nextcloud's canonical header - then `ETag`), normalized;
     /// nil when the header is missing.
     @discardableResult
-    private func uploadBackup(_ data: Data) async throws -> String? {
+    private func uploadBackup(_ data: Data, condition: UploadCondition) async throws -> String? {
         guard let account, let server = account.serverURL else { throw NextcloudError.badCredentials }
         var folderURL = server.appendingPathComponent("remote.php/dav/files/\(account.username)")
         for part in backupFolderPath.split(separator: "/") {
@@ -1442,6 +1483,11 @@ final class NextcloudService: ObservableObject {
         var put = URLRequest(url: folderURL.appendingPathComponent(Self.backupFileName))
         put.httpMethod = "PUT"
         put.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        switch condition {
+        case .ifMatch(let etag): put.setValue("\"\(etag)\"", forHTTPHeaderField: "If-Match")
+        case .ifNoneMatch: put.setValue("*", forHTTPHeaderField: "If-None-Match")
+        case .none: break
+        }
         applyAuth(&put, account: account)
         put.httpBody = data
         var attempt = 0
@@ -1449,6 +1495,8 @@ final class NextcloudService: ObservableObject {
             let (_, putResponse) = try await URLSession.shared.data(for: put)
             guard let http = putResponse as? HTTPURLResponse else { throw NextcloudError.malformedResponse }
             if http.statusCode == 401 { throw NextcloudError.badCredentials }
+            // the file isn't the one this pass read: `performBackup` merges again
+            if http.statusCode == 412 { throw BackupChangedOnServer() }
             if http.statusCode == 423 {
                 // Nextcloud's file lock: another device (or this one's own change watcher) is
                 // reading the file, or another device is writing it, and a lock held by a
@@ -1858,11 +1906,11 @@ enum BackupEnvelope {
         var errorDescription: String? {
             switch self {
             case .decryptFailed:
-                return "Could not decrypt the backup. It may belong to a different account."
+                return AppLocalization.string("Could not decrypt the backup. It may belong to a different account.")
             case .keyUnavailable:
-                return "The wallet key needed to encrypt the backup is not available."
+                return AppLocalization.string("The wallet key needed to encrypt the backup is not available.")
             case .notEncrypted:
-                return "This file isn't an encrypted KaChat archive, so it can't be imported."
+                return AppLocalization.string("This file isn't an encrypted KaChat archive, so it can't be imported.")
             }
         }
     }

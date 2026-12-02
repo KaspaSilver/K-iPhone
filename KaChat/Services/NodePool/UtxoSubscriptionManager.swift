@@ -168,6 +168,14 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// remembered, so every utxosChanged batch arrived twice from then on.
     private var subscribeInFlight: Task<Void, Error>?
 
+    /// Bumped by `unsubscribe()`. A subscribe, move or failover captures it when it starts and
+    /// checks it after every await: `unsubscribe()` cancels only the last queued task, so one
+    /// already running (or queued behind it) could otherwise finish and leave the state
+    /// `.subscribed` with a live handler after the account let go (audit 2026-12-01-2 M7).
+    private var subscriptionGeneration = 0
+
+    private func isCurrent(_ generation: Int) -> Bool { generation == subscriptionGeneration }
+
     /// Subscribe to UTXO changes for addresses
     /// Tries all capable nodes in pool in sequence, throws if all fail
     /// `reuseConnection`: when only addresses are being added on the node already serving the
@@ -180,11 +188,14 @@ final class UtxoSubscriptionManager: ObservableObject {
         // finished subscribe's owner cleared it - which needs the main thread. Two subscribes
         // close together (starting a new chat) froze the app.
         let previous = subscribeInFlight
+        let generation = subscriptionGeneration
         let task = Task { @MainActor in
             _ = try? await previous?.value
             try Task.checkCancellation()
+            guard self.isCurrent(generation) else { throw CancellationError() }
             if reuseConnection, await self.widenLiveSubscription(to: addresses, excluding: excluding) { return }
-            try await self.performSubscribe(addresses: addresses, excluding: excluding)
+            guard self.isCurrent(generation) else { throw CancellationError() }
+            try await self.performSubscribe(addresses: addresses, excluding: excluding, generation: generation)
         }
         subscribeInFlight = task
         defer { if subscribeInFlight == task { subscribeInFlight = nil } }
@@ -201,7 +212,8 @@ final class UtxoSubscriptionManager: ObservableObject {
               let conn = primaryConnection, let endpoint = primaryEndpoint,
               !excluding.contains(endpoint.key),
               Set(addresses).isSuperset(of: subscribedAddresses),
-              await conn.isConnected else { return false }
+              await conn.isConnected,
+              state == .subscribed, primaryConnection === conn else { return false }
         let previous = subscribedAddresses
         subscribedAddresses = addresses
         let generation = await conn.connectionGeneration
@@ -209,21 +221,26 @@ final class UtxoSubscriptionManager: ObservableObject {
             try await sendNotifyUtxosChanged(on: conn)
         } catch {
             AppLog.log("[UtxoSub] Widening on %@ failed (%@); resubscribing", endpoint.key, error.localizedDescription)
-            subscribedAddresses = previous
+            // only while still this subscription's: an unsubscribe meanwhile cleared the list
+            if primaryConnection === conn { subscribedAddresses = previous }
             return false
         }
+        // moved, failed over or unsubscribed meanwhile: what happened there owns the state now
+        guard primaryConnection === conn else { return true }
         // a stream that flipped meanwhile is re-armed by the health check, as after a subscribe
         if primaryConnectionGeneration == nil { primaryConnectionGeneration = generation }
         AppLog.log("[UtxoSub] Subscription widened to %d addresses on %@", addresses.count, endpoint.key)
         return true
     }
 
-    private func performSubscribe(addresses: [String], excluding: Set<String>) async throws {
+    private func performSubscribe(addresses: [String], excluding: Set<String>, generation: Int) async throws {
 
         // Clean up any existing subscription state before retrying
         if state != .disconnected {
             AppLog.log("[UtxoSub] Cleaning up previous subscription state before retry")
             await cleanupExistingSubscription()
+            // unsubscribed meanwhile: leave the state it set
+            guard isCurrent(generation) else { throw CancellationError() }
         }
 
         self.subscribedAddresses = addresses
@@ -231,6 +248,7 @@ final class UtxoSubscriptionManager: ObservableObject {
 
         // Get all capable nodes, sorted by score
         let allCapableNodes = await selector.eligibleNodes(for: .subscribeUtxosChanged)
+        guard isCurrent(generation) else { throw CancellationError() }
         let availableNodes = allCapableNodes.filter { !excluding.contains($0.endpoint.key) }
 
         guard !availableNodes.isEmpty else {
@@ -249,8 +267,8 @@ final class UtxoSubscriptionManager: ObservableObject {
         var lastError: Error?
         for (index, nodeRecord) in availableNodes.enumerated() {
             // unsubscribed meanwhile: stop here rather than subscribe again
-            if Task.isCancelled {
-                state = .disconnected
+            if Task.isCancelled || !isCurrent(generation) {
+                if isCurrent(generation) { state = .disconnected }
                 throw CancellationError()
             }
             let endpoint = nodeRecord.endpoint
@@ -262,12 +280,12 @@ final class UtxoSubscriptionManager: ObservableObject {
 
                 try await subscribeOn(endpoint: endpoint, isPrimary: true)
                 // Unsubscribed while that ran: undo it rather than leave it live.
-                if Task.isCancelled {
+                if Task.isCancelled || !isCurrent(generation) {
                     await undoCancelledSubscribe(addresses: addresses)
                     throw CancellationError()
                 }
                 state = .subscribed
-        lastHealthyAt = Date()
+                lastHealthyAt = Date()
                 primaryFailures = 0
 
                 // Start health monitoring
@@ -282,6 +300,9 @@ final class UtxoSubscriptionManager: ObservableObject {
                     count: 1,
                     excluding: Set([endpoint.key])
                 ).first
+                // unsubscribed (state cleared) or moved meanwhile: the standby isn't ours to set
+                guard isCurrent(generation) else { throw CancellationError() }
+                guard primaryEndpoint?.key == endpoint.key else { return }
                 standbyEndpoint = standby
                 if let standby {
                     Task {
@@ -310,6 +331,9 @@ final class UtxoSubscriptionManager: ObservableObject {
             }
         }
 
+        // unsubscribed while the last attempt ran: not a failure to retry
+        guard isCurrent(generation) else { throw CancellationError() }
+
         // All nodes failed
         state = .failed
         scheduleResubscribeRetry()
@@ -319,8 +343,15 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// A subscribe that finished on the node after `unsubscribe()`: its handler and its start go.
     private func undoCancelledSubscribe(addresses: [String]) async {
         if let conn = primaryConnection {
-            if let handlerId = primaryHandlerId { await conn.removeNotificationHandler(handlerId) }
+            let handlerId = primaryHandlerId
+            let blocksOn = blockAddedOnPrimary
+            // Cleared before the awaits, so nothing reads this connection as the primary meanwhile.
+            primaryConnection = nil
+            primaryHandlerId = nil
+            if let handlerId { await conn.removeNotificationHandler(handlerId) }
             await Self.sendNotifyStop(addresses: addresses, on: conn)
+            // the subscribe may have started the block stream on it too
+            if blocksOn, await conn.isConnected { await sendNotifyBlockAdded(on: conn, start: false) }
         }
         primaryConnection = nil
         primaryHandlerId = nil
@@ -333,8 +364,10 @@ final class UtxoSubscriptionManager: ObservableObject {
 
     /// Stops utxosChanged for `addresses` on `conn`. Never with an empty list: that would stop
     /// every subscription on the stream. Best effort: a dead connection has nothing to stop.
-    private static func sendNotifyStop(addresses: [String], on conn: GRPCStreamConnection) async {
-        guard !addresses.isEmpty, await conn.isConnected else { return }
+    /// True when it was answered, or there was nothing to stop (no addresses, no live stream).
+    @discardableResult
+    private static func sendNotifyStop(addresses: [String], on conn: GRPCStreamConnection) async -> Bool {
+        guard !addresses.isEmpty, await conn.isConnected else { return true }
         var msg = Protowire_KaspadMessage()
         var req = Protowire_NotifyUtxosChangedRequestMessage()
         req.addresses = addresses
@@ -344,8 +377,10 @@ final class UtxoSubscriptionManager: ObservableObject {
             _ = try await conn.sendRequest(msg, type: .notifyUtxosChanged,
                                            timeout: OperationClass.subscribeUtxosChanged.timeout)
             AppLog.log("[UtxoSub] Stopped utxosChanged for %d addresses on %@", addresses.count, conn.endpoint.key)
+            return true
         } catch {
             AppLog.log("[UtxoSub] Stop on %@ failed: %@", conn.endpoint.key, error.localizedDescription)
+            return false
         }
     }
 
@@ -419,6 +454,8 @@ final class UtxoSubscriptionManager: ObservableObject {
 
     /// Unsubscribe from UTXO changes
     func unsubscribe() {
+        // Every subscribe, move or failover already running or queued sees this and stands down.
+        subscriptionGeneration &+= 1
         healthCheckTask?.cancel()
         healthCheckTask = nil
         // a subscribe still queued or running must not re-subscribe after this
@@ -441,7 +478,8 @@ final class UtxoSubscriptionManager: ObservableObject {
         // otherwise keep pushing blocks nobody reads until the connection is pruned.
         if let conn = primaryConnection, !subscribedAddresses.isEmpty {
             let stale = subscribedAddresses
-            let blocksOn = blockAddedOnPrimary
+            // a start still on its way may land after this: stop it too
+            let blocksOn = blockAddedOnPrimary || blockAddedApplying
             let previous = subscribeInFlight
             subscribeInFlight = Task<Void, Error> { @MainActor in
                 _ = try? await previous?.value
@@ -686,7 +724,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         // read again after the awaits: a failover or unsubscribe may have run meanwhile
         guard state == .subscribed, primaryConnection === oldConn else { return false }
         let addresses = subscribedAddresses
-        let blocksWereOn = blockAddedOnPrimary
+        let generation = subscriptionGeneration
         do {
             try await subscribeOn(endpoint: target, isPrimary: true, keepingOldConnection: true)
         } catch {
@@ -701,9 +739,16 @@ final class UtxoSubscriptionManager: ObservableObject {
             )
             return true
         }
-        if Task.isCancelled {
-            // unsubscribed meanwhile: its queued stop covers the old node; the new one is undone
+        if Task.isCancelled || !isCurrent(generation) {
+            // unsubscribed meanwhile: the new one is undone. The old node is stopped here too: an
+            // unsubscribe that ran once `subscribeOn` had made the target the primary queued its
+            // stop on the target, and nothing else stops the old one (audit 2026-12-01-3 R4). A
+            // second stop where the unsubscribe's already went is harmless.
             await undoCancelledSubscribe(addresses: addresses)
+            if primaryConnection !== oldConn, standbyConnection !== oldConn {
+                await Self.sendNotifyStop(addresses: addresses, on: oldConn)
+                if await oldConn.isConnected { await sendNotifyBlockAdded(on: oldConn, start: false) }
+            }
             return true
         }
         primaryEndpoint = target
@@ -715,20 +760,34 @@ final class UtxoSubscriptionManager: ObservableObject {
         AppLog.log("[UtxoSub] Subscription moved live from %@ to %@", oldEndpoint.key, target.key)
 
         // The old node stops sending this subscription; its connection stays for its requests.
-        await Self.sendNotifyStop(addresses: addresses, on: oldConn)
-        if blocksWereOn, await oldConn.isConnected {
-            await sendNotifyBlockAdded(on: oldConn, start: false)
+        // The block-added stop goes whatever `blockAddedOnPrimary` said: a start in flight on the
+        // old connection during the move lands after it stopped being the primary, where nothing
+        // records it, and its stream would run on unread (audit 2026-12-01-2 M7). A stop the
+        // node didn't take closes the old connection when nothing else waits on it, which ends
+        // both streams; with a request waiting it stays, and pruning closes it later.
+        let utxoStopped = await Self.sendNotifyStop(addresses: addresses, on: oldConn)
+        var blocksStopped = true
+        if await oldConn.isConnected {
+            blocksStopped = await sendNotifyBlockAdded(on: oldConn, start: false)
+        }
+        // `hasLiveRequests`, not `hasPendingRequests`: a stop that timed out stays pending for the
+        // late-answer grace, so the pending check never let this fire (audit 2026-12-01-3 R3).
+        if !(utxoStopped && blocksStopped), primaryConnection !== oldConn, standbyConnection !== oldConn,
+           await oldConn.isConnected, await !oldConn.hasLiveRequests {
+            AppLog.log("[UtxoSub] Old primary %@ didn't take the stop - closing it", oldEndpoint.key)
+            await oldConn.disconnect()
         }
 
         // The standby is picked again, as after a subscribe: the old primary, often, whose
         // connection is already warm.
+        guard isCurrent(generation), primaryEndpoint?.key == target.key else { return true }
         standbyConnection = nil
         let standby = await selector.pickBest(
             for: .subscribeUtxosChanged,
             count: 1,
             excluding: Set([target.key])
         ).first
-        guard primaryEndpoint?.key == target.key else { return true }
+        guard isCurrent(generation), primaryEndpoint?.key == target.key else { return true }
         standbyEndpoint = standby
         if let standby {
             Task { await self.warmupStandby(standby) }
@@ -866,18 +925,27 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
     }
 
+    /// Every await below re-checks that `conn` is still the primary: a live move, failover or
+    /// unsubscribe can run meanwhile, and a tick that carried on would re-subscribe the old node,
+    /// start an ownerless block stream there or fail the subscription away from the healthy new
+    /// node (audit 2026-12-01-2 M7). A failure names the endpoint that failed.
     private func checkPrimaryHealth() async {
-        guard let endpoint = primaryEndpoint, let conn = primaryConnection else { return }
+        guard let endpoint = primaryEndpoint, let conn = primaryConnection,
+              conn.endpoint.key == endpoint.key else { return }
 
         // Check if connection is still active
-        if await !conn.isConnected {
-            await handlePrimaryFailure()
+        let connected = await conn.isConnected
+        guard primaryConnection === conn else { return }
+        if !connected {
+            await handlePrimaryFailure(failing: endpoint)
             return
         }
 
         // Check if circuit breaker is open
-        if await conn.isCircuitOpen {
-            await handlePrimaryFailure()
+        let circuitOpen = await conn.isCircuitOpen
+        guard primaryConnection === conn else { return }
+        if circuitOpen {
+            await handlePrimaryFailure(failing: endpoint)
             return
         }
 
@@ -885,8 +953,10 @@ final class UtxoSubscriptionManager: ObservableObject {
         // isn't idle, so the ping is spared (on a quiet subscription it still goes every tick).
         // Not when the stream was re-established since we subscribed: that needs the re-arm below.
         let interval = healthCheckInterval
+        let liveGeneration = await conn.connectionGeneration
+        guard primaryConnection === conn else { return }
         if let spoke = lastNotificationAt, Date().timeIntervalSince(spoke) < interval,
-           await conn.connectionGeneration == primaryConnectionGeneration {
+           liveGeneration == primaryConnectionGeneration {
             primaryFailures = 0
             if spoke > (lastHealthyAt ?? .distantPast) { lastHealthyAt = spoke }
             await registry.recordAlive(endpoint: endpoint)
@@ -904,7 +974,8 @@ final class UtxoSubscriptionManager: ObservableObject {
             _ = try await conn.sendRequest(msg, type: .getInfo, timeout: pingTimeout)
             let latencyMs = Date().timeIntervalSince(startTime) * 1000
 
-            // Connection is alive
+            // Connection is alive (the old node's answer says nothing about a new primary)
+            guard primaryConnection === conn else { return }
             primaryFailures = 0
             lastHealthyAt = Date()
 
@@ -923,6 +994,7 @@ final class UtxoSubscriptionManager: ObservableObject {
 
             AppLog.log("[UtxoSub] Ping OK on %@ (%.0fms)", endpoint.key, latencyMs)
             await pingStandbyIfDue()
+            guard primaryConnection === conn else { return }
 
             // The node answers again after a failover that found nothing: subscribe once more.
             if state == .failed {
@@ -941,7 +1013,9 @@ final class UtxoSubscriptionManager: ObservableObject {
                 isTimeout: error.localizedDescription.lowercased().contains("timeout"),
                 isError: true
             )
-            await handlePrimaryFailure()
+            // moved or failed over meanwhile: the failed ping was the old node's
+            guard primaryConnection === conn else { return }
+            await handlePrimaryFailure(failing: endpoint)
             return
         }
 
@@ -950,6 +1024,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         // with the old stream, and this is the ONLY signal we have (no heartbeat exists for
         // utxosChanged). Re-arm it on the same connection before anything else.
         await resubscribeIfPrimaryReconnected(conn: conn, endpoint: endpoint)
+        guard primaryConnection === conn else { return }
 
         await afterHealthyTick(conn: conn)
     }
@@ -959,6 +1034,7 @@ final class UtxoSubscriptionManager: ObservableObject {
     private func afterHealthyTick(conn: GRPCStreamConnection) async {
         guard state == .subscribed, primaryConnection === conn else { return }
         await applyBlockAddedState()
+        guard state == .subscribed, primaryConnection === conn else { return }
 
         // The ping above only proves the connection still answers requests - it says nothing
         // about whether the node is still actually pushing block-added notifications on it. Kaspa
@@ -980,14 +1056,17 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// while backgrounded is restored immediately rather than up to a health tick later.
     func verifyPrimarySubscription() async {
         guard state == .subscribed, let endpoint = primaryEndpoint, let conn = primaryConnection else { return }
-        guard await conn.isConnected else { return }
+        guard await conn.isConnected, state == .subscribed, primaryConnection === conn else { return }
         await resubscribeIfPrimaryReconnected(conn: conn, endpoint: endpoint)
     }
 
+    /// Only while `conn` is still the primary, checked again after every await (M7): re-arming
+    /// a connection a move or failover left behind would subscribe the old node again.
     private func resubscribeIfPrimaryReconnected(conn: GRPCStreamConnection, endpoint: Endpoint) async {
-        guard state == .subscribed else { return }
+        guard state == .subscribed, primaryConnection === conn else { return }
         let liveGeneration = await conn.connectionGeneration
-        guard let subscribedGeneration = primaryConnectionGeneration, liveGeneration != subscribedGeneration else {
+        guard state == .subscribed, primaryConnection === conn,
+              let subscribedGeneration = primaryConnectionGeneration, liveGeneration != subscribedGeneration else {
             return
         }
 
@@ -997,30 +1076,40 @@ final class UtxoSubscriptionManager: ObservableObject {
             // The notification handler registered in subscribeOn() survives the reconnect (it's
             // keyed on the GRPCStreamConnection, not the stream), so only the request is re-sent.
             try await sendNotifyUtxosChanged(on: conn)
+            // Moved or failed over while that ran: the new primary was subscribed on its own,
+            // and this connection's stop came from the move (a re-arm landing after it is
+            // dropped with the connection's pruning, never adopted here).
+            guard primaryConnection === conn else { return }
             primaryConnectionGeneration = liveGeneration
             // The old stream's block-added registration went with it.
             blockAddedOnPrimary = false
             if effectiveWantsBlockAdded {
                 await sendNotifyBlockAdded(on: conn, start: true)
             }
+            guard primaryConnection === conn else { return }
             AppLog.log("[UtxoSub] utxosChanged subscription re-armed on %@", endpoint.key)
             // Anything that confirmed during the dead window never reached us - let ChatService
             // run its catch-up sync (observer of this name; honors push-reliability debounce).
             NotificationCenter.default.post(name: .rpcSubscriptionsRestored, object: nil)
         } catch {
+            // not the primary any more: nothing to fail over from
+            guard primaryConnection === conn else { return }
             AppLog.log("[UtxoSub] Re-arming subscription on %@ failed: %@ - failing over", endpoint.key, error.localizedDescription)
-            await handlePrimaryFailure()
+            await handlePrimaryFailure(failing: endpoint)
         }
     }
 
     // MARK: - Failover
 
-    private func handlePrimaryFailure() async {
+    /// `failing`: the endpoint whose failure this is, passed down rather than read again, so a
+    /// failure seen on a primary since replaced never fails the new one over.
+    private func handlePrimaryFailure(failing: Endpoint) async {
+        guard primaryEndpoint?.key == failing.key else { return }
         primaryFailures += 1
 
         // Immediate failover on first failure
         if primaryFailures >= maxPrimaryFailures {
-            await failoverInQueue()
+            await failoverInQueue(failing: failing)
         }
     }
 
@@ -1028,23 +1117,27 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// subscribe both called `subscribeOn`, leaking a handler (every batch twice) and writing
     /// the failover's endpoints over the fresh subscription. Once its turn comes it runs only if
     /// nothing replaced the failing primary meanwhile and the subscription is still wanted.
-    private func failoverInQueue() async {
-        let failing = primaryEndpoint
+    private func failoverInQueue(failing: Endpoint) async {
         let previous = subscribeInFlight
+        let generation = subscriptionGeneration
         let task = Task { @MainActor in
             _ = try? await previous?.value
             try Task.checkCancellation()
-            guard self.state != .disconnected, !self.subscribedAddresses.isEmpty,
-                  self.primaryEndpoint == failing, self.primaryFailures >= self.maxPrimaryFailures else { return }
-            await self.performFailover()
+            guard self.isCurrent(generation), self.state != .disconnected, !self.subscribedAddresses.isEmpty,
+                  self.primaryEndpoint?.key == failing.key,
+                  self.primaryFailures >= self.maxPrimaryFailures else { return }
+            await self.performFailover(generation: generation)
         }
         subscribeInFlight = task
         defer { if subscribeInFlight == task { subscribeInFlight = nil } }
         _ = try? await task.value
     }
 
-    private func performFailover() async {
-        guard !isFailingOver else { return }
+    /// `generation`: the subscription's when the failover was queued. Checked after every await
+    /// (M7): an unsubscribe meanwhile ends it, undoing a subscribe it already made, and never
+    /// leaves the state `.subscribed` or a retry armed.
+    private func performFailover(generation: Int) async {
+        guard !isFailingOver, isCurrent(generation) else { return }
 
         // Capped exponential backoff (1, 2, 4, 8, 16, 30, 30...s) between attempts once at
         // least one has already failed - see failoverAttempts' doc comment.
@@ -1063,7 +1156,13 @@ final class UtxoSubscriptionManager: ObservableObject {
         // Try standby first
         if let standby = standbyEndpoint {
             do {
+                let addresses = subscribedAddresses
                 try await subscribeOn(endpoint: standby, isPrimary: true)
+                guard isCurrent(generation) else {
+                    isFailingOver = false
+                    await undoCancelledSubscribe(addresses: addresses)
+                    return
+                }
 
                 // Demote old primary, promote standby. The standby's connection is the primary's
                 // now: kept as the standby's too, a later failover "to the standby" went back to
@@ -1081,7 +1180,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 await resyncUtxoState()
 
                 state = .subscribed
-        lastHealthyAt = Date()
+                lastHealthyAt = Date()
                 primaryFailures = 0
                 failoverAttempts = 0
                 isFailingOver = false
@@ -1093,11 +1192,20 @@ final class UtxoSubscriptionManager: ObservableObject {
                 AppLog.log("[UtxoSub] Standby failover failed: %@", error.localizedDescription)
             }
         }
+        guard isCurrent(generation) else { isFailingOver = false; return }
 
         // Standby failed or not available, pick new endpoints
-        if let selection = await selector.pickPrimaryAndStandby(for: .subscribeUtxosChanged) {
+        let selection = await selector.pickPrimaryAndStandby(for: .subscribeUtxosChanged)
+        guard isCurrent(generation) else { isFailingOver = false; return }
+        if let selection {
             do {
+                let addresses = subscribedAddresses
                 try await subscribeOn(endpoint: selection.primary, isPrimary: true)
+                guard isCurrent(generation) else {
+                    isFailingOver = false
+                    await undoCancelledSubscribe(addresses: addresses)
+                    return
+                }
                 primaryEndpoint = selection.primary
                 // the old standby's connection goes with it (it may even be the new primary's)
                 standbyConnection = nil
@@ -1109,7 +1217,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 await resyncUtxoState()
 
                 state = .subscribed
-        lastHealthyAt = Date()
+                lastHealthyAt = Date()
                 primaryFailures = 0
                 failoverAttempts = 0
                 isFailingOver = false
@@ -1121,6 +1229,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 AppLog.log("[UtxoSub] New primary failover failed: %@", error.localizedDescription)
             }
         }
+        guard isCurrent(generation) else { isFailingOver = false; return }
 
         // Complete failure
         state = .failed
@@ -1197,7 +1306,10 @@ final class UtxoSubscriptionManager: ObservableObject {
         // something else picked a standby meanwhile, or the primary moved
         guard let next, standbyEndpoint == nil, primaryEndpoint?.key == primary.key else { return }
         standbyEndpoint = next
-        await warmupStandby(next)
+        // Warmed on its own: a connect and a GetInfo awaited here held up the caller (a pin
+        // switch drops the stand-ins first) by up to a dial and a 5 s ping (audit 2026-12-01-2
+        // L32). `warmupStandby` checks it's still the standby once warm.
+        Task { await self.warmupStandby(next) }
     }
 
     private func warmupStandby(_ endpoint: Endpoint) async {
@@ -1276,13 +1388,24 @@ final class UtxoSubscriptionManager: ObservableObject {
         // appearing beside the one in use). Ask it first: if it answers, the subscription is
         // kept (re-armed on the same connection if its stream was re-established meanwhile),
         // with no teardown and no full catch-up. A socket the change killed fails the ping.
-        if state == .subscribed, let conn = primaryConnection, let endpoint = primaryEndpoint,
-           await conn.isConnected, await pingPrimary(conn, timeout: 3) {
-            AppLog.log("[UtxoSub] Network epoch changed - primary %@ still answers, subscription kept", endpoint.key)
-            lastHealthyAt = Date()
-            await resubscribeIfPrimaryReconnected(conn: conn, endpoint: endpoint)
-            return
+        // Each await is checked against the primary (M7): a move or failover that ran during the
+        // ping owns the subscription now, so this neither re-arms the old node nor tears the new
+        // one down.
+        if state == .subscribed, let conn = primaryConnection, let endpoint = primaryEndpoint {
+            var answers = await conn.isConnected
+            if answers { answers = await pingPrimary(conn, timeout: 3) }
+            guard primaryConnection === conn else {
+                AppLog.log("[UtxoSub] Network epoch changed - the primary moved meanwhile, left to it")
+                return
+            }
+            if answers {
+                AppLog.log("[UtxoSub] Network epoch changed - primary %@ still answers, subscription kept", endpoint.key)
+                lastHealthyAt = Date()
+                await resubscribeIfPrimaryReconnected(conn: conn, endpoint: endpoint)
+                return
+            }
         }
+        guard state != .connecting, state != .failover, !subscribedAddresses.isEmpty else { return }
 
         AppLog.log("[UtxoSub] Network epoch changed - resubscribing")
 

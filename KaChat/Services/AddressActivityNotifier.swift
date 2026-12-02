@@ -116,8 +116,8 @@ final class AddressActivityNotifier: ObservableObject {
     // MARK: - Per-address switch
 
     /// Addresses whose Received notification is off (owner, 2026-11-28: Manage Addresses' ⋮ turns
-    /// one address off or on), per wallet, lowercased. Like every switch here, it only stops the
-    /// ping: the receive still goes in the bell. Kept out of the push registration too.
+    /// one address off or on), per wallet, lowercased. Off keeps the address out of the bell too
+    /// (owner, 2026-12-01: `listsInBell`), not only the ping. Kept out of the push registration too.
     /// Not `@Published`: loading it for a new account happens while a card draws, and publishing
     /// there is a change during a view update (audit 2026-11-28 L9). A switch publishes itself.
     private(set) var mutedAddresses: Set<String> = []
@@ -150,6 +150,20 @@ final class AddressActivityNotifier: ObservableObject {
         mutedAddresses = set
         UserDefaults.standard.set(Array(set).sorted(), forKey: Self.mutedKey(wallet: wallet))
         Self.pushAddressesMayHaveChanged()
+    }
+
+    /// Whether a receive on this address goes in the bell at all (owner, 2026-12-01: "If you have
+    /// notifications off for an address it should stay out entirely of the bell"): its own switch,
+    /// and for a Cold Storage address its account's Alerts. The app-wide switches (notifications,
+    /// Address Activity, the spending switch) still only decide the ping. What's left out is still
+    /// marked handled and folded into the baseline, so switching back on never files it late.
+    func listsInBell(_ address: String) -> Bool {
+        guard isAddressSwitchOn(address) else { return false }
+        if coldOwnSet.contains(address), !coldNotifySet.contains(address), !spendingAddressSet.contains(address),
+           address != WalletManager.shared.currentWallet?.publicAddress {
+            return false
+        }
+        return true
     }
 
     /// Whether a receive on this address rings right now: notifications and Address Activity on,
@@ -327,9 +341,15 @@ final class AddressActivityNotifier: ObservableObject {
         // Signed out or switched while fetching: these balances aren't the current account's.
         guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
         var currentBalances: [String: UInt64] = [:]
+        // The transactions behind each address's coins now (not block rewards): what an increase
+        // the history can't explain is checked against (`announceUnattributedCoins`).
+        var coinTxIds: [String: Set<String>] = [:]
         for address in watched { currentBalances[address] = 0 }
         for utxo in utxos where currentBalances[utxo.address] != nil {
             currentBalances[utxo.address] = Self.saturatingAdd(currentBalances[utxo.address] ?? 0, utxo.amount)
+            if !utxo.isCoinbase {
+                coinTxIds[utxo.address, default: []].insert(utxo.outpoint.transactionId.lowercased())
+            }
         }
 
         var baselines = loadBaselines(wallet: wallet.publicAddress)
@@ -351,6 +371,7 @@ final class AddressActivityNotifier: ObservableObject {
                 await attributeAndNotifyIncrease(
                     address: address,
                     delta: balance - previous,
+                    coinTxIds: coinTxIds[address] ?? [],
                     rings: notifiable.contains(address),
                     walletAddress: wallet.publicAddress
                 )
@@ -447,6 +468,7 @@ final class AddressActivityNotifier: ObservableObject {
     private func attributeAndNotifyIncrease(
         address: String,
         delta: UInt64,
+        coinTxIds: Set<String>,
         rings: Bool,
         walletAddress: String
     ) async {
@@ -486,9 +508,12 @@ final class AddressActivityNotifier: ObservableObject {
         if storedFloor == nil, isChatting || !rings { return }
 
         guard !recentTxs.isEmpty else {
-            // Resolution failed entirely - still surface the funds, neutral wording (not for the
-            // chatting address, whose balance moves with every chat payment too).
-            if !isChatting { postBalanceIncreasedNotification(address: address, delta: delta) }
+            // The history read failed: the coins themselves say what came (not for the chatting
+            // address, whose balance moves with every chat payment too).
+            if !isChatting {
+                await announceUnattributedCoins(address: address, delta: delta, coinTxIds: coinTxIds, floor: floor,
+                                                ownAll: ownAll, rings: rings, walletAddress: walletAddress)
+            }
             return
         }
 
@@ -546,9 +571,79 @@ final class AddressActivityNotifier: ObservableObject {
 
         if !attributedAny, !isChatting {
             // Balance grew but none of the fetched recent txs pays this address (deep
-            // history page or indexer lag) - neutral fallback rather than staying silent.
-            postBalanceIncreasedNotification(address: address, delta: delta)
+            // history page or indexer lag): the coins themselves say what came.
+            await announceUnattributedCoins(address: address, delta: delta, coinTxIds: coinTxIds, floor: floor,
+                                            ownAll: ownAll, rings: rings, walletAddress: walletAddress)
         }
+    }
+
+    /// An increase the address's newest history doesn't explain, checked against the coins it
+    /// holds now (owner, 2026-12-01: the same "Balance increased by 1.94454365 KAS" was filed twice,
+    /// hours apart, for a quantum address whose notifications were off):
+    /// - Coins whose transactions were all handled before: nothing came. The balance only read low
+    ///   once (a lagging node, a send in flight) and is back, so nothing is filed again.
+    /// - Each new coin's transaction is read: one from your own addresses (change, a move) is
+    ///   never news; anything else is a Received row, dated when it happened, ringing as a
+    ///   receive does.
+    /// - Only a transaction that can't be read leaves the neutral "Balance increased", once: its
+    ///   coins are marked handled with it.
+    private func announceUnattributedCoins(
+        address: String,
+        delta: UInt64,
+        coinTxIds: Set<String>,
+        floor: UInt64,
+        ownAll: Set<String>,
+        rings: Bool,
+        walletAddress: String
+    ) async {
+        let fresh = coinTxIds.filter { !handledTxIds.contains($0) }.sorted()
+        guard !fresh.isEmpty else {
+            AppLog.log("[AddressActivity] Balance of %@ is back to coins already seen; nothing filed",
+                       Self.shortAddress(address))
+            return
+        }
+        // As the history path: a receive the push service announced while K was away is listed
+        // quietly (audit 2026-12-01-3 N5).
+        let pushWatched = PushNotificationManager.shared.isRegistered
+            && pushWatchOnlyAddresses().contains(address)
+        let awayBeforeMs = UInt64(max(0, activeSince.timeIntervalSince1970 * 1000))
+        var unread: [String] = []
+        var filed: UInt64 = 0
+        // at most a handful of reads per address per catch-up; the rest are named by the fallback
+        for (position, txId) in fresh.enumerated() {
+            guard position < 5 else { unread.append(txId); continue }
+            guard let tx = await ChatService.shared.fetchKaspaFullTransaction(txId: txId, retries: 1, delayNs: 1_000_000_000) else {
+                unread.append(txId)
+                continue
+            }
+            guard WalletManager.shared.currentWallet?.publicAddress == walletAddress else { return }
+            guard !handledTxIds.contains(txId) else { continue }
+            markHandled(txId: txId, wallet: walletAddress)
+            // At or below the floor: already looked at, or from before the address was watched.
+            // The handled list keeps only the newest 500, so it can't be what says "seen": an
+            // old coin dropped from it would come back as a new receive (audit 2026-12-01-3 N1).
+            if floor > 0, let blockTime = tx.blockTime, blockTime <= floor { continue }
+            let inputAddresses = (tx.inputs ?? []).compactMap { $0.previousOutpointAddress }.filter { !$0.isEmpty }
+            if inputAddresses.contains(where: { ownAll.contains($0) }) { continue }
+            let toAddress = tx.outputs
+                .filter { $0.scriptPublicKeyAddress == address }
+                .reduce(UInt64(0)) { Self.saturatingAdd($0, $1.amount) }
+            guard toAddress > 0 else { continue }
+            let blockTime = tx.blockTime ?? 0
+            let pushWasTheNotice = pushWatched && blockTime > 0 && blockTime < awayBeforeMs
+            filed = Self.saturatingAdd(filed, toAddress)
+            postReceiveNotification(
+                hits: [(address, toAddress)],
+                dedupeKey: txId,
+                banner: rings && InAppBanner.isRecent(blockTimeMs: Int64(blockTime)) && !pushWasTheNotice,
+                happenedAtMs: blockTime > 0 ? Int64(blockTime) : nil
+            )
+        }
+        guard !unread.isEmpty else { return }
+        for txId in unread { markHandled(txId: txId, wallet: walletAddress) }
+        // only what the rows above didn't already cover (audit 2026-12-01-3 N2)
+        guard delta > filed else { return }
+        postBalanceIncreasedNotification(address: address, delta: delta - filed)
     }
 
     // MARK: - Notification posting
@@ -562,6 +657,9 @@ final class AddressActivityNotifier: ObservableObject {
         banner: Bool = true,
         happenedAtMs: Int64? = nil
     ) {
+        // an address whose notifications are off is left out entirely, bell included (owner, 2026-12-01)
+        let hits = hits.filter { listsInBell($0.address) }
+        guard !hits.isEmpty else { return }
         let banner = banner && featureEnabled
         let total = hits.reduce(UInt64(0)) { Self.saturatingAdd($0, $1.amount) }
         guard total > 0 else { return }
@@ -598,13 +696,14 @@ final class AddressActivityNotifier: ObservableObject {
             }
         }
         // Also list it in the Profile notifications bell.
-        Task { @MainActor in
-            // the bell's entry opens the same address's history
-            GlobalNotificationCenter.shared.record(id: "wallet-\(dedupeKey)", source: .wallet, title: content.title, body: content.body, timestamp: happenedAtMs ?? Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? opened : nil)
-        }
+        // Written now, not in a later Task: an account switch in between filed it under the new
+        // account (audit 2026-12-01-3 N9). The bell's entry opens the same address's history.
+        GlobalNotificationCenter.shared.record(id: "wallet-\(dedupeKey)", source: .wallet, title: content.title, body: content.body, timestamp: happenedAtMs ?? Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? opened : nil)
     }
 
     private func postBalanceIncreasedNotification(address: String, delta: UInt64) {
+        // notifications off for this address: not even the bell (owner, 2026-12-01)
+        guard listsInBell(address) else { return }
         let content = UNMutableNotificationContent()
         content.title = String(format: AppLocalization.string("Balance increased by %@"), locale: AppLocalization.locale, "\(Self.formatKas(delta)) \(KaspaUnit.symbol)")
         content.body = describe(address: address)
@@ -618,9 +717,7 @@ final class AddressActivityNotifier: ObservableObject {
         // can't find the transaction, so when the Kaspa came is unknown and it may be long ago
         // (owner, 2026-11-25: no ping for the past).
         let balId = "addr-activity-bal-\(address.suffix(12))-\(UUID().uuidString)"
-        Task { @MainActor in
-            GlobalNotificationCenter.shared.record(id: "wallet-\(balId)", source: .wallet, title: content.title, body: content.body, timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? address : nil)
-        }
+        GlobalNotificationCenter.shared.record(id: "wallet-\(balId)", source: .wallet, title: content.title, body: content.body, timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: opensAddress ? address : nil)
     }
 
     private func applySoundPreference(to content: UNMutableNotificationContent) {

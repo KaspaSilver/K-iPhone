@@ -1287,7 +1287,7 @@ struct PublicChatChannelView: View {
                     try await publicChatService.sendPublicChatAudio(channel: channelName, audioData: only)
                 }
             } catch {
-                showToast(String(format: AppLocalization.string("Failed to send voice message: %@"), error.localizedDescription))
+                showToast(String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)))
             }
         }
     }
@@ -1391,7 +1391,7 @@ struct PublicChatChannelView: View {
             do {
                 try await publicChatService.sendPublicChat(channel: channelName, content: trimmed, feeOverride: feeOverride)
             } catch {
-                showToast(String(format: AppLocalization.string("Failed to send: %@"), error.localizedDescription))
+                showToast(String(format: AppLocalization.string("Failed to send: %@"), UserFacingError.message(for: error)))
             }
             isSending = false
         }
@@ -1410,9 +1410,9 @@ struct PublicChatChannelView: View {
     private func showEditFailure(_ error: Error) {
         // Not "Failed": it may well have gone through.
         if error is SendOutcomeUnknownError {
-            showToast(error.localizedDescription)
+            showToast(UserFacingError.message(for: error))
         } else {
-            showToast(String(format: AppLocalization.string("Failed to edit: %@"), error.localizedDescription))
+            showToast(String(format: AppLocalization.string("Failed to edit: %@"), UserFacingError.message(for: error)))
         }
     }
 

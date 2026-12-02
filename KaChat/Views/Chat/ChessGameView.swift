@@ -885,11 +885,12 @@ struct ChessGameView: View {
                         ChessPieceGlyphView(piece: ChessPiece(type: type, color: myColor ?? .white), fontSize: 40)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: ChessText.pieceName(type)))
                 }
             }
         }
         .padding(30)
-        .presentationDetents([.height(180)])
+        .fittedSheetDetent(estimate: 180)
     }
 
     private func send(_ move: ChessMove) {

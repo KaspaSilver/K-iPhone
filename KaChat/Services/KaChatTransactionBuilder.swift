@@ -50,7 +50,9 @@ struct KasiaTransactionBuilder {
     /// this is refused (or fixed by adding an input) rather than given away.
     static let maxFoldedChangeSompi: UInt64 = 10_000_000 // 0.1 KAS
 
-    static let smallSendMassMessage = "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first."
+    static var smallSendMassMessage: String {
+        AppLocalization.string("This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first.")
+    }
 
     /// Kaspa caps transaction mass (~100,000 grams); each input costs ~1,118 grams (dominated by
     /// 1,000 grams of sig-op mass), so a transaction tops out near ~89 inputs before the node
@@ -770,7 +772,8 @@ struct KasiaTransactionBuilder {
         return SendFeeEstimate(
             networkFee: estimateFee(payload: Data(), inputCount: selection.utxos.count, outputs: outputs,
                                     signatureScriptSize: signatureScriptSize) + 3 + extraFeeSompi,
-            foldedChange: selection.keepsChange(withRecipientAmount: amount) ? 0 : selection.change
+            foldedChange: selection.keepsChange(withRecipientAmount: amount) ? 0 : selection.change,
+            spentOutpoints: Set(selection.utxos.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" })
         )
     }
 
@@ -2584,6 +2587,9 @@ struct SendFeeEstimate: Equatable {
     /// A quantum source's coins past one transaction's input cap: they stay on the address,
     /// whose key this send makes public (M2). The Review says so.
     var coinsLeftBehind: Int = 0
+    /// The coins the priced send spends ("txid:index"), so a caller can tell whether it empties
+    /// its source (`ChatService.sendEmptiesSource`).
+    var spentOutpoints: Set<String> = []
 
     func total(extra: UInt64) -> UInt64 {
         networkFee + max(extra, foldedChange)

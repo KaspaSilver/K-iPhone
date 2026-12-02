@@ -682,7 +682,7 @@ final class KachatNamesActions: ObservableObject {
             .prefix(KasiaTransactionBuilder.maxInputsPerTransaction))
         let total = plain.reduce(UInt64(0)) { $0 + $1.amount }
         guard plain.count > 1, let script = KaspaAddress.scriptPublicKey(from: s.address) else {
-            throw KachatNames.Failure(AppLocalization.string("Not enough KAS on your chatting address for this."))
+            throw KachatNames.Failure(forPeople: AppLocalization.string("Not enough KAS on your chatting address for this."))
         }
         // All of it, less the fee: a fixed fee allowance left change too small to keep, which
         // the builder gave to the network. (As KaPost.)
@@ -691,7 +691,7 @@ final class KachatNamesActions: ObservableObject {
             utxos: plain, payload: Data(), recipientScriptPubKey: script, senderScriptPubKey: script, virtualDaaScore: daa
         )
         guard total > fee * 2 else {
-            throw KachatNames.Failure(AppLocalization.string("Not enough KAS on your chatting address for this."))
+            throw KachatNames.Failure(forPeople: AppLocalization.string("Not enough KAS on your chatting address for this."))
         }
         let tx = try KasiaTransactionBuilder.buildPlainTransferTx(
             from: s.address, to: s.address, amount: total - fee,
@@ -727,7 +727,7 @@ final class KachatNamesActions: ObservableObject {
             // A renewal counts from the old expiry, not from today: one that would still end in
             // the past is paid for nothing, and anyone could reclaim the name right after.
             guard n.expiresAt + years * m.params.periodMs > env.wallMs else {
-                throw KachatNames.Failure(AppLocalization.string("This name has been expired too long to renew. It can only be reclaimed and registered again."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This name has been expired too long to renew. It can only be reclaimed and registered again."))
             }
             plan = try b.renew(env: env, wallet: wallet, name: try await liveName(n, m), years: years)
         case .transfer(let n, let to):
@@ -745,21 +745,21 @@ final class KachatNamesActions: ObservableObject {
             try Self.validateKey(env.me, AppLocalization.string("Your key"))
             // an expired name can be reclaimed by anyone soon: the buyer would pay for nothing
             guard target.status(graceMs: m.params.graceMs) == .active else {
-                throw KachatNames.Failure(AppLocalization.string("Offers can only be made on active names."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("Offers can only be made on active names."))
             }
             guard target.owner != env.me else {
-                throw KachatNames.Failure(AppLocalization.string("You can't make an offer on your own name."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("You can't make an offer on your own name."))
             }
             // the app's cap: the buyer's funds come back within a week at most
             let cap = env.blockDaa + Self.maxOfferDays * 86_400 * Self.daaPerSecond
             guard refundAfter > env.blockDaa, refundAfter <= cap else {
-                throw KachatNames.Failure(AppLocalization.string("An offer can run for up to 7 days."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("An offer can run for up to 7 days."))
             }
             // MAINNET.md C1: refundable before the name expires - past that the seller could
             // accept it and then reclaim the name, leaving the buyer only the bond
             let refundAtMs = env.wallMs + Int64(refundAfter - env.blockDaa) * 1000 / Int64(Self.daaPerSecond)
             guard refundAtMs <= target.expiresAt else {
-                throw KachatNames.Failure(AppLocalization.string("An offer must be refundable before the name expires."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("An offer must be refundable before the name expires."))
             }
             plan = try b.offer(env: env, wallet: wallet, target: try await liveName(target, m), amount: amount, refundAfter: refundAfter)
         case .withdraw(let o):
@@ -769,23 +769,23 @@ final class KachatNamesActions: ObservableObject {
         case .accept(let o, let n):
             // The contract would still take an expired offer; the app doesn't - it goes back.
             if o.refundable(atDaa: env.blockDaa) {
-                throw KachatNames.Failure(AppLocalization.string("This offer has expired. It's going back to the buyer."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This offer has expired. It's going back to the buyer."))
             }
             // The contract would hand over an expired name too; the buyer would get a name anyone
             // can reclaim. Only an active name is accepted.
             guard n.status(graceMs: m.params.graceMs) == .active else {
-                throw KachatNames.Failure(AppLocalization.string("This name has expired. Offers can only be accepted while the name is active. Renew it first."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This name has expired. Offers can only be accepted while the name is active. Renew it first."))
             }
             // Made to an earlier owner: the contract refuses it, and it goes back to the buyer.
             if o.isDeclined(currentOwner: n.owner) {
-                throw KachatNames.Failure(AppLocalization.string("This offer was made before the name changed hands, so it's declined and going back to the buyer."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This offer was made before the name changed hands, so it's declined and going back to the buyer."))
             }
             try Self.validateKey(o.buyer, AppLocalization.string("The buyer"))
             // The offer's script doesn't commit to its amount, so the amount the screen showed is only
             // the indexer's word. The name doesn't go unless the coins really are there.
             let liveOffered = try await liveOffer(o, m)
             guard liveOffered.value == o.amount else {
-                throw KachatNames.Failure(AppLocalization.string("This offer holds a different amount than was shown. Nothing was sent."))
+                throw KachatNames.Failure(forPeople: AppLocalization.string("This offer holds a different amount than was shown. Nothing was sent."))
             }
             plan = try b.acceptOffer(env: env, name: try await liveName(n, m), offer: liveOffered)
         case .decline(let o):
@@ -955,7 +955,7 @@ final class KachatNamesActions: ObservableObject {
                     let txId = try await self.perform(.refund(o))
                     AppLog.log("[KachatNames] returned expired offer %@ to its buyer: %@", String(o.id.prefix(12)), String(txId.prefix(12)))
                 } catch {
-                    AppLog.log("[KachatNames] expired offer %@ not returned: %@", String(o.id.prefix(12)), error.localizedDescription)
+                    AppLog.log("[KachatNames] expired offer %@ not returned: %@", String(o.id.prefix(12)), KachatNames.detail(error))
                 }
             }
         }
@@ -981,7 +981,7 @@ final class KachatNamesActions: ObservableObject {
                     let txId = try await self.perform(.decline(o))
                     AppLog.log("[KachatNames] declined offer %@ on %@ (the name left this owner): %@", String(o.id.prefix(12)), n.name, String(txId.prefix(12)))
                 } catch {
-                    AppLog.log("[KachatNames] offer %@ not declined: %@", String(o.id.prefix(12)), error.localizedDescription)
+                    AppLog.log("[KachatNames] offer %@ not declined: %@", String(o.id.prefix(12)), KachatNames.detail(error))
                 }
             }
         }
@@ -1026,7 +1026,7 @@ final class KachatNamesActions: ObservableObject {
                     let txId = try await self.perform(.withdraw(o))
                     AppLog.log("[KachatNames] withdrew declined offer %@ (the name changed hands): %@", String(o.id.prefix(12)), String(txId.prefix(12)))
                 } catch {
-                    AppLog.log("[KachatNames] declined offer %@ not withdrawn: %@", String(o.id.prefix(12)), error.localizedDescription)
+                    AppLog.log("[KachatNames] declined offer %@ not withdrawn: %@", String(o.id.prefix(12)), KachatNames.detail(error))
                 }
             }
         }
@@ -1150,7 +1150,7 @@ final class KachatNamesActions: ObservableObject {
         await registry.refresh()
         // a copy minutes old can say "free" of a name taken since, and the commit costs money
         guard registry.answersAreCurrent else {
-            throw KachatNames.Failure(AppLocalization.string("The registry can't be checked right now. Try again in a moment."))
+            throw KachatNames.Failure(forPeople: AppLocalization.string("The registry can't be checked right now. Try again in a moment."))
         }
         // Expired past grace: free to claim. The commit and the reclaim that frees the old
         // record both go out now; the driver registers once the commit has aged.
@@ -1159,7 +1159,7 @@ final class KachatNamesActions: ObservableObject {
         // The reads above can outlast a sign-out or account switch: the claim, its salt and its
         // coins are the account that started it, so nothing goes out for it from another.
         guard myAddress == walletAddress else {
-            throw KachatNames.Failure(AppLocalization.string("The account changed, so nothing was sent."))
+            throw KachatNames.Failure(forPeople: AppLocalization.string("The account changed, so nothing was sent."))
         }
         let salt = try KachatNamesService.newSalt()
         let plan = try b.commit(env: env, wallet: wallet, name: name, salt: salt)
@@ -1230,7 +1230,7 @@ final class KachatNamesActions: ObservableObject {
             // the answer is already out of date: read it again once
             if attempt == 0 { await registry.refresh() }
         }
-        throw KachatNames.Failure(AppLocalization.string("The registry can't be checked right now. Try again in a moment."))
+        throw KachatNames.Failure(forPeople: AppLocalization.string("The registry can't be checked right now. Try again in a moment."))
     }
 
     /// Spends the commit back (the name was taken, or the person changed their mind).
@@ -1516,7 +1516,7 @@ final class KachatNamesActions: ObservableObject {
                 $0.lastError = AppLocalization.string("The network is busy, so the commit was sent again.")
             }
         } catch {
-            AppLog.log("[KachatNames] resending the commit for %@ failed: %@", p.name, error.localizedDescription)
+            AppLog.log("[KachatNames] resending the commit for %@ failed: %@", p.name, KachatNames.detail(error))
             set(p) {
                 $0.commitSentAt = KachatNames.nowMs()
                 $0.commitResends = ($0.commitResends ?? 0) + 1
@@ -1620,13 +1620,13 @@ final class KachatNamesActions: ObservableObject {
             }
             registry.refreshAfter(txId: txId)
         } catch {
-            let message = error.localizedDescription
-            AppLog.log("[KachatNames] register %@ failed: %@", p.name, message)
+            let detail = KachatNames.detail(error)
+            AppLog.log("[KachatNames] register %@ failed: %@", p.name, detail)
             // funds and a missing salt need the person; anything else (a gap that just moved, a
             // node hiccup) is retried on the next tick
-            let fatal = message.contains("insufficient funds") || (error as? ActionError) != nil
+            let fatal = detail.contains("insufficient funds") || (error as? ActionError) != nil
             set(p) {
-                $0.lastError = message
+                $0.lastError = error.localizedDescription
                 if fatal { $0.stage = .failed }
             }
         }

@@ -180,7 +180,9 @@ struct TokenHolding: Identifiable, Equatable {
     /// (Rename Address, shared with Manage Addresses), else "Address #3".
     @MainActor var label: String {
         guard let spendingIndex else { return AppLocalization.string("Chatting Address") }
-        return WalletManager.shared.ownAddressLabel(for: address) ?? "Address #\(WalletManager.addressNumber(forIndex: spendingIndex))"
+        // in the app's language (audit 2026-12-01-2 M8: "Address #3" was English everywhere)
+        return WalletManager.shared.ownAddressLabel(for: address)
+            ?? String(format: AppLocalization.string("Address #%lld"), Int64(WalletManager.addressNumber(forIndex: spendingIndex)))
     }
 }
 
@@ -699,10 +701,14 @@ final class TokenWallet: ObservableObject {
         }
         holdings[WalletToken.kusdt.id] = list.filter { $0.units > 0 || $0.coins > 0 }
         let key = seenKey(account: account, token: .kusdt)
-        var seen = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
-        // every output of the send: it can only be yours if it's change, or a send to yourself
-        for index in 0..<UInt32(prepared.rpc.outputs.count) { seen.insert("\(prepared.txid):\(index)") }
-        UserDefaults.standard.set(Array(seen), forKey: key)
+        // Saved as outpoint -> last seen (audit 2026-12-01-3 N3). Only when the account has had
+        // its first look: before it, there's no known set, and creating one would skip that look.
+        if var seen = seenMap(forKey: key) {
+            let now = Date().timeIntervalSince1970
+            // every output of the send: it can only be yours if it's change, or a send to yourself
+            for index in 0..<UInt32(prepared.rpc.outputs.count) { seen["\(prepared.txid):\(index)"] = now }
+            saveSeenMap(seen, forKey: key)
+        }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 4_000_000_000)
             await self.refresh()
@@ -754,9 +760,20 @@ final class TokenWallet: ObservableObject {
     private func announceNewCoins(previous: [String: [KusdtBalances.Coin]], account: String, token: WalletToken) async {
         let current = coins.values.flatMap { $0 }
         let known = seenOutpoints(account: account, token: token)
+        // Each holding's own address, read now, before any await (audit 2026-12-01-3 S5: the
+        // bell's and the ping's switches are looked up by this, never by whatever account is
+        // active later).
+        let holdingAddresses = holdingAddressMap(account: account, token: token)
         // coins waiting for their chat notice stay "new", so a later refresh looks at them again
         var held = Set<String>()
-        defer { rememberSeen(current.filter { !held.contains(Self.outpointKey($0)) }, account: account, token: token) }
+        // the account changed during the REST reads: nothing is filed or remembered for it, so
+        // its next refresh looks at these coins again (audit 2026-12-01-3 N4)
+        var abandoned = false
+        defer {
+            if !abandoned {
+                rememberSeen(current.filter { !held.contains(Self.outpointKey($0)) }, account: account, token: token)
+            }
+        }
         guard let known else { return } // first look: learn, don't announce
         let fresh = current.filter { !known.contains(Self.outpointKey($0)) }
         guard !fresh.isEmpty else { return }
@@ -768,6 +785,7 @@ final class TokenWallet: ObservableObject {
         let ownAddresses = Set(WalletManager.shared.allSpendingAddresses().map { $0.lowercased() } + [account.lowercased()])
 
         var received: [(holdingID: String, units: UInt64)] = []
+        var receivedOutpoints: [String] = []
         var checked: [String: (own: Bool, at: Date?)] = [:]
         // Whether any coin announced now came in the last few minutes: only those ring. Coins
         // that came while K was closed or this account was signed out go to the bell quietly,
@@ -783,6 +801,12 @@ final class TokenWallet: ObservableObject {
                 } else {
                     (own, at) = await Self.isOwnTransfer(coin.transactionId, known: known, ownAddresses: ownAddresses, fallback: ownCoinSpent)
                     checked[coin.transactionId] = (own, at)
+                    // Each read is an await: an account switch meanwhile would file this coin in
+                    // the next account's bell and history (audit 2026-12-01-3 N4).
+                    guard WalletManager.shared.currentWallet?.publicAddress == account else {
+                        abandoned = true
+                        return
+                    }
                 }
                 if !own, coin.state.amount > 0 {
                     let key = Self.outpointKey(coin)
@@ -799,12 +823,19 @@ final class TokenWallet: ObservableObject {
                         }
                     }
                     awaitingNotice.removeValue(forKey: key)
-                    // a contact's Send Dollars the chat already showed and announced: no second banner
-                    if !filedByChat {
+                    let address = holdingAddresses[holdingID]
+                    // a contact's Send Dollars the chat already showed and announced: no second banner;
+                    // an address whose notifications are off stays out of the bell too (owner,
+                    // 2026-12-01). Still recorded below, so its history and switching back on are right.
+                    if !filedByChat, Self.listsInBell(address: address) {
                         received.append((holdingID, coin.state.amount))
+                        receivedOutpoints.append(key)
                         // an unknown time counts as now, as the chats' `InAppBanner.isRecent` has
-                        // it (audit 2026-11-25 C10)
-                        if at.map({ Date().timeIntervalSince($0) <= Self.ringWindow }) ?? true { anyCurrent = true }
+                        // it (audit 2026-11-25 C10). Only a holding whose address rings counts:
+                        // Settings' spending-address switch holds for kUSDT as for Kaspa (audit
+                        // 2026-12-01-3 N6); the bell still gets the row.
+                        if Self.ringsOnReceive(address: address, isChatting: holdingID == "chatting"),
+                           at.map({ Date().timeIntervalSince($0) <= Self.ringWindow }) ?? true { anyCurrent = true }
                         if let at { newest = max(newest ?? at, at) }
                     }
                     record(TokenActivity(id: "\(coin.transactionId):\(holdingID):received", kind: .received,
@@ -813,9 +844,48 @@ final class TokenWallet: ObservableObject {
                 }
             }
         }
-        // The bell always gets it; only the ping follows the switches (owner, 2026-11-27).
+        // The bell gets it unless its address's notifications are off (owner, 2026-12-01); the
+        // app-wide switches only decide the ping (owner, 2026-11-27).
         guard !received.isEmpty else { return }
-        postReceived(received, token: token, ring: anyCurrent && Self.notificationsEnabled, happenedAt: newest)
+        // still the account these coins were read for (audit 2026-12-01-3 N4)
+        guard WalletManager.shared.currentWallet?.publicAddress == account else {
+            abandoned = true
+            return
+        }
+        postReceived(received, outpoints: receivedOutpoints, token: token,
+                     ring: anyCurrent && Self.notificationsEnabled, happenedAt: newest)
+    }
+
+    /// Each holding id's address for `account`, from the holdings this refresh found; a holding
+    /// not listed there falls back to its derived address while `account` is still the active one
+    /// (audit 2026-12-01-3 S5).
+    private func holdingAddressMap(account: String, token: WalletToken) -> [String: String] {
+        var map: [String: String] = ["chatting": account]
+        for holding in holdings[token.id] ?? [] { map[holding.id] = holding.address }
+        guard WalletManager.shared.currentWallet?.publicAddress == account else { return map }
+        for holdingID in coins.keys where map[holdingID] == nil {
+            if holdingID.hasPrefix("s"), let index = Int(holdingID.dropFirst()),
+               let address = WalletManager.shared.spendingAddress(at: index) {
+                map[holdingID] = address
+            }
+        }
+        return map
+    }
+
+    /// Whether a received coin on this holding goes in the bell: its address's own notification
+    /// switch (Manage Addresses' ⋮, shared with Received KAS). Off, it's left out entirely.
+    /// The address is the holding's own (audit 2026-12-01-3 S5); unknown, it's listed.
+    private static func listsInBell(address: String?) -> Bool {
+        guard let address else { return true }
+        return AddressActivityNotifier.shared.listsInBell(address)
+    }
+
+    /// Whether a received coin on this holding pings, as Kaspa's: the address's own switch, and
+    /// Settings' spending-address switch for a spending address (audit 2026-12-01-3 N6). An
+    /// unknown address follows the Chatting Address's rule only when it is the chatting holding.
+    private static func ringsOnReceive(address: String?, isChatting: Bool) -> Bool {
+        guard let address else { return isChatting }
+        return AddressActivityNotifier.shared.ringsOnReceive(address, isChatting: isChatting)
     }
 
     /// How old a received coin may be and still ring: Trestly lists new coins late, and a coin
@@ -845,7 +915,8 @@ final class TokenWallet: ObservableObject {
     }
 
     /// `ring` false: the bell only, no banner (none of the coins is from the last few minutes).
-    private func postReceived(_ received: [(holdingID: String, units: UInt64)], token: WalletToken, ring: Bool, happenedAt: Date?) {
+    private func postReceived(_ received: [(holdingID: String, units: UInt64)], outpoints: [String], token: WalletToken,
+                              ring: Bool, happenedAt: Date?) {
         let total = received.reduce(UInt64(0)) { $0 + $1.units }
         let content = UNMutableNotificationContent()
         // Just "Received 1.00 kUSDT" (owner, 2026-11-22): no "On your Chatting Address" line.
@@ -854,7 +925,11 @@ final class TokenWallet: ObservableObject {
         content.userInfo = ["token": token.id]
         let settings = AppSettings.load()
         content.sound = settings.incomingNotificationSoundEnabled ? .default : nil
-        let id = "token-received-\(token.id)-\(UUID().uuidString)"
+        // The same coins always make the same id, so a coin announced again (it dropped out of a
+        // refresh and came back) is refused by the bell's dedupe and replaces, not adds, the
+        // notification (audit 2026-12-01-3 N3: this was a UUID). Short and stable: a hash of the
+        // sorted outpoints.
+        let id = "token-received-\(token.id)-\(Self.stableHash(outpoints.sorted().joined(separator: ",")))"
         if ring {
             UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
         }
@@ -877,15 +952,60 @@ final class TokenWallet: ObservableObject {
 
     /// The coins known on this phone for the account; nil before its first look.
     private func seenOutpoints(account: String, token: WalletToken) -> Set<String>? {
-        (UserDefaults.standard.stringArray(forKey: seenKey(account: account, token: token))).map(Set.init)
+        seenMap(forKey: seenKey(account: account, token: token)).map { Set($0.keys) }
+    }
+
+    /// How long a known coin is remembered after it was last seen (audit 2026-12-01-3 N3): a coin
+    /// that drops out of one refresh (a lagging node, Trestly listing late) and comes back isn't
+    /// new. Kept only that long, and at most `seenCap` of them, so the list never grows for good.
+    private static let seenTTL: TimeInterval = 4 * 24 * 60 * 60
+    private static let seenCap = 2000
+
+    /// Outpoint -> when it was last seen (seconds since 1970), under the same key as before. A
+    /// list saved by an older build (outpoints only) reads as all seen now.
+    private func seenMap(forKey key: String) -> [String: Double]? {
+        let raw = UserDefaults.standard.object(forKey: key)
+        if let map = raw as? [String: Double] { return map }
+        if let map = raw as? [String: NSNumber] { return map.mapValues(\.doubleValue) }
+        if let list = raw as? [String] {
+            let now = Date().timeIntervalSince1970
+            return Dictionary(list.map { ($0, now) }, uniquingKeysWith: { a, _ in a })
+        }
+        return nil
+    }
+
+    /// Drops what wasn't seen within `seenTTL`, then keeps the newest `seenCap`, and saves.
+    private func saveSeenMap(_ map: [String: Double], forKey key: String) {
+        let cutoff = Date().timeIntervalSince1970 - Self.seenTTL
+        var kept = map.filter { $0.value >= cutoff }
+        if kept.count > Self.seenCap {
+            let newest = kept.sorted { $0.value > $1.value }.prefix(Self.seenCap)
+            kept = Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+        }
+        UserDefaults.standard.set(kept, forKey: key)
     }
 
     private func rememberSeen(_ list: [KusdtBalances.Coin], account: String, token: WalletToken) {
         let key = seenKey(account: account, token: token)
-        var set = Set(UserDefaults.standard.stringArray(forKey: key) ?? [])
-        // the coins there now (and what Discover found), so the list never outgrows the wallet
-        set = set.intersection(Set(coins.values.flatMap { $0 }.map(Self.outpointKey))).union(list.map(Self.outpointKey))
-        UserDefaults.standard.set(Array(set), forKey: key)
+        var map = seenMap(forKey: key) ?? [:]
+        let now = Date().timeIntervalSince1970
+        // Known coins still there now are seen again; known coins missing now are kept until
+        // `seenTTL` (audit 2026-12-01-3 N3: trimming to the coins present now announced a coin
+        // again when it came back). Coins not known yet are added only from `list` (a coin
+        // waiting for its chat notice stays unknown).
+        for outpoint in coins.values.flatMap({ $0 }).map(Self.outpointKey) where map[outpoint] != nil { map[outpoint] = now }
+        for outpoint in list.map(Self.outpointKey) { map[outpoint] = now }
+        saveSeenMap(map, forKey: key)
+    }
+
+    /// A short, stable hash (FNV-1a, 64-bit) for notification ids: `hashValue` changes per launch.
+    private static func stableHash(_ text: String) -> String {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in text.utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return String(hash, radix: 16)
     }
 
     // MARK: Checking while the app is open
@@ -1118,15 +1238,20 @@ final class TokenWallet: ObservableObject {
     /// Addresses always shows). `shown`: made on purpose (Generate New Address), listed at once.
     func revealFreshReceiveAddress(_ index: Int, shown: Bool = false) async {
         let manager = WalletManager.shared
+        // The account this slot is for, captured before the await: an account switch during it
+        // would hide the slot (and read the chain's end) in the next account (audit
+        // 2026-12-01-3 S4).
+        guard let owner = manager.currentWallet?.publicAddress else { return }
         // only a slot handed out now is hidden: one picked from the list (a card buy's Choose an
         // Address) stays as it was (audit 2026-11-28 M4)
         let newlyRevealed = index > manager.maxSpendingAddressIndex
         // up to that slot (a fresh address can skip one already holding a token, or one handed
         // out elsewhere, which stays hidden as a waiting receive address; audit 2026-11-29)
         await manager.extendRegularChain(to: index)
+        guard manager.currentWallet?.publicAddress == owner else { return }
         guard !shown, newlyRevealed, index <= manager.maxSpendingAddressIndex,
               !holdings(of: .kusdt).contains(where: { $0.spendingIndex == index }) else { return }
-        manager.hideWaitingReceiveAddress(index: index)
+        manager.hideWaitingReceiveAddress(index: index, owner: owner)
     }
 }
 

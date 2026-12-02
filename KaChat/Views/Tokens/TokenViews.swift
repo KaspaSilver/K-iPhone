@@ -73,10 +73,10 @@ struct TokenActivityRow: View {
         .contentShape(Rectangle())
     }
 
-    /// As Kaspa's rows write a fee: four decimals, eight under 0.001 KAS.
+    /// The fee exactly, trailing zeros trimmed ("0.0002 KAS"), as the send screens write KAS
+    /// (audit 2026-12-01-2 L39: four places hid part of it).
     static func feeText(_ sompi: UInt64) -> String {
-        let kas = Double(sompi) / 100_000_000.0
-        return (kas >= 0.001 ? String(format: "%.4f", kas) : String(format: "%.8f", kas)) + " " + KaspaUnit.symbol
+        KaspaUnit.amount(sompi)
     }
 
     private var isIn: Bool { row.kind == .received || row.kind == .bridged || row.kind == .swapped }

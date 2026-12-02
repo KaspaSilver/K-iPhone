@@ -3194,11 +3194,13 @@ extension ChatService {
                             // never shown, so never unread: a badge nobody could clear
                         } else if isLaterVoicePart {
                             // the note's first part already counted it
-                        } else if Int64(message.blockTime) > max(readCursorByAddress[contactAddress] ?? 0, importBaselineMs) {
+                        } else if countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
+                                                 importBaselineMs: importBaselineMs) {
                             // Only bump for messages newer than the persisted read cursor (floored
                             // at the wallet-import baseline) - a re-fetched already-read message
                             // (initial full re-sync) or pre-import history must not resurrect
-                            // unread. See `readCursorByAddress` / `walletImportBaselineMs`.
+                            // unread. See `readCursorByAddress` / `walletImportBaselineMs`. A late
+                            // arrival under the cursor counts too (audit 2026-12-01-3 C5).
                             conversation.unreadCount += 1
                         }
                     }
@@ -3220,7 +3222,8 @@ extension ChatService {
             isNewMessage = true
             isNewConversation = true
             if !message.isOutgoing {
-                let isAlreadyRead = Int64(message.blockTime) <= max(readCursorByAddress[contactAddress] ?? 0, importBaselineMs)
+                let isAlreadyRead = !countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
+                                                    importBaselineMs: importBaselineMs)
                 conversation.unreadCount = (isUserViewing || isAlreadyRead) ? 0 : 1
             }
             conversations.append(conversation)
@@ -3271,6 +3274,25 @@ extension ChatService {
     /// Originals this session has already tried to recover, so one that is genuinely gone does
     /// not rewind the contact's cursors on every re-fetch of its reply.
     private static var replyRecoveryAttempted: Set<String> = []
+
+    /// How far under the read cursor a newly arrived message still counts as a late arrival
+    /// rather than history (audit 2026-12-01-3 C5, as rooms' `lateUnreadWindowMs`).
+    private static let lateUnreadWindowMs: Int64 = 10 * 60 * 1000
+
+    /// Whether a message new to its thread is unread: newer than the read cursor (floored at the
+    /// wallet-import baseline), or a late arrival (audit 2026-12-01-3 C5). The cursor is the
+    /// newest block time read, so a message the indexer served after the chat was read, with an
+    /// earlier block time, was never counted. Late means: under the cursor by at most
+    /// `lateUnreadWindowMs`, after the import baseline, and mined within that window of now, so a
+    /// re-fetch of old, read history (a re-sync) never counts. Not kept across a relaunch, whose
+    /// count is rebuilt from the cursor.
+    func countsAsUnread(blockTime: Int64, contactAddress: String, importBaselineMs: Int64) -> Bool {
+        let cursor = readCursorByAddress[contactAddress] ?? 0
+        if blockTime > max(cursor, importBaselineMs) { return true }
+        guard cursor > 0, blockTime > importBaselineMs else { return false }
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+        return blockTime > cursor - Self.lateUnreadWindowMs && nowMs - blockTime < Self.lateUnreadWindowMs
+    }
 
     /// A reply names the txId of the message it answers. When that message is on neither this
     /// device's thread nor its store, the device KNOWS it missed one - the only positive signal
@@ -3722,19 +3744,21 @@ extension ChatService {
         case chatsFailed(failed: Int, total: Int)
 
         var errorDescription: String? {
+            // shown on the re-sync sheet, so in the app's language (audit 2026-12-01-2 M9)
             switch self {
             case .noWallet:
-                return "No active account. Log in and try again."
+                return AppLocalization.string("No active account. Log in and try again.")
             case .notConfigured:
-                return "The indexer connection is not available. Check Connection Settings and try again."
+                return AppLocalization.string("The indexer connection is not available. Check Connection Settings and try again.")
             case .walletChanged:
-                return "The active account changed while re-syncing. Messages already recovered were kept."
+                return AppLocalization.string("The active account changed while re-syncing. Messages already recovered were kept.")
             case .handshakeFetchFailed:
-                return "Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection."
+                return AppLocalization.string("Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection.")
             case .paymentFetchFailed:
-                return "Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection."
+                return AppLocalization.string("Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection.")
             case .chatsFailed(let failed, let total):
-                return "\(failed) of \(total) chats could not be re-synced. Messages already recovered were kept; try again on a better connection."
+                return String(format: AppLocalization.string("%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection."),
+                              locale: AppLocalization.locale, Int64(failed), Int64(total))
             }
         }
     }

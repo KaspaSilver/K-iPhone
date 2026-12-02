@@ -24,6 +24,10 @@ final class KaPostsAPIClient: ObservableObject {
     static let shared = KaPostsAPIClient()
     private init() {}
 
+    /// The indexer's clock less the phone's (seconds), from its last answer's Date header, and
+    /// when that answer came (`indexerAwareNow`, audit 2026-12-01-2 L15).
+    private var indexerClock: (offset: TimeInterval, at: Date)?
+
     // MARK: - KaChat exclusivity marker
 
     /// U+2060 WORD JOINER: invisible everywhere, survives base64 round-trips, and comes back in
@@ -59,6 +63,10 @@ final class KaPostsAPIClient: ObservableObject {
         case scheduledAlreadySent
         /// Posts is turned off: nothing is scheduled with the indexer (audit 2026-12-01 L13).
         case postsOff
+        /// An edited scheduled post: a coin the original spends isn't listed right now, but no
+        /// version of the post is in a mempool or on chain (an unconfirmed split coin, a lagging
+        /// REST fallback). Nothing was changed (audit 2026-12-01-2 L16).
+        case scheduledCoinsUnavailable
 
         /// The indexer's own "nothing like that here" answer (`NOT_FOUND`): for a cancel, it
         /// holds no still-scheduled post with that id. Every other answer (rate limit, bad
@@ -79,6 +87,7 @@ final class KaPostsAPIClient: ObservableObject {
             case .accountChanged: return AppLocalization.string("The account changed, so this wasn't sent.")
             case .scheduledAlreadySent: return AppLocalization.string("This post has already gone out, so it can't be edited.")
             case .postsOff: return AppLocalization.string("Posts is turned off.")
+            case .scheduledCoinsUnavailable: return AppLocalization.string("This post's coins aren't available right now, so your changes weren't saved. Try again in a moment.")
             }
         }
     }
@@ -465,6 +474,7 @@ final class KaPostsAPIClient: ObservableObject {
             throw error
         }
         guard let http = response as? HTTPURLResponse else { throw KaPostsAPIError.badResponse }
+        noteIndexerClock(http)
         // A huge answer isn't decoded (or saved): no real page comes near the cap.
         guard data.count <= Self.maxResponseBytes else {
             health.noteUnreadableAnswer()
@@ -1114,6 +1124,8 @@ extension KaPostsAPIClient {
     /// Publishes a KaChat post on-chain. The KaChat exclusivity marker is prepended INSIDE the
     /// message (the only channel the read API surfaces). Returns the transaction id = post id.
     func submitPost(text: String, mentionedPubkeys: [String] = [], expectedOwner: String? = nil) async throws -> String {
+        // Posts off: nothing posts (audit 2026-12-01-2 L13).
+        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
         try Self.checkOwner(expectedOwner)
         let marked = Self.kaChatMarker + text
         let b64 = KaPostsProtocol.b64(marked)
@@ -1134,6 +1146,8 @@ extension KaPostsAPIClient {
     /// Publishes a poll: the question is the post text (marker inside, like any post), the
     /// options and closing time ride in the payload (KAPOSTS_INDEXER.md §5.9).
     func submitPoll(question: String, options: [String], closesAt: Date, mentionedPubkeys: [String] = [], expectedOwner: String? = nil) async throws -> String {
+        // Posts off: nothing posts (audit 2026-12-01-2 L13).
+        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
         try Self.checkOwner(expectedOwner)
         let b64 = KaPostsProtocol.b64(Self.kaChatMarker + question)
         let csv = KaPostsProtocol.pollOptionsCSV(options)
@@ -1200,6 +1214,8 @@ extension KaPostsAPIClient {
     /// those, so at most one of the two can ever go out; `avoidingIds` is the id of every version
     /// so far (`KaPostScheduledEntry.allIds`), none of which the new one may have.
     func buildScheduledPost(text: String, mentionedPubkeys: [String] = [], expectedOwner: String? = nil, reusing: [String]? = nil, avoidingIds: Set<String> = []) async throws -> ScheduledTransaction {
+        // Posts off: nothing posts (audit 2026-12-01-2 L13).
+        guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
         try Self.checkOwner(expectedOwner)
         let marked = Self.kaChatMarker + text
         let b64 = KaPostsProtocol.b64(marked)
@@ -1225,6 +1241,7 @@ extension KaPostsAPIClient {
         return try await ChatService.shared.enqueueOutgoingTxOperation {
             // The queue may have waited behind other sends.
             try Self.checkOwner(expectedOwner ?? wallet.publicAddress)
+            guard KaPostsFeature.isEnabled else { throw KaPostsAPIError.postsOff }
             let scheduled = try await Self.buildScheduledTransaction(
                 payload: payload, address: wallet.publicAddress, privateKey: privateKey, reusing: reusing, avoidingIds: avoidingIds
             )
@@ -1248,7 +1265,20 @@ extension KaPostsAPIClient {
             let coins = try await NodePoolService.shared.getUtxosByAddresses([address])
                 .filter { wanted.contains("\($0.outpoint.transactionId):\($0.outpoint.index)") }
             guard !wanted.isEmpty, Set(coins.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" }) == wanted else {
-                throw KaPostsAPIError.scheduledAlreadySent
+                // A missing coin means it went out only when a version of the post is in a
+                // mempool or on chain; an unconfirmed split coin or a lagging REST fallback leaves
+                // one out too, and that's "try again", not "already gone" (audit 2026-12-01-2 L16).
+                for id in avoidingIds {
+                    if await NodePoolService.shared.getMempoolEntry(txId: id) != nil {
+                        throw KaPostsAPIError.scheduledAlreadySent
+                    }
+                }
+                for id in avoidingIds {
+                    if await KaPostChainReader.fetch(txId: id) != nil {
+                        throw KaPostsAPIError.scheduledAlreadySent
+                    }
+                }
+                throw KaPostsAPIError.scheduledCoinsUnavailable
             }
             // In the original's order. Signatures are deterministic, so the same text on the same
             // coins builds an earlier version's id again, and the indexer answers "scheduled" for
@@ -1404,6 +1434,37 @@ extension KaPostsAPIClient {
         return page.posts
     }
 
+    /// "Now" for a scheduled post's edit cutoff (audit 2026-12-01-2 L15): the indexer sends on
+    /// its own clock, so when its last answer's Date header says it runs ahead of the phone, its
+    /// time is used. Never earlier than the phone's own clock (a cached answer carries an old
+    /// Date), and only from an answer in the last 30 minutes.
+    func indexerAwareNow(_ phoneNow: Date = Date()) -> Date {
+        guard let clock = indexerClock,
+              phoneNow.timeIntervalSince(clock.at) < 30 * 60,
+              clock.offset > 0 else { return phoneNow }
+        // The header has whole seconds and left the indexer before the trip back: a second more.
+        return phoneNow.addingTimeInterval(clock.offset + 1)
+    }
+
+    private func noteIndexerClock(_ http: HTTPURLResponse) {
+        guard let header = http.value(forHTTPHeaderField: "Date"),
+              let serverDate = Self.httpDateFormatter.date(from: header) else { return }
+        let offset = serverDate.timeIntervalSinceNow
+        // A day or more apart is a broken header, not a clock.
+        guard abs(offset) < 24 * 3600 else { return }
+        // A cached answer carries an old Date: it never replaces a fresh reading that ran ahead.
+        if offset <= 0, let clock = indexerClock, clock.offset > 0, Date().timeIntervalSince(clock.at) < 30 * 60 { return }
+        indexerClock = (offset, Date())
+    }
+
+    private static let httpDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(identifier: "GMT")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        return formatter
+    }()
+
     /// Submits a previously built transaction from the phone itself - the fallback when the
     /// indexer could not be reached to schedule it, run once its time has come.
     func submitScheduledLocally(_ transaction: KaspaRpcTransaction) async throws -> String {
@@ -1426,6 +1487,7 @@ extension KaPostsAPIClient {
             throw error
         }
         guard let http = response as? HTTPURLResponse else { throw KaPostsAPIError.badResponse }
+        noteIndexerClock(http)
         if KaPostsIndexerHealth.meansDown(statusCode: http.statusCode) {
             KaPostsIndexerHealth.shared.noteFailure()
         } else {
@@ -1738,6 +1800,11 @@ final class KaPostsNotificationService {
     private var pollTask: Task<Void, Never>?
     /// When the last poll started, so a burst of pushes asks the indexer once.
     private var lastPollAt: Date?
+    /// Whether the running poll task has polled yet. A task started while K wasn't active (a
+    /// cold launch is `.inactive` at first) skips its first poll and sleeps to the next beat;
+    /// the `start()` when K turns active then found the task and returned, so the first poll
+    /// waited a beat (audit 2026-12-01-3 P5).
+    private var polledSinceStart = false
     /// Activity older than this when a poll finds it gets no banner (it is in the bell): a
     /// return after a long absence doesn't replay a stack of banners.
     private static let bannerMaxAgeSeconds: Double = 10 * 60
@@ -1785,11 +1852,23 @@ final class KaPostsNotificationService {
         guard KaPostsFeature.isEnabled else { return }
         // signed out (the sign-in screen): nothing to poll for
         guard WalletManager.shared.currentWallet != nil else { return }
-        guard pollTask == nil else { return }
+        // A launch into the background (a push, background fetch) must not poll: K starts it
+        // again when it becomes active (audit 2026-12-01-2 L18).
+        guard UIApplication.shared.applicationState != .background else { return }
+        if pollTask != nil {
+            // Running and already polled, or still not active: nothing to do. A task that hasn't
+            // polled yet is restarted now that K is active, so the poll runs at once (P5).
+            guard !polledSinceStart, UIApplication.shared.applicationState == .active else { return }
+            stop()
+        }
+        polledSinceStart = false
         pollTask = Task { [weak self] in
             // At once: K just opened or came back (or a push asked, `pollSoon`).
-            self?.lastPollAt = Date()
-            await self?.pollOnce()
+            if UIApplication.shared.applicationState == .active {
+                self?.polledSinceStart = true
+                self?.lastPollAt = Date()
+                await self?.pollOnce()
+            }
             while !Task.isCancelled {
                 // On the shared beat, so a poll never wakes the radio by itself. With push
                 // working, the push is the notice and asks for a poll itself (`pollSoon`); the
@@ -1798,11 +1877,15 @@ final class KaPostsNotificationService {
                 // each beat, so registering or losing push takes effect at once.
                 await ForegroundBeat.sleepUntilNextBeat(offset: 0.8)
                 guard let self, !Task.isCancelled else { return }
+                // Only while K is active (audit 2026-12-01-2 L18): a beat while it's inactive or
+                // in the background asks nothing.
+                guard UIApplication.shared.applicationState == .active else { continue }
                 if Self.pushBringsActivity,
                    let lastPollAt = self.lastPollAt,
                    Date().timeIntervalSince(lastPollAt) < Self.pushSafetyNetInterval - 5 {
                     continue
                 }
+                self.polledSinceStart = true
                 self.lastPollAt = Date()
                 await self.pollOnce()
             }
@@ -1909,7 +1992,7 @@ final class KaPostsNotificationService {
             } else {
                 KaPostsNotificationCenter.shared.recordArrivals(arrivals.count)
                 if settings.notificationsEnabled, UIApplication.shared.applicationState == .active {
-                    await postBanners(for: arrivals)
+                    await postBanners(for: arrivals, account: pollAddress)
                 }
             }
         } catch {
@@ -1921,15 +2004,18 @@ final class KaPostsNotificationService {
 
     /// Banners for the newest few recent arrivals, each once (`KaPostsBannerLedger`: not when its
     /// push already showed, and the push is held back if it comes later).
-    private func postBanners(for arrivals: [KaPostsAPIClient.KNotification]) async {
+    private func postBanners(for arrivals: [KaPostsAPIClient.KNotification], account: String) async {
         let nowMs = Date().timeIntervalSince1970 * 1000
         let recent = arrivals
             .filter { nowMs - Self.milliseconds($0.timestamp) <= Self.bannerMaxAgeSeconds * 1000 }
             .sorted { $0.timestamp > $1.timestamp }
             .prefix(Self.maxBannersPerPoll)
         for notification in recent.reversed() {
+            // Each banner waits on the last: an account switched meanwhile gets none of the
+            // previous account's activity (audit 2026-12-01-2 L17).
             guard !isNotificationsScreenVisible,
-                  UIApplication.shared.applicationState == .active else { return }
+                  UIApplication.shared.applicationState == .active,
+                  WalletManager.shared.currentWallet?.publicAddress == account else { return }
             await postBanner(notification)
         }
     }
@@ -1962,12 +2048,7 @@ final class KaPostsNotificationService {
         switch kind {
         case "like": headline = line("%@ liked your post")
         case "dislike": headline = line("%@ disliked your post")
-        case "tip":
-            if let sompi = notification.tipAmountSompi {
-                headline = String(format: L("%1$@ tipped your post: %2$@"), locale: locale, name, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
-            } else {
-                headline = line("%@ tipped your post")
-            }
+        // No "tip": a tip returned above (its chat's banner says it).
         case "reply": headline = line("%@ replied to your post")
         case "quote": headline = line("%@ quoted your post")
         case "repost": headline = line("%@ reposted your post")

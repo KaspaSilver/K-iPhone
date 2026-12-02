@@ -66,19 +66,45 @@ private struct SharePayload {
 /// The share sheet's text in the language picked in K (Settings > Customization > Language),
 /// which the app copies to the App Group as `shared_app_language` ("de", "zh-Hans"); with none
 /// picked, or no table for it here, the phone's language (audit 2026-12-01 L29, M11).
+///
+/// Read again each time the share sheet opens (`refresh()`, from `viewDidLoad`): the
+/// extension's process can outlive one presentation, and a `static let` kept the first one's
+/// language. The picked language also sets the layout direction and locale at the root, so a
+/// right-to-left language lays out right to left (audit 2026-12-01-2 L22).
 private enum ShareL10n {
-    static let bundle: Bundle = {
+    private(set) static var bundle: Bundle = .main
+    /// The picked language's code when this extension has a table for it, else nil (the phone's).
+    private(set) static var languageCode: String?
+
+    static func refresh() {
         guard let code = UserDefaults(suiteName: ShareStore.appGroupIdentifier)?.string(forKey: "shared_app_language"),
               !code.isEmpty,
               let path = Bundle.main.path(forResource: code, ofType: "lproj"),
               let bundle = Bundle(path: path) else {
-            return .main
+            bundle = .main
+            languageCode = nil
+            return
         }
-        return bundle
-    }()
+        self.bundle = bundle
+        languageCode = code
+    }
 
     static func string(_ key: String) -> String {
         bundle.localizedString(forKey: key, value: nil, table: nil)
+    }
+
+    /// The picked language's locale, else the phone's.
+    static var locale: Locale {
+        languageCode.map { Locale(identifier: $0) } ?? .autoupdatingCurrent
+    }
+
+    /// The direction of the language shown: the picked one, else the one iOS chose for this
+    /// extension from the phone's languages.
+    static var layoutDirection: LayoutDirection {
+        let shown = languageCode ?? Bundle.main.preferredLocalizations.first ?? "en"
+        return Locale.Language(identifier: shown).characterDirection == .rightToLeft
+            ? .rightToLeft
+            : .leftToRight
     }
 }
 
@@ -906,6 +932,8 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
+        ShareL10n.refresh()
+        let direction = ShareL10n.layoutDirection
 
         let rootView = ShareRootView(
             viewModel: viewModel,
@@ -920,7 +948,15 @@ final class ShareViewController: UIViewController {
             }
         )
 
-        let host = UIHostingController(rootView: rootView)
+        let host = UIHostingController(
+            rootView: rootView
+                .environment(\.layoutDirection, direction)
+                .environment(\.locale, ShareL10n.locale)
+        )
+        // UIKit's own pieces (the navigation bar, the keyboard's text) follow it too.
+        let semantic: UISemanticContentAttribute = direction == .rightToLeft ? .forceRightToLeft : .forceLeftToRight
+        view.semanticContentAttribute = semantic
+        host.view.semanticContentAttribute = semantic
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

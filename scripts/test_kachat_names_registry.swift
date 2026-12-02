@@ -25,6 +25,9 @@ enum NetworkType { case mainnet, testnet }
 /// The app's label rule (Models.swift) for `NameInfo.display`: names are shown bare.
 enum KachatNameLabel { static func display(_ name: String) -> String { name } }
 
+/// The app's in-app-language lookup (AppLocalization.swift), for `Failure`'s shown sentence: the key itself.
+enum AppLocalization { static func string(_ key: String) -> String { key } }
+
 typealias KN = KachatNames
 typealias J = [String: Any]
 
@@ -217,6 +220,24 @@ func runWalker(_ v: J, _ r: Report) {
     r.eq(trimmed.pricesPaid(since: .min, params: m.params), paid, "fees: all time survives trimmed events")
     trimmed.feeDays = nil
     r.eq(trimmed.pricesPaid(since: .min, params: m.params), nil, "fees: unknown without day totals once events were trimmed")
+    // a rebuild from the genesis is put on a copy with no day totals only once the copy has
+    // walked at least as far (audit 2026-12-01-3 R1): a copy behind would count the transactions
+    // between the two tips again on its next walks
+    var stages: [KN.RegistryState] = [KN.RegistryState.atGenesis(m)]
+    for (i, st) in e2e.enumerated() {
+        var next = stages.last!
+        _ = try? next.apply(view(st, at: Int64(1_000 + i)), manifest: m)
+        stages.append(next)
+    }
+    let mid = lead + 12
+    let rebuilt = stages[mid]
+    let rebuild = KN.RegistryState.FeeRebuild(rebuilt, counted: Set(rebuilt.events.map(\.txId)), applied: Set(rebuilt.applied))
+    func lost(_ st: KN.RegistryState) -> KN.RegistryState { var c = st; c.feeDays = nil; return c }
+    r.check(!lost(stages[lead + 6]).hasCaughtUp(with: rebuild), "fee rebuild: a copy behind it hasn't caught up")
+    r.eq(lost(stages[lead + 6]).adoptingFeeDays(rebuild, params: m.params), nil, "fee rebuild: not put on a copy behind it")
+    r.eq(lost(stages[mid]).adoptingFeeDays(rebuild, params: m.params)?.feeDays, rebuilt.feeDays, "fee rebuild: a copy at its tip takes its totals")
+    r.eq(lost(state).adoptingFeeDays(rebuild, params: m.params)?.feeDays, state.feeDays, "fee rebuild: a copy past its tip adds only the newer events")
+    r.eq(state.adoptingFeeDays(rebuild, params: m.params), nil, "fee rebuild: a copy with totals keeps them")
     let accepted = state.events.first { $0.op == "offer_accepted" }
     r.check((accepted?.price ?? 0) > 9 * 100_000_000 && (accepted?.price ?? 0) < 10 * 100_000_000, "accepted offer payout is the offer less the fee")
     let alpha = state.name("alpha-tn")
@@ -230,6 +251,19 @@ func runWalker(_ v: J, _ r: Report) {
     let snapshot = state
     for (i, st) in e2e.enumerated() { _ = try? state.apply(view(st, at: Int64(1_000 + i)), manifest: m) }
     r.eq(state, snapshot, "re-applying is a no-op")
+    // ...and so it is once `applied` has forgotten them (audit 2026-12-01 D3): a transaction's
+    // registry inputs left the state when it was applied, so seen again it counts nothing twice
+    var forgetful = snapshot
+    forgetful.applied = []
+    for (i, st) in e2e.enumerated() { _ = try? forgetful.apply(view(st, at: Int64(1_000 + i)), manifest: m) }
+    r.eq(forgetful.feeDays, snapshot.feeDays, "re-applying after `applied` was trimmed: day totals unchanged")
+    r.eq(forgetful.events, snapshot.events, "re-applying after `applied` was trimmed: no events added")
+    r.eq(forgetful.names, snapshot.names, "re-applying after `applied` was trimmed: names unchanged")
+    // what people see for a Failure is one of the sentences, never its detail (L28)
+    r.eq(KN.Failure("the registry is still being read from the chain").errorDescription,
+         "Usernames are still loading. Try again in a moment.", "a failure shows a sentence, not its detail")
+    r.eq(KN.Failure("the names indexer answered 502").errorDescription,
+         "The registry can't be checked right now. Try again in a moment.", "an indexer failure shows the registry sentence")
 
     // the edge cases, each on a state seeded with its own records
     for st in steps.dropFirst(e2eCount) {

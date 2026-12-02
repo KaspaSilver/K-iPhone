@@ -171,10 +171,10 @@ enum TrestlyTrade {
         let confirmed = done.result["confirmed"] as? Bool != false
         let text = String(format: AppLocalization.string(confirmed ? "Swapped %@ for %@" : "Swap sent: %@ for %@"),
                           bought ? kas : kusdt, bought ? kusdt : kas)
-        GlobalNotificationCenter.shared.record(id: "trestly-swap-\(txid)", source: .token,
-                                               title: AppLocalization.string(confirmed ? "Swap Complete" : "Swap Sent"),
-                                               body: text, timestamp: Int64(Date().timeIntervalSince1970 * 1000),
-                                               targetId: WalletToken.kusdt.id)
+        // the bell of the account the trade started on, as its history (audit 2026-12-01-3 W4)
+        recordInBell(id: "trestly-swap-\(txid)",
+                     title: AppLocalization.string(confirmed ? "Swap Complete" : "Swap Sent"),
+                     body: text, account: done.account ?? currentAccount)
         TokenWallet.shared.noteSwap(token: .kusdt, spendingIndex: target.spendingIndex, txid: txid,
                                     units: bought ? amountOut : amountIn, sold: !bought,
                                     fee: TrestlyApproval.number(done.fee))
@@ -183,6 +183,50 @@ enum TrestlyTrade {
                                            amountOut: amountOut, address: target.address,
                                            confirmed: confirmed, forAccount: done.account)
         return text
+    }
+
+    /// A trade whose outcome K doesn't know (`maybeSent`): a line in the bell of the account it
+    /// started on, opening Manage kUSDT, with what was traded (when known) and what to check. Used
+    /// by Swap and by Trestly's site inside K alike (audit 2026-12-01-3 W4: the site's trades and
+    /// a trade outliving an account switch said nothing).
+    static func recordMaybeSent(_ failure: ProviderError, summary: String, account: String?) {
+        let now = Date()
+        recordInBell(id: "trestly-swap-unknown-\(Int64(now.timeIntervalSince1970 * 1000))",
+                     title: AppLocalization.string("Swap Outcome Unknown"),
+                     body: summary.isEmpty ? failure.message : summary + "\n" + failure.message,
+                     account: account)
+    }
+
+    static var currentAccount: String? { WalletManager.shared.currentWallet?.publicAddress.lowercased() }
+
+    /// A kUSDT line (`.token`, opening Manage kUSDT) in `account`'s bell (audit 2026-12-01-3 W4).
+    /// The bell holds only the signed-in account's rows in memory and saves each account's feed
+    /// under its own key, reloading it at sign-in. So for another account still saved on this
+    /// phone the row is added to that saved feed, newest first and capped as the bell caps it, and
+    /// shows the next time that account signs in. An account no longer on the phone (deleted
+    /// meanwhile) gets nothing, so nothing of it is written back.
+    static func recordInBell(id: String, title: String, body: String, account: String?) {
+        guard let account = account?.lowercased() else { return }
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        if currentAccount == account {
+            GlobalNotificationCenter.shared.record(id: id, source: .token, title: title, body: body,
+                                                   timestamp: now, targetId: WalletToken.kusdt.id)
+            return
+        }
+        guard let saved = WalletManager.shared.savedAccounts.first(where: { $0.publicAddress.lowercased() == account }) else { return }
+        // GlobalNotificationCenter's own key for that account's feed
+        let key = "globalNotifCenter.entries.\(saved.publicAddress)"
+        var stored: [GlobalNotificationCenter.Entry] = []
+        if let data = UserDefaults.standard.data(forKey: key) {
+            // a feed this build can't read is left as it is, never overwritten
+            guard let decoded = try? JSONDecoder().decode([GlobalNotificationCenter.Entry].self, from: data) else { return }
+            stored = decoded
+        }
+        guard !stored.contains(where: { $0.id == id }) else { return }
+        stored.insert(GlobalNotificationCenter.Entry(id: id, source: .token, title: title, body: body, timestamp: now,
+                                                     targetId: WalletToken.kusdt.id, recordedAt: now), at: 0)
+        if stored.count > 100 { stored.removeLast(stored.count - 100) }
+        if let data = try? JSONEncoder().encode(stored) { UserDefaults.standard.set(data, forKey: key) }
     }
 
     // MARK: K's own reservations (audit 2026-12-01 M3)

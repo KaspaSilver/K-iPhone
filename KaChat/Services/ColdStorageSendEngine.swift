@@ -38,6 +38,11 @@ final class ColdStorageSendEngine {
         /// A quantum source's spendable coins this transaction couldn't take (past
         /// `KsptCodec.maxInputs`): they stay behind the key this spend reveals.
         var coinsLeftBehind: Int = 0
+        /// Pays something out of the account: false for a Compound (back to the source, or a
+        /// quantum source's coins moved to another quantum address of the same account). Only a
+        /// send that moves money out has its coins remembered after an unknown outcome
+        /// (`NodePoolService.submitTransaction(marksUnknownOutcome:)`, audit 2026-12-01-2 L3).
+        var movesMoneyOut: Bool = true
     }
 
     enum ColdSendError: LocalizedError {
@@ -74,21 +79,26 @@ final class ColdStorageSendEngine {
             case .tooManyInputs(let n):
                 return String(format: AppLocalization.string("This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first."), n, KsptCodec.maxInputs)
             case .notSigned:
-                return "Scanned transaction is not signed"
+                return AppLocalization.string("The scanned transaction isn't signed.")
             case .inputCountMismatch:
-                return "Signed transaction has a different number of inputs"
+                return AppLocalization.string("The signed transaction has a different number of inputs, so it won't be broadcast.")
             case .outputCountMismatch:
-                return "Signed transaction has a different number of outputs"
+                return AppLocalization.string("The signed transaction has a different number of outputs, so it won't be broadcast.")
             case .outputMismatch(let i):
-                return "Signed transaction's output \(i) doesn't match what was sent for signing, so it won't be broadcast"
+                return String(format: AppLocalization.string("The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast."),
+                              locale: AppLocalization.locale, Int64(i))
             case .inputMismatch(let i):
-                return "Signed transaction's input \(i) doesn't match what was sent for signing"
+                return String(format: AppLocalization.string("The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast."),
+                              locale: AppLocalization.locale, Int64(i))
             case .inputNotSigned(let i):
-                return "Input \(i) wasn't signed"
+                return String(format: AppLocalization.string("Input %lld wasn't signed, so the transaction won't be broadcast."),
+                              locale: AppLocalization.locale, Int64(i))
             case .badSignatureLength(let n):
-                return "Unexpected signature length (\(n) bytes, expected 64)"
+                return String(format: AppLocalization.string("A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast."),
+                              locale: AppLocalization.locale, Int64(n))
             case .unsupportedSighash(let i):
-                return "Input \(i) was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast"
+                return String(format: AppLocalization.string("Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast."),
+                              locale: AppLocalization.locale, Int64(i))
             case .quantumScriptMismatch(let i):
                 return AppLocalization.string("KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address.") + " (#\(i))"
             case .unexpectedCovenant:
@@ -439,6 +449,14 @@ final class ColdStorageSendEngine {
         unsigned.quantumUnitChain = quantumUnitChain.rawValue
         unsigned.changeAddress = changeSompi > 0 ? (changeAddress ?? fromAddress) : nil
         unsigned.coinsLeftBehind = coinsLeftBehind
+        let target = toAddress.lowercased()
+        let sameQuantumAccount: Bool = {
+            guard isQuantumSource,
+                  let to = ColdStorageManager.shared.quantumAddressRecord(toAddress)?.account.id,
+                  let from = ColdStorageManager.shared.quantumAddressRecord(fromAddress)?.account.id else { return false }
+            return to == from
+        }()
+        unsigned.movesMoneyOut = target != fromAddress.lowercased() && !sameQuantumAccount
         return unsigned
     }
 
@@ -521,7 +539,10 @@ final class ColdStorageSendEngine {
             // UTXO to reach it, trips `tooManyInputs`, and refuses - and the reader only finds
             // that out after pressing Build. Compound is the way to spend the rest, and it is a
             // tap away in the same menu.
-            utxosToUse = Array(spendable.sorted { $0.amount > $1.amount }.prefix(KsptCodec.maxInputs))
+            // After a "Not confirmed" send the selector leads with one of its coins, wherever it
+            // ranks (`selectUtxos`), so Max does too: else past the cap it offered the largest
+            // coins' sum, which the lead plus the others can't reach (audit 2026-12-01-2 L1).
+            utxosToUse = Self.quantumSourceCoins(spendable, leadingOutpoint: ChatService.shared.conflictingOutpoint(in: spendable))
         }
 
         let totalBalance = try utxosToUse.totalAmount()
@@ -821,7 +842,8 @@ final class ColdStorageSendEngine {
         // the account this send started on: the shield comes off there even if the person
         // switched accounts while the submit was out (audit 2026-12-01 L3)
         let owner = WalletManager.shared.currentWallet?.publicAddress
-        let (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false)
+        let (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false,
+                                                                          marksUnknownOutcome: unsignedTx.movesMoneyOut)
         // A quantum address that sent out has its key on chain now: Not Quantum Protected at
         // once, not only when the REST history catches up (owner, 2026-11-30). Only a send
         // reveals it; receiving never does.

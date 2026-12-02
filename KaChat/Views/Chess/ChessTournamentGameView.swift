@@ -23,6 +23,13 @@ struct ChessTournamentGameView: View {
     @State private var endHandledForGame: String?
     /// The player's record as it stood while the game was on - the result screen counts up from it.
     @State private var recordBeforeEnd: ChessLeaderboardRow?
+    /// The board is on screen (for `GameCoverPresence`).
+    @State private var boardOnScreen = false
+    /// The `GameCoverPresence` id this board holds. The next round can open under this same view
+    /// with a new `gameId` (`openGameId` changes in place), so the old id is released by name
+    /// rather than recomputed, or it held every Explorer link for the session (audit
+    /// 2026-12-01-3 P3).
+    @State private var heldPresenceId: String?
 
     private var tournament: ChessTournament? { service.tournaments[tournamentId] }
     private var game: ChessTournamentGame? { tournament?.games[gameId] }
@@ -121,6 +128,16 @@ struct ChessTournamentGameView: View {
         // when the screen opens); once the game is over it is left alone.
         .onChange(of: service.leaderboard) { _ in rememberRecord() }
         .onAppear { gameEndedIfNeeded() }
+        // A player's board (and the result cover over it) holds Explorer links until it's left,
+        // as the arcade and the 1:1 board do; a spectator's doesn't (audit 2026-12-01 L27).
+        // Through onScreenPresence, not onAppear / onDisappear: Kaspa Hub keeps Arcade alive
+        // (hidden) once left, and a hidden board gets no onDisappear, so it held every K Explorer
+        // link in other sections (audit 2026-12-01-3 P2).
+        .onScreenPresence(appear: { boardOnScreen = true; updateGamePresence() },
+                          disappear: { boardOnScreen = false; updateGamePresence() })
+        .onChange(of: showResult) { _ in updateGamePresence() }
+        .onChange(of: myColor) { _ in updateGamePresence() }
+        .onChange(of: gameId) { _ in updateGamePresence() }
         .fullScreenCover(isPresented: $showResult) {
             ChessGameResultView(tournamentId: tournamentId, gameId: gameId, before: recordBeforeEnd) {
                 // Done: not back to the board - back to the 1v1 / Tournaments screen. The cover
@@ -133,6 +150,20 @@ struct ChessTournamentGameView: View {
             }
             .environmentObject(walletManager)
         }
+    }
+
+    /// Down held a second: the result cover and the board hand over to each other, and the
+    /// waiting room to the board, without a queued link slipping in between.
+    private func updateGamePresence() {
+        let id = "chess-arena-\(tournamentId)|\(gameId)"
+        let up = (boardOnScreen || showResult) && myColor != nil
+        GameCoverPresence.set(id, up: up, holding: 1)
+        // The game changed under this view (P3): the new id is set first, so the old one going
+        // down never leaves a moment with no game up.
+        if let held = heldPresenceId, held != id {
+            GameCoverPresence.set(held, up: false)
+        }
+        heldPresenceId = up ? id : nil
     }
 
     /// The record before the end lands, so the result screen can count up from it.
@@ -407,9 +438,9 @@ struct ChessTournamentGameView: View {
                             .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.15)))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: ChessText.pieceName(type)))
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(.bottom, 16)
         .fittedSheetDetent(estimate: 180)

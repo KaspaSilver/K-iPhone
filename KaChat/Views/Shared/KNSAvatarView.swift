@@ -307,6 +307,44 @@ struct KNSBannerImageView: View {
     }
 }
 
+/// A profile banner full screen (owner, 2026-12-01: tapped on a Posts profile): the whole picture
+/// on black, the X and the name at the top, as `KNSAvatarFullscreenView`.
+struct KNSBannerFullscreenView: View {
+    let bannerURLString: String?
+    var title: String = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            KNSBannerImageView(bannerURLString: bannerURLString, height: 160, cornerRadius: 0, fitsWidth: true)
+                .padding(.horizontal, 12)
+        }
+        .overlay(alignment: .top) {
+            HStack(spacing: 12) {
+                Button {
+                    dismiss()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                        .foregroundColor(.white)
+                        .frame(width: 36, height: 36)
+                        .background(Color.white.opacity(0.18))
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel(Text("Close"))
+                Text(verbatim: title)
+                    .font(.headline)
+                    .foregroundColor(.white)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+        }
+    }
+}
+
 struct KNSAvatarFullscreenView: View {
     let avatarURLString: String?
     let fallbackText: String

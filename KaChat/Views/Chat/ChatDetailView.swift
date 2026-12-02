@@ -3639,21 +3639,16 @@ struct ChatDetailView: View {
                     .padding(.top, 8)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    paymentReviewRow("To") {
-                        Text(verbatim: contactsManager.displayName(for: contact))
-                            .fontWeight(.semibold)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
+                    // both sides with their picture, name and full address, as Send Kaspa's Review
+                    // (owner, 2026-12-01)
+                    SendReviewParty(label: "To", address: contact.address,
+                                    name: contactsManager.displayName(for: contact), isRecipient: true)
                     Divider()
-                    paymentReviewRow("From") {
-                        VStack(alignment: .trailing, spacing: 2) {
+                    if let address = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
+                        SendReviewParty(label: "From", address: address, fallbackName: paymentSourceTitle)
+                    } else {
+                        paymentReviewRow("From") {
                             Text(verbatim: paymentSourceTitle).fontWeight(.semibold)
-                            if let address = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
-                                Text(verbatim: "\(address.prefix(14))...\(address.suffix(6))")
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                            }
                         }
                     }
                     Divider()
@@ -4077,7 +4072,7 @@ struct ChatDetailView: View {
                 try await chatService.sendReaction(to: contact, targetTxId: targetTxId, emoji: emoji, action: action)
             }
         } catch {
-            showToast(error.localizedDescription, style: .error)
+            showToast(UserFacingError.message(for: error), style: .error)
         }
     }
 
@@ -4914,7 +4909,7 @@ struct ChatDetailView: View {
             } catch {
                 await MainActor.run {
                     releaseRecordingSession()
-                    self.error = String(format: AppLocalization.string("Failed to start recording: %@"), error.localizedDescription)
+                    self.error = String(format: AppLocalization.string("Failed to start recording: %@"), UserFacingError.message(for: error))
                 }
             }
         }
@@ -5255,7 +5250,7 @@ struct ChatDetailView: View {
             }
             previewIsPlaying = true
         } catch {
-            self.error = String(format: AppLocalization.string("Failed to play audio: %@"), error.localizedDescription)
+            self.error = String(format: AppLocalization.string("Failed to play audio: %@"), UserFacingError.message(for: error))
         }
     }
 
@@ -5582,7 +5577,7 @@ struct ChatDetailView: View {
                 self.discardEncodedAudio()
                 self.isEstimatingFee = false
                 self.isEncodingAudio = false
-                self.error = String(format: AppLocalization.string("Failed to encode audio: %@"), error.localizedDescription)
+                self.error = String(format: AppLocalization.string("Failed to encode audio: %@"), UserFacingError.message(for: error))
             }
         }
     }
@@ -5690,7 +5685,7 @@ struct ChatDetailView: View {
                 } catch {
                     AppLog.log("[ChatDetailView] Nextcloud audio upload failed, falling back to on-chain: %@",
                                error.localizedDescription)
-                    showToast("Nextcloud upload failed — sending on-chain instead", style: .error)
+                    showToast(AppLocalization.string("Nextcloud upload failed — sending on-chain instead"), style: .error)
                 }
                 if let shareURL {
                     do {
@@ -5781,7 +5776,7 @@ struct ChatDetailView: View {
                 }
             }
         } catch {
-            self.error = String(format: AppLocalization.string("Failed to prepare audio: %@"), error.localizedDescription)
+            self.error = String(format: AppLocalization.string("Failed to prepare audio: %@"), UserFacingError.message(for: error))
         }
     }
 

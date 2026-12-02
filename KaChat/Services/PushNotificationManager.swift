@@ -1192,13 +1192,27 @@ final class PushNotificationManager: ObservableObject {
 
     /// Process pending messages stored by notification extension
     func processPendingMessages() async {
+        // No account loaded yet (a cold launch, before first unlock): everything waits for the
+        // next pass. Checked first, so neither the legacy stored messages nor the queue is read
+        // into nobody's chats (audit 2026-12-01-2 L23). Log Out, an account switch and Delete
+        // Account clear the queue (`WalletManager.logout`, `clearAllSharedData`).
+        guard let signedIn = WalletManager.shared.currentWallet?.publicAddress else { return }
+
         // Decrypted messages an older notification extension stored in plain text (it no longer
         // does - IOS-051): processed once, then only those entries removed (IOS-052).
         let storedMessages = SharedDataManager.getStoredMessages()
         if !storedMessages.isEmpty {
             AppLog.log("[Push] Processing %d messages from extension", storedMessages.count)
 
+            var processedStored = Set<String>()
             for msg in storedMessages {
+                // An account switch during an earlier await: the rest stay stored, never added to
+                // the new account's chats (audit 2026-12-01-3 N7).
+                guard WalletManager.shared.currentWallet?.publicAddress == signedIn else {
+                    SharedDataManager.removeStoredMessages(txIds: processedStored)
+                    return
+                }
+                if let txId = msg["txId"] as? String { processedStored.insert(txId) }
                 // Add to ChatService if not already present
                 if let txId = msg["txId"] as? String,
                    let sender = msg["sender"] as? String,
@@ -1240,14 +1254,20 @@ final class PushNotificationManager: ObservableObject {
             if hasGroupPending {
                 await GroupChatService.shared.performCatchUpSync()
             }
+            // the catch-up awaited: still the account the queue is processed for (N7)
+            guard WalletManager.shared.currentWallet?.publicAddress == signedIn else { return }
 
             // Each id comes off the queue on its own, as it's dealt with: the extension can add
             // ids during this long loop, and writing the queue back whole would erase them.
             let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-            // No account loaded yet (a cold launch): the queue waits for the next pass. Log Out
-            // clears it (`SharedDataManager.syncWalletAddressForExtension`).
-            guard let signedIn = WalletManager.shared.currentWallet?.publicAddress else { return }
             for pending in pendingMessages {
+                // Every fetch below awaits: an account switch meanwhile stops the pass, and what's
+                // left stays queued, never fetched into the new account's chats (audit
+                // 2026-12-01-3 N7).
+                guard WalletManager.shared.currentWallet?.publicAddress == signedIn else {
+                    AppLog.log("[Push] Account changed while processing pending messages; leaving the rest queued")
+                    return
+                }
                 // Queued for another account (audit 2026-12-01 L10): never fetched into this
                 // one's chats. That account catches up with its own sync when it signs in.
                 if !pending.belongs(to: signedIn) {

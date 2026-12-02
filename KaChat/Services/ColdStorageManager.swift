@@ -152,7 +152,7 @@ enum ColdStorageError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidKpub:
-            return "That doesn't look like a valid Kaspa extended public key (kpub)."
+            return AppLocalization.string("That doesn't look like a valid Kaspa extended public key (kpub).")
         case .notQuantumAddress:
             return AppLocalization.string("That isn't a quantum-resistant address. Scan the KCC-3 address KasSigner shows.")
         case .alreadyAdded:

@@ -95,7 +95,9 @@ struct SwapTransaction: Codable, Identifiable, Equatable {
     let fromNetwork: String
     let toTicker: String
     let toNetwork: String
-    let fromAmount: String
+    /// The quote's amounts until the swap finishes, then ChangeNOW's actual ones (audit
+    /// 2026-12-01-3 W5), so Add to Portfolio records what really moved.
+    var fromAmount: String
     var toAmount: String
     let payinAddress: String
     let payoutAddress: String

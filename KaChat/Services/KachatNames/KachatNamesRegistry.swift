@@ -177,6 +177,10 @@ final class KachatNamesRegistry: ObservableObject {
         chainProfileCheckedAt = [:]
         ownProfiles = [:]
         ownProfileMisses = []
+        feeRebuildTask?.cancel()
+        feeRebuildTask = nil
+        rebuiltFeeDays = nil
+        feeRebuildFailedAt = nil
         lastError = nil
         refreshedAt = nil
         revision += 1
@@ -265,7 +269,7 @@ final class KachatNamesRegistry: ObservableObject {
             refreshedAt = Date()
             if message != previousError {
                 if !KachatNamesService.isRegistryUpgrading(error) {
-                    AppLog.log("[KachatNames] registry refresh failed: %@", message)
+                    AppLog.log("[KachatNames] registry refresh failed: %@", KachatNames.detail(error))
                 }
                 revision += 1
             }
@@ -337,7 +341,7 @@ final class KachatNamesRegistry: ObservableObject {
             do {
                 _ = try await self?.walkShared(m)
             } catch {
-                AppLog.log("[KachatNames] standby walk of the registry failed: %@", error.localizedDescription)
+                AppLog.log("[KachatNames] standby walk of the registry failed: %@", KachatNames.detail(error))
             }
         }
     }
@@ -378,6 +382,21 @@ final class KachatNamesRegistry: ObservableObject {
         if report.reachedTip { chainReachedTipAt = Date() }
         for offer in offersTrackedDuringWalk { state.trackOffer(offer, at: KachatNames.nowMs()) }
         offersTrackedDuringWalk = []
+        // a fee rebuild that finished while this walked: its totals go on this state, which is
+        // written over the copy it would have filled in (`rebuildFeeDaysIfNeeded`), once this
+        // walk has taken the copy at least as far as the rebuild (audit 2026-12-01-3 R1)
+        if rebuiltFeeDays != nil {
+            switch withRebuiltFeeDays(state) {
+            case .adopted(let filled):
+                state = filled
+                feeTotalsRevision += 1
+                rebuiltFeeDays = nil
+            case .notYet:
+                break
+            case .moot:
+                rebuiltFeeDays = nil
+            }
+        }
         chainState = state
         saveChainCopy(state)
         return changed
@@ -608,7 +627,7 @@ final class KachatNamesRegistry: ObservableObject {
     /// The next refresh (once a minute while on the chain) goes back to it when it recovers.
     private func failOverToChain(after error: Error) {
         guard case .indexer = source, let m = service.manifest else { return }
-        AppLog.log("[KachatNames] the indexer didn't answer (%@): reading the registry from the chain", error.localizedDescription)
+        AppLog.log("[KachatNames] the indexer didn't answer (%@): reading the registry from the chain", KachatNames.detail(error))
         source = .chain
         indexerFailuresInARow = 0
         indexerRetryAfter = Date().addingTimeInterval(min(120 * pow(2, Double(failoversInARow)), 900))
@@ -647,16 +666,27 @@ final class KachatNamesRegistry: ObservableObject {
     /// Your Domains lists, `heldNames`). Drives the "Contains domain" tag on Manage Addresses and KasSigner.
     /// Empty off testnet; an address whose lookup fails just isn't tagged.
     func ownersOfNames(among addresses: [String]) async -> Set<String> {
-        guard KachatNamesService.isLaunched, !addresses.isEmpty else { return [] }
+        await readOwnersOfNames(among: addresses).owners
+    }
+
+    /// `ownersOfNames`, saying whether every lookup answered. A failed read isn't "no names":
+    /// anything that acts on the absence of a name (Manage Addresses' one-time tidy hides the
+    /// addresses holding none) must check `complete` first (audit 2026-12-01-3 S2). An address
+    /// that can't hold a name (not a regular one on this network) is a complete answer.
+    func readOwnersOfNames(among addresses: [String]) async -> (owners: Set<String>, complete: Bool) {
+        guard KachatNamesService.isLaunched, !addresses.isEmpty else { return ([], true) }
         if refreshedAt == nil { await refresh() }
         var owners = Set<String>()
+        var complete = true
         for address in addresses {
-            guard let key = Self.keyOf(address),
-                  let owned = try? await heldNames(owner: key),
-                  !owned.isEmpty else { continue }
-            owners.insert(address)
+            guard let key = Self.keyOf(address) else { continue }
+            do {
+                if try await !heldNames(owner: key).isEmpty { owners.insert(address) }
+            } catch {
+                complete = false
+            }
         }
-        return owners
+        return (owners, complete)
     }
 
     /// The names an owner still holds, oldest first: active ones and expired ones in grace (still
@@ -825,45 +855,179 @@ final class KachatNamesRegistry: ObservableObject {
         let params = m.params
         let now = KachatNames.nowMs()
         let day: Int64 = 86_400_000
+        // The indexer not answering (a transport error, a 5xx) is not the same as an indexer
+        // that answered without fee totals (an older one: a 404 or no `fees`): both count from
+        // the chain copy, but only the first, when the copy can't answer, is the error shown
+        // (audit 2026-12-01 L29).
+        var indexerError: Error?
         if case .indexer(let base) = source {
-            let stats: KachatNames.IndexerAPI.NamesStatsJSON? = try? await Self.get(base, "/names/activity/stats")
+            var stats: KachatNames.IndexerAPI.NamesStatsJSON?
+            do {
+                let answer: KachatNames.IndexerAPI.NamesStatsJSON = try await Self.get(base, "/names/activity/stats")
+                stats = answer
+            } catch let error where Self.indexerIsDown(error) {
+                indexerError = error
+            } catch {
+                stats = nil
+            }
             if let fees = stats?.fees, let total = UInt64(fees.total), let week = fees.last7d.flatMap(UInt64.init) {
                 if let month = fees.last30d.flatMap(UInt64.init) {
                     return FeeStats(last7d: week, last30d: month, total: total)
                 }
-                // Page the activity back past 30 days (about 200 events a page).
-                var events: [KachatNames.Event] = []
-                var cursor: String?
-                for _ in 0..<25 {
-                    let path = "/names/activity?length=200" + (cursor.map { "&cursor=\($0)" } ?? "")
-                    let page: KachatNames.IndexerAPI.EventsJSON = try await Self.get(base, path)
-                    events += page.events.map(\.event)
-                    cursor = page.next
-                    guard let next = cursor, !next.isEmpty,
-                          let oldest = events.last?.at, oldest > now - 30 * day else { break }
+                // Page the activity back past 30 days (about 200 events a page). A page that
+                // fails counts the 30 days from the chain copy instead, or leaves them "–".
+                var month: UInt64?
+                do {
+                    var events: [KachatNames.Event] = []
+                    var cursor: String?
+                    for _ in 0..<25 {
+                        let path = "/names/activity?length=200" + (cursor.map { "&cursor=\($0)" } ?? "")
+                        let page: KachatNames.IndexerAPI.EventsJSON = try await Self.get(base, path)
+                        events += page.events.map(\.event)
+                        cursor = page.next
+                        guard let next = cursor, !next.isEmpty,
+                              let oldest = events.last?.at, oldest > now - 30 * day else { break }
+                    }
+                    month = KachatNames.RegistryState.pricesPaid(events, since: now - 30 * day, params: params)
+                } catch {
+                    AppLog.log("[KachatNames] a page of the names activity failed (%@); counting 30 days from the chain copy", KachatNames.detail(error))
+                    month = (try? await feeChainCopy(m))?.pricesPaid(since: now - 30 * day, params: params)
                 }
-                let month = KachatNames.RegistryState.pricesPaid(events, since: now - 30 * day, params: params)
                 // never below the week's own total, which includes network fees
-                return FeeStats(last7d: week, last30d: max(month, week), total: total)
+                return FeeStats(last7d: week, last30d: month.map { max($0, week) }, total: total)
             }
-            AppLog.log("[KachatNames] the names indexer sent no fee totals; counting them from the chain copy")
+            if let indexerError {
+                AppLog.log("[KachatNames] the names indexer didn't answer for fee totals (%@); counting them from the chain copy", KachatNames.detail(indexerError))
+            } else {
+                AppLog.log("[KachatNames] the names indexer sent no fee totals; counting them from the chain copy")
+            }
         }
         let state: KachatNames.RegistryState
-        if source == .chain {
-            state = try readChainState()
-        } else {
-            // the standby copy: fee totals don't need it to the minute, only read to the tip once
-            await loadChainCopyIfNeeded(m)
-            guard let st = chainState, st.reachedTip == true else {
-                throw KachatNames.Failure("the names indexer has no fee totals and the chain copy isn't read yet")
-            }
-            state = st
+        do {
+            state = try await feeChainCopy(m)
+        } catch {
+            throw indexerError ?? error
         }
+        let total = state.pricesPaid(since: Int64.min, params: params)
+        if total == nil { rebuildFeeDaysIfNeeded(m) }
         return FeeStats(
             last7d: state.pricesPaid(since: now - 7 * day, params: params),
             last30d: state.pricesPaid(since: now - 30 * day, params: params),
-            total: state.pricesPaid(since: Int64.min, params: params)
+            total: total
         )
+    }
+
+    /// The chain copy fee totals are counted from: the current one on the chain, else the
+    /// standby copy (fee totals don't need it to the minute, only read to the tip once).
+    private func feeChainCopy(_ m: KachatNames.Manifest) async throws -> KachatNames.RegistryState {
+        if source == .chain { return try readChainState() }
+        await loadChainCopyIfNeeded(m)
+        guard let st = chainState, st.reachedTip == true else {
+            throw KachatNames.Failure("the names indexer has no fee totals and the chain copy isn't read yet")
+        }
+        return st
+    }
+
+    // MARK: Fee totals for a copy saved before they existed (audit 2026-12-01 L25)
+
+    /// Bumped when a rebuild filled in a copy's day totals: the stats screen loads again.
+    @Published private(set) var feeTotalsRevision = 0
+    private var feeRebuildTask: Task<Void, Never>?
+    /// A finished rebuild's totals, waiting to be put on the copy: by the walk under way when it
+    /// ends (it writes its own state over the copy), else at once (`adoptRebuiltFeeDays`).
+    private var rebuiltFeeDays: (network: String, rebuild: KachatNames.RegistryState.FeeRebuild)?
+    /// When the last rebuild failed or stopped short of the tip: it reads the whole history, so
+    /// it isn't started again on every stats visit (audit 2026-12-01-3 R5). In memory only: a
+    /// launch may try again.
+    private var feeRebuildFailedAt: Date?
+    private static let feeRebuildRetryAfter: TimeInterval = 6 * 3600
+
+    /// A copy saved before the day totals existed, whose events were already trimmed, can't tell
+    /// what usernames paid before its oldest event, so All Time stayed "–" for good. Rather than
+    /// drop every saved copy (a format bump: every phone walks the whole history again, and a
+    /// copy on the chain answers nothing until it's done), this walks the history once from the
+    /// genesis on the side, in a throwaway state, only for such a copy, on an unmetered
+    /// connection, and keeps only its day totals. The copy in use is never touched until then.
+    private func rebuildFeeDaysIfNeeded(_ m: KachatNames.Manifest) {
+        guard feeRebuildTask == nil, rebuiltFeeDays == nil,
+              let st = chainState, st.feeDays == nil, st.events.count >= KachatNames.RegistryState.eventsKeep,
+              !NetworkEpochMonitor.shared.isExpensivePath else { return }
+        if let failed = feeRebuildFailedAt, Date().timeIntervalSince(failed) < Self.feeRebuildRetryAfter { return }
+        AppLog.log("[KachatNames] the chain copy has no day totals and its events are trimmed; counting fees from the genesis")
+        feeRebuildTask = Task { @MainActor [weak self] in
+            var fresh = KachatNames.RegistryState.atGenesis(m)
+            var counted = Set<String>()
+            // every transaction it applies, untrimmed: the copy's catch-up check needs them all
+            var applied = Set(fresh.applied)
+            var reachedTip = false
+            do {
+                for _ in 0..<200 {
+                    guard let self, self.preparedNetwork == m.network, !Task.isCancelled else { break }
+                    let report = try await Self.walkOffMain(&fresh, m)
+                    counted.formUnion(report.events.map(\.txId))
+                    applied.formUnion(report.applied)
+                    if report.stale || report.reachedTip || !report.ranOutOfRounds {
+                        reachedTip = report.reachedTip && !report.stale
+                        break
+                    }
+                }
+            } catch {
+                AppLog.log("[KachatNames] counting fees from the genesis failed: %@", KachatNames.detail(error))
+            }
+            // a cancelled one was let go by `reset`, which may have started another since
+            guard let self, !Task.isCancelled else { return }
+            self.feeRebuildTask = nil
+            guard self.preparedNetwork == m.network else { return }
+            guard reachedTip, fresh.feeDays != nil else {
+                self.feeRebuildFailedAt = Date()
+                return
+            }
+            self.feeRebuildFailedAt = nil
+            self.rebuiltFeeDays = (m.network, KachatNames.RegistryState.FeeRebuild(fresh, counted: counted, applied: applied))
+            if self.walkTask == nil { self.adoptRebuiltFeeDays(m) }
+        }
+    }
+
+    private enum FeeAdoption {
+        case adopted(KachatNames.RegistryState)
+        /// the copy is behind the rebuild's tip: kept until a walk takes it past
+        case notYet
+        /// nothing to do any more (another network or registry, or the copy has totals)
+        case moot
+    }
+
+    /// Puts a finished rebuild's totals on `state` when it still has none and has walked at least
+    /// as far as the rebuild: the rebuild's days, plus the copy's own events the rebuild didn't
+    /// count (applied after its tip). A copy still behind would add the transactions between its
+    /// tip and the rebuild's a second time on its next walks (audit 2026-12-01-3 R1).
+    private func withRebuiltFeeDays(_ state: KachatNames.RegistryState) -> FeeAdoption {
+        guard let rebuilt = rebuiltFeeDays, rebuilt.network == state.network, state.feeDays == nil,
+              let m = service.manifest, state.matches(m) else { return .moot }
+        guard let filled = state.adoptingFeeDays(rebuilt.rebuild, params: m.params) else { return .notYet }
+        return .adopted(filled)
+    }
+
+    private func adoptRebuiltFeeDays(_ m: KachatNames.Manifest) {
+        guard let st = chainState else { return }
+        switch withRebuiltFeeDays(st) {
+        case .adopted(let filled):
+            rebuiltFeeDays = nil
+            chainState = filled
+            saveChainCopy(filled)
+            feeTotalsRevision += 1
+        case .notYet:
+            // the rebuild passed the copy while it ran: walk the copy on, and the walk puts the
+            // totals on once it's caught up (`walk`)
+            Task { @MainActor [weak self] in
+                do {
+                    _ = try await self?.walkShared(m)
+                } catch {
+                    AppLog.log("[KachatNames] walking the copy past the fee rebuild failed: %@", KachatNames.detail(error))
+                }
+            }
+        case .moot:
+            rebuiltFeeDays = nil
+        }
     }
 
     /// The fixed prices (registry v4, baked into the pinned templates): sompi for a name's first
@@ -2198,7 +2362,29 @@ enum KachatNameReminders {
     /// The most reminders waiting at once across this phone's accounts (iOS keeps 64 in all,
     /// for every kind of notification), and what the signed-in account always gets.
     private static let maximumPending = 48
-    private static let minimumBudget = 12
+
+    /// Which reminders a short budget keeps first: each name's last call, then its expiry, then
+    /// the rest by date (L24).
+    private static func rank(_ id: String) -> Int {
+        if id.hasSuffix("-lastcall") { return 0 }
+        if id.hasSuffix("-grace") { return 1 }
+        return 2
+    }
+
+    /// A waiting reminder's ring time (they're all time-interval triggers).
+    private static func triggerDate(_ request: UNNotificationRequest) -> Date {
+        (request.trigger as? UNTimeIntervalNotificationTrigger)?.nextTriggerDate() ?? .distantFuture
+    }
+
+    /// The account and network a reminder id belongs to: `kachat-reminder-<network>-<tag>-`
+    /// (the network may hold a "-", as testnet-10 does; the tag is 12 address characters).
+    private static func walletGroup(_ id: String) -> String {
+        let rest = String(id.dropFirst(root.count))
+        guard let regex = try? NSRegularExpression(pattern: "^(.+?-[a-z0-9]{12})-"),
+              let match = regex.firstMatch(in: rest, range: NSRange(rest.startIndex..., in: rest)),
+              let range = Range(match.range(at: 1), in: rest) else { return rest }
+        return String(rest[range])
+    }
 
     /// A short, stable tag for a wallet in the ids (the address's last 12 characters).
     private static func walletTag(_ wallet: String) -> String {
@@ -2315,10 +2501,26 @@ enum KachatNameReminders {
         // soonest are scheduled, leaving room for the app's others and other accounts' reminders;
         // the later ones are added by a later check as these ring (audit 2026-12-01 M9). What's
         // planned is all that's added, so nothing iOS dropped is re-added on every check.
-        let otherWallets = all.filter { $0.hasPrefix(root) && !$0.hasPrefix(prefix) }.count
-        let budget = max(Self.minimumBudget, Self.maximumPending - otherWallets)
+        // The budget is planned across the phone's accounts (audit 2026-12-01 L24): another
+        // account's plan, left waiting since it was signed in, is trimmed to a fair share, so it
+        // can't starve this one; each keeps its last calls and expiries first, then the soonest.
+        // Its later reminders come back when that account is signed in and checks again.
+        let others = requests.filter { $0.identifier.hasPrefix(root) && !$0.identifier.hasPrefix(prefix) }
+        let otherGroups = Dictionary(grouping: others) { walletGroup($0.identifier) }
+        let share = max(1, Self.maximumPending / (otherGroups.count + 1))
+        var trimmed: [String] = []
+        for (_, group) in otherGroups where group.count > share {
+            let ranked = group.sorted {
+                (rank($0.identifier), triggerDate($0), $0.identifier) < (rank($1.identifier), triggerDate($1), $1.identifier)
+            }
+            trimmed += ranked.dropFirst(share).map(\.identifier)
+        }
+        if !trimmed.isEmpty { center.removePendingNotificationRequests(withIdentifiers: trimmed) }
+        let budget = max(share, Self.maximumPending - (others.count - trimmed.count))
         let planned = Dictionary(
-            uniqueKeysWithValues: wanted.sorted { ($0.value.date, $0.key) < ($1.value.date, $1.key) }.prefix(budget).map { ($0.key, $0.value) })
+            uniqueKeysWithValues: wanted.sorted {
+                (rank($0.key), $0.value.date, $0.key) < (rank($1.key), $1.value.date, $1.key)
+            }.prefix(budget).map { ($0.key, $0.value) })
         let stale = pending.filter { planned[$0] == nil }
         if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
         for (id, r) in planned where pendingSound[id] != playSound {

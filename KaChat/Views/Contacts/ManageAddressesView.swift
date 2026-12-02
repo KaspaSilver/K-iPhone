@@ -812,9 +812,59 @@ struct ManageAddressesView: View {
         // The chatting address first: it can hold a domain as much as any spending address.
         let addresses = (walletManager.currentWallet.map { [$0.publicAddress] } ?? []) + baseEntries.map { $0.address }
         // the addresses holding a .kachat name
-        let owners = await KachatNamesRegistry.shared.ownersOfNames(among: addresses)
+        let nameRead = await KachatNamesRegistry.shared.readOwnersOfNames(among: addresses)
+        let owners = nameRead.owners
         guard stillOwner() else { return }
         if domainOwningAddresses != owners { domainOwningAddresses = owners }
+
+        // The one-time tidy, once balances, uses and names are known (owner, 2026-12-01). A
+        // names read that didn't complete says nothing about which addresses hold a name, so
+        // the tidy waits for a later load and isn't marked done (audit 2026-12-01-3 S2).
+        if nameRead.complete, walletManager.needsEmptyUsedAddressCleanup() {
+            await hideEmptyUsedAddressesOnce(nameOwners: owners)
+        }
+    }
+
+    /// Once per account (owner, 2026-12-01: "It should only add an address to my list if I
+    /// explicitly added one"): the shown addresses K had added by itself (old send change, old
+    /// requests) that are used and now empty are hidden. Kept: the primary (WalletManager), Tips
+    /// From, anything holding or listed for kUSDT and an address holding a .kachat name. It waits
+    /// for a load where every shown row's use and balance is known, and reads the balances live
+    /// once more first: when that fails it runs on a later load. Address Visibility brings any back.
+    private func hideEmptyUsedAddressesOnce(nameOwners: Set<String>) async {
+        guard let owner = walletManager.currentWallet?.publicAddress else { return }
+        func stillOwner() -> Bool { walletManager.currentWallet?.publicAddress == owner }
+        // every shown row's use and balance known, else a later load does it (offline, a probe
+        // that failed)
+        let shown = entries.filter { !$0.hidden }
+        guard !shown.contains(where: { unknownUsedAddresses.contains($0.address) || unknownBalanceAddresses.contains($0.address) })
+        else { return }
+        let candidates = shown.filter { entry in
+            entry.everUsed && entry.balanceSompi == 0 && !nameOwners.contains(entry.address)
+        }
+        guard !candidates.isEmpty else {
+            walletManager.hideEmptyUsedAddressesOnce([], keep: [], owner: owner)
+            return
+        }
+        // a live read: the rows' balances may have come from the saved list
+        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(candidates.map(\.address)),
+              stillOwner() else { return }
+        let funded = Set(utxos.map { $0.address.lowercased() })
+        let tokens = TokenWallet.shared
+        let held = await tokens.freshHoldingIndices(of: .kusdt)
+        guard stillOwner() else { return }
+        var keep = tokens.listedSpendingIndices()
+        keep.formUnion(held ?? tokens.possibleHoldingIndices(of: .kusdt))
+        if let tipsFrom = KaPostsTipSourceStore.shared.index { keep.insert(tipsFrom) }
+        let empty = candidates.filter { !funded.contains($0.address.lowercased()) }
+        let hidden = walletManager.hideEmptyUsedAddressesOnce(empty, keep: keep, owner: owner)
+        guard !hidden.isEmpty, stillOwner() else { return }
+        entries = entries.map { entry in
+            var updated = entry
+            if hidden.contains(entry.index) { updated.hidden = true }
+            return updated
+        }
+        walletManager.storeSpendingAddressListCache(entries)
     }
 
     /// Coin activity and primary changes reload once, a second after the last one: three

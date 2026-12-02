@@ -1624,7 +1624,7 @@ private struct ColdSendFlowView: View {
         return SendStepScreen(title: Text(isCompoundMode ? "Compound UTXOs" : "Review"),
                               onBack: isCompoundMode ? nil : { go(to: .amount) },
                               onCancel: { dismiss() },
-                              continueTitle: isBuilding ? "Building..." : "Build Unsigned Transaction",
+                              continueTitle: isBuilding ? "Building the transaction…" : "Build Unsigned Transaction",
                               canContinue: canBuild && !isBuilding) {
             buildTransaction()
         } content: {
@@ -1648,31 +1648,16 @@ private struct ColdSendFlowView: View {
                     .padding(.top, 8)
 
                     VStack(alignment: .leading, spacing: 14) {
-                        reviewRow("To") {
-                            if compoundsIntoItself {
+                        // both sides with their picture, name and full address (owner, 2026-12-01)
+                        if compoundsIntoItself {
+                            reviewRow("To") {
                                 Text("This address (consolidating)")
-                            } else {
-                                VStack(alignment: .trailing, spacing: 2) {
-                                    if let resolvedDomain {
-                                        Text(verbatim: resolvedDomain).fontWeight(.semibold)
-                                    }
-                                    Text(verbatim: effectiveAddress)
-                                        .font(.caption.monospaced())
-                                        .foregroundColor(.secondary)
-                                        .lineLimit(1)
-                                        .truncationMode(.middle)
-                                }
                             }
+                        } else {
+                            SendReviewParty(label: "To", address: effectiveAddress, name: resolvedDomain, isRecipient: true)
                         }
                         Divider()
-                        reviewRow("From") {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("Cold Storage").fontWeight(.semibold)
-                                Text(verbatim: "\(fromAddress.prefix(14))...\(fromAddress.suffix(6))")
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                            }
-                        }
+                        SendReviewParty(label: "From", address: fromAddress, fallbackName: AppLocalization.string("Cold Storage"))
                         Divider()
                         reviewRow("Total") {
                             if let amountSompi {
@@ -1935,31 +1920,16 @@ private struct ColdSendFlowView: View {
     /// To, From, the fee and the total, as built.
     private func summaryCard(amountSompi: UInt64?, feeSompi: UInt64) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            reviewRow("To") {
-                if compoundsIntoItself {
+            // both sides with their picture, name and full address (owner, 2026-12-01)
+            if compoundsIntoItself {
+                reviewRow("To") {
                     Text("This address (consolidating)")
-                } else {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        if let resolvedDomain {
-                            Text(verbatim: resolvedDomain).fontWeight(.semibold)
-                        }
-                        Text(verbatim: effectiveAddress)
-                            .font(.caption.monospaced())
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
                 }
+            } else {
+                SendReviewParty(label: "To", address: effectiveAddress, name: resolvedDomain, isRecipient: true)
             }
             Divider()
-            reviewRow("From") {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text("Cold Storage").fontWeight(.semibold)
-                    Text(verbatim: "\(fromAddress.prefix(14))...\(fromAddress.suffix(6))")
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
-                }
-            }
+            SendReviewParty(label: "From", address: fromAddress, fallbackName: AppLocalization.string("Cold Storage"))
             Divider()
             reviewRow("Network Fee") {
                 Text(verbatim: "\(KaspaUnit.plain(feeSompi)) \(KaspaUnit.symbol)")

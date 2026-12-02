@@ -9,8 +9,20 @@ enum DebitCardBuy {
     /// Buy Kaspa with Debit Card tapped: a paid order whose kUSDT arrived goes on to Buy Kaspa with
     /// that kUSDT (`openSwap(.form)`); one still on its way, or refunded, opens on its page; anything else
     /// starts a new order (`openPage`).
+    /// An order bought as kUSDT only (Buy kUSDT with Debit Card) is never turned into a sale of
+    /// that kUSDT here (audit 2026-12-01-2 L7): once it's over a new order starts; on its way, its
+    /// page opens as the kUSDT purchase it is.
     @MainActor static func open(openSwap: (SwapView.Start) -> Void, openPage: (CardBuy?) -> Void) {
         if let buy = shownOrder {
+            if buy.isKusdtOnly {
+                if !buy.isFinished || buy.stage == .refunded {
+                    openPage(buy)
+                    return
+                }
+                CardBuyTracker.shared.clear()
+                openPage(nil)
+                return
+            }
             if buy.stage == .arrived, let units = buy.mintedUnits {
                 SwapService.shared.prepareKusdtSell(from: buy.target, units: units)
                 CardBuyTracker.shared.clear()
@@ -27,13 +39,17 @@ enum DebitCardBuy {
         openPage(nil)
     }
 
-    /// Buy kUSDT with Debit Card (owner, 2026-12-01): an order still on its way, or refunded,
-    /// opens on its page; one that's over is cleared and a new one starts (nil).
+    /// Buy kUSDT with Debit Card (owner, 2026-12-01): a kUSDT order still on its way, or
+    /// refunded, opens on its page; one that's over is cleared and a new one starts (nil).
+    /// A Buy Kaspa order is never picked up here, whatever its stage (audit 2026-12-01-3 W6): its
+    /// page was the Buy Kaspa flow, so an order started again from it was recorded as Buy Kaspa
+    /// though the person chose Buy kUSDT. Buy kUSDT starts its own order instead, and the Buy
+    /// Kaspa one stays followed, reopening (or offering its swap) under Buy Kaspa with Debit
+    /// Card (audit 2026-12-01-2 L7).
     @MainActor static func kusdtOnlyResume() -> CardBuy? {
-        if let buy = shownOrder {
-            if !buy.isFinished || buy.stage == .refunded { return buy }
-            CardBuyTracker.shared.clear()
-        }
+        guard let buy = shownOrder, buy.isKusdtOnly else { return nil }
+        if !buy.isFinished || buy.stage == .refunded { return buy }
+        CardBuyTracker.shared.clear()
         return nil
     }
 
@@ -104,7 +120,9 @@ struct BuyKaspaView: View {
     /// Opened to fund the chatting address (a chat's "Fund your chatting address" card): Choose an
     /// Address with the Chatting Address picked to start with.
     init(resume: CardBuy?, preferChatting: Bool = false, kusdtOnly: Bool = false) {
-        self.kusdtOnly = kusdtOnly
+        // an order picked up again is what it was made as (audit 2026-12-01-2 L7); an order saved
+        // before that was kept is taken as asked
+        self.kusdtOnly = resume?.kusdtOnly ?? kusdtOnly
         _useFresh = State(initialValue: !preferChatting)
         if preferChatting, let chatting = WalletManager.shared.currentWallet?.publicAddress {
             _picked = State(initialValue: TrestlyTarget(label: AppLocalization.string("Chatting Address"),
@@ -131,11 +149,16 @@ struct BuyKaspaView: View {
                     ProgressView()
                 }
             case .swap:
-                SwapView()
+                // partway through the purchase: never swiped away (M3)
+                SwapView(lockDismiss: true)
                     .transition(.move(edge: .trailing))
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
+        // Past the address step the page is Stripe's checkout, 3-D Secure or the permit: a pull
+        // down at the page's top must not drag the sheet away (audit 2026-12-01-2 M3). Close is
+        // the page's X.
+        .interactiveDismissDisabled(step != .address)
         .onAppear {
             tracker.screenOpen = true
             if !checkedWords {
@@ -307,7 +330,9 @@ struct CardBuyBrowserView: View {
         self.onSwap = onSwap
         let site = TrestlyBrowserView.siteURL
         _provider = StateObject(wrappedValue: TrestlyProvider(target: target, siteURL: site))
-        _ethereum = StateObject(wrappedValue: CardBuyEthereumProvider(target: target, siteURL: site, address: ethereumAddress))
+        // the order it makes is kept as kUSDT-only when there's no Swap to Kaspa (L7)
+        _ethereum = StateObject(wrappedValue: CardBuyEthereumProvider(target: target, siteURL: site, address: ethereumAddress,
+                                                                      kusdtOnly: onSwap == nil))
     }
 
     /// `/buy`, or an order already on its way (`/buy?session=`), which the page shows as it goes.

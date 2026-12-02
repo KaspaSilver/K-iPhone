@@ -332,6 +332,16 @@ final class GroupChatService: ObservableObject {
     /// plan doc), persisted the same way as `groupCatchUpCursors`.
     @Published private(set) var groupLastReadAt: [String: Date] = [:]
     private let groupLastReadAtKey = "kachat_group_last_read_at"
+    /// Per group, messages that arrived after it was read but carry a block time at or before the
+    /// read marker (audit 2026-12-01-3 C2, as rooms' `lateUnreadByChannel`): unread is "newer than
+    /// the marker", so a message the indexer or a member's history served late was never counted.
+    /// Cleared by reading the group. Per wallet.
+    private var groupLateUnread: [String: Set<String>] = [:]
+    private let groupLateUnreadKey = "kachat_group_late_unread"
+    /// How far before the marker a newly arrived message still counts as late rather than
+    /// history paged in.
+    private static let lateUnreadWindow: TimeInterval = 10 * 60
+    private static let lateUnreadCapPerGroup = 200
 
     /// Per-group set of hidden member addresses (their messages are filtered out of the thread,
     /// the same idea as hiding a sender, but scoped per-group rather than
@@ -466,6 +476,10 @@ final class GroupChatService: ObservableObject {
     /// key, which is how logging out, creating a second account, then logging back into the first
     /// could reset every group back to "unread."
     private var currentWalletAddress: String?
+    /// Bumped on every account change (audit 2026-12-01-3 C6, as PublicChatService's): a catch-up
+    /// page that comes back after a switch is the old account's, so it's dropped, never ingested
+    /// or used to advance the new account's cursors.
+    private var walletGeneration = 0
     /// A send older than this has no task left: it died with the last run.
     private let runStartedAtMs = Int64(Date().timeIntervalSince1970 * 1000)
     /// The accounts `settlePendingSendsFromBeforeThisRun` has been through in this run.
@@ -534,6 +548,27 @@ final class GroupChatService: ObservableObject {
 
     private func loadGroupLastReadAt() {
         groupLastReadAt = loadScoped(groupLastReadAtKey) ?? [:]
+        groupLateUnread = loadScoped(groupLateUnreadKey) ?? [:]
+    }
+
+    private func saveGroupLateUnread() {
+        saveScoped(groupLateUnreadKey, groupLateUnread)
+    }
+
+    /// Notes a just-stored incoming message as late (audit 2026-12-01-3 C2): at or before the
+    /// group's read marker but at most `lateUnreadWindow` older, while the group isn't on screen,
+    /// and not history from before this wallet was imported here.
+    private func noteLateUnreadIfNeeded(_ message: GroupMessage, groupId: String) {
+        guard !message.isOutgoing, let marker = groupLastReadAt[groupId],
+              message.timestamp <= marker,
+              message.timestamp > marker.addingTimeInterval(-Self.lateUnreadWindow) else { return }
+        guard !(activeGroupId == groupId && UIApplication.shared.applicationState == .active) else { return }
+        let baselineMs = ChatService.shared.walletImportBaselineMs(for: WalletManager.shared.currentWallet?.publicAddress)
+        guard baselineMs <= 0 || message.blockTime >= baselineMs else { return }
+        var set = groupLateUnread[groupId] ?? []
+        guard set.count < Self.lateUnreadCapPerGroup, set.insert(message.txId).inserted else { return }
+        groupLateUnread[groupId] = set
+        saveGroupLateUnread()
     }
 
     private func saveGroupLastReadAt() {
@@ -798,8 +833,16 @@ final class GroupChatService: ObservableObject {
     /// Marks a group as opened, clearing its unread badge contribution.
     func markGroupAsRead(_ groupId: String) {
         ChatService.clearDeliveredNotifications(threadIdentifier: "group:\(groupId)")
-        groupLastReadAt[groupId] = Date()
+        // Up to the newest message shown, by block time, not the phone's clock (audit
+        // 2026-12-01-3 C2): unread compares block times, so a clock ahead of the chain swallowed
+        // a message mined just after reading. Incoming only (your own unsent ones carry the
+        // phone's clock and never count). Never backward; from now only with nothing loaded.
+        let newest = groupMessages[groupId]?.lazy.filter { !$0.isOutgoing }.map(\.timestamp).max()
+        var marker = newest ?? Date()
+        if let previous = groupLastReadAt[groupId], previous > marker { marker = previous }
+        groupLastReadAt[groupId] = marker
         saveGroupLastReadAt()
+        if groupLateUnread.removeValue(forKey: groupId) != nil { saveGroupLateUnread() }
         ChatService.shared.scheduleBadgeUpdate()
     }
 
@@ -810,6 +853,7 @@ final class GroupChatService: ObservableObject {
     func markGroupAsUnread(_ groupId: String) {
         groupLastReadAt.removeValue(forKey: groupId)
         saveGroupLastReadAt()
+        if groupLateUnread.removeValue(forKey: groupId) != nil { saveGroupLateUnread() }
         ChatService.shared.scheduleBadgeUpdate()
     }
 
@@ -822,19 +866,20 @@ final class GroupChatService: ObservableObject {
             messageCount: messages.count,
             lastBlockTime: messages.last?.blockTime ?? 0,
             lastReadAt: groupLastReadAt[group.id],
-            hiddenSenders: hiddenMemberAddresses(for: group.id)
+            hiddenSenders: hiddenMemberAddresses(for: group.id),
+            late: groupLateUnread[group.id] ?? []
         )
         if let cached = unreadCache[group.id], cached.fingerprint == fingerprint {
             return cached.value
         }
         let value = computeUnreadCount(for: group, messages: messages, lastReadAt: fingerprint.lastReadAt,
-                                       hiddenSenders: fingerprint.hiddenSenders)
+                                       hiddenSenders: fingerprint.hiddenSenders, late: fingerprint.late)
         unreadCache[group.id] = (fingerprint, value)
         return value
     }
 
     private func computeUnreadCount(for group: GroupChat, messages: [GroupMessage], lastReadAt: Date?,
-                                    hiddenSenders: Set<String>) -> Int {
+                                    hiddenSenders: Set<String>, late: Set<String>) -> Int {
         // A hidden member's messages aren't in the thread, so they aren't unread either: the
         // badge counted mail you could never see to clear (audit 2026-11-24 notifications).
         func counts(_ message: GroupMessage) -> Bool {
@@ -847,7 +892,10 @@ final class GroupChatService: ObservableObject {
             let count = VoicePartGrouping.unreadUnits(messages.filter(counts))
             return group.isAdmin ? count : max(count, 1)
         }
-        return VoicePartGrouping.unreadUnits(messages.filter { counts($0) && $0.timestamp > lastReadAt })
+        // Late arrivals under the marker count too (audit 2026-12-01-3 C2).
+        return VoicePartGrouping.unreadUnits(messages.filter {
+            counts($0) && ($0.timestamp > lastReadAt || late.contains($0.txId))
+        })
     }
 
     /// Everything `computeUnreadCount` actually reads, cheap to derive. A delivery-status change
@@ -859,6 +907,8 @@ final class GroupChatService: ObservableObject {
         let lastReadAt: Date?
         /// Hiding or unhiding a member changes the count with no new message.
         let hiddenSenders: Set<String>
+        /// Late arrivals under the read marker (audit 2026-12-01-3 C2).
+        let late: Set<String>
     }
 
     /// Memoises `unreadCount(for:)`, which SwiftUI calls from view bodies - the Chats tab
@@ -988,7 +1038,11 @@ final class GroupChatService: ObservableObject {
     }
 
     /// Mirrors `ChatService.leaveConversation()` - call from the group thread's `.onDisappear`.
-    func exitGroup() {
+    /// Only the group that is leaving clears the mark (audit 2026-12-01-3 C3): switching from
+    /// group A to B in place appears B (`enterGroup(B)`) before A's onDisappear runs, which
+    /// cleared B's mark and left B counting unread while on screen.
+    func exitGroup(_ groupId: String) {
+        guard activeGroupId == groupId else { return }
         activeGroupId = nil
     }
 
@@ -997,6 +1051,7 @@ final class GroupChatService: ObservableObject {
     func setCurrentWallet(_ walletAddress: String?) {
         hasActiveWallet = walletAddress != nil
         currentWalletAddress = walletAddress
+        walletGeneration &+= 1
         keychain.setGroupBagWallet(walletAddress)
         // Another wallet's store: what this one handled says nothing about it.
         handledGroupTxIds.removeAll()
@@ -1094,13 +1149,14 @@ final class GroupChatService: ObservableObject {
         groupMessages.removeAll()
         groupCatchUpCursors = [:]
         groupLastReadAt = [:]
+        groupLateUnread = [:]
         groupHiddenMembers = [:]
         groupMutedMembers = [:]
         groupMentionsOnlyNotifications = []
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -2978,6 +3034,7 @@ final class GroupChatService: ObservableObject {
                 isOutgoing: senderAddress == WalletManager.shared.currentWallet?.publicAddress, deliveryStatus: .sent
             )
             groupMessages[group.id, default: []].append(message)
+            noteLateUnreadIfNeeded(message, groupId: group.id)
             recordMentionIfAny(group: group, message: message)
             if judgingGroupPushes, !message.isOutgoing {
                 PushKindReliability.groups.noteFound(txId: txId, blockTimeMs: blockTime)
@@ -3639,7 +3696,10 @@ final class GroupChatService: ObservableObject {
 
         // Pass 2 - MESSAGES. Re-read `groups` (control catch-up above may have changed rosters/epoch)
         // so newly-added members are queried too and the current-epoch root is available.
+        let generation = walletGeneration
         for group in groups {
+            // the account changed during an earlier group's await (audit 2026-12-01-3 C6)
+            guard walletGeneration == generation else { return }
             guard let bag = try? keychain.loadGroupBag(groupId: group.id),
                   let blindingKey = Data(hexString: bag.blindingKey) else { continue }
 
@@ -3654,6 +3714,8 @@ final class GroupChatService: ObservableObject {
                 await catchUpGroupMessages(groupId: group.id, blindedGroupIdHex: blindedId)
             }
         }
+        // Nothing below is for the account that started this pass (audit 2026-12-01-3 C6).
+        guard walletGeneration == generation else { return }
 
         // The indexer went down during this pass.
         if await KasiaAPIClient.shared.isIndexerDown {
@@ -4035,12 +4097,16 @@ final class GroupChatService: ObservableObject {
         // 40 x 50 = 2000 messages in one run - far beyond any real group, and a bound so a
         // misbehaving cursor cannot loop forever.
         var pagesLeft = 40
+        let generation = walletGeneration
         while pagesLeft > 0 {
             pagesLeft -= 1
             do {
                 let messages = try await KasiaAPIClient.shared.getGroupMessages(
                     blindedGroupId: blindedGroupIdHex, limit: 50, cursor: cursor
                 )
+                // Another account now (audit 2026-12-01-3 C6): this page and its cursor are the
+                // old one's.
+                guard walletGeneration == generation else { return }
                 if messages.isEmpty {
                     markDeepBackfilled(syncKey)
                     return
@@ -4088,6 +4154,7 @@ final class GroupChatService: ObservableObject {
             var done = false
         }
         var lanes: [String: Lane] = [:]
+        let generation = walletGeneration
         for blindedId in blindedIds {
             let syncKey = "gcomm|\(groupId)|\(blindedId)"
             let isDeepBackfill = !groupDeepBackfilled.contains(syncKey)
@@ -4099,13 +4166,18 @@ final class GroupChatService: ObservableObject {
             let queries = active.map { KasiaAPIClient.GroupMessagesBatchQuery(blindedGroupId: $0.key, cursor: $0.value.cursor, limit: 50) }
             let results: [String: [GroupMessageResponse]]
             do {
-                guard let batch = try await KasiaAPIClient.shared.getGroupMessagesBatch(queries) else { return false }
+                guard let batch = try await KasiaAPIClient.shared.getGroupMessagesBatch(queries) else {
+                    return walletGeneration != generation
+                }
                 results = batch
             } catch {
                 AppLog.log("[GroupChatService] Batched catch-up fetch failed for group %@: %@",
                            String(groupId.prefix(12)), error.localizedDescription)
                 return true
             }
+            // Another account now (audit 2026-12-01-3 C6): the page and its cursors are the old
+            // one's. Handled, so the caller doesn't walk the old group per member either.
+            guard walletGeneration == generation else { return true }
             for (blindedId, _) in active {
                 let syncKey = "gcomm|\(groupId)|\(blindedId)"
                 let messages = results[blindedId] ?? []
@@ -4132,6 +4204,7 @@ final class GroupChatService: ObservableObject {
         }
         // Page budget spent mid-stream on some lane: the walk was contiguous, so resuming from
         // its cursor next run loses nothing - see catchUpGroupMessages.
+        guard walletGeneration == generation else { return true }
         for (blindedId, lane) in lanes where !lane.done {
             markDeepBackfilled("gcomm|\(groupId)|\(blindedId)")
         }
@@ -4143,6 +4216,7 @@ final class GroupChatService: ObservableObject {
     /// device holding a stale root that later messages cannot be decrypted against.
     private func catchUpGroupControl(adminAddress: String) async {
         let syncKey = "gctl|\(adminAddress.lowercased())"
+        let generation = walletGeneration
         // Deep-backfilled once, like gcomm - and it matters more here. A skipped control message
         // is a skipped epoch root, and a member holding no root for the epoch an old message was
         // sent at cannot DECRYPT it, however many times it is fetched.
@@ -4155,6 +4229,7 @@ final class GroupChatService: ObservableObject {
                 let messages = try await KasiaAPIClient.shared.getGroupControl(
                     sender: adminAddress, limit: 50, cursor: cursor
                 )
+                guard walletGeneration == generation else { return } // audit 2026-12-01-3 C6
                 if messages.isEmpty {
                     markDeepBackfilled(syncKey)
                     return
@@ -4190,6 +4265,7 @@ final class GroupChatService: ObservableObject {
     /// path that works before this device knows any group exists at all. See `performCatchUpSync`.
     private func catchUpGroupControlByRecipient(recipientAddress: String) async {
         let syncKey = "gctl-recipient|\(recipientAddress.lowercased())"
+        let generation = walletGeneration
         // Paged like the other two. This is the path a seedless import discovers groups through,
         // so a wallet in more than 50 lifetime invites would otherwise find only some of them.
         let isDeepBackfill = !groupDeepBackfilled.contains(syncKey)
@@ -4201,6 +4277,7 @@ final class GroupChatService: ObservableObject {
                 let messages = try await KasiaAPIClient.shared.getGroupControlByRecipient(
                     recipient: recipientAddress, limit: 50, cursor: cursor
                 )
+                guard walletGeneration == generation else { return } // audit 2026-12-01-3 C6
                 if messages.isEmpty {
                     markDeepBackfilled(syncKey)
                     return

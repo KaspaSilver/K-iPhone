@@ -228,6 +228,8 @@ struct ArcadePlayView: View {
         // the game with the post written. Post sends it; the X closes it. Either way the game
         // and its game-over sheet are right where they were.
         .fullScreenCover(item: $composing, onDismiss: {
+            // held until the game, back on screen, holds Explorer links again (its onAppear)
+            GameCoverPresence.set("arcade-compose", up: false, holding: 1)
             if let job = shareJob {
                 shareJob = nil
                 finished = job
@@ -253,18 +255,24 @@ struct ArcadePlayView: View {
                     if finished == nil { showNotice(message, style: .error) }
                 }
             })
+            // torn down without its dismissal (an account switch): it holds nothing any more
+            .onDisappear { GameCoverPresence.set("arcade-compose", up: false, holding: 1) }
         }
         .toast(message: notice, style: noticeStyle)
         // A round on screen holds challenge links until it closes (audit 2026-11-24 #11).
-        // Explorer links wait for it too, instead of closing it (audit 2026-12-01 L17).
-        .onAppear {
+        // Explorer links wait for it too, instead of closing it (audit 2026-12-01 L17). The
+        // composer's cover over the game makes the game disappear: it holds them as part of the
+        // game (`arcade-compose`, set before it's presented and cleared on its dismissal, L26).
+        // Through onScreenPresence, not onAppear / onDisappear: Kaspa Hub keeps Arcade alive
+        // (hidden) once left, and a hidden round gets no onDisappear, so it held every Explorer and
+        // challenge link in other sections (audit 2026-12-01-3 P2).
+        .onScreenPresence(appear: {
             ArcadeLinkRouter.shared.arcadeRoundOpen = true
             GameCoverPresence.set("arcade", up: true)
-        }
-        .onDisappear {
+        }, disappear: {
             ArcadeLinkRouter.shared.arcadeRoundOpen = false
             GameCoverPresence.set("arcade", up: false)
-        }
+        })
     }
 
     private func shareIfAsked() {
@@ -273,6 +281,8 @@ struct ArcadePlayView: View {
             shareJob = nil
             return
         }
+        // up before the cover is: the game's onDisappear must find the composer already holding
+        GameCoverPresence.set("arcade-compose", up: true)
         composing = ComposeItem(job: job, text: text)
     }
 
@@ -326,11 +336,13 @@ struct ArcadeGameOverView: View {
             stampLine
             shareLine
             VStack(spacing: 10) {
-                if job.score > 0 {
+                // With Posts off there's no Share to KaPost; a failed stamp still offers its
+                // retry (audit 2026-12-01-2 L13).
+                if job.score > 0, KaPostsFeature.isEnabled || stampFailed {
                     Button {
                         if case .failed = job.state {
                             job.retry()
-                        } else {
+                        } else if KaPostsFeature.isEnabled {
                             Haptics.impact(.light)
                             onShare()
                         }
@@ -366,6 +378,11 @@ struct ArcadeGameOverView: View {
             Spacer(minLength: 0)
         }
         .presentationDetents([.medium, .large])
+    }
+
+    private var stampFailed: Bool {
+        if case .failed = job.state { return true }
+        return false
     }
 
     private var shareEnabled: Bool {

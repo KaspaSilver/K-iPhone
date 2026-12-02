@@ -21,6 +21,11 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-01 - `/metrics` answers 502.** Every other endpoint answers 200, but `/metrics`, the
+  apps' liveness check, returns 502, so Connection Status read Degraded and an outage couldn't end
+  through that check. Fix the route to answer 200 again. K iOS now falls back to `/stats` and
+  `/broadcast-channels` (`KasiaAPIClient.probeIndexer`). In the indexer repo as
+  `docs/METRICS_502.md` (65b4457).
 - **2026-12-01 - Scheduled post edits.** `KaPostsView.saveScheduledEdit`,
   `KaPostsAPIClient.buildScheduledPost(reusing:replacing:)`. K edits a scheduled post by
   cancelling it and scheduling a new version on the same coins. Two `scheduled.rs` changes:

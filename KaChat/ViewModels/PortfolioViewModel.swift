@@ -1460,11 +1460,17 @@ final class PortfolioViewModel: ObservableObject {
             return .failure(.noActivePortfolio)
         }
         let normalizedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        let existingTxIds = Set(
+        var existingTxIds = Set(
             transactions
                 .filter { $0.sourceAddress == normalizedAddress }
                 .compactMap { $0.sourceTxId }
         )
+        // A swap added from Buy/Sell History is in the portfolio under its swap key, not its
+        // Kaspa txid: its Kaspa transaction (a Trestly trade, a ChangeNOW sale K paid) isn't
+        // imported again as a plain buy or sell (audit 2026-12-01-3 W2), as Add to Portfolio
+        // already checks (`SwapService.portfolioKeys(forKaspaTxId:)`).
+        let activeKeys = Set(transactions.filter { $0.portfolioId == activePortfolioId }.compactMap(\.sourceTxId))
+        existingTxIds.formUnion(SwapService.kaspaTxIdsHeldAsSwaps(keys: activeKeys))
         let existingFeeTxIds = Set(fees.filter { $0.portfolioId == activePortfolioId }.map(\.txId))
         // The import reads the address's whole history and prices it, which can outlast a
         // sign-out or account switch: its rows are the account that started it, so they never

@@ -365,9 +365,10 @@ final class SharedDataManager {
     static func syncWalletAddressForExtension() {
         let address = WalletManager.shared.currentWallet?.publicAddress
         setIfChanged(address, forKey: Keys.walletAddress)
-        // Signed out (Log Out, an account switch's first half, no account): the pushes queued for
-        // fetching belonged to the account that left (audit 2026-12-01 L10).
-        if address == nil { clearPendingMessages() }
+        // The pending push queue is NOT cleared here: a launch before first unlock has no account
+        // loaded yet, and clearing then wiped what arrived while K was closed (audit 2026-12-01-2
+        // L20). Log Out and an account switch clear it (`WalletManager.logout`), Delete Account
+        // with `clearAllSharedData`; entries are stamped with their account besides.
     }
 
     /// Get contact by address (called from notification extension)

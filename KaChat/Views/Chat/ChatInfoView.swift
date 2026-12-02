@@ -849,11 +849,21 @@ struct ChatInfoView: View {
     /// Save writes the same value again with the rest.
     private func applyNotificationMode(_ mode: ContactNotificationMode?) {
         let previous = notificationModeOverride
+        // Read what's stored before touching the binding: someone who isn't a contact yet (a
+        // room member) has nothing stored, and falling back to the binding after setting it
+        // made the choice look saved, so it was never written (audit 2026-12-01-2 L19).
+        let existing = contactsManager.getContact(byAddress: contact.address)
         notificationModeOverride = mode
-        if contact.notificationModeOverride != mode { contact.notificationModeOverride = mode }
-        var stored = contactsManager.getContact(byAddress: contact.address) ?? contact
-        guard stored.notificationModeOverride != mode else { return }
+        // Already stored as picked, or the default picked for someone with nothing stored:
+        // nothing to write.
+        let alreadyKept = existing.map { $0.notificationModeOverride == mode } ?? (mode == nil)
+        if alreadyKept {
+            if contact.notificationModeOverride != mode { contact.notificationModeOverride = mode }
+            return
+        }
+        var stored = existing ?? contact
         stored.notificationModeOverride = mode
+        if contact.notificationModeOverride != mode { contact.notificationModeOverride = mode }
         if let refusal = saveContact(stored) {
             // Not kept: the picker goes back to what it was, and says why.
             notificationModeOverride = previous

@@ -21,6 +21,10 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
     var presetPricePerKas: Double?
     var presetPriceCurrency: AppCurrency?
     var presetNotes: String?
+    /// Other keys the same money may already be recorded under, checked for duplicates too
+    /// (audit 2026-12-01-2 M11): for a swap, its Kaspa transaction ids (a Trestly trade's id, a
+    /// ChangeNOW sale's deposit K paid), which an add from the address's history records.
+    var otherKeys: [String] = []
 
     var id: String { txId }
 
@@ -41,7 +45,7 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
     /// A ChangeNOW or Trestly swap. `shownId` is what the Transaction section shows (ChangeNOW's
     /// exchange id, or the Trestly trade's Kaspa txid).
     init(swapId: String, shownId: String, address: String, amountKas: Double, type: PortfolioTransactionType,
-         timestamp: Date, pricePerKas: Double?, priceCurrency: AppCurrency?, notes: String) {
+         timestamp: Date, pricePerKas: Double?, priceCurrency: AppCurrency?, notes: String, otherKeys: [String] = []) {
         txId = shownId
         self.address = address
         self.amountKas = amountKas
@@ -53,6 +57,8 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
         presetPricePerKas = pricePerKas
         presetPriceCurrency = priceCurrency
         presetNotes = notes
+        let ownKey = sourceTxId
+        self.otherKeys = otherKeys.filter { $0 != ownKey }
     }
 }
 
@@ -84,6 +90,10 @@ struct AddToPortfolioSheet: View {
     @State private var notes = ""
     @State private var isLookingUpPrice = false
     @State private var alreadyInPortfolio = false
+    /// Every key this transaction may already be in a portfolio under: its own, the swap's Kaspa
+    /// transactions, and for a plain transaction the Buy/Sell History swap it belongs to (M11).
+    /// Worked out once, as the sheet opens.
+    @State private var duplicateKeys: [String] = []
     // Set on the first Add tap, so a second tap before the sheet closes adds nothing.
     @State private var isSaving = false
 
@@ -127,7 +137,10 @@ struct AddToPortfolioSheet: View {
         // A full sheet everywhere it opens (owner, 2026-12-01): the details step is a whole form.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear(perform: prefill)
+        .onAppear {
+            duplicateKeys = allDuplicateKeys()
+            prefill()
+        }
     }
 
     // MARK: - Step 1
@@ -301,7 +314,20 @@ struct AddToPortfolioSheet: View {
     /// Portfolios that already hold this transaction. Same question the ChangeNOW swap chooser
     /// asks, through the same view-model helper, so a duplicate reads the same either way.
     private var duplicatePortfolioIds: Set<UUID> {
-        viewModel.portfolioIdsContaining(sourceTxId: candidate.sourceTxId)
+        let keys = duplicateKeys.isEmpty ? [candidate.sourceTxId] : duplicateKeys
+        return keys.reduce(into: Set<UUID>()) { $0.formUnion(viewModel.portfolioIdsContaining(sourceTxId: $1)) }
+    }
+
+    /// A swap: its key and its Kaspa transactions. A transaction from an address's history: its
+    /// txid, and the swap it was part of (a Trestly trade, or a ChangeNOW sale K paid), whose
+    /// add from Buy/Sell History recorded the swap's key instead (audit 2026-12-01-2 M11).
+    private func allDuplicateKeys() -> [String] {
+        var keys = [candidate.sourceTxId] + candidate.otherKeys
+        if !candidate.isSwap {
+            keys += SwapService.portfolioKeys(forKaspaTxId: candidate.txId)
+        }
+        var seen = Set<String>()
+        return keys.filter { !$0.isEmpty && seen.insert($0).inserted }
     }
 
     private func checkForDuplicate(in portfolio: Portfolio) {

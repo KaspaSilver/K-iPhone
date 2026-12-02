@@ -19,6 +19,26 @@ final class PortfolioManager: ObservableObject {
 
     private init() {}
 
+    /// A portfolio's default name ("Portfolio 2"), in the in-app language (audit 2026-12-01 M9).
+    nonisolated static func defaultName(_ number: Int) -> String {
+        String(format: AppLocalization.string("Portfolio %lld"), Int64(number))
+    }
+
+    /// Whether `name` is the seed's name, "Portfolio 1", in any of K's languages (it's saved in
+    /// the language K spoke when it was made) or as saved before it was translated.
+    nonisolated static func isSeedName(_ name: String) -> Bool { seedNames.contains(name) }
+
+    nonisolated private static let seedNames: Set<String> = {
+        var names: Set<String> = ["Portfolio 1"]
+        for language in Bundle.main.localizations {
+            guard let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+                  let bundle = Bundle(path: path) else { continue }
+            let format = bundle.localizedString(forKey: "Portfolio %lld", value: nil, table: nil)
+            names.insert(String(format: format, Int64(1)))
+        }
+        return names
+    }()
+
     /// Portfolios are scoped per wallet, same as the ledger itself. Ensures at least one
     /// portfolio ("Portfolio 1") always exists for a wallet that has one, seeding it on first
     /// load — this is also the default portfolio pre-existing transactions get back-filled into
@@ -37,7 +57,7 @@ final class PortfolioManager: ObservableObject {
 
         var loaded = PortfolioLedgerStore.loadPortfolios(walletAddress: normalizedAddress)
         if loaded.isEmpty {
-            let seeded = Portfolio(id: UUID(), name: "Portfolio 1", sortOrder: 0, createdAt: Date())
+            let seeded = Portfolio(id: UUID(), name: Self.defaultName(1), sortOrder: 0, createdAt: Date())
             loaded = [seeded]
             PortfolioLedgerStore.savePortfolios(loaded, walletAddress: normalizedAddress)
         }
@@ -82,7 +102,7 @@ final class PortfolioManager: ObservableObject {
     /// portfolio renames it instead of adding a second one beside it.
     func seedDefaultPortfolioIfEmpty() {
         guard portfolios.isEmpty, let wallet = activeWalletAddress else { return }
-        let seeded = Portfolio(id: UUID(), name: "Portfolio 1", sortOrder: 0, createdAt: Date())
+        let seeded = Portfolio(id: UUID(), name: Self.defaultName(1), sortOrder: 0, createdAt: Date())
         portfolios = [seeded]
         savedPortfolios = portfolios
         PortfolioLedgerStore.savePortfolios(portfolios, walletAddress: wallet)
@@ -92,7 +112,7 @@ final class PortfolioManager: ObservableObject {
     func addPortfolio(name: String, makeActive: Bool = true) -> Portfolio? {
         guard portfolios.count < Self.maxPortfolios else { return nil }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolved = trimmed.isEmpty ? "Portfolio \(portfolios.count + 1)" : trimmed
+        let resolved = trimmed.isEmpty ? Self.defaultName(portfolios.count + 1) : trimmed
         let portfolio = Portfolio(id: UUID(), name: resolved, sortOrder: portfolios.count, createdAt: Date())
         portfolios = Self.normalizingSortOrder(portfolios + [portfolio])
         persist()

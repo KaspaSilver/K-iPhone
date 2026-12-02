@@ -104,8 +104,10 @@ struct PortfolioTransactionsView<Header: View>: View {
             }
         }
         .listStyle(.insetGrouped)
-        // room to scroll the last row out from under the floating +
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 72) }
+        // Room to scroll the last row out from under the floating +: its 56 pt circle, its 16 pt
+        // margin and a 16 pt gap for its shadow. 72 was the button's footprint exactly, so the
+        // row above it still ran into the shadow (audit 2026-12-01-3 U2).
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 88) }
         .overlay(alignment: .bottomTrailing) {
             if !isSelecting { actionsButton }
         }

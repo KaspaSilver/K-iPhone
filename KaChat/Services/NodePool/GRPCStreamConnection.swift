@@ -425,6 +425,13 @@ actor GRPCStreamConnection {
     /// A request is waiting for its answer: closing now would fail it.
     var hasPendingRequests: Bool { !pendingRequests.isEmpty }
 
+    /// A caller is still waiting for an answer. Unlike `hasPendingRequests`, an entry whose
+    /// caller already timed out or was cancelled doesn't count: it only holds its type's slot for
+    /// `lateResponseGrace`, and closing fails no one. The live move's "close the old primary if it
+    /// refused the stop" asks this, since the stop that timed out is itself such an entry
+    /// (audit 2026-12-01-3 R3).
+    var hasLiveRequests: Bool { pendingRequests.values.contains { $0.continuation != nil && !$0.timedOut } }
+
     func setPinned(_ pinned: Bool) {
         isPinned = pinned
     }

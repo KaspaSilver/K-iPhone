@@ -398,16 +398,18 @@ struct TokenSendView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("To")
-                        .font(.caption.weight(.semibold))
-                        .foregroundColor(.secondary)
-                        .textCase(.uppercase)
-                    AddressResolutionCard(address: recipient, domain: resolvedName)
-                }
-
                 VStack(spacing: 10) {
-                    reviewLine(title: "From", value: from?.label ?? "--")
+                    // both sides with their picture, name and full address, as every send's
+                    // Review (owner, 2026-12-01)
+                    if let recipient {
+                        SendReviewParty(label: "To", address: recipient, name: resolvedName, isRecipient: true)
+                        Divider()
+                    }
+                    if let from {
+                        SendReviewParty(label: "From", address: from.address, fallbackName: from.label)
+                    } else {
+                        reviewLine(title: "From", value: "--")
+                    }
                     Divider()
                     reviewLine(title: "Goes With It", value: KaspaUnit.amount(prepared?.kasToRecipient ?? token.kasPerCoinSompi))
                     reviewLine(title: "Network Fee", value: prepared.map { KaspaUnit.amount($0.fee) } ?? (isPreparing ? "…" : "--"))

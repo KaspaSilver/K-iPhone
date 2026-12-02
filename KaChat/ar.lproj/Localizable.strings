@@ -1088,8 +1088,6 @@
 "Check your paper" = "راجع ورقتك";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "اضغط على كل مربع واكتب تلك الكلمة مما كتبته، للتأكد من أن نسختك صحيحة.";
 "See My Words Again" = "عرض كلماتي مرة أخرى";
-"Word %lld" = "الكلمة %lld";
-"Type word %lld here" = "اكتب الكلمة %lld هنا";
 "Write down your passphrase" = "اكتب عبارة المرور";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "يحتاج هذا الحساب أيضًا إلى عبارة المرور. كلماتك الـ 12 أو 24 وحدها لن تعيده. اكتبها تمامًا كما هي، بما في ذلك الأحرف الكبيرة والمسافات.";
 "That doesn't match. Check your paper, or go back to see it again." = "هذا لا يتطابق. راجع ورقتك، أو ارجع لرؤيتها مرة أخرى.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "عنوان الإيداع";
 "Status: %@" = "الحالة: %@";
 "Swap failed" = "فشلت المبادلة";
-"Already holds this swap - adding it again double-counts it." = "تحتوي على هذه المبادلة بالفعل - إضافتها مجددًا تحسبها مرتين.";
-"The swap lands in this portfolio." = "تُضاف المبادلة إلى هذه المحفظة.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "شراء %@ KAS بسعر %@ - اختر المحفظة التي تريد إضافته إليها.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "بيع %@ KAS بسعر %@ - اختر المحفظة التي تريد إضافته إليها.";
 "Destination tag (optional)" = "وسم الوجهة (اختياري)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "تم البحث في أحدث %lld منشورات. لم تُقرأ المنشورات الأقدم بعد.";
 "Search older posts" = "ابحث في المنشورات الأقدم";
 "%lld read" = "تمت قراءة %lld";
-"liked your post" = "أعجبه منشورك";
-"disliked your post" = "لم يعجبه منشورك";
-"replied to your post" = "ردّ على منشورك";
-"quoted your post" = "اقتبس منشورك";
-"reposted your post" = "أعاد نشر منشورك";
 "followed you" = "تابعك";
-"mentioned you in a post" = "أشار إليك في منشور";
 "tipped your post" = "أرسل إكرامية لمنشورك";
-"interacted with your post" = "تفاعل مع منشورك";
 "Bold" = "غامق";
 "Italic" = "مائل";
 "Underline" = "تسطير";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "حصلت على نحو %@ %@";
 "Added to Portfolio" = "أُضيفت إلى المحفظة الاستثمارية";
 "What do you want to pay with?" = "بماذا تريد أن تدفع؟";
-"What do you want for your Kaspa?" = "ماذا تريد مقابل كاسبا؟";
 "Sell Kaspa" = "بيع كاسبا";
 "Buy/Sell History" = "سجل الشراء/البيع";
 "Sell Kaspa for %@" = "بيع كاسبا مقابل %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld من عناوينك";
 "Chatting address %@" = "عنوان الدردشة %@";
 "Spending address %@" = "عنوان الإنفاق %@";
-"tipped your post: %@" = "أرسل إكرامية على منشورك: %@";
 "Back to Top" = "العودة إلى الأعلى";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "المنشورات غير متاحة على الشبكة التجريبية بعد";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "من أين تبيع؟";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "يُرسَل الكاسبا من هذا العنوان، ويصل kUSDT إلى العنوان نفسه.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "ادفع بالكاسبا من أحد عناوينك. يصل kUSDT إلى ذلك العنوان.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "لا يمكن استخدام عنوان محمي من الحوسبة الكمية هنا.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "اضغط لتمويل عنوان الدردشة";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "العنوان الذي يراسلك الناس ويدفعون لك عليه.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "عنوان جديد لم يُستخدم من قبل، فتبقى هذه الدفعة منفصلة عن اسم المستخدم والدردشات.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "اعرض رمز QR لعنوان الدردشة لتستلم دفعة، أو انسخ العنوان.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "هذا العنوان ليس جزءًا من الحساب الذي سجّلت الدخول إليه.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "لبيعها مقابل kUSDT، اختر عنوانًا عاديًا: لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "لا يمكن الاحتفاظ بـkUSDT على عنوان محمي كموميًا، لذا لا يمكنه الدفع مقابل kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "بعض العناوين تبقى ظاهرة";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "تعذّر على K التحقق من أرصدة kUSDT، لذا تبقى العناوين التي قد تحتوي على kUSDT في القائمة. جرّب إخفاء الكل مجددًا عند الاتصال.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "تعذّر على K تجهيز العنوان الذي يصل إليه الكاسبا. لم يُرسل شيء. حاول مرة أخرى.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "شراء %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "بيع %@ KAS – اختر المحفظة التي تضيفه إليها. تُملأ قيمته تلقائيًا.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "ليس لديك أي kUSDT. اشترِ kUSDT أولًا، ثم استخدمه لشراء الكاسبا.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "من أحد عناوينك. يصل kUSDT إلى العنوان نفسه.";
 "Pay with Debit Card" = "الدفع ببطاقة الخصم";
 "Pay by card. The kUSDT lands on one of your addresses." = "ادفع بالبطاقة. يصل kUSDT إلى أحد عناوينك.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "ادفع بالكاسبا أو ببطاقة خصم. يصل kUSDT إلى أحد عناوينك.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "مجمع Trestly يستلم صفقتك. أبقِ K مفتوحًا؛ يستغرق ذلك بضع ثوانٍ.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "كاسبا مع عملات رقمية أخرى";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "بادل بين كاسبا وkUSDT، مباشرةً على أحد عناوينك.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "بادل بين كاسبا وبيتكوين وإيثيريوم وUSDT وغيرها.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "تعذّر الوصول إلى مفتاح تشفير المحفظة.";
+"Unsupported chat history format (version %lld)." = "تنسيق سجل الدردشة غير مدعوم (الإصدار %lld).";
+"No messages found in the selected archive." = "لم يتم العثور على رسائل في الأرشيف المحدد.";
+"No active account. Log in and try again." = "لا يوجد حساب نشط. سجّل الدخول وحاول مرة أخرى.";
+"The indexer connection is not available. Check Connection Settings and try again." = "الاتصال بالمفهرس غير متاح. تحقّق من إعدادات الاتصال وحاول مرة أخرى.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "تغيّر الحساب النشط أثناء إعادة المزامنة. تم الاحتفاظ بالرسائل التي تمت استعادتها.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "تعذّر جلب طلبات التواصل من المفهرس مرة أخرى. تم الاحتفاظ بالرسائل التي تمت استعادتها؛ حاول مرة أخرى باتصال أفضل.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "تعذّر جلب المدفوعات من المفهرس مرة أخرى. تم الاحتفاظ بالرسائل التي تمت استعادتها؛ حاول مرة أخرى باتصال أفضل.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "تعذّرت إعادة مزامنة %lld من %lld دردشة. تم الاحتفاظ بالرسائل التي تمت استعادتها؛ حاول مرة أخرى باتصال أفضل.";
+"Update K to use usernames." = "حدّث K لاستخدام أسماء المستخدم.";
+"Usernames are still loading. Try again in a moment." = "لا تزال أسماء المستخدم قيد التحميل. حاول مرة أخرى بعد قليل.";
+"Something went wrong with usernames. Try again in a moment." = "حدث خطأ في أسماء المستخدم. حاول مرة أخرى بعد قليل.";
+"Queen" = "الوزير";
+"Rook" = "الرخ";
+"Bishop" = "الفيل";
+"Knight" = "الحصان";
+"Pawn" = "الجندي";
+"King" = "الملك";
+"That doesn't look like a valid Kaspa address." = "لا يبدو هذا عنوان Kaspa صالحًا.";
+"No new transactions found for this address." = "لم يتم العثور على معاملات جديدة لهذا العنوان.";
+"No active portfolio to import into." = "لا توجد محفظة استثمارات نشطة للاستيراد إليها.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "تعذر جلب معاملات هذا العنوان. تحقق من اتصالك وحاول مرة أخرى.";
+"Fetching transactions…" = "جارٍ جلب المعاملات…";
+"Fetching transactions… (%lld)" = "جارٍ جلب المعاملات… (%lld)";
+"Fetching prices…" = "جارٍ جلب الأسعار…";
+"Portfolio %lld" = "الاستثمارات %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "تعذّر الوصول إلى عقدة Kaspa. تحقّق من اتصالك وحاول مرة أخرى.";
+"No Kaspa node answered. Try again in a moment." = "لم تستجب أي عقدة Kaspa. حاول مرة أخرى بعد قليل.";
+"That doesn't look like a valid server URL." = "لا يبدو أن هذا عنوان URL صالح لخادم.";
+"Nextcloud rejected the username or app password." = "رفض Nextcloud اسم المستخدم أو كلمة مرور التطبيق.";
+"Sign in to a K account before connecting Nextcloud." = "سجّل الدخول إلى حساب K قبل ربط Nextcloud.";
+"Nextcloud returned HTTP %lld." = "أعاد Nextcloud رمز HTTP ‏%lld.";
+"Unexpected response from the Nextcloud server." = "استجابة غير متوقعة من خادم Nextcloud.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "توقف تنزيل النسخة الاحتياطية مبكرًا (%lld من %lld بايت). لم يتغيّر شيء على الخادم، لذا يمكنك المحاولة مرة أخرى بأمان.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "ملف النسخة الاحتياطية مقفل في Nextcloud ‏(HTTP 423): جهاز آخر أو عملية مزامنة تقرؤه أو تكتبه الآن. حاول مرة أخرى بعد دقيقة. إذا تكرر ذلك، فالقفل عالق على الخادم - أزِله باستخدام occ (شغّل وضع الصيانة، أفرغ أقفال الملفات، ثم أوقفه).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "انقطع رفع النسخة الاحتياطية: خزّن الخادم %lld من %lld بايت. شيء ما بين هذا الجهاز وNextcloud ينهي عمليات الرفع الكبيرة مبكرًا.";
+"Could not decrypt the backup. It may belong to a different account." = "تعذّر فك تشفير النسخة الاحتياطية. قد تكون تابعة لحساب آخر.";
+"The wallet key needed to encrypt the backup is not available." = "مفتاح المحفظة اللازم لتشفير النسخة الاحتياطية غير متاح.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "هذا الملف ليس أرشيف KaChat مشفّرًا، لذا لا يمكن استيراده.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "عملات هذا المنشور غير متاحة الآن، لذلك لم يتم حفظ تغييراتك. حاول مرة أخرى بعد قليل.";
+"This post was cancelled on the server, so it won't go out." = "تم إلغاء هذا المنشور على الخادم، لذلك لن يتم نشره.";
+"Your changes are saved in Drafts." = "تم حفظ تغييراتك في المسودات.";
+"Your changes are saved in that account's Drafts." = "تم حفظ تغييراتك في مسودات ذلك الحساب.";
+"Turn Off Posts?" = "إيقاف المنشورات؟";
+"Turn Off Posts" = "إيقاف المنشورات";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "سيتم إلغاء منشور مجدول واحد. سيُحفظ نصه في المسودات.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "سيتم إلغاء %d من المنشورات المجدولة. ستُحفظ نصوصها في المسودات.";
+"Swap Outcome Unknown" = "نتيجة المبادلة غير معروفة";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "لا يمكن إرسال هذا المبلغ من هذه العملات دون التخلي عن معظم الباقي كرسوم شبكة. جرّب مبلغًا أكبر قليلًا، أو ادمج هذا العنوان أولًا.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "لا يبدو هذا مفتاحًا عامًا موسّعًا صالحًا لـ Kaspa (kpub).";
+"The scanned transaction isn't signed." = "المعاملة الممسوحة غير موقّعة.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "المعاملة الموقّعة بها عدد مختلف من المدخلات، لذا لن تُبث.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "المعاملة الموقّعة بها عدد مختلف من المخرجات، لذا لن تُبث.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "المخرج %lld في المعاملة الموقّعة لا يطابق ما أُرسل للتوقيع، لذا لن تُبث.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "المدخل %lld في المعاملة الموقّعة لا يطابق ما أُرسل للتوقيع، لذا لن تُبث.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "المدخل %lld لم يُوقَّع، لذا لن تُبث المعاملة.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "عاد توقيع بطول %lld بايت بدلًا من 64، لذا لن تُبث المعاملة.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "وُقّع المدخل %lld بنوع توقيع لا يغطي المعاملة كاملة، لذا لن تُبث.";

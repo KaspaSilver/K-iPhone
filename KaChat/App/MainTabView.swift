@@ -129,28 +129,7 @@ struct MainTabView: View {
         // the type checker).
         .modifier(KaPostsRoutes(show: show))
         .fullScreenCover(item: $sectionWithoutHub) { tab in
-            // Close sits in its own strip at the bottom, which the section's safe area makes room
-            // for: floated over the top-right corner, it covered each section's own button there
-            // (Usernames' How it works, Portfolio, Cold Storage, the Explorer; audit 2026-12-01
-            // L16), and the section's floating buttons now sit above it rather than under it.
-            AppTabContent(tab: tab)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    Button {
-                        Haptics.impact(.light)
-                        sectionWithoutHub = nil
-                    } label: {
-                        Label("Close", systemImage: "xmark")
-                            .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 18)
-                            .frame(height: 40)
-                            .background(Capsule().fill(.regularMaterial))
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 6)
-                    .padding(.bottom, 4)
-                }
+            NoHubSectionCover(tab: tab) { sectionWithoutHub = nil }
         }
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
         // (as KaPay has it; `KachatNamesActions.resume` sets it on activation)
@@ -466,6 +445,13 @@ struct MainTabView: View {
     @MainActor private static func chatsOnScreen(tab: Int) -> Bool {
         tab == AppTab.chats.tag
             || (tab == AppTab.hub.tag && HubRouter.shared.openSection == .chats)
+    }
+
+    /// `chatsOnScreen` for the tab showing now, for screens outside this view (the in-app
+    /// browser powering back up, audit 2026-12-01-2 L33). Read from `KaPostsDockRouter`, which
+    /// every tab change here updates.
+    @MainActor static var chatsOnScreenNow: Bool {
+        chatsOnScreen(tab: KaPostsDockRouter.shared.selectedTab.tag)
     }
 
     // MARK: - Notification routing
@@ -897,5 +883,54 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
             }
         }
         return nil
+    }
+}
+
+/// A Hub section shown full screen while Kaspa Hub is off the dock (`sectionWithoutHub`).
+/// Close sits in its own strip at the bottom, which the section's safe area makes room for, so a
+/// step screen's Continue is laid out above it, never under it: floated over the top-right
+/// corner, it covered each section's own button there (Usernames' How it works, Portfolio, Cold
+/// Storage, the Explorer; audit 2026-12-01 L16). The strip steps aside while the keyboard is up,
+/// so it doesn't ride the keyboard between a field and its Continue, and Kasshi has none: its own
+/// X closes the cover (audit 2026-12-01-2 L34).
+private struct NoHubSectionCover: View {
+    let tab: AppTab
+    let onClose: () -> Void
+    @State private var keyboardUp = false
+
+    init(tab: AppTab, onClose: @escaping () -> Void) {
+        self.tab = tab
+        self.onClose = onClose
+    }
+
+    private var showsCloseStrip: Bool { tab != .kasshi && !keyboardUp }
+
+    var body: some View {
+        AppTabContent(tab: tab, onClose: onClose)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showsCloseStrip {
+                    Button {
+                        Haptics.impact(.light)
+                        onClose()
+                    } label: {
+                        Label("Close", systemImage: "xmark")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 18)
+                            .frame(height: 40)
+                            .background(Capsule().fill(.regularMaterial))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 6)
+                    .padding(.bottom, 4)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                keyboardUp = true
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+                keyboardUp = false
+            }
     }
 }

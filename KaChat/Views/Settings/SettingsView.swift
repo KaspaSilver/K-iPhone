@@ -732,7 +732,7 @@ struct WhoCanMessageView: View {
             showChatHistoryShareSheet = true
         } catch {
             AppLog.log("[Settings] Failed to export chat history: %@", error.localizedDescription)
-            showToast(error.localizedDescription, style: .error)
+            showToast(UserFacingError.message(for: error), style: .error)
         }
     }
 
@@ -741,7 +741,7 @@ struct WhoCanMessageView: View {
     private func importChatHistoryArchive(result: Result<URL, Error>) async {
         switch result {
         case .failure(let error):
-            showToast(String(format: AppLocalization.string("Failed to open archive: %@"), error.localizedDescription), style: .error)
+            showToast(String(format: AppLocalization.string("Failed to open archive: %@"), UserFacingError.message(for: error)), style: .error)
         case .success(let fileURL):
             guard !restoreCoordinator.isRunning else { return }
 
@@ -757,7 +757,7 @@ struct WhoCanMessageView: View {
                 restoreCoordinator.startLocalRestore(data: data)
             } catch {
                 AppLog.log("[Settings] Failed to read chat history archive: %@", error.localizedDescription)
-                showToast(String(format: AppLocalization.string("Failed to open archive: %@"), error.localizedDescription), style: .error)
+                showToast(String(format: AppLocalization.string("Failed to open archive: %@"), UserFacingError.message(for: error)), style: .error)
             }
         }
     }
@@ -2101,7 +2101,7 @@ struct SeedPhraseView: View {
         do {
             seedPhrase = try KeychainService.shared.loadSeedPhrase()
         } catch {
-            self.error = error.localizedDescription
+            self.error = UserFacingError.message(for: error)
         }
     }
 
@@ -4498,7 +4498,7 @@ final class IncomingResyncCoordinator: ObservableObject {
             stageText = "Done"
             phase = .success(chats: summary.chats, messages: summary.messages)
         } catch {
-            phase = .failure(error.localizedDescription)
+            phase = .failure(UserFacingError.message(for: error))
         }
     }
 

@@ -192,15 +192,36 @@ extension WalletManager {
     /// A fresh receive address handed out (Kaspa or kUSDT Receive, a card buy): revealed, so it's
     /// watched for payments, but hidden until something lands on it.
     func hideWaitingReceiveAddress(index: Int, owner: String? = nil) {
-        guard let owner = owner ?? currentWallet?.publicAddress else { return }
+        hideWaitingReceiveAddresses([index], owner: owner)
+    }
+
+    /// `hideWaitingReceiveAddress` for several slots in one write of each set.
+    func hideWaitingReceiveAddresses(_ indices: [Int], owner: String? = nil) {
+        guard !indices.isEmpty, let owner = owner ?? currentWallet?.publicAddress else { return }
         var hidden = hiddenIndices(owner: owner)
-        hidden.insert(index)
+        hidden.formUnion(indices)
         setHiddenIndices(hidden, owner: owner)
         var waiting = waitingReceiveIndices(owner: owner)
-        waiting.insert(index)
+        waiting.formUnion(indices)
         setWaitingReceiveIndices(waiting, owner: owner)
+        // the handed-out set keeps regular slots from being recycled; quantum slots never are
+        let regular = indices.filter { !Self.isQuantumIndex($0) }
+        guard !regular.isEmpty else { return }
         var handedOut = handedOutReceiveIndices(owner: owner)
-        if handedOut.insert(index).inserted { setHandedOutReceiveIndices(handedOut, owner: owner) }
+        let before = handedOut.count
+        handedOut.formUnion(regular)
+        if handedOut.count != before { setHandedOutReceiveIndices(handedOut, owner: owner) }
+    }
+
+    /// Raises the quantum chain's end to `value` (chain index, not public), every slot it newly
+    /// covers revealed hidden as waiting (owner, 2026-12-01: "It should only add an address to my
+    /// list if I explicitly added one"). Watched for payments, and back on the list by itself
+    /// once one holds Kaspa (`getSpendingAddressList`). No-op when the end is already there.
+    private func raiseQuantumChainEndHidden(to value: Int, owner: String) {
+        let previous = quantumMaxIndex(owner: owner)
+        guard value > previous else { return }
+        setMaxQuantumAddressIndex(value, owner: owner)
+        hideWaitingReceiveAddresses(((previous + 1)...value).map { Self.quantumIndexBase + $0 }, owner: owner)
     }
 
     // Every receive address ever handed out this way, kept after it stops waiting (Hide All,
@@ -503,14 +524,6 @@ extension WalletManager {
         }
     }
 
-    /// Reveals the next regular slot (extends `maxSpendingAddressIndex` by one) without changing
-    /// which address is currently primary. Raw: it doesn't skip slots handed out elsewhere, so a
-    /// new address to give out comes from `generateFreshRegularAddress` / `extendRegularChain`
-    /// instead (audit 2026-11-29).
-    func generateNextSpendingAddress() async {
-        await updateSpendingBounds(maxIndex: maxSpendingAddressIndex + 1)
-    }
-
     /// Reveals a brand-new quantum-safe slot (KIP-22) and returns its public index - what
     /// "Generate New Address" makes from now on. Always extends the chain: a never-spent-from
     /// address is the whole point, so nothing is ever recycled here.
@@ -583,6 +596,22 @@ extension WalletManager {
         await verifiedFreshQuantumSlot(skippingHandedOut: true, holdAsChange: true)
     }
 
+    /// `claimFreshChangeSlot()` for a send that started on account `owner` (audit 2026-12-01-3
+    /// S1). The slot and its address come from the account active when the claim starts, and a
+    /// regular source's claim comes only after the send's coin reads: after a switch it would
+    /// take the other account's slot, and the change would land there while
+    /// `replaceSpendingAddress` replaced the source with an empty slot. So the claim refuses
+    /// unless `owner` is still the active account; nothing has been broadcast by then. Once it
+    /// starts, the probe keeps to the account and chain key it took (IOS-109), whatever is active
+    /// when it returns.
+    func claimFreshChangeSlot(owner: String?) async throws -> (index: Int, address: String)? {
+        guard let owner, !owner.isEmpty, currentWallet?.publicAddress == owner else {
+            AppLog.log("[WalletManager] Refused a change slot: the account changed during the send")
+            throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+        }
+        return await claimFreshChangeSlot()
+    }
+
     /// The send that held this change slot ended. A slot it revealed is behind the chain's end
     /// by now; one it didn't (no change, a failed send) is free for the next change again, so it
     /// leaves the handed-out set too rather than leaving a gap in the chain.
@@ -620,7 +649,9 @@ extension WalletManager {
                   await ChatService.shared.spendingAddressUsedState(address) == true else { return index }
             AppLog.log("[WalletManager] Quantum slot %d already has history - skipping it", index - Self.quantumIndexBase)
             guard accountStillSaved(owner) else { return index + 1 }
-            setMaxQuantumAddressIndex(index - Self.quantumIndexBase, owner: owner)
+            // used elsewhere (another device, before a restore): covered so it's never handed
+            // out, but not listed while it's empty (owner, 2026-12-01)
+            raiseQuantumChainEndHidden(to: index - Self.quantumIndexBase, owner: owner)
             index = max(nextFreshQuantumIndex(owner: owner), index + 1)
         }
         return index
@@ -919,7 +950,8 @@ extension WalletManager {
     /// bumped to cover them before returning, so: (a) they have never been revealed, funded, or
     /// offered before, and (b) no later payment-change address or reservation can ever land on
     /// the same index (`sendPaymentInternal`'s fresh change index and this both always start at
-    /// max+1). The addresses stay listed in Manage Addresses like any other revealed slot.
+    /// max+1). The addresses are watched but stay off Manage Addresses until paid (hidden as
+    /// waiting receive addresses, owner 2026-12-01).
     ///
     /// Returns an empty array (reserving nothing, bumping nothing) if derivation fails.
     func reserveFreshSpendingAddresses(count: Int) async -> [(index: Int, address: String)] {
@@ -952,7 +984,11 @@ extension WalletManager {
             Self.quantumSlotsHandedOut.insert(Self.handedOutKey(owner: owner, index: index))
         }
         guard accountStillSaved(owner) else { return [] }
-        setMaxQuantumAddressIndex(base + count - 1, owner: owner)
+        // Watched from now on, but off Manage Addresses until something is paid to it, like
+        // Receive's fresh address (owner, 2026-12-01: only an address you added yourself shows
+        // empty). A slot it passes over (a send's change still in flight) is hidden the same
+        // way; that send shows it if its change lands there.
+        raiseQuantumChainEndHidden(to: base + count - 1, owner: owner)
         return result
     }
 
@@ -1089,7 +1125,8 @@ extension WalletManager {
         guard let index = Self.ownAddressIndexCache?.map[target] else { return nil }
         let named = spendingLabels[index]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !named.isEmpty { return named }
-        return "Address #\(Self.addressNumber(forIndex: index))"
+        return String(format: AppLocalization.string("Address #%lld"), locale: AppLocalization.locale,
+                      Int64(Self.addressNumber(forIndex: index)))
     }
 
     /// The name the person gave a spending address, if any (no default "Address #n").
@@ -1254,6 +1291,146 @@ extension WalletManager {
         spendingLabels = labels
     }
 
+    /// One account's address names, by index (`spendingLabels` is the active account's).
+    private func storedSpendingLabels(owner: String) -> [Int: String] {
+        guard let key = spendingDefaultsKey("labels", owner: owner),
+              let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([Int: String].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    private func setStoredSpendingLabels(_ labels: [Int: String], owner: String) {
+        guard let key = spendingDefaultsKey("labels", owner: owner),
+              let data = try? JSONEncoder().encode(labels) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+        RecentSpendingList.value = nil
+    }
+
+    // MARK: - Change replaces the address it left (owner, 2026-12-01)
+
+    /// A send emptied a spending address and its change went to a brand-new one (owner,
+    /// 2026-12-01: "It should only add an address to my list if I explicitly added one"): the
+    /// new address takes the old one's place on Manage Addresses. The new one is shown and becomes
+    /// the primary when the old one was; the old one is hidden as a receive address waiting for a
+    /// payment, so Kaspa landing on it later brings it back (`getSpendingAddressList`), and the
+    /// new one takes its name when it has none. Call once the send is accepted, for the account it
+    /// was sent from (`owner`), never on an unknown outcome. The Chatting Address is never a
+    /// spending index, so it's never hidden here.
+    ///
+    /// The old one stays shown (audit 2026-12-01-3 S3) when it holds a .kachat name or kUSDT
+    /// (covenant coins, never in its own UTXO list, so the send's "emptied" can't see them), when
+    /// that can't be told (kUSDT for an account that isn't the active one), or when a fresh read
+    /// of `oldAddress` still finds Kaspa on it beyond `spentOutpoints` and the coins sends from
+    /// this app hold (a coin that arrived meanwhile). A read that fails leaves the hide to the
+    /// waiting set: a reserved coin whose send never lands is unreserved after its time and
+    /// brings the address back on the next live read.
+    func replaceSpendingAddress(_ oldIndex: Int, with newIndex: Int, owner: String,
+                                oldAddress: String? = nil, spentOutpoints: Set<String> = []) async {
+        guard oldIndex != newIndex, oldIndex >= 0, newIndex >= 0, accountStillSaved(owner) else { return }
+        // the old address as the send knew it; derived here only for the active account
+        let sourceAddress = oldAddress ?? (currentWallet?.publicAddress == owner ? spendingAddress(at: oldIndex) : nil)
+        await revealSpendingAddress(at: newIndex, owner: owner)
+        guard accountStillSaved(owner) else { return }
+        var hidesOld = !mustKeepReplacedAddressShown(oldIndex, address: sourceAddress, owner: owner)
+        if hidesOld, let sourceAddress,
+           let fresh = try? await NodePoolService.shared.getUtxosByAddresses([sourceAddress]) {
+            // the send's own inputs and every coin a send from this app holds count as gone (the
+            // node lists them until the spend is in a block); anything else is Kaspa still there
+            let chat = ChatService.shared
+            if !fresh.isEmpty, !chat.sendEmptiesSource(listed: fresh, spentOutpoints: spentOutpoints) {
+                AppLog.log("[WalletManager] Replaced address still holds Kaspa: kept shown")
+                hidesOld = false
+            }
+        }
+        guard accountStillSaved(owner) else { return }
+        if hidesOld {
+            var labels = storedSpendingLabels(owner: owner)
+            let oldName = labels[oldIndex]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let newName = labels[newIndex]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !oldName.isEmpty, newName.isEmpty {
+                labels[newIndex] = oldName
+                setStoredSpendingLabels(labels, owner: owner)
+            }
+        }
+        // Hidden as waiting, not as by hand (audit 2026-12-01-3 S3): a deposit, or a coin whose
+        // send never landed, brings it back by itself. The new one is shown, so not waiting.
+        var waiting = waitingReceiveIndices(owner: owner)
+        let waitingBefore = waiting
+        waiting.remove(newIndex)
+        var hidden = hiddenIndices(owner: owner)
+        if hidesOld {
+            hidden.insert(oldIndex)
+            waiting.insert(oldIndex)
+        }
+        hidden.remove(newIndex)
+        setHiddenIndices(hidden, owner: owner)
+        if waiting != waitingBefore { setWaitingReceiveIndices(waiting, owner: owner) }
+        // the primary goes with the coins rather than staying on a hidden, empty address
+        let primaryKey = spendingDefaultsKey("index", owner: owner)
+        let primary = currentWallet?.publicAddress == owner
+            ? currentSpendingAddressIndex
+            : primaryKey.flatMap { UserDefaults.standard.object(forKey: $0) as? Int }
+        if primary == oldIndex {
+            await setActiveSpendingAddress(newIndex, owner: owner)
+        }
+        if currentWallet?.publicAddress == owner {
+            NotificationCenter.default.post(name: .spendingPrimaryChanged, object: nil)
+        }
+    }
+
+    /// Whether a source a send emptied must stay on Manage Addresses (audit 2026-12-01-3 S3), as
+    /// Manage Addresses' one-time tidy keeps them: it holds a .kachat name, or it holds or is
+    /// listed for kUSDT. Only what's on the phone is read, no lookup: the name from the saved
+    /// identity and Your Usernames' saved names (an in-grace or just-lapsed one keeps it too),
+    /// kUSDT from Manage kUSDT's list, the last balances and the token history. kUSDT is known
+    /// only for the active account, so for another one the address is kept.
+    private func mustKeepReplacedAddressShown(_ index: Int, address: String?, owner: String) -> Bool {
+        // only a regular (P2PK) address holds a name or kUSDT
+        guard !Self.isQuantumIndex(index) else { return false }
+        if let address, let key = KachatNamesRegistry.keyOf(address) {
+            if KachatNamesRegistry.shared.cachedIdentityLabelWithoutLookup(for: address) != nil { return true }
+            for saved in [KachatOwnedNamesCache.load(owner), KachatOwnedNamesCache.load(address)] {
+                if saved?.names.contains(where: { $0.owner == key }) == true { return true }
+            }
+        }
+        guard currentWallet?.publicAddress == owner else { return true }
+        return TokenWallet.shared.possibleHoldingIndices(of: .kusdt).contains(index)
+    }
+
+    // MARK: - One-time tidy of empty used addresses (owner, 2026-12-01)
+
+    /// Whether this account's one-time tidy (`hideEmptyUsedAddressesOnce`) is still to run.
+    func needsEmptyUsedAddressCleanup() -> Bool {
+        guard let key = spendingDefaultsKey("autoCleanupV1") else { return false }
+        return !UserDefaults.standard.bool(forKey: key)
+    }
+
+    /// Once per account (owner, 2026-12-01): Manage Addresses had filled with addresses K added by
+    /// itself (old send change, old requests). Every shown spending address that is used and
+    /// holds nothing is hidden, except `keep` (the primary, Tips From, anything holding or listed
+    /// for kUSDT: the caller's). `entries` must carry known balances and used states: the caller
+    /// leaves out every row whose balance or use it couldn't learn. Reversible in Address
+    /// Visibility. Returns the indices hidden; marks the tidy done for `owner` either way.
+    @discardableResult
+    func hideEmptyUsedAddressesOnce(_ entries: [SpendingAddressEntry], keep: Set<Int>, owner: String) -> Set<Int> {
+        guard currentWallet?.publicAddress == owner,
+              let key = spendingDefaultsKey("autoCleanupV1", owner: owner),
+              !UserDefaults.standard.bool(forKey: key) else { return [] }
+        var keep = keep
+        keep.insert(currentSpendingAddressIndex)
+        let targets = Set(entries.filter { entry in
+            !entry.hidden && entry.everUsed && entry.balanceSompi == 0 && !keep.contains(entry.index)
+        }.map(\.index))
+        if !targets.isEmpty {
+            var hidden = hiddenIndices(owner: owner)
+            hidden.formUnion(targets)
+            setHiddenIndices(hidden, owner: owner)
+            AppLog.log("[WalletManager] Tidy: hid %d empty used addresses", targets.count)
+        }
+        UserDefaults.standard.set(true, forKey: key)
+        return targets
+    }
+
     /// Live-derived list of every revealed spending address (0...maxSpendingAddressIndex),
     /// with current balances. `everUsed` is left at its default (false) - callers that need it
     /// check history separately (`ChatService.spendingAddressUsedState`).
@@ -1275,9 +1452,19 @@ extension WalletManager {
 
         var balanceByAddress: [String: UInt64] = [:]
         var unknownBalances: Set<String> = []
+        // Addresses a live read found Kaspa on beyond the coins sends from this app hold: what
+        // brings a waiting address back. A source `replaceSpendingAddress` just hid still lists
+        // the coins its send spent until that is in a block, and a saved figure is no news of a
+        // deposit (audit 2026-12-01-3 S3).
+        var liveFunded: Set<String> = []
         if let allUtxos = try? await NodePoolService.shared.getUtxosByAddresses(Array(addressesByIndex.values)) {
+            let chat = ChatService.shared
+            let now = Date()
             for utxo in allUtxos {
                 balanceByAddress[utxo.address, default: 0] += utxo.amount
+                if utxo.amount > 0, (chat.reservedMessageOutpoints[chat.outpointKey(utxo.outpoint)] ?? .distantPast) <= now {
+                    liveFunded.insert(utxo.address)
+                }
             }
             // a read that answered: every address it didn't list holds nothing
             for address in addressesByIndex.values where balanceByAddress[address] == nil {
@@ -1299,7 +1486,7 @@ extension WalletManager {
         // a receive address K hid while it waited: back on the list once it holds Kaspa
         if let owner, currentWallet?.publicAddress == owner {
             var waiting = waitingReceiveIndices(owner: owner)
-            let funded = waiting.filter { (balanceByAddress[addressesByIndex[$0] ?? ""] ?? 0) > 0 }
+            let funded = waiting.filter { liveFunded.contains(addressesByIndex[$0] ?? "") }
             if !funded.isEmpty {
                 waiting.subtract(funded)
                 setWaitingReceiveIndices(waiting, owner: owner)

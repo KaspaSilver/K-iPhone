@@ -52,6 +52,12 @@ final class GlobalNotificationCenter: ObservableObject {
         let timestamp: Int64 // ms
         /// group id / address / name - what tapping the row should open.
         let targetId: String?
+        /// When this phone recorded the row (ms), as opposed to `timestamp`, when it happened. A
+        /// row found late (the catch-up, a block time, a backfill) is dated in the past, so
+        /// counting unread by `timestamp` never counted it once the bell had been opened since
+        /// (audit 2026-12-01-3 N8). Optional so rows saved by older builds still decode; they
+        /// fall back to `timestamp`, as before.
+        var recordedAt: Int64? = nil
     }
 
     @Published private(set) var entries: [Entry] = []
@@ -60,7 +66,8 @@ final class GlobalNotificationCenter: ObservableObject {
     private let maxEntries = 100
 
     var unreadCount: Int {
-        entries.filter { $0.timestamp > lastSeenAt }.count
+        // by when the row arrived on this phone, not when it happened (audit 2026-12-01-3 N8)
+        entries.filter { ($0.recordedAt ?? $0.timestamp) > lastSeenAt }.count
     }
 
     /// The account `entries` were loaded for. The feed is read and saved under this address, not
@@ -216,7 +223,9 @@ final class GlobalNotificationCenter: ObservableObject {
         // older than everything in a full list: the trim would drop it at once
         guard index < maxEntries else { return }
         var updated = entries
-        updated.insert(Entry(id: id, source: source, title: title, body: body, timestamp: timestamp, targetId: targetId), at: index)
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        updated.insert(Entry(id: id, source: source, title: title, body: body, timestamp: timestamp,
+                             targetId: targetId, recordedAt: now), at: index)
         if updated.count > maxEntries { updated.removeLast(updated.count - maxEntries) }
         entries = updated
         scheduleSave()

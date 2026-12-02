@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Usernames > the stats button (top left): what usernames have paid the network over the last
@@ -46,6 +47,10 @@ struct KachatFeeStatsView: View {
         .navigationTitle("Username Fees")
         .navigationBarTitleDisplayMode(.inline)
         .task { if stats == nil { await load() } }
+        // All Time counted from the genesis for an old chain copy (L25): shown once it's in
+        .onReceive(KachatNamesRegistry.shared.$feeTotalsRevision.dropFirst()) { _ in
+            Task { await load() }
+        }
     }
 
     /// nil: the source can't tell (the chain copy's oldest events were trimmed), shown as "–".
@@ -97,6 +102,7 @@ struct KachatFeeStatsView: View {
     private func kasText(_ sompi: UInt64) -> String {
         let kas = Double(sompi) / 100_000_000
         let formatter = NumberFormatter()
+        formatter.locale = AppLocalization.locale
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = true
         formatter.maximumFractionDigits = kas < 100 ? 2 : 0

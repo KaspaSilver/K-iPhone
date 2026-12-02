@@ -1088,8 +1088,6 @@
 "Check your paper" = "Periksa kertas Anda";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "Ketuk setiap kotak dan ketik kata itu sesuai yang Anda tulis, untuk memastikan salinan Anda benar.";
 "See My Words Again" = "Lihat Kata-kata Saya Lagi";
-"Word %lld" = "Kata %lld";
-"Type word %lld here" = "Ketik kata ke-%lld di sini";
 "Write down your passphrase" = "Tuliskan frasa sandi Anda";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "Akun ini juga membutuhkan frasa sandinya. 12 atau 24 kata Anda saja tidak akan memulihkannya. Tulis persis, termasuk huruf kapital dan spasi.";
 "That doesn't match. Check your paper, or go back to see it again." = "Tidak cocok. Periksa kertas Anda, atau kembali untuk melihatnya lagi.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "Alamat Setoran";
 "Status: %@" = "Status: %@";
 "Swap failed" = "Penukaran gagal";
-"Already holds this swap - adding it again double-counts it." = "Sudah berisi penukaran ini - menambahkannya lagi akan menghitungnya dua kali.";
-"The swap lands in this portfolio." = "Penukaran masuk ke portofolio ini.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "Beli %@ KAS seharga %@ - pilih portofolio untuk menambahkannya.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "Jual %@ KAS seharga %@ - pilih portofolio untuk menambahkannya.";
 "Destination tag (optional)" = "Tag tujuan (opsional)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "Mencari di %lld postingan terbaru. Yang lebih lama belum dibaca.";
 "Search older posts" = "Cari postingan lebih lama";
 "%lld read" = "%lld dibaca";
-"liked your post" = "menyukai postingan Anda";
-"disliked your post" = "tidak menyukai postingan Anda";
-"replied to your post" = "membalas postingan Anda";
-"quoted your post" = "mengutip postingan Anda";
-"reposted your post" = "membagikan ulang postingan Anda";
 "followed you" = "mengikuti Anda";
-"mentioned you in a post" = "menyebut Anda dalam postingan";
 "tipped your post" = "memberi tip pada postingan Anda";
-"interacted with your post" = "berinteraksi dengan postingan Anda";
 "Bold" = "Tebal";
 "Italic" = "Miring";
 "Underline" = "Garis bawah";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "Anda menerima sekitar %@ %@";
 "Added to Portfolio" = "Ditambahkan ke Portofolio";
 "What do you want to pay with?" = "Anda ingin membayar dengan apa?";
-"What do you want for your Kaspa?" = "Apa yang Anda inginkan untuk Kaspa Anda?";
 "Sell Kaspa" = "Jual Kaspa";
 "Buy/Sell History" = "Riwayat Beli/Jual";
 "Sell Kaspa for %@" = "Jual Kaspa untuk %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld alamat Anda";
 "Chatting address %@" = "Alamat chat %@";
 "Spending address %@" = "Alamat pengeluaran %@";
-"tipped your post: %@" = "memberi tip pada postingan Anda: %@";
 "Back to Top" = "Kembali ke Atas";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Postingan belum tersedia di Testnet";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Dari mana Anda menjual?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa Anda dikirim dari alamat ini, dan kUSDT Anda masuk ke alamat yang sama.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Bayar dengan Kaspa dari salah satu alamat Anda. kUSDT masuk ke alamat itu.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Alamat terlindungi kuantum tidak bisa dipakai di sini.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "Ketuk untuk Mengisi Alamat Chat Anda";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "Alamat tempat orang mengirimi Anda pesan dan pembayaran.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "Alamat baru yang belum pernah dipakai, agar pembayaran ini terpisah dari nama pengguna dan chat Anda.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "Tunjukkan kode QR Alamat Chat Anda untuk dibayar, atau salin alamatnya.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "Alamat ini bukan bagian dari akun yang sedang Anda gunakan.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Untuk menjual demi kUSDT, pilih alamat biasa: kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT tidak bisa disimpan di alamat yang dilindungi kuantum, jadi alamat ini tidak bisa membayar kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "Beberapa Alamat Tetap Ditampilkan";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K tidak bisa memeriksa saldo kUSDT Anda, jadi alamat yang mungkin menyimpan kUSDT tetap di daftar. Coba Sembunyikan Semua lagi setelah terhubung.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K tidak bisa menyiapkan alamat tujuan Kaspa Anda. Tidak ada yang dikirim. Coba lagi.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Beli %@ KAS – pilih portofolio untuk menambahkannya. Nilainya terisi otomatis.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Jual %@ KAS – pilih portofolio untuk menambahkannya. Nilainya terisi otomatis.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Anda tidak punya kUSDT. Beli kUSDT dulu, lalu gunakan untuk membeli Kaspa.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "Dari salah satu alamat Anda. kUSDT masuk ke alamat yang sama.";
 "Pay with Debit Card" = "Bayar dengan Kartu Debit";
 "Pay by card. The kUSDT lands on one of your addresses." = "Bayar dengan kartu. kUSDT masuk ke salah satu alamat Anda.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Bayar dengan Kaspa atau kartu debit. kUSDT masuk ke salah satu alamat Anda.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Pool Trestly sedang menerima transaksi Anda. Biarkan K tetap terbuka; ini butuh beberapa detik.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa dengan Kripto Lainnya";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "Tukar antara Kaspa dan kUSDT, langsung di salah satu alamat Anda.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Tukar antara Kaspa dan Bitcoin, Ethereum, USDT, dan lainnya.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "Tidak dapat mengakses kunci enkripsi dompet.";
+"Unsupported chat history format (version %lld)." = "Format riwayat obrolan tidak didukung (versi %lld).";
+"No messages found in the selected archive." = "Tidak ada pesan di arsip yang dipilih.";
+"No active account. Log in and try again." = "Tidak ada akun aktif. Masuk lalu coba lagi.";
+"The indexer connection is not available. Check Connection Settings and try again." = "Koneksi indexer tidak tersedia. Periksa Pengaturan Koneksi lalu coba lagi.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "Akun aktif berubah saat sinkronisasi ulang. Pesan yang sudah dipulihkan tetap disimpan.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "Tidak dapat mengambil ulang permintaan komunikasi dari indexer. Pesan yang sudah dipulihkan tetap disimpan; coba lagi dengan koneksi yang lebih baik.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "Tidak dapat mengambil ulang pembayaran dari indexer. Pesan yang sudah dipulihkan tetap disimpan; coba lagi dengan koneksi yang lebih baik.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "%lld dari %lld obrolan tidak dapat disinkronkan ulang. Pesan yang sudah dipulihkan tetap disimpan; coba lagi dengan koneksi yang lebih baik.";
+"Update K to use usernames." = "Perbarui K untuk memakai nama pengguna.";
+"Usernames are still loading. Try again in a moment." = "Nama pengguna masih dimuat. Coba lagi sebentar lagi.";
+"Something went wrong with usernames. Try again in a moment." = "Terjadi masalah pada nama pengguna. Coba lagi sebentar lagi.";
+"Queen" = "Menteri";
+"Rook" = "Benteng";
+"Bishop" = "Gajah";
+"Knight" = "Kuda";
+"Pawn" = "Pion";
+"King" = "Raja";
+"That doesn't look like a valid Kaspa address." = "Itu sepertinya bukan alamat Kaspa yang valid.";
+"No new transactions found for this address." = "Tidak ada transaksi baru untuk alamat ini.";
+"No active portfolio to import into." = "Tidak ada portofolio aktif untuk diimpor.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "Tidak dapat mengambil transaksi alamat ini. Periksa koneksi Anda dan coba lagi.";
+"Fetching transactions…" = "Mengambil transaksi…";
+"Fetching transactions… (%lld)" = "Mengambil transaksi… (%lld)";
+"Fetching prices…" = "Mengambil harga…";
+"Portfolio %lld" = "Portofolio %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Tidak dapat menjangkau node Kaspa. Periksa koneksi Anda lalu coba lagi.";
+"No Kaspa node answered. Try again in a moment." = "Tidak ada node Kaspa yang menjawab. Coba lagi sebentar lagi.";
+"That doesn't look like a valid server URL." = "Itu tidak tampak seperti URL server yang valid.";
+"Nextcloud rejected the username or app password." = "Nextcloud menolak nama pengguna atau kata sandi aplikasi.";
+"Sign in to a K account before connecting Nextcloud." = "Masuk ke akun K sebelum menghubungkan Nextcloud.";
+"Nextcloud returned HTTP %lld." = "Nextcloud mengembalikan HTTP %lld.";
+"Unexpected response from the Nextcloud server." = "Respons tak terduga dari server Nextcloud.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Unduhan cadangan berhenti lebih awal (%lld dari %lld byte). Tidak ada yang berubah di server, jadi aman untuk mencoba lagi.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud mengunci file cadangan (HTTP 423): perangkat lain atau sinkronisasi sedang membaca atau menulisnya. Coba lagi dalam satu menit. Jika terus terjadi, kunci tersebut macet di server - hapus dengan occ (mode pemeliharaan aktif, kosongkan kunci file, nonaktifkan).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Unggahan cadangan terpotong: server menyimpan %lld dari %lld byte. Ada sesuatu di antara perangkat ini dan Nextcloud yang menghentikan unggahan besar lebih awal.";
+"Could not decrypt the backup. It may belong to a different account." = "Tidak dapat mendekripsi cadangan. Mungkin cadangan ini milik akun lain.";
+"The wallet key needed to encrypt the backup is not available." = "Kunci dompet yang diperlukan untuk mengenkripsi cadangan tidak tersedia.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "File ini bukan arsip KaChat terenkripsi, jadi tidak dapat diimpor.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "Koin postingan ini sedang tidak tersedia, jadi perubahanmu tidak disimpan. Coba lagi sebentar lagi.";
+"This post was cancelled on the server, so it won't go out." = "Postingan ini dibatalkan di server, jadi tidak akan terkirim.";
+"Your changes are saved in Drafts." = "Perubahanmu disimpan di Draf.";
+"Your changes are saved in that account's Drafts." = "Perubahanmu disimpan di Draf akun tersebut.";
+"Turn Off Posts?" = "Matikan Postingan?";
+"Turn Off Posts" = "Matikan Postingan";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 postingan terjadwal akan dibatalkan. Teksnya disimpan di Draf.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d postingan terjadwal akan dibatalkan. Teksnya disimpan di Draf.";
+"Swap Outcome Unknown" = "Hasil Penukaran Tidak Diketahui";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Jumlah ini tidak bisa dikirim dari koin-koin ini tanpa sebagian besar kembaliannya terpakai sebagai biaya jaringan. Coba jumlah yang sedikit lebih besar, atau gabungkan alamat ini terlebih dahulu.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "Itu tidak terlihat seperti kunci publik diperluas Kaspa (kpub) yang valid.";
+"The scanned transaction isn't signed." = "Transaksi yang dipindai belum ditandatangani.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "Transaksi yang ditandatangani memiliki jumlah input yang berbeda, jadi tidak akan disiarkan.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "Transaksi yang ditandatangani memiliki jumlah output yang berbeda, jadi tidak akan disiarkan.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "Output %lld pada transaksi yang ditandatangani tidak cocok dengan yang dikirim untuk ditandatangani, jadi tidak akan disiarkan.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "Input %lld pada transaksi yang ditandatangani tidak cocok dengan yang dikirim untuk ditandatangani, jadi tidak akan disiarkan.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "Input %lld tidak ditandatangani, jadi transaksi tidak akan disiarkan.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Sebuah tanda tangan kembali sepanjang %lld byte, bukan 64, jadi transaksi tidak akan disiarkan.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "Input %lld ditandatangani dengan jenis tanda tangan yang tidak mencakup seluruh transaksi, jadi tidak akan disiarkan.";

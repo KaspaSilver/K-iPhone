@@ -182,8 +182,22 @@ private struct ChessBotMatchView: View {
                     showNotice(message, style: .error)
                 }
             })
+            // torn down without its dismissal (an account switch): it holds nothing any more
+            .onDisappear { GameCoverPresence.set("chess-bot-compose-\(busy.id)", up: false, holding: 1) }
         }
         .toast(message: notice, style: noticeStyle)
+        // The board, and KaPost's composer over it, hold Explorer links until the board is left
+        // (audit 2026-12-01 L27). The composer is part of the game: it's up from the moment it's
+        // asked for (before the board's onDisappear) and goes a second after its cover closes,
+        // once the board is back (L26).
+        // Through onScreenPresence, not onAppear / onDisappear: Kaspa Hub keeps Arcade alive
+        // (hidden) once left, and a hidden board gets no onDisappear, so it held every K Explorer
+        // link in other sections until Arcade came back (audit 2026-12-01-3 P2).
+        .onScreenPresence(appear: { GameCoverPresence.set("chess-bot-\(busy.id)", up: true) },
+                          disappear: { GameCoverPresence.set("chess-bot-\(busy.id)", up: false) })
+        .onChange(of: shareText != nil) { composing in
+            GameCoverPresence.set("chess-bot-compose-\(busy.id)", up: composing, holding: 1)
+        }
         // While the bot's board is up, an arcade challenge link waits instead of popping it
         // (audit 2026-11-24 #11): through the game, and past its end too, so a win isn't
         // swept away while its stamp goes out or its result is read. Done or Back lets it
@@ -369,9 +383,9 @@ private struct ChessBotMatchView: View {
                             .background(RoundedRectangle(cornerRadius: 12).fill(Color.secondary.opacity(0.15)))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: ChessText.pieceName(type)))
                 }
             }
-            Spacer(minLength: 0)
         }
         .padding(.bottom, 16)
         .fittedSheetDetent(estimate: 180)
@@ -409,7 +423,9 @@ private struct ChessBotMatchView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.orange)
                 }
-                if case .won = result {
+                // Posts off: no Share to KaPost once stamped; stamping and its retry still show
+                // (audit 2026-12-01-2 L13).
+                if case .won = result, KaPostsFeature.isEnabled || game.stamp != .stamped {
                     shareButton
                         .padding(.top, 6)
                 }
@@ -476,6 +492,7 @@ private struct ChessBotMatchView: View {
         return Button {
             switch game.stamp {
             case .stamped:
+                guard KaPostsFeature.isEnabled else { break }
                 Haptics.impact(.light)
                 shareText = ChessBotLinks.shareText(bot: bot, moves: game.playerMoveCount, gameId: game.id).map(ShareText.init)
             case .failed:

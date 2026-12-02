@@ -181,7 +181,7 @@ enum PortfolioLedgerStore {
     /// A wallet's untouched seed - "Portfolio 1", never edited, holding nothing. A CSV import
     /// renames it rather than adding a second portfolio beside an empty one.
     static func isPristineSeed(_ p: Portfolio, transactions: [PortfolioTransaction], fees: [PortfolioFeeRecord]) -> Bool {
-        p.updatedAt == nil && p.name == "Portfolio 1"
+        p.updatedAt == nil && PortfolioManager.isSeedName(p.name)
             && !transactions.contains { $0.portfolioId == p.id } && !fees.contains { $0.portfolioId == p.id }
     }
 }

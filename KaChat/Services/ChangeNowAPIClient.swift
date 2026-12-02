@@ -56,6 +56,22 @@ struct ChangeNowTransactionResponse: Decodable {
     let toNetwork: String?
     let payinHash: String?
     let payoutHash: String?
+    /// What was actually exchanged, once known (v2 `exchange/by-id`). Lenient: a number, a
+    /// numeric string or null, so an odd value never breaks the status read.
+    let amountFrom: ChangeNowNumber?
+    let amountTo: ChangeNowNumber?
+}
+
+/// A ChangeNOW amount that may come as a number, a numeric string or null.
+struct ChangeNowNumber: Decodable {
+    let value: Double?
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { value = nil }
+        else if let d = try? c.decode(Double.self) { value = d }
+        else if let s = try? c.decode(String.self) { value = Double(s) }
+        else { value = nil }
+    }
 }
 
 enum ChangeNowError: LocalizedError {

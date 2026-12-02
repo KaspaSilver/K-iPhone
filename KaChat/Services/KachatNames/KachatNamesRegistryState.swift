@@ -787,6 +787,62 @@ extension KachatNames {
             return sum
         }
 
+        // MARK: Fee totals rebuilt from the genesis (audit 2026-12-01 L25)
+
+        /// What a walk from the genesis on the side (`KachatNamesRegistry.rebuildFeeDaysIfNeeded`)
+        /// leaves for a copy whose day totals were lost: its totals, the transactions it applied
+        /// and its live set at its tip, so the copy can tell whether it has caught up with it.
+        struct FeeRebuild: Equatable {
+            var days: [Int: UInt64]
+            /// the txids of every event the rebuild counted
+            var counted: Set<String>
+            /// every transaction the rebuild applied, the genesis included (never trimmed)
+            var applied: Set<String>
+            /// the rebuild's live registry outpoints at its tip ("txid:index")
+            var live: Set<String>
+
+            init(_ rebuilt: RegistryState, counted: Set<String>, applied: Set<String>) {
+                days = rebuilt.feeDays ?? [:]
+                self.counted = counted
+                self.applied = applied.union(rebuilt.applied)
+                live = rebuilt.liveOutpoints
+            }
+        }
+
+        /// The registry outpoints this state tracks as live.
+        var liveOutpoints: Set<String> {
+            Set(gaps.map { "\($0.txid):\($0.index)" } + names.map { "\($0.txid):\($0.index)" } + offers.map { "\($0.txid):\($0.index)" })
+        }
+
+        /// Whether this copy has walked at least as far as `r`: none of its live outpoints is one
+        /// the rebuild saw made and then spent. A copy behind the rebuild still holds an outpoint
+        /// the rebuild walked past; a copy at or past it holds only the rebuild's live ones and
+        /// ones made by transactions the rebuild never saw.
+        func hasCaughtUp(with r: FeeRebuild) -> Bool {
+            !liveOutpoints.contains { outpoint in
+                guard let colon = outpoint.firstIndex(of: ":") else { return false }
+                return r.applied.contains(String(outpoint[..<colon])) && !r.live.contains(outpoint)
+            }
+        }
+
+        /// This copy with `r`'s day totals, plus its own events the rebuild didn't count (applied
+        /// after the rebuild's tip), each registry transaction once. nil while the copy is behind
+        /// the rebuild: its next walks would add the transactions between its tip and the
+        /// rebuild's to totals that already hold them, so the totals wait until a walk has taken
+        /// it past (audit 2026-12-01-3 R1). Also nil when the copy already has totals.
+        func adoptingFeeDays(_ r: FeeRebuild, params: Params) -> RegistryState? {
+            guard feeDays == nil, hasCaughtUp(with: r) else { return nil }
+            var days = r.days
+            let newer = events.filter { !r.counted.contains($0.txId) }
+            for (day, paid) in RegistryState.dayTotals(of: newer, params: params) {
+                let (next, overflow) = (days[day] ?? 0).addingReportingOverflow(paid)
+                if !overflow { days[day] = next }
+            }
+            var out = self
+            out.feeDays = days
+            return out
+        }
+
         // MARK: Reading
 
         func gap(containing key: Data) -> Gap? {
@@ -980,6 +1036,11 @@ extension KachatNames {
             if regOuts.isEmpty && gapIns.isEmpty && nameIns.isEmpty && offerIns.isEmpty && newOffer == nil {
                 return []
             }
+            // An offer made, seen again once `applied` has forgotten it: it spends nothing the
+            // registry tracks, so nothing else stops it being added (and its event listed) twice.
+            if newOffer != nil, gapIns.isEmpty, nameIns.isEmpty, offerIns.isEmpty, self.events.contains(where: { $0.txId == id }) {
+                return []
+            }
             let short = String(id.prefix(12))
             var events: [Event] = []
             var predicted: [(auth: UInt16, p: Predicted)] = []
@@ -987,7 +1048,7 @@ extension KachatNames {
 
             for (i, g) in gapIns {
                 let sp: Spend
-                do { sp = try RegistryState.decodeSpend(m.gap, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): gap input \(i): \(error.localizedDescription)") }
+                do { sp = try RegistryState.decodeSpend(m.gap, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): gap input \(i): \(KachatNames.detail(error))") }
                 let lo = try unhex32(g.lo), hi = try unhex32(g.hi)
                 guard sp.redeem == m.gap.redeem(Codec.gapState(lo: lo, hi: hi)) else {
                     throw Failure("\(short): gap input \(i) reveals a redeem script that is not the tracked gap state")
@@ -1042,7 +1103,7 @@ extension KachatNames {
 
             for (i, n) in nameIns {
                 let sp: Spend
-                do { sp = try RegistryState.decodeSpend(m.name, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): name input \(i): \(error.localizedDescription)") }
+                do { sp = try RegistryState.decodeSpend(m.name, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): name input \(i): \(KachatNames.detail(error))") }
                 let f = RegistryState.fields(n)
                 guard sp.redeem == m.name.redeem(f.encoded) else {
                     throw Failure("\(short): name input \(i) reveals a redeem script that is not the tracked name state")
@@ -1089,7 +1150,7 @@ extension KachatNames {
 
             for (i, o) in offerIns {
                 let sp: Spend
-                do { sp = try RegistryState.decodeSpend(m.offer, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): offer input \(i): \(error.localizedDescription)") }
+                do { sp = try RegistryState.decodeSpend(m.offer, tx.inputs[i].signatureScript) } catch { throw Failure("\(short): offer input \(i): \(KachatNames.detail(error))") }
                 guard sp.redeem == m.offer.redeem(RegistryState.info(o).fields.encoded) else {
                     throw Failure("\(short): offer input \(i) reveals a redeem script that is not the tracked offer state")
                 }
@@ -1156,7 +1217,14 @@ extension KachatNames {
             applied.append(id)
             if applied.count > RegistryState.appliedKeep { applied.removeFirst(applied.count - RegistryState.appliedKeep) }
             // the day totals: a copy saved before they existed starts them from its events while
-            // none were ever trimmed (the list only ever shrinks to `eventsKeep`)
+            // none were ever trimmed (the list only ever shrinks to `eventsKeep`).
+            // Each priced transaction is counted once without `applied` (audit 2026-12-01 D3):
+            // only register, renew and extend pay, and each of them spends a tracked gap or name,
+            // which this commit just took out of the state. Its outpoint is the durable key: a
+            // UTXO is spent once, and gaps and names are only ever tracked from the outputs of a
+            // transaction applied here, so the same transaction seen again finds its inputs
+            // untracked and waits or is refused (above) before reaching this line. Only a walk
+            // from the genesis starts over, with empty totals.
             if feeDays == nil, self.events.count < RegistryState.eventsKeep {
                 feeDays = RegistryState.dayTotals(of: self.events, params: m.params)
             }

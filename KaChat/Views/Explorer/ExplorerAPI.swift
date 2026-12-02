@@ -401,7 +401,10 @@ enum ExplorerAPI {
     static let firstAddressPage = 20
     static let laterAddressPage = 40
 
-    /// One page of an address's history, newest first, and where the next page starts.
+    /// One page of an address's history, newest first, and where the next page starts. Always
+    /// off the caller's actor (audit 2026-12-01 L30): the key-exposure walk asks for up to 25
+    /// pages from the main actor, and each page's decoding and conversion is real work.
+    @concurrent
     static func addressPage(_ address: String, before: Int64?, limit: Int = laterAddressPage) async throws -> ([ExplorerTransaction], Int64?) {
         let network = AppSettings.activeNetwork
         var query = [URLQueryItem(name: "limit", value: String(limit)),

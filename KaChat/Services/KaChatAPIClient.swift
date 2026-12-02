@@ -639,14 +639,35 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
 
     func ping() async -> (isHealthy: Bool, latencyMs: Int?) {
         let startTime = Date()
+        guard await probeIndexer() else { return (false, nil) }
+        return (true, Int(Date().timeIntervalSince(startTime) * 1000))
+    }
 
-        do {
-            let _ = try await getMetrics()
-            let latency = Int(Date().timeIntervalSince(startTime) * 1000)
-            return (true, latency)
-        } catch {
-            return (false, nil)
+    /// Any JSON at all: the probe only asks whether the indexer answers.
+    private struct AnyIndexerAnswer: Decodable { init(from decoder: Decoder) throws {} }
+
+    /// Whether the indexer answers, for the liveness checks (Connection Status, the once-a-minute
+    /// recovery check). `/metrics` first; when the server answers it with an HTTP error, cheap
+    /// endpoints every K indexer serves are tried before it counts as a failure. On 2026-12-01 the
+    /// indexer's `/metrics` returned 502 while every real read worked, so Connection Status read
+    /// Degraded and an outage could never end (audit 2026-12-01-3 U1). Only the final outcome is
+    /// reported to the health record: a transport failure (no answer at all) stops at once.
+    @discardableResult
+    func probeIndexer() async -> Bool {
+        var lastError: Error?
+        for endpoint in ["/metrics", "/stats", "/broadcast-channels"] {
+            do {
+                let _: AnyIndexerAnswer = try await getFromIndexer(endpoint: endpoint, params: [:])
+                await noteIndexerResult(error: nil)
+                return true
+            } catch {
+                lastError = error
+                // no answer from the server at all: another path won't do better
+                if error is URLError || error is CancellationError || error is HTTP1ClientError { break }
+            }
         }
+        await noteIndexerResult(error: lastError)
+        return false
     }
 
     // MARK: - Private Methods
@@ -1123,7 +1144,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
     /// One cheap request, so the state reflects the indexer now (the screen showing it opened).
     func checkIndexerNow() async {
         guard Self.isUsableBaseURL(baseURL) else { return }
-        _ = try? await getMetrics()
+        await probeIndexer()
     }
 
     /// For a caller about to read the indexer: true while it's down. Once a minute a single
@@ -1132,7 +1153,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
     func shouldSkipIndexer() async -> Bool {
         guard await isIndexerDown else { return false }
         if await indexerHealth.claimRecoveryCheck() {
-            Task { _ = try? await self.getMetrics() }
+            Task { await self.probeIndexer() }
         }
         return true
     }
@@ -1679,7 +1700,14 @@ private actor HTTP1Client {
         if let transfer = headers["transfer-encoding"], transfer.lowercased().contains("chunked") {
             body = try decodeChunkedBody(Data(bodyData))
         } else if let lengthStr = headers["content-length"], let length = Int(lengthStr) {
-            body = Data(bodyData.prefix(length))
+            // A body cut short (the peer closed, or a middlebox dropped the rest) is a failed
+            // read, never a valid 2xx with half its JSON (audit 2026-12-01-2 L35). Responses
+            // that carry no body whatever the header says (1xx, 204, 304) are exempt.
+            let hasNoBody = (100..<200).contains(statusCode) || statusCode == 204 || statusCode == 304
+            guard length >= 0, hasNoBody || bodyData.count >= length else {
+                throw HTTP1ClientError.invalidResponse
+            }
+            body = hasNoBody ? Data() : Data(bodyData.prefix(length))
         } else {
             body = Data(bodyData)
         }

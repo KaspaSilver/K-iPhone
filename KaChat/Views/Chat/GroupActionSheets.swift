@@ -51,7 +51,7 @@ final class GroupActionProgress: ObservableObject, Identifiable {
         switch phase {
         case .started: set(key, .working)
         case .finished: set(key, .done)
-        case .failed(let error): set(key, .failed(error.localizedDescription))
+        case .failed(let error): set(key, .failed(UserFacingError.message(for: error)))
         }
     }
 

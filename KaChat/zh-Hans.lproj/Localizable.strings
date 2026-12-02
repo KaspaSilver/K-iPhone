@@ -1088,8 +1088,6 @@
 "Check your paper" = "请对照你写的纸";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "轻点每个框，照着你写下的内容输入那个单词，确保你的抄写正确。";
 "See My Words Again" = "再看一次我的单词";
-"Word %lld" = "单词 %lld";
-"Type word %lld here" = "在此输入第 %lld 个单词";
 "Write down your passphrase" = "写下你的密码短语";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "这个账户还需要密码短语。只有 12 或 24 个单词无法恢复它。请原样写下，包括大写字母和空格。";
 "That doesn't match. Check your paper, or go back to see it again." = "不匹配。请对照你的纸，或返回再看一遍。";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "充值地址";
 "Status: %@" = "状态：%@";
 "Swap failed" = "兑换失败";
-"Already holds this swap - adding it again double-counts it." = "已包含此兑换——再次添加会重复计算。";
-"The swap lands in this portfolio." = "此兑换将计入该投资组合。";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "以 %2$@ 买入 %1$@ KAS——选择要添加到哪个投资组合。";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "以 %2$@ 卖出 %1$@ KAS——选择要添加到哪个投资组合。";
 "Destination tag (optional)" = "目标标签（可选）";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "已搜索最近的 %lld 条帖子。更早的帖子尚未读取。";
 "Search older posts" = "搜索更早的帖子";
 "%lld read" = "已读取 %lld 条";
-"liked your post" = "赞了你的帖子";
-"disliked your post" = "踩了你的帖子";
-"replied to your post" = "回复了你的帖子";
-"quoted your post" = "引用了你的帖子";
-"reposted your post" = "转发了你的帖子";
 "followed you" = "关注了你";
-"mentioned you in a post" = "在帖子中提到了你";
 "tipped your post" = "打赏了你的帖子";
-"interacted with your post" = "与你的帖子互动了";
 "Bold" = "粗体";
 "Italic" = "斜体";
 "Underline" = "下划线";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "你收到了约 %@ %@";
 "Added to Portfolio" = "已添加到投资组合";
 "What do you want to pay with?" = "你想用什么付款？";
-"What do you want for your Kaspa?" = "你的 Kaspa 想换成什么？";
 "Sell Kaspa" = "卖出 Kaspa";
 "Buy/Sell History" = "买入/卖出记录";
 "Sell Kaspa for %@" = "卖出 Kaspa 换 %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "你的 %lld 个地址";
 "Chatting address %@" = "聊天地址 %@";
 "Spending address %@" = "支出地址 %@";
-"tipped your post: %@" = "打赏了你的帖子：%@";
 "Back to Top" = "回到顶部";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "测试网暂不支持帖子";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "从哪里出售？";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "您的 Kaspa 从此地址发出，kUSDT 也会到达同一地址。";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "用您某个地址上的 Kaspa 支付，kUSDT 会到达该地址。";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "此处不能使用抗量子地址。";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "点按为聊天地址充值";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "别人给你发消息和付款的地址。";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "一个从未用过的新地址，让这笔付款与您的用户名和聊天分开。";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "显示聊天地址的二维码以便收款，或复制地址。";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "此地址不属于你当前登录的账户。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "要换成 kUSDT，请选择普通地址：kUSDT 不能存放在抗量子地址上。";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT 不能存放在抗量子地址上，因此不能用此地址购买 kUSDT。";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "部分地址仍保持显示";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K 无法检查你的 kUSDT 余额，因此可能持有 kUSDT 的地址会保留在列表中。连接后请再试一次“全部隐藏”。";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K 无法设置 Kaspa 的接收地址。未发送任何内容。请重试。";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "买入 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "卖出 %@ KAS – 选择要添加到哪个投资组合。其价值会自动填入。";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "你没有 kUSDT。请先购买 kUSDT，再用它购买 Kaspa。";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "从你的一个地址支付。kUSDT 会到达同一个地址。";
 "Pay with Debit Card" = "用借记卡支付";
 "Pay by card. The kUSDT lands on one of your addresses." = "用卡支付。kUSDT 会到达你的一个地址。";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "用 Kaspa 或借记卡支付。kUSDT 会到达你的一个地址。";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这需要几秒钟。";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa 与其他加密货币";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "直接在你的某个地址上，在 Kaspa 和 kUSDT 之间兑换。";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "在 Kaspa 和比特币、以太坊、USDT 等之间兑换。";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "无法访问钱包加密密钥。";
+"Unsupported chat history format (version %lld)." = "不支持的聊天记录格式（版本 %lld）。";
+"No messages found in the selected archive." = "所选存档中没有找到消息。";
+"No active account. Log in and try again." = "没有活跃的账户。请登录后重试。";
+"The indexer connection is not available. Check Connection Settings and try again." = "索引器连接不可用。请检查连接设置后重试。";
+"The active account changed while re-syncing. Messages already recovered were kept." = "重新同步时活跃账户发生了变化。已恢复的消息已保留。";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "无法从索引器重新获取通信请求。已恢复的消息已保留；请在网络更好时重试。";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "无法从索引器重新获取付款。已恢复的消息已保留；请在网络更好时重试。";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "%2$lld 个聊天中有 %1$lld 个无法重新同步。已恢复的消息已保留；请在网络更好时重试。";
+"Update K to use usernames." = "请更新 K 以使用用户名。";
+"Usernames are still loading. Try again in a moment." = "用户名仍在加载中。请稍后再试。";
+"Something went wrong with usernames. Try again in a moment." = "用户名出了点问题。请稍后再试。";
+"Queen" = "后";
+"Rook" = "车";
+"Bishop" = "象";
+"Knight" = "马";
+"Pawn" = "兵";
+"King" = "王";
+"That doesn't look like a valid Kaspa address." = "这看起来不是有效的 Kaspa 地址。";
+"No new transactions found for this address." = "未找到此地址的新交易。";
+"No active portfolio to import into." = "没有可导入的当前投资组合。";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "无法获取此地址的交易。请检查网络连接后重试。";
+"Fetching transactions…" = "正在获取交易…";
+"Fetching transactions… (%lld)" = "正在获取交易…（%lld）";
+"Fetching prices…" = "正在获取价格…";
+"Portfolio %lld" = "投资组合 %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "无法连接到 Kaspa 节点。请检查网络连接后重试。";
+"No Kaspa node answered. Try again in a moment." = "没有 Kaspa 节点响应。请稍后重试。";
+"That doesn't look like a valid server URL." = "这似乎不是有效的服务器 URL。";
+"Nextcloud rejected the username or app password." = "Nextcloud 拒绝了用户名或应用密码。";
+"Sign in to a K account before connecting Nextcloud." = "请先登录 K 账户，再连接 Nextcloud。";
+"Nextcloud returned HTTP %lld." = "Nextcloud 返回了 HTTP %lld。";
+"Unexpected response from the Nextcloud server." = "Nextcloud 服务器返回了意外的响应。";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "备份下载提前中断（%lld / %lld 字节）。服务器上没有任何更改，可以放心重试。";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud 锁定了备份文件（HTTP 423）：另一台设备或同步正在读取或写入它。请一分钟后重试。如果一直出现，说明服务器上的锁已失效 - 请用 occ 清除（开启维护模式、清空文件锁、关闭维护模式）。";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "备份上传被中断：服务器只保存了 %lld / %lld 字节。此设备与 Nextcloud 之间的某个环节正在提前终止大文件上传。";
+"Could not decrypt the backup. It may belong to a different account." = "无法解密此备份。它可能属于其他账户。";
+"The wallet key needed to encrypt the backup is not available." = "无法获取加密备份所需的钱包密钥。";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "此文件不是加密的 KaChat 存档，无法导入。";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "此帖子的币暂时不可用，因此你的更改未保存。请稍后再试。";
+"This post was cancelled on the server, so it won't go out." = "此帖子已在服务器上取消，因此不会发出。";
+"Your changes are saved in Drafts." = "你的更改已保存在草稿中。";
+"Your changes are saved in that account's Drafts." = "你的更改已保存在该账户的草稿中。";
+"Turn Off Posts?" = "关闭帖子？";
+"Turn Off Posts" = "关闭帖子";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 条定时帖子将被取消。其文字会保留在草稿中。";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d 条定时帖子将被取消。其文字会保留在草稿中。";
+"Swap Outcome Unknown" = "兑换结果未知";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "用这些币发送此金额，大部分找零都会变成网络手续费。请稍微提高金额，或先合并此地址。";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "这看起来不是有效的 Kaspa 扩展公钥（kpub）。";
+"The scanned transaction isn't signed." = "扫描的交易未签名。";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "签名后的交易输入数量不同，因此不会广播。";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "签名后的交易输出数量不同，因此不会广播。";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "签名后交易的输出 %lld 与发送签名的内容不符，因此不会广播。";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "签名后交易的输入 %lld 与发送签名的内容不符，因此不会广播。";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "输入 %lld 未签名，因此交易不会广播。";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "有一个签名返回的长度是 %lld 字节而不是 64，因此交易不会广播。";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "输入 %lld 使用了不覆盖整个交易的签名类型，因此不会广播。";

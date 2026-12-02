@@ -1088,8 +1088,6 @@
 "Check your paper" = "Confira seu papel";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "Toque em cada campo e digite essa palavra como você anotou, para ter certeza de que sua cópia está certa.";
 "See My Words Again" = "Ver minhas palavras de novo";
-"Word %lld" = "Palavra %lld";
-"Type word %lld here" = "Digite aqui a palavra %lld";
 "Write down your passphrase" = "Anote sua frase secreta";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "Esta conta também precisa da frase secreta. Só as 12 ou 24 palavras não a recuperam. Digite exatamente, incluindo letras maiúsculas e espaços.";
 "That doesn't match. Check your paper, or go back to see it again." = "Não confere. Confira seu papel ou volte para vê-la de novo.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "Endereço de depósito";
 "Status: %@" = "Status: %@";
 "Swap failed" = "A troca falhou";
-"Already holds this swap - adding it again double-counts it." = "Já contém esta troca – adicioná-la de novo a conta duas vezes.";
-"The swap lands in this portfolio." = "A troca entra neste portfolio.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "Compra de %@ KAS a %@ – escolha a qual portfolio adicioná-la.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "Venda de %@ KAS a %@ – escolha a qual portfolio adicioná-la.";
 "Destination tag (optional)" = "Tag de destino (opcional)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "Pesquisadas as %lld publicações mais recentes. As mais antigas ainda não foram lidas.";
 "Search older posts" = "Pesquisar publicações mais antigas";
 "%lld read" = "%lld lidas";
-"liked your post" = "curtiu sua publicação";
-"disliked your post" = "descurtiu sua publicação";
-"replied to your post" = "respondeu à sua publicação";
-"quoted your post" = "citou sua publicação";
-"reposted your post" = "repostou sua publicação";
 "followed you" = "começou a seguir você";
-"mentioned you in a post" = "mencionou você em uma publicação";
 "tipped your post" = "deu uma gorjeta à sua publicação";
-"interacted with your post" = "interagiu com sua publicação";
 "Bold" = "Negrito";
 "Italic" = "Itálico";
 "Underline" = "Sublinhado";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "Você recebeu cerca de %@ %@";
 "Added to Portfolio" = "Adicionado ao portfólio";
 "What do you want to pay with?" = "Com o que você quer pagar?";
-"What do you want for your Kaspa?" = "O que você quer pelos seus Kaspa?";
 "Sell Kaspa" = "Vender Kaspa";
 "Buy/Sell History" = "Histórico de compra/venda";
 "Sell Kaspa for %@" = "Vender Kaspa por %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld dos seus endereços";
 "Chatting address %@" = "Endereço de chat %@";
 "Spending address %@" = "Endereço de gastos %@";
-"tipped your post: %@" = "deu uma gorjeta no seu post: %@";
 "Back to Top" = "Voltar ao topo";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Os posts ainda não estão disponíveis na Testnet";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "De onde você está vendendo?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Seu Kaspa sai deste endereço, e seus kUSDT chegam nesse mesmo endereço.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Pague com Kaspa de um dos seus endereços. Os kUSDT chegam nesse endereço.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Um endereço com proteção quântica não pode ser usado aqui.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "Toque para abastecer seu Endereço de Chat";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "O endereço em que as pessoas falam com você e pagam você.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "Um endereço novo, nunca usado, para que este pagamento fique separado do seu nome de usuário e das suas conversas.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "Mostre o código QR do seu Endereço de Chat para receber, ou copie o endereço.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "Este endereço não faz parte da conta em que você entrou.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Para vender por kUSDT, escolha um endereço comum: kUSDT não pode ficar em um endereço com proteção quântica.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT não pode ficar em um endereço com proteção quântica, então ele não pode pagar por kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "Alguns endereços continuam visíveis";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "O K não conseguiu verificar seus saldos de kUSDT, então os endereços que podem ter kUSDT continuam na lista. Tente Ocultar Tudo de novo quando estiver conectado.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "O K não conseguiu preparar o endereço onde seu Kaspa chega. Nada foi enviado. Tente de novo.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Compra de %@ KAS – escolha a qual portfólio adicioná-la. O valor é preenchido automaticamente.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Venda de %@ KAS – escolha a qual portfólio adicioná-la. O valor é preenchido automaticamente.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Você não tem kUSDT. Compre kUSDT primeiro e depois use-o para comprar Kaspa.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "De um dos seus endereços. Os kUSDT chegam a esse mesmo endereço.";
 "Pay with Debit Card" = "Pagar com cartão de débito";
 "Pay by card. The kUSDT lands on one of your addresses." = "Pague com cartão. Os kUSDT chegam a um dos seus endereços.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Pague com Kaspa ou cartão de débito. Os kUSDT chegam a um dos seus endereços.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "O pool da Trestly está recebendo sua troca. Mantenha o K aberto; leva alguns segundos.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa com outras criptomoedas";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "Troque entre Kaspa e kUSDT, direto em um dos seus endereços.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Troque entre Kaspa e Bitcoin, Ethereum, USDT e mais.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "Não foi possível acessar a chave de criptografia da carteira.";
+"Unsupported chat history format (version %lld)." = "Formato de histórico de conversa não suportado (versão %lld).";
+"No messages found in the selected archive." = "Nenhuma mensagem encontrada no arquivo selecionado.";
+"No active account. Log in and try again." = "Nenhuma conta ativa. Entre e tente novamente.";
+"The indexer connection is not available. Check Connection Settings and try again." = "A conexão com o indexador não está disponível. Verifique as configurações de conexão e tente novamente.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "A conta ativa mudou durante a ressincronização. As mensagens já recuperadas foram mantidas.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "Não foi possível buscar novamente as solicitações de comunicação no indexador. As mensagens já recuperadas foram mantidas; tente de novo com uma conexão melhor.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "Não foi possível buscar novamente os pagamentos no indexador. As mensagens já recuperadas foram mantidas; tente de novo com uma conexão melhor.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "Não foi possível ressincronizar %lld de %lld conversas. As mensagens já recuperadas foram mantidas; tente de novo com uma conexão melhor.";
+"Update K to use usernames." = "Atualize o K para usar nomes de usuário.";
+"Usernames are still loading. Try again in a moment." = "Os nomes de usuário ainda estão carregando. Tente de novo em instantes.";
+"Something went wrong with usernames. Try again in a moment." = "Algo deu errado com os nomes de usuário. Tente de novo em instantes.";
+"Queen" = "Dama";
+"Rook" = "Torre";
+"Bishop" = "Bispo";
+"Knight" = "Cavalo";
+"Pawn" = "Peão";
+"King" = "Rei";
+"That doesn't look like a valid Kaspa address." = "Isso não parece um endereço Kaspa válido.";
+"No new transactions found for this address." = "Nenhuma transação nova encontrada para este endereço.";
+"No active portfolio to import into." = "Nenhum portfolio ativo para importar.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "Não foi possível buscar as transações deste endereço. Verifique sua conexão e tente de novo.";
+"Fetching transactions…" = "Buscando transações…";
+"Fetching transactions… (%lld)" = "Buscando transações… (%lld)";
+"Fetching prices…" = "Buscando preços…";
+"Portfolio %lld" = "Portfolio %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Não foi possível alcançar um nó Kaspa. Verifique sua conexão e tente novamente.";
+"No Kaspa node answered. Try again in a moment." = "Nenhum nó Kaspa respondeu. Tente novamente em instantes.";
+"That doesn't look like a valid server URL." = "Isso não parece uma URL de servidor válida.";
+"Nextcloud rejected the username or app password." = "O Nextcloud recusou o nome de usuário ou a senha de app.";
+"Sign in to a K account before connecting Nextcloud." = "Entre em uma conta K antes de conectar o Nextcloud.";
+"Nextcloud returned HTTP %lld." = "O Nextcloud retornou HTTP %lld.";
+"Unexpected response from the Nextcloud server." = "Resposta inesperada do servidor Nextcloud.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "O download do backup parou antes do fim (%lld de %lld bytes). Nada foi alterado no servidor, então é seguro tentar novamente.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "O Nextcloud está com o arquivo de backup bloqueado (HTTP 423): outro dispositivo ou sincronização está lendo ou gravando nele agora. Tente novamente em um minuto. Se continuar acontecendo, o bloqueio ficou preso no servidor - remova-o com occ (modo de manutenção ativado, esvaziar os bloqueios de arquivo, desativado).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "O envio do backup foi interrompido: o servidor armazenou %lld de %lld bytes. Algo entre este dispositivo e o Nextcloud está encerrando envios grandes antes do fim.";
+"Could not decrypt the backup. It may belong to a different account." = "Não foi possível descriptografar o backup. Ele pode pertencer a outra conta.";
+"The wallet key needed to encrypt the backup is not available." = "A chave da carteira necessária para criptografar o backup não está disponível.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "Este arquivo não é um arquivo KaChat criptografado, então não pode ser importado.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "As moedas desta publicação não estão disponíveis agora, então suas alterações não foram salvas. Tente novamente em instantes.";
+"This post was cancelled on the server, so it won't go out." = "Esta publicação foi cancelada no servidor, então não será enviada.";
+"Your changes are saved in Drafts." = "Suas alterações foram salvas em Rascunhos.";
+"Your changes are saved in that account's Drafts." = "Suas alterações foram salvas nos Rascunhos daquela conta.";
+"Turn Off Posts?" = "Desativar Publicações?";
+"Turn Off Posts" = "Desativar Publicações";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 publicação agendada será cancelada. O texto fica guardado em Rascunhos.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d publicações agendadas serão canceladas. O texto delas fica guardado em Rascunhos.";
+"Swap Outcome Unknown" = "Resultado da troca desconhecido";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Este valor não pode ser enviado destas moedas sem dar a maior parte do troco como taxa de rede. Tente um valor um pouco maior ou consolide este endereço primeiro.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "Isso não parece uma chave pública estendida Kaspa (kpub) válida.";
+"The scanned transaction isn't signed." = "A transação escaneada não está assinada.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "A transação assinada tem um número diferente de entradas, então não será transmitida.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "A transação assinada tem um número diferente de saídas, então não será transmitida.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "A saída %lld da transação assinada não corresponde ao que foi enviado para assinatura, então não será transmitida.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "A entrada %lld da transação assinada não corresponde ao que foi enviado para assinatura, então não será transmitida.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "A entrada %lld não foi assinada, então a transação não será transmitida.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Uma assinatura voltou com %lld bytes em vez de 64, então a transação não será transmitida.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "A entrada %lld foi assinada com um tipo de assinatura que não cobre a transação inteira, então não será transmitida.";

@@ -1088,8 +1088,6 @@
 "Check your paper" = "紙を見て確認してください";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "各ボックスをタップして、書き留めた単語を入力し、控えが正しいか確認してください。";
 "See My Words Again" = "単語をもう一度見る";
-"Word %lld" = "単語 %lld";
-"Type word %lld here" = "ここに%lld番目の単語を入力";
 "Write down your passphrase" = "パスフレーズを書き留めてください";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "このアカウントにはパスフレーズも必要です。12語または24語だけでは元に戻りません。大文字とスペースも含め、そのとおりに書いてください。";
 "That doesn't match. Check your paper, or go back to see it again." = "一致しません。紙を見て確認するか、戻ってもう一度見てください。";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "入金アドレス";
 "Status: %@" = "ステータス: %@";
 "Swap failed" = "スワップに失敗しました";
-"Already holds this swap - adding it again double-counts it." = "このスワップはすでに含まれています。再度追加すると二重に計上されます。";
-"The swap lands in this portfolio." = "スワップはこのポートフォリオに追加されます。";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "%2$@ で %1$@ KAS を購入 - 追加するポートフォリオを選んでください。";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "%2$@ で %1$@ KAS を売却 - 追加するポートフォリオを選んでください。";
 "Destination tag (optional)" = "宛先タグ（任意）";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "最新の%lld件の投稿を検索しました。それより古い投稿はまだ読み込んでいません。";
 "Search older posts" = "古い投稿を検索";
 "%lld read" = "%lld件読み込み済み";
-"liked your post" = "があなたの投稿にいいねしました";
-"disliked your post" = "があなたの投稿によくないねしました";
-"replied to your post" = "があなたの投稿に返信しました";
-"quoted your post" = "があなたの投稿を引用しました";
-"reposted your post" = "があなたの投稿をリポストしました";
 "followed you" = "があなたをフォローしました";
-"mentioned you in a post" = "が投稿であなたをメンションしました";
 "tipped your post" = "があなたの投稿にチップを送りました";
-"interacted with your post" = "があなたの投稿に反応しました";
 "Bold" = "太字";
 "Italic" = "斜体";
 "Underline" = "下線";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "約%@ %@を受け取りました";
 "Added to Portfolio" = "ポートフォリオに追加しました";
 "What do you want to pay with?" = "何で支払いますか？";
-"What do you want for your Kaspa?" = "Kaspaを何に換えますか？";
 "Sell Kaspa" = "Kaspaを売る";
 "Buy/Sell History" = "購入/売却の履歴";
 "Sell Kaspa for %@" = "Kaspaを売って%@にする";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "あなたのアドレス %lld 件";
 "Chatting address %@" = "チャット用アドレス %@";
 "Spending address %@" = "支払い用アドレス %@";
-"tipped your post: %@" = "があなたの投稿にチップを送りました: %@";
 "Back to Top" = "トップに戻る";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "投稿はまだテストネットでは利用できません";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "どこから売りますか？";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspaはこのアドレスから送られ、kUSDTは同じアドレスに届きます。";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "いずれかのアドレスのKaspaで支払います。kUSDTはそのアドレスに届きます。";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "量子保護アドレスはここでは使えません。";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "タップしてチャットアドレスに入金";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "みんながあなたにメッセージや支払いを送るアドレスです。";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "一度も使われていない新しいアドレスです。この支払いはユーザー名やチャットと切り離されます。";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "チャットアドレスのQRコードを表示して支払いを受け取るか、アドレスをコピーします。";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "このアドレスは、サインイン中のアカウントのものではありません。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDTに売るには通常のアドレスを選んでください。量子保護アドレスにはkUSDTを置けません。";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "量子保護アドレスにはkUSDTを置けないため、このアドレスではkUSDTを買えません。";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "一部のアドレスは表示されたままです";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "KはkUSDTの残高を確認できなかったため、kUSDTを持っている可能性のあるアドレスはリストに残ります。接続できたら、もう一度「すべて非表示」をお試しください。";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "KはKaspaの受け取りアドレスを準備できませんでした。何も送信されていません。もう一度お試しください。";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KASの購入 – 追加するポートフォリオを選んでください。金額は自動で入ります。";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KASの売却 – 追加するポートフォリオを選んでください。金額は自動で入ります。";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDTを持っていません。先にkUSDTを買ってから、それでKaspaを買ってください。";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "あなたのアドレスの1つから。kUSDTは同じアドレスに届きます。";
 "Pay with Debit Card" = "デビットカードで支払う";
 "Pay by card. The kUSDT lands on one of your addresses." = "カードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspaまたはデビットカードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestlyのプールが取引を受け付けています。Kを開いたままにしてください。数秒かかります。";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa とその他の暗号資産";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "あなたのアドレスの一つで、Kaspa と kUSDT の間をスワップします。";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa と Bitcoin、Ethereum、USDT などの間をスワップします。";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "ウォレットの暗号化キーにアクセスできませんでした。";
+"Unsupported chat history format (version %lld)." = "サポートされていないチャット履歴の形式です（バージョン %lld）。";
+"No messages found in the selected archive." = "選択したアーカイブにメッセージが見つかりません。";
+"No active account. Log in and try again." = "アクティブなアカウントがありません。ログインしてもう一度お試しください。";
+"The indexer connection is not available. Check Connection Settings and try again." = "インデクサーに接続できません。接続設定を確認して、もう一度お試しください。";
+"The active account changed while re-syncing. Messages already recovered were kept." = "再同期中にアクティブなアカウントが変わりました。すでに復元されたメッセージは保持されています。";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "インデクサーから通信リクエストを再取得できませんでした。すでに復元されたメッセージは保持されています。接続の良い場所でもう一度お試しください。";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "インデクサーから支払いを再取得できませんでした。すでに復元されたメッセージは保持されています。接続の良い場所でもう一度お試しください。";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "%2$lld件中%1$lld件のチャットを再同期できませんでした。すでに復元されたメッセージは保持されています。接続の良い場所でもう一度お試しください。";
+"Update K to use usernames." = "ユーザー名を使うには K をアップデートしてください。";
+"Usernames are still loading. Try again in a moment." = "ユーザー名を読み込み中です。少ししてからもう一度お試しください。";
+"Something went wrong with usernames. Try again in a moment." = "ユーザー名で問題が発生しました。少ししてからもう一度お試しください。";
+"Queen" = "クイーン";
+"Rook" = "ルーク";
+"Bishop" = "ビショップ";
+"Knight" = "ナイト";
+"Pawn" = "ポーン";
+"King" = "キング";
+"That doesn't look like a valid Kaspa address." = "有効な Kaspa アドレスではないようです。";
+"No new transactions found for this address." = "このアドレスの新しい取引は見つかりませんでした。";
+"No active portfolio to import into." = "インポート先の有効なポートフォリオがありません。";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "このアドレスの取引を取得できませんでした。接続を確認して、もう一度お試しください。";
+"Fetching transactions…" = "取引を取得中…";
+"Fetching transactions… (%lld)" = "取引を取得中…（%lld）";
+"Fetching prices…" = "価格を取得中…";
+"Portfolio %lld" = "ポートフォリオ %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Kaspa ノードに接続できませんでした。接続を確認して、もう一度お試しください。";
+"No Kaspa node answered. Try again in a moment." = "Kaspa ノードから応答がありませんでした。しばらくしてからもう一度お試しください。";
+"That doesn't look like a valid server URL." = "有効なサーバー URL ではないようです。";
+"Nextcloud rejected the username or app password." = "Nextcloud がユーザー名またはアプリパスワードを拒否しました。";
+"Sign in to a K account before connecting Nextcloud." = "Nextcloud に接続する前に K アカウントにサインインしてください。";
+"Nextcloud returned HTTP %lld." = "Nextcloud が HTTP %lld を返しました。";
+"Unexpected response from the Nextcloud server." = "Nextcloud サーバーから予期しない応答がありました。";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "バックアップのダウンロードが途中で止まりました（%lld / %lld バイト）。サーバー上は何も変更されていないので、安全にやり直せます。";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud がバックアップファイルをロックしています（HTTP 423）。別のデバイスまたは同期が現在読み書き中です。1 分後にもう一度お試しください。繰り返し起こる場合は、サーバー上のロックが残っています。occ で解除してください（メンテナンスモードをオン、ファイルロックを空にして、オフ）。";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "バックアップのアップロードが途中で切れました。サーバーに保存されたのは %lld / %lld バイトです。このデバイスと Nextcloud の間の何かが、大きなアップロードを途中で終わらせています。";
+"Could not decrypt the backup. It may belong to a different account." = "バックアップを復号できませんでした。別のアカウントのものかもしれません。";
+"The wallet key needed to encrypt the backup is not available." = "バックアップの暗号化に必要なウォレットの鍵を利用できません。";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "このファイルは暗号化された KaChat アーカイブではないため、読み込めません。";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "この投稿のコインは現在利用できないため、変更は保存されませんでした。少し待ってからもう一度お試しください。";
+"This post was cancelled on the server, so it won't go out." = "この投稿はサーバー上でキャンセルされたため、送信されません。";
+"Your changes are saved in Drafts." = "変更は下書きに保存されています。";
+"Your changes are saved in that account's Drafts." = "変更はそのアカウントの下書きに保存されています。";
+"Turn Off Posts?" = "投稿をオフにしますか？";
+"Turn Off Posts" = "投稿をオフにする";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "予約済みの投稿1件がキャンセルされます。本文は下書きに保存されます。";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "予約済みの投稿%d件がキャンセルされます。本文は下書きに保存されます。";
+"Swap Outcome Unknown" = "スワップの結果が不明";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "このコインからこの金額を送ると、おつりのほとんどがネットワーク手数料になってしまいます。少し多めの金額にするか、先にこのアドレスを統合してください。";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "有効なKaspa拡張公開鍵（kpub）ではないようです。";
+"The scanned transaction isn't signed." = "スキャンしたトランザクションは署名されていません。";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "署名済みトランザクションの入力数が異なるため、ブロードキャストしません。";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "署名済みトランザクションの出力数が異なるため、ブロードキャストしません。";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "署名済みトランザクションの出力%lldが署名に送った内容と一致しないため、ブロードキャストしません。";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "署名済みトランザクションの入力%lldが署名に送った内容と一致しないため、ブロードキャストしません。";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "入力%lldが署名されていないため、トランザクションをブロードキャストしません。";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "署名の長さが64バイトではなく%lldバイトで返ってきたため、トランザクションをブロードキャストしません。";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "入力%lldはトランザクション全体を対象としない署名タイプで署名されているため、ブロードキャストしません。";

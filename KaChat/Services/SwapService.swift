@@ -74,9 +74,9 @@ final class SwapService: ObservableObject {
     /// the Chatting Address (audit 2026-11-28 L6). None for other coins (paid from elsewhere).
     /// Only an address of the signed-in account (audit 2026-11-29): a pick carried over from
     /// another account is never a refund address; the Chatting Address stands in for it.
-    private func saleRefundAddress(from: SwapCoin) -> String? {
+    private func saleRefundAddress(from: SwapCoin, source: TrestlyTarget?) -> String? {
         guard from == .kas else { return nil }
-        if let target = kusdtTarget, let index = target.spendingIndex, !WalletManager.isQuantumIndex(index),
+        if let target = source, let index = target.spendingIndex, !WalletManager.isQuantumIndex(index),
            WalletManager.shared.isOwnRegularAddress(target.address, spendingIndex: index) {
             return target.address
         }
@@ -131,6 +131,11 @@ final class SwapService: ObservableObject {
     /// this no longer matches, because Swap closed, the account changed or a newer trade started
     /// (audit 2026-12-01 M4).
     private var kusdtSession: UUID?
+    /// The Swap screen's ChangeNOW exchange now being created, as `kusdtSession` is for kUSDT
+    /// (audit 2026-12-01-3 W1): a create still in flight when Swap closes, the account changes or
+    /// a newer swap starts only files its exchange into the history. It never touches the next
+    /// swap's state, amounts or payout address.
+    private var changeNowSession: UUID?
     /// "Swapped 10 KAS for 0.26 kUSDT", for the screen's toast; cleared once shown.
     @Published var notice: String?
 
@@ -225,6 +230,7 @@ final class SwapService: ObservableObject {
     private init() {
         account = Self.currentAccount
         history = Self.loadHistory(account: account)
+        savedIds = history.map(\.id)
         refreshToAddress()
         // `$currentWallet` fires before the value is set, so the change is handled on the next
         // turn of the main queue, once the new account is in place.
@@ -251,6 +257,7 @@ final class SwapService: ObservableObject {
         account = now
         sellSourceBySwapId = [:]
         history = Self.loadHistory(account: now)
+        savedIds = history.map(\.id)
         estimateTask?.cancel()
         kusdtFrom = nil
         kusdtQuote = nil
@@ -264,6 +271,7 @@ final class SwapService: ObservableObject {
         estimateState = EstimateUiState()
         // a kUSDT approval of the last account's is declined, never shown to this one (M4)
         endKusdtSession()
+        changeNowSession = nil
         createSwapState = CreateSwapUiState()
         refreshToAddress()
         // `agreementsAccepted` is per account
@@ -276,6 +284,8 @@ final class SwapService: ObservableObject {
     /// runs on: its outcome still lands in the history and the bell.
     func swapScreenClosed() {
         endKusdtSession()
+        // a ChangeNOW create still in flight only files its exchange (audit 2026-12-01-3 W1)
+        changeNowSession = nil
         if createSwapState.status == .creating { createSwapState = CreateSwapUiState() }
     }
 
@@ -303,6 +313,9 @@ final class SwapService: ObservableObject {
         if coin != otherCoin {
             clearCreatedSwap()
             payoutExtraIdText = ""
+            // an address typed for another network isn't one for this coin (audit 2026-12-01-2
+            // L5: an Ethereum address stayed for USDT on BNB Smart Chain)
+            if coin.network != otherCoin.network { payoutAddressText = "" }
         }
         otherCoin = coin
         // Trestly's pool quotes from what you send, so a typed "You Get" moves to "You Send"
@@ -316,6 +329,7 @@ final class SwapService: ObservableObject {
 
     /// Swap from another address (kUSDT): the quote is that address's to make again.
     func setKusdtFrom(_ target: TrestlyTarget?) {
+        if target?.address != kusdtFrom?.address { clearSwapFailure() }
         kusdtFrom = target
         rescheduleEstimate()
     }
@@ -343,6 +357,7 @@ final class SwapService: ObservableObject {
     /// "You Send" typed: the "You Get" figure is now stale, so it clears until the quote lands.
     /// Cleaned as every amount field is: "1,5" becomes "1.5", never 15 (audit 2026-11-24 #3).
     func setAmountText(_ text: String) {
+        clearSwapFailure()
         amountText = capped(KaspaUnit.sanitizeAmountInput(text), sendSide: true)
         editedSide = .send
         receiveAmountText = ""
@@ -374,6 +389,7 @@ final class SwapService: ObservableObject {
 
     /// "You Get" typed: the reverse quote will fill "You Send" with what that costs.
     func setReceiveAmountText(_ text: String) {
+        clearSwapFailure()
         receiveAmountText = capped(KaspaUnit.sanitizeAmountInput(text), sendSide: false)
         editedSide = .get
         amountText = ""
@@ -662,6 +678,10 @@ final class SwapService: ObservableObject {
         let from = fromCoin
         let to = toCoin
         let startedOn = account
+        // A sale's address as it is now, when the exchange is asked for: its refund address and
+        // the address Send KAS from K pays from, whatever is picked while ChangeNOW answers
+        // (audit 2026-12-01-2 L8)
+        let saleSource: TrestlyTarget? = from == .kas ? kusdtTarget : nil
         // the payout's tag, for a coin that may need one (audit 2026-11-24 #1)
         let extraId: String? = {
             guard to.needsMemo else { return nil }
@@ -677,8 +697,13 @@ final class SwapService: ObservableObject {
         }
 
         createSwapState = CreateSwapUiState(status: .creating)
+        // this create's session: Swap closing, an account switch or a newer swap ends it (W1)
+        let session = UUID()
+        changeNowSession = session
 
         Task {
+            // Swap closed before ChangeNOW was asked: nothing is created, nothing on screen touched
+            guard changeNowSession == session else { return }
             let payoutAddress: String
             // Swapping into KAS lands in a fresh, never-used spending address by default (rather
             // than the active one, so exchange-received coins can't be chain-linked to everyday
@@ -698,6 +723,7 @@ final class SwapService: ObservableObject {
                           let derived = WalletManager.shared.spendingAddress(at: freshIndex),
                           derived.lowercased() == toAddress.lowercased(),
                           WalletManager.shared.isOwnRegularAddress(derived, spendingIndex: freshIndex) else {
+                        changeNowSession = nil
                         createSwapState = CreateSwapUiState(
                             status: .failed,
                             errorMessage: AppLocalization.string("K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again.")
@@ -718,11 +744,15 @@ final class SwapService: ObservableObject {
             // the account changed while the address was found: it may be the other account's
             // (audit 2026-11-24 #5)
             guard startedOn == account else {
-                createSwapState = CreateSwapUiState()
+                if changeNowSession == session { changeNowSession = nil; createSwapState = CreateSwapUiState() }
                 return
             }
+            // Swap closed while the address was revealed: ChangeNOW isn't asked, and the state now
+            // on screen belongs to whatever swap is open (audit 2026-12-01-3 W1)
+            guard changeNowSession == session else { return }
 
             guard !payoutAddress.isEmpty else {
+                changeNowSession = nil
                 createSwapState = CreateSwapUiState(
                     status: .failed,
                     errorMessage: String(format: AppLocalization.string("Enter an address to receive the %@."), to.displayName)
@@ -739,10 +769,13 @@ final class SwapService: ObservableObject {
                     fromAmount: amountStr,
                     address: payoutAddress,
                     extraId: extraId,
-                    refundAddress: saleRefundAddress(from: from)
+                    refundAddress: saleRefundAddress(from: from, source: saleSource)
                 )
                 guard let payinAddress = response.payinAddress?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !payinAddress.isEmpty else {
+                    // a closed session's failure is said on no screen: no exchange to pay (W1)
+                    guard changeNowSession == session else { return }
+                    changeNowSession = nil
                     createSwapState = CreateSwapUiState(
                         status: .failed,
                         errorMessage: AppLocalization.string("ChangeNOW didn't return a deposit address.")
@@ -753,6 +786,8 @@ final class SwapService: ObservableObject {
                 // coins and the amount. Otherwise its deposit address isn't shown (audit 2026-11-24 #6).
                 guard Self.answerMatches(response, from: from, to: to, amount: amount,
                                     payoutAddress: payoutAddress, extraId: extraId) else {
+                    guard changeNowSession == session else { return }
+                    changeNowSession = nil
                     createSwapState = CreateSwapUiState(
                         status: .failed,
                         errorMessage: AppLocalization.string("ChangeNOW's answer doesn't match this swap, so K didn't show its deposit address. Nothing was sent.")
@@ -785,11 +820,18 @@ final class SwapService: ObservableObject {
                 // filed under the account it was made on, even if that changed meanwhile
                 guard startedOn == account else {
                     Self.appendToStoredHistory(transaction, account: startedOn)
-                    createSwapState = CreateSwapUiState()
+                    if changeNowSession == session { changeNowSession = nil; createSwapState = CreateSwapUiState() }
                     return
                 }
                 history.insert(transaction, at: 0)
                 saveHistory()
+                // a sale: its Kaspa goes from the address it was asked from (Send KAS from K)
+                if let saleSource { sellSourceBySwapId[transaction.id] = saleSource }
+                // Swap closed (or a newer swap started) while ChangeNOW answered: the exchange is
+                // in Buy/Sell History, where its deposit can still be paid, and the screen now
+                // open keeps its own amounts, picked address and state (audit 2026-12-01-3 W1)
+                guard changeNowSession == session else { return }
+                changeNowSession = nil
 
                 createSwapState = CreateSwapUiState(
                     status: .success,
@@ -803,6 +845,8 @@ final class SwapService: ObservableObject {
                 toChatting = false
                 refreshToAddress()
             } catch {
+                guard changeNowSession == session else { return }
+                changeNowSession = nil
                 guard startedOn == account else {
                     createSwapState = CreateSwapUiState()
                     return
@@ -852,6 +896,14 @@ final class SwapService: ObservableObject {
         return true
     }
 
+    /// The last attempt's failure, said on the step that made it (`SwapFailureNote`), goes once
+    /// something is changed or the step shows again: it was about that attempt (audit
+    /// 2026-12-01-2 M1).
+    func clearSwapFailure() {
+        guard createSwapState.status == .failed else { return }
+        createSwapState = CreateSwapUiState()
+    }
+
     /// The created exchange's deposit card goes once the coin, direction or account changes: it
     /// belongs to the exchange made, not to the coins picked now (audit 2026-11-24 #2).
     private func clearCreatedSwap() {
@@ -869,6 +921,8 @@ final class SwapService: ObservableObject {
         let paying = "\(amountText) \(buying ? "KAS" : "kUSDT")"
         kusdtExecutingSummary = receiveAmountText.isEmpty ? paying
             : "\(paying) → \(receiveAmountText) \(buying ? "kUSDT" : "KAS")"
+        let summary = kusdtExecutingSummary
+        let startedOn = account
         // this trade's session: Swap closing, an account switch or a newer trade ends it (M4)
         let session = UUID()
         kusdtSession = session
@@ -907,6 +961,12 @@ final class SwapService: ObservableObject {
                 kusdtSession = nil
                 createSwapState = CreateSwapUiState()
             } catch {
+                // A trade that may have gone out goes in the bell too, whether or not Swap is still
+                // open (audit 2026-12-01-2 M3: swiped away during "Sending…", nothing said so), and
+                // in the bell of the account it started on, even after a switch (2026-12-01-3 W4)
+                if let failure = error as? TrestlyProvider.ProviderError, failure.maybeSent {
+                    TrestlyTrade.recordMaybeSent(failure, summary: summary, account: startedOn)
+                }
                 guard kusdtSession == session else { return }
                 kusdtSession = nil
                 createSwapState = CreateSwapUiState(status: .failed, errorMessage: Self.message(error))
@@ -954,9 +1014,7 @@ final class SwapService: ObservableObject {
             var stored = Self.loadStoredHistory(account: owner)
             guard !stored.contains(where: { $0.id == txid }) else { return }
             stored.insert(swap, at: 0)
-            if let data = try? JSONEncoder().encode(stored) {
-                UserDefaults.standard.set(data, forKey: Self.historyKey(account: owner))
-            }
+            Self.storeHistory(stored, account: owner)
             return
         }
         guard !history.contains(where: { $0.id == txid }) else { return }
@@ -980,11 +1038,31 @@ final class SwapService: ObservableObject {
               let status = response.status else { return nil }
         // only a change is written: each write republished the history and re-saved all of it,
         // every 10 s on the deposit screen (audit 2026-11-27 L18)
-        if let index = history.firstIndex(where: { $0.id == id }), history[index].status != status {
-            history[index].status = status
-            saveHistory()
+        if let index = history.firstIndex(where: { $0.id == id }) {
+            var swap = history[index]
+            swap.status = status
+            // a finished swap keeps what really moved, not the quote (audit 2026-12-01-3 W5)
+            if status.lowercased() == "finished" {
+                if let from = response.amountFrom?.value, from > 0 { swap.fromAmount = Self.amountText(from) }
+                if let to = response.amountTo?.value, to > 0 { swap.toAmount = Self.amountText(to) }
+            }
+            if swap != history[index] {
+                history[index] = swap
+                saveHistory()
+            }
         }
         return status
+    }
+
+    /// A ChangeNOW amount as the history stores it: plain digits, no grouping or exponent.
+    private static func amountText(_ value: Double) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.numberStyle = .decimal
+        f.usesGroupingSeparator = false
+        f.maximumFractionDigits = 8
+        f.minimumFractionDigits = 0
+        return f.string(from: NSNumber(value: value)) ?? String(value)
     }
 
     /// K sent the deposit for this swap ("Send KAS from K"): kept on the swap, so the screen stops
@@ -1061,8 +1139,51 @@ final class SwapService: ObservableObject {
             timestamp: prefill.timestamp,
             pricePerKas: prefill.currency == nil ? nil : prefill.fiatValue / prefill.amountKas,
             priceCurrency: prefill.currency,
-            notes: prefill.notes
+            notes: prefill.notes,
+            otherKeys: Self.kaspaTxIds(of: swap)
         )
+    }
+
+    /// The swap's own Kaspa transactions, under which it may also be in a portfolio (added from
+    /// that address's history, as a plain transaction): a Trestly trade's id is its Kaspa txid,
+    /// and a ChangeNOW sale K paid has its deposit's (audit 2026-12-01-2 M11).
+    static func kaspaTxIds(of swap: SwapTransaction) -> [String] {
+        var ids: [String] = []
+        if swap.isTrestly { ids.append(swap.id) }
+        if let sent = swap.kasSendTxId, !sent.isEmpty, !ids.contains(sent) { ids.append(sent) }
+        return ids
+    }
+
+    /// Whether a portfolio holds this swap: under its swap key (`changenow:<id>`) or one of its
+    /// Kaspa transactions (M11).
+    static func isInPortfolio(_ swap: SwapTransaction, keys: Set<String>) -> Bool {
+        keys.contains(PortfolioViewModel.swapSourceTxId(swap.id)) || kaspaTxIds(of: swap).contains { keys.contains($0) }
+    }
+
+    /// The other keys a Kaspa transaction may be in a portfolio under: the swap it was part of,
+    /// added from Buy/Sell History (a Trestly trade with this txid, or a ChangeNOW sale whose
+    /// deposit K paid with it) (M11). Read from the signed-in account's saved history.
+    static func portfolioKeys(forKaspaTxId txId: String) -> [String] {
+        guard !txId.isEmpty else { return [] }
+        var keys = [PortfolioViewModel.swapSourceTxId(txId)]
+        for swap in decodedStoredHistory(account: currentAccount)
+        where swap.id != txId && swap.kasSendTxId == txId {
+            keys.append(PortfolioViewModel.swapSourceTxId(swap.id))
+        }
+        return keys
+    }
+
+    /// The Kaspa transactions of the signed-in account's swaps that `keys` (one portfolio's
+    /// `sourceTxId`s) already hold as a swap, added from Buy/Sell History: Import Address leaves
+    /// these out, so a swap isn't counted twice (audit 2026-12-01-3 W2). The reverse of
+    /// `portfolioKeys(forKaspaTxId:)`, worked out once for a whole import.
+    static func kaspaTxIdsHeldAsSwaps(keys: Set<String>) -> Set<String> {
+        guard !keys.isEmpty else { return [] }
+        var ids = Set<String>()
+        for swap in decodedStoredHistory(account: currentAccount) where isInPortfolio(swap, keys: keys) {
+            ids.formUnion(kaspaTxIds(of: swap))
+        }
+        return ids
     }
 
     /// The swaps some portfolio of this account holds right now, as `swapSourceTxId` keys, read
@@ -1076,8 +1197,13 @@ final class SwapService: ObservableObject {
         return Set(rows.compactMap(\.sourceTxId))
     }
 
+    /// Moves on every Add to Portfolio of a swap: the screens showing "Added to Portfolio" read
+    /// the ledger again (M11).
+    @Published private(set) var portfolioRevision = 0
+
     /// Ticks the history entry once Add to Portfolio saved it.
     func markAddedToPortfolio(swapId: String) {
+        portfolioRevision += 1
         guard let index = history.firstIndex(where: { $0.id == swapId }) else { return }
         history[index].addedToPortfolio = true
         saveHistory()
@@ -1148,15 +1274,39 @@ final class SwapService: ObservableObject {
         if let legacy = defaults.data(forKey: legacyHistoryKey) {
             if defaults.data(forKey: historyKey(account: account)) == nil {
                 defaults.set(legacy, forKey: historyKey(account: account))
+                // counted again from the list now saved
+                defaults.removeObject(forKey: historyCountKey(account: account))
             }
             defaults.removeObject(forKey: legacyHistoryKey)
         }
-        guard let data = defaults.data(forKey: historyKey(account: account)),
+        return decodedStoredHistory(account: account).sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// The account's saved list as it is, with no legacy migration (that's the service's start).
+    private static func decodedStoredHistory(account: String?) -> [SwapTransaction] {
+        guard let account, let data = UserDefaults.standard.data(forKey: historyKey(account: account)),
               let decoded = try? JSONDecoder().decode([SwapTransaction].self, from: data) else {
             return []
         }
-        return decoded.sorted { $0.createdAt > $1.createdAt }
+        return decoded
     }
+
+    /// How many swaps an account's saved list holds, kept beside it so the Wallet card reads a
+    /// number, not the whole list (audit 2026-12-01-2 L36).
+    private static func historyCountKey(account: String) -> String {
+        "kachat_swap_history_count_\(account)"
+    }
+
+    /// An account's list saved, with its count.
+    private static func storeHistory(_ list: [SwapTransaction], account: String) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
+        UserDefaults.standard.set(data, forKey: historyKey(account: account))
+        UserDefaults.standard.set(list.count, forKey: historyCountKey(account: account))
+    }
+
+    /// The swap ids last saved: the Wallet card is told only when they change (a swap added or
+    /// deleted), never on a status refresh (L36).
+    private var savedIds: [String] = []
 
     private func saveHistory() {
         history.sort { $0.createdAt > $1.createdAt }
@@ -1165,19 +1315,36 @@ final class SwapService: ObservableObject {
         // the sample kUSDT swap (`debugKusdtSwap`) is shown, never saved
         if let fake = Self.debugKusdtSwap(account: account) { stored.removeAll { $0.id == fake.id } }
         #endif
-        guard let account, let data = try? JSONEncoder().encode(stored) else { return }
-        UserDefaults.standard.set(data, forKey: Self.historyKey(account: account))
+        guard let account else { return }
+        Self.storeHistory(stored, account: account)
+        let ids = stored.map(\.id)
+        guard ids != savedIds else { return }
+        savedIds = ids
         NotificationCenter.default.post(name: Self.historyDidChange, object: nil)
     }
 
-    /// Buy/Sell History changed (a swap added, updated or deleted): the Wallet card's count.
+    /// Buy/Sell History changed (a swap added or deleted): the Wallet card's count.
     static let historyDidChange = Notification.Name("SwapService.historyDidChange")
 
-    /// How many swaps the signed-in account's Buy/Sell History holds, read from what's saved, so
+    /// How many swaps the signed-in account's Buy/Sell History holds, read from the count saved
+    /// beside it (the list decoded once if there's none yet, with no legacy migration: L36), so
     /// the Wallet card can show it without starting the service (whose start holds a fresh
     /// payout address).
     static func savedHistoryCount() -> Int {
-        loadHistory(account: currentAccount).count
+        guard let account = currentAccount else { return 0 }
+        var count: Int
+        if let saved = UserDefaults.standard.object(forKey: historyCountKey(account: account)) as? Int {
+            count = saved
+        } else {
+            count = decodedStoredHistory(account: account).count
+            if UserDefaults.standard.data(forKey: historyKey(account: account)) != nil {
+                UserDefaults.standard.set(count, forKey: historyCountKey(account: account))
+            }
+        }
+        #if DEBUG
+        if debugKusdtSwap(account: account) != nil { count += 1 }
+        #endif
+        return count
     }
 
     /// An exchange created for an account that is no longer the open one: into its stored list.
@@ -1186,8 +1353,7 @@ final class SwapService: ObservableObject {
         var list = loadStoredHistory(account: account)
         list.insert(transaction, at: 0)
         list.sort { $0.createdAt > $1.createdAt }
-        guard let data = try? JSONEncoder().encode(list) else { return }
-        UserDefaults.standard.set(data, forKey: historyKey(account: account))
+        storeHistory(list, account: account)
     }
 
     /// The account is being removed (`WalletManager.removeLocalData`): its swap history and its
@@ -1195,6 +1361,7 @@ final class SwapService: ObservableObject {
     static func removeAllData(forWalletAddress address: String) {
         let account = address.lowercased()
         UserDefaults.standard.removeObject(forKey: historyKey(account: account))
+        UserDefaults.standard.removeObject(forKey: historyCountKey(account: account))
         for version in 1...agreementsVersion {
             UserDefaults.standard.removeObject(forKey: agreementsStorageKey(version: version, account: account))
         }

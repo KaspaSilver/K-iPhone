@@ -248,12 +248,18 @@ final class TrestlyProvider: NSObject, ObservableObject, WKScriptMessageHandlerW
         }
         tradeInFlight = true
         defer { tradeInFlight = false }
+        let startedOn = TrestlyTrade.currentAccount
         let done: TrestlyTrade.Done
         do {
             done = try await TrestlyTrade.run(method: method, params: params, target: target,
                                               ask: { await self.ask($0) }, isClosed: { self.closed })
         } catch let error as ProviderError where error.code == Code.rejected {
             declinedAt = Date()
+            throw error
+        } catch let error as ProviderError where error.maybeSent {
+            // as Swap's: a trade that may have gone out is in the bell of the account it started
+            // on, even when the page is closed by then (audit 2026-12-01-3 W4)
+            TrestlyTrade.recordMaybeSent(error, summary: "", account: startedOn)
             throw error
         }
         if method == "kusdt_swap", let text = TrestlyTrade.recordSwap(done, target: target) {

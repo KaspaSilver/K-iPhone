@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UIKit
 
@@ -801,10 +802,13 @@ struct ExplorerTransactionView: View {
     let transaction: ExplorerTransaction
     @State private var toast: String?
     @State private var showPayload = false
+    /// Read in `body` so the USD line redraws when a price lands (`ExplorerPriceRedraw`).
+    @State private var priceStamp = 0
     private var own: String? { WalletManager.shared.currentWallet?.publicAddress }
 
     var body: some View {
         let tx = transaction
+        let _ = priceStamp
         ScrollView {
             VStack(spacing: 16) {
                 hero(tx)
@@ -827,6 +831,7 @@ struct ExplorerTransactionView: View {
             }
         }
         .toast(message: toast)
+        .modifier(ExplorerPriceRedraw(stamp: $priceStamp))
     }
 
     private func hero(_ tx: ExplorerTransaction) -> some View {
@@ -1155,6 +1160,8 @@ struct ExplorerAddressView: View {
     @State private var toast: String?
     @State private var page: Page = .history
     @State private var showQR = false
+    /// Read in `body` so the USD lines redraw when a price lands (`ExplorerPriceRedraw`).
+    @State private var priceStamp = 0
 
     /// History and Assets (owner, 2026-11-25: the Coins page is gone).
     enum Page: Hashable { case history, assets }
@@ -1219,6 +1226,7 @@ struct ExplorerAddressView: View {
     }
 
     var body: some View {
+        let _ = priceStamp
         ScrollView {
             VStack(spacing: 16) {
                 hero
@@ -1246,6 +1254,7 @@ struct ExplorerAddressView: View {
         }
         .sheet(isPresented: $showQR) { qrSheet }
         .toast(message: toast)
+        .modifier(ExplorerPriceRedraw(stamp: $priceStamp))
     }
 
     private var hero: some View {
@@ -2261,6 +2270,21 @@ struct ExplorerRowStyle: ButtonStyle {
 
 // MARK: - Formatting
 
+/// Bumps `stamp` when a price the USD lines read lands: the Explorer's own (its network numbers)
+/// or the app's saved one. A page reads `stamp` in its body, so a "–" becomes the worth once a
+/// price arrives (audit 2026-12-01-3 R6). Prices land every few minutes at most, so redrawing the
+/// page then costs nothing; a new block doesn't redraw it.
+private struct ExplorerPriceRedraw: ViewModifier {
+    @Binding var stamp: Int
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(ExplorerLive.shared.$stats.map { $0?.priceUSD }.removeDuplicates().dropFirst()) { _ in stamp &+= 1 }
+            .onReceive(KasPriceModel.shared.$currentPriceUsd.removeDuplicates().dropFirst()) { _ in stamp &+= 1 }
+            .onReceive(KasPriceModel.shared.$otherCurrencyPriceRevision.removeDuplicates().dropFirst()) { _ in stamp &+= 1 }
+    }
+}
+
 enum ExplorerFormat {
     private static let groupedFormatter: NumberFormatter = {
         let f = NumberFormatter()
@@ -2358,9 +2382,37 @@ enum ExplorerFormat {
         return "\(kas.formatted(.number.notation(.compactName).precision(.fractionLength(0...2)))) \(KaspaUnit.symbol)"
     }
 
+    /// The Explorer's own price once its network numbers have loaded, else the app's saved USD
+    /// price (an address or transaction opened straight from a link, before the Explorer home
+    /// ran, read "$0.00" for a funded address). "–" when neither knows a price: an unknown
+    /// value is never shown as 0.
     @MainActor static func usd(_ sompi: UInt64) -> String {
-        let value = Double(sompi) / 100_000_000 * (ExplorerLive.shared.stats?.priceUSD ?? 0)
-        return value.formatted(.currency(code: "USD"))
+        let explorerPrice = ExplorerLive.shared.stats?.priceUSD ?? 0
+        let price = explorerPrice > 0 ? explorerPrice : (savedUSDPrice() ?? 0)
+        guard price > 0 else { return "–" }
+        return (Double(sompi) / 100_000_000 * price).formatted(.currency(code: "USD"))
+    }
+
+    /// How old the app's saved USD price may be and still stand in: a page shows "–" rather
+    /// than a worth from a price saved weeks ago (audit 2026-12-01-3 R6).
+    private static let savedPriceMaxAge: TimeInterval = 24 * 3600
+    /// The price model's state when it last had no recent USD price. `freshPrice` starts a
+    /// fetch when it has none, and this is read from view bodies, so it's asked again only once
+    /// a price landed (the state moved) or a minute passed.
+    @MainActor private static var noSavedPrice: (at: Date, currentPrice: Double?, revision: Int)?
+
+    @MainActor private static func savedUSDPrice() -> Double? {
+        let model = KasPriceModel.shared
+        if let none = noSavedPrice, Date().timeIntervalSince(none.at) < 60,
+           none.currentPrice == model.currentPriceUsd, none.revision == model.otherCurrencyPriceRevision {
+            return nil
+        }
+        if let price = model.freshPrice(in: .usDollar, maxAge: savedPriceMaxAge) {
+            noSavedPrice = nil
+            return price
+        }
+        noSavedPrice = (Date(), model.currentPriceUsd, model.otherCurrencyPriceRevision)
+        return nil
     }
 
     /// What a transaction moved: kUSDT for a token transaction, else KAS; "–" when it can't be

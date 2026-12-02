@@ -7,68 +7,6 @@ import PhotosUI
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Resolves a fresh receive address before drawing the QR, so the code on screen is never
-/// one that has already appeared on chain.
-///
-/// A view of its own rather than resolving in the NavigationLink's destination builder: that
-/// builder is evaluated eagerly while the row is merely on screen, so any work in it would
-/// run whether or not the user ever taps, and it cannot await.
-/// Opened from Wallet's Receive button. Never substitutes the
-/// CHATTING address for the spending role; if nothing can be derived this instant (locked
-/// keychain) it says so rather than showing the wrong address.
-struct ReceiveKaspaQRView: View {
-    @EnvironmentObject private var walletManager: WalletManager
-    @State private var address: String?
-    @State private var resolving = true
-
-    var body: some View {
-        Group {
-            if let address {
-                // the shared receive screen (owner's design, 2026-11-19, from kUSDT's): a fresh
-                // REGULAR address, which takes kUSDT as well as Kaspa
-                AddressReceiveView(
-                    title: AppLocalization.string("Receive Kaspa"),
-                    address: address,
-                    addressLabel: walletManager.ownAddressLabel(for: address),
-                    privacyNote: ReceiveNotes.freshAddress,
-                    notes: [
-                        ReceiveNotes.kaspaAndKusdt,
-                        ReceiveNote(kind: .info, text: AppLocalization.string("It lands in this account and shows in your spending total. Use it for everything except .kachat names.")),
-                    ],
-                    icon: { KaspaLogoIcon() }
-                )
-            } else if resolving {
-                ProgressView("Preparing a fresh address")
-                    .font(.subheadline)
-                    .padding()
-            } else {
-                Text("Spending address is unlocking — go back and try again.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .padding()
-            }
-        }
-        .task {
-            guard address == nil else { return }
-            // Warmed on Wallet's appear - when it is there this screen draws immediately,
-            // and the check below is a no-op re-confirmation rather than something the user
-            // waits behind.
-            if let warmed = ReceiveAddressWarmCache.address(for: walletManager.currentWallet?.publicAddress) {
-                address = warmed
-                resolving = false
-            }
-            // shown now: it goes on the Manage Addresses list (and is watched for payments)
-            let resolved = await walletManager.freshReceiveAddress(revealing: true)
-            // Only swap if the warmed answer went stale between warming and opening. A QR is
-            // scanned the instant it appears, so it must not change under a pointed camera
-            // for any lesser reason.
-            if resolved != address { address = resolved }
-            ReceiveAddressWarmCache.store(resolved, for: walletManager.currentWallet?.publicAddress)
-            resolving = false
-        }
-    }
-}
-
 
 /// Your Domains, as a card on the Wallet tab (owner's call, 2026-11-19: it moved there from
 /// Profile, beside the Chatting Address card, as KaPay has it). Only .kachat names since
@@ -1611,31 +1549,20 @@ struct WithdrawKaspaView: View {
                     .padding(.top, 8)
 
                 VStack(alignment: .leading, spacing: 14) {
-                    reviewRow("To") {
-                        if isCompoundMode {
+                    // both sides with their picture, name and full address (owner, 2026-12-01)
+                    if isCompoundMode {
+                        reviewRow("To") {
                             Text("This address (consolidating)")
-                        } else {
-                            VStack(alignment: .trailing, spacing: 2) {
-                                if let name = recipientName {
-                                    Text(verbatim: name).fontWeight(.semibold)
-                                }
-                                Text(verbatim: effectiveAddress)
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                            }
                         }
+                    } else {
+                        SendReviewParty(label: "To", address: effectiveAddress, name: recipientName, isRecipient: true)
                     }
                     Divider()
-                    reviewRow("From") {
-                        VStack(alignment: .trailing, spacing: 2) {
+                    if let address = isCompoundMode ? fromAddress : source.address {
+                        SendReviewParty(label: "From", address: address, fallbackName: sourceTitle)
+                    } else {
+                        reviewRow("From") {
                             Text(verbatim: sourceTitle).fontWeight(.semibold)
-                            if let address = isCompoundMode ? fromAddress : source.address {
-                                Text(verbatim: "\(address.prefix(14))...\(address.suffix(6))")
-                                    .font(.caption.monospaced())
-                                    .foregroundColor(.secondary)
-                            }
                         }
                     }
                     Divider()
@@ -2419,7 +2346,9 @@ struct InAppBrowserScreen: View {
             // only the browsing pause: a tab that paused discovery keeps it paused (audit
             // 2026-12-01 L20)
             await NodePoolService.shared.resumeDiscoveryAfterBrowsing()
-            ChatService.shared.startPolling()
+            // The fallback poll only where the tab logic would run it: off Chats it stays
+            // stopped, and switching to Chats starts it (audit 2026-12-01-2 L33).
+            if MainTabView.chatsOnScreenNow { ChatService.shared.startPolling() }
             if AppSettings.load().notificationMode == .remotePush {
                 await ChatService.shared.resumeUtxoSubscriptionForRemotePush()
             }

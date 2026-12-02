@@ -53,11 +53,14 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
     private var declinedAt: Date?
     private var running = 0
     private let uuid = UUID().uuidString.lowercased()
+    /// Bought as kUSDT only (Buy kUSDT with Debit Card): the order is kept as such (L7).
+    let kusdtOnly: Bool
 
-    init(target: TrestlyTarget, siteURL: URL, address: String) {
+    init(target: TrestlyTarget, siteURL: URL, address: String, kusdtOnly: Bool = false) {
         self.target = target
         self.allowedOrigin = (siteURL.host?.lowercased() ?? "", siteURL.port ?? 443)
         self.address = address
+        self.kusdtOnly = kusdtOnly
     }
 
     func install(in configuration: WKWebViewConfiguration) {
@@ -213,7 +216,8 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
             return try await signPermit(params)
         case "k_session":
             if let report = params as? [String: Any], let session = report["session"] as? String {
-                CardBuyTracker.shared.follow(session: session, target: target, paid: report["paid"] as? Bool == true)
+                CardBuyTracker.shared.follow(session: session, target: target, paid: report["paid"] as? Bool == true,
+                                             kusdtOnly: kusdtOnly)
             }
             return nil
         default:
@@ -418,6 +422,12 @@ struct CardBuy: Codable, Equatable, Identifiable {
     /// The page said Stripe took the payment. Until then (or Trestly says so) the order is dropped
     /// once Buy Kaspa closes: an order never paid isn't followed.
     var paidSeen: Bool?
+    /// Bought as kUSDT only (Buy kUSDT with Debit Card): arriving is the end, never Buy Kaspa's
+    /// swap (audit 2026-12-01-2 L7). Optional so orders saved before it still decode (nil: a Buy
+    /// Kaspa order, as they all were).
+    var kusdtOnly: Bool? = nil
+
+    var isKusdtOnly: Bool { kusdtOnly == true }
 
     var id: String { session }
 
@@ -479,7 +489,7 @@ final class CardBuyTracker: ObservableObject {
     }
 
     /// The page saved an order (or marked it paid): follow it.
-    func follow(session: String, target: TrestlyTarget, paid: Bool) {
+    func follow(session: String, target: TrestlyTarget, paid: Bool, kusdtOnly: Bool = false) {
         syncAccount()
         if var current = buy, current.session == session {
             if paid, current.paidSeen != true {
@@ -492,14 +502,19 @@ final class CardBuyTracker: ObservableObject {
         }
         // A paid order still on its way isn't swapped for a new one nobody has paid (audit
         // 2026-11-26): its progress and its kUSDT-arrived shortcut would be lost. A new order that
-        // is paid takes over (K follows one order at a time).
-        if let current = buy, current.paidSeen == true, !current.isFinished, !paid {
+        // is paid takes over (K follows one order at a time). Nor is a Buy Kaspa order whose kUSDT
+        // arrived: its Swap to Kaspa waits under Buy Kaspa with Debit Card until the person takes
+        // it or closes it (audit 2026-12-01-3 W3).
+        if let current = buy, !paid,
+           (current.paidSeen == true && !current.isFinished)
+            || (current.stage == .arrived && !current.isKusdtOnly) {
             // not followed, but its address is handed out all the same (audit 2026-12-01 L5)
             revealFreshSlot(address: target.address, index: target.spendingIndex)
             return
         }
         buy = CardBuy(session: session, address: target.address, label: target.label,
-                      spendingIndex: target.spendingIndex, startedAt: Date(), paidSeen: paid ? true : nil)
+                      spendingIndex: target.spendingIndex, startedAt: Date(), paidSeen: paid ? true : nil,
+                      kusdtOnly: kusdtOnly)
         save()
         // An order exists for this address now, paid or not (audit 2026-12-01 L5): its fresh slot
         // is recorded as handed out (revealed hidden, as a receive address waiting for its first

@@ -1088,8 +1088,6 @@
 "Check your paper" = "Kiểm tra tờ giấy của bạn";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "Chạm vào từng ô và nhập từ đó theo những gì bạn đã viết ra, để chắc chắn bản chép của bạn đúng.";
 "See My Words Again" = "Xem lại các từ của tôi";
-"Word %lld" = "Từ %lld";
-"Type word %lld here" = "Nhập từ số %lld vào đây";
 "Write down your passphrase" = "Viết ra cụm mật khẩu của bạn";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "Tài khoản này cũng cần cụm mật khẩu. 12 hoặc 24 từ của bạn một mình sẽ không khôi phục được nó. Hãy viết chính xác, kể cả chữ hoa và dấu cách.";
 "That doesn't match. Check your paper, or go back to see it again." = "Không khớp. Hãy kiểm tra tờ giấy, hoặc quay lại để xem lại.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "Địa chỉ nạp";
 "Status: %@" = "Trạng thái: %@";
 "Swap failed" = "Hoán đổi thất bại";
-"Already holds this swap - adding it again double-counts it." = "Đã có giao dịch hoán đổi này - thêm lần nữa sẽ tính hai lần.";
-"The swap lands in this portfolio." = "Giao dịch hoán đổi sẽ vào danh mục này.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "Mua %@ KAS với giá %@ - chọn danh mục để thêm vào.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "Bán %@ KAS với giá %@ - chọn danh mục để thêm vào.";
 "Destination tag (optional)" = "Thẻ đích (không bắt buộc)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "Đã tìm trong %lld bài gần nhất. Các bài cũ hơn chưa được đọc.";
 "Search older posts" = "Tìm trong các bài cũ hơn";
 "%lld read" = "Đã đọc %lld";
-"liked your post" = "đã thích bài đăng của bạn";
-"disliked your post" = "đã không thích bài đăng của bạn";
-"replied to your post" = "đã trả lời bài đăng của bạn";
-"quoted your post" = "đã trích dẫn bài đăng của bạn";
-"reposted your post" = "đã đăng lại bài đăng của bạn";
 "followed you" = "đã theo dõi bạn";
-"mentioned you in a post" = "đã nhắc đến bạn trong một bài đăng";
 "tipped your post" = "đã tip cho bài đăng của bạn";
-"interacted with your post" = "đã tương tác với bài đăng của bạn";
 "Bold" = "In đậm";
 "Italic" = "In nghiêng";
 "Underline" = "Gạch chân";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "Bạn đã nhận khoảng %@ %@";
 "Added to Portfolio" = "Đã thêm vào danh mục";
 "What do you want to pay with?" = "Bạn muốn thanh toán bằng gì?";
-"What do you want for your Kaspa?" = "Bạn muốn nhận gì cho Kaspa của mình?";
 "Sell Kaspa" = "Bán Kaspa";
 "Buy/Sell History" = "Lịch sử mua/bán";
 "Sell Kaspa for %@" = "Bán Kaspa lấy %@";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "%lld địa chỉ của bạn";
 "Chatting address %@" = "Địa chỉ trò chuyện %@";
 "Spending address %@" = "Địa chỉ chi tiêu %@";
-"tipped your post: %@" = "đã tip bài viết của bạn: %@";
 "Back to Top" = "Lên đầu trang";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Bài viết chưa có trên Testnet";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Bạn bán từ đâu?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa của bạn được gửi từ địa chỉ này và kUSDT về chính địa chỉ đó.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "Thanh toán bằng Kaspa từ một địa chỉ của bạn. kUSDT về địa chỉ đó.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Không thể dùng địa chỉ chống lượng tử ở đây.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "Chạm để nạp tiền vào Địa chỉ Trò chuyện";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "Địa chỉ mọi người nhắn tin và thanh toán cho bạn.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "Một địa chỉ mới chưa từng dùng, để khoản thanh toán này tách biệt khỏi tên người dùng và các cuộc trò chuyện của bạn.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "Hiện mã QR của Địa chỉ Trò chuyện để nhận tiền, hoặc sao chép địa chỉ.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "Địa chỉ này không thuộc tài khoản bạn đang đăng nhập.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "Để bán lấy kUSDT, hãy chọn một địa chỉ thường: kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử, nên địa chỉ này không thể trả tiền mua kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "Một số địa chỉ vẫn hiển thị";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K không kiểm tra được số dư kUSDT của bạn nên các địa chỉ có thể đang giữ kUSDT vẫn ở trong danh sách. Hãy thử Ẩn tất cả lại khi có kết nối.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K không chuẩn bị được địa chỉ nhận Kaspa của bạn. Chưa có gì được gửi. Hãy thử lại.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Mua %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "Bán %@ KAS – chọn danh mục để thêm vào. Giá trị sẽ tự điền.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Bạn không có kUSDT. Hãy mua kUSDT trước, rồi dùng nó để mua Kaspa.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "Từ một trong các địa chỉ của bạn. kUSDT về đúng địa chỉ đó.";
 "Pay with Debit Card" = "Trả bằng thẻ ghi nợ";
 "Pay by card. The kUSDT lands on one of your addresses." = "Trả bằng thẻ. kUSDT về một trong các địa chỉ của bạn.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Trả bằng Kaspa hoặc thẻ ghi nợ. kUSDT về một trong các địa chỉ của bạn.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Pool của Trestly đang nhận giao dịch của bạn. Hãy giữ K mở; việc này mất vài giây.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa với tiền mã hóa khác";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "Hoán đổi giữa Kaspa và kUSDT, ngay trên một địa chỉ của bạn.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Hoán đổi giữa Kaspa và Bitcoin, Ethereum, USDT và nhiều hơn nữa.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "Không thể truy cập khóa mã hóa của ví.";
+"Unsupported chat history format (version %lld)." = "Định dạng lịch sử trò chuyện không được hỗ trợ (phiên bản %lld).";
+"No messages found in the selected archive." = "Không tìm thấy tin nhắn nào trong bản lưu trữ đã chọn.";
+"No active account. Log in and try again." = "Không có tài khoản đang hoạt động. Hãy đăng nhập và thử lại.";
+"The indexer connection is not available. Check Connection Settings and try again." = "Không thể kết nối với indexer. Hãy kiểm tra Cài đặt kết nối và thử lại.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "Tài khoản đang hoạt động đã thay đổi trong lúc đồng bộ lại. Các tin nhắn đã khôi phục được giữ lại.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "Không thể tải lại các yêu cầu liên lạc từ indexer. Các tin nhắn đã khôi phục được giữ lại; hãy thử lại khi kết nối tốt hơn.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "Không thể tải lại các khoản thanh toán từ indexer. Các tin nhắn đã khôi phục được giữ lại; hãy thử lại khi kết nối tốt hơn.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "Không thể đồng bộ lại %lld trong số %lld cuộc trò chuyện. Các tin nhắn đã khôi phục được giữ lại; hãy thử lại khi kết nối tốt hơn.";
+"Update K to use usernames." = "Hãy cập nhật K để dùng tên người dùng.";
+"Usernames are still loading. Try again in a moment." = "Tên người dùng vẫn đang tải. Hãy thử lại sau giây lát.";
+"Something went wrong with usernames. Try again in a moment." = "Đã xảy ra lỗi với tên người dùng. Hãy thử lại sau giây lát.";
+"Queen" = "Hậu";
+"Rook" = "Xe";
+"Bishop" = "Tượng";
+"Knight" = "Mã";
+"Pawn" = "Tốt";
+"King" = "Vua";
+"That doesn't look like a valid Kaspa address." = "Đây có vẻ không phải là địa chỉ Kaspa hợp lệ.";
+"No new transactions found for this address." = "Không tìm thấy giao dịch mới cho địa chỉ này.";
+"No active portfolio to import into." = "Không có danh mục đầu tư đang dùng để nhập vào.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "Không thể tải giao dịch của địa chỉ này. Hãy kiểm tra kết nối và thử lại.";
+"Fetching transactions…" = "Đang tải giao dịch…";
+"Fetching transactions… (%lld)" = "Đang tải giao dịch… (%lld)";
+"Fetching prices…" = "Đang tải giá…";
+"Portfolio %lld" = "Danh mục đầu tư %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Không thể kết nối tới nút Kaspa. Hãy kiểm tra kết nối rồi thử lại.";
+"No Kaspa node answered. Try again in a moment." = "Không có nút Kaspa nào phản hồi. Hãy thử lại sau giây lát.";
+"That doesn't look like a valid server URL." = "Đây có vẻ không phải là URL máy chủ hợp lệ.";
+"Nextcloud rejected the username or app password." = "Nextcloud đã từ chối tên người dùng hoặc mật khẩu ứng dụng.";
+"Sign in to a K account before connecting Nextcloud." = "Hãy đăng nhập vào một tài khoản K trước khi kết nối Nextcloud.";
+"Nextcloud returned HTTP %lld." = "Nextcloud đã trả về HTTP %lld.";
+"Unexpected response from the Nextcloud server." = "Phản hồi không mong đợi từ máy chủ Nextcloud.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "Quá trình tải bản sao lưu dừng sớm (%lld trên %lld byte). Không có gì trên máy chủ bị thay đổi, nên thử lại là an toàn.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud đang khóa tệp sao lưu (HTTP 423): một thiết bị hoặc quá trình đồng bộ khác đang đọc hoặc ghi tệp này. Hãy thử lại sau một phút. Nếu vẫn tiếp diễn, khóa đã bị kẹt trên máy chủ - hãy gỡ bằng occ (bật chế độ bảo trì, xóa các khóa tệp, tắt).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "Quá trình tải lên bản sao lưu bị cắt: máy chủ chỉ lưu %lld trên %lld byte. Có thứ gì đó giữa thiết bị này và Nextcloud đang ngắt sớm các lượt tải lên lớn.";
+"Could not decrypt the backup. It may belong to a different account." = "Không thể giải mã bản sao lưu. Có thể nó thuộc về một tài khoản khác.";
+"The wallet key needed to encrypt the backup is not available." = "Không có khóa ví cần thiết để mã hóa bản sao lưu.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "Tệp này không phải là kho lưu trữ KaChat được mã hóa nên không thể nhập.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "Các coin của bài đăng này hiện không khả dụng, nên thay đổi của bạn chưa được lưu. Hãy thử lại sau giây lát.";
+"This post was cancelled on the server, so it won't go out." = "Bài đăng này đã bị hủy trên máy chủ, nên sẽ không được gửi đi.";
+"Your changes are saved in Drafts." = "Thay đổi của bạn đã được lưu trong Bản nháp.";
+"Your changes are saved in that account's Drafts." = "Thay đổi của bạn đã được lưu trong Bản nháp của tài khoản đó.";
+"Turn Off Posts?" = "Tắt Bài đăng?";
+"Turn Off Posts" = "Tắt Bài đăng";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 bài đăng đã lên lịch sẽ bị hủy. Nội dung của nó được giữ trong Bản nháp.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d bài đăng đã lên lịch sẽ bị hủy. Nội dung của chúng được giữ trong Bản nháp.";
+"Swap Outcome Unknown" = "Chưa rõ kết quả hoán đổi";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Không thể gửi số tiền này từ các đồng coin này mà không mất phần lớn tiền thừa vào phí mạng. Hãy thử số tiền lớn hơn một chút, hoặc gộp địa chỉ này trước.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "Đây có vẻ không phải là khóa công khai mở rộng Kaspa (kpub) hợp lệ.";
+"The scanned transaction isn't signed." = "Giao dịch đã quét chưa được ký.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "Giao dịch đã ký có số đầu vào khác, nên sẽ không được phát đi.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "Giao dịch đã ký có số đầu ra khác, nên sẽ không được phát đi.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "Đầu ra %lld của giao dịch đã ký không khớp với nội dung đã gửi để ký, nên sẽ không được phát đi.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "Đầu vào %lld của giao dịch đã ký không khớp với nội dung đã gửi để ký, nên sẽ không được phát đi.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "Đầu vào %lld chưa được ký, nên giao dịch sẽ không được phát đi.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "Một chữ ký trả về dài %lld byte thay vì 64, nên giao dịch sẽ không được phát đi.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "Đầu vào %lld được ký bằng loại chữ ký không bao trùm toàn bộ giao dịch, nên sẽ không được phát đi.";

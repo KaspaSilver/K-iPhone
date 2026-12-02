@@ -173,6 +173,10 @@ final class HubRouter: ObservableObject {
 /// A tab's screen, the same whether it sits in the dock or opens from Kaspa Hub.
 struct AppTabContent: View {
     let tab: AppTab
+    /// Closes the section where it isn't a Hub section: the full-screen cover shown while Kaspa
+    /// Hub is off the dock (`MainTabView.sectionWithoutHub`). Kasshi's own X calls it; with none,
+    /// the X closes the Hub section (audit 2026-12-01-2 L34: in the cover it did nothing).
+    var onClose: (() -> Void)? = nil
 
     var body: some View {
         switch tab {
@@ -220,7 +224,7 @@ struct AppTabContent: View {
             // It asks first which address signs you in (owner, 2026-11-27), then Kasshi's own
             // connect and sign-in go through with no more sheets (`signInFirst`).
             InAppBrowserScreen(url: URL(string: "https://kasshi.io")!, powersDown: false, signInFirst: true) {
-                HubRouter.shared.close()
+                if let onClose { onClose() } else { HubRouter.shared.close() }
             }
             .toolbar(.hidden, for: .tabBar)
         case .apps:
@@ -746,6 +750,9 @@ struct KaspaHubSettingsView: View {
     @State private var draftHidden: Set<AppTab>?
     /// The order as dragged here, saved with Save too.
     @State private var draftOrder: [AppTab]?
+    /// Save would turn Posts off with posts still scheduled: how many, asked first (audit
+    /// 2026-12-01-2 M6).
+    @State private var scheduledToCancel: Int?
 
     private var sections: [AppTab] { draftOrder ?? layout.hub }
 
@@ -791,14 +798,44 @@ struct KaspaHubSettingsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
-                    if let draftOrder { layout.setHubOrder(draftOrder) }
-                    if let draftHidden { layout.setHidden(draftHidden) }
-                    Haptics.success()
-                    dismiss()
+                    // Turning Posts off cancels this account's scheduled posts (their words go to
+                    // Drafts): asked first. Other saved accounts' are cancelled when they next
+                    // sign in (audit 2026-12-01-2 M6).
+                    if let draftHidden, draftHidden.contains(.kaposts), !layout.hidden.contains(.kaposts) {
+                        let count = KaPostsScheduledStore.shared.scheduledCountForCurrentAccount()
+                        if count > 0 {
+                            scheduledToCancel = count
+                            return
+                        }
+                    }
+                    save()
                 }
                 .fontWeight(.semibold)
             }
         }
+        .alert("Turn Off Posts?", isPresented: Binding(get: { scheduledToCancel != nil }, set: { if !$0 { scheduledToCancel = nil } })) {
+            Button("Turn Off Posts", role: .destructive) {
+                scheduledToCancel = nil
+                save()
+            }
+            Button("Cancel", role: .cancel) { scheduledToCancel = nil }
+        } message: {
+            Text(verbatim: scheduledToCancelMessage)
+        }
+    }
+
+    private var scheduledToCancelMessage: String {
+        guard let count = scheduledToCancel else { return "" }
+        return count == 1
+            ? AppLocalization.string("1 scheduled post will be cancelled. Its text is kept in Drafts.")
+            : String(format: AppLocalization.string("%d scheduled posts will be cancelled. Their text is kept in Drafts."), locale: AppLocalization.locale, count)
+    }
+
+    private func save() {
+        if let draftOrder { layout.setHubOrder(draftOrder) }
+        if let draftHidden { layout.setHidden(draftHidden) }
+        Haptics.success()
+        dismiss()
     }
 }
 

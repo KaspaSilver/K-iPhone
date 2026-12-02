@@ -1088,8 +1088,6 @@
 "Check your paper" = "종이를 확인하세요";
 "Tap each box and type that word from what you wrote down, to be sure your copy is right." = "각 칸을 탭하고 적어 둔 대로 해당 단어를 입력해, 사본이 맞는지 확인하세요.";
 "See My Words Again" = "내 단어 다시 보기";
-"Word %lld" = "단어 %lld";
-"Type word %lld here" = "여기에 %lld번째 단어 입력";
 "Write down your passphrase" = "패스프레이즈를 적어 두세요";
 "This account also needs its passphrase. Your 12 or 24 words alone won't bring it back. Write it exactly, including capital letters and spaces." = "이 계정에는 패스프레이즈도 필요합니다. 12개 또는 24개 단어만으로는 복구되지 않습니다. 대문자와 공백까지 그대로 정확히 적으세요.";
 "That doesn't match. Check your paper, or go back to see it again." = "일치하지 않습니다. 종이를 확인하거나 돌아가서 다시 확인하세요.";
@@ -2881,8 +2879,6 @@
 "Deposit Address" = "입금 주소";
 "Status: %@" = "상태: %@";
 "Swap failed" = "스왑 실패";
-"Already holds this swap - adding it again double-counts it." = "이미 이 스왑이 있습니다. 다시 추가하면 두 번 계산됩니다.";
-"The swap lands in this portfolio." = "스왑이 이 포트폴리오에 추가됩니다.";
 "Buy %@ KAS at %@ - choose which portfolio to add it to." = "%2$@에 %1$@ KAS 매수 - 추가할 포트폴리오를 선택하세요.";
 "Sell %@ KAS at %@ - choose which portfolio to add it to." = "%2$@에 %1$@ KAS 매도 - 추가할 포트폴리오를 선택하세요.";
 "Destination tag (optional)" = "대상 태그 (선택 사항)";
@@ -2957,15 +2953,8 @@
 "Searched the most recent %lld posts. Older ones have not been read yet." = "최근 게시물 %lld개를 검색했습니다. 이전 게시물은 아직 읽지 않았습니다.";
 "Search older posts" = "이전 게시물 검색";
 "%lld read" = "%lld개 읽음";
-"liked your post" = "님이 내 게시물을 좋아합니다";
-"disliked your post" = "님이 내 게시물을 싫어합니다";
-"replied to your post" = "님이 내 게시물에 답글을 남겼습니다";
-"quoted your post" = "님이 내 게시물을 인용했습니다";
-"reposted your post" = "님이 내 게시물을 재게시했습니다";
 "followed you" = "님이 나를 팔로우했습니다";
-"mentioned you in a post" = "님이 게시물에서 나를 언급했습니다";
 "tipped your post" = "님이 내 게시물에 팁을 보냈습니다";
-"interacted with your post" = "님이 내 게시물에 반응했습니다";
 "Bold" = "굵게";
 "Italic" = "기울임꼴";
 "Underline" = "밑줄";
@@ -3268,7 +3257,6 @@
 "You got about %@ %@" = "약 %@ %@을(를) 받았습니다";
 "Added to Portfolio" = "포트폴리오에 추가됨";
 "What do you want to pay with?" = "무엇으로 결제하시겠어요?";
-"What do you want for your Kaspa?" = "Kaspa 대신 무엇을 받으시겠어요?";
 "Sell Kaspa" = "Kaspa 판매";
 "Buy/Sell History" = "구매/판매 내역";
 "Sell Kaspa for %@" = "%@ 받고 Kaspa 판매";
@@ -3334,7 +3322,6 @@
 "%lld of your addresses" = "내 주소 %lld개";
 "Chatting address %@" = "채팅 주소 %@";
 "Spending address %@" = "지출 주소 %@";
-"tipped your post: %@" = "님이 내 게시물에 팁을 보냈습니다: %@";
 "Back to Top" = "맨 위로";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "게시물은 아직 테스트넷에서 사용할 수 없습니다";
@@ -3449,7 +3436,6 @@
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "어디에서 판매하시나요?";
 "Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa는 이 주소에서 보내지고, kUSDT는 같은 주소로 들어옵니다.";
-"Pay with Kaspa from one of your addresses. The kUSDT lands on that address." = "내 주소 중 하나의 Kaspa로 결제합니다. kUSDT는 그 주소로 들어옵니다.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "양자 보호 주소는 여기에서 사용할 수 없습니다.";
@@ -3475,8 +3461,6 @@
 "Tap To Fund Your Chatting Address" = "눌러서 채팅 주소 충전하기";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
-"The address people message and pay you on." = "사람들이 메시지를 보내고 결제하는 주소입니다.";
-"A new address that has never been used, so this payment stays apart from your username and chats." = "한 번도 사용하지 않은 새 주소라, 이 결제가 사용자 이름이나 채팅과 분리됩니다.";
 
 /* Fund your Chatting Address: Receive Kaspa (2026-11-28) */
 "Show your Chatting Address's QR code to be paid, or copy the address." = "채팅 주소의 QR 코드를 보여 결제를 받거나 주소를 복사하세요.";
@@ -3517,7 +3501,6 @@
 "This address isn't part of the account you're signed in to." = "이 주소는 로그인한 계정의 주소가 아닙니다.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"To sell for kUSDT, pick a regular address: kUSDT can't be held on a quantum-protected one." = "kUSDT로 팔려면 일반 주소를 고르세요. 양자 보호 주소에는 kUSDT를 둘 수 없습니다.";
 "kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "양자 보호 주소에는 kUSDT를 둘 수 없어 이 주소로는 kUSDT를 살 수 없습니다.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
@@ -3526,8 +3509,6 @@
 "Some Addresses Stay Shown" = "일부 주소는 계속 표시됩니다";
 "K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K가 kUSDT 잔액을 확인하지 못해 kUSDT가 있을 수 있는 주소는 목록에 남습니다. 연결되면 모두 숨기기를 다시 시도하세요.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K가 Kaspa를 받을 주소를 준비하지 못했습니다. 아무것도 보내지 않았습니다. 다시 시도하세요.";
-"Buy %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS 구매 – 추가할 포트폴리오를 고르세요. 금액은 자동으로 채워집니다.";
-"Sell %@ KAS - choose which portfolio to add it to. Its value fills in automatically." = "%@ KAS 판매 – 추가할 포트폴리오를 고르세요. 금액은 자동으로 채워집니다.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
 "You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDT가 없습니다. 먼저 kUSDT를 산 다음 그것으로 Kaspa를 사세요.";
@@ -3540,7 +3521,6 @@
 "From one of your addresses. The kUSDT lands on that same address." = "내 주소 중 하나에서 결제합니다. kUSDT는 같은 주소로 들어옵니다.";
 "Pay with Debit Card" = "체크카드로 결제";
 "Pay by card. The kUSDT lands on one of your addresses." = "카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";
-"Pay with Kaspa or a debit card. The kUSDT lands on one of your addresses." = "Kaspa 또는 체크카드로 결제합니다. kUSDT는 내 주소 중 하나로 들어옵니다.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
 "Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 풀이 거래를 받고 있습니다. K를 열어 두세요. 몇 초 걸립니다.";
@@ -3705,3 +3685,63 @@
 "Kaspa with Other Cryptos" = "Kaspa와 다른 암호화폐";
 "Swap between Kaspa and kUSDT, right on one of your addresses." = "내 주소 중 하나에서 바로 Kaspa와 kUSDT 사이를 스왑합니다.";
 "Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa와 비트코인, 이더리움, USDT 등 사이를 스왑합니다.";
+
+/* Second audit fixes (2026-12-01) */
+"Failed to access wallet encryption key." = "지갑 암호화 키에 접근할 수 없습니다.";
+"Unsupported chat history format (version %lld)." = "지원되지 않는 채팅 기록 형식입니다(버전 %lld).";
+"No messages found in the selected archive." = "선택한 아카이브에 메시지가 없습니다.";
+"No active account. Log in and try again." = "활성 계정이 없습니다. 로그인한 후 다시 시도하세요.";
+"The indexer connection is not available. Check Connection Settings and try again." = "인덱서 연결을 사용할 수 없습니다. 연결 설정을 확인한 후 다시 시도하세요.";
+"The active account changed while re-syncing. Messages already recovered were kept." = "다시 동기화하는 동안 활성 계정이 바뀌었습니다. 이미 복구된 메시지는 유지되었습니다.";
+"Could not re-fetch handshakes from the indexer. Messages already recovered were kept; try again on a better connection." = "인덱서에서 통신 요청을 다시 가져올 수 없습니다. 이미 복구된 메시지는 유지되었습니다. 더 좋은 연결에서 다시 시도하세요.";
+"Could not re-fetch payments from the indexer. Messages already recovered were kept; try again on a better connection." = "인덱서에서 결제를 다시 가져올 수 없습니다. 이미 복구된 메시지는 유지되었습니다. 더 좋은 연결에서 다시 시도하세요.";
+"%lld of %lld chats could not be re-synced. Messages already recovered were kept; try again on a better connection." = "채팅 %2$lld개 중 %1$lld개를 다시 동기화할 수 없습니다. 이미 복구된 메시지는 유지되었습니다. 더 좋은 연결에서 다시 시도하세요.";
+"Update K to use usernames." = "사용자 이름을 사용하려면 K를 업데이트하세요.";
+"Usernames are still loading. Try again in a moment." = "사용자 이름을 아직 불러오는 중입니다. 잠시 후 다시 시도하세요.";
+"Something went wrong with usernames. Try again in a moment." = "사용자 이름에 문제가 생겼습니다. 잠시 후 다시 시도하세요.";
+"Queen" = "퀸";
+"Rook" = "룩";
+"Bishop" = "비숍";
+"Knight" = "나이트";
+"Pawn" = "폰";
+"King" = "킹";
+"That doesn't look like a valid Kaspa address." = "올바른 Kaspa 주소가 아닌 것 같습니다.";
+"No new transactions found for this address." = "이 주소의 새 거래가 없습니다.";
+"No active portfolio to import into." = "가져올 활성 포트폴리오가 없습니다.";
+"Couldn't fetch this address's transactions. Check your connection and try again." = "이 주소의 거래를 가져오지 못했습니다. 연결을 확인하고 다시 시도하세요.";
+"Fetching transactions…" = "거래를 가져오는 중…";
+"Fetching transactions… (%lld)" = "거래를 가져오는 중… (%lld)";
+"Fetching prices…" = "가격을 가져오는 중…";
+"Portfolio %lld" = "포트폴리오 %lld";
+"Couldn't reach a Kaspa node. Check your connection and try again." = "Kaspa 노드에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.";
+"No Kaspa node answered. Try again in a moment." = "응답한 Kaspa 노드가 없습니다. 잠시 후 다시 시도하세요.";
+"That doesn't look like a valid server URL." = "올바른 서버 URL이 아닌 것 같습니다.";
+"Nextcloud rejected the username or app password." = "Nextcloud에서 사용자 이름 또는 앱 비밀번호를 거부했습니다.";
+"Sign in to a K account before connecting Nextcloud." = "Nextcloud를 연결하기 전에 K 계정에 로그인하세요.";
+"Nextcloud returned HTTP %lld." = "Nextcloud가 HTTP %lld을(를) 반환했습니다.";
+"Unexpected response from the Nextcloud server." = "Nextcloud 서버에서 예상치 못한 응답을 받았습니다.";
+"The backup download stopped early (%lld of %lld bytes). Nothing on the server was changed, so trying again is safe." = "백업 다운로드가 일찍 중단되었습니다(%lld / %lld바이트). 서버에서 변경된 것이 없으니 다시 시도해도 안전합니다.";
+"Nextcloud has the backup file locked (HTTP 423): another device or sync is reading or writing it right now. Try again in a minute. If it keeps happening, the lock is stale on the server - clear it with occ (maintenance mode on, empty the file locks, off)." = "Nextcloud가 백업 파일을 잠갔습니다(HTTP 423). 다른 기기나 동기화가 지금 이 파일을 읽거나 쓰고 있습니다. 1분 후 다시 시도하세요. 계속 발생하면 서버에 잠금이 남아 있는 것이니 occ로 해제하세요(유지 관리 모드 켜기, 파일 잠금 비우기, 끄기).";
+"The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early." = "백업 업로드가 중간에 끊겼습니다. 서버에 %lld / %lld바이트만 저장되었습니다. 이 기기와 Nextcloud 사이의 무언가가 큰 업로드를 일찍 끊고 있습니다.";
+"Could not decrypt the backup. It may belong to a different account." = "백업을 복호화할 수 없습니다. 다른 계정의 백업일 수 있습니다.";
+"The wallet key needed to encrypt the backup is not available." = "백업을 암호화하는 데 필요한 지갑 키를 사용할 수 없습니다.";
+"This file isn't an encrypted KaChat archive, so it can't be imported." = "이 파일은 암호화된 KaChat 아카이브가 아니므로 가져올 수 없습니다.";
+"This post's coins aren't available right now, so your changes weren't saved. Try again in a moment." = "지금은 이 게시물의 코인을 사용할 수 없어 변경 사항이 저장되지 않았습니다. 잠시 후 다시 시도하세요.";
+"This post was cancelled on the server, so it won't go out." = "이 게시물은 서버에서 취소되어 게시되지 않습니다.";
+"Your changes are saved in Drafts." = "변경 사항이 임시 저장함에 저장되었습니다.";
+"Your changes are saved in that account's Drafts." = "변경 사항이 해당 계정의 임시 저장함에 저장되었습니다.";
+"Turn Off Posts?" = "게시물을 끌까요?";
+"Turn Off Posts" = "게시물 끄기";
+"1 scheduled post will be cancelled. Its text is kept in Drafts." = "예약된 게시물 1개가 취소됩니다. 내용은 임시 저장함에 보관됩니다.";
+"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "예약된 게시물 %d개가 취소됩니다. 내용은 임시 저장함에 보관됩니다.";
+"Swap Outcome Unknown" = "스왑 결과 알 수 없음";
+"This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "이 코인으로 이 금액을 보내면 잔돈 대부분이 네트워크 수수료로 나갑니다. 조금 더 큰 금액으로 시도하거나 먼저 이 주소를 통합하세요.";
+"That doesn't look like a valid Kaspa extended public key (kpub)." = "유효한 Kaspa 확장 공개 키(kpub)가 아닌 것 같습니다.";
+"The scanned transaction isn't signed." = "스캔한 거래에 서명이 없습니다.";
+"The signed transaction has a different number of inputs, so it won't be broadcast." = "서명된 거래의 입력 수가 달라 브로드캐스트하지 않습니다.";
+"The signed transaction has a different number of outputs, so it won't be broadcast." = "서명된 거래의 출력 수가 달라 브로드캐스트하지 않습니다.";
+"The signed transaction's output %lld doesn't match what was sent for signing, so it won't be broadcast." = "서명된 거래의 출력 %lld이(가) 서명하라고 보낸 내용과 달라 브로드캐스트하지 않습니다.";
+"The signed transaction's input %lld doesn't match what was sent for signing, so it won't be broadcast." = "서명된 거래의 입력 %lld이(가) 서명하라고 보낸 내용과 달라 브로드캐스트하지 않습니다.";
+"Input %lld wasn't signed, so the transaction won't be broadcast." = "입력 %lld에 서명이 없어 거래를 브로드캐스트하지 않습니다.";
+"A signature came back %lld bytes long instead of 64, so the transaction won't be broadcast." = "서명 길이가 64바이트가 아니라 %lld바이트로 돌아와 거래를 브로드캐스트하지 않습니다.";
+"Input %lld was signed with a signature type that doesn't cover the whole transaction, so it won't be broadcast." = "입력 %lld이(가) 거래 전체를 포함하지 않는 서명 유형으로 서명되어 브로드캐스트하지 않습니다.";

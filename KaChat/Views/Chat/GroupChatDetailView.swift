@@ -912,7 +912,7 @@ struct GroupChatDetailView: View {
                draftOwnerAddress == walletManager.currentWallet?.publicAddress.lowercased() {
                 chatService.setDraft(draft, for: "group:\(group.id)")
             }
-            groupChatService.exitGroup()
+            groupChatService.exitGroup(group.id)
             // Leaving ends a recording, as in 1:1: the mic must not stay on behind another
             // screen, and the temp files go with it.
             recorder.cancel()
@@ -2260,7 +2260,7 @@ struct GroupChatDetailView: View {
                         AppLog.log("[GroupChatDetailView] Nextcloud audio upload failed, falling back to on-chain: %@",
                                    error.localizedDescription)
                         await MainActor.run {
-                            showToast("Nextcloud upload failed — sending on-chain instead", style: .error)
+                            showToast(AppLocalization.string("Nextcloud upload failed — sending on-chain instead"), style: .error)
                         }
                     }
                     if let shareURL {
@@ -4110,7 +4110,7 @@ private struct AddGroupMembersView: View {
                     progress.set(address, .done)
                 } catch {
                     failures += 1
-                    progress.set(address, .failed(error.localizedDescription))
+                    progress.set(address, .failed(UserFacingError.message(for: error)))
                 }
             }
             isAdding = false
