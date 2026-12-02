@@ -92,7 +92,7 @@ enum KaChatInternalLink: Equatable {
         let normalized = normalizeAndValidateChannel(channel) ?? PublicChatChannelName.normalize(channel)
         let link = KaChatInternalLink.publicChatRoom(channel: normalized)
         return """
-        Join #\(normalized) on KaChat.
+        Join #\(normalized) on K.
 
         \(link.universalLinkString)
         """
