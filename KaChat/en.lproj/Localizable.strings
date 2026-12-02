@@ -3424,8 +3424,8 @@
 "Silent" = "Silent";
 "Receive notifications on" = "Receive notifications on";
 "Receive notifications off" = "Receive notifications off";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either.";
 "Notifies you when Kaspa arrives on this address." = "Notifies you when Kaspa arrives on this address.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "Create a Portfolio";
 "Create Portfolio" = "Create Portfolio";
 "You don't have a portfolio yet. Create one to add transactions to it." = "You don't have a portfolio yet. Create one to add transactions to it.";
+"Open Stripe's Payment Page" = "Open Stripe's Payment Page";

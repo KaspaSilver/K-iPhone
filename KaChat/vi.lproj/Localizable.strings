@@ -3424,8 +3424,8 @@
 "Silent" = "Im lặng";
 "Receive notifications on" = "Bật thông báo nhận tiền";
 "Receive notifications off" = "Tắt thông báo nhận tiền";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Không còn thông báo khi có Kaspa gửi đến địa chỉ này bên ngoài cuộc trò chuyện. Vẫn được liệt kê trong Thông báo.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Không còn thông báo khi có Kaspa đến địa chỉ này. Vẫn được liệt kê trong Thông báo.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "Không còn thông báo khi có Kaspa gửi đến địa chỉ này bên ngoài cuộc trò chuyện. Cũng không được liệt kê trong Thông báo.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "Không còn thông báo khi có Kaspa đến địa chỉ này. Cũng không được liệt kê trong Thông báo.";
 "Notifies you when Kaspa arrives on this address." = "Thông báo cho bạn khi có Kaspa đến địa chỉ này.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Thông báo nhận tiền đang tắt trong Cài đặt > Thông báo > Ví, nên địa chỉ này hiện không thông báo.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "Tạo danh mục";
 "Create Portfolio" = "Tạo danh mục";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Bạn chưa có danh mục nào. Hãy tạo một danh mục để thêm giao dịch.";
+"Open Stripe's Payment Page" = "Mở trang thanh toán của Stripe";

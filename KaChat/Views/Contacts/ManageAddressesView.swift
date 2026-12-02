@@ -597,8 +597,8 @@ struct ManageAddressesView: View {
         let subtitle: String
         if on {
             subtitle = AppLocalization.string(isChatting
-                ? "Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications."
-                : "Stops the notification when Kaspa arrives on this address. It's still listed in Notifications.")
+                ? "Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either."
+                : "Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either.")
         } else {
             subtitle = AppLocalization.string("Notifies you when Kaspa arrives on this address.")
         }

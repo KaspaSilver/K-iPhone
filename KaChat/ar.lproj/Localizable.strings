@@ -3424,8 +3424,8 @@
 "Silent" = "صامت";
 "Receive notifications on" = "إشعارات الاستلام مفعّلة";
 "Receive notifications off" = "إشعارات الاستلام متوقفة";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "يتوقف التنبيه عند إرسال Kaspa إلى هذا العنوان خارج محادثة. يبقى ظاهرًا في الإشعارات.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "يتوقف التنبيه عند وصول Kaspa إلى هذا العنوان. يبقى ظاهرًا في الإشعارات.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "يتوقف التنبيه عند إرسال Kaspa إلى هذا العنوان خارج محادثة. ولا يظهر في الإشعارات أيضًا.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "يتوقف التنبيه عند وصول Kaspa إلى هذا العنوان. ولا يظهر في الإشعارات أيضًا.";
 "Notifies you when Kaspa arrives on this address." = "ينبّهك عند وصول Kaspa إلى هذا العنوان.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "إشعارات الاستلام متوقفة في الإعدادات > الإشعارات > المحفظة، لذا لا ينبّه هذا العنوان الآن.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "إنشاء محفظة استثمارية";
 "Create Portfolio" = "إنشاء المحفظة الاستثمارية";
 "You don't have a portfolio yet. Create one to add transactions to it." = "ليس لديك محفظة استثمارية بعد. أنشئ واحدة لتضيف إليها المعاملات.";
+"Open Stripe's Payment Page" = "افتح صفحة الدفع في Stripe";

@@ -3424,8 +3424,8 @@
 "Silent" = "שקטה";
 "Receive notifications on" = "התראות קבלה פועלות";
 "Receive notifications off" = "התראות קבלה כבויות";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "מפסיקה להתריע כשנשלח Kaspa לכתובת הזו מחוץ לצ'אט. זה עדיין מופיע בהתראות.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "מפסיקה להתריע כשמגיע Kaspa לכתובת הזו. זה עדיין מופיע בהתראות.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "מפסיקה להתריע כשנשלח Kaspa לכתובת הזו מחוץ לצ'אט. זה גם לא מופיע בהתראות.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "מפסיקה להתריע כשמגיע Kaspa לכתובת הזו. זה גם לא מופיע בהתראות.";
 "Notifies you when Kaspa arrives on this address." = "מתריעה לך כשמגיע Kaspa לכתובת הזו.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "התראות הקבלה כבויות בהגדרות > התראות > ארנק, ולכן הכתובת הזו לא מתריעה כרגע.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "יצירת תיק השקעות";
 "Create Portfolio" = "צור תיק השקעות";
 "You don't have a portfolio yet. Create one to add transactions to it." = "עדיין אין לך תיק השקעות. צור אחד כדי להוסיף אליו עסקאות.";
+"Open Stripe's Payment Page" = "פתיחת דף התשלום של Stripe";

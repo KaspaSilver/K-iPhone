@@ -3424,8 +3424,8 @@
 "Silent" = "Sessiz";
 "Receive notifications on" = "Alım bildirimleri açık";
 "Receive notifications off" = "Alım bildirimleri kapalı";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Bu adrese sohbet dışında Kaspa gönderildiğinde artık bildirmez. Yine de Bildirimler'de listelenir.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Bu adrese Kaspa geldiğinde artık bildirmez. Yine de Bildirimler'de listelenir.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "Bu adrese sohbet dışında Kaspa gönderildiğinde artık bildirmez. Bildirimler'de de listelenmez.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "Bu adrese Kaspa geldiğinde artık bildirmez. Bildirimler'de de listelenmez.";
 "Notifies you when Kaspa arrives on this address." = "Bu adrese Kaspa geldiğinde sana bildirir.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Alım bildirimleri Ayarlar > Bildirimler > Cüzdan bölümünde kapalı, bu yüzden bu adres şu an bildirmiyor.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "Portföy Oluştur";
 "Create Portfolio" = "Portföy Oluştur";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Henüz bir portföyünüz yok. İşlem eklemek için bir tane oluşturun.";
+"Open Stripe's Payment Page" = "Stripe'ın Ödeme Sayfasını Aç";

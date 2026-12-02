@@ -1633,6 +1633,15 @@ Paid before). A paid order is followed for a week at most (`CardBuy.isFollowed`)
 time (a per-loop token, its wait's timer cancelled; audit 2026-11-27 M4), and stops at Log Out
 (`CardBuyTracker.signedOut`). A refunded order opens on its page, where it's bridged again (M7). A
 permit is refused above the order's amount plus 1% (L2).
+**Apple Pay** (owner, 2026-12-02): WebKit turns Apple Pay off in any web view an app injects
+scripts into, so Stripe's window on the buy page never offers it in K. The page signs the permit
+first, then its `/buy-api/purchase` answer carries the order's hosted Stripe page (`stripePage`,
+on crypto.link.com). K's script catches that answer (a `fetch` wrapper, `k_stripePage`) and K
+opens the page in `SFSafariViewController` at once (`StripePaymentPage`, https Stripe or Link
+hosts only; `StripePaymentSafariView`), where Apple Pay works. The buy page under it follows the
+order and moves on once paid, which also closes the Safari view; closed before paying, an Open
+Stripe's Payment Page button opens it again (Stripe's window in the page still takes a card).
+Needs no change from Trestly. Not yet checked on a phone with Apple Pay.
 
 ### Tokens (kUSDT)
 
@@ -1673,7 +1682,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 | `NO_HANDSHAKE_MESSAGING.md` | No-handshake 1:1 chats (5.2): the inbox tag on a first message, Message Requests, private chats, the indexer handoff and porting notes |
 | `KASSHI_INTEGRATION.md` | For the Kasshi team (kasshi.io): signing in and paying with K inside K's built-in browser through the same `window.kachat` provider as the K browser extension (which Kasshi already supports); K's side is built (`KaChatSiteWallet`) except the `kachat.app/open?url=` link |
 | `TRESTLY_QUANTUM_ADDRESSES.md` | For Trestly: the request to support kUSDT on quantum-resistant (KIP-22, P2SH) addresses: the KCC-2 `0x03` owner rule, the API, `kusdt-wallet.js`, results to a fresh owner, the pool, test vectors. Until then K never puts kUSDT on a quantum address |
-| `TRESTLY_APPLE_PAY.md` | For Trestly: Apple Pay can't show in Buy with Debit Card inside K (WebKit turns it off in a web view with K's injected providers); asks Trestly to hand the Stripe payment step to a page K opens in `SFSafariViewController`, then resume `trestly.io/buy?session=` for the permit. Google Pay isn't offered in iOS web views |
+| `TRESTLY_APPLE_PAY.md` | For Trestly: K opens each card order's hosted Stripe page (`stripePage` in the `purchase` answer) in Apple's Safari view so Apple Pay shows; asks only that they keep sending it. Google Pay isn't offered in iOS web views |
 | `QUANTUM_SAFE_CHATS.md` | Plan, not built: hybrid post-quantum (X-Wing) chats against harvest-now-decrypt-later, with seed-derived self-sealing, per-conversation setup, groups, UI and rollout |
 
 Historical plan/design documents were removed from the repo in the 4.0 hygiene pass; shipped code is the source of truth for those features.

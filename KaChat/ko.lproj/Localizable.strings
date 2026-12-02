@@ -3424,8 +3424,8 @@
 "Silent" = "무음";
 "Receive notifications on" = "받기 알림 켜짐";
 "Receive notifications off" = "받기 알림 꺼짐";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "채팅 밖에서 이 주소로 Kaspa가 보내져도 더 이상 알리지 않습니다. 알림 목록에는 계속 표시됩니다.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "이 주소로 Kaspa가 들어와도 더 이상 알리지 않습니다. 알림 목록에는 계속 표시됩니다.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "채팅 밖에서 이 주소로 Kaspa가 보내져도 더 이상 알리지 않습니다. 알림 목록에도 표시되지 않습니다.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "이 주소로 Kaspa가 들어와도 더 이상 알리지 않습니다. 알림 목록에도 표시되지 않습니다.";
 "Notifies you when Kaspa arrives on this address." = "이 주소로 Kaspa가 들어오면 알려 줍니다.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "설정 > 알림 > 지갑에서 받기 알림이 꺼져 있어 지금은 이 주소가 알리지 않습니다.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "포트폴리오 만들기";
 "Create Portfolio" = "포트폴리오 만들기";
 "You don't have a portfolio yet. Create one to add transactions to it." = "아직 포트폴리오가 없습니다. 거래를 추가하려면 하나 만드세요.";
+"Open Stripe's Payment Page" = "Stripe 결제 페이지 열기";

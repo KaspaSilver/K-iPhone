@@ -3424,8 +3424,8 @@
 "Silent" = "নীরব";
 "Receive notifications on" = "গ্রহণের নোটিফিকেশন চালু";
 "Receive notifications off" = "গ্রহণের নোটিফিকেশন বন্ধ";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "চ্যাটের বাইরে এই ঠিকানায় Kaspa পাঠানো হলে আর জানাবে না। তবুও নোটিফিকেশনে তালিকাভুক্ত থাকবে।";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "এই ঠিকানায় Kaspa এলে আর জানাবে না। তবুও নোটিফিকেশনে তালিকাভুক্ত থাকবে।";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "চ্যাটের বাইরে এই ঠিকানায় Kaspa পাঠানো হলে আর জানাবে না। নোটিফিকেশনেও তালিকাভুক্ত হবে না।";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "এই ঠিকানায় Kaspa এলে আর জানাবে না। নোটিফিকেশনেও তালিকাভুক্ত হবে না।";
 "Notifies you when Kaspa arrives on this address." = "এই ঠিকানায় Kaspa এলে আপনাকে জানায়।";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "সেটিংস > নোটিফিকেশন > ওয়ালেট-এ গ্রহণের নোটিফিকেশন বন্ধ, তাই এই ঠিকানা এখন জানাবে না।";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "একটি পোর্টফোলিও তৈরি করুন";
 "Create Portfolio" = "পোর্টফোলিও তৈরি করুন";
 "You don't have a portfolio yet. Create one to add transactions to it." = "আপনার এখনও কোনো পোর্টফোলিও নেই। লেনদেন যোগ করতে একটি তৈরি করুন।";
+"Open Stripe's Payment Page" = "Stripe-এর পেমেন্ট পেজ খুলুন";

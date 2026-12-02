@@ -3424,8 +3424,8 @@
 "Silent" = "サイレント";
 "Receive notifications on" = "受け取り通知オン";
 "Receive notifications off" = "受け取り通知オフ";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "チャット以外でこのアドレスにKaspaが送られても通知しません。通知一覧には引き続き表示されます。";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "このアドレスにKaspaが届いても通知しません。通知一覧には引き続き表示されます。";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "チャット以外でこのアドレスにKaspaが送られても通知しません。通知一覧にも表示されません。";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "このアドレスにKaspaが届いても通知しません。通知一覧にも表示されません。";
 "Notifies you when Kaspa arrives on this address." = "このアドレスにKaspaが届いたときに通知します。";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "設定 > 通知 > ウォレットで受け取り通知がオフのため、このアドレスは今は通知しません。";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "ポートフォリオを作成";
 "Create Portfolio" = "ポートフォリオを作成";
 "You don't have a portfolio yet. Create one to add transactions to it." = "ポートフォリオがまだありません。取引を追加するには作成してください。";
+"Open Stripe's Payment Page" = "Stripeの支払いページを開く";

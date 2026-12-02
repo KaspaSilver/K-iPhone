@@ -3424,8 +3424,8 @@
 "Silent" = "بی‌صدا";
 "Receive notifications on" = "اعلان دریافت روشن";
 "Receive notifications off" = "اعلان دریافت خاموش";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "دیگر وقتی Kaspa خارج از گفتگو به این نشانی فرستاده می‌شود اطلاع نمی‌دهد. همچنان در اعلان‌ها فهرست می‌شود.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "دیگر وقتی Kaspa به این نشانی می‌رسد اطلاع نمی‌دهد. همچنان در اعلان‌ها فهرست می‌شود.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "دیگر وقتی Kaspa خارج از گفتگو به این نشانی فرستاده می‌شود اطلاع نمی‌دهد. در اعلان‌ها هم فهرست نمی‌شود.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "دیگر وقتی Kaspa به این نشانی می‌رسد اطلاع نمی‌دهد. در اعلان‌ها هم فهرست نمی‌شود.";
 "Notifies you when Kaspa arrives on this address." = "وقتی Kaspa به این نشانی برسد به شما اطلاع می‌دهد.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "اعلان‌های دریافت در تنظیمات > اعلان‌ها > کیف پول خاموش است، پس این نشانی اکنون اطلاع نمی‌دهد.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "ساخت سبد دارایی";
 "Create Portfolio" = "ساخت سبد دارایی";
 "You don't have a portfolio yet. Create one to add transactions to it." = "هنوز سبد دارایی ندارید. یکی بسازید تا تراکنش‌ها را به آن اضافه کنید.";
+"Open Stripe's Payment Page" = "باز کردن صفحه پرداخت Stripe";

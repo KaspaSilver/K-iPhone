@@ -43,6 +43,11 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
 
     /// The permit waiting for Approve or Decline, shown as `CardBuySignSheet`.
     @Published var pending: PermitRequest?
+    /// Stripe's own page for the order just made, shown in Apple's Safari view, where Apple Pay
+    /// works (owner, 2026-12-02). nil once that view is closed.
+    @Published var stripePage: StripePaymentPage?
+    /// The last one, so it can be opened again until the order is paid.
+    @Published var lastStripePage: StripePaymentPage?
 
     /// Where the kUSDT lands (the address picked in Buy Kaspa).
     let target: TrestlyTarget
@@ -150,6 +155,28 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
                 return result;
               };
             }
+            // Stripe's own page for the order (Apple Pay, owner 2026-12-02): WebKit turns Apple Pay
+            // off in a web view K adds scripts to, so K opens the order's hosted Stripe page, which
+            // the page's `purchase` answer carries as `stripePage`, in Apple's Safari view.
+            const pageFetch = window.fetch;
+            if (typeof pageFetch === 'function') {
+              window.fetch = function (input, init) {
+                const result = pageFetch.apply(this, arguments);
+                try {
+                  const raw = typeof input === 'string' ? input : (input && input.url) || String(input);
+                  const target = new URL(raw, location.href);
+                  if (target.origin === location.origin && target.pathname.endsWith('/buy-api/purchase')) {
+                    result.then((response) => response.clone().json()).then((answer) => {
+                      if (answer && typeof answer.stripePage === 'string' && answer.stripePage.length <= 2048 &&
+                          typeof answer.session === 'string' && /^[A-Za-z0-9_-]{6,200}$/.test(answer.session)) {
+                        bridge.postMessage({ method: 'k_stripePage', params: { url: answer.stripePage, session: answer.session } }).catch(() => {});
+                      }
+                    }).catch(() => {});
+                  }
+                } catch (e) {}
+                return result;
+              };
+            }
             const setItem = Storage.prototype.setItem;
             Storage.prototype.setItem = function (key, value) {
               const result = setItem.apply(this, arguments);
@@ -214,6 +241,13 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
             return nil
         case "eth_signTypedData_v4":
             return try await signPermit(params)
+        case "k_stripePage":
+            guard !closed, let report = params as? [String: Any],
+                  let text = report["url"] as? String, let session = report["session"] as? String,
+                  let page = StripePaymentPage(text, session: session) else { return nil }
+            stripePage = page
+            lastStripePage = page
+            return nil
         case "k_session":
             if let report = params as? [String: Any], let session = report["session"] as? String {
                 CardBuyTracker.shared.follow(session: session, target: target, paid: report["paid"] as? Bool == true,
@@ -285,6 +319,31 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
     private static func json(_ value: Any) -> String? {
         guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .withoutEscapingSlashes]) else { return nil }
         return String(data: data, encoding: .utf8)
+    }
+}
+
+/// The order's hosted Stripe page (the `stripePage` of Trestly's `purchase` answer), opened in
+/// `SFSafariViewController`: WebKit disables Apple Pay in any web view an app injects scripts
+/// into, as K does on the buy page, so Apple Pay can only show on a page K leaves alone. Only
+/// https Stripe hosts are taken (Stripe's onramp is served from crypto.link.com).
+struct StripePaymentPage: Identifiable, Equatable {
+    let url: URL
+    let session: String
+    var id: String { session + "|" + url.absoluteString }
+
+    init?(_ text: String, session: String) {
+        guard text.count <= 2048, let url = URL(string: text), url.scheme?.lowercased() == "https",
+              url.user == nil, url.password == nil, url.port == nil,
+              let host = url.host?.lowercased(), Self.isStripeHost(host) else { return nil }
+        self.url = url
+        self.session = session
+    }
+
+    static func isStripeHost(_ host: String) -> Bool {
+        for domain in ["link.com", "stripe.com"] where host == domain || host.hasSuffix("." + domain) {
+            return true
+        }
+        return false
     }
 }
 

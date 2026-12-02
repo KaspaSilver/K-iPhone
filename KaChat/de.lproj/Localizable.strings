@@ -3427,8 +3427,8 @@
 "Silent" = "Stumm";
 "Receive notifications on" = "Empfangsbenachrichtigungen an";
 "Receive notifications off" = "Empfangsbenachrichtigungen aus";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Keine Benachrichtigung mehr, wenn Kaspa außerhalb eines Chats an diese Adresse gesendet wird. Es steht weiterhin in den Benachrichtigungen.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Keine Benachrichtigung mehr, wenn Kaspa auf dieser Adresse eingeht. Es steht weiterhin in den Benachrichtigungen.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "Keine Benachrichtigung mehr, wenn Kaspa außerhalb eines Chats an diese Adresse gesendet wird. Es steht auch nicht in den Benachrichtigungen.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "Keine Benachrichtigung mehr, wenn Kaspa auf dieser Adresse eingeht. Es steht auch nicht in den Benachrichtigungen.";
 "Notifies you when Kaspa arrives on this address." = "Benachrichtigt dich, wenn Kaspa auf dieser Adresse eingeht.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Empfangsbenachrichtigungen sind unter Einstellungen > Benachrichtigungen > Wallet aus, daher benachrichtigt diese Adresse gerade nicht.";
 
@@ -3751,3 +3751,4 @@
 "Create a Portfolio" = "Portfolio erstellen";
 "Create Portfolio" = "Portfolio erstellen";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Du hast noch kein Portfolio. Erstelle eins, um Transaktionen hinzuzufügen.";
+"Open Stripe's Payment Page" = "Zahlungsseite von Stripe öffnen";

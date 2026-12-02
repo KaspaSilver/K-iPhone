@@ -1,4 +1,5 @@
 import SwiftUI
+import SafariServices
 
 /// Buy Kaspa with Debit Card is the third choice of the Wallet tab's Buy/Sell sheet (owner,
 /// 2026-11-26: the card on the Wallet tab is gone); its order's stage shows there under it.
@@ -408,9 +409,26 @@ struct CardBuyBrowserView: View {
             if let buy = followed {
                 statusBar(buy)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else if let page = ethereum.lastStripePage, ethereum.stripePage == nil {
+                stripePageBar(page)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.9), value: followed?.stage)
+        .animation(.spring(response: 0.4, dampingFraction: 0.9), value: ethereum.lastStripePage?.id)
+        // Apple Pay (owner, 2026-12-02): the order's own Stripe page in Apple's Safari view, which
+        // runs none of K's scripts; the buy page under it follows the order and moves on once paid.
+        .fullScreenCover(item: $ethereum.stripePage) { page in
+            StripePaymentSafariView(url: page.url) { ethereum.stripePage = nil }
+                .ignoresSafeArea()
+        }
+        .onChange(of: followed?.id) { paid in
+            // paid: nothing left to do on Stripe's page
+            if paid != nil {
+                ethereum.stripePage = nil
+                ethereum.lastStripePage = nil
+            }
+        }
         .toast(message: provider.banner)
         .sheet(item: $ethereum.pending) { request in
             CardBuySignSheet(request: request) { approved in
@@ -430,6 +448,25 @@ struct CardBuyBrowserView: View {
             provider.close()
             ethereum.close()
         }
+    }
+
+    /// Back from Stripe's page before the order was paid: open it again (Apple Pay is only there).
+    private func stripePageBar(_ page: StripePaymentPage) -> some View {
+        Button {
+            Haptics.impact(.light)
+            ethereum.stripePage = page
+        } label: {
+            Label("Open Stripe's Payment Page", systemImage: "creditcard")
+                .font(.headline)
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Capsule().fill(Color.accentColor))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
     }
 
     private func statusBar(_ buy: CardBuy) -> some View {
@@ -574,5 +611,33 @@ struct CardBuySignSheet: View {
             value()
         }
         .padding(.vertical, 12)
+    }
+}
+
+/// Stripe's hosted page for a card order, in `SFSafariViewController` (owner, 2026-12-02): Apple
+/// Pay works there, never in a web view K injects scripts into.
+struct StripePaymentSafariView: UIViewControllerRepresentable {
+    let url: URL
+    let onDone: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onDone: onDone) }
+
+    func makeUIViewController(context: Context) -> SFSafariViewController {
+        let configuration = SFSafariViewController.Configuration()
+        configuration.entersReaderIfAvailable = false
+        configuration.barCollapsingEnabled = false
+        let controller = SFSafariViewController(url: url, configuration: configuration)
+        controller.dismissButtonStyle = .done
+        controller.preferredControlTintColor = UIColor(Color.accentColor)
+        controller.delegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+
+    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
+        let onDone: () -> Void
+        init(onDone: @escaping () -> Void) { self.onDone = onDone }
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) { onDone() }
     }
 }

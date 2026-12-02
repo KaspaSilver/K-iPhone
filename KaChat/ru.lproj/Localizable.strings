@@ -3424,8 +3424,8 @@
 "Silent" = "Без звука";
 "Receive notifications on" = "Уведомления о поступлениях включены";
 "Receive notifications off" = "Уведомления о поступлениях выключены";
-"Stops the notification when Kaspa is sent to this address outside a chat. It's still listed in Notifications." = "Больше не уведомляет, когда на этот адрес отправляют Kaspa вне чата. Это всё равно появится в Уведомлениях.";
-"Stops the notification when Kaspa arrives on this address. It's still listed in Notifications." = "Больше не уведомляет, когда на этот адрес приходят Kaspa. Это всё равно появится в Уведомлениях.";
+"Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either." = "Больше не уведомляет, когда на этот адрес отправляют Kaspa вне чата. В Уведомлениях это тоже не появится.";
+"Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either." = "Больше не уведомляет, когда на этот адрес приходят Kaspa. В Уведомлениях это тоже не появится.";
 "Notifies you when Kaspa arrives on this address." = "Уведомляет, когда на этот адрес приходят Kaspa.";
 "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now." = "Уведомления о поступлениях выключены в разделе Настройки > Уведомления > Кошелёк, поэтому этот адрес сейчас не уведомляет.";
 
@@ -3748,3 +3748,4 @@
 "Create a Portfolio" = "Создать портфель";
 "Create Portfolio" = "Создать портфель";
 "You don't have a portfolio yet. Create one to add transactions to it." = "У вас пока нет портфеля. Создайте его, чтобы добавлять транзакции.";
+"Open Stripe's Payment Page" = "Открыть страницу оплаты Stripe";
