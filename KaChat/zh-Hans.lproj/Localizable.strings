@@ -54,6 +54,7 @@
 "Contacts" = "联系人";
 "Continue" = "继续";
 "Copy Address" = "复制地址";
+"Show QR" = "显示二维码";
 "Copy File Name" = "复制文件名";
 "Copy Link" = "复制链接";
 "Copy Message" = "复制消息";
@@ -404,7 +405,6 @@
 "New Chat" = "新聊天";
 "New Group Chat" = "新群聊";
 "Message someone by their address or name." = "通过地址或名称给某人发消息。";
-"Pinned to the front" = "已置顶";
 "Unpinned" = "已取消置顶";
 "Automatic" = "自动";
 "Consolidating This Address" = "正在合并此地址";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "此地址已不在这个钱包中。";
 "Send From" = "发送自";
 "Choose which spending address to send from" = "选择从哪个支出地址发送";
-"Pin to Front" = "置顶";
 "Unpin" = "取消置顶";
-"Goes back to its place by latest activity." = "按最近活动回到原来的位置。";
-"Keeps it first in the row above your chats." = "在聊天上方的一行中保持在最前。";
 "Hold for options" = "长按查看选项";
 "This address is on a different network than the app." = "此地址属于与应用不同的网络。";
 "Claim Testnet Kaspa" = "领取测试网 Kaspa";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "清除此聊天的未读标记。";
-"Notifications from this bot resume." = "恢复此机器人的通知。";
-"No notification from this bot." = "不接收此机器人的通知。";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "请求付款";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "将名称复制到剪贴板。";
 "Copies the text to your clipboard." = "将文本复制到剪贴板。";
 "Copy their Kaspa address." = "复制对方的 Kaspa 地址。";
-"Deletes this chat's messages from this device. The bot stays in the row." = "从此设备删除此聊天的消息。机器人仍保留在该行中。";
 "Failed to open archive: %@" = "无法打开存档：%@";
 "Finished" = "已完成";
 "Finishing up..." = "正在收尾...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "KaChat 主页";
 "Your post is ready to go out. Open K to send it." = "你的帖子已准备好发送。打开 K 即可发送。";
 "Search KaPost" = "搜索 KaPost";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "分享会发送一个在 K 中打开此房间的链接，以及供没有安装它的人使用的网页链接。隐藏仅对单个房间有效：在这里被隐藏的人仍会显示在其他所有房间中。";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "分享会复制一份包含此房间链接的邀请，可粘贴到聊天或帖子中。隐藏仅对单个房间有效：在这里被隐藏的人仍会显示在其他所有房间中。";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Trestly 的资金池代码无法在 K 中启动。";
@@ -3113,7 +3106,8 @@
 "Checking…" = "正在检查…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "当前无法连接 gRPC 节点，因此 K 正在通过 wss 使用公共节点。";
 "Search public chats" = "搜索公共聊天";
-"Switches between your chats and public chats" = "在你的聊天和公共聊天之间切换";
+"Search bots" = "搜索机器人";
+"Switches between your chats, public chats and bots" = "在你的聊天、公共聊天和机器人之间切换";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "在 K 中打开此卡片的链接。";

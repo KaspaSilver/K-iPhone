@@ -54,6 +54,7 @@
 "Contacts" = "Contacts";
 "Continue" = "Continuer";
 "Copy Address" = "Copier l'adresse";
+"Show QR" = "Afficher le QR";
 "Copy File Name" = "Copier le nom du fichier";
 "Copy Link" = "Copier le lien";
 "Copy Message" = "Copier le message";
@@ -404,7 +405,6 @@
 "New Chat" = "Nouvelle discussion";
 "New Group Chat" = "Nouveau groupe";
 "Message someone by their address or name." = "Écrivez à quelqu'un par son adresse ou son nom.";
-"Pinned to the front" = "Épinglé en tête";
 "Unpinned" = "Désépinglé";
 "Automatic" = "Automatique";
 "Consolidating This Address" = "Regroupement de cette adresse";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "Cette adresse ne fait plus partie de ce portefeuille.";
 "Send From" = "Envoyer depuis";
 "Choose which spending address to send from" = "Choisissez l'adresse de dépense d'où envoyer";
-"Pin to Front" = "Épingler en tête";
 "Unpin" = "Désépingler";
-"Goes back to its place by latest activity." = "Reprend sa place selon l'activité la plus récente.";
-"Keeps it first in the row above your chats." = "Reste en premier dans la rangée au-dessus de vos discussions.";
 "Hold for options" = "Maintenir pour les options";
 "This address is on a different network than the app." = "Cette adresse est sur un autre réseau que l’app.";
 "Claim Testnet Kaspa" = "Réclamer des Kaspa de testnet";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "Retire le badge non lu de cette discussion.";
-"Notifications from this bot resume." = "Les notifications de ce bot reprennent.";
-"No notification from this bot." = "Aucune notification de ce bot.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Demander un paiement";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "Copie le nom dans le presse-papiers.";
 "Copies the text to your clipboard." = "Copie le texte dans le presse-papiers.";
 "Copy their Kaspa address." = "Copier son adresse Kaspa.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "Supprime les messages de cette discussion sur cet appareil. Le bot reste dans la rangée.";
 "Failed to open archive: %@" = "Impossible d'ouvrir l'archive : %@";
 "Finished" = "Terminé";
 "Finishing up..." = "Finalisation...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "Profil KaChat";
 "Your post is ready to go out. Open K to send it." = "Votre publication est prête à partir. Ouvrez K pour l'envoyer.";
 "Search KaPost" = "Rechercher dans KaPost";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "Le partage envoie un lien qui ouvre ce salon dans K, et un lien web pour ceux qui n'ont pas l'app. Le masquage est propre à chaque salon : quelqu'un de masqué ici apparaît toujours dans tous les autres salons.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Le partage copie une invitation avec un lien vers ce salon, prête à coller dans une discussion ou un post. Le masquage est propre à chaque salon : quelqu'un de masqué ici apparaît toujours dans tous les autres salons.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Le code du pool de Trestly n'a pas pu démarrer dans K.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "Vérification…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Les nœuds gRPC sont injoignables pour le moment, K utilise donc un nœud public via wss.";
 "Search public chats" = "Rechercher dans les discussions publiques";
-"Switches between your chats and public chats" = "Bascule entre vos discussions et les discussions publiques";
+"Search bots" = "Rechercher des bots";
+"Switches between your chats, public chats and bots" = "Bascule entre vos discussions, les discussions publiques et les bots";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Un lien qui ouvre cette carte dans K.";

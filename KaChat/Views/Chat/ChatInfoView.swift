@@ -7,6 +7,7 @@ struct ChatInfoView: View {
     /// chat sender all open this, with the same title and the same rows.
     @Binding var contact: Contact
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     /// Revealed values for the Aliases section's rows (nil while hidden behind dots).
     @State private var revealedReceivingAlias: String?
     @State private var revealedSendingAlias: String?
@@ -125,7 +126,7 @@ struct ChatInfoView: View {
                 }
 
                 if isBot {
-                    addressSection
+                    Section { addressRows }
                 } else {
                     Section {
                         // Each section is a card that opens a half sheet. The form had grown to
@@ -143,10 +144,7 @@ struct ChatInfoView: View {
                             ) { openChatWithContact() }
                         }
 
-                        infoCard(
-                            "Address",
-                            systemImage: "qrcode"
-                        ) { activeSheet = .address }
+                        addressRows
 
                         // On testnet: the address's .kachat names (its identity there, not KNS).
                         if KachatNamesService.isEnabled {
@@ -312,63 +310,43 @@ struct ChatInfoView: View {
         return "\(prefix)...\(suffix)"
     }
 
-    /// One reveal-then-copy alias row: dots + eye while hidden, first tap derives and reveals
-    /// the monospaced value, tapping the revealed value copies it with the standard toast.
-    private var addressSheet: some View {
-        NavigationStack {
-            Form {
-                addressSection
-            }
-            .navigationTitle("Address")
-            .navigationBarTitleDisplayMode(.inline)
+    /// Copy Address, Show QR and View in Explorer, each its own row (owner, 2026-12-02).
+    @ViewBuilder
+    private var addressRows: some View {
+        infoCard("Copy Address", systemImage: "doc.on.doc", opensMore: false) { copyAddress() }
+        infoCard("Show QR", systemImage: "qrcode") { activeSheet = .address }
+        if let url = settingsViewModel.settings.kaspaExplorer.addressURL(for: contact.address) {
+            infoCard("View in Explorer", systemImage: "safari") { openURL(url) }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 
-    /// The QR code and full address, tap to copy, with View in Explorer.
-    private var addressSection: some View {
-        Section {
-            Button {
-                UIPasteboard.general.string = contact.address
-                Haptics.success()
-                showToast(contact.address.addressCopiedToastText)
-            } label: {
-                VStack(spacing: 12) {
-                    if let qrImage = AddressReceiveView<EmptyView, EmptyView>.qrImage(for: contact.address) {
-                        Image(uiImage: qrImage)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 180, height: 180)
-                            .padding(12)
-                            .background(Color.white)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(Color.accentColor, lineWidth: 2)
-                            )
-                    }
-                    Text(contact.address)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-            .buttonStyle(.plain)
-        } header: {
-            HStack {
-                Text("Address")
-                Spacer()
-                if let url = settingsViewModel.settings.kaspaExplorer.addressURL(for: contact.address) {
-                    Link("View in Explorer", destination: url)
-                        .font(.caption)
-                        .foregroundColor(.accentColor)
+    private func copyAddress() {
+        UIPasteboard.general.string = contact.address
+        Haptics.success()
+        showToast(contact.address.addressCopiedToastText)
+    }
+
+    /// Show QR: the QR screen everything else in K uses, as on their Posts profile (owner,
+    /// 2026-12-02). Tap anywhere to copy.
+    private var addressSheet: some View {
+        NavigationStack {
+            AddressReceiveView(
+                title: contactsManager.displayName(for: contact),
+                address: contact.address,
+                addressLabel: AppLocalization.string("Chatting Address"),
+                privacyNote: isSelf ? ReceiveNotes.chattingAddress : nil,
+                notes: [ReceiveNotes.kaspaAndKusdt],
+                icon: { KNSAvatarView(avatarURLString: kachatAvatar, fallbackText: "", size: 30, contactAddress: contact.address) }
+            )
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { activeSheet = nil }
                 }
             }
         }
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     /// The address's `.kachat` names (testnet), its primary one marked.
@@ -528,6 +506,7 @@ struct ChatInfoView: View {
     private func infoCard(
         _ title: String,
         systemImage: String,
+        opensMore: Bool = true,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -536,12 +515,15 @@ struct ChatInfoView: View {
                     .font(.scaled(size: 16, weight: .semibold))
                     .foregroundColor(.accentColor)
                     .frame(width: 26)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .foregroundColor(.primary)
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(.secondary)
+                // not on a row that acts right here (Copy Address)
+                if opensMore {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                }
             }
             .contentShape(Rectangle())
         }

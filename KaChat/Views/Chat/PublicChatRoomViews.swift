@@ -274,3 +274,130 @@ private struct PublicRoomNameView: View {
         onCreated(normalized)
     }
 }
+
+/// A public chat room's link (`kachat.app/broadcast/<room>`) drawn in a post and its composer
+/// (owner, 2026-12-02), in the same card style as `KaspaHubLinkCard`: the room's name and Join, or
+/// Open once it's in your Public Chats. A room not in your list is asked about before it's added
+/// (`KaChatLinkRouter`). Holding it opens a half sheet of tiles (Copy Link, Open). Chats draw the
+/// same link as their internal link card (`KaChatInternalLinkCardView`).
+struct PublicRoomLinkCard: View {
+    let channel: String
+    /// False for the composer's preview: drawn the same, but nothing opens or copies, so a tap
+    /// there can't leave the post being written.
+    var interactive: Bool = true
+
+    @State private var showsActions = false
+
+    private var isJoined: Bool {
+        PublicChatService.shared.channels.contains { $0.channelName == channel }
+    }
+
+    var body: some View {
+        if interactive {
+            Button {
+                // a hold that opened the sheet can also end as a tap
+                guard !showsActions else { return }
+                open()
+            } label: {
+                card
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(
+                LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+                    Haptics.impact(.medium)
+                    showsActions = true
+                }
+            )
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: Text("Copy Link")) { copyLink() }
+            .sheet(isPresented: $showsActions) { actionSheet }
+        } else {
+            card
+                .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func open() {
+        Haptics.impact(.light)
+        KaChatLinkRouter.open(.publicChatRoom(channel: channel))
+    }
+
+    private func copyLink() {
+        UIPasteboard.general.string = KaChatInternalLink.publicChatRoom(channel: channel).universalLinkString
+        Haptics.success()
+    }
+
+    private var actionSheet: some View {
+        VStack(spacing: 12) {
+            Text(verbatim: "#\(channel)")
+                .font(.headline)
+                .lineLimit(1)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
+
+            ActionSheetTiles {
+                ActionSheetRow(title: "Copy Link", subtitle: "Copies the address to your clipboard.", systemImage: "link") {
+                    showsActions = false
+                    copyLink()
+                }
+                ActionSheetRow(title: "Open", subtitle: "Opens it right here in the app.", systemImage: "arrow.up.forward.app") {
+                    showsActions = false
+                    // once the sheet is gone: joining asks in an alert, which can't go up over it
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { open() }
+                }
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 20)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 2))])
+        .presentationDragIndicator(.visible)
+    }
+
+    private var card: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: "number")
+                .font(.scaled(size: 22, weight: .semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 48, height: 48)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.18))
+                )
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Public Chat Room")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .textCase(.uppercase)
+                Text(verbatim: "#\(channel)")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 8)
+            Text(LocalizedStringKey(isJoined ? "Open" : "Join"))
+                .font(.subheadline.weight(.bold))
+                .foregroundColor(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(Color.accentColor))
+                .fixedSize()
+        }
+        .padding(14)
+        // the composer's preview has its remove button in the top right corner
+        .padding(.trailing, interactive ? 0 : 22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color.accentColor.opacity(0.08))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+}

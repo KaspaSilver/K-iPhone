@@ -83,7 +83,9 @@ balance at exactly 0 KAS is a "Tap To Fund Your Chatting Address" button instead
 Chatting Address. A section's link is
 `https://kachat.app/hub/<slug>` (`AppTab.linkSlug`, fixed words: contacts, portfolio,
 cold-storage, usernames, kapost, kaplay, websites, explorer, kasshi; also `kachat://hub/<slug>`), which opens
-that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
+that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **A public room's link** is a card in posts and their composer too (owner,
+2026-12-02, `PublicRoomLinkCard`: Join, or Open once it's in your list); a room's Share this room
+copies the invite ("Join #room on K." and the link), no share sheet. **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
 one of the Websites: kasshi.io in `InAppBrowserScreen` with `powersDown: false` (the node and chats keep running; the X goes back to the tab you came from). It's just the
 site: no dock (`.toolbar(.hidden, for: .tabBar)`, owner 2026-11-26). **K signs in to
 Kasshi itself** (2026-11-26, KASSHI_INTEGRATION.md): `KaChatSiteWallet` puts the K browser
@@ -119,9 +121,15 @@ while one of your usernames has expired and is in grace (`AppTabBadge`, owner 20
 share the chat list with 1:1 chats, by latest activity (`ChatListView`, since 2026-11-04; group
 notification taps land there). A row's preview shows its last message's newest edit (1:1 from
 `ChatService.previewEditsByTxId`, read for every chat's last message as the list loads; groups and
-rooms from their edit indexes; 2026-11-25). The KaChat bots are always circles in the row above the chats. **Pin** (a chat's or
+rooms from their edit indexes; 2026-11-25). **The KaChat bots have their own page**
+(owner, 2026-12-02, `ListPage.bots`, `ChatListView.botsPageContent`), the third stop of the title's
+cycle button after Private Chats and Public Chats: every bot is always there as a row (its last
+message, or what it does when nothing was said yet). They can't be deleted or pinned, and the page
+has no Select and no +: swipe left is Silence, right the read state. A bot's chat opened from a
+notification goes back to this page. The circle row holds only what's pinned, and isn't there with
+nothing pinned. **Pin** (a chat's or
 group's swipe, or Pin to Top Row in a circle's half sheet) moves it out of the list into that circle row (pins
-"c:<address>" beside the bots' "b:" in `kachat_chat_circle_pins_<wallet>`; groups in
+"c:<address>" in `kachat_chat_circle_pins_<wallet>`; groups in
 `kachat_group_pins_<wallet>`; public rooms, since 2026-11-23, in `kachat_room_pins_<wallet>`, held for
 Mark as Read, Unpin, Mute and Delete); while searching, pinned ones show in the results instead. Settings > Chats > Who Can Message You?
 (`WhoCanMessage`, 2026-11-23): Anyone, or Only Users with a Username, which hides 1:1 Message
@@ -151,7 +159,7 @@ Pulling Wallet down always scans every address for balances (2026-11-20, `scanAn
 `discoverSpendingAddresses` and kUSDT's `discoverHoldings` side by side, then the balances. Profile
 (since 2026-11-21) is your KaPosts profile (`KaPostsView(rootMode: .myProfile)`): banner, avatar,
 name, follows and bio, then your posts and replies; under the header Edit Profile, Share Profile
-(`ShareProfileSheet`: your Chatting Address's QR and Copy Share Link) and Log Out. Help moved to
+(`ShareProfileSheet`: K's QR screen, `AddressReceiveView`, with your picture and username, and Copy Share Link) and Log Out. Help moved to
 Settings. The old `ProfileView` screen is no longer a tab. **Every notification is behind Profile's
 bell** (top right, `AllNotificationsBell` → `AllNotificationsView`, since 2026-11-21): one list,
 newest first, of KaPosts activity, the wallet's (Kaspa and kUSDT received: always listed, with
@@ -172,8 +180,8 @@ back arrow (owner's calls). Clear All sits top left (asks first) and a row swipe
 (`GlobalNotificationCenter.remove` / `clearAll`, `globalNotifCenter.removed.<wallet>`, refused by
 `record`); KaPost rows, which the indexer serves again on every load, by id and by a "cleared
 through" time (`KaPostsNotificationCenter.dismiss` / `clearAll(through:)`, `isRemoved`), and the
-list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's profile over Profile itself,
-sliding in (`AllNotificationsView(onOpenProfile:)`, owner 2026-11-26), never the Posts feed first. The dock badge on Profile adds both unseen counts up; Settings > Customization > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
+list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's User Info over Profile
+(`AllNotificationsView(onOpenProfile:)`, `followerInfo`, owner 2026-12-02; their Posts profile before), never the Posts feed. The dock badge on Profile adds both unseen counts up; Settings > Customization > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
 is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose button. Neither the Wallet tab nor the KaPosts menu
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts
 and Replies on a profile change only with the cycle button, fading as KaPost's feeds do (owner,
@@ -223,11 +231,13 @@ Follow, Chat and Tip (owner, 2026-12-01: the tip sheet, as Tip In sets) sit unde
 the top-right QR button opens their Chatting Address (tap anywhere to copy) with View in Explorer. Their avatar and banner open full screen when tapped
 (`KNSAvatarFullscreenView`, `KNSBannerFullscreenView`).
 **User Info** (`ChatInfoView`, owner 2026-11-26) opens with Profile's header: banner, avatar,
-See All Posts (their KaPost profile, posts and replies; yours opens the Profile tab), the name
+See All Posts (their KaPost profile, posts and replies, also when Posts wasn't running: `presentPendingProfile`; yours opens the Profile tab), the name
 (still typed in place with the pencil and kept by Save, with or without a contact), Following and
 Followers (tap for the lists, `KaPostsFollowListView`; follows go through
 `KaPostsView.toggleFollow`), the bio, then Add as Contact (Edit Contact once saved) and Share.
-The old Add to Contacts row and the big Share Profile button are gone. A public room's avatar > View Profile
+The old Add to Contacts row and the big Share Profile button are gone. The address is three rows
+(owner, 2026-12-02, `addressRows`; a bot's screen has only these): Copy Address (copies at once),
+Show QR (`AddressReceiveView`, as their Posts profile's QR) and View in Explorer. A public room's avatar > View Profile
 opens User Info over the room too (owner, 2026-12-01; your own avatar still opens Profile), with no
 contact saved until something on it is: Save writes only a changed name or notification setting
 (`ChatInfoView.saveChanges`), and a refused add (one of your own accounts) says so. The push
@@ -615,12 +625,12 @@ language on the main thread: `canOfferWithoutWaiting` answers from the cache or 
 bumps `detectionRevision` (a row input), so a fast fling doesn't stutter; a non-Latin script needs 2
 letters, Latin 4 (so "大家好" offers Translate, 2026-11-28). Scrolling a room by hand cancels its
 settle-at-the-newest (`OnUserScroll`). Public rooms are the Chats
-tab's second page (owner, 2026-11-25): the cycle button beside the Chats title (`ListPage`,
+tab's second page of three (owner, 2026-11-25; Bots is the third): the cycle button beside the Chats title (`ListPage`,
 `pageCycleButton`, or the dock's Chats tapped again, which first closes an open chat,
-`.chatsTabReselected`, 2026-11-26) switches Private Chats (chats, groups, bots, Message Requests; the pill read "Chats" until 2026-11-26) and Public Chats (the
+`.chatsTabReselected`, 2026-11-26) switches Private Chats (chats, groups, Message Requests; the pill read "Chats" until 2026-11-26) and Public Chats (the
 rooms by latest activity, pinned rooms as circles above them). The button's red count is the
-public chats' unread (rooms with their bell on) on either page; the dock's Chats badge counts only
-chats and groups (owner, 2026-11-25). **Public Chats starts empty** (owner, 2026-11-26: nothing
+unread of the public chats (rooms with their bell on) and the bots, on any page; the dock's Chats badge counts only
+chats, groups and bots (owner, 2026-11-25). **Public Chats starts empty** (owner, 2026-11-26: nothing
 may feel added without the person's say): no room is joined for anyone, and once per account the
 first launch of that build leaves every room K had added (default, language and indexer rooms,
 switched-off ones) unless its bell was on or it was pinned (`clearAutoAddedRoomsOnceIfNeeded`,
@@ -1255,7 +1265,7 @@ Chat and group rows have no long-press menu: swipe left for Delete, Silence and 
 has only Silence), right for Mark as Read or Unread. Pinned chats and groups, being circles, keep the hold.
 
 Every long-press menu is a half sheet of square tiles, three to a row: an icon over a short
-title. This covers the message menu (`MessageActionsSheet`), and chat, bot and group circles. The
+title. This covers the message menu (`MessageActionsSheet`), and pinned chat, group and room circles. The
 chat composers' **+** sheets (1:1 and group) use the same tiles.
 - Build them with `ActionSheetRow`s inside `ActionSheetTiles`. The row's `subtitle` becomes the
   VoiceOver hint.
@@ -1649,7 +1659,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 - `Services/Tokens/`: `Kusdt` (deployment ids, the pinned KCC20 template `Resources/kusdt-kcc20-template.json` checked by SHA-256, the 112-byte state and its P2SH script), `KusdtBalances` (Trestly's API, each coin believed only once the node holds that outpoint at the recomputed script with kUSDT's covenant id; `Expected` coins a send just made), `KusdtCore` (Trestly's WebAssembly builder in a hidden, offline `WKWebView`, files in `Resources/KusdtCore/` hash-pinned), `KusdtTransfer` (sends of at most 3 coins, KAS for the fee and change coin from the same address, fee from the token's own KAS on a whole send, every output checked before submit; Combine Coins). A send marks itself with `AddressActivityNotifier.markOwnTransaction`, so its KAS change is never "Received KAS".
 - `Views/Tokens/`: `TokenWallet` (refresh, Discover, visibility, fresh addresses, pending coins, Received notifications polled on the foreground beat from `MainTabView` (90 s until 2026-11-22; watching only the chatting address and addresses that hold, held or were handed out for kUSDT), titled just "Received 1.00 kUSDT" with no address line, history kept on the phone, cleared with the account), the Wallet tab's balance list (owner, 2026-11-28, `WalletView.balanceList`, `WalletBalanceRow`, `WalletTokenRows`: a row per asset with its logo, total and worth, Kaspa opening Manage Addresses and kUSDT `TokenManageView`; it replaced the cards swiped between), `TokenManageView` / `TokenAddressView` / `TokenAddressVisibilityView`, `TokenSendView` (with Fund This Address), `TokenCombineView`, `SendAssetChooser` (Wallet's Send asks "What are you sending?"), `TokenSupport.swift` (`fittedSheetDetents`, `lowercasedKaspaAddress`, `SwipeUpLabels.transaction`).
 - A tapped "Received kUSDT" notification (thread `token-received`) sets `TokenRoute.pending` and opens Manage kUSDT on the Wallet tab; the Notifications list has the `.token` source.
-- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`; owner 2026-11-28: revealed and watched, but hidden from Manage Addresses while it waits for its first payment, `hideWaitingReceiveAddress`, and back on the list by itself once it holds Kaspa, or kUSDT via Manage kUSDT's list; the kUSDT Receive and card buy addresses too, `revealFreshReceiveAddress`; Generate New Address stays shown), and Manage Addresses' floating + asks Regular Address or Quantum-Protected Address in a half sheet that says kUSDT can't be sent to or received on a quantum-protected one (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy).
+- Tokens live only on the Chatting Address and regular (legacy P2PK) spending addresses, never quantum ones, and never go to a script address. So Receive hands out a fresh REGULAR address (`WalletManager.freshReceiveAddress`, `lowestUnusedRegularAddress`; owner 2026-11-28: revealed and watched, but hidden from Manage Addresses while it waits for its first payment, `hideWaitingReceiveAddress`, and back on the list by itself once it holds Kaspa, or kUSDT via Manage kUSDT's list; the kUSDT Receive and card buy addresses too, `revealFreshReceiveAddress`; Generate New Address stays shown), and Manage Addresses' floating + asks Regular Address or Quantum-Protected Address in a half sheet that says kUSDT can't be sent to or received on a quantum-protected one (owner, 2026-11-26: the Address Actions sheet is gone; Address Visibility is its top-right button and pulling down runs Discover Addresses). Each address row's ⋮ has Send to Chatting Address. Every receive screen is `Views/Shared/AddressReceiveView.swift` (QR on white, privacy note, tap anywhere to copy). Every full-screen QR has the same very dark green background in dark mode (owner, 2026-12-02: `qrScreenBackground()`, `QRScreenStyle.background`, #151913): use it on any new one.
 - Manage kUSDT is laid out as Manage Addresses (owner, 2026-11-26): each address on `ManagedAddressCard` (no quantum tag: kUSDT is never on a quantum address) with Copy, Send, Receive and Rename (not the Chatting Address) and Tap to View History; the ⋮ holds Send to Chatting Address, Combine Coins (more than one coin) and Hide, the Chatting Address's only Combine Coins. kUSDT Address Visibility is the top-right button, laid out as Kaspa's Address Visibility (owner, 2026-12-01: the same rows and pager; on the right a row's kUSDT balance when it holds some, else Used / Unused, never KAS; "…" while Used is checked, as Kaspa's list: every row on screen is checked, and the check runs again when the live list lands, since it carries no `everUsed`; unknown balances blank, never 0), the floating + adds a fresh regular address, swiping a row left hides it (owner, 2026-12-01, never the Chatting Address), and pulling down runs Discover kUSDT Addresses. `TokenAddressView` shows the full address on its card and has no Send / Receive.
 - Each Manage kUSDT row carries Manage Addresses' Used / Unused tag (owner's call, 2026-11-20, as KaPay has it; `TokenManageView.isUsed`): orange Used, green Unused. The Chatting Address is always Used; another address is Used once it holds kUSDT (units or coins), has kUSDT history on this phone (`TokenWallet.activity(of:at:)`), or Manage Addresses knows it as used (a `SpendingAddressEntry` with `everUsed` or a balance: the cached list first, then the live one). No "Checking" state: it shows what's known now.
 - Every address Manage kUSDT lists also shows in Manage Addresses (owner's call, 2026-11-20, as KaPay has it). **One way only, never a two-way sync:** an address using kUSDT needs KAS on it (the network fee, and the 1.5 KAS every kUSDT coin carries), so it must always be visible on the Kaspa side; a Kaspa address doesn't need kUSDT, so Manage kUSDT never has to list Kaspa addresses. `TokenWallet.listedSpendingIndices(of:)` is that set. Manage Addresses shows any of them that's hidden again once its list loads (`showKusdtListedAddresses`). Its row ⋮ Hide refuses with a toast. Address Visibility shows them locked and dimmed, and a tap gives the "Shown for kUSDT" alert. Hide All leaves shown only the ones holding kUSDT: it takes every empty address off Manage kUSDT's list too (owner, 2026-11-28), so nothing without a balance lingers. Once one is hidden from Manage kUSDT, it hides here as usual.

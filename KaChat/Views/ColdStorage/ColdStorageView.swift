@@ -3177,6 +3177,7 @@ private struct ColdStorageKpubQRView: View {
                 .contentShape(Rectangle())
                 .onTapGesture { copyKpub() }
             }
+            .qrScreenBackground()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {

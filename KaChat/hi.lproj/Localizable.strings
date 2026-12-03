@@ -54,6 +54,7 @@
 "Contacts" = "संपर्क";
 "Continue" = "जारी रखें";
 "Copy Address" = "पता कॉपी करें";
+"Show QR" = "QR दिखाएं";
 "Copy File Name" = "फ़ाइल नाम कॉपी करें";
 "Copy Link" = "लिंक कॉपी करें";
 "Copy Message" = "संदेश कॉपी करें";
@@ -404,7 +405,6 @@
 "New Chat" = "नई चैट";
 "New Group Chat" = "नई ग्रुप चैट";
 "Message someone by their address or name." = "किसी को उसके पते या नाम से मैसेज करें।";
-"Pinned to the front" = "सबसे आगे पिन किया गया";
 "Unpinned" = "पिन हटाया गया";
 "Automatic" = "स्वचालित";
 "Consolidating This Address" = "यह पता समेकित हो रहा है";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "यह पता अब इस वॉलेट में नहीं है।";
 "Send From" = "यहाँ से भेजें";
 "Choose which spending address to send from" = "चुनें कि किस खर्च पते से भेजना है";
-"Pin to Front" = "सबसे आगे पिन करें";
 "Unpin" = "पिन हटाएँ";
-"Goes back to its place by latest activity." = "हाल की गतिविधि के अनुसार अपनी जगह पर लौट जाता है।";
-"Keeps it first in the row above your chats." = "आपकी चैट्स के ऊपर की पंक्ति में सबसे आगे रहता है।";
 "Hold for options" = "विकल्पों के लिए दबाकर रखें";
 "This address is on a different network than the app." = "यह पता ऐप से अलग नेटवर्क पर है।";
 "Claim Testnet Kaspa" = "टेस्टनेट कास्पा क्लेम करें";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "इस चैट का अपठित बैज हटा देता है।";
-"Notifications from this bot resume." = "इस बॉट की सूचनाएँ फिर शुरू होती हैं।";
-"No notification from this bot." = "इस बॉट से कोई सूचना नहीं।";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "भुगतान का अनुरोध";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "नाम को क्लिपबोर्ड पर कॉपी करता है।";
 "Copies the text to your clipboard." = "टेक्स्ट को क्लिपबोर्ड पर कॉपी करता है।";
 "Copy their Kaspa address." = "उनका Kaspa पता कॉपी करें।";
-"Deletes this chat's messages from this device. The bot stays in the row." = "इस चैट के संदेश इस डिवाइस से हटाता है। बॉट पंक्ति में बना रहता है।";
 "Failed to open archive: %@" = "आर्काइव नहीं खुला: %@";
 "Finished" = "पूरा हुआ";
 "Finishing up..." = "पूरा किया जा रहा है...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "KaChat प्रोफ़ाइल";
 "Your post is ready to go out. Open K to send it." = "आपकी पोस्ट भेजने के लिए तैयार है। भेजने के लिए K खोलें।";
 "Search KaPost" = "KaPost में खोजें";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "शेयर करने पर एक लिंक जाता है जो इस रूम को K में खोलता है, और जिनके पास ऐप नहीं है उनके लिए एक वेब लिंक। छिपाना हर रूम के हिसाब से होता है: यहाँ छिपाया गया व्यक्ति बाकी हर रूम में फिर भी दिखता है।";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "शेयर करने पर इस रूम के लिंक वाला आमंत्रण कॉपी होता है, जिसे चैट या पोस्ट में पेस्ट किया जा सकता है। छिपाना हर रूम के हिसाब से होता है: यहाँ छिपाया गया व्यक्ति बाकी हर रूम में फिर भी दिखता है।";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Trestly का पूल कोड K में शुरू नहीं हो सका।";
@@ -3113,7 +3106,8 @@
 "Checking…" = "जाँच हो रही है…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "अभी gRPC नोड तक नहीं पहुँचा जा सकता, इसलिए K wss पर एक सार्वजनिक नोड का उपयोग कर रहा है।";
 "Search public chats" = "सार्वजनिक चैट खोजें";
-"Switches between your chats and public chats" = "आपकी चैट और सार्वजनिक चैट के बीच बदलता है";
+"Search bots" = "बॉट खोजें";
+"Switches between your chats, public chats and bots" = "आपकी चैट, सार्वजनिक चैट और बॉट के बीच बदलता है";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "एक लिंक जो इस कार्ड को K में खोलता है।";

@@ -54,6 +54,7 @@
 "Contacts" = "Kişiler";
 "Continue" = "Devam";
 "Copy Address" = "Adresi Kopyala";
+"Show QR" = "QR'ı Göster";
 "Copy File Name" = "Dosya Adını Kopyala";
 "Copy Link" = "Baglantiyi Kopyala";
 "Copy Message" = "Mesajı Kopyala";
@@ -404,7 +405,6 @@
 "New Chat" = "Yeni Sohbet";
 "New Group Chat" = "Yeni Grup Sohbeti";
 "Message someone by their address or name." = "Birine adresi veya adıyla mesaj gönder.";
-"Pinned to the front" = "Başa sabitlendi";
 "Unpinned" = "Sabitleme kaldırıldı";
 "Automatic" = "Otomatik";
 "Consolidating This Address" = "Bu adres birleştiriliyor";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "Bu adres artık bu cüzdanda değil.";
 "Send From" = "Gönderen";
 "Choose which spending address to send from" = "Hangi harcama adresinden gönderileceğini seç";
-"Pin to Front" = "Başa sabitle";
 "Unpin" = "Sabitlemeyi kaldır";
-"Goes back to its place by latest activity." = "Son etkinliğe göre yerine döner.";
-"Keeps it first in the row above your chats." = "Sohbetlerinin üstündeki sırada ilk kalır.";
 "Hold for options" = "Seçenekler için basılı tut";
 "This address is on a different network than the app." = "Bu adres uygulamadan farklı bir ağda.";
 "Claim Testnet Kaspa" = "Testnet Kaspa al";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "Bu sohbetteki okunmamış rozetini kaldırır.";
-"Notifications from this bot resume." = "Bu bottan bildirimler yeniden gelir.";
-"No notification from this bot." = "Bu bottan bildirim gelmez.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Ödeme İste";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "Adı panoya kopyalar.";
 "Copies the text to your clipboard." = "Metni panoya kopyalar.";
 "Copy their Kaspa address." = "Kaspa adresini kopyala.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "Bu sohbetin mesajlarını bu cihazdan siler. Bot sırada kalır.";
 "Failed to open archive: %@" = "Arşiv açılamadı: %@";
 "Finished" = "Bitti";
 "Finishing up..." = "Tamamlanıyor...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "KaChat Profili";
 "Your post is ready to go out. Open K to send it." = "Gönderiniz gönderilmeye hazır. Göndermek için K'u açın.";
 "Search KaPost" = "KaPost'ta ara";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "Paylaşmak, bu odayı K'ta açan bir bağlantı ve uygulamaya sahip olmayanlar için bir web bağlantısı gönderir. Gizleme odaya özeldir: burada gizlenen biri diğer tüm odalarda görünmeye devam eder.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Paylaşmak, bu odanın bağlantısını içeren bir daveti kopyalar; sohbete veya gönderiye yapıştırabilirsiniz. Gizleme odaya özeldir: burada gizlenen biri diğer tüm odalarda görünmeye devam eder.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Trestly'nin havuz kodu K'de başlatılamadı.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "Kontrol ediliyor…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "gRPC düğümlerine şu anda ulaşılamıyor, bu yüzden K wss üzerinden herkese açık bir düğüm kullanıyor.";
 "Search public chats" = "Herkese açık sohbetlerde ara";
-"Switches between your chats and public chats" = "Sohbetlerinle herkese açık sohbetler arasında geçiş yapar";
+"Search bots" = "Botlarda ara";
+"Switches between your chats, public chats and bots" = "Sohbetlerin, herkese açık sohbetler ve botlar arasında geçiş yapar";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Bu kartı K'de açan bir bağlantı.";

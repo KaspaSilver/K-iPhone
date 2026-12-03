@@ -54,6 +54,7 @@
 "Contacts" = "Контакты";
 "Continue" = "Продолжить";
 "Copy Address" = "Скопировать адрес";
+"Show QR" = "Показать QR";
 "Copy File Name" = "Скопировать имя файла";
 "Copy Link" = "Скопировать ссылку";
 "Copy Message" = "Скопировать сообщение";
@@ -404,7 +405,6 @@
 "New Chat" = "Новый чат";
 "New Group Chat" = "Новый групповой чат";
 "Message someone by their address or name." = "Напишите кому-нибудь по адресу или имени.";
-"Pinned to the front" = "Закреплено в начале";
 "Unpinned" = "Откреплено";
 "Automatic" = "Автоматически";
 "Consolidating This Address" = "Объединение этого адреса";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "Этого адреса больше нет в этом кошельке.";
 "Send From" = "Отправить с";
 "Choose which spending address to send from" = "Выберите адрес для трат, с которого отправить";
-"Pin to Front" = "Закрепить в начале";
 "Unpin" = "Открепить";
-"Goes back to its place by latest activity." = "Вернётся на своё место по последней активности.";
-"Keeps it first in the row above your chats." = "Останется первым в ряду над вашими чатами.";
 "Hold for options" = "Удерживайте для действий";
 "This address is on a different network than the app." = "Этот адрес из другой сети, чем приложение.";
 "Claim Testnet Kaspa" = "Получить тестовые Kaspa";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "Убирает значок непрочитанного с этого чата.";
-"Notifications from this bot resume." = "Уведомления от этого бота возобновятся.";
-"No notification from this bot." = "Никаких уведомлений от этого бота.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Запросить оплату";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "Копирует имя в буфер обмена.";
 "Copies the text to your clipboard." = "Копирует текст в буфер обмена.";
 "Copy their Kaspa address." = "Скопировать его адрес Kaspa.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "Удаляет сообщения этого чата с этого устройства. Бот остаётся в ряду.";
 "Failed to open archive: %@" = "Не удалось открыть архив: %@";
 "Finished" = "Готово";
 "Finishing up..." = "Завершение...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "Профиль KaChat";
 "Your post is ready to go out. Open K to send it." = "Ваш пост готов к отправке. Откройте K, чтобы отправить его.";
 "Search KaPost" = "Поиск в KaPost";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "При отправке уходит ссылка, которая открывает эту комнату в K, и веб-ссылка для тех, у кого его нет. Скрытие действует для каждой комнаты отдельно: скрытый здесь пользователь по-прежнему виден во всех остальных комнатах.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "При отправке копируется приглашение со ссылкой на эту комнату: его можно вставить в чат или пост. Скрытие действует для каждой комнаты отдельно: скрытый здесь пользователь по-прежнему виден во всех остальных комнатах.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Код пула Trestly не удалось запустить в K.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "Проверка…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Узлы gRPC сейчас недоступны, поэтому K использует публичный узел через wss.";
 "Search public chats" = "Поиск публичных чатов";
-"Switches between your chats and public chats" = "Переключает между вашими чатами и публичными";
+"Search bots" = "Поиск ботов";
+"Switches between your chats, public chats and bots" = "Переключает между вашими чатами, публичными чатами и ботами";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Ссылка, которая открывает эту карточку в K.";

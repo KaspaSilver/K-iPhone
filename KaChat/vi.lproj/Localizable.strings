@@ -54,6 +54,7 @@
 "Contacts" = "Danh bạ";
 "Continue" = "Tiếp tục";
 "Copy Address" = "Sao chép địa chỉ";
+"Show QR" = "Hiện mã QR";
 "Copy File Name" = "Sao chép tên tệp";
 "Copy Link" = "Sao chép liên kết";
 "Copy Message" = "Sao chép tin nhắn";
@@ -404,7 +405,6 @@
 "New Chat" = "Cuộc trò chuyện mới";
 "New Group Chat" = "Nhóm trò chuyện mới";
 "Message someone by their address or name." = "Nhắn tin cho ai đó bằng địa chỉ hoặc tên.";
-"Pinned to the front" = "Đã ghim lên đầu";
 "Unpinned" = "Đã bỏ ghim";
 "Automatic" = "Tự động";
 "Consolidating This Address" = "Đang gộp địa chỉ này";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "Địa chỉ này không còn trong ví này.";
 "Send From" = "Gửi từ";
 "Choose which spending address to send from" = "Chọn địa chỉ chi tiêu để gửi";
-"Pin to Front" = "Ghim lên đầu";
 "Unpin" = "Bỏ ghim";
-"Goes back to its place by latest activity." = "Trở về vị trí theo hoạt động gần nhất.";
-"Keeps it first in the row above your chats." = "Luôn đứng đầu hàng phía trên các cuộc trò chuyện.";
 "Hold for options" = "Giữ để xem tùy chọn";
 "This address is on a different network than the app." = "Địa chỉ này thuộc mạng khác với ứng dụng.";
 "Claim Testnet Kaspa" = "Nhận Kaspa testnet";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "Xóa huy hiệu chưa đọc của cuộc trò chuyện này.";
-"Notifications from this bot resume." = "Thông báo từ bot này hoạt động lại.";
-"No notification from this bot." = "Không có thông báo từ bot này.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Yêu cầu thanh toán";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "Sao chép tên vào bộ nhớ tạm.";
 "Copies the text to your clipboard." = "Sao chép văn bản vào bộ nhớ tạm.";
 "Copy their Kaspa address." = "Sao chép địa chỉ Kaspa của họ.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "Xóa tin nhắn của cuộc trò chuyện này khỏi thiết bị. Bot vẫn ở trong hàng.";
 "Failed to open archive: %@" = "Không mở được tệp lưu trữ: %@";
 "Finished" = "Đã xong";
 "Finishing up..." = "Đang hoàn tất...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "Hồ sơ KaChat";
 "Your post is ready to go out. Open K to send it." = "Bài đăng của bạn đã sẵn sàng. Mở K để gửi.";
 "Search KaPost" = "Tìm trên KaPost";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "Chia sẻ sẽ gửi một liên kết mở phòng này trong K, và một liên kết web cho ai chưa có ứng dụng. Việc ẩn áp dụng theo từng phòng: người bị ẩn ở đây vẫn hiện ở mọi phòng khác.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Chia sẻ sẽ sao chép lời mời kèm liên kết tới phòng này, sẵn sàng để dán vào cuộc trò chuyện hoặc bài đăng. Việc ẩn áp dụng theo từng phòng: người bị ẩn ở đây vẫn hiện ở mọi phòng khác.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Mã pool của Trestly không thể khởi động trong K.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "Đang kiểm tra…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Hiện không thể kết nối tới các node gRPC, nên K đang dùng một node công khai qua wss.";
 "Search public chats" = "Tìm trò chuyện công khai";
-"Switches between your chats and public chats" = "Chuyển giữa cuộc trò chuyện của bạn và trò chuyện công khai";
+"Search bots" = "Tìm bot";
+"Switches between your chats, public chats and bots" = "Chuyển giữa cuộc trò chuyện của bạn, trò chuyện công khai và bot";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Liên kết mở thẻ này trong K.";

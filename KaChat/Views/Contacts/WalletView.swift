@@ -537,7 +537,7 @@ private struct ReceiveSwitcherSheet: View {
             .environment(\.receiveFitsScreen, true)
         }
         .animation(.easeInOut(duration: 0.2), value: page)
-        .background(Color(.systemBackground))
+        .background(QRScreenStyle.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             Button { dismiss() } label: {
                 Text("Done")
@@ -551,7 +551,7 @@ private struct ReceiveSwitcherSheet: View {
             .buttonStyle(.plain)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(QRScreenStyle.background.ignoresSafeArea())
         }
         .onAppear(perform: checkKeys)
         .task { await resolveFresh() }

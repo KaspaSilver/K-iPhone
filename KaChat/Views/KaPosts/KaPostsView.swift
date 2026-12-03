@@ -366,6 +366,10 @@ struct KaPostsView: View {
     @State private var showLogOutConfirm = false
     /// Profile's bell: the Notifications screen.
     @State private var showAllNotifications = false
+    /// A "followed you" row tapped in the bell: their User Info over Profile (owner, 2026-12-02).
+    @State private var followerInfo: PosterProfileTarget?
+    /// That screen's contact once it edits it; nobody is added just by looking.
+    @State private var followerContact: Contact?
     /// Poster being tipped via the quick-tip sheet (amount + direct send).
     @State private var tipTarget: TipTarget?
     /// A Posts profile's Tip (owner, 2026-12-01): a tip to the person, from their profile, and
@@ -926,6 +930,10 @@ struct KaPostsView: View {
             heldPosts.recover()
             // Cold-start compose link: first, so the composer doesn't wait on the feed loading.
             presentPendingComposeLink()
+            // The same for a profile asked for while Posts wasn't running (User Info's See All
+            // Posts, an @mention): this view mounts after `.openKaPostsProfile` was posted, so it
+            // was missed and the feed stayed up (owner, 2026-12-02).
+            presentPendingProfile()
             if let myAddress = WalletManager.shared.currentWallet?.publicAddress {
                 followStore.removeIfPresent(myAddress)
             }
@@ -975,13 +983,8 @@ struct KaPostsView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
-            guard rootMode == .feed, let address = KaPostsDeepLink.pendingProfileAddress else { return }
-            KaPostsDeepLink.pendingProfileAddress = nil
-            // After the tab switch has landed: a cover presented from a tab that is still
-            // coming on screen is dropped.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                kaPostsPresent { profileTarget = PosterProfileTarget(address: address) }
-            }
+            guard rootMode == .feed else { return }
+            presentPendingProfile()
         }
         .onChange(of: selectedFeed) { tab in
             // Feed <-> Popular share the global feed: keep every page already scrolled in
@@ -3636,6 +3639,16 @@ struct KaPostsView: View {
         }
     }
 
+    /// Someone's profile asked for from outside Posts (`KaPostsDeepLink.openProfile`), after the
+    /// tab switch has landed: a cover presented from a tab still coming on screen is dropped.
+    private func presentPendingProfile() {
+        guard let address = KaPostsDeepLink.pendingProfileAddress else { return }
+        KaPostsDeepLink.pendingProfileAddress = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            kaPostsPresent { profileTarget = PosterProfileTarget(address: address) }
+        }
+    }
+
     /// No composer of this view's is up: a link's post can open (or waits for `composerClosed`).
     private var composerFreeForLink: Bool {
         newPostComposer == nil && quoteComposerTarget == nil && replyComposerTarget == nil
@@ -5151,10 +5164,23 @@ struct KaPostsView: View {
             }
             // a sheet, so it has no back arrow (owner's call, 2026-11-21)
             .sheet(isPresented: $showAllNotifications) {
-                // a follower opens over Profile itself, not on the Posts feed
+                // the bell closes first (`KaPostsNotificationsView.open`), then User Info comes up
                 AllNotificationsView { address in
-                    kaPostsPresent { profileTarget = PosterProfileTarget(address: address) }
+                    followerContact = nil
+                    followerInfo = PosterProfileTarget(address: address)
                 }
+            }
+            .sheet(item: $followerInfo) { target in
+                ChatInfoView(
+                    contact: Binding(
+                        get: {
+                            if let shown = followerContact, shown.address == target.address { return shown }
+                            return ContactsManager.shared.getContact(byAddress: target.address)
+                                ?? Contact(address: target.address, isAutoAdded: true)
+                        },
+                        set: { followerContact = $0 }
+                    )
+                )
             }
             .onAppear {
                 if NotificationsRoute.pending {
@@ -5586,7 +5612,7 @@ struct KaPostsView: View {
                     .buttonStyle(.plain)
                     .padding(.horizontal, 20)
                     .padding(.vertical, 8)
-                    .background(.bar)
+                    .background(QRScreenStyle.background.ignoresSafeArea())
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
@@ -7048,6 +7074,9 @@ private struct KaPostCellView: View {
         /// A Kaspa Hub card's link (`kachat.app/hub/<slug>`): drawn as a card (`KaspaHubLinkCard`)
         /// under the text, and left out of the text itself.
         let hubLink: (tab: AppTab, matchedText: String)?
+        /// A public chat room's link (`kachat.app/broadcast/<room>`): drawn as a card
+        /// (`PublicRoomLinkCard`) under the text, and left out of the text itself.
+        let roomLink: (channel: String, matchedText: String)?
         /// A KaPlay bot challenge link: drawn as a card (`KaPostBotChallengeCard`) under the
         /// text, and left out of the text itself.
         let challengeLink: KaPlayBotChallenge.Match?
@@ -7107,10 +7136,12 @@ private struct KaPostCellView: View {
     private func computeTextParts(_ displayed: String) -> TextParts {
         var paymentLink: (request: PaymentRequest, matchedText: String)?
         var hubLink: (tab: AppTab, matchedText: String)?
+        var roomLink: (channel: String, matchedText: String)?
         if let match = KaChatInternalLink.match(in: displayed) {
             switch match.link {
             case .paymentRequest(let request): paymentLink = (request, match.matchedText)
             case .hubSection(let tab): hubLink = (tab, match.matchedText)
+            case .publicChatRoom(let channel): roomLink = (channel, match.matchedText)
             default: break
             }
         }
@@ -7128,9 +7159,11 @@ private struct KaPostCellView: View {
         }
         // The text as drawn: the post without the links drawn as cards.
         var text = displayed
-        if paymentLink != nil || hubLink != nil || challengeLink != nil || arcadeLink != nil || siteLink != nil || webLink != nil {
+        if paymentLink != nil || hubLink != nil || roomLink != nil || challengeLink != nil || arcadeLink != nil || siteLink != nil || webLink != nil {
             if let paymentLink { text = text.replacingOccurrences(of: paymentLink.matchedText, with: "") }
             if let hubLink { text = text.replacingOccurrences(of: hubLink.matchedText, with: "") }
+            // Only this one: the same text can also be the start of a longer room's link.
+            if let roomLink, let range = text.range(of: roomLink.matchedText) { text.removeSubrange(range) }
             if let challengeLink { text = text.replacingOccurrences(of: challengeLink.matchedText, with: "") }
             if let arcadeLink { text = text.replacingOccurrences(of: arcadeLink.matchedText, with: "") }
             // Only this one: the same text can also be the start of a longer link to another page.
@@ -7151,7 +7184,7 @@ private struct KaPostCellView: View {
             }
             layout = cut + "\u{2026}"
         }
-        return TextParts(paymentLink: paymentLink, hubLink: hubLink, challengeLink: challengeLink, arcadeLink: arcadeLink, siteLink: siteLink,
+        return TextParts(paymentLink: paymentLink, hubLink: hubLink, roomLink: roomLink, challengeLink: challengeLink, arcadeLink: arcadeLink, siteLink: siteLink,
                          webLink: webLink, isLong: isLong, isFolded: isFolded, layoutText: layout)
     }
 
@@ -7544,6 +7577,11 @@ private struct KaPostCellView: View {
                 // A Kaspa Hub card's link: a card with Open, not the link's text.
                 if let link = parts.hubLink {
                     KaspaHubLinkCard(tab: link.tab)
+                        .padding(.top, 4)
+                }
+                // A public chat room's link: a card with Join or Open, not the link's text.
+                if let link = parts.roomLink {
+                    PublicRoomLinkCard(channel: link.channel)
                         .padding(.top, 4)
                 }
                 // A KaPlay bot challenge: a card with a Challenge button, not the link's text.
@@ -10459,7 +10497,7 @@ private struct KaPostComposerView: View {
     /// (`KaPostCellView.textParts`): a payment request always, a link to KaChat's site or another
     /// site only when you have a .kachat name (owner, 2026-11-24: the composer shows the post as
     /// it will look).
-    typealias InlinePreviews = (payment: KaChatInternalLink.Match?, payRequest: PaymentRequest?, hub: (match: KaChatInternalLink.Match, tab: AppTab)?, site: KaChatSiteLink.Match?, web: KaPostLinkPreviewPolicy.Match?)
+    typealias InlinePreviews = (payment: KaChatInternalLink.Match?, payRequest: PaymentRequest?, hub: (match: KaChatInternalLink.Match, tab: AppTab)?, room: (match: KaChatInternalLink.Match, channel: String)?, site: KaChatSiteLink.Match?, web: KaPostLinkPreviewPolicy.Match?)
 
     /// The last `inlinePreviews` and what it was worked out from. `previewSource` only changes
     /// once typing pauses, but the four link matchers ran on every keystroke (audit P6). A box,
@@ -10467,13 +10505,13 @@ private struct KaPostComposerView: View {
     private final class InlinePreviewsMemo {
         var source: String?
         var hasName = false
-        var value: InlinePreviews = (nil, nil, nil, nil, nil)
+        var value: InlinePreviews = (nil, nil, nil, nil, nil, nil)
     }
     @State private var inlinePreviewsMemo = InlinePreviewsMemo()
 
     private var inlinePreviews: InlinePreviews {
         let source = previewSource
-        guard !source.isEmpty else { return (nil, nil, nil, nil, nil) }
+        guard !source.isEmpty else { return (nil, nil, nil, nil, nil, nil) }
         let me = WalletManager.shared.currentWallet?.publicAddress ?? ""
         let hasName = !me.isEmpty && KachatLive.identityName(me) != nil
         let memo = inlinePreviewsMemo
@@ -10493,6 +10531,7 @@ private struct KaPostComposerView: View {
         var payment: KaChatInternalLink.Match?
         var request: PaymentRequest?
         var hub: (match: KaChatInternalLink.Match, tab: AppTab)?
+        var room: (match: KaChatInternalLink.Match, channel: String)?
         if let match = KaChatInternalLink.match(in: source) {
             switch match.link {
             case .paymentRequest(let r):
@@ -10500,6 +10539,8 @@ private struct KaPostComposerView: View {
                 request = r
             case .hubSection(let tab):
                 hub = (match, tab)
+            case .publicChatRoom(let channel):
+                room = (match, channel)
             default: break
             }
         }
@@ -10510,7 +10551,7 @@ private struct KaPostComposerView: View {
             web = link
             KaPostLinkPreviewPolicy.markForPreview(link.url)
         }
-        return (payment, request, hub, site, web)
+        return (payment, request, hub, room, site, web)
     }
 
     /// A preview card with an x that takes its link out of the post.
@@ -10551,6 +10592,9 @@ private struct KaPostComposerView: View {
         }
         if let hub = previews.hub {
             removablePreview(KaspaHubLinkCard(tab: hub.tab, interactive: false)) { removeFromText(hub.match.matchedText) }
+        }
+        if let room = previews.room {
+            removablePreview(PublicRoomLinkCard(channel: room.channel, interactive: false)) { removeFromText(room.match.matchedText) }
         }
         if let site = previews.site {
             removablePreview(LinkPreviewCardView(url: site.url, txId: "", fallbackText: site.matchedText, fillsWidth: true)) { removeFromText(site.matchedText) }
@@ -12110,8 +12154,8 @@ struct KaPostsFollowListView: View {
 /// Shown only behind Profile's bell (`AllNotificationsView`): the wallet's notifications mixed in
 /// by time, as a sheet with a large title and Done - no gear, no back arrow, no KaPosts status bar.
 struct KaPostsNotificationsView: View {
-    /// Opens a follower's profile right where the bell is (Profile), sliding in over it, instead
-    /// of switching to the Posts feed first (owner, 2026-11-26). nil: the Posts tab opens it.
+    /// Opens a follower's User Info right where the bell is (Profile), over it (owner, 2026-12-02;
+    /// their Posts profile until then). nil: the Posts tab opens their profile.
     var onOpenProfile: ((String) -> Void)? = nil
     @ObservedObject private var walletCenter = GlobalNotificationCenter.shared
     @Environment(\.dismiss) private var dismiss
@@ -12386,7 +12430,7 @@ struct KaPostsNotificationsView: View {
 
     /// A tapped notification goes straight to what it is about: the post (a reply or quote
     /// itself, or your post for a like, repost or tip), on the Feed tab. A follow has no post,
-    /// so it opens the follower's profile.
+    /// so it opens the follower's User Info.
     private func open(_ item: Item) {
         // the sheet closes first, then the post or profile opens on the KaPosts tab
         dismiss()

@@ -4253,7 +4253,12 @@ private extension View {
     /// against the LazyVStack's own layout.
     @ViewBuilder
     func defaultScrollAnchorCompat(_ anchor: UnitPoint) -> some View {
-        if #available(iOS 17.0, *) {
+        if #available(iOS 18.0, *) {
+            // short content at the top, as ChatDetailView's
+            self.defaultScrollAnchor(anchor, for: .initialOffset)
+                .defaultScrollAnchor(anchor, for: .sizeChanges)
+                .defaultScrollAnchor(.top, for: .alignment)
+        } else if #available(iOS 17.0, *) {
             self.defaultScrollAnchor(anchor)
         } else {
             self

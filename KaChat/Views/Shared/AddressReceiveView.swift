@@ -32,6 +32,24 @@ struct ReceiveNote: Identifiable {
     }
 }
 
+/// Every full-screen QR's background (owner, 2026-12-02): a very dark green, in dark mode; light
+/// mode keeps the system's.
+enum QRScreenStyle {
+    static let background = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 21 / 255, green: 25 / 255, blue: 19 / 255, alpha: 1)
+            : .systemBackground
+    })
+}
+
+extension View {
+    /// `QRScreenStyle.background` behind the whole screen, its bar and edges too.
+    func qrScreenBackground() -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(QRScreenStyle.background.ignoresSafeArea())
+    }
+}
+
 /// Every receive screen in KaChat, as in KaPay (owner's design, 2026-11-19, from kUSDT's): the coin's icon and
 /// "Receive …", optional choices (Fresh / Chatting), the address's name, its QR on a white card,
 /// the whole address, what it means for privacy, then what may be sent to it. A tap anywhere copies
@@ -75,6 +93,7 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                 ScrollView { content(qr: .fixed(240)) }
             }
         }
+        .qrScreenBackground()
         .toast(message: toastMessage)
         .task(id: address) {
             guard !address.isEmpty else { qrImage = nil; return }

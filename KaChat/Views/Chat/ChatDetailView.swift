@@ -5984,7 +5984,15 @@ struct ChatDetailView: View {
 private extension View {
     @ViewBuilder
     func defaultScrollAnchorCompat(_ anchor: UnitPoint) -> some View {
-        if #available(iOS 17.0, *) {
+        if #available(iOS 18.0, *) {
+            // A thread shorter than the screen always sits at the top. `defaultScrollAnchor(.bottom)`
+            // alone also lines short content up with the bottom, through a huge top inset; a new
+            // chat is empty until its first message, which then showed halfway down, under what
+            // was left of that inset (owner, 2026-12-02).
+            self.defaultScrollAnchor(anchor, for: .initialOffset)
+                .defaultScrollAnchor(anchor, for: .sizeChanges)
+                .defaultScrollAnchor(.top, for: .alignment)
+        } else if #available(iOS 17.0, *) {
             self.defaultScrollAnchor(anchor)
         } else {
             self

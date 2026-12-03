@@ -54,6 +54,7 @@
 "Contacts" = "연락처";
 "Continue" = "계속";
 "Copy Address" = "주소 복사";
+"Show QR" = "QR 보기";
 "Copy File Name" = "파일 이름 복사";
 "Copy Link" = "링크 복사";
 "Copy Message" = "메시지 복사";
@@ -404,7 +405,6 @@
 "New Chat" = "새 채팅";
 "New Group Chat" = "새 그룹 채팅";
 "Message someone by their address or name." = "주소나 이름으로 메시지를 보냅니다.";
-"Pinned to the front" = "맨 앞에 고정됨";
 "Unpinned" = "고정 해제됨";
 "Automatic" = "자동";
 "Consolidating This Address" = "이 주소 통합 중";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "이 주소는 더 이상 이 지갑에 없습니다.";
 "Send From" = "보내는 주소";
 "Choose which spending address to send from" = "보낼 지출 주소를 선택합니다";
-"Pin to Front" = "맨 앞에 고정";
 "Unpin" = "고정 해제";
-"Goes back to its place by latest activity." = "최근 활동 순서의 원래 자리로 돌아갑니다.";
-"Keeps it first in the row above your chats." = "채팅 위 줄의 맨 앞에 유지됩니다.";
 "Hold for options" = "길게 눌러 옵션 보기";
 "This address is on a different network than the app." = "이 주소는 앱과 다른 네트워크에 있습니다.";
 "Claim Testnet Kaspa" = "테스트넷 Kaspa 받기";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "이 채팅의 읽지 않음 배지를 지웁니다.";
-"Notifications from this bot resume." = "이 봇의 알림이 다시 옵니다.";
-"No notification from this bot." = "이 봇의 알림을 받지 않습니다.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "결제 요청";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "이름을 클립보드에 복사합니다.";
 "Copies the text to your clipboard." = "텍스트를 클립보드에 복사합니다.";
 "Copy their Kaspa address." = "상대의 Kaspa 주소를 복사합니다.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "이 기기에서 이 채팅의 메시지를 삭제합니다. 봇은 줄에 그대로 남습니다.";
 "Failed to open archive: %@" = "보관 파일을 열지 못했습니다: %@";
 "Finished" = "완료";
 "Finishing up..." = "마무리하는 중...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "KaChat 프로필";
 "Your post is ready to go out. Open K to send it." = "게시물을 보낼 준비가 되었습니다. K를 열어 보내세요.";
 "Search KaPost" = "KaPost 검색";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "공유하면 K에서 이 방을 여는 링크와, K가 없는 사람을 위한 웹 링크가 전송됩니다. 숨기기는 방마다 적용되어, 여기서 숨긴 사람도 다른 방에서는 계속 보입니다.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "공유하면 이 방의 링크가 담긴 초대가 복사되어 채팅이나 게시물에 붙여넣을 수 있습니다. 숨기기는 방마다 적용되어, 여기서 숨긴 사람도 다른 방에서는 계속 보입니다.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Trestly의 풀 코드를 K에서 시작할 수 없습니다.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "확인 중…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "지금은 gRPC 노드에 연결할 수 없어 K가 wss를 통해 공개 노드를 사용하고 있습니다.";
 "Search public chats" = "공개 채팅 검색";
-"Switches between your chats and public chats" = "내 채팅과 공개 채팅을 전환합니다";
+"Search bots" = "봇 검색";
+"Switches between your chats, public chats and bots" = "내 채팅, 공개 채팅, 봇을 전환합니다";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "이 카드를 K에서 여는 링크입니다.";

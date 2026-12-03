@@ -36,15 +36,28 @@ struct ChatListView: View {
         let publicRoom: Bool
     }
 
-    /// The list's two pages, switched by the cycle button beside the title (owner, 2026-11-25):
-    /// your chats and groups, or the public rooms.
+    /// The list's three pages, switched by the cycle button beside the title (owner, 2026-11-25):
+    /// your chats and groups, the public rooms, or the bots (their own page since 2026-12-02).
     private enum ListPage: Hashable, CaseIterable {
-        case chats, publicChats
+        case chats, publicChats, bots
         var title: String {
             switch self {
             case .chats: return "Private Chats"
             case .publicChats: return "Public Chats"
+            case .bots: return "Bots"
             }
+        }
+        var searchPrompt: LocalizedStringKey {
+            switch self {
+            case .chats: return "Search chats"
+            case .publicChats: return "Search public chats"
+            case .bots: return "Search bots"
+            }
+        }
+        /// The page a tap on the cycle button goes to.
+        var next: ListPage {
+            let all = Self.allCases
+            return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
         }
     }
     @State private var listPage: ListPage = .chats
@@ -90,14 +103,10 @@ struct ChatListView: View {
     @State private var createDetent: PresentationDetent = Self.createMenuHeight
     /// From a profile link: the person whose User Info is up.
     @State private var linkedProfileContact: Contact?
-    /// What is pinned in the circles row, in order, saved per wallet: bots ("b:<address>") pinned
-    /// to its front, and chats ("c:<address>") pinned up out of the list into the row. (The key
-    /// once held group circles too, as "g:<groupId>"; Group Chats took those over and the row
-    /// ignores them.)
+    /// The chats ("c:<address>") pinned up out of the list into the circles row, in order, saved
+    /// per wallet. (The key once held bots and groups too, as "b:<address>" and "g:<groupId>";
+    /// the row ignores them.)
     @State private var circlePins: [String] = []
-    /// The circle whose long-press half sheet is up ("b:<address>").
-    @State private var circleActionTarget: CircleActionTarget?
-    private struct CircleActionTarget: Identifiable { let id: String }
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
@@ -179,7 +188,7 @@ struct ChatListView: View {
         // time" once the third `.alert` (bulk delete) was added.
         let withToolbar = VStack(spacing: 0) {
             PinnedListHeader(title: "Chats", search: $searchText,
-                             prompt: listPage == .chats ? "Search chats" : "Search public chats",
+                             prompt: listPage.searchPrompt,
                              accessory: AnyView(pageCycleButton))
             chatListContent
                 .scrollDismissesKeyboard(.immediately)
@@ -201,10 +210,12 @@ struct ChatListView: View {
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     // On both pages (owner, 2026-11-25): rooms are marked read or unread, pinned
-                    // and deleted in bulk too.
-                    Button(editMode == .active ? "Cancel" : "Select") {
-                        withAnimation {
-                            editMode = editMode == .active ? .inactive : .active
+                    // and deleted in bulk too. Not on the bots page: bots are never deleted.
+                    if listPage != .bots {
+                        Button(editMode == .active ? "Cancel" : "Select") {
+                            withAnimation {
+                                editMode = editMode == .active ? .inactive : .active
+                            }
                         }
                     }
                 }
@@ -231,9 +242,6 @@ struct ChatListView: View {
             }
             .sheet(item: $conversationActionTarget) { conversation in
             conversationRowSheet(for: conversation)
-        }
-        .sheet(item: $circleActionTarget) { target in
-            circleActionSheet(for: target.id)
         }
         .alert(
                 bulkDeleteAlertTitle,
@@ -298,6 +306,8 @@ struct ChatListView: View {
         let withGroupRouting = withGroupAlerts
             .onChange(of: selectedContact?.address) { address in
                 if address != nil { selectedGroup = nil }
+                // A bot's chat opened from anywhere (its notification) goes back to its page.
+                if let address, KaChatBot.isBot(address), listPage != .bots { listPage = .bots }
             }
             .onChange(of: selectedGroup?.id) { id in
                 if id != nil { selectedContact = nil }
@@ -349,8 +359,16 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var chatListContent: some View {
-        // One list: the chats and groups, with the bots as circles above them (`ChatCirclesStrip`).
-        chatsTabContent
+        // The chats and groups, or the public rooms, with what's pinned as circles above them
+        // (`ChatCirclesStrip`); the bots are a list of their own. One ZStack, so what's attached
+        // below belongs to all the pages.
+        ZStack {
+            if listPage == .bots {
+                botsPageContent
+            } else {
+                chatsTabContent
+            }
+        }
         .onAppear {
             // Cold start from a profile link.
             if chatService.pendingProfileAddress != nil { openPendingProfile() }
@@ -394,8 +412,8 @@ struct ChatListView: View {
             rowDayStamp = ConversationRowContent.todayStamp()
         }
         // Chats tapped again on the dock (owner, 2026-11-26): an open chat, group or room closes
-        // back to the list; on the list, it switches Private Chats / Public Chats as the button
-        // beside the title does.
+        // back to the list; on the list, it goes to the next page (Private Chats, Public Chats, Bots)
+        // as the button beside the title does.
         .onReceive(NotificationCenter.default.publisher(for: .chatsTabReselected)) { _ in
             if selectedContact != nil || selectedGroup != nil || selectedPublicRoom != nil {
                 selectedContact = nil
@@ -406,7 +424,7 @@ struct ChatListView: View {
             editMode = .inactive
             selectedEntryIDs = []
             withAnimation(.easeInOut(duration: 0.25)) {
-                listPage = listPage == .chats ? .publicChats : .chats
+                listPage = listPage.next
             }
         }
         // Select is the chats page's: any page change (a room handoff included) ends it, or the
@@ -430,8 +448,8 @@ struct ChatListView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            // One on every page.
-            if editMode != .active {
+            // Nothing to add on the bots page.
+            if editMode != .active, listPage != .bots {
                 newButton
             }
         }
@@ -1033,11 +1051,12 @@ struct ChatListView: View {
         .padding(32)
     }
 
-    /// Chats or Public Chats, beside the title; a tap fades to the other page. Its red count is
-    /// the public chats' unread on either page (rooms with their bell on); the dock's KaChat badge
-    /// counts the chats and groups (owner, 2026-11-25).
+    /// Private Chats, Public Chats or Bots, beside the title; a tap fades to the next page. Its red
+    /// count is the unread of the public chats (rooms with their bell on) and the bots, on any
+    /// page; the dock's Chats badge counts the chats, groups and bots (owner, 2026-11-25).
     private var pageCycleButton: some View {
         let roomUnread = roomSummaries.rooms.filter(\.channel.notifyEnabled).reduce(0) { $0 + $1.unreadCount }
+        let unread = roomUnread + botEntries.reduce(0) { $0 + max(0, $1.conversation?.unreadCount ?? 0) }
         return CycleCapsuleButton(options: ListPage.allCases, selection: Binding(
             get: { listPage },
             set: { page in
@@ -1045,10 +1064,10 @@ struct ChatListView: View {
                 selectedEntryIDs = []
                 listPage = page
             }
-        ), title: { $0.title }, hint: "Switches between your chats and public chats")
+        ), title: { $0.title }, hint: "Switches between your chats, public chats and bots")
         .overlay(alignment: .topTrailing) {
-            if roomUnread > 0 {
-                Text(verbatim: AppTabBadge.label(roomUnread))
+            if unread > 0 {
+                Text(verbatim: AppTabBadge.label(unread))
                     .font(.caption2.weight(.bold))
                     .monospacedDigit()
                     .foregroundColor(.white)
@@ -1193,26 +1212,107 @@ struct ChatListView: View {
         var order: [EntrySlot] = []
     }
 
-    // MARK: - Circles (bot chats)
+    // MARK: - Bots
 
-    /// Every bot is always a circle in the row above the chats, with its chat when there is one. Bot chats never sit in the chat
-    /// list itself.
-    private var botCircles: [BotCircle] {
-        KaChatBot.available.map { bot in
-            let key = bot.address.lowercased()
-            let conversation = chatService.conversations.first {
-                $0.contact.address.lowercased() == key && !contactsManager.isAddressDeleted($0.contact.address)
-            }
-            return BotCircle(bot: bot, conversation: conversation)
+    /// Every bot, always, with its chat when there is one. Bot chats are only on this page, never
+    /// in the chat list.
+    private var botEntries: [BotEntry] {
+        let chats = Dictionary(
+            chatService.conversations
+                .filter { KaChatBot.isBot($0.contact.address) && !contactsManager.isAddressDeleted($0.contact.address) }
+                .map { ($0.contact.address.lowercased(), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return KaChatBot.available.map { BotEntry(bot: $0, conversation: chats[$0.address.lowercased()]) }
+    }
+
+    /// The bots matching the search, latest activity first; ones never written to keep their order.
+    private var displayedBots: [BotEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching: [BotEntry] = botEntries.filter { entry in
+            query.isEmpty || entry.bot.name.range(of: query, options: .caseInsensitive) != nil
         }
+        let dated: [(at: Date, offset: Int)] = matching.enumerated().map { item in
+            (at: item.element.conversation?.lastMessage?.timestamp ?? Date.distantPast, offset: item.offset)
+        }
+        let order = dated.sorted { a, b in
+            a.at == b.at ? a.offset < b.offset : a.at > b.at
+        }
+        return order.map { matching[$0.offset] }
     }
 
     /// Opens the bot's chat, starting it the first time.
-    private func openBotFromCircle(_ bot: KaChatBot) {
+    private func openBot(_ bot: KaChatBot) {
         guard let contact = bot.startChat() else { return }
         selectedContactStartInPaymentMode = false
         selectedContact = contact
     }
+
+    /// The Bots page (owner, 2026-12-02): every bot as a row. They're always there: no delete, no
+    /// pin and no Select, only Silence (swipe left) and the read state (swipe right).
+    private var botsPageContent: some View {
+        List {
+            ForEach(displayedBots) { entry in
+                botRow(entry)
+            }
+        }
+        .listStyle(.plain)
+        .overlay(alignment: .center) {
+            if KaChatBot.available.isEmpty {
+                Text("Bots run on mainnet only.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .transition(.opacity)
+    }
+
+    private func botRow(_ entry: BotEntry) -> some View {
+        Button {
+            openBot(entry.bot)
+        } label: {
+            if let conversation = entry.conversation, conversation.lastMessage != nil {
+                ConversationRowContent(
+                    conversation: conversation,
+                    name: entry.bot.name,
+                    fetchState: chatService.chatFetchStates[conversation.contact.address],
+                    reactionPreview: chatService.latestReactionByContact[conversation.contact.address],
+                    previewMessage: conversation.lastMessage.map { chatService.messageForPreview($0) },
+                    myAddress: walletManager.currentWallet?.publicAddress,
+                    botImage: entry.bot.systemImage,
+                    dayStamp: rowDayStamp
+                )
+                .equatable()
+            } else {
+                // nothing said yet: what the bot does
+                BotIntroRow(bot: entry.bot, isSilenced: entry.conversation?.contact.notificationModeOverride == .off)
+            }
+        }
+        .buttonStyle(ChatRowPressStyle())
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if let contact = entry.conversation?.contact {
+                let isSilent = contact.notificationModeOverride == .off
+                Button {
+                    setSilent(!isSilent, for: contact)
+                } label: {
+                    Label(LocalizedStringKey(isSilent ? "Unsilence" : "Silence"), systemImage: isSilent ? "bell" : "bell.slash")
+                }
+                .tint(.orange)
+            }
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            if let conversation = entry.conversation, conversation.lastMessage != nil {
+                chatSwipeRightActions(conversation)
+            }
+        }
+        .listRowBackground(
+            shouldUseSplitLayout && selectedContact?.address.lowercased() == entry.bot.address.lowercased()
+                ? Color.accentColor.opacity(0.14)
+                : Color.clear
+        )
+    }
+
+    // MARK: - Circles (pinned chats)
 
     private var circlePinsKey: String? {
         guard let address = walletManager.currentWallet?.publicAddress.lowercased() else { return nil }
@@ -1224,14 +1324,14 @@ struct ChatListView: View {
         circlePins = UserDefaults.standard.stringArray(forKey: key) ?? []
     }
 
-    /// Pin a bot to the front of the row or a chat up into it (newest pin first), or unpin it.
+    /// Pin a chat up into the row (newest pin first), or unpin it.
     private func toggleCirclePin(_ id: String) {
         if let index = circlePins.firstIndex(of: id) {
             circlePins.remove(at: index)
             showToast(AppLocalization.string("Unpinned"))
         } else {
             circlePins.insert(id, at: 0)
-            showToast(AppLocalization.string(id.hasPrefix("c:") ? "Pinned to the top row" : "Pinned to the front"))
+            showToast(AppLocalization.string("Pinned to the top row"))
         }
         if let key = circlePinsKey { UserDefaults.standard.set(circlePins, forKey: key) }
     }
@@ -1262,7 +1362,7 @@ struct ChatListView: View {
     private var chatsTabContent: some View {
         // Pinned chats and groups live in the circles row, not the list - except while searching,
         // when the results are the whole match, pinned or not.
-        // each page has its own circles: bots and pinned chats and groups, or pinned rooms
+        // each page has its own circles: pinned chats and groups, or pinned rooms
         let onChats = listPage == .chats
         let pinnedChats = searchText.isEmpty && onChats ? pinnedChatConversations : [:]
         let pinnedGroups = onChats ? pinnedGroupChats : []
@@ -1282,14 +1382,11 @@ struct ChatListView: View {
             ? chatService.messageRequestCount + groupChatService.pendingGroupInvites.count
             : 0
         return List(selection: $selectedEntryIDs) {
-            // The bot chats and the chats you pinned, as circles under the search bar - swipe
-            // sideways for all of them. Tap opens, hold opens their half sheet.
-            // the Public Chats page has circles only for the rooms you pinned
-            if onChats || !pinnedRooms.isEmpty {
+            // What you pinned, as circles under the search bar - swipe sideways for all of them.
+            // Tap opens, hold opens their half sheet. No row with nothing pinned.
+            if !pinnedChats.isEmpty || !pinnedGroups.isEmpty || !pinnedRooms.isEmpty {
                 ChatCirclesStrip(
-                    searchText: searchText,
                     pins: onChats ? circlePins : [],
-                    bots: onChats ? botCircles : [],
                     pinnedChats: pinnedChats,
                     pinnedGroups: pinnedGroups,
                     groupUnreadCount: { groupChatService.unreadCount(for: $0) },
@@ -1308,13 +1405,11 @@ struct ChatListView: View {
                     chatName: circleName(for:),
                     // The open is guarded on the hold's half sheet: the hold's touch-up still fires
                     // the circle's Button (simultaneousGesture), and opened the chat behind it.
-                    onOpenBot: { guard circleActionTarget == nil else { return }; openBotFromCircle($0) },
                     onOpenChat: { conversation in
                         guard conversationActionTarget == nil else { return }
                         selectedContactStartInPaymentMode = false
                         selectedContact = conversation.contact
                     },
-                    onLongPress: { circleActionTarget = CircleActionTarget(id: $0) },
                     // A pinned chat holds to the chat row's own half sheet (with Unpin).
                     onLongPressChat: { conversationActionTarget = $0 }
                 )
@@ -1364,10 +1459,10 @@ struct ChatListView: View {
         }
         .listStyle(.plain)
         .overlay(alignment: .center) {
-            // Below the circles row rather than over it: only when there are no chats at all.
+            // Only when there are no chats at all.
             if displayed.isEmpty && searchText.isEmpty && pinnedChats.isEmpty && pinnedGroups.isEmpty && pinnedRooms.isEmpty {
-                // Chats: below the bots' circles row, and not tappable (nothing to tap). Public
-                // Chats: centred (no circles row), and tappable for its Add Room.
+                // Chats: below the Message Requests row, and not tappable (nothing to tap). Public
+                // Chats: centred, and tappable for its Add Room.
                 if onChats {
                     emptyStateView
                         .padding(.top, 120)
@@ -1926,7 +2021,7 @@ struct ChatListView: View {
 
     private func filteredConversations() -> [Conversation] {
         let settings = settingsViewModel.settings
-        // Bot chats are reached from their circles above the list, never the chat list.
+        // Bot chats are on the Bots page, never in the chat list.
         let sourceConversations = chatService.conversations.filter { !KaChatBot.isBot($0.contact.address) }
 
         if searchText.isEmpty {
@@ -2110,77 +2205,6 @@ struct ChatListView: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// A bot circle's long-press half sheet - the chat row's options: read state, pin to the
-    /// front, notifications and delete.
-    @ViewBuilder
-    private func circleActionSheet(for id: String) -> some View {
-        let isPinned = circlePins.contains(id)
-        VStack(spacing: 12) {
-            if id.hasPrefix("b:"),
-               let bot = KaChatBot.all.first(where: { "b:\($0.address.lowercased())" == id }) {
-                let conversation = chatService.conversations.first { "b:\($0.contact.address.lowercased())" == id }
-                let contact = contactsManager.getContact(byAddress: bot.address) ?? conversation?.contact
-                let isSilent = contact?.notificationModeOverride == .off
-                Text(verbatim: bot.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .padding(.top, 20)
-                    .padding(.bottom, 4)
-
-                ActionSheetTiles {
-                    // Read state, silence and delete need the chat; a bot never written to has
-                    // only its pin.
-                    if let conversation, conversation.unreadCount > 0 {
-                        ActionSheetRow(title: "Mark as Read", subtitle: "Clears the unread badge on this chat.", systemImage: "envelope.open") {
-                            circleActionTarget = nil
-                            Task { await chatService.markConversationAsRead(conversation) }
-                        }
-                    } else if let conversation {
-                        ActionSheetRow(title: "Mark as Unread", subtitle: "Puts the unread badge back so you come across it again.", systemImage: "envelope.badge") {
-                            circleActionTarget = nil
-                            chatService.markConversationAsUnread(conversation)
-                        }
-                    }
-                    circlePinRow(id: id, isPinned: isPinned)
-                    if let contact, conversation != nil {
-                        ActionSheetRow(
-                            title: isSilent ? "Unsilence" : "Silence",
-                            subtitle: isSilent ? "Notifications from this bot resume." : "No notification from this bot.",
-                            systemImage: isSilent ? "bell" : "bell.slash"
-                        ) {
-                            circleActionTarget = nil
-                            setSilent(!isSilent, for: contact)
-                        }
-                        ActionSheetRow(title: "Delete", subtitle: "Deletes this chat's messages from this device. The bot stays in the row.", systemImage: "trash", tint: .red) {
-                            circleActionTarget = nil
-                            // One turn later: the alert can't present while the sheet is going down.
-                            DispatchQueue.main.async { rowDeleteContact = contact }
-                        }
-                    }
-                }
-
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 4))])
-        .presentationDragIndicator(.visible)
-    }
-
-    private func circlePinRow(id: String, isPinned: Bool) -> some View {
-        ActionSheetRow(
-            title: isPinned ? "Unpin" : "Pin to Front",
-            subtitle: isPinned ? "Goes back to its place by latest activity." : "Keeps it first in the row above your chats.",
-            systemImage: isPinned ? "pin.slash" : "pin"
-        ) {
-            circleActionTarget = nil
-            toggleCirclePin(id)
-        }
-    }
-
     /// Silencing a 1:1 chat is the existing per-contact notification override set to `.off` -
     /// the one the notification path and the push registration already consult - not a second,
     /// parallel mute flag that only some of them would honour.
@@ -2193,8 +2217,8 @@ struct ChatListView: View {
     /// Shared delete path for both Select-mode bulk deletes and single-row deletes (a row's swipe,
     /// a pinned chat's half sheet) - per-contact cleanup with one resubscribe and toast at the end.
     private func deleteConversations(_ contacts: [Contact]) {
-        // Your own chat is never deleted, even when it was part of a Select All.
-        let contacts = contacts.filter { !isOwnChat($0) }
+        // Your own chat is never deleted, even when it was part of a Select All, nor a bot's.
+        let contacts = contacts.filter { !isOwnChat($0) && !KaChatBot.isBot($0.address) }
         guard !contacts.isEmpty else {
             return
         }
@@ -2324,6 +2348,8 @@ struct ConversationRowContent: View, Equatable {
     /// The last message with its newest edit applied (`ChatService.messageForPreview`).
     let previewMessage: ChatMessage?
     let myAddress: String?
+    /// A bot's symbol, drawn as its avatar (the Bots page).
+    var botImage: String? = nil
     /// The day and language the row's text was made for (release audit C2): without them the
     /// equatable row kept "10:15 PM" past midnight and its preview's language until its data
     /// changed.
@@ -2343,7 +2369,8 @@ struct ConversationRowContent: View, Equatable {
               lhs.reactionPreview == rhs.reactionPreview,
               lhs.previewMessage?.id == rhs.previewMessage?.id,
               lhs.previewMessage?.content == rhs.previewMessage?.content,
-              lhs.myAddress == rhs.myAddress else { return false }
+              lhs.myAddress == rhs.myAddress,
+              lhs.botImage == rhs.botImage else { return false }
         // A long voice note's status is all its parts' (`rowDeliveryStatus`), which
         // `Conversation ==` doesn't look at. An unchanged thread shares its storage, so this is
         // a pointer check unless something moved.
@@ -2390,12 +2417,16 @@ struct ConversationRowContent: View, Equatable {
 
         HStack(spacing: 12) {
             // Avatar
-            KNSAvatarView(
-                avatarURLString: avatarURLString,
-                fallbackText: name,
-                size: 50,
-                contactAddress: conversation.contact.address
-            )
+            if let botImage {
+                BotAvatar(systemImage: botImage)
+            } else {
+                KNSAvatarView(
+                    avatarURLString: avatarURLString,
+                    fallbackText: name,
+                    size: 50,
+                    contactAddress: conversation.contact.address
+                )
+            }
 
             // Content
             VStack(alignment: .leading, spacing: 4) {
@@ -2789,40 +2820,65 @@ struct ChatsTabUnreadBadge: View {
     }
 }
 
-/// One bot in the circles row, with its chat when there is one.
-struct BotCircle {
+/// One bot on the Bots page, with its chat when there is one.
+struct BotEntry: Identifiable {
     let bot: KaChatBot
     let conversation: Conversation?
 
-    /// "b:<address>", its id in the row's pins.
-    var id: String { "b:\(bot.address.lowercased())" }
+    var id: String { bot.id }
 }
 
-/// One circle in the row: a bot, or a chat pinned up out of the list.
-private enum ChatCircleItem {
-    case bot(BotCircle)
-    case chat(id: String, conversation: Conversation)
+/// A bot's avatar: its symbol on the tinted circle.
+private struct BotAvatar: View {
+    let systemImage: String
 
-    var id: String {
-        switch self {
-        case .bot(let bot): return bot.id
-        case .chat(let id, _): return id
-        }
+    var body: some View {
+        Circle()
+            .fill(Color.accentColor.opacity(0.2))
+            .frame(width: 50, height: 50)
+            .overlay(
+                Image(systemName: systemImage)
+                    .font(.scaled(size: 20, weight: .semibold))
+                    .foregroundColor(.accentColor)
+            )
     }
 }
 
-/// The row of circles above the chats list, under the search bar: the bot chats and the chats
-/// you pinned there (Pin to Top Row on a chat's half sheet). Swipe sideways for all of them.
-/// Pinned ones come first, in pin order, then the other bots by latest activity. A red count
-/// shows unread messages. Tap opens; hold opens the half sheet (a bot's: read state, pin,
-/// notifications, delete; a pinned chat's: its chat row's, with Unpin). Group chats have their
-/// own rows in this list.
+/// A bot nobody has written to yet, on the Bots page: its name and what it does.
+private struct BotIntroRow: View {
+    let bot: KaChatBot
+    let isSilenced: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            BotAvatar(systemImage: bot.systemImage)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    Text(verbatim: bot.name)
+                        .font(.headline)
+                        .lineLimit(1)
+                    if isSilenced { SilencedPill() }
+                }
+                Text(verbatim: bot.summary)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+}
+
+/// The row of circles above the list, under the search bar: the chats, groups and rooms you pinned
+/// there (Pin to Top Row). Swipe sideways for all of them. In pin order, with a red count of
+/// unread messages. Tap opens; hold opens the half sheet (its row's actions, with Unpin). The bots
+/// left it for their own page on 2026-12-02.
 private struct ChatCirclesStrip: View {
     @Environment(\.editMode) private var editMode
-    let searchText: String
     let pins: [String]
-    /// Every bot, with its chat when there is one (`ChatListView.botCircles`).
-    let bots: [BotCircle]
     /// The chats pinned into the row, by pin id ("c:<address>"). Empty while searching: the
     /// search results list them instead.
     let pinnedChats: [String: Conversation]
@@ -2838,125 +2894,76 @@ private struct ChatCirclesStrip: View {
     /// Hold a pinned room: its half sheet.
     let onLongPressRoom: (PublicChatRoomSummary) -> Void
     let chatName: (Conversation) -> String
-    let onOpenBot: (KaChatBot) -> Void
     let onOpenChat: (Conversation) -> Void
-    /// Hold a bot: its half sheet (read state, pin, notifications, delete), like a chat row's.
-    let onLongPress: (String) -> Void
     /// Hold a pinned chat: its chat row's half sheet.
     let onLongPressChat: (Conversation) -> Void
 
     private var isSelecting: Bool { editMode?.wrappedValue == .active }
 
-    private var items: [ChatCircleItem] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        func matches(_ bot: BotCircle) -> Bool {
-            query.isEmpty || bot.bot.name.range(of: query, options: .caseInsensitive) != nil
-        }
-        let botsById = Dictionary(bots.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var pinned: [ChatCircleItem] = []
-        for id in pins {
-            if let bot = botsById[id] {
-                if matches(bot) { pinned.append(.bot(bot)) }
-            } else if let conversation = pinnedChats[id] {
-                pinned.append(.chat(id: id, conversation: conversation))
-            }
-        }
-        let pinnedIds = Set(pins)
-        let rest = bots
-            .filter { !pinnedIds.contains($0.id) && matches($0) }
-            .map { (item: $0, at: $0.conversation?.lastMessage?.timestamp ?? Date.distantPast) }
-            .sorted { $0.at > $1.at }
-            .map { ChatCircleItem.bot($0.item) }
-        return pinned + rest
+    private var chats: [(id: String, conversation: Conversation)] {
+        pins.compactMap { id in pinnedChats[id].map { (id: id, conversation: $0) } }
     }
 
     var body: some View {
-        let items = items
-        if items.isEmpty && pinnedGroups.isEmpty && pinnedRooms.isEmpty {
-            Color.clear.frame(height: 1)
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                // A plain HStack: it measures every circle, so the row is as tall as its tallest.
-                HStack(alignment: .top, spacing: 14) {
-                    ForEach(pinnedGroups) { group in
-                        PinnedCircleButton(
-                            name: group.name,
-                            unreadCount: groupUnreadCount(group),
-                            showsPin: true,
-                            isSelecting: isSelecting,
-                            onTap: { onOpenGroup(group) },
-                            onLongPress: { onLongPressGroup(group) }
-                        ) {
-                            GroupAvatar(group: group, size: 60)
-                        }
-                    }
-                    ForEach(pinnedRooms) { room in
-                        PinnedCircleButton(
-                            name: "#\(room.displayName)",
-                            unreadCount: room.unreadCount,
-                            showsPin: true,
-                            isSelecting: isSelecting,
-                            onTap: { onOpenRoom(room) },
-                            onLongPress: { onLongPressRoom(room) }
-                        ) {
-                            Circle()
-                                .fill(Color.accentColor.opacity(0.2))
-                                .overlay(
-                                    Text(verbatim: "#")
-                                        .font(.scaled(size: 28, weight: .bold, design: .rounded))
-                                        .foregroundColor(.accentColor)
-                                )
-                        }
-                    }
-                    ForEach(items, id: \.id) { item in
-                        circle(item)
+        ScrollView(.horizontal, showsIndicators: false) {
+            // A plain HStack: it measures every circle, so the row is as tall as its tallest.
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(pinnedGroups) { group in
+                    PinnedCircleButton(
+                        name: group.name,
+                        unreadCount: groupUnreadCount(group),
+                        showsPin: true,
+                        isSelecting: isSelecting,
+                        onTap: { onOpenGroup(group) },
+                        onLongPress: { onLongPressGroup(group) }
+                    ) {
+                        GroupAvatar(group: group, size: 60)
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                ForEach(pinnedRooms) { room in
+                    PinnedCircleButton(
+                        name: "#\(room.displayName)",
+                        unreadCount: room.unreadCount,
+                        showsPin: true,
+                        isSelecting: isSelecting,
+                        onTap: { onOpenRoom(room) },
+                        onLongPress: { onLongPressRoom(room) }
+                    ) {
+                        Circle()
+                            .fill(Color.accentColor.opacity(0.2))
+                            .overlay(
+                                Text(verbatim: "#")
+                                    .font(.scaled(size: 28, weight: .bold, design: .rounded))
+                                    .foregroundColor(.accentColor)
+                            )
+                    }
+                }
+                ForEach(chats, id: \.id) { item in
+                    circle(item.conversation)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
         }
     }
 
-    @ViewBuilder
-    private func circle(_ item: ChatCircleItem) -> some View {
-        switch item {
-        case .bot(let bot):
-            PinnedCircleButton(
-                name: bot.bot.name,
-                unreadCount: bot.conversation?.unreadCount ?? 0,
-                showsPin: pins.contains(bot.id),
-                isSelecting: isSelecting,
-                // A bot chat is deleted from its own half sheet, not in Select mode.
-                onTap: { onOpenBot(bot.bot) },
-                onLongPress: { onLongPress(bot.id) }
-            ) {
-                Circle()
-                    .fill(Color.accentColor.opacity(0.2))
-                    .overlay(
-                        Image(systemName: bot.bot.systemImage)
-                            .font(.scaled(size: 22, weight: .semibold))
-                            .foregroundColor(.accentColor)
-                    )
-            }
-        case .chat(_, let conversation):
-            let name = chatName(conversation)
-            PinnedCircleButton(
-                name: name,
-                unreadCount: conversation.unreadCount,
-                showsPin: true,
-                isSelecting: isSelecting,
-                onTap: { onOpenChat(conversation) },
-                onLongPress: { onLongPressChat(conversation) }
-            ) {
-                KNSAvatarView(
-                    avatarURLString: nil,
-                    fallbackText: name,
-                    size: 60,
-                    contactAddress: conversation.contact.address
-                )
-            }
+    private func circle(_ conversation: Conversation) -> some View {
+        let name = chatName(conversation)
+        return PinnedCircleButton(
+            name: name,
+            unreadCount: conversation.unreadCount,
+            showsPin: true,
+            isSelecting: isSelecting,
+            onTap: { onOpenChat(conversation) },
+            onLongPress: { onLongPressChat(conversation) }
+        ) {
+            KNSAvatarView(
+                avatarURLString: nil,
+                fallbackText: name,
+                size: 60,
+                contactAddress: conversation.contact.address
+            )
         }
     }
 }

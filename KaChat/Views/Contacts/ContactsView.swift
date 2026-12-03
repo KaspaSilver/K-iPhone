@@ -77,63 +77,45 @@ struct YourDomainsCard: View {
     }
 }
 
-/// Share Profile: your Chatting Address's QR on white, the address, and Copy Share Link, which
-/// puts your profile link (the one User Info > Share sends: it previews with your name and
-/// avatar) on the clipboard and says so.
+/// Share Profile: K's QR screen with your picture and username (owner, 2026-12-02), as a Posts
+/// profile's QR and User Info's Show QR: tap anywhere to copy your Chatting Address. Copy Share
+/// Link is pinned at the bottom: it puts your profile link (the one User Info > Share sends: it
+/// previews with your name and avatar) on the clipboard and says so.
 struct ShareProfileSheet: View {
     let address: String
     let shareURL: URL
     @Environment(\.dismiss) private var dismiss
-    @State private var qrImage: UIImage?
+    /// Your name and picture, when they land while this is up.
+    @ObservedObject private var identityTicker = IdentityChangeTicker.shared
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 18) {
-                    Group {
-                        if let qrImage {
-                            Image(uiImage: qrImage)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                        } else {
-                            ProgressView()
-                        }
-                    }
-                    .frame(width: 240, height: 240)
-                    .padding(16)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
-                    .padding(.top, 8)
-
-                    Text("Chatting Address")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.secondary)
-                    Text(verbatim: address)
-                        .font(.footnote.monospaced())
-                        .multilineTextAlignment(.center)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 8)
-
-                    Button {
-                        UIPasteboard.general.string = shareURL.absoluteString
-                        Haptics.success()
-                        showToast(AppLocalization.string("Share link copied."))
-                    } label: {
-                        Label("Copy Share Link", systemImage: "link")
-                            .font(.headline)
-                            .foregroundColor(.black)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(Capsule().fill(Color.accentColor))
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.top, 6)
+            AddressReceiveView(
+                title: ContactsManager.shared.displayName(for: address),
+                address: address,
+                addressLabel: AppLocalization.string("Chatting Address"),
+                notes: [ReceiveNotes.kaspaAndKusdt],
+                icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
+            )
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    UIPasteboard.general.string = shareURL.absoluteString
+                    Haptics.success()
+                    showToast(AppLocalization.string("Share link copied."))
+                } label: {
+                    Label("Copy Share Link", systemImage: "link")
+                        .font(.headline)
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 52)
+                        .background(Capsule().fill(Color.accentColor))
                 }
+                .buttonStyle(.plain)
                 .padding(.horizontal, 20)
-                .padding(.bottom, 24)
+                .padding(.vertical, 8)
+                .background(QRScreenStyle.background.ignoresSafeArea())
             }
             .navigationTitle("Share Profile")
             .navigationBarTitleDisplayMode(.inline)
@@ -145,12 +127,6 @@ struct ShareProfileSheet: View {
             .toast(message: toastMessage)
         }
         .presentationDetents([.large])
-        .onAppear {
-            qrImage = ProfileQRCodeCache.cachedImage(for: address)
-            ProfileQRCodeCache.preload(address: address) { image in
-                if let image { qrImage = image }
-            }
-        }
     }
 
     private func showToast(_ message: String) {

@@ -126,8 +126,9 @@ struct PublicChatRoomInfoView: View {
             }
 
             Section {
-                ShareLink(item: shareText) {
-                    Label("Share this room", systemImage: "square.and.arrow.up")
+                // Copied, no share sheet (owner, 2026-12-02): paste it in a chat, a post, anywhere.
+                Button(action: copyInvite) {
+                    Label("Share this room", systemImage: "doc.on.doc")
                 }
                 NavigationLink {
                     HiddenPublicChatSendersView(channel: normalized)
@@ -139,7 +140,7 @@ struct PublicChatRoomInfoView: View {
                     }
                 }
             } footer: {
-                Text("Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room.")
+                Text("Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room.")
             }
 
             Section {
@@ -221,6 +222,18 @@ struct PublicChatRoomInfoView: View {
     private var indexerChanged: Bool {
         indexerText.trimmingCharacters(in: .whitespacesAndNewlines)
             != publicChatService.indexerOverride(forChannel: normalized)
+    }
+
+    private func copyInvite() {
+        UIPasteboard.general.string = shareText
+        Haptics.success()
+        let copied = AppLocalization.string("Copied to clipboard")
+        toastMessage = copied
+        // cleared, so copying again shows it again
+        Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            if toastMessage == copied { toastMessage = nil }
+        }
     }
 
     /// Saves the override, then asks the indexer for this room. A wrong URL is otherwise silent:

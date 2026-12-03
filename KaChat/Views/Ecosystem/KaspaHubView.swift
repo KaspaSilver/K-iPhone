@@ -577,6 +577,8 @@ struct KaspaHubLinkCard: View {
                 .fixedSize()
         }
         .padding(14)
+        // the composer's preview has its remove button in the top right corner
+        .padding(.trailing, interactive ? 0 : 22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

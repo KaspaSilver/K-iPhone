@@ -54,6 +54,7 @@
 "Contacts" = "Kontak";
 "Continue" = "Lanjutkan";
 "Copy Address" = "Salin Alamat";
+"Show QR" = "Tampilkan QR";
 "Copy File Name" = "Salin Nama File";
 "Copy Link" = "Salin Tautan";
 "Copy Message" = "Salin Pesan";
@@ -404,7 +405,6 @@
 "New Chat" = "Obrolan Baru";
 "New Group Chat" = "Obrolan Grup Baru";
 "Message someone by their address or name." = "Kirim pesan ke seseorang lewat alamat atau namanya.";
-"Pinned to the front" = "Disematkan di depan";
 "Unpinned" = "Sematan dilepas";
 "Automatic" = "Otomatis";
 "Consolidating This Address" = "Menggabungkan alamat ini";
@@ -418,10 +418,7 @@
 "This address isn't in this wallet any more." = "Alamat ini sudah tidak ada di dompet ini.";
 "Send From" = "Kirim Dari";
 "Choose which spending address to send from" = "Pilih alamat pengeluaran untuk mengirim";
-"Pin to Front" = "Sematkan di Depan";
 "Unpin" = "Lepas Sematan";
-"Goes back to its place by latest activity." = "Kembali ke tempatnya menurut aktivitas terbaru.";
-"Keeps it first in the row above your chats." = "Tetap pertama di baris atas obrolan Anda.";
 "Hold for options" = "Tahan untuk opsi";
 "This address is on a different network than the app." = "Alamat ini ada di jaringan yang berbeda dari aplikasi.";
 "Claim Testnet Kaspa" = "Klaim Kaspa Testnet";
@@ -611,10 +608,7 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-/* Chats: a bot chat's circle half sheet */
 "Clears the unread badge on this chat." = "Menghapus lencana belum dibaca di obrolan ini.";
-"Notifications from this bot resume." = "Notifikasi dari bot ini kembali aktif.";
-"No notification from this bot." = "Tidak ada notifikasi dari bot ini.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Minta Pembayaran";
@@ -1247,7 +1241,6 @@
 "Copies the name to your clipboard." = "Menyalin nama ke papan klip.";
 "Copies the text to your clipboard." = "Menyalin teks ke papan klip.";
 "Copy their Kaspa address." = "Salin alamat Kaspa mereka.";
-"Deletes this chat's messages from this device. The bot stays in the row." = "Menghapus pesan obrolan ini dari perangkat ini. Bot tetap di barisan.";
 "Failed to open archive: %@" = "Gagal membuka arsip: %@";
 "Finished" = "Selesai";
 "Finishing up..." = "Menyelesaikan...";
@@ -2389,7 +2382,7 @@
 "KaChat Profile" = "Profil KaChat";
 "Your post is ready to go out. Open K to send it." = "Postingan Anda siap dikirim. Buka K untuk mengirimnya.";
 "Search KaPost" = "Cari KaPost";
-"Sharing sends a link that opens this room in K, and a web link for anyone without it. Hiding is per room: someone hidden here still shows in every other room." = "Berbagi mengirim tautan yang membuka ruang ini di K, dan tautan web untuk yang belum punya aplikasinya. Menyembunyikan berlaku per ruang: orang yang disembunyikan di sini tetap muncul di ruang lainnya.";
+"Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Berbagi menyalin undangan berisi tautan ke ruang ini, siap ditempel di chat atau postingan. Menyembunyikan berlaku per ruang: orang yang disembunyikan di sini tetap muncul di ruang lainnya.";
 
 /* KaPosts leftovers (2026-11-21) */
 "Trestly's pool code couldn't start in K." = "Kode pool Trestly tidak dapat dimulai di K.";
@@ -3113,7 +3106,8 @@
 "Checking…" = "Memeriksa…";
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Node gRPC tidak dapat dijangkau saat ini, jadi K menggunakan node publik melalui wss.";
 "Search public chats" = "Cari obrolan publik";
-"Switches between your chats and public chats" = "Beralih antara obrolan Anda dan obrolan publik";
+"Search bots" = "Cari bot";
+"Switches between your chats, public chats and bots" = "Beralih antara obrolan Anda, obrolan publik, dan bot";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Tautan yang membuka kartu ini di K.";

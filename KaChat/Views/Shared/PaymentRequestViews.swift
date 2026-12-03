@@ -452,6 +452,7 @@ private struct PaymentRequestQRSheet: View {
                 .padding(.bottom, 24)
                 .frame(maxWidth: .infinity)
             }
+            .qrScreenBackground()
             .navigationTitle("Payment Request")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

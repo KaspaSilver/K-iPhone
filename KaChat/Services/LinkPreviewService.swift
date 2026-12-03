@@ -82,7 +82,7 @@ enum KaChatInternalLink: Equatable {
         return URL(string: KaChatInternalLink.hubSection(tab).universalLinkString)
     }
 
-    /// The share sheet's text for a public chat-room invite - one human line and the kachat.app
+    /// What sharing a public chat room copies - one human line and the kachat.app
     /// link. Only the https form goes out: it previews everywhere and opens the app when it
     /// is installed, and a bare `kachat://` line previews nowhere. Single definition so the
     /// room screen's Share button and the list row's share menu can't drift apart.
