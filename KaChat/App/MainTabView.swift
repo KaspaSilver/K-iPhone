@@ -55,7 +55,6 @@ struct MainTabView: View {
     @ObservedObject private var layout = DockLayout.shared
     /// The yellow dot on the dock's Profile icon while the account's backup is owed.
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
-    @Environment(\.colorScheme) private var colorScheme
     /// Your avatar for the Profile tab's icon (the person glyph until you have one).
     @ObservedObject private var dockAvatar = DockAvatar.shared
 
@@ -78,8 +77,7 @@ struct MainTabView: View {
                                     avatar: dockAvatar.image,
                                     avatarKey: dockAvatar.shownKey,
                                     backupOwed: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress),
-                                    selected: selectedTab == tab.tag,
-                                    dark: colorScheme == .dark))
+                                    selected: selectedTab == tab.tag))
                             } else if tab == .kachatNames {
                                 // the ".kachat" wordmark, small enough to sit between the tabs
                                 Image(uiImage: KachatTabIcon.image(side: 24, fontScale: 0.42))
@@ -121,7 +119,7 @@ struct MainTabView: View {
         .modifier(DockBadgeSync(selectedTab: selectedTab, dockTabs: layout.dock))
         // KaPosts and Public Chats links, pushes and the KaPosts dock copy (its own modifier, for
         // the type checker).
-        .modifier(KaPostsRoutes(show: show))
+        .modifier(KaPostsRoutes(show: show, showRoute: { show($0, asTap: false) }, currentTab: { selectedTab }))
         .fullScreenCover(item: $sectionWithoutHub) { tab in
             NoHubSectionCover(tab: tab) { sectionWithoutHub = nil }
         }
@@ -140,6 +138,8 @@ struct MainTabView: View {
         }
         .onAppear {
             LaunchTrace.mark("main tabs on screen")
+            // a new sign-in's tabs start on Chats, whatever tab the last account left from (audit 2026-12-03 M10)
+            KaPostsDockRouter.shared.selectedTab = AppTab.allCases.first { $0.tag == selectedTab } ?? .chats
             installHubTabInterceptor()
             chatService.startPolling()
             // kUSDT is checked while the app is open, so a token that arrives is announced
@@ -205,13 +205,19 @@ struct MainTabView: View {
         ) { address in
             if let address { ProfileQRCodeCache.preload(address: address, completion: nil) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .openChat)) { _ in
+        // Each closes a post, profile or Search open over the tabs first, as `.openHubSection` does: the screen
+        // asked for opened behind it and the tap seemed to do nothing (audit 2026-12-03 M8).
+        .onReceive(NotificationCenter.default.publisher(for: .openChat)) { note in
             PendingTabRoute.pending = nil
-            show(.chats)
+            closePostsScreens()
+            // a chat named: one already open is swapped or kept, never closed like a second tap on the dock
+            // (a photo shared into it was lost; audit 2026-12-03 M9)
+            show(.chats, asTap: note.userInfo?["contactAddress"] == nil)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openProfile)) { _ in
             // Spending-address receipts: Wallet, which shows the addresses and balances.
             PendingTabRoute.pending = nil
+            closePostsScreens()
             show(.wallet)
         }
         // Its own modifier: added to this chain inline, it pushed the body past what the type
@@ -219,9 +225,12 @@ struct MainTabView: View {
         .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
         .modifier(PaymentRequestSheetPresenter())
+        // A multisig card tapped in a chat or a group: signing, the wallet, its keys.
+        .modifier(MultisigChatPresenter())
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in
             PendingTabRoute.pending = nil
+            closePostsScreens()
             show(.kachatNames)
         }
         // a Kaspa Hub card's link (`kachat.app/hub/<slug>`): that section, wherever it lives
@@ -231,16 +240,18 @@ struct MainTabView: View {
             // A post or profile open over KaPost (where most card links are tapped) would sit on
             // top of the section, so the tap seemed to do nothing: they close first, as for a
             // room or a bot (audit 2026-11-25 L1).
-            NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+            closePostsScreens()
             show(tab)
         }
         // a notification naming no post: Profile, whose bell opens the Notifications screen
         .onReceive(NotificationCenter.default.publisher(for: .openAllNotifications)) { _ in
+            closePostsScreens()
             show(.profile)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { _ in
             PendingTabRoute.pending = nil
-            show(.chats)
+            closePostsScreens()
+            show(.chats, asTap: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: .localStoreLoadFailed)) { note in
             storeLoadFailure = Self.storeFailureMessage(from: note)
@@ -325,8 +336,15 @@ struct MainTabView: View {
         return false
     }
 
-    /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there.
-    private func show(_ tab: AppTab) {
+    private func closePostsScreens() {
+        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+    }
+
+    private func show(_ tab: AppTab) { show(tab, asTap: true) }
+
+    /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there. `asTap`: on the tab already
+    /// showing it does what tapping it again does (Chats closes back to its list).
+    private func show(_ tab: AppTab, asTap: Bool) {
         // Posts switched off: nothing opens it, a cold-start push or a link included, and a
         // target left waiting for it is dropped (audit 2026-11-28 M2)
         if tab == .kaposts, !KaPostsFeature.isEnabled {
@@ -345,7 +363,7 @@ struct MainTabView: View {
             hubTapped()
         } else if layout.dock.contains(tab) {
             showHubMenu = false
-            handleTabSelectionChange(tab.tag)
+            handleTabSelectionChange(tab.tag, asTap: asTap)
         } else {
             openHubSection(tab)
         }
@@ -406,7 +424,7 @@ struct MainTabView: View {
         }
     }
 
-    private func handleTabSelectionChange(_ newValue: Int) {
+    private func handleTabSelectionChange(_ newValue: Int, asTap: Bool = true) {
         // another tab: the Hub's menu closes
         if newValue != AppTab.hub.tag { showHubMenu = false }
         // the clock for forgetting the Hub's section (`HubRouter.rememberFor`)
@@ -420,11 +438,11 @@ struct MainTabView: View {
         // to it, opened fresh.
         HubRouter.shared.setHubOnScreen(newValue == AppTab.hub.tag)
         // Chats tapped again: back out of an open chat, or switch Private / Public Chats
-        if newValue == selectedTab, newValue == AppTab.chats.tag {
+        if asTap, newValue == selectedTab, newValue == AppTab.chats.tag {
             NotificationCenter.default.post(name: .chatsTabReselected, object: nil)
         }
         // Posts tapped again: the feed back to its top. From another tab it's as you left it.
-        if newValue == selectedTab, newValue == AppTab.kaposts.tag {
+        if asTap, newValue == selectedTab, newValue == AppTab.kaposts.tag {
             NotificationCenter.default.post(name: .kaPostsScrollFeedToTop, object: nil)
         }
         selectedTab = newValue
@@ -472,7 +490,11 @@ struct MainTabView: View {
     private func takeOwnAddressRoute() {
         guard let address = OwnAddressRoute.pending else { return }
         OwnAddressRoute.pending = nil
-        ownAddressSheet = OwnAddressSheetTarget(address: address)
+        closePostsScreens()
+        // once anything that was over the tabs has gone
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            ownAddressSheet = OwnAddressSheetTarget(address: address)
+        }
     }
 
     private func consumePendingNotificationRoute() {
@@ -647,7 +669,18 @@ private struct OwnAddressSheetPresenter: ViewModifier {
 /// tab tapped on the dock copy over KaPosts' full-screen screens (`KaPostsDockCopy`) is shown
 /// as a tap on the real dock.
 private struct KaPostsRoutes: ViewModifier {
+    /// As a tap on the dock would.
     let show: (AppTab) -> Void
+    /// A link or a notification: what's open on that tab stays.
+    let showRoute: (AppTab) -> Void
+    let currentTab: () -> Int
+
+    /// Over another tab (your own post on Profile), a post open there closes first; over Posts itself its
+    /// view decides, so a link inside a thread still opens on top of it (audit 2026-12-03 M8).
+    private func openPosts() {
+        if currentTab() != AppTab.kaposts.tag { NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil) }
+        showRoute(.kaposts)
+    }
 
     func body(content: Content) -> some View {
         content
@@ -656,24 +689,24 @@ private struct KaPostsRoutes: ViewModifier {
             // time Posts showed (audit 2026-11-29)
             .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { _ in
                 guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
-                show(.kaposts)
+                openPosts()
             }
             .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
                 guard KaPostsFeature.isEnabled else { KaPostsDeepLink.clearPending(); return }
-                show(.kaposts)
+                openPosts()
             }
             .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in
                 // A thread or profile open over KaPosts would sit on top of the room: they close
                 // first, as for a tap on the dock copy.
                 NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
-                show(.chats)
+                showRoute(.chats)
             }
             .onReceive(NotificationCenter.default.publisher(for: .kaPostsSelectDockTab)) { note in
                 guard let tab = note.object as? AppTab else { return }
                 if tab == .kaposts, !KaPostsFeature.isEnabled { KaPostsDeepLink.clearPending(); return }
                 // Posts or Profile tapped on the dock copy over their own screens: those have closed, and
                 // what was under them stays where it was
-                if tab == KaPostsDockRouter.shared.selectedTab, tab == .kaposts || tab == .profile { return }
+                if tab.tag == currentTab(), tab == .kaposts || tab == .profile { return }
                 show(tab)
             }
             // A bot challenge from a post's card (`ChessBotLinks.open`): the Games tab, which opens
@@ -845,6 +878,7 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         let menu = AccountMenuState.shared
         switch hold.state {
         case .began:
+            guard !WalletManager.shared.isSwitchingAccount else { return }
             Haptics.impact(.light)
             withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { menu.isPresented = true }
             menu.slide(to: point)

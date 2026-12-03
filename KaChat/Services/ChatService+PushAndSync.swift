@@ -504,23 +504,35 @@ extension ChatService {
         // Tracked in `initialSyncTask` so a wallet switch/import/logout can cancel this run; an
         // untracked Task here would keep syncing the old wallet after the active wallet changed.
         initialSyncTask?.cancel()
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         initialSyncTask = Task {
+            // Another account signed in meanwhile has its own first sync; this one finishing must not stand in
+            // for it (audit 2026-12-03 M16).
+            @MainActor func isStillWanted() -> Bool {
+                guard !Task.isCancelled, let owner else { return false }
+                return WalletManager.shared.currentWallet?.publicAddress == owner
+            }
             AppLog.log("[ChatService] Sync task started")
 
             AppLog.log("[ChatService] Configuring API...")
             await configureAPIIfNeeded()
             AppLog.log("[ChatService] API configured")
+            // What was read, before anything below can add a message (Phase 2 can start a catch-up).
+            await seedReadCursorsIfNeeded()
+            guard isStillWanted() else { return }
 
             // Phase 1: Fetch handshakes first (needed to decrypt messages)
             // This is lightweight and establishes encryption keys
             AppLog.log("[ChatService] Phase 1: Fetching handshakes...")
             await fetchHandshakesOnly()
             AppLog.log("[ChatService] Phase 1 complete")
+            guard isStillWanted() else { return }
 
             // Phase 2: Setup UTXO subscription for real-time updates
             AppLog.log("[ChatService] Phase 2: Setting up UTXO subscription...")
             await setupUtxoSubscription()
             AppLog.log("[ChatService] Phase 2 complete, isUtxoSubscribed=%d", isUtxoSubscribed ? 1 : 0)
+            guard isStillWanted() else { return }
 
             // Phase 3: Hydrate memory from the local store before the indexer re-sync. The Core
             // Data store holds existing messages and, critically, their persisted read cursors
@@ -532,6 +544,7 @@ extension ChatService {
             AppLog.log("[ChatService] Phase 3: Loading messages from local store...")
             await loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
             AppLog.log("[ChatService] Phase 3 complete")
+            guard isStillWanted() else { return }
 
             // Phase 4: Full indexer sync (diff-only writes to reduce DB churn)
             // NOTE: syncFromConversations() will preserve stored content and not
@@ -539,6 +552,7 @@ extension ChatService {
             AppLog.log("[ChatService] Phase 4: Full indexer sync...")
             await fetchNewMessages()
             AppLog.log("[ChatService] Phase 4 complete")
+            guard isStillWanted() else { return }
 
             // After initial sync, enable notifications (they were suppressed during wallet import)
             suppressNotificationsUntilSynced = false
@@ -563,7 +577,7 @@ extension ChatService {
         }
     }
 
-    private func isMessageStoreReadyForCurrentWallet() -> Bool {
+    func isMessageStoreReadyForCurrentWallet() -> Bool {
         guard let walletAddress = WalletManager.shared.currentWallet?.publicAddress else { return false }
         return messageStore.isStoreLoaded && messageStore.currentWalletAddress == walletAddress
     }

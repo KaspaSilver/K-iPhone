@@ -200,7 +200,8 @@ final class PortfolioViewModel: ObservableObject {
         return value
     }
 
-    var valueHistory: [PricePoint] { valueHistory(from: priceHistory) }
+    /// None with nothing bought yet: not a flat line of zeros.
+    var valueHistory: [PricePoint] { scopedTransactions.isEmpty ? [] : valueHistory(from: priceHistory) }
 
     /// Holdings over time priced by the given series - the app-currency one, or bitcoin's
     /// when a chart is flipped to it.
@@ -477,7 +478,11 @@ final class PortfolioViewModel: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.refreshSpotPriceIfStale() }
+            Task { @MainActor in
+                // the line too, once the Wallet card has drawn one: yesterday's stayed beside today's price
+                // (audit 2026-12-03 M20)
+                if self?.lastChartRefreshAt != nil { self?.refreshChartIfStale() } else { self?.refreshSpotPriceIfStale() }
+            }
         }
         portfolioSwitchCancellable = PortfolioManager.shared.$activePortfolioId
             .dropFirst()
@@ -584,9 +589,13 @@ final class PortfolioViewModel: ObservableObject {
     /// drawn stays until the new one lands.
     func refreshChartIfStale() {
         refreshSpotPriceIfStale()
-        // the launch's own load counts as the first
-        guard let last = lastChartRefreshAt else { lastChartRefreshAt = Date(); return }
-        guard Date().timeIntervalSince(last) > 15 * 60 else { return }
+        // the launch's own load counts as the first, but not one that failed: the card spun until K was left
+        // (audit 2026-12-03 L20)
+        let failed = priceHistory.isEmpty && priceHistoryTasks[Self.baseDays(for: priceRangeDays)] == nil
+        if !failed {
+            guard let last = lastChartRefreshAt else { lastChartRefreshAt = Date(); return }
+            guard Date().timeIntervalSince(last) > 15 * 60 else { return }
+        }
         lastChartRefreshAt = Date()
         fetchPriceHistory(days: priceRangeDays, force: true)
     }
@@ -1782,18 +1791,19 @@ final class PortfolioViewModel: ObservableObject {
     /// move. Used by both full-chart headers so the figure beside the big number always answers
     /// the range button the user just pressed, rather than always answering "24h".
     static func computeRangeChange(_ series: [PricePoint]) -> (amount: Double, percent: Double)? {
-        guard let first = series.first, let last = series.last, series.count >= 2 else { return nil }
+        // from nothing there is no percentage: "0.00%" with an up arrow said nothing had changed
+        guard let first = series.first, let last = series.last, series.count >= 2, first.value > 0 else { return nil }
         let amount = last.value - first.value
-        let percent = first.value == 0 ? 0 : (amount / first.value) * 100.0
+        let percent = (amount / first.value) * 100.0
         return (amount, percent)
     }
 
     static func computeTodayChange(valueHistory: [PricePoint]) -> (amount: Double, percent: Double)? {
         guard let latest = valueHistory.last else { return nil }
         let dayAgo = latest.timestamp.addingTimeInterval(-86400)
-        guard let basePoint = valueHistory.last(where: { $0.timestamp <= dayAgo }) else { return nil }
+        guard let basePoint = valueHistory.last(where: { $0.timestamp <= dayAgo }), basePoint.value > 0 else { return nil }
         let amount = latest.value - basePoint.value
-        let percent = basePoint.value == 0 ? 0 : (amount / basePoint.value) * 100.0
+        let percent = (amount / basePoint.value) * 100.0
         return (amount, percent)
     }
 }

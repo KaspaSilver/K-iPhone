@@ -197,10 +197,16 @@
 		PORTB8AB0A710CD9277B99AA /* PortfolioTransactionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF318D00DF782C6EAF1EA /* PortfolioTransactionsView.swift */; };
 		PORTB78929596ADE6519BB37 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF55462A3106EB5C03155 /* PortfolioView.swift */; };
 		CSTOB49388CA0454B4561987 /* ColdStorageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */; };
+		MSB0000000000000000000A5 /* MultisigViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A5 /* MultisigViews.swift */; };
+		MSB0000000000000000000A6 /* MultisigChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A6 /* MultisigChat.swift */; };
 		CSTOBF0745B146A548022DEE /* ColdStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF04AB4EAC9CD6B1909A2 /* ColdStorageManager.swift */; };
+		MSB0000000000000000000A4 /* MultisigManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A4 /* MultisigManager.swift */; };
 		CSTOBD28C9EE64BD22743274 /* ColdStorageSendEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF0ACA2A71005CDF0B7AD /* ColdStorageSendEngine.swift */; };
 		CSTOBB399C2177A21CFB22CD /* ByteModeQRCode.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */; };
 		CSTOB724301815E073DC7EFD /* KsptCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */; };
+		MSB0000000000000000000A3 /* MultisigSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A3 /* MultisigSelfTest.swift */; };
+		MSB0000000000000000000A2 /* MultisigTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A2 /* MultisigTransaction.swift */; };
+		MSB0000000000000000000A1 /* MultisigGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A1 /* MultisigGroup.swift */; };
 		CSTOB44F155645B9A5ECBC66 /* QrFrameChunker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */; };
 		CSTOBF401066E75DE5DD60D9 /* MultiFrameQRViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOFEDF47A35205CE091706 /* MultiFrameQRViews.swift */; };
 		KNMSB3476542D68281529CBB /* KachatNamesBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = KNMSF1521FF240660B0C318E /* KachatNamesBuilder.swift */; };
@@ -281,6 +287,7 @@
 		SWPB3EE11F0DD5AA53DABDED /* GroupActionSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF3EE11F0DD5AA53DABDED /* GroupActionSheets.swift */; };
 		SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */; };
 		SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */; };
+		SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */; };
 		SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */; };
 		SWPBBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */; };
 		SWPBBB863BD36EE9C6E5C284 /* ExplorerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFBB863BD36EE9C6E5C284 /* ExplorerModels.swift */; };
@@ -549,10 +556,16 @@
 		PORTF318D00DF782C6EAF1EA /* PortfolioTransactionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioTransactionsView.swift; sourceTree = "<group>"; };
 		PORTF55462A3106EB5C03155 /* PortfolioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioView.swift; sourceTree = "<group>"; };
 		CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageView.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A5 /* MultisigViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigViews.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A6 /* MultisigChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigChat.swift; sourceTree = "<group>"; };
 		CSTOF04AB4EAC9CD6B1909A2 /* ColdStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageManager.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A4 /* MultisigManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigManager.swift; sourceTree = "<group>"; };
 		CSTOF0ACA2A71005CDF0B7AD /* ColdStorageSendEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageSendEngine.swift; sourceTree = "<group>"; };
 		CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ByteModeQRCode.swift; sourceTree = "<group>"; };
 		CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KsptCodec.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A3 /* MultisigSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigSelfTest.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A2 /* MultisigTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigTransaction.swift; sourceTree = "<group>"; };
+		MSF0000000000000000000A1 /* MultisigGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigGroup.swift; sourceTree = "<group>"; };
 		CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrFrameChunker.swift; sourceTree = "<group>"; };
 		CSTOFEDF47A35205CE091706 /* MultiFrameQRViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiFrameQRViews.swift; sourceTree = "<group>"; };
 		KNMSF1521FF240660B0C318E /* KachatNamesBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatNamesBuilder.swift; sourceTree = "<group>"; };
@@ -633,6 +646,7 @@
 		SWPF3EE11F0DD5AA53DABDED /* GroupActionSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupActionSheets.swift; sourceTree = "<group>"; };
 		SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsernameMentions.swift; sourceTree = "<group>"; };
 		SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSwitcher.swift; sourceTree = "<group>"; };
+		SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageHold.swift; sourceTree = "<group>"; };
 		SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WRPCTransport.swift; sourceTree = "<group>"; };
 		SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicNodeFallback.swift; sourceTree = "<group>"; };
 		SWPFBB863BD36EE9C6E5C284 /* ExplorerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerModels.swift; sourceTree = "<group>"; };
@@ -856,6 +870,7 @@
 				KPSTFA2D048BC4B16C05DFA1 /* KaPostsAPIClient.swift */,
 				CSTOF0ACA2A71005CDF0B7AD /* ColdStorageSendEngine.swift */,
 				CSTOF04AB4EAC9CD6B1909A2 /* ColdStorageManager.swift */,
+				MSF0000000000000000000A4 /* MultisigManager.swift */,
 				PORTFD01472E98BB6B4691F0 /* PortfolioAddressImporter.swift */,
 				PORTFA9D37592F3677B6F4F7 /* PortfolioLedgerStore.swift */,
 				PORTFBDB43F5D37ED05D74E5 /* PortfolioManager.swift */,
@@ -945,6 +960,9 @@
 				KPSTF30B7CA192AEFB929B20 /* KaPostsMarkdown.swift */,
 				CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */,
 				CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */,
+				MSF0000000000000000000A3 /* MultisigSelfTest.swift */,
+				MSF0000000000000000000A2 /* MultisigTransaction.swift */,
+				MSF0000000000000000000A1 /* MultisigGroup.swift */,
 				CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */,
 				PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */,
 				PORTF28275F65F6ECD47C84C /* Base58.swift */,
@@ -1063,6 +1081,7 @@
 			isa = PBXGroup;
 			children = (
 				SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */,
+				SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */,
 				SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */,
 				P4BFD85A32621D5AA01E9C55 /* FittedSheet.swift */,
 				P4F5452B1CB580CE25FAF382 /* ChessTabIcon.swift */,
@@ -1160,6 +1179,8 @@
 			isa = PBXGroup;
 			children = (
 				CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */,
+				MSF0000000000000000000A5 /* MultisigViews.swift */,
+				MSF0000000000000000000A6 /* MultisigChat.swift */,
 			);
 			path = ColdStorage;
 			sourceTree = "<group>";
@@ -1497,6 +1518,7 @@
 				SWPBBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift in Sources */,
 				SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */,
 				SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */,
+				SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */,
 				SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */,
 				SWPB3EE11F0DD5AA53DABDED /* GroupActionSheets.swift in Sources */,
 				SWPBACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift in Sources */,
@@ -1576,10 +1598,16 @@
 				CSTOBF401066E75DE5DD60D9 /* MultiFrameQRViews.swift in Sources */,
 				CSTOB44F155645B9A5ECBC66 /* QrFrameChunker.swift in Sources */,
 				CSTOB724301815E073DC7EFD /* KsptCodec.swift in Sources */,
+				MSB0000000000000000000A3 /* MultisigSelfTest.swift in Sources */,
+				MSB0000000000000000000A2 /* MultisigTransaction.swift in Sources */,
+				MSB0000000000000000000A1 /* MultisigGroup.swift in Sources */,
 				CSTOBB399C2177A21CFB22CD /* ByteModeQRCode.swift in Sources */,
 				CSTOBD28C9EE64BD22743274 /* ColdStorageSendEngine.swift in Sources */,
 				CSTOBF0745B146A548022DEE /* ColdStorageManager.swift in Sources */,
+				MSB0000000000000000000A4 /* MultisigManager.swift in Sources */,
 				CSTOB49388CA0454B4561987 /* ColdStorageView.swift in Sources */,
+				MSB0000000000000000000A5 /* MultisigViews.swift in Sources */,
+				MSB0000000000000000000A6 /* MultisigChat.swift in Sources */,
 				PORTB78929596ADE6519BB37 /* PortfolioView.swift in Sources */,
 				PORTB8AB0A710CD9277B99AA /* PortfolioTransactionsView.swift in Sources */,
 				PORTBD547E1941D0F9EB5C54 /* PortfolioPickerHeader.swift in Sources */,

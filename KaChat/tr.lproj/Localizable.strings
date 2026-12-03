@@ -1930,8 +1930,6 @@
 "Claim Started" = "Alma Başladı";
 "The claim didn't start." = "Alma başlamadı.";
 "System" = "Sistem";
-"Light" = "Açık";
-"Dark" = "Koyu";
 "Selected: %@ (1 UTXO)" = "Seçili: %@ (1 UTXO)";
 "Selected: %@ (%lld UTXOs)" = "Seçili: %@ (%lld UTXO)";
 "Reveals the next unused address in this account." = "Bu hesaptaki bir sonraki kullanılmamış adresi gösterir.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "Ağ ücreti, taşınan miktarın onda birinden fazla.";
 "Swap Stablecoins" = "Stablecoin Takas Et";
 "Which stablecoin?" = "Hangi stablecoin?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "Yeni bir adrese alın ya da Cüzdan sekmesindeki Stablecoin Takas Et ile satın alın.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Yeni bir adrese alın ya da Cüzdan sekmesinde İşlem’e, ardından Takas’a dokunun.";
 "Swapped %@ for %@" = "%@, %@ ile takas edildi";
 "Swap sent: %@ for %@" = "Takas gönderildi: %@ → %@";
 "Swap Complete" = "Takas Tamamlandı";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K içinde Trestly'nin kendi koduyla oluşturulup kontrol edildi. Havuz önce değişirse yeniden fiyat verir: yalnızca bu fiyat veya daha iyisiyle devam eder, daha azı için tekrar sorar ve sitenin minimumunun altına asla inmez.";
 "More stablecoins will show here as K adds them." = "K ekledikçe daha fazla stablecoin burada görünecek.";
 "On Trestly, inside K" = "Trestly'de, K içinde";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "KAS ile kUSDT takası yapmak veya havuza eklemek için Cüzdan sekmesinde Stablecoin Takas Et'a dokunup kUSDT'yi seçin. Trestly'nin kendi sitesi K içinde, seçtiğiniz adrese bağlı olarak açılır.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KAS ile kUSDT takası yapmak için Cüzdan sekmesinde İşlem’e, ardından Takas’a dokunun. Havuza eklemek için kUSDT’nizi yönettiğiniz ekranda Trestly’yi Aç’a dokunun: Trestly’nin kendi sitesi K içinde, seçtiğiniz adrese bağlı olarak açılır.";
 "Trestly asks K to" = "Trestly, K'den şunu istiyor:";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Aynı kelimeleri kullanan diğer uygulamalarınız aynı kUSDT'yi gösterir ve gönderebilir. Takas burada yapılır.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub'ın ne göstereceğini seçin.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Tek bir bölüm açıksa Kaspa Hub onu doğrudan açar. Hiç yoksa Kaspa Hub dock'tan kalkar.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Gönderileri kapatmak tüm özelliği kapatır: profilden kalkar ve bildirimleri durur.";
 "Tap To Fund Your Chatting Address" = "Sohbet Adresinize Para Yüklemek İçin Dokunun";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "Bu gönderi sunucuda iptal edildi, bu yüzden gönderilmeyecek.";
 "Your changes are saved in Drafts." = "Değişikliklerin Taslaklara kaydedildi.";
 "Your changes are saved in that account's Drafts." = "Değişikliklerin o hesabın Taslaklarına kaydedildi.";
-"Turn Off Posts?" = "Gönderiler kapatılsın mı?";
-"Turn Off Posts" = "Gönderileri Kapat";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 zamanlanmış gönderi iptal edilecek. Metni Taslaklarda saklanır.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d zamanlanmış gönderi iptal edilecek. Metinleri Taslaklarda saklanır.";
 "Swap Outcome Unknown" = "Takasın Sonucu Bilinmiyor";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Bu tutar, para üstünün çoğu ağ ücreti olarak gitmeden bu coinlerden gönderilemez. Biraz daha büyük bir tutar deneyin veya önce bu adresi birleştirin.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "Bu geçerli bir Kaspa genişletilmiş açık anahtarı (kpub) gibi görünmüyor.";
@@ -3752,7 +3745,6 @@
 "Account" = "Hesap";
 "Chats & Posts" = "Sohbetler ve Gönderiler";
 "Help & About" = "Yardım ve Hakkında";
-"Theme" = "Tema";
 "Cache & Photos" = "Önbellek ve Fotoğraflar";
 /* Settings > Advanced */
 "Advanced Settings" = "Gelişmiş";

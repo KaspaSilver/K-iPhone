@@ -746,6 +746,24 @@ struct KaPostsView: View {
         KaPostsSlideSnapshot.reset()
     }
 
+    /// The bell, from a notification: over Profile itself, so Settings or a follow list open on it goes first
+    /// (audit 2026-12-03 L10), as does a post.
+    private func openBellFromRoute() {
+        NotificationsRoute.pending = false
+        let covered = showSettings || profileFollowListKind != nil
+        showSettings = false
+        profileFollowListKind = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (covered ? 0.55 : 0.35)) { showAllNotifications = true }
+    }
+
+    /// For a link opened from outside: whatever this view has full screen closes. False with nothing open.
+    private func closedCoversForLink() -> Bool {
+        guard menuSheet != nil || profileTarget != nil || engagementTarget != nil || threadEngagementTarget != nil
+                || detailTarget != nil || profileDetailTarget != nil else { return false }
+        closeAllCovers()
+        return true
+    }
+
     /// Closes everything presented over the app's root at once, with no slide.
     private static func dismissPresentedStackWithoutAnimation() {
         let windows = UIApplication.shared.connectedScenes
@@ -943,16 +961,25 @@ struct KaPostsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { notification in
             guard rootMode == .feed else { return }
+            // Open over a thread it's the next page of it; over a profile, Search or Bookmarks it can't come up
+            // from under them, so those close first (audit 2026-12-03 M8).
+            let wait: UInt64 = detailTarget == nil && profileDetailTarget == nil && closedCoversForLink() ? 350_000_000 : 0
             if let txId = notification.userInfo?["txId"] as? String {
                 KaPostsDeepLink.pendingPostTxId = nil
-                Task { await openSharedPost(txId: txId) }
+                Task {
+                    if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
+                    await openSharedPost(txId: txId)
+                }
                 return
             }
             // Push-tap variants: a pending post id or the Scheduled screen (notifications are
             // behind Profile's bell, `NotificationsRoute`).
             if let pending = KaPostsDeepLink.pendingPostTxId {
                 KaPostsDeepLink.pendingPostTxId = nil
-                Task { await openSharedPost(txId: pending) }
+                Task {
+                    if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
+                    await openSharedPost(txId: pending)
+                }
             } else if KaPostsDeepLink.pendingOpenScheduled {
                 KaPostsDeepLink.pendingOpenScheduled = false
                 openSaved(.scheduled)
@@ -962,6 +989,7 @@ struct KaPostsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
             guard rootMode == .feed else { return }
+            _ = closedCoversForLink()
             presentPendingProfile()
         }
         .onChange(of: selectedFeed) { tab in
@@ -5153,14 +5181,10 @@ struct KaPostsView: View {
                 AllNotificationsView()
             }
             .onAppear {
-                if NotificationsRoute.pending {
-                    NotificationsRoute.pending = false
-                    showAllNotifications = true
-                }
+                if NotificationsRoute.pending { openBellFromRoute() }
             }
             .onReceive(NotificationCenter.default.publisher(for: .openAllNotifications)) { _ in
-                NotificationsRoute.pending = false
-                showAllNotifications = true
+                openBellFromRoute()
             }
             .sheet(isPresented: $showProfileEditor) {
                 KaChatProfileEditorSheet()

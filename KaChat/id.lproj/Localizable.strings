@@ -1930,8 +1930,6 @@
 "Claim Started" = "Klaim Dimulai";
 "The claim didn't start." = "Klaim tidak dimulai.";
 "System" = "Sistem";
-"Light" = "Terang";
-"Dark" = "Gelap";
 "Selected: %@ (1 UTXO)" = "Dipilih: %@ (1 UTXO)";
 "Selected: %@ (%lld UTXOs)" = "Dipilih: %@ (%lld UTXO)";
 "Reveals the next unused address in this account." = "Menampilkan alamat berikutnya yang belum dipakai di akun ini.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "Biaya jaringan lebih dari sepersepuluh dari yang dipindahkan.";
 "Swap Stablecoins" = "Tukar Stablecoin";
 "Which stablecoin?" = "Stablecoin yang mana?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "Terima di alamat baru, atau beli lewat Tukar Stablecoin di tab Dompet.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Terima di alamat baru, atau ketuk Transaksi, lalu Tukar, di tab Dompet.";
 "Swapped %@ for %@" = "Menukar %@ dengan %@";
 "Swap sent: %@ for %@" = "Penukaran dikirim: %@ dengan %@";
 "Swap Complete" = "Penukaran Selesai";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Dibuat dan diperiksa oleh kode Trestly sendiri di dalam K. Jika pool bergerak lebih dulu, harga dihitung ulang: hanya lanjut pada harga ini atau lebih baik, bertanya lagi jika lebih rendah, dan tidak pernah di bawah minimum situs.";
 "More stablecoins will show here as K adds them." = "Stablecoin lain akan muncul di sini saat K menambahkannya.";
 "On Trestly, inside K" = "Di Trestly, di dalam K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "Untuk menukar KAS dan kUSDT, atau menambah ke pool, ketuk Tukar Stablecoin di tab Dompet dan pilih kUSDT. Situs Trestly terbuka di dalam K, terhubung ke alamat yang Anda pilih.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Untuk menukar KAS dan kUSDT, ketuk Transaksi, lalu Tukar, di tab Dompet. Untuk menambah ke pool, ketuk Buka Trestly di halaman pengelolaan kUSDT: situs Trestly terbuka di dalam K, terhubung ke alamat yang Anda pilih.";
 "Trestly asks K to" = "Trestly meminta K untuk";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Aplikasi Anda yang lain dengan kata yang sama menampilkan kUSDT yang sama dan bisa mengirimnya. Penukaran dilakukan di sini.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Pilih apa yang ditampilkan Kaspa Hub.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Dengan satu bagian aktif, Kaspa Hub langsung membukanya. Tanpa satu pun, Kaspa Hub hilang dari dock.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Mematikan Posts mematikan seluruh fiturnya: hilang dari Profil dan notifikasinya berhenti.";
 "Tap To Fund Your Chatting Address" = "Ketuk untuk Mengisi Alamat Chat Anda";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "Postingan ini dibatalkan di server, jadi tidak akan terkirim.";
 "Your changes are saved in Drafts." = "Perubahanmu disimpan di Draf.";
 "Your changes are saved in that account's Drafts." = "Perubahanmu disimpan di Draf akun tersebut.";
-"Turn Off Posts?" = "Matikan Postingan?";
-"Turn Off Posts" = "Matikan Postingan";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 postingan terjadwal akan dibatalkan. Teksnya disimpan di Draf.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d postingan terjadwal akan dibatalkan. Teksnya disimpan di Draf.";
 "Swap Outcome Unknown" = "Hasil Penukaran Tidak Diketahui";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Jumlah ini tidak bisa dikirim dari koin-koin ini tanpa sebagian besar kembaliannya terpakai sebagai biaya jaringan. Coba jumlah yang sedikit lebih besar, atau gabungkan alamat ini terlebih dahulu.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "Itu tidak terlihat seperti kunci publik diperluas Kaspa (kpub) yang valid.";
@@ -3752,7 +3745,6 @@
 "Account" = "Akun";
 "Chats & Posts" = "Chat & Postingan";
 "Help & About" = "Bantuan & Tentang";
-"Theme" = "Tema";
 "Cache & Photos" = "Cache & Foto";
 /* Settings > Advanced */
 "Advanced Settings" = "Lanjutan";

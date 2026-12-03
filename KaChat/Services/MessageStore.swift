@@ -1544,7 +1544,11 @@ final class MessageStore {
             }
             guard generation == self.loadGeneration else {
                 // A later switch overtook this load: its file must not sit beside the new one.
-                CoreDataStoreLoader.detachStore(at: primaryDescription.url, from: self.container)
+                CoreDataStoreLoader.detachStore(
+                    at: primaryDescription.url,
+                    from: self.container,
+                    unless: self.inMemoryMode ? primaryDescription.url : self.storeURLForWallet(self.currentWalletAddress)
+                )
                 completion?()
                 return
             }
@@ -1554,6 +1558,7 @@ final class MessageStore {
                 completion?()
                 return
             }
+            CoreDataStoreLoader.detachOthers(than: primaryDescription.url, from: self.container)
             self.finishStoreLoad()
             completion?()
         }

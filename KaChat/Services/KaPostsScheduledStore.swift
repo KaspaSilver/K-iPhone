@@ -589,13 +589,6 @@ final class KaPostsScheduledStore: ObservableObject {
         await flushPendingCancels()
     }
 
-    /// How many posts of the open account are still scheduled: what turning Posts off would
-    /// cancel (Settings > Appearance > Kaspa Hub asks first, audit 2026-12-01-2 M6).
-    func scheduledCountForCurrentAccount() -> Int {
-        if loadedWallet != WalletManager.shared.currentWallet?.publicAddress { reloadForCurrentWallet() }
-        return entries.filter { $0.status == .scheduled }.count
-    }
-
     /// Submits, from this phone, every post whose time has come and that the indexer isn't going
     /// to send, and retries handing still-local future ones to the indexer.
     func sendDueLocally() async {

@@ -931,6 +931,8 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // always dark, as K is
+        overrideUserInterfaceStyle = .dark
         view.backgroundColor = .systemBackground
         ShareL10n.refresh()
         let direction = ShareL10n.layoutDirection

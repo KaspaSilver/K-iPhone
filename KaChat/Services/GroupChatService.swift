@@ -78,6 +78,8 @@ final class GroupChatService: ObservableObject {
     /// Checked when a new incoming message arrives so it doesn't bump the unread badge for a
     /// group the user is already actively reading (see `handleIncomingGroupMessage`).
     @Published var activeGroupId: String?
+    /// The group screen that opened it: only that one closing closes it, as in 1:1.
+    private var activeGroupViewer: UUID?
 
     private let store = GroupStore.shared
     private let keychain = KeychainService.shared
@@ -970,7 +972,8 @@ final class GroupChatService: ObservableObject {
     // MARK: - Active group tracking (unread suppression while viewing)
 
     /// Mirrors `ChatService.enterConversation(for:)` - call from the group thread's `.onAppear`.
-    func enterGroup(_ groupId: String) {
+    func enterGroup(_ groupId: String, viewer: UUID) {
+        activeGroupViewer = viewer
         activeGroupId = groupId
         wakeLivePoll()
         loadGroupReactions(for: groupId)
@@ -1041,8 +1044,10 @@ final class GroupChatService: ObservableObject {
     /// Only the group that is leaving clears the mark (audit 2026-12-01-3 C3): switching from
     /// group A to B in place appears B (`enterGroup(B)`) before A's onDisappear runs, which
     /// cleared B's mark and left B counting unread while on screen.
-    func exitGroup(_ groupId: String) {
-        guard activeGroupId == groupId else { return }
+    /// The same group opened again as its old screen closes is told apart by `viewer` (2026-12-03).
+    func exitGroup(_ groupId: String, viewer: UUID) {
+        guard activeGroupId == groupId, activeGroupViewer == viewer else { return }
+        activeGroupViewer = nil
         activeGroupId = nil
     }
 

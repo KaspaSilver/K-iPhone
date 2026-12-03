@@ -131,7 +131,11 @@ final class PublicChatStore {
                 return
             }
             guard generation == self.loadGeneration else {
-                CoreDataStoreLoader.detachStore(at: description.url, from: self.container)
+                CoreDataStoreLoader.detachStore(
+                    at: description.url,
+                    from: self.container,
+                    unless: self.currentWalletAddress.map { self.storeURL(forWallet: $0) }
+                )
                 completion?()
                 return
             }
@@ -149,6 +153,7 @@ final class PublicChatStore {
                 completion?()
                 return
             }
+            CoreDataStoreLoader.detachOthers(than: description.url, from: self.container)
             self.isLoaded = true
             self.container.viewContext.automaticallyMergesChangesFromParent = true
             self.container.viewContext.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
@@ -574,11 +579,12 @@ final class PublicChatStore {
         return await withCheckedContinuation { continuation in
             container.performBackgroundTask { context in
                 let request = NSFetchRequest<CDPublicChatMessage>(entityName: CDPublicChatMessage.entityName)
-                if let olderThan {
-                    request.predicate = NSPredicate(format: "channelName == %@ AND blockTime < %lld", normalized, olderThan)
-                } else {
-                    request.predicate = NSPredicate(format: "channelName == %@", normalized)
-                }
+                var conditions = [NSPredicate(format: "channelName == %@", normalized)]
+                if let olderThan { conditions.append(NSPredicate(format: "blockTime < %lld", olderThan)) }
+                // Left out here, not after the limit: a blocked sender among the newest rows made the window
+                // come up short, which read as "nothing older" (audit 2026-12-03 M18).
+                if !hidden.isEmpty { conditions.append(NSPredicate(format: "NOT (senderAddress IN %@)", Array(hidden))) }
+                request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: conditions)
                 // Newest first so the limit keeps the newest; flipped back to oldest-first below.
                 request.sortDescriptors = [NSSortDescriptor(key: "blockTime", ascending: false)]
                 if let newestLimit { request.fetchLimit = newestLimit }
@@ -594,7 +600,6 @@ final class PublicChatStore {
                 }
                 if context.hasChanges { try? context.save() }
                 let result = rows
-                    .filter { !hidden.contains($0.senderAddress) }
                     .map { row in
                         PublicChatMessage(
                             id: row.id,
@@ -611,19 +616,20 @@ final class PublicChatStore {
         }
     }
 
-    /// Just the ids a channel holds, for "which of these rows are new" checks - the sweep
-    /// used to read every full row of the room for this, every 20 seconds, on the main thread.
-    func messageIds(forChannel channel: String) async -> Set<String> {
-        guard isLoaded else { return [] }
+    /// Which of `ids` a channel holds, lowercased, for "which of these rows are new" checks. Asked for by id: a
+    /// room is kept for good, and reading every id it ever had on each beat only grew (audit 2026-12-03 L13).
+    func heldIds(among ids: [String], inChannel channel: String) async -> Set<String> {
+        guard isLoaded, !ids.isEmpty else { return [] }
+        let wanted = Array(Set(ids).union(ids.map { $0.lowercased() }))
         let normalized = PublicChatChannelName.normalize(channel)
         return await withCheckedContinuation { continuation in
             container.performBackgroundTask { context in
                 let request = NSFetchRequest<NSDictionary>(entityName: CDPublicChatMessage.entityName)
-                request.predicate = NSPredicate(format: "channelName == %@", normalized)
+                request.predicate = NSPredicate(format: "channelName == %@ AND id IN %@", normalized, wanted)
                 request.resultType = .dictionaryResultType
                 request.propertiesToFetch = ["id"]
                 let rows = (try? context.fetch(request)) ?? []
-                continuation.resume(returning: Set(rows.compactMap { $0["id"] as? String }))
+                continuation.resume(returning: Set(rows.compactMap { ($0["id"] as? String)?.lowercased() }))
             }
         }
     }
@@ -1131,7 +1137,7 @@ final class PublicChatStore {
         let normalized = PublicChatChannelName.normalize(channel)
         var grouped: [String: [PublicChatReactionSnapshot]] = [:]
         let request = NSFetchRequest<CDPublicChatReaction>(entityName: CDPublicChatReaction.entityName)
-        request.predicate = NSPredicate(format: "channelName == %@", normalized)
+        request.predicate = NSPredicate(format: "channelName == %@ AND emoji != nil", normalized)
         guard let results = try? context.fetch(request) else { return grouped }
         for record in results {
             guard let emoji = record.emoji else { continue } // remove-tombstone

@@ -1930,8 +1930,6 @@
 "Claim Started" = "بدأت المطالبة";
 "The claim didn't start." = "لم تبدأ المطالبة.";
 "System" = "النظام";
-"Light" = "فاتح";
-"Dark" = "داكن";
 "Selected: %@ (1 UTXO)" = "المحدد: %@ (UTXO واحد)";
 "Selected: %@ (%lld UTXOs)" = "المحدد: %@ (%lld من UTXO)";
 "Reveals the next unused address in this account." = "يعرض العنوان غير المستخدم التالي في هذا الحساب.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "رسوم الشبكة أكثر من عُشر ما يُنقل.";
 "Swap Stablecoins" = "مبادلة العملات المستقرة";
 "Which stablecoin?" = "أي عملة مستقرة؟";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "استلمه على عنوان جديد، أو اشترِه من «مبادلة العملات المستقرة» في تبويب المحفظة.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "استلمه على عنوان جديد، أو اضغط «معاملات» ثم «مبادلة» في تبويب المحفظة.";
 "Swapped %@ for %@" = "تمت مبادلة %@ مقابل %@";
 "Swap sent: %@ for %@" = "أُرسلت المبادلة: %@ مقابل %@";
 "Swap Complete" = "اكتملت المبادلة";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا يُعاد التسعير: يمضي فقط بهذا السعر أو أفضل، ويسألك مجددًا إن قلّ، ولا ينزل أبدًا تحت الحد الأدنى للموقع.";
 "More stablecoins will show here as K adds them." = "ستظهر عملات مستقرة أخرى هنا عندما يضيفها K.";
 "On Trestly, inside K" = "على Trestly، داخل K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "لمبادلة KAS وkUSDT أو الإضافة إلى المجمع، اضغط «مبادلة العملات المستقرة» في تبويب المحفظة واختر kUSDT. يُفتح موقع Trestly نفسه داخل K، متصلًا بالعنوان الذي تختاره.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "لمبادلة KAS وkUSDT، اضغط «معاملات» ثم «مبادلة» في تبويب المحفظة. للإضافة إلى المجمع، اضغط «فتح Trestly» في صفحة إدارة kUSDT: يُفتح موقع Trestly نفسه داخل K، متصلًا بالعنوان الذي تختاره.";
 "Trestly asks K to" = "يطلب Trestly من K:";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "تطبيقاتك الأخرى بنفس الكلمات تعرض نفس kUSDT ويمكنها إرساله. التبديل يتم هنا.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "اختر ما يعرضه Kaspa Hub.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "مع قسم واحد مفعّل، يفتحه Kaspa Hub مباشرة. بدون أي قسم، يختفي Kaspa Hub من الشريط.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "إيقاف المنشورات يوقف الميزة كلها: تختفي من الملف الشخصي وتتوقف إشعاراتها.";
 "Tap To Fund Your Chatting Address" = "اضغط لتمويل عنوان الدردشة";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "تم إلغاء هذا المنشور على الخادم، لذلك لن يتم نشره.";
 "Your changes are saved in Drafts." = "تم حفظ تغييراتك في المسودات.";
 "Your changes are saved in that account's Drafts." = "تم حفظ تغييراتك في مسودات ذلك الحساب.";
-"Turn Off Posts?" = "إيقاف المنشورات؟";
-"Turn Off Posts" = "إيقاف المنشورات";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "سيتم إلغاء منشور مجدول واحد. سيُحفظ نصه في المسودات.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "سيتم إلغاء %d من المنشورات المجدولة. ستُحفظ نصوصها في المسودات.";
 "Swap Outcome Unknown" = "نتيجة المبادلة غير معروفة";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "لا يمكن إرسال هذا المبلغ من هذه العملات دون التخلي عن معظم الباقي كرسوم شبكة. جرّب مبلغًا أكبر قليلًا، أو ادمج هذا العنوان أولًا.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "لا يبدو هذا مفتاحًا عامًا موسّعًا صالحًا لـ Kaspa (kpub).";
@@ -3752,7 +3745,6 @@
 "Account" = "الحساب";
 "Chats & Posts" = "المحادثات والمنشورات";
 "Help & About" = "المساعدة وحول التطبيق";
-"Theme" = "المظهر";
 "Cache & Photos" = "ذاكرة التخزين المؤقت والصور";
 /* Settings > Advanced */
 "Advanced Settings" = "متقدم";

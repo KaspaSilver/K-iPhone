@@ -1930,8 +1930,6 @@
 "Claim Started" = "Получение началось";
 "The claim didn't start." = "Получение не началось.";
 "System" = "Системная";
-"Light" = "Светлая";
-"Dark" = "Тёмная";
 "Selected: %@ (1 UTXO)" = "Выбрано: %@ (1 UTXO)";
 "Selected: %@ (%lld UTXOs)" = "Выбрано: %@ (UTXO: %lld)";
 "Reveals the next unused address in this account." = "Показывает следующий неиспользованный адрес этого аккаунта.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "Комиссия сети больше десятой части перемещаемой суммы.";
 "Swap Stablecoins" = "Обменять стейблкоины";
 "Which stablecoin?" = "Какой стейблкоин?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "Получите его на новый адрес или купите через «Обменять стейблкоины» на вкладке «Кошелёк».";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Получите его на новый адрес или нажмите «Операции», затем «Обмен» на вкладке «Кошелёк».";
 "Swapped %@ for %@" = "Обменяно %@ на %@";
 "Swap sent: %@ for %@" = "Обмен отправлен: %@ на %@";
 "Swap Complete" = "Обмен завершён";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: сделка идёт только по этой цене или лучше, при меньшей K спросит снова и никогда не опустится ниже минимума сайта.";
 "More stablecoins will show here as K adds them." = "Другие стейблкоины появятся здесь, когда K их добавит.";
 "On Trestly, inside K" = "На Trestly, внутри K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "Чтобы обменять KAS и kUSDT или добавить в пул, нажмите «Обменять стейблкоины» на вкладке «Кошелёк» и выберите kUSDT. Сайт Trestly откроется внутри K, подключённый к выбранному адресу.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Чтобы обменять KAS и kUSDT, нажмите «Операции», затем «Обмен» на вкладке «Кошелёк». Чтобы добавить в пул, нажмите «Открыть Trestly» на экране управления kUSDT: сайт Trestly откроется внутри K, подключённый к выбранному адресу.";
 "Trestly asks K to" = "Trestly просит K:";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять. Обмен — здесь.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Выберите, что показывает Kaspa Hub.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Если включён один раздел, Kaspa Hub сразу открывает его. Если ни одного — Kaspa Hub пропадает с панели.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Отключение Постов отключает всю функцию: она исчезает из профиля, и её уведомления прекращаются.";
 "Tap To Fund Your Chatting Address" = "Нажмите, чтобы пополнить адрес для чатов";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "Этот пост отменён на сервере, поэтому он не будет опубликован.";
 "Your changes are saved in Drafts." = "Ваши изменения сохранены в черновиках.";
 "Your changes are saved in that account's Drafts." = "Ваши изменения сохранены в черновиках того аккаунта.";
-"Turn Off Posts?" = "Отключить посты?";
-"Turn Off Posts" = "Отключить посты";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 запланированный пост будет отменён. Его текст сохранится в черновиках.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "Запланированных постов будет отменено: %d. Их текст сохранится в черновиках.";
 "Swap Outcome Unknown" = "Результат обмена неизвестен";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Эту сумму нельзя отправить с этих монет, не отдав большую часть сдачи в качестве комиссии сети. Попробуйте чуть большую сумму или сначала объедините этот адрес.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "Это не похоже на действительный расширенный открытый ключ Kaspa (kpub).";
@@ -3752,7 +3745,6 @@
 "Account" = "Аккаунт";
 "Chats & Posts" = "Чаты и посты";
 "Help & About" = "Помощь и о приложении";
-"Theme" = "Тема";
 "Cache & Photos" = "Кэш и фото";
 /* Settings > Advanced */
 "Advanced Settings" = "Дополнительно";

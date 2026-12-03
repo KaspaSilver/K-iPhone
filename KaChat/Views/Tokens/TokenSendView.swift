@@ -78,6 +78,10 @@ struct TokenSendView: View {
     @State private var fromID: String?
     /// No kUSDT yet: Swap Stablecoins, to buy some.
     @State private var showBuyStablecoins = false
+    /// Or Buy kUSDT with Debit Card (owner, 2026-12-03).
+    @State private var cardBuy: BuyKaspaOpen?
+    /// An order still on its way says so under its button.
+    @ObservedObject private var cardBuyTracker = CardBuyTracker.shared
 
     // How much
     @State private var amountText = ""
@@ -160,6 +164,9 @@ struct TokenSendView: View {
             }
             .sheet(isPresented: $showBuyStablecoins) {
                 BuyStablecoinsSheet()
+            }
+            .fullScreenCover(item: $cardBuy) { open in
+                BuyKaspaView(resume: open.resume, kusdtOnly: true)
             }
         }
     }
@@ -267,6 +274,9 @@ struct TokenSendView: View {
                                 .background(Capsule().fill(Color.accentColor))
                         }
                         .buttonStyle(.plain)
+                        if token.id == WalletToken.kusdt.id, DebitCardBuy.isOffered {
+                            debitCardButton
+                        }
                     }
                     Text("The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses.")
                         .font(.footnote)
@@ -276,6 +286,36 @@ struct TokenSendView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
                 .padding(.bottom, 24)
+            }
+        }
+    }
+
+    /// Buy kUSDT with Debit Card, the same flow as the Wallet tab's Buy; it closes back to here,
+    /// where the kUSDT shows once it has landed.
+    private var debitCardButton: some View {
+        let order = cardBuyTracker.buy == nil ? nil : DebitCardBuy.shownOrder
+        return VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Haptics.impact(.light)
+                cardBuy = BuyKaspaOpen(resume: DebitCardBuy.kusdtOnlyResume())
+            } label: {
+                Label("Buy kUSDT with Debit Card", systemImage: "creditcard")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            if let order, order.isKusdtOnly {
+                Text(verbatim: BuyKaspaStatus.line(order, kusdtOnly: true))
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

@@ -9,8 +9,6 @@ struct SettingsView: View {
     /// Pushed from Profile's gear: on that tab's stack, not one of its own.
     var embedded = false
     @AppStorage(AppTabBadge.profileBadgeKey) private var showProfileBadge = true
-    /// Kaspa Hub's switched-off sections: Posts off hides its settings too.
-    @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
     @EnvironmentObject var walletManager: WalletManager
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     // Not observing ContactsManager either: nothing here read it, and every contact update
@@ -88,7 +86,7 @@ struct SettingsView: View {
                     settingsCategoryRow("Notifications", icon: "bell.badge", tint: .accentColor) {
                         NotificationsHubPage()
                     }
-                    settingsCategoryRow(chatsPageTitle, icon: "bubble.left.and.bubble.right", tint: .accentColor) {
+                    settingsCategoryRow("Chats & Posts", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
                         chatsPage
                     }
                     settingsCategoryRow("Appearance", icon: "paintbrush.pointed", tint: .accentColor) {
@@ -285,10 +283,6 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Posts switched off (Appearance > Kaspa Hub): its settings go, and its name with them.
-    private var postsOn: Bool { !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
-    private var chatsPageTitle: LocalizedStringKey { postsOn ? "Chats & Posts" : "Chats" }
-
     private var chatsPage: some View {
         Form {
             Section {
@@ -320,7 +314,7 @@ struct SettingsView: View {
             }
             PostsSettingsSections()
         }
-        .navigationTitle(chatsPageTitle)
+        .navigationTitle("Chats & Posts")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -428,6 +422,8 @@ struct WhoCanMessageView: View {
             // for when messages are missing: it asks first
             Section { wipeAndResyncRow }
         }
+        // its own: Settings' one is under this page (audit 2026-12-03 L21)
+        .toast(message: toastMessage, style: toastStyle)
         .navigationTitle("Storage")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -475,6 +471,19 @@ struct WhoCanMessageView: View {
     private var accountPage: some View {
         Form {
             AccountNameSection()
+            // Holding Profile on the dock does it from anywhere; where there's no dock to hold (iPad, Mac) this is
+            // the way (audit 2026-12-03 M11).
+            Section {
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { AccountMenuState.shared.isPresented = true }
+                } label: {
+                    Label {
+                        Text("Switch Account").foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "person.2").foregroundColor(.accentColor)
+                    }
+                }
+            }
             if backupStatus.isPending(walletManager.currentWallet?.publicAddress) {
                 Section {
                     Button {
@@ -917,7 +926,7 @@ struct SecuritySection: View {
     /// The Toggle is driven off a proxy binding rather than the setting: the write only happens
     /// after authentication succeeds, so a failed or cancelled prompt leaves the switch exactly
     /// where it was instead of flipping and flipping back.
-    private func biometricToggle(_ title: String, reason: String, isOn: Binding<Bool>) -> some View {
+    private func biometricToggle(_ title: LocalizedStringKey, reason: String, isOn: Binding<Bool>) -> some View {
         Toggle(title, isOn: Binding(
             get: { isOn.wrappedValue },
             set: { requested in
@@ -963,7 +972,7 @@ struct SecuritySettingsPage: View {
     }
 }
 
-/// The three app-wide customization pickers (Appearance / Language / Currency) as loose rows,
+/// The app-wide customization pickers (Language / Currency) as loose rows,
 /// so each host wraps them in its own Section: SettingsView's Customization page adds its own
 /// rows after them; AppSettingsView shows them alone.
 struct AppWideCustomizationPickers: View {
@@ -971,15 +980,6 @@ struct AppWideCustomizationPickers: View {
 
     var body: some View {
         Group {
-            Picker("Theme", selection: $settingsViewModel.settings.appearance) {
-                ForEach(AppAppearance.allCases, id: \.self) { option in
-                    Text(option.displayName).tag(option)
-                }
-            }
-            .onChange(of: settingsViewModel.settings.appearance) { _ in
-                settingsViewModel.saveSettings()
-            }
-
             Picker("Language", selection: $settingsViewModel.settings.language) {
                 ForEach(AppLanguage.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
@@ -2950,11 +2950,11 @@ enum DockDotIcon {
 
     /// Cached: a new image per call replaced the tab item's image on every tab switch and every
     /// Hub menu toggle (smoothness audit T2).
-    static func symbol(_ name: String, selected: Bool, dark: Bool) -> UIImage {
-        let key = "\(name)-\(selected)-\(dark)"
+    static func symbol(_ name: String, selected: Bool) -> UIImage {
+        let key = "\(name)-\(selected)"
         if let cached = symbols[key] { return cached }
         let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
-        let color: UIColor = selected ? (UIColor(named: "AccentColor") ?? .systemTeal) : (dark ? .white : .black)
+        let color: UIColor = selected ? (UIColor(named: "AccentColor") ?? .systemTeal) : .white
         let image = UIImage(systemName: name, withConfiguration: config)?
             .withTintColor(color, renderingMode: .alwaysOriginal) ?? UIImage()
         symbols[key] = image
@@ -2962,16 +2962,15 @@ enum DockDotIcon {
     }
 
     /// `base` with `dot` at its top right; `base` as is when there's no dot.
-    static func image(_ base: UIImage, dot: UIColor?, dark: Bool, key: String) -> UIImage {
+    static func image(_ base: UIImage, dot: UIColor?, key: String) -> UIImage {
         guard let dot else {
-            let plainKey = "\(key)-\(dark)"
-            if let kept = plain[plainKey], kept.base === base { return kept.image }
+            if let kept = plain[key], kept.base === base { return kept.image }
             let image = base.withRenderingMode(.alwaysOriginal)
             if plain.count > 32 { plain.removeAll() }
-            plain[plainKey] = (base, image)
+            plain[key] = (base, image)
             return image
         }
-        let cacheKey = "\(key)-\(dot.description)-\(dark)"
+        let cacheKey = "\(key)-\(dot.description)"
         if let cached = cache[cacheKey] { return cached }
         let dotSide: CGFloat = 9
         let ring: CGFloat = 1.5
@@ -2979,7 +2978,7 @@ enum DockDotIcon {
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             base.draw(at: CGPoint(x: 0, y: dotSide / 2))
             let dotRect = CGRect(x: size.width - dotSide - ring, y: ring, width: dotSide, height: dotSide)
-            (dark ? UIColor.black : UIColor.white).setFill()
+            UIColor.black.setFill()
             UIBezierPath(ovalIn: dotRect.insetBy(dx: -ring, dy: -ring)).fill()
             dot.setFill()
             UIBezierPath(ovalIn: dotRect).fill()
@@ -2996,10 +2995,10 @@ enum DockDotIcon {
 enum ProfileDockIcon {
     /// `avatarKey` names the picture (`DockAvatar.shownKey`): the composite is cached by it, not
     /// by the image's object address, which a later picture can reuse (audit 2026-11-24 #29).
-    static func image(avatar: UIImage?, avatarKey: String?, backupOwed: Bool, selected: Bool, dark: Bool) -> UIImage {
-        let base = avatar ?? DockDotIcon.symbol("person.crop.circle.fill", selected: selected, dark: dark)
+    static func image(avatar: UIImage?, avatarKey: String?, backupOwed: Bool, selected: Bool) -> UIImage {
+        let base = avatar ?? DockDotIcon.symbol("person.crop.circle.fill", selected: selected)
         let key = avatar.map { _ in "profile-photo-\(avatarKey ?? "unknown")" } ?? "profile-symbol-\(selected)"
-        return DockDotIcon.image(base, dot: backupOwed ? .systemYellow : nil, dark: dark, key: key)
+        return DockDotIcon.image(base, dot: backupOwed ? .systemYellow : nil, key: key)
     }
 }
 

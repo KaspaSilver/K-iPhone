@@ -143,6 +143,7 @@ final class WalletManager: ObservableObject {
     /// the sign-in screen flashed up for a moment (owner, 2026-11-25: "it should be a seamless
     /// transfer to another profile"). `ContentView` shows the loading globe for that gap instead.
     @Published private(set) var isSwitchingAccount = false
+    private var isLoggingOut = false
     @Published var error: KasiaError?
     /// When `refreshBalance` last finished for which address, so the half-dozen callers that
     /// fire together on a tab switch share one network round trip.
@@ -277,6 +278,7 @@ final class WalletManager: ObservableObject {
     /// it, so launch sends no CoinGecko requests.
     private func setPortfolioAndColdStorageWallet(_ address: String?) {
         ColdStorageManager.shared.setCurrentWallet(address)
+        MultisigManager.shared.setCurrentWallet(address)
         PortfolioManager.shared.setCurrentWallet(address)
         PortfolioViewModel.walletDidChange(address)
     }
@@ -487,6 +489,7 @@ final class WalletManager: ObservableObject {
         // task keeps running across the switch and writes its messages into the new wallet's store,
         // leaking one account's chats into another. `ChatService.isActiveWallet` is the write-time
         // guard that backs this up if a stale task still slips through.
+        if let leaving = currentWallet { ChatService.shared.rememberReadStateBeforeLeaving(leaving.publicAddress) }
         ChatService.shared.stopPolling()
 
         // Derive keys from seed phrase (once - the private key is reused for storage below and
@@ -623,9 +626,16 @@ final class WalletManager: ObservableObject {
 
     /// Logs out the active session while preserving locally stored wallet and message data.
     func logout() async {
-        guard let wallet = currentWallet else { return }
+        guard let wallet = currentWallet, !isLoggingOut else { return }
+        isLoggingOut = true
+        defer { isLoggingOut = false }
 
-        await PushNotificationManager.shared.unregister()
+        ChatService.shared.rememberReadStateBeforeLeaving(wallet.publicAddress)
+        // chat changes of the last seconds, still waiting for their save (audit 2026-12-03 L15)
+        await ChatService.shared.saveDirtyConversationsBeforeLeaving(wallet.publicAddress)
+        await PushNotificationManager.shared.unregister(
+            waitNs: isSwitchingAccount ? PushNotificationManager.switchWaitNs : PushNotificationManager.unregisterWaitNs
+        )
         ChatService.shared.stopPolling()
         // Posts notifications stop with the account (audit 2026-12-01 M7); the next sign-in
         // starts them again (MainTabView's onAppear, or the service's own account watcher).
@@ -749,6 +759,9 @@ final class WalletManager: ObservableObject {
     @discardableResult
     func switchToSavedAccount(_ account: SavedAccountSummary) async -> Bool {
         if isCurrentAccount(account) { return true }
+        // One at a time: two at once ran through each other's sign-in and could leave one account's chats with
+        // another's Cold Storage and groups (audit 2026-12-03 M12).
+        guard !isSwitchingAccount, !isLoggingOut else { return false }
         isSwitchingAccount = true
         defer { isSwitchingAccount = false }
         await logout()
@@ -927,6 +940,7 @@ final class WalletManager: ObservableObject {
                 // Portfolio (ledgers, portfolios, fees, deletions), both filed under the
                 // lowercased address.
                 ColdStorageManager.shared.removeAllData(forWalletAddress: variant)
+                MultisigManager.shared.removeAllData(forWalletAddress: variant)
                 PortfolioLedgerStore.clearAllLocalData(walletAddress: variant.lowercased())
                 // Scheduled KaPosts: their signed transactions and text, and their reminders.
                 KaPostsScheduledStore.shared.removeAll(forWallet: variant)

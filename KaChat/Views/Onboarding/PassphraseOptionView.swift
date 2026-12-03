@@ -429,7 +429,7 @@ struct PassphraseOptionView: View {
         }
     }
 
-    private func explainerSection(_ title: String, _ body: String) -> some View {
+    private func explainerSection(_ title: LocalizedStringKey, _ body: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.headline)

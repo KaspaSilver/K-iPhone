@@ -3173,7 +3173,8 @@ extension ChatService {
         // the wallet first landed on this device is backfilled history (seed re-import initial
         // sync, forced from-genesis contact sync, catch-up after an archive restore), not new
         // mail - it must land read and must not notify. 0 for pre-existing wallets (no gating).
-        let importBaselineMs = walletImportBaselineMs(for: WalletManager.shared.currentWallet?.publicAddress)
+        // The same floor holds for what this phone had fetched when the account was last left.
+        let historyFloorMs = self.historyFloorMs(for: WalletManager.shared.currentWallet?.publicAddress)
 
         if let index = conversationIndexForIngest(contactAddress: contactAddress) {
             // Membership via the ingest txId index instead of a linear scan of the thread: a
@@ -3195,7 +3196,7 @@ extension ChatService {
                         } else if isLaterVoicePart {
                             // the note's first part already counted it
                         } else if countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
-                                                 importBaselineMs: importBaselineMs) {
+                                                 historyFloorMs: historyFloorMs) {
                             // Only bump for messages newer than the persisted read cursor (floored
                             // at the wallet-import baseline) - a re-fetched already-read message
                             // (initial full re-sync) or pre-import history must not resurrect
@@ -3223,7 +3224,7 @@ extension ChatService {
             isNewConversation = true
             if !message.isOutgoing {
                 let isAlreadyRead = !countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
-                                                    importBaselineMs: importBaselineMs)
+                                                    historyFloorMs: historyFloorMs)
                 conversation.unreadCount = (isUserViewing || isAlreadyRead) ? 0 : 1
             }
             conversations.append(conversation)
@@ -3248,7 +3249,7 @@ extension ChatService {
 
         // While the app is open, a new incoming message gets its banner from here at once
         // (`InAppBanner`), unless that very chat is on screen.
-        let isBackfilledHistory = message.blockTime > 0 && Int64(message.blockTime) <= importBaselineMs
+        let isBackfilledHistory = message.blockTime > 0 && Int64(message.blockTime) <= historyFloorMs
         if isNewMessage && !message.isOutgoing && !isUserViewing && !isBackfilledHistory && !isLaterVoicePart {
             postInAppBanner(for: message, from: contact)
         }
@@ -3279,17 +3280,19 @@ extension ChatService {
     /// rather than history (audit 2026-12-01-3 C5, as rooms' `lateUnreadWindowMs`).
     private static let lateUnreadWindowMs: Int64 = 10 * 60 * 1000
 
-    /// Whether a message new to its thread is unread: newer than the read cursor (floored at the
-    /// wallet-import baseline), or a late arrival (audit 2026-12-01-3 C5). The cursor is the
+    /// Whether a message new to its thread is unread: newer than the read cursor (floored at
+    /// `historyFloorMs`), or a late arrival (audit 2026-12-01-3 C5). The cursor is the
     /// newest block time read, so a message the indexer served after the chat was read, with an
     /// earlier block time, was never counted. Late means: under the cursor by at most
-    /// `lateUnreadWindowMs`, after the import baseline, and mined within that window of now, so a
+    /// `lateUnreadWindowMs`, after that floor, and mined within that window of now, so a
     /// re-fetch of old, read history (a re-sync) never counts. Not kept across a relaunch, whose
     /// count is rebuilt from the cursor.
-    func countsAsUnread(blockTime: Int64, contactAddress: String, importBaselineMs: Int64) -> Bool {
+    func countsAsUnread(blockTime: Int64, contactAddress: String, historyFloorMs: Int64) -> Bool {
         let cursor = readCursorByAddress[contactAddress] ?? 0
-        if blockTime > max(cursor, importBaselineMs) { return true }
-        guard cursor > 0, blockTime > importBaselineMs else { return false }
+        if blockTime > max(cursor, historyFloorMs) { return true }
+        guard cursor > 0, blockTime > historyFloorMs else { return false }
+        // Before the saved messages are in memory, a re-read one looks new.
+        guard let hydrated = conversationsHydratedFor, isActiveWallet(hydrated) else { return false }
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
         return blockTime > cursor - Self.lateUnreadWindowMs && nowMs - blockTime < Self.lateUnreadWindowMs
     }
@@ -3526,6 +3529,9 @@ extension ChatService {
         if PaymentRequest.found(in: unwrapped) != nil {
             return NSLocalizedString("Requested for payment", comment: "Push body for a message holding a payment request link")
         }
+
+        // Wording matches the NSE's, as above.
+        if let multisig = MultisigMessage.preview(of: unwrapped) { return multisig }
 
         // Chess envelopes are JSON in the message content; without this they banner as raw
         // JSON on the local (foreground) path while the push extension shows friendly text.

@@ -1756,32 +1756,10 @@ extension KaPostsAPIClient {
 
 // MARK: - KaPosts notification poll (the bell's count)
 
-/// Posts as a feature (owner, 2026-11-28): Settings > Appearance > Kaspa Hub turning Posts off
-/// turns the feature off. Gone from the Hub and from Profile (its posts, follows, compose), and
-/// none of its notifications: no poll, no push (the registration leaves out the KaPost key), no
-/// bell rows or counts, its links don't open.
+/// Posts can't be turned off (owner, 2026-12-03; it could from 2026-11-28), so this is always true:
+/// `DockLayout.hiddenSet` never holds Posts. The paths that asked still ask, and refuse if it were off.
 enum KaPostsFeature {
     nonisolated static var isEnabled: Bool { !DockLayout.isHidden(.kaposts) }
-
-    /// Posts switched on or off: its notifications follow at once.
-    @MainActor static func didChange() {
-        if isEnabled {
-            KaPostsNotificationService.shared.start()
-        } else {
-            KaPostsNotificationService.shared.stop()
-            ChatService.clearDeliveredNotifications(threadIdentifier: "kaposts")
-            // Likes, reposts and posts still in their 5 s undo countdown don't go out once Posts
-            // is off (audit 2026-11-29).
-            KaPostsActionScheduler.shared.cancelAll()
-            // Every scheduled post is cancelled and deleted (owner, 2026-12-01; audit L13).
-            Task { await KaPostsScheduledStore.shared.purgeForPostsOff() }
-        }
-        SharedDataManager.syncNotificationSettingsForExtension()
-        if !isEnabled { KaPostsDeepLink.clearPending() }
-        PushNotificationManager.shared.refreshRegistrationIfNeeded()
-        AppTabBadge.syncDockBadges(dockTabs: DockLayout.shared.dock)
-        ChatService.shared.updateAppBadge()
-    }
 }
 
 /// While the app is active this polls the indexer's notification stream on the shared foreground

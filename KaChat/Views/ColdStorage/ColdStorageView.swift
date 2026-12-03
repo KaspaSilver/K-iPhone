@@ -44,10 +44,22 @@ struct ColdStorageListView: View {
     @State private var removeTarget: ColdStorageAccount?
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
+    // KasSigner multisig wallets (owner, 2026-12-03), under the single-key accounts
+    @ObservedObject private var multisig = MultisigManager.shared
+    @State private var multisigSetup: MultisigSetupTarget?
+    @State private var multisigKeys: MultisigWallet?
+    @State private var removeMultisig: MultisigWallet?
+
+    private struct MultisigSetupTarget: Identifiable {
+        let id = UUID()
+        var group: MultisigGroup?
+    }
+
+    private var multisigWallets: [MultisigWallet] { MultisigManager.isAvailable ? multisig.wallets : [] }
 
     var body: some View {
         List {
-            if manager.accounts.isEmpty {
+            if manager.accounts.isEmpty, multisigWallets.isEmpty {
                 emptyState
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
@@ -59,6 +71,13 @@ struct ColdStorageListView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .padding(.vertical, 6)
+                }
+                ForEach(multisigWallets) { wallet in
+                    multisigCard(wallet)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .padding(.vertical, 6)
                 }
             }
         }
@@ -75,6 +94,22 @@ struct ColdStorageListView: View {
         .refreshable { await loadBalances() }
         .listStyle(.plain)
         .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 10) {
+            if MultisigManager.isAvailable {
+                Button {
+                    Haptics.impact(.light)
+                    multisigSetup = MultisigSetupTarget()
+                } label: {
+                    Label("Multisig Wallet", systemImage: "person.2.badge.key.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                        .foregroundColor(.accentColor)
+                        .background(Capsule().fill(.regularMaterial))
+                        .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+            }
             HStack(spacing: 12) {
                 Button {
                     pasteKpub()
@@ -97,8 +132,25 @@ struct ColdStorageListView: View {
                         .background(Capsule().fill(Color.accentColor))
                 }
             }
+            }
             .padding(.horizontal)
             .padding(.bottom, 16)
+        }
+        .sheet(item: $multisigSetup) { target in
+            MultisigSetupView(group: target.group) { wallet in
+                showToast(String(format: AppLocalization.string("%@ added."), wallet.label))
+                Task { await multisig.refresh(wallet.id) }
+            }
+        }
+        .sheet(item: $multisigKeys) { MultisigKeysView(walletId: $0.id) }
+        .alert("Remove Multisig Wallet?", isPresented: Binding(get: { removeMultisig != nil }, set: { if !$0 { removeMultisig = nil } }), presenting: removeMultisig) { wallet in
+            Button("Remove", role: .destructive) {
+                multisig.remove(wallet.id)
+                Haptics.success()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("K stops watching it and drops any transaction waiting for signatures. The Kaspa stays with its cosigners. To add it again you need its descriptor, so copy that from Keys first.")
         }
         .pinnedTabHeader("Cold Storage")
         .toolbar {
@@ -310,6 +362,25 @@ struct ColdStorageListView: View {
     }
 
 
+    private func multisigCard(_ wallet: MultisigWallet) -> some View {
+        MultisigWalletCard(
+            wallet: wallet, sompi: multisig.balances[wallet.id], waiting: multisig.spends(of: wallet.id).count,
+            onShowDescriptor: { multisigKeys = wallet },
+            onToggleAlerts: {
+                let on = !wallet.notifyOnReceive
+                multisig.update(wallet.id) { $0.notifyOnReceive = on }
+                Haptics.selection()
+                showToast(AppLocalization.string(on
+                    ? "You'll be notified when this account receives Kaspa."
+                    : "No more notifications when this account receives Kaspa."))
+            },
+            onRemove: {
+                Haptics.impact(.light)
+                removeMultisig = wallet
+            }
+        )
+    }
+
     private func accountCard(_ account: ColdStorageAccount) -> some View {
         ColdStorageAccountCard(
             account: account,
@@ -337,6 +408,8 @@ struct ColdStorageListView: View {
 
     /// Every account's balance: the last known at once, then each read live.
     private func loadBalances() async {
+        // on their own: a multisig wallet reads a hundred addresses and more
+        for wallet in multisigWallets { Task { await multisig.refresh(wallet.id) } }
         for account in manager.accounts where balances[account.id] == nil {
             if let known = manager.lastKnownBalance(of: account) { balances[account.id] = known }
         }
@@ -356,6 +429,7 @@ struct ColdStorageListView: View {
     /// straight to the half sheet that names the account; anything else is a toast.
     private func pasteKpub() {
         let text = (UIPasteboard.general.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if openMultisig(text) { return }
         guard !text.isEmpty, KaspaExtendedPublicKey(kpubString: text) != nil else {
             Haptics.error()
             showToast(AppLocalization.string("Not a valid kpub"))
@@ -365,8 +439,16 @@ struct ColdStorageListView: View {
         beginImport(kpub: text)
     }
 
+    /// A whole multisig wallet's descriptor scanned or pasted where a kpub goes: added as one.
+    private func openMultisig(_ text: String) -> Bool {
+        guard MultisigManager.isAvailable, case .success(.group(let group)) = MultisigImport.read(text) else { return false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { multisigSetup = MultisigSetupTarget(group: group) }
+        return true
+    }
+
     private func beginImport(kpub: String) {
         let trimmed = kpub.trimmingCharacters(in: .whitespacesAndNewlines)
+        if openMultisig(trimmed) { return }
         guard KaspaExtendedPublicKey(kpubString: trimmed) != nil else {
             importError = ColdStorageError.invalidKpub.localizedDescription
             return

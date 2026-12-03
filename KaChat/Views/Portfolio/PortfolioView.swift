@@ -30,7 +30,7 @@ struct PortfolioView: View {
                         portfolios: portfolioManager.portfolios,
                         activePortfolioId: portfolioManager.activePortfolioId,
                         cardModel: cardModel(for:),
-                        formatCurrency: { viewModel.valuesHidden ? PortfolioFormat.masked : PortfolioFormat.currency($0, currency) },
+                        formatCurrency: { viewModel.valuesHidden ? PortfolioFormat.masked : worth($0) },
                         onSelect: { portfolioManager.setActivePortfolio($0) },
                         onAdd: { portfolioManager.addPortfolio(name: $0) },
                         onRename: { portfolioManager.renamePortfolio($0, to: $1) },
@@ -112,13 +112,18 @@ struct PortfolioView: View {
 
     // MARK: - Value
 
+    /// Worth nothing is only said with a price: without one it's a dash (audit 2026-12-03 M21).
+    private func worth(_ value: Double) -> String {
+        viewModel.currentPriceUsd == nil ? "—" : PortfolioFormat.currency(value, currency)
+    }
+
     private var valueCard: some View {
         let history = viewModel.valueHistory
         let hidden = viewModel.valuesHidden
         return TrendCard(
             icon: Image(systemName: "chart.line.uptrend.xyaxis"),
             title: "Value",
-            value: hidden ? PortfolioFormat.masked : PortfolioFormat.currency(viewModel.summary.currentValue, currency),
+            value: hidden ? PortfolioFormat.masked : worth(viewModel.summary.currentValue),
             changePercent: PortfolioViewModel.computeRangeChange(history)?.percent,
             rangeLabel: viewModel.priceRangeLabel,
             points: history,
@@ -395,7 +400,9 @@ struct WalletPriceCard: View {
             iconIsLogo: true,
             title: "Kaspa Price",
             value: viewModel.currentPriceUsd.map { PortfolioFormat.price($0, currency: settingsViewModel.settings.currency) } ?? "—",
-            changePercent: PortfolioViewModel.computeRangeChange(viewModel.priceHistory)?.percent ?? viewModel.priceChange24h,
+            // the live 24 h figure where that's the range: the line can be a quarter of an hour behind it
+            changePercent: (viewModel.priceRangeDays == 1 ? viewModel.priceChange24h : nil)
+                ?? PortfolioViewModel.computeRangeChange(viewModel.priceHistory)?.percent ?? viewModel.priceChange24h,
             rangeLabel: viewModel.priceHistory.count >= 2 ? viewModel.priceRangeLabel : "24h",
             points: viewModel.priceHistory,
             onTap: onOpen
@@ -683,7 +690,7 @@ private struct PortfolioValueChartScreen: View {
         VStack(spacing: 0) {
             statRow("Holdings", viewModel.valuesHidden ? "\(PortfolioFormat.masked) \(KaspaUnit.symbol)" : PortfolioFormat.kas(summary.holdingsKas))
             Divider()
-            statRow("Current Value", money(summary.currentValue))
+            statRow("Current Value", viewModel.currentPriceUsd == nil ? "—" : money(summary.currentValue))
             Divider()
             // Rows in another currency: the figures built from what was paid would add two
             // currencies together, so they read as a dash with a note (audit 2026-11-29).
@@ -693,10 +700,10 @@ private struct PortfolioValueChartScreen: View {
             let shownPL = PortfolioFormat.displayed(summary.totalPL, currency)
             statRow(
                 "Total P&L",
-                mixed ? "—" : (viewModel.valuesHidden
+                mixed || viewModel.currentPriceUsd == nil ? "—" : (viewModel.valuesHidden
                     ? "\(Self.percent(summary.totalPLPercent))%"
                     : "\(PortfolioFormat.currency(summary.totalPL, currency)) (\(Self.percent(summary.totalPLPercent))%)"),
-                color: mixed || shownPL == 0 ? .primary : (shownPL > 0 ? .green : .red)
+                color: mixed || viewModel.currentPriceUsd == nil || shownPL == 0 ? .primary : (shownPL > 0 ? .green : .red)
             )
             if let averageBuyPriceUsd = summary.averageBuyPriceUsd {
                 Divider()

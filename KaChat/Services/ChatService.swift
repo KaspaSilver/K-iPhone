@@ -85,6 +85,8 @@ final class ChatService: ObservableObject {
     var settingsViewModel: SettingsViewModel?
     var cachedSettings = SettingsViewModel.loadSettings()
     @Published var activeConversationAddress: String?
+    /// The chat screen that opened it: only that one closing closes it (`leaveConversation`).
+    var activeConversationViewer: UUID?
     enum ChatFetchState {
         case loading
         case failed
@@ -111,6 +113,13 @@ final class ChatService: ObservableObject {
     /// below the trimmed in-memory window. Unseeded contacts default to 0 (no gating), preserving
     /// existing behavior. Cleared on wallet switch.
     var readCursorByAddress: [String: Int64] = [:]
+    /// The account whose saved read cursors are in `readCursorByAddress` (`seedReadCursorsIfNeeded`).
+    var readCursorsSeededFor: String?
+    /// The account whose saved messages are in `conversations`; until then only the newest of each
+    /// chat is (the list's snapshot), so a re-read message can't be told from a new one.
+    var conversationsHydratedFor: String?
+    /// Cache of `historyReadThroughMs`.
+    var cachedHistoryReadThrough: (address: String, blockTimeMs: Int64)?
 
     /// Cache for the persisted per-wallet import baseline (ms since epoch) - the moment the
     /// wallet first landed on this device. Everything mined before it is history a re-import or
@@ -902,6 +911,13 @@ final class ChatService: ObservableObject {
         lastPollTime = 0
         syncObjectCursors = [:]
         readCursorByAddress = [:]
+        readCursorsSeededFor = nil
+        conversationsHydratedFor = nil
+        // A reload still waiting was the last account's: the next one must not wait on it and
+        // find nothing loaded.
+        messageStoreReloadTask?.cancel()
+        messageStoreReloadTask = nil
+        lastMessageStoreReloadAt = .distantPast
         syncObjectCursorsDirty = false
         lastPaymentFetchTime = 0
         isConfigured = false

@@ -241,7 +241,7 @@ struct ChatListView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if editMode == .active {
                         Button(isEverythingSelected ? "Deselect All" : "Select All") {
-                            selectedEntryIDs = isEverythingSelected ? [] : Set(allEntries.map(\.id))
+                            selectedEntryIDs = isEverythingSelected ? [] : selectableIDs
                         }
                     }
                 }
@@ -330,14 +330,20 @@ struct ChatListView: View {
         // Opening one closes the other, on a phone and in the iPad's detail pane.
         let withGroupRouting = withGroupAlerts
             .onChange(of: selectedContact?.address) { address in
-                if address != nil { selectedGroup = nil }
+                if address != nil {
+                    selectedGroup = nil
+                    selectedPublicRoom = nil
+                }
                 // Opened from outside (a notification) with the filter hiding it: back to everything.
                 if let address, !(KaChatBot.isBot(address) ? listFilter.showsBots : listFilter.showsChats) {
                     listFilter = .all
                 }
             }
             .onChange(of: selectedGroup?.id) { id in
-                if id != nil { selectedContact = nil }
+                if id != nil {
+                    selectedContact = nil
+                    selectedPublicRoom = nil
+                }
                 if id != nil, !listFilter.showsChats { listFilter = .all }
             }
             .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { notification in
@@ -1081,8 +1087,13 @@ struct ChatListView: View {
     }
 
     private var isEverythingSelected: Bool {
-        let total = allEntries.count
-        return total > 0 && selectedEntryIDs.count >= total
+        let all = selectableIDs
+        return !all.isEmpty && selectedEntryIDs.isSuperset(of: all)
+    }
+
+    /// The list's rows and the pinned circles above it.
+    private var selectableIDs: Set<String> {
+        Set(allEntries.map(\.id)).union(pinnedCircles(visiblePins).map(\.entryId))
     }
 
     private var selectedChats: [Conversation] {
@@ -1437,7 +1448,7 @@ struct ChatListView: View {
             circles += pins.groups.map { group in
                 let cachedUnread = pins.cached[group.id]
                 return PinnedCircle(
-                    id: "g:\(group.id)", name: group.name,
+                    id: "g:\(group.id)", entryId: Self.entryID(group), name: group.name,
                     unread: cachedUnread ?? groupChatService.unreadCount(for: group),
                     avatar: .group(group),
                     onTap: {
@@ -1456,7 +1467,7 @@ struct ChatListView: View {
         if listFilter.showsRooms {
             circles += pins.rooms.map { room in
                 PinnedCircle(
-                    id: Self.roomEntryID(room.channelName), name: "#\(room.displayName)", unread: room.unreadCount,
+                    id: Self.roomEntryID(room.channelName), entryId: Self.roomEntryID(room.channelName), name: "#\(room.displayName)", unread: room.unreadCount,
                     avatar: .room,
                     onTap: {
                         Haptics.impact(.light)
@@ -1469,7 +1480,7 @@ struct ChatListView: View {
         for id in pins.threadIds {
             if let chat = pins.chats[id], listFilter.showsChats {
                 circles.append(PinnedCircle(
-                    id: id, name: circleName(for: chat), unread: chat.unreadCount,
+                    id: id, entryId: Self.entryID(chat), name: circleName(for: chat), unread: chat.unreadCount,
                     avatar: .contact(chat.contact.address),
                     onTap: {
                         selectedContactStartInPaymentMode = false
@@ -1479,7 +1490,7 @@ struct ChatListView: View {
                 ))
             } else if let entry = pins.bots[id], listFilter.showsBots {
                 circles.append(PinnedCircle(
-                    id: id, name: entry.bot.name, unread: entry.conversation?.unreadCount ?? 0,
+                    id: id, entryId: Self.botPinId(entry.bot), name: entry.bot.name, unread: entry.conversation?.unreadCount ?? 0,
                     avatar: .bot(entry.bot.systemImage),
                     onTap: { openBot(entry.bot) },
                     menu: botMenu(entry)
@@ -1623,7 +1634,7 @@ struct ChatListView: View {
             // What you pinned, as circles above the list, 4 across and 2 down at most. Tap opens, hold
             // lifts the circle with its menu. Nothing there with nothing pinned.
             if !circles.isEmpty {
-                PinnedGrid(items: circles, hold: chatHold)
+                PinnedGrid(items: circles, hold: chatHold, selected: selectedEntryIDs, toggle: toggleSelection)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -2653,6 +2664,11 @@ struct ConversationRowContent: View, Equatable {
         // what's previewed rather than the raw `{"type":"reply",...}` JSON.
         let unwrapped = MessageReplyCodec.unwrappedText(content)
 
+        if let multisig = MultisigMessage.preview(of: unwrapped) {
+            Self.previewCache.setObject(multisig as NSString, forKey: key)
+            return multisig
+        }
+
         // A message that is nothing but a link back into KaChat previews as what it OPENS
         // rather than as a raw `kachat://…` URL - matching the rich card the bubble itself
         // renders for it (see `KaChatInternalLinkCardView`).
@@ -2844,19 +2860,13 @@ private struct ChatsRoomRow: View, Equatable {
 
 /// The pressed look of a chat or group row (Chats, Group Chats).
 struct ChatRowPressStyle: ButtonStyle {
-    @Environment(\.colorScheme) private var colorScheme
-
     func makeBody(configuration: Configuration) -> some View {
-        let overlayColor = colorScheme == .dark
-            ? Color.white.opacity(0.22)
-            : Color.black.opacity(0.10)
-
-        return configuration.label
+        configuration.label
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background(
                 Rectangle()
-                    .fill(configuration.isPressed ? overlayColor : .clear)
+                    .fill(configuration.isPressed ? Color.white.opacity(0.22) : .clear)
             )
             .opacity(configuration.isPressed ? 0.96 : 1.0)
             .animation(.linear(duration: 0.06), value: configuration.isPressed)
@@ -2949,6 +2959,8 @@ private struct PinnedCircle: Identifiable {
     }
 
     let id: String
+    /// What Select calls it, as its row in the list would be.
+    let entryId: String
     let name: String
     let unread: Int
     let avatar: Avatar
@@ -2962,6 +2974,9 @@ private struct PinnedGrid: View {
     private static let columns = 4
     let items: [PinnedCircle]
     let hold: ChatHold
+    /// Picked in Select mode, where a tap picks (owner, 2026-12-03).
+    let selected: Set<String>
+    let toggle: (String) -> Void
     @Environment(\.editMode) private var editMode
 
     private var isSelecting: Bool { editMode?.wrappedValue == .active }
@@ -2990,7 +3005,8 @@ private struct PinnedGrid: View {
     }
 
     private func cell(_ item: PinnedCircle) -> some View {
-        PinnedCircleButton(item: item, isSelecting: isSelecting, hold: hold)
+        PinnedCircleButton(item: item, isSelecting: isSelecting, isSelected: selected.contains(item.entryId), hold: hold,
+                           toggle: { toggle(item.entryId) })
     }
 }
 
@@ -3001,12 +3017,12 @@ private struct PinnedCircleArt: View {
 
     let item: PinnedCircle
     var isSelecting = false
+    var isSelected = false
 
     var body: some View {
         avatar
             .frame(width: 60, height: 60)
             .clipShape(Circle())
-            .opacity(isSelecting ? 0.55 : 1)
             .overlay(alignment: .topTrailing) {
                 if !isSelecting && item.unread > 0 {
                     ChatsTabUnreadBadge(count: item.unread)
@@ -3014,7 +3030,14 @@ private struct PinnedCircleArt: View {
                 }
             }
             .overlay(alignment: .bottomLeading) {
-                if !isSelecting {
+                if isSelecting {
+                    // the list's own round check, on the picture
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundColor(isSelected ? .accentColor : .secondary)
+                        .background(Circle().fill(Color.black))
+                        .offset(x: -4, y: 4)
+                } else {
                     Image(systemName: "pin.fill")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.white)
@@ -3051,16 +3074,22 @@ private struct PinnedCircleArt: View {
 
 /// One circle above the chat list, its name under it. Tap opens. A hold feels like an app on the Home
 /// Screen (owner, 2026-12-02; a half sheet before): the circle sinks under the finger, then lifts off
-/// with everything behind it dimmed and its menu growing out of it (`ChatHoldOverlay`). Dimmed and
-/// inert while the list is in Select mode.
+/// with everything behind it dimmed and its menu growing out of it (`ChatHoldOverlay`). In Select
+/// mode a tap picks it, with the list's rows, to unpin, silence or mark several at once.
 private struct PinnedCircleButton: View {
     let item: PinnedCircle
     let isSelecting: Bool
+    let isSelected: Bool
     let hold: ChatHold
+    let toggle: () -> Void
+
+    private func tap() {
+        if isSelecting { toggle() } else { item.onTap() }
+    }
 
     var body: some View {
         VStack(spacing: 6) {
-            HoldableCircle(item: item, isSelecting: isSelecting, hold: hold)
+            HoldableCircle(item: item, isSelecting: isSelecting, isSelected: isSelected, hold: hold, onTap: tap)
                 .frame(width: PinnedCircleArt.side, height: PinnedCircleArt.side)
                 // its room for the badges isn't part of the layout
                 .padding(-PinnedCircleArt.margin)
@@ -3073,12 +3102,12 @@ private struct PinnedCircleButton: View {
                 .lineLimit(2, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .top)
                 .contentShape(Rectangle())
-                .onTapGesture { if !isSelecting { item.onTap() } }
+                .onTapGesture { tap() }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: item.name))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { if !isSelecting { item.onTap() } }
+        .accessibilityAddTraits(isSelecting && isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { tap() }
         .accessibilityActions {
             if !isSelecting {
                 ForEach(item.menu) { choice in
@@ -3263,7 +3292,9 @@ private struct ChatHoldOverlay: View {
 private struct HoldableCircle: UIViewRepresentable {
     let item: PinnedCircle
     let isSelecting: Bool
+    let isSelected: Bool
     let hold: ChatHold
+    let onTap: () -> Void
 
     func makeUIView(context: Context) -> CircleView {
         let view = CircleView()
@@ -3280,14 +3311,17 @@ private struct HoldableCircle: UIViewRepresentable {
     private func apply(to view: CircleView) {
         view.item = item
         view.hold = hold
-        view.isEnabled = !isSelecting
-        view.show(PinnedCircleArt(item: item, isSelecting: isSelecting))
+        view.holds = !isSelecting
+        view.onTap = onTap
+        view.show(PinnedCircleArt(item: item, isSelecting: isSelecting, isSelected: isSelected))
     }
 
     final class CircleView: UIView {
         var item: PinnedCircle?
         var hold: ChatHold?
-        var isEnabled = true
+        var onTap: () -> Void = {}
+        /// Not in Select mode.
+        var holds = true
         private var art: (UIView & UIContentView)?
 
         override init(frame: CGRect) {
@@ -3317,9 +3351,8 @@ private struct HoldableCircle: UIViewRepresentable {
         }
 
         @objc private func tapped() {
-            guard isEnabled else { return }
             Haptics.impact(.light)
-            item?.onTap()
+            onTap()
         }
 
         @objc private func held(_ press: UILongPressGestureRecognizer) {
@@ -3327,7 +3360,7 @@ private struct HoldableCircle: UIViewRepresentable {
             let point = press.location(in: nil)
             switch press.state {
             case .began:
-                guard isEnabled, let item, !item.menu.isEmpty else { return }
+                guard holds, let item, !item.menu.isEmpty else { return }
                 hold.lift(.init(id: item.id, art: AnyView(PinnedCircleArt(item: item)), isRow: false, menu: item.menu,
                                 frame: convert(bounds, to: nil), point: point), hiding: self)
                 sink(false)
@@ -3342,7 +3375,7 @@ private struct HoldableCircle: UIViewRepresentable {
         // The sink: the list passes a touch on only once it isn't a scroll, so a flick never shows it.
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
             super.touchesBegan(touches, with: event)
-            if isEnabled { sink(true) }
+            sink(true)
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {

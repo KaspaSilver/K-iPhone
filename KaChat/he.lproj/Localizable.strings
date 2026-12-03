@@ -1930,8 +1930,6 @@
 "Claim Started" = "התביעה התחילה";
 "The claim didn't start." = "התביעה לא התחילה.";
 "System" = "מערכת";
-"Light" = "בהיר";
-"Dark" = "כהה";
 "Selected: %@ (1 UTXO)" = "נבחר: %@ (UTXO אחד)";
 "Selected: %@ (%lld UTXOs)" = "נבחר: %@ (%lld UTXO)";
 "Reveals the next unused address in this account." = "מציג את הכתובת הבאה שלא נעשה בה שימוש בחשבון הזה.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "עמלת הרשת גבוהה מעשירית ממה שזה מעביר.";
 "Swap Stablecoins" = "החלפת מטבעות יציבים";
 "Which stablecoin?" = "איזה מטבע יציב?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "קבלו אותו בכתובת חדשה, או קנו דרך החלפת מטבעות יציבים בלשונית הארנק.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "קבלו אותו בכתובת חדשה, או הקישו על פעולות ואז על החלפה בלשונית הארנק.";
 "Swapped %@ for %@" = "הוחלפו %@ תמורת %@";
 "Swap sent: %@ for %@" = "ההחלפה נשלחה: %@ תמורת %@";
 "Swap Complete" = "ההחלפה הושלמה";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "נבנה ונבדק בקוד של Trestly עצמו בתוך K. אם המאגר זז קודם, מתקבלת הצעה חדשה: ממשיכים רק במחיר הזה או טוב יותר, שואלים שוב אם פחות, ואף פעם לא מתחת למינימום של האתר.";
 "More stablecoins will show here as K adds them." = "מטבעות יציבים נוספים יופיעו כאן כש-K יוסיף אותם.";
 "On Trestly, inside K" = "ב-Trestly, בתוך K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "כדי להחליף KAS ו-kUSDT או להוסיף למאגר, הקישו על החלפת מטבעות יציבים בלשונית הארנק ובחרו kUSDT. האתר של Trestly עצמו נפתח בתוך K, מחובר לכתובת שבחרתם.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "כדי להחליף KAS ו-kUSDT, הקישו על פעולות ואז על החלפה בלשונית הארנק. כדי להוסיף למאגר, הקישו על פתיחת Trestly במסך ניהול ה-kUSDT: האתר של Trestly עצמו נפתח בתוך K, מחובר לכתובת שבחרתם.";
 "Trestly asks K to" = "Trestly מבקש מ-K:";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "האפליקציות האחרות שלך עם אותן מילים מציגות את אותם kUSDT ויכולות לשלוח אותם. ההחלפה נעשית כאן.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "בחר מה יוצג ב-Kaspa Hub.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "כשרק מקטע אחד פעיל, Kaspa Hub פותח אותו מיד. בלי אף מקטע, Kaspa Hub יוצא מהסרגל.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "כיבוי הפוסטים מכבה את כל התכונה: היא יוצאת מהפרופיל וההתראות שלה נעצרות.";
 "Tap To Fund Your Chatting Address" = "הקש כדי לטעון את כתובת הצ'אט";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "הפוסט הזה בוטל בשרת, ולכן הוא לא יישלח.";
 "Your changes are saved in Drafts." = "השינויים שלך נשמרו בטיוטות.";
 "Your changes are saved in that account's Drafts." = "השינויים שלך נשמרו בטיוטות של החשבון ההוא.";
-"Turn Off Posts?" = "לכבות את הפוסטים?";
-"Turn Off Posts" = "כבה את הפוסטים";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "פוסט מתוזמן אחד יבוטל. הטקסט שלו יישמר בטיוטות.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d פוסטים מתוזמנים יבוטלו. הטקסט שלהם יישמר בטיוטות.";
 "Swap Outcome Unknown" = "תוצאת ההחלפה לא ידועה";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "אי אפשר לשלוח את הסכום הזה מהמטבעות האלה בלי לתת את רוב העודף כעמלת רשת. נסו סכום מעט גדול יותר, או אחדו קודם את הכתובת הזו.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "זה לא נראה כמו מפתח ציבורי מורחב תקין של Kaspa ‏(kpub).";
@@ -3752,7 +3745,6 @@
 "Account" = "חשבון";
 "Chats & Posts" = "צ'אטים ופוסטים";
 "Help & About" = "עזרה ואודות";
-"Theme" = "ערכת נושא";
 "Cache & Photos" = "מטמון ותמונות";
 /* Settings > Advanced */
 "Advanced Settings" = "מתקדם";

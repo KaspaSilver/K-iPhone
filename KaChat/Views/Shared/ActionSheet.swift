@@ -702,7 +702,8 @@ struct SentTransaction: Identifiable, Equatable {
 
 // MARK: - Message long-press menu
 
-/// One row of a message's long-press menu: an icon, a title, and a line saying what it does.
+/// One choice in a message's hold menu (`messageActions`, MessageHold.swift): an icon, a title, and a
+/// line saying what it does, for VoiceOver.
 struct MessageAction: Identifiable {
     let id = UUID()
     let title: String
@@ -757,105 +758,6 @@ struct MessageAction: Identifiable {
     }
     static func showTranslation(_ action: @escaping () -> Void) -> MessageAction {
         MessageAction(title: "Show Translation", subtitle: "The translated text again.", systemImage: "character.bubble", action: action)
-    }
-}
-
-/// A message's long-press menu, as a half sheet: what the message is at the top, then a row
-/// per action. The same object as every other menu in the app; the system context menu was
-/// the one hold-out, with its bare verbs and its lifted, blurred preview.
-struct MessageActionsRequest: Identifiable {
-    let id = UUID()
-    let title: String
-    let preview: String?
-    let actions: [MessageAction]
-}
-
-struct MessageActionsSheet: View {
-    let request: MessageActionsRequest
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text(AppLocalization.string(request.title))
-                    .font(.headline)
-                if let preview = request.preview?.trimmingCharacters(in: .whitespacesAndNewlines), !preview.isEmpty {
-                    Text(preview)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                }
-            }
-            .padding(.top, 20)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 4)
-
-            ScrollView(showsIndicators: false) {
-                ActionSheetTiles {
-                    ForEach(request.actions) { action in
-                        ActionSheetRow(
-                            title: action.title,
-                            subtitle: action.subtitle,
-                            systemImage: action.systemImage,
-                            tint: action.tint
-                        ) {
-                            dismiss()
-                            // A beat after the sheet is away, so an action that presents a
-                            // sheet of its own (reactions, saving audio) is not presenting
-                            // over one that is still dismissing.
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { action.action() }
-                        }
-                    }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .presentationDetents([.height(height)])
-        .presentationDragIndicator(.visible)
-    }
-
-    private var height: CGFloat {
-        let header: CGFloat = request.preview == nil ? 76 : 116
-        return min(UIScreen.main.bounds.height * 0.85, header + ActionSheetTileMetrics.gridHeight(for: request.actions.count) + 40)
-    }
-}
-
-/// The moment a link under the finger opened its own sheet - a bubble's message menu stands
-/// down for it, so a long press on a link is one sheet, not two.
-@MainActor
-enum LinkLongPress {
-    static var lastFiredAt: Date = .distantPast
-}
-
-private struct MessageActionsModifier: ViewModifier {
-    let title: String
-    let preview: String?
-    let actions: () -> [MessageAction]
-    @State private var request: MessageActionsRequest?
-
-    func body(content: Content) -> some View {
-        content
-            // Half a second: longer than the link long-press inside a text bubble (0.45s), so
-            // on a link that one wins and this never fires.
-            .onLongPressGesture(minimumDuration: 0.5) {
-                guard Date().timeIntervalSince(LinkLongPress.lastFiredAt) > 0.8 else { return }
-                let built = actions()
-                guard !built.isEmpty else { return }
-                Haptics.impact(.medium)
-                request = MessageActionsRequest(title: title, preview: preview, actions: built)
-            }
-            .sheet(item: $request) { MessageActionsSheet(request: $0) }
-    }
-}
-
-extension View {
-    /// The message's long-press menu as a half sheet, in place of `.contextMenu`. `actions`
-    /// is built at the press, so it sees the message as it is then.
-    func messageActions(title: String, preview: String? = nil, actions: @escaping () -> [MessageAction]) -> some View {
-        modifier(MessageActionsModifier(title: title, preview: preview, actions: actions))
     }
 }
 
@@ -1360,11 +1262,19 @@ final class PanelMenu: ObservableObject {
     /// The panel's place in the window, and its rows' in it.
     var panelFrame: CGRect = .zero
     var rowFrames: [String: CGRect] = [:]
+    /// The rows a choice's own (`next`) took the place of.
+    private var before: [FloatingActionMenu.Item]?
+    /// The open panel has changed its rows: its new height eases in.
+    private(set) var hasStepped = false
+    /// When it last did: the second tap of a double tap would land on whatever row came up there.
+    private var steppedAt = Date.distantPast
 
     func open(_ items: [FloatingActionMenu.Item], selected: String?, at frame: CGRect, placement: Placement) {
         self.items = items
         self.selected = selected
         self.placement = placement
+        before = nil
+        hasStepped = false
         buttonFrame = frame
         highlighted = nil
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = true }
@@ -1394,10 +1304,32 @@ final class PanelMenu: ObservableObject {
     }
 
     func pick(_ item: FloatingActionMenu.Item) {
+        guard Date().timeIntervalSince(steppedAt) > 0.4 else { return }
         Haptics.impact(.light)
+        if item.isBack {
+            step(to: before ?? items)
+            before = nil
+            return
+        }
+        if let next = item.next {
+            before = items
+            let back = FloatingActionMenu.Item(title: item.title, hint: item.nextNote, icon: "chevron.left",
+                                               showsHint: !item.nextNote.isEmpty, isBack: true)
+            step(to: [back] + next)
+            return
+        }
         close()
         item.action()
     }
+
+    private func step(to rows: [FloatingActionMenu.Item]) {
+        highlighted = nil
+        hasStepped = true
+        steppedAt = Date()
+        withAnimation(Self.stepping) { items = rows }
+    }
+
+    static let stepping = Animation.spring(response: 0.3, dampingFraction: 0.9)
 
     private func item(at point: CGPoint) -> FloatingActionMenu.Item? {
         guard isOpen, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
@@ -1416,7 +1348,8 @@ struct PanelMenuOverlay: View {
 
     @State private var panelHeight: CGFloat = 0
 
-    private static let width: CGFloat = 236
+    /// Wider for rows with a line under their name.
+    private var width: CGFloat { menu.items.contains { $0.showsHint } ? 310 : 236 }
 
     var body: some View {
         GeometryReader { geo in
@@ -1424,7 +1357,7 @@ struct PanelMenuOverlay: View {
             let button = menu.buttonFrame.offsetBy(dx: -area.minX, dy: -area.minY)
             let above = menu.placement == .above
             let room = above ? button.minY - 16 : area.height - button.maxY - 14
-            let x = min(max(above ? button.maxX - Self.width : button.minX, 16), max(16, area.width - Self.width - 16))
+            let x = min(max(above ? button.maxX - width : button.minX, 16), max(16, area.width - width - 16))
             let y = above ? max(8, button.minY - 8 - panelHeight) : max(0, button.maxY + 6)
             ZStack(alignment: .topLeading) {
                 // a tap outside closes it
@@ -1433,7 +1366,7 @@ struct PanelMenuOverlay: View {
                     .contentShape(Rectangle())
                     .onTapGesture { menu.close() }
                     .accessibilityHidden(true)
-                FloatingActionPanel(items: menu.items, width: Self.width, highlighted: menu.highlighted,
+                FloatingActionPanel(items: menu.items, width: width, highlighted: menu.highlighted,
                                     selected: menu.selected, maxHeight: max(120, room)) { menu.pick($0) }
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
                     .background(GeometryReader { panel in
@@ -1459,7 +1392,9 @@ struct PanelMenuOverlay: View {
     }
 
     private func note(_ rest: CGRect) {
-        if abs(rest.height - panelHeight) > 0.5 { panelHeight = rest.height }
+        if abs(rest.height - panelHeight) > 0.5 {
+            withAnimation(menu.hasStepped ? PanelMenu.stepping : nil) { panelHeight = rest.height }
+        }
         menu.panelFrame = rest
     }
 }
@@ -1483,8 +1418,19 @@ struct FloatingActionMenu: View {
         var isDestructive = false
         /// A picture in place of the icon (the Kaspa logo).
         var image: String? = nil
-        let action: () -> Void
-        var id: String { title }
+        /// Chess' own icon, as in Arcade: SF Symbols has no chess pieces.
+        var isChess = false
+        /// Shows the hint as a line under the name.
+        var showsHint = false
+        /// What it asks next, in the same panel (a `PanelMenu`'s only): picked, these take the rows'
+        /// place under its name, which goes back.
+        var next: [Item]? = nil
+        /// A line under its name there, a localization key.
+        var nextNote = ""
+        /// The row that goes back from those.
+        var isBack = false
+        var action: () -> Void = {}
+        var id: String { isBack ? "back" : title }
     }
 
     var icon = "plus"
@@ -1737,6 +1683,7 @@ struct FloatingActionPanel: View {
         }
         .frame(width: width)
         .coordinateSpace(name: Self.space)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
@@ -1757,6 +1704,9 @@ struct FloatingActionPanel: View {
                         .padding(.vertical, 4)
                 }
                 row(item, padding: padding)
+                    // rows changing in an open panel: the old ones are gone before the new ones show
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.1)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.1))))
             }
         }
         .padding(.vertical, 8)
@@ -1774,6 +1724,10 @@ struct FloatingActionPanel: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: 34, height: 34)
+                } else if item.isChess {
+                    ChessTabIcon.view(side: 20)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(tint.opacity(0.18)))
                 } else {
                     Image(systemName: item.icon)
                         .font(.scaled(size: 16, weight: .semibold))
@@ -1781,11 +1735,20 @@ struct FloatingActionPanel: View {
                         .frame(width: 34, height: 34)
                         .background(Circle().fill(tint.opacity(0.18)))
                 }
-                Text(LocalizedStringKey(item.title))
-                    .font(.body.weight(.medium))
-                    .foregroundColor(item.isDestructive ? .red : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(LocalizedStringKey(item.title))
+                        .font(.body.weight(.medium))
+                        .foregroundColor(item.isDestructive ? .red : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    if item.showsHint {
+                        Text(LocalizedStringKey(item.hint))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 Spacer(minLength: 4)
                 if selected == item.id {
                     Image(systemName: "checkmark")
@@ -1807,6 +1770,7 @@ struct FloatingActionPanel: View {
             Color.clear.preference(key: FloatingActionRowFrames.self,
                                    value: [item.id: geo.frame(in: .named(Self.space))])
         })
+        .accessibilityLabel(item.isBack ? Text("Back") : Text(LocalizedStringKey(item.title)))
         .accessibilityHint(item.hint.isEmpty ? Text(verbatim: "") : Text(LocalizedStringKey(item.hint)))
         .accessibilityAddTraits(selected == item.id ? .isSelected : [])
     }

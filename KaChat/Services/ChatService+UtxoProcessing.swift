@@ -1513,9 +1513,8 @@ extension ChatService {
 
                 addMessageToConversation(message, contactAddress: contactAddress)
 
-                if nowMs > lastPollTime {
-                    updateLastPollTime(nowMs)
-                }
+                // `lastPollTime` isn't moved: this is the phone's clock, and one running fast made mail after an
+                // account switch arrive already read (audit 2026-12-03 L16)
 
                 saveMessages()
             }

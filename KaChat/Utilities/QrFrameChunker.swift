@@ -201,6 +201,8 @@ enum QrFrameChunker {
     enum V11 {
         static let magic: UInt8 = 0x1B
         static let formatKspt: UInt8 = 1
+        static let formatKpub: UInt8 = 3
+        static let formatDescriptor: UInt8 = 4
         /// Every format value frame.rs defines (Kspt, Pskb, Kpub, Descriptor, Container, Opaque).
         static let knownFormats: Set<UInt8> = [1, 2, 3, 4, 5, 0xFF]
         static let headerLen = 5
@@ -211,6 +213,17 @@ enum QrFrameChunker {
 
         static func isFrame(_ arr: [UInt8]) -> Bool {
             arr.count >= headerLen && arr[0] == magic && knownFormats.contains(arr[1])
+        }
+
+        /// What one of K's codes carries (`ByteModeQRCode`: QR version 6), and so one frame of this layout.
+        static let codeBytes = 134
+        /// Seconds each stays up: what KasSigner's SDK gives a version 6 code.
+        static let seconds = 0.6
+
+        /// A payload as a KasSigner v1.1 wants it shown: one bare code when it fits, else this layout's frames.
+        /// Multisig alone: every cosigner's unit is v1.1 or later.
+        static func display(_ payload: Data, format: UInt8) -> [Data] {
+            payload.count <= codeBytes ? [payload] : frames(of: payload, format: format, perFrame: codeBytes - headerLen)
         }
 
         static func digest(of payload: Data) -> Data {

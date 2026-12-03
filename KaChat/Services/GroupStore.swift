@@ -68,7 +68,11 @@ final class GroupStore {
                 return
             }
             guard generation == self.loadGeneration else {
-                CoreDataStoreLoader.detachStore(at: description.url, from: self.container)
+                CoreDataStoreLoader.detachStore(
+                    at: description.url,
+                    from: self.container,
+                    unless: self.currentWalletAddress.map { self.storeURL(forWallet: $0) }
+                )
                 completion?()
                 return
             }
@@ -77,6 +81,7 @@ final class GroupStore {
                 completion?()
                 return
             }
+            CoreDataStoreLoader.detachOthers(than: description.url, from: self.container)
             self.isLoaded = true
             self.container.viewContext.automaticallyMergesChangesFromParent = true
             self.container.viewContext.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy

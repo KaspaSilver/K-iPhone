@@ -2102,8 +2102,14 @@ struct ExplorerKindBadge: View {
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: kind.icon)
-            .font(.system(size: size * 0.42, weight: .bold))
+        Group {
+            if kind == .chessMove {
+                // chess' own icon, as in Arcade
+                Image(uiImage: ChessTabIcon.image(side: size * 0.44)).renderingMode(.template)
+            } else {
+                Image(systemName: kind.icon).font(.system(size: size * 0.42, weight: .bold))
+            }
+        }
             .foregroundColor(.white)
             .frame(width: size, height: size)
             .background(Circle().fill(kind.color))

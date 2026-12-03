@@ -50,7 +50,15 @@ final class PushNotificationManager: ObservableObject {
     private var updateWatchedPending = false
     private var updateWatchedTask: Task<Void, Never>?
     /// How long sign-out waits on the push service (see `unregister`).
-    private static let unregisterWaitNs: UInt64 = 6_000_000_000
+    nonisolated static let unregisterWaitNs: UInt64 = 6_000_000_000
+    /// Switching accounts waits less: the next registration waits for the unregister anyway.
+    nonisolated static let switchWaitNs: UInt64 = 1_500_000_000
+    /// The most of each kind the push service takes (kasia-indexer push.rs). It refuses a registration over any
+    /// of them, so nothing would be pushed at all: K sends the most recent instead (audit 2026-12-03 M14).
+    private static let maxWatched = 256
+    /// After a refused or failed registration, not again before this: every chat change asked again.
+    private var registrationRetryAfter: Date?
+    private var registrationFailures = 0
     /// The one unregister in progress. Log Out waits at most `unregisterWaitNs` for it, but it
     /// runs to the end, and a registration waits for it first: a DELETE that landed after the
     /// next account registered would wipe that account's registration.
@@ -527,6 +535,8 @@ final class PushNotificationManager: ObservableObject {
     ) {
         isRegistered = true
         lastError = nil
+        registrationFailures = 0
+        registrationRetryAfter = nil
         persistRegistrationStatus(true)
         // This registration replaced anything an earlier unregister still owed the service.
         registrationGeneration += 1
@@ -655,9 +665,12 @@ final class PushNotificationManager: ObservableObject {
             if shouldDeferRegistrationForWalletBindingConflict() {
                 return
             }
+            if let registrationRetryAfter, registrationRetryAfter > Date(), registrationContinuation == nil { return }
             do {
                 try await registerWithIndexer()
             } catch {
+                registrationFailures += 1
+                registrationRetryAfter = Date().addingTimeInterval(min(1800, 30 * pow(2, Double(min(registrationFailures, 6) - 1))))
                 lastError = error.localizedDescription
                 AppLog.log("[Push] Failed to register with indexer while updating watched addresses: %@",
                       error.localizedDescription)
@@ -1070,7 +1083,7 @@ final class PushNotificationManager: ObservableObject {
     /// take over a minute on a hung server and nothing on screen says so, so the caller waits a
     /// few seconds at most. The request itself runs on to the end, the next registration waits
     /// for it, and one that fails is sent again on a later refresh (`pendingUnregisterDefaultsKey`).
-    func unregister() async {
+    func unregister(waitNs: UInt64 = PushNotificationManager.unregisterWaitNs) async {
         guard deviceToken != nil else { return }
         // Not registered as far as this device is concerned from now on: the next sign-in
         // registers in full (replacing whatever the service still holds) instead of updating.
@@ -1078,13 +1091,23 @@ final class PushNotificationManager: ObservableObject {
         isRegistered = false
         persistRegistrationStatus(false)
         let task = startUnregisterTask()
-        let waitNs = Self.unregisterWaitNs
-        // Wait a few seconds at most; the unregister itself is never cancelled.
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { await task.value }
-            group.addTask { try? await Task.sleep(nanoseconds: waitNs) }
-            _ = await group.next()
-            group.cancelAll()
+        // Wait a few seconds at most; the unregister itself is never cancelled. Not a task group: that one
+        // returns only when both have ended, so the limit never held (audit 2026-12-03 M13).
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            var isDone = false
+            func finish() {
+                guard !isDone else { return }
+                isDone = true
+                continuation.resume()
+            }
+            Task { @MainActor in
+                await task.value
+                finish()
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: waitNs)
+                finish()
+            }
         }
     }
 
@@ -1698,7 +1721,14 @@ final class PushNotificationManager: ObservableObject {
 
     private func collectWatchedAddresses() -> [String] {
         let settings = AppSettings.load()
-        return ChatService.shared.pushEligibleConversationAddresses(settings: settings)
+        let eligible = ChatService.shared.pushEligibleConversationAddresses(settings: settings)
+        guard eligible.count > Self.maxWatched else { return eligible }
+        let latest = Dictionary(ChatService.shared.conversations.map { ($0.contact.address.lowercased(), $0.lastMessage?.timestamp ?? .distantPast) },
+                                uniquingKeysWith: max)
+        return Array(eligible.sorted {
+            let a = latest[$0] ?? .distantPast, b = latest[$1] ?? .distantPast
+            return a == b ? $0 < $1 : a > b
+        }.prefix(Self.maxWatched))
     }
 
     /// `blinded_group_id` is per-sender, not per-group, so for each local group we watch every
@@ -1710,7 +1740,13 @@ final class PushNotificationManager: ObservableObject {
     private func collectWatchedGroupIds() -> [String]? {
         let myAddress = WalletManager.shared.currentWallet?.publicAddress
         var ids = Set<String>()
-        for group in GroupChatService.shared.groups {
+        let messages = GroupChatService.shared.groupMessages
+        // latest activity first: what doesn't fit is the quietest groups', which the app still reads itself
+        let groups = GroupChatService.shared.groups.sorted {
+            let a = messages[$0.id]?.last?.timestamp ?? $0.createdAt, b = messages[$1.id]?.last?.timestamp ?? $1.createdAt
+            return a == b ? $0.id < $1.id : a > b
+        }
+        for group in groups {
             // A silenced group is not watched at all: no push is ever sent for it, so the
             // silence holds whether or not the notification extension gets to run (an
             // undecryptable or payload-less push used to fall back to a generic "New group
@@ -1741,7 +1777,7 @@ final class PushNotificationManager: ObservableObject {
                 guard member.address != myAddress, !mutedAddresses.contains(member.address),
                       let memberPubKey = Data(hexString: member.xOnlyPubKeyHex) else { continue }
                 let blindedGroupId = GroupCipher.deriveBlindedGroupId(blindingKey: blindingKey, memberXOnlyPubKey: memberPubKey)
-                ids.insert(blindedGroupId.hexString)
+                if ids.count < Self.maxWatched { ids.insert(blindedGroupId.hexString) }
             }
         }
         return Array(ids)
@@ -1749,11 +1785,22 @@ final class PushNotificationManager: ObservableObject {
 
     private func collectAliases(forWatchedAddresses watchedAddresses: [String]? = nil) -> [String] {
         let addresses = Set((watchedAddresses ?? collectWatchedAddresses()).map { $0.lowercased() })
-        let aliases = ChatService.shared.knownIncomingAliases(forAddresses: addresses)
-        let normalized = aliases
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        return Array(Set(normalized))
+        func normalized(_ aliases: [String]) -> Set<String> {
+            Set(aliases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })
+        }
+        let all = normalized(ChatService.shared.knownIncomingAliases(forAddresses: addresses))
+        guard all.count > Self.maxWatched else { return Array(all) }
+        // the most recent chats', whole chats only
+        let order = ChatService.shared.conversations
+            .filter { addresses.contains($0.contact.address.lowercased()) }
+            .sorted { ($0.lastMessage?.timestamp ?? .distantPast) > ($1.lastMessage?.timestamp ?? .distantPast) }
+        var kept = Set<String>()
+        for conversation in order {
+            let more = kept.union(normalized(ChatService.shared.knownIncomingAliases(forAddresses: [conversation.contact.address])))
+            if more.count > Self.maxWatched { break }
+            kept = more
+        }
+        return Array(kept)
     }
 
     private func collectPrimaryAddress() -> String? {

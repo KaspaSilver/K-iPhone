@@ -55,6 +55,8 @@ struct KaspaExtendedPublicKey {
         guard index < 0x80000000 else {
             throw KasiaError.encryptionError("Cannot derive a hardened child from a public key")
         }
+        // a crafted kpub says any depth: one more than 255 crashed
+        guard depth < 255 else { throw KasiaError.encryptionError("Cannot derive below this key") }
 
         var data = Data(pubkey)
         var idx = index.bigEndian

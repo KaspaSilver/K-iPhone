@@ -16,7 +16,14 @@ struct MediaPartsSendError: LocalizedError {
 }
 
 extension ChatService {
-    func enterConversation(for address: String) {
+    /// `viewer` is the chat screen showing it; nil (the chess board over a chat) keeps the one it has.
+    func enterConversation(for address: String, viewer: UUID? = nil) {
+        if let viewer { activeConversationViewer = viewer }
+        // The chat before it, when its screen hasn't closed yet (and no longer will close this one).
+        if let before = activeConversationAddress, before != address {
+            ReadStatusSyncManager.shared.userLeftConversation(before)
+            lastLeftConversationAddress = before
+        }
         activeConversationAddress = address
         AppLog.log("[ChatService] Entered conversation for %@", String(address.suffix(12)))
         startActiveChatPoll(for: address)
@@ -190,8 +197,16 @@ extension ChatService {
         )
     }
 
-    /// Called when leaving a chat view - clears active conversation and flushes read status
-    func leaveConversation() {
+    /// Called when leaving a chat view - clears active conversation and flushes read status. Only for
+    /// the screen that has the chat open: a chat opened as another closes appears before the old one's
+    /// onDisappear, which cleared the new chat's mark, so its messages pinged, counted as unread and
+    /// lost the 2 s poll while you were reading it (2026-12-03).
+    func leaveConversation(viewer: UUID) {
+        guard activeConversationViewer == viewer else {
+            AppLog.log("[ChatService] An older chat screen closed; the open one stays open")
+            return
+        }
+        activeConversationViewer = nil
         // Flush read status for this conversation before clearing
         if let address = activeConversationAddress {
             ReadStatusSyncManager.shared.userLeftConversation(address)
@@ -626,6 +641,8 @@ extension ChatService {
 
         // Try to flush pending self-stash transactions if any
         await attemptPendingSelfStashSends()
+
+        await seedReadCursorsIfNeeded()
 
         var activeFetchSucceeded = false
         if let active = activeAddress {
@@ -5410,6 +5427,7 @@ extension ChatService {
         }
         removeFetchingData(forWallet: wallet)
         removeWalletImportBaseline(forWallet: wallet)
+        removeHistoryReadThrough(forWallet: wallet)
     }
 
     func submitSelfStashTx(

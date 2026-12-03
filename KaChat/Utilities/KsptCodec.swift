@@ -348,6 +348,98 @@ enum KsptCodec {
         return out
     }
 
+    /// A multisig key's place below `m/45'/111111'/0'` (records 0x44 and 0x45).
+    struct GroupHint: Equatable {
+        let cosigner: UInt32
+        let chain: UInt32
+        let addrIndex: UInt32
+    }
+
+    /// A multisig input: its redeem script, its place, and the signatures it holds so far.
+    struct GroupInput {
+        let input: UnsignedInput
+        let redeem: Data
+        let hint: GroupHint
+        var signatures: [DecodedSignature] = []
+    }
+
+    /// A multisig request or a partly signed one, **0x06**, as KasSigner's SDK writes it: every input with its
+    /// redeem script and signatures (ascending by key position), then a 0x44 hint per input, then a 0x45 hint
+    /// for each output that is the group's own, which is what lets a unit holding the group show it as
+    /// change. `KsptCodec.decode` reads it back.
+    static func encodeGroup(inputs: [GroupInput], outputs: [UnsignedOutput], outputHints: [GroupHint?]) throws -> Data {
+        guard (1...maxInputsV6).contains(inputs.count) else { throw KsptError.invalidInputCount(inputs.count) }
+        guard (1...maxOutputsV6).contains(outputs.count) else { throw KsptError.invalidOutputCount(outputs.count) }
+        guard outputHints.count == outputs.count else { throw KsptError.hintCountMismatch(inputs: outputs.count, hints: outputHints.count) }
+
+        var out = Data()
+        out.append(contentsOf: magic)
+        out.append(versionV6)
+        out.append(0x00)
+        out.appendU16LE(0) // transaction version
+        out.append(UInt8(inputs.count))
+        out.append(UInt8(outputs.count))
+        out.appendU64LE(0) // lock time
+        out.append(Data(repeating: 0, count: 20)) // the native subnetwork
+        out.appendU64LE(0) // gas
+        out.appendU16LE(0) // no payload
+
+        var totalIn: UInt64 = 0
+        for (i, item) in inputs.enumerated() {
+            let input = item.input
+            guard let txId = Data(hexString: input.prevTxId), txId.count == 32 else {
+                throw KsptError.badHexLength("prevTxId", 32, Data(hexString: input.prevTxId)?.count ?? -1)
+            }
+            guard let spk = Data(hexString: input.spkScriptHex), isPayToScriptHash(spk) else { throw KsptError.badHint(input: i) }
+            guard isHintLevel(item.hint.chain, item.hint.addrIndex), item.hint.cosigner < 0x8000_0000 else { throw KsptError.badHint(input: i) }
+            guard item.redeem.count <= maxRedeemV6 else { throw KsptError.redeemTooLarge(item.redeem.count) }
+            guard item.signatures.count <= maxSigsPerInputV6 else { throw KsptError.tooManySignatures(input: i, count: item.signatures.count) }
+            totalIn = try addValue(totalIn, input.amountSompi)
+            out.append(txId)
+            out.appendU32LE(input.prevIndex)
+            out.appendU64LE(input.amountSompi)
+            out.appendU64LE(input.sequence)
+            out.append(input.sigOpCount)
+            try appendScript(&out, version: input.spkVersion, script: spk)
+            let signatures = item.signatures.sorted { $0.pubkeyPos < $1.pubkeyPos }
+            out.append(UInt8(signatures.count))
+            for (k, signature) in signatures.enumerated() {
+                guard let bytes = Data(hexString: signature.signatureHex), bytes.count == signatureLength else {
+                    throw KsptError.badHexLength("signature", signatureLength, -1)
+                }
+                guard k == 0 || signatures[k - 1].pubkeyPos < signature.pubkeyPos else {
+                    throw KsptError.duplicateSignature(input: i, pubkeyPos: signature.pubkeyPos)
+                }
+                out.append(signature.pubkeyPos)
+                out.append(signature.sighashType)
+                out.append(bytes)
+            }
+            out.appendU16LE(UInt16(item.redeem.count))
+            out.append(item.redeem)
+        }
+
+        var totalOut: UInt64 = 0
+        for output in outputs {
+            guard let spk = Data(hexString: output.spkScriptHex) else { throw KsptError.badHexLength("scriptPublicKey", -1, -1) }
+            totalOut = try addValue(totalOut, output.valueSompi)
+            out.appendU64LE(output.valueSompi)
+            try appendScript(&out, version: output.spkVersion, script: spk)
+        }
+
+        func append(_ hint: GroupHint, marker: UInt8, index: Int) {
+            out.append(marker)
+            out.append(UInt8(index))
+            out.appendU32LE(hint.cosigner)
+            out.appendU32LE(hint.chain)
+            out.appendU32LE(hint.addrIndex)
+        }
+        for (i, item) in inputs.enumerated() { append(item.hint, marker: recHintIn, index: i) }
+        for (i, hint) in outputHints.enumerated() {
+            if let hint { append(hint, marker: recHintOut, index: i) }
+        }
+        return out
+    }
+
     struct DecodedSignature: Equatable {
         let pubkeyPos: UInt8
         let sighashType: UInt8

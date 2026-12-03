@@ -114,12 +114,13 @@ struct MultiFrameQRScannerView: View {
     @State private var receivedIndices: Set<Int> = []
     @State private var done = false
 
-    private let accumulator: QrFrameChunker.Accumulator
+    /// One per kind of KasSigner code looked for: they keep their own frames.
+    private let accumulators: [QrFrameChunker.Accumulator]
 
-    init(isComplete: @escaping (Data) -> Bool, onComplete: @escaping (Data) -> Void) {
+    init(formats: [UInt8] = [QrFrameChunker.V11.formatKspt], isComplete: @escaping (Data) -> Bool, onComplete: @escaping (Data) -> Void) {
         self.isComplete = isComplete
         self.onComplete = onComplete
-        self.accumulator = QrFrameChunker.Accumulator(isComplete: isComplete)
+        self.accumulators = formats.map { QrFrameChunker.Accumulator(v11Format: $0, isComplete: isComplete) }
     }
 
     var body: some View {
@@ -128,9 +129,11 @@ struct MultiFrameQRScannerView: View {
                 if isAuthorized {
                     MultiFrameScannerRepresentable { data in
                         guard !done else { return }
-                        guard let complete = accumulator.addFrame(data) else {
-                            progress = accumulator.progress
-                            receivedIndices = accumulator.receivedFrameIndices
+                        let found = accumulators.map { $0.addFrame(data) }
+                        guard let complete = found.compactMap({ $0 }).first else {
+                            let furthest = accumulators.max { ($0.progress?.received ?? 0) < ($1.progress?.received ?? 0) }
+                            progress = furthest?.progress
+                            receivedIndices = furthest?.receivedFrameIndices ?? []
                             return
                         }
                         done = true

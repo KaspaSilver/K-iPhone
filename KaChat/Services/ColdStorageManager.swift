@@ -310,7 +310,9 @@ final class ColdStorageManager: ObservableObject {
     func importAccount(kpubString: String, label: String) -> Result<ColdStorageAccount, ColdStorageError> {
         ensureTiedToSignedInAccount()
         let trimmedKpub = kpubString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard KaspaExtendedPublicKey(kpubString: trimmedKpub) != nil else {
+        // its first address worked out before it's saved: one that can't be would fail at every launch
+        guard let key = KaspaExtendedPublicKey(kpubString: trimmedKpub), key.depth < 250,
+              (try? key.receiveAddress(at: 0, network: AppSettings.load().networkType)) != nil else {
             return .failure(.invalidKpub)
         }
 

@@ -359,7 +359,7 @@ A sheet on the first launch after the update, after any What's New content:
 - **System line** at the point of upgrade, on both sides, centred like the "Today" divider:
   `(shield) Messages from here on are quantum-safe`. Tapping it opens the explainer (11.7).
 - **Key change:** `(shield) aurora.kachat's quantum-safe key changed`, tappable for what it means.
-- **Message details:** the message's long-press sheet (`MessageActionsSheet`) gets an "Encryption"
+- **Message details:** the held message's menu (`messageActions`) gets an "Encryption"
   line, either "Quantum-safe" or "Standard". No badge on every bubble.
 - **"Update KaChat to read this message"** bubble for unknown types (an old app on another device),
   with an **Update** button to the App Store.

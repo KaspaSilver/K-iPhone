@@ -1930,8 +1930,6 @@
 "Claim Started" = "받기 시작됨";
 "The claim didn't start." = "받기가 시작되지 않았어요.";
 "System" = "시스템";
-"Light" = "라이트";
-"Dark" = "다크";
 "Selected: %@ (1 UTXO)" = "선택됨: %@ (UTXO 1개)";
 "Selected: %@ (%lld UTXOs)" = "선택됨: %@ (UTXO %lld개)";
 "Reveals the next unused address in this account." = "이 계정의 다음 미사용 주소를 보여줍니다.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "네트워크 수수료가 이동 금액의 10분의 1을 넘습니다.";
 "Swap Stablecoins" = "스테이블코인 스왑";
 "Which stablecoin?" = "어떤 스테이블코인?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "새 주소로 받거나 지갑 탭의 스테이블코인 스왑으로 구매하세요.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "새 주소로 받거나 지갑 탭에서 거래, 스왑을 차례로 누르세요.";
 "Swapped %@ for %@" = "%@을(를) %@(으)로 스왑했습니다";
 "Swap sent: %@ for %@" = "스왑 전송됨: %@ → %@";
 "Swap Complete" = "스왑 완료";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K 안에서 Trestly 자체 코드가 만들고 확인합니다. 풀이 먼저 움직이면 다시 견적을 내며, 이 견적 이상일 때만 진행하고, 더 적으면 다시 묻고, 사이트의 최소 아래로는 절대 가지 않습니다.";
 "More stablecoins will show here as K adds them." = "K가 추가하면 다른 스테이블코인도 여기에 표시됩니다.";
 "On Trestly, inside K" = "K 안의 Trestly에서";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "KAS와 kUSDT를 스왑하거나 풀에 추가하려면 지갑 탭에서 스테이블코인 스왑을 누르고 kUSDT를 선택하세요. 선택한 주소에 연결된 Trestly 사이트가 K 안에서 열립니다.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KAS와 kUSDT를 스왑하려면 지갑 탭에서 거래, 스왑을 차례로 누르세요. 풀에 추가하려면 kUSDT 관리 화면에서 Trestly 열기를 누르세요. 선택한 주소에 연결된 Trestly 사이트가 K 안에서 열립니다.";
 "Trestly asks K to" = "Trestly가 K에 요청:";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "같은 단어를 쓰는 다른 앱에도 같은 kUSDT가 보이고 보낼 수 있습니다. 스왑은 여기서 합니다.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub에 표시할 항목을 고르세요.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "섹션이 하나만 켜져 있으면 Kaspa Hub가 바로 엽니다. 하나도 없으면 Kaspa Hub가 독에서 사라집니다.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "게시물을 끄면 기능 전체가 꺼져 프로필에서 사라지고 알림도 멈춥니다.";
 "Tap To Fund Your Chatting Address" = "눌러서 채팅 주소 충전하기";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "이 게시물은 서버에서 취소되어 게시되지 않습니다.";
 "Your changes are saved in Drafts." = "변경 사항이 임시 저장함에 저장되었습니다.";
 "Your changes are saved in that account's Drafts." = "변경 사항이 해당 계정의 임시 저장함에 저장되었습니다.";
-"Turn Off Posts?" = "게시물을 끌까요?";
-"Turn Off Posts" = "게시물 끄기";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "예약된 게시물 1개가 취소됩니다. 내용은 임시 저장함에 보관됩니다.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "예약된 게시물 %d개가 취소됩니다. 내용은 임시 저장함에 보관됩니다.";
 "Swap Outcome Unknown" = "스왑 결과 알 수 없음";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "이 코인으로 이 금액을 보내면 잔돈 대부분이 네트워크 수수료로 나갑니다. 조금 더 큰 금액으로 시도하거나 먼저 이 주소를 통합하세요.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "유효한 Kaspa 확장 공개 키(kpub)가 아닌 것 같습니다.";
@@ -3752,7 +3745,6 @@
 "Account" = "계정";
 "Chats & Posts" = "채팅 및 게시물";
 "Help & About" = "도움말 및 정보";
-"Theme" = "테마";
 "Cache & Photos" = "캐시 및 사진";
 /* Settings > Advanced */
 "Advanced Settings" = "고급";

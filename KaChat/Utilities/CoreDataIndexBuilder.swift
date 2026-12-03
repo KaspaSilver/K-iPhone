@@ -159,22 +159,50 @@ enum CoreDataStoreLoader {
         description.shouldMigrateStoreAutomatically = true
         description.shouldInferMappingModelAutomatically = true
         container.persistentStoreDescriptions = [description]
+        let coordinator = container.persistentStoreCoordinator
         DispatchQueue.global(qos: .userInitiated).async {
             // Before the store is added, while nothing else has the file open.
             if let url = description.url {
                 CoreDataIndexBuilder.buildIndexesIfNeeded(storeURL: url, specs: indexSpecs)
             }
-            container.loadPersistentStores { _, error in
-                DispatchQueue.main.async { completion(error) }
+            // This description only. `loadPersistentStores` reads the container's descriptions as
+            // they are when it runs, so with two loads overlapping (an account switch) both opened
+            // the newer account's file: the second failed with "already added" (Cocoa 134081),
+            // which reached the user as "Storage problem" with nothing saved until a restart.
+            coordinator.addPersistentStore(with: description) { _, error in
+                DispatchQueue.main.async {
+                    completion(isAlreadyOpen(error, url: description.url, in: coordinator) ? nil : error)
+                }
             }
         }
     }
 
+    /// "Can't add the same store twice" (134081; Core Data gives it no name): an earlier load of
+    /// the same file got there first, so the store asked for is open.
+    private static func isAlreadyOpen(_ error: Error?, url: URL?, in coordinator: NSPersistentStoreCoordinator) -> Bool {
+        guard let error = error as NSError?, error.domain == NSCocoaErrorDomain, error.code == 134_081,
+              let url else { return false }
+        return coordinator.persistentStore(for: url) != nil
+    }
+
     /// Drops a store that was added for a description the container has since moved past -
     /// a wallet switch that overtook a load still in flight - so two files are never attached.
-    static func detachStore(at url: URL?, from container: NSPersistentContainer) {
-        guard let url, let stale = container.persistentStoreCoordinator.persistentStore(for: url) else { return }
+    /// `wanted` is the file the container should have now: out of an account and back into it
+    /// makes the overtaken load's file the current one, which must stay.
+    static func detachStore(at url: URL?, from container: NSPersistentContainer, unless wanted: URL?) {
+        guard let url, url != wanted, let stale = container.persistentStoreCoordinator.persistentStore(for: url) else { return }
         try? container.persistentStoreCoordinator.remove(stale)
+    }
+
+    /// After a load: only its file stays attached, so one account's rows can't be read from or
+    /// written to another's.
+    static func detachOthers(than url: URL?, from container: NSPersistentContainer) {
+        let coordinator = container.persistentStoreCoordinator
+        guard let url, let current = coordinator.persistentStore(for: url) else { return }
+        for store in coordinator.persistentStores where store !== current {
+            AppLog.log("%@", "[CoreDataStoreLoader] Detaching a leftover store beside \(url.lastPathComponent)")
+            try? coordinator.remove(store)
+        }
     }
 
     /// True when the file itself is the problem and a cache-only store may be rebuilt.

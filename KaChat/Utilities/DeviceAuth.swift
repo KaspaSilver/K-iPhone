@@ -23,7 +23,7 @@ enum DeviceAuth {
             onFailure()
             return
         }
-        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { success, _ in
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: AppLocalization.string(reason)) { success, _ in
             DispatchQueue.main.async {
                 if success {
                     onSuccess()
@@ -48,8 +48,6 @@ enum DeviceAuth {
               let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert
-        // the app's appearance (Settings' choice), which its own windows carry
-        window.overrideUserInterfaceStyle = scene.windows.first?.overrideUserInterfaceStyle ?? .unspecified
         let host = UIViewController()
         host.view.backgroundColor = .clear
         window.rootViewController = host

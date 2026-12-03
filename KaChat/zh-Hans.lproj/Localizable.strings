@@ -1930,8 +1930,6 @@
 "Claim Started" = "已开始认领";
 "The claim didn't start." = "认领未开始。";
 "System" = "跟随系统";
-"Light" = "浅色";
-"Dark" = "深色";
 "Selected: %@ (1 UTXO)" = "已选: %@（1 个 UTXO）";
 "Selected: %@ (%lld UTXOs)" = "已选: %@（%lld 个 UTXO）";
 "Reveals the next unused address in this account." = "显示此账户中下一个未使用的地址。";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "网络费用超过所转移金额的十分之一。";
 "Swap Stablecoins" = "兑换稳定币";
 "Which stablecoin?" = "哪种稳定币？";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "可在新地址接收，或在“钱包”标签页用“兑换稳定币”购买。";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "可在新地址接收，或在“钱包”标签页依次点按“交易”和“兑换”。";
 "Swapped %@ for %@" = "已将 %@ 兑换为 %@";
 "Swap sent: %@ for %@" = "兑换已发送：%@ → %@";
 "Swap Complete" = "兑换完成";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只在此报价或更好时继续，更少时再次询问，绝不低于网站的最低值。";
 "More stablecoins will show here as K adds them." = "K 添加更多稳定币后，会显示在这里。";
 "On Trestly, inside K" = "在 K 内的 Trestly 上";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "要兑换 KAS 和 kUSDT，或向资金池添加，请在“钱包”标签页点按“兑换稳定币”并选择 kUSDT。Trestly 自己的网站会在 K 内打开，并连接到你选择的地址。";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "要兑换 KAS 和 kUSDT，请在“钱包”标签页依次点按“交易”和“兑换”。要向资金池添加，请在管理 kUSDT 的页面点按“打开 Trestly”：Trestly 自己的网站会在 K 内打开，并连接到你选择的地址。";
 "Trestly asks K to" = "Trestly 请求 K：";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "使用相同助记词的其他应用会显示相同的 kUSDT，也能发送。兑换在这里进行。";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "选择 Kaspa Hub 显示的内容。";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "只开启一个版块时，Kaspa Hub 会直接打开它。一个都不开时，Kaspa Hub 会从底栏消失。";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "关闭“动态”会关闭整个功能：它会从个人资料中消失，相关通知也会停止。";
 "Tap To Fund Your Chatting Address" = "点按为聊天地址充值";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "此帖子已在服务器上取消，因此不会发出。";
 "Your changes are saved in Drafts." = "你的更改已保存在草稿中。";
 "Your changes are saved in that account's Drafts." = "你的更改已保存在该账户的草稿中。";
-"Turn Off Posts?" = "关闭帖子？";
-"Turn Off Posts" = "关闭帖子";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 条定时帖子将被取消。其文字会保留在草稿中。";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d 条定时帖子将被取消。其文字会保留在草稿中。";
 "Swap Outcome Unknown" = "兑换结果未知";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "用这些币发送此金额，大部分找零都会变成网络手续费。请稍微提高金额，或先合并此地址。";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "这看起来不是有效的 Kaspa 扩展公钥（kpub）。";
@@ -3752,7 +3745,6 @@
 "Account" = "账户";
 "Chats & Posts" = "聊天与帖子";
 "Help & About" = "帮助与关于";
-"Theme" = "主题";
 "Cache & Photos" = "缓存与照片";
 /* Settings > Advanced */
 "Advanced Settings" = "高级";

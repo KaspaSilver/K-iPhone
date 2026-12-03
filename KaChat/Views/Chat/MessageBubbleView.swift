@@ -308,6 +308,13 @@ struct MessageBubbleView: View {
                                 onSelect: onSelect
                             )
                             .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId = message.id })
+                        } else if let multisig = MultisigMessage.kind(of: displayText) {
+                            MultisigMessageCard(
+                                text: displayText, kind: multisig, isOutgoing: message.isOutgoing, txId: message.txId,
+                                chat: .person(message.isOutgoing ? message.receiverAddress : message.senderAddress),
+                                onReply: onReply, onSelect: onSelect,
+                                onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil
+                            )
                         } else if let internalLink {
                             // A link back into KaChat (a shared profile or payment request) is
                             // claimed here BEFORE the generic link branch below - the
@@ -547,7 +554,23 @@ struct MessageBubbleView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .messageActions(title: "Message", preview: displayText) {
+            .messageActions(link: $linkMenuURL, linkActions: { url in
+                // a link held in the text: its own choices, the message still lifted to read it
+                var actions: [MessageAction] = [
+                    .openLink {
+                        // Internal KaChat links open the target screen in-app - see the same
+                        // branch in `LinkifiedMessageTextView.Coordinator.handleTap`.
+                        if let internalLink = KaChatInternalLink.parse(url) {
+                            KaChatLinkRouter.open(internalLink, fromChat: true)
+                        } else {
+                            KaChatLinkRouter.openAnywhere(url, fromChat: true)
+                        }
+                    },
+                    .copyLink { handleCopy(url.absoluteString, toast: "Link copied to clipboard.") }
+                ]
+                if let onReply { actions.append(.reply(onReply)) }
+                return actions
+            }) {
                 var actions: [MessageAction] = [
                     .copyMessage { handleCopy(displayText, toast: "Message copied to clipboard.") }
                 ]
@@ -566,25 +589,6 @@ struct MessageBubbleView: View {
                 return actions
             }
             .tint(.accentColor)
-            // A half sheet rather than a confirmation dialog: the dialog could only show a verb
-            // per button and squeezed the URL into small print above them, and deciding whether
-            // to open a link IS reading it.
-            .sheet(item: Binding(get: { linkMenuURL.map(IdentifiedURL.init) }, set: { if $0 == nil { linkMenuURL = nil } })) { wrapper in
-                LinkActionsSheet(
-                    url: wrapper.url,
-                    onOpen: {
-                        // Internal KaChat links open the target screen in-app - see the same
-                        // branch in `LinkifiedMessageTextView.Coordinator.handleTap`.
-                        if let internalLink = KaChatInternalLink.parse(wrapper.url) {
-                            KaChatLinkRouter.open(internalLink, fromChat: true)
-                        } else {
-                            KaChatLinkRouter.openAnywhere(wrapper.url, fromChat: true)
-                        }
-                    },
-                    onCopy: { handleCopy(wrapper.url.absoluteString, toast: "Link copied to clipboard.") },
-                    onReply: onReply
-                )
-            }
     }
 
     private func replyQuoteView(_ reply: MessageReplyContent) -> some View {
@@ -1006,7 +1010,7 @@ struct MessageBubbleView: View {
                     .allowsHitTesting(false)
             }
         }
-        .messageActions(title: "Payment", preview: displayText) {
+        .messageActions(cornerRadius: 18) {
             var actions: [MessageAction] = [
                 .copyMessage { handleCopy(displayText, toast: "Message copied to clipboard.") }
             ]
@@ -1282,7 +1286,7 @@ struct KaChatInternalLinkCardView: View {
         // matches LinkPreviewCardView's identical pairing.
         .onTapGesture(count: 2) { onDoubleTap?() }
         .onTapGesture { KaChatLinkRouter.open(match.link, fromChat: true) }
-        .messageActions(title: "KaChat Link", preview: match.url.absoluteString) { linkActions }
+        .messageActions(cornerRadius: 14) { linkActions }
         .task(id: match.url) {
             guard case .kaPost(let txId) = match.link else { return }
             kaPostPreview = KaPostPreviewLoader.cached(txId)
@@ -1840,7 +1844,7 @@ struct LazyImageBubble: View {
         .onTapGesture(count: 1) {
             openPreview()
         }
-        .messageActions(title: "File", preview: media.name) {
+        .messageActions(cornerRadius: 12) {
             var actions: [MessageAction] = [
                 MessageAction(title: "Copy File Name", subtitle: "Copies the name to your clipboard.", systemImage: "doc.on.doc") {
                     handleCopy(media.name, toast: "File name copied.")
@@ -2650,7 +2654,7 @@ private struct AudioBubble: View {
         .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray5))
         .foregroundColor(isOutgoing ? .white : .primary)
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .messageActions(title: "Voice Message") {
+        .messageActions {
             var actions: [MessageAction] = [
                 MessageAction(title: "Save Audio", subtitle: "Saves or shares the recording as a file.", systemImage: "square.and.arrow.down") {
                     showShareSheet = true
@@ -2749,7 +2753,7 @@ struct PhotoPartsPlaceholderBubble: View {
         .frame(width: 220, height: 160)
         .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray5))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .messageActions(title: "Photo") {
+        .messageActions {
             var actions: [MessageAction] = []
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: input.anchorTxId) {
                 actions.append(.explorer(url))
@@ -3117,7 +3121,7 @@ private struct MultipartAudioBubble: View {
         .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray5))
         .foregroundColor(isOutgoing ? .white : .primary)
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .messageActions(title: "Voice Message") {
+        .messageActions {
             var actions: [MessageAction] = [
                 MessageAction(title: "Save Audio", subtitle: "Saves or shares the recording as a file.", systemImage: "square.and.arrow.down") {
                     showShareSheet = true
@@ -4190,10 +4194,10 @@ private struct ShareableImage: Transferable {
 /// the layout code wasn't worth the added complexity.
 private extension View {
     /// Long-press "View in Explorer" for any chess bubble (invite/live card/log entry) - mirrors
-    /// `messageTextBubble`'s own long-press sheet, scoped down to just the one action since a
+    /// `messageTextBubble`'s own hold menu, scoped down to just the one action since a
     /// chess envelope's own JSON isn't meaningful to offer as "Copy Message".
     func chessExplorerMenu(txId: String, settingsViewModel: SettingsViewModel, onRetry: (() -> Void)? = nil) -> some View {
-        messageActions(title: "Chess") {
+        messageActions {
             var actions: [MessageAction] = []
             if let onRetry { actions.append(.retry(onRetry)) }
             if let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {

@@ -215,8 +215,18 @@ struct WalletView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard let id = TokenRoute.pending else { return }
             TokenRoute.pending = nil
+            // whatever else was pushed here makes room (audit 2026-12-03 L9)
+            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart
             showAssets = false
-            openToken = TokenWallet.shared.tokens.first(where: { $0.id == id }) ?? .kusdt
+            showPortfolio = false
+            showColdStorage = false
+            showPriceChart = false
+            let token = TokenWallet.shared.tokens.first(where: { $0.id == id }) ?? .kusdt
+            guard !wasPushed else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { openToken = token }
+                return
+            }
+            openToken = token
         }
     }
 
@@ -624,13 +634,14 @@ struct WalletSquare: View {
     }
 }
 
-/// How many Cold Storage accounts are watched.
+/// How many Cold Storage accounts are watched, multisig wallets too.
 private struct ColdStorageCountText: View {
     @EnvironmentObject private var walletManager: WalletManager
     @ObservedObject private var manager = ColdStorageManager.shared
+    @ObservedObject private var multisig = MultisigManager.shared
 
     var body: some View {
-        Text(verbatim: "\(manager.accounts.count)")
+        Text(verbatim: "\(manager.accounts.count + (MultisigManager.isAvailable ? multisig.wallets.count : 0))")
             .foregroundColor(.secondary)
             .task(id: walletManager.currentWallet?.publicAddress) { manager.ensureTiedToSignedInAccount() }
     }

@@ -358,6 +358,7 @@ final class PublicChatService: ObservableObject {
             settledWhileIndexerDown = []
             deepBackfilledChannels = []
             olderHistoryCursor = [:]
+            editsWaitingForTarget = [:]
             historyStartReached = []
             deepBackfillResume = [:]
             deepBackfillFloor = [:]
@@ -570,7 +571,7 @@ final class PublicChatService: ObservableObject {
     private func settlePushedRoomWindow(_ channel: String) async {
         guard let entry = pushedRoomWindows[channel] else { return }
         guard !entry.txIds.isEmpty else { return }
-        let held = Set(await store.messageIds(forChannel: channel).map { $0.lowercased() })
+        let held = await store.heldIds(among: Array(entry.txIds), inChannel: channel)
         let waiting = entry.txIds.filter { !held.contains($0) }
         if waiting.isEmpty {
             pushedRoomWindows[channel] = nil
@@ -618,7 +619,7 @@ final class PublicChatService: ObservableObject {
                 await self?.refreshFromIndexerNow(channel: channel) ?? false
             } ?? false
             guard ok, let wanted, Self.isTxIdShaped(wanted) else { return }
-            if await store.messageIds(forChannel: channel).contains(where: { $0.lowercased() == wanted }) {
+            if await !store.heldIds(among: [wanted], inChannel: channel).isEmpty {
                 await settlePushedRoomWindow(channel)
                 return
             }
@@ -698,9 +699,9 @@ final class PublicChatService: ObservableObject {
             let rows = page.messages
                 .filter { !hidden.contains($0.senderAddress) && !Self.isControlEnvelope($0.content) }
                 .map { (id: $0.txId, channel: channel, senderAddress: $0.senderAddress, content: $0.content, blockTime: $0.blockTime) }
-            let known = await store.messageIds(forChannel: channel)
+            let known = await store.heldIds(among: rows.map(\.id), inChannel: channel)
             guard isCurrentWallet(generation) else { return false }
-            let fresh = rows.filter { !known.contains($0.id) }
+            let fresh = rows.filter { !known.contains($0.id.lowercased()) }
             let firstPass = !sweptChannels.contains(channel)
             sweptChannels.insert(channel)
             var changed = false
@@ -719,7 +720,7 @@ final class PublicChatService: ObservableObject {
                     if store.updateBlockTime(id: row.id, blockTime: row.blockTime) { changed = true }
                     // Only a row the store already held: a fresh one is inserted below with this
                     // time, and is marked on the next poll once it is surely there.
-                    if store.isReady, known.contains(row.id) {
+                    if store.isReady, known.contains(row.id.lowercased()) {
                         markApplied(key, channel: channel)
                         markApplied(Self.indexerTimedKey(row.id), channel: channel)
                     }
@@ -1321,6 +1322,7 @@ final class PublicChatService: ObservableObject {
         // pages the room in again.
         deepBackfilledChannels.remove(normalized)
         olderHistoryCursor[normalized] = nil
+        editsWaitingForTarget[normalized] = nil
         historyStartReached.remove(normalized)
         deepBackfillResume[normalized] = nil
         deepBackfillFloor[normalized] = nil
@@ -1841,6 +1843,9 @@ final class PublicChatService: ObservableObject {
 
     /// One page of indexer rows into the room: edits and reactions to their indexes, the
     /// rest into the store, the room reloaded when anything was new.
+    /// Edits whose message hasn't come yet (history pages come newest first), per room.
+    private var editsWaitingForTarget: [String: [PublicChatStore.IncomingEdit]] = [:]
+
     private func mergeIndexerRows(_ page: [PublicChatIndexerClient.IndexedPublicChat], channel: String, prune: Bool, generation: Int, reload: Bool = true) async {
         guard isCurrentWallet(generation) else { return }
         let hidden = store.hiddenSenderAddresses(forChannel: channel)
@@ -1876,6 +1881,18 @@ final class PublicChatService: ObservableObject {
                 reactionTxId: row.txId, blockTime: row.blockTime
             ))
         }
+        // The page's messages before its edits: an edit counts only once the message it changes is here, and one
+        // that came first used to wait for a restart (audit 2026-12-03 M19). Those of messages on pages still to
+        // come wait for them.
+        let rows = visible
+            .filter { !Self.isControlEnvelope($0.content) }
+            .map { (id: $0.txId, channel: channel, senderAddress: $0.senderAddress, content: $0.content, blockTime: $0.blockTime) }
+        var insertedCount = await insertRoomMessages(rows).count
+        guard isCurrentWallet(generation) else { return }
+        let editsHere = Set(incomingEdits.map(\.editTxId))
+        if insertedCount > 0, let waiting = editsWaitingForTarget[channel] {
+            incomingEdits += waiting.filter { !editsHere.contains($0.editTxId) }
+        }
         if !incomingReactions.isEmpty || !incomingEdits.isEmpty {
             let storeReady = store.isReady
             let result = await store.applyIncoming(reactions: incomingReactions, edits: incomingEdits, channel: channel)
@@ -1888,15 +1905,12 @@ final class PublicChatService: ObservableObject {
             // Edits only once they land: one met before its target message (history pages come
             // newest first) has to be tried again when the target arrives.
             for editTxId in result.appliedEditTxIds { markApplied(editTxId, channel: channel) }
+            let unmatched = incomingEdits.filter { !result.appliedEditTxIds.contains($0.editTxId) }
+            editsWaitingForTarget[channel] = unmatched.isEmpty ? nil : Array(unmatched.suffix(500))
             if result.reactionsChanged { loadReactions(for: channel) }
             if !result.appliedEditTxIds.isEmpty { loadEdits(for: channel) }
         }
 
-        let rows = visible
-            .filter { !Self.isControlEnvelope($0.content) }
-            .map { (id: $0.txId, channel: channel, senderAddress: $0.senderAddress, content: $0.content, blockTime: $0.blockTime) }
-        var insertedCount = await insertRoomMessages(rows).count
-        guard isCurrentWallet(generation) else { return }
         if Self.serviceChannels.contains(channel) {
             // Rows this phone sent carry its own clock until the chain's time reaches us -
             // see processPublicChatHits.
@@ -1945,7 +1959,8 @@ final class PublicChatService: ObservableObject {
         before: Int64?,
         base: String,
         channel: String,
-        generation: Int
+        generation: Int,
+        onFirstMiss: Bool = false
     ) async {
         guard PublicChatIndexerClient.isAppWideIndexer(base), Self.isIndexerTracked(channel),
               !Self.serviceChannels.contains(channel), !Self.hiddenIndexerRooms.contains(channel), !page.isEmpty,
@@ -1968,7 +1983,7 @@ final class PublicChatService: ObservableObject {
         // reader is looking at it now, and a deleted message mustn't sit there until the next
         // read. Background reads keep the second miss. One taken by mistake comes back with the
         // next read that has it.
-        let needed = firstMissRemovesChannels.remove(channel) != nil ? 1 : 2
+        let needed = onFirstMiss || firstMissRemovesChannels.remove(channel) != nil ? 1 : 2
         var gone = Set<String>()
         for row in considered {
             let key = "\(channel)|\(row.id.lowercased())"
@@ -2410,7 +2425,10 @@ final class PublicChatService: ObservableObject {
             return
         }
         let edge = min(oldest, olderHistoryCursor[channel] ?? oldest)
-        if olderHistoryCursor[channel] != edge { olderHistoryCursor[channel] = edge }
+        if olderHistoryCursor[channel] != edge {
+            olderHistoryCursor[channel] = edge
+            if isViewing(channel: channel) { loadMessages(for: channel) }
+        }
     }
 
     /// Widens the room's window by another `roomWindowSize` and reloads it, paging older history
@@ -2437,6 +2455,11 @@ final class PublicChatService: ObservableObject {
                 )
                 guard isCurrentWallet(generation) else { return true }
                 await mergeIndexerRows(page.messages, channel: channel, prune: false, generation: generation, reload: false)
+                guard isCurrentWallet(generation) else { return true }
+                // a page the reader asked for may never be read again: what it doesn't have goes now
+                // (audit 2026-12-03 L12)
+                await dropRowsTheIndexerNoLongerHas(page.messages, before: before, base: base, channel: channel,
+                                                    generation: generation, onFirstMiss: true)
                 guard isCurrentWallet(generation) else { return true }
                 // The oldest millisecond again, as the backfill pages (`fetchFromIndexerAndMerge`).
                 let pageOldest = page.messages.map(\.blockTime).min()
@@ -2481,14 +2504,18 @@ final class PublicChatService: ObservableObject {
         messageLoadGeneration[channel] = generation
         let limit = windowSize(for: channel)
         let walletAtStart = walletGeneration
-        let rows = await store.messages(forChannel: channel, newestLimit: limit)
+        let held = await store.messages(forChannel: channel, newestLimit: limit)
+        // Rows from before a gap the indexer hasn't filled yet stay out of sight until Load earlier reaches them:
+        // after a month away they sat right above today's, as if nothing were missing (audit 2026-12-03 L14).
+        let edge = isViewing(channel: channel) ? olderHistoryCursor[channel] : nil
+        let rows = edge.map { edge in held.filter { $0.blockTime >= edge - 1 } } ?? held
         // A read of the store the account had before a switch is not this account's room (and
         // nothing a caller waits for: true, so `reloadMessagesNow` doesn't try again).
         guard isCurrentWallet(walletAtStart) else { return true }
         guard messageLoadGeneration[channel] == generation else { return false }
         // Only an open room's read says whether older history is left (a summary read is short).
         if let limit, isViewing(channel: channel) {
-            if rows.count < limit { windowExhausted.insert(channel) } else { windowExhausted.remove(channel) }
+            if held.count < limit { windowExhausted.insert(channel) } else { windowExhausted.remove(channel) }
         }
         // Reaction envelopes are never rendered as message rows - drop any that made it into
         // the message table (rows scanned by an app version that predates reactions).

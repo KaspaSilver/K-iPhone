@@ -2112,18 +2112,15 @@ private struct PublicChatMessageRow: View, Equatable {
                     // long-press menu on top of it would fight it. Matches group bubbles.
                     // Extracted: this menu's branches inside `bubble`'s already-long
                     // chain is what the type checker gives up on.
-                    .messageActions(title: voicePayload == nil ? "Message" : "Voice Message",
-                                    preview: voicePayload == nil ? displayText : nil) {
+                    .messageActions(link: $linkMenuURL, linkActions: { url in
+                        [
+                            .openLink { KaChatLinkRouter.openAnywhere(url) },
+                            .copyLink { UIPasteboard.general.string = url.absoluteString }
+                        ]
+                    }) {
                         bubbleActions(voicePayload: voicePayload)
                     }
             }
-        }
-        .sheet(item: Binding(get: { linkMenuURL.map(IdentifiedURL.init) }, set: { if $0 == nil { linkMenuURL = nil } })) { wrapper in
-            LinkActionsSheet(
-                url: wrapper.url,
-                onOpen: { KaChatLinkRouter.openAnywhere(wrapper.url) },
-                onCopy: { UIPasteboard.general.string = wrapper.url.absoluteString }
-            )
         }
             // Overlays are attached HERE - to the content-hugging Group, BEFORE the
             // `.frame(maxWidth: 280)` below - exactly like 1:1's `MessageBubbleView` and group

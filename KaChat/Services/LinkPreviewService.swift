@@ -971,6 +971,10 @@ actor LinkPreviewService {
             return await existing.value
         }
 
+        // A picture on another host than its page's: a public one only (audit 2026-12-03 L8).
+        guard let imageHost = url.host?.lowercased(),
+              imageHost == referer.host?.lowercased() || Self.isPublicHost(imageHost) else { return nil }
+
         let task = Task<Data?, Never> { [weak self] in
             guard let self else { return nil }
             // First: browser UA (session default) + Referer. Fallback: Meta's crawler UA with no Referer -
@@ -1052,6 +1056,11 @@ actor LinkPreviewService {
             return true
         }
         guard new.scheme?.lowercased() == "https" else { return false }
+        return isPublicHost(host)
+    }
+
+    /// Not a machine on the person's own network: a link, or the picture a page names, can come from anyone.
+    private nonisolated static func isPublicHost(_ host: String) -> Bool {
         if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") || !host.contains(".") {
             return false
         }
@@ -1338,6 +1347,11 @@ actor LinkPreviewService {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             AppLog.log("[LinkPreview] rejected non-http(s) scheme for %@", LinkPreviewService.logLabel(url))
             return nil
+        }
+        // A link to the person's own network is never opened by itself, but for their own Nextcloud there.
+        if let host = url.host?.lowercased(), !Self.isPublicHost(host) {
+            let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
+            guard host == own else { return nil }
         }
 
         // A KaPost card: the page must be on the allow-list, and so must every redirect.

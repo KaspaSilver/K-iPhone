@@ -174,7 +174,7 @@ extension ChatService {
             let delay = messageStoreReloadMinInterval - elapsed
             let task = Task { @MainActor [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(max(delay, 0) * 1_000_000_000))
-                guard let self else { return }
+                guard let self, !Task.isCancelled else { return }
                 self.lastMessageStoreReloadAt = Date()
                 await self._loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
                 self.messageStoreReloadTask = nil
@@ -193,6 +193,8 @@ extension ChatService {
             return
         }
         guard let key = messageEncryptionKey() else { return }
+        // An account switch during any wait below drops this load: its chats are the last account's.
+        guard let walletAddress = WalletManager.shared.currentWallet?.publicAddress else { return }
         // Only what the merge below keeps anyway (see `fetchConversationWindows`): this runs on
         // every reload, and fetching the wallet's whole history to trim it to
         // a window per chat was a recurring multi-second spike while texting, not a launch cost.
@@ -201,7 +203,11 @@ extension ChatService {
             window: Self.inMemoryConversationWindowSize
         )
         let meta = await messageStore.fetchConversationMeta()
-        guard !messages.isEmpty || !meta.isEmpty else { return }
+        guard isActiveWallet(walletAddress) else { return }
+        guard !messages.isEmpty || !meta.isEmpty else {
+            if isMessageStoreReadyForCurrentWallet() { conversationsHydratedFor = walletAddress }
+            return
+        }
 
         // Debug: count messages with/without content
         let withContent = messages.filter { !$0.message.isSentPlaceholder }.count
@@ -271,7 +277,8 @@ extension ChatService {
             )
         }.value
 
-        guard !merged.isEmpty else { return }
+        guard !merged.isEmpty, isActiveWallet(walletAddress) else { return }
+        conversationsHydratedFor = walletAddress
         resetOlderHistoryPaginationState(for: allContactAddresses)
 
         // `merged` was built from `existingConversations`, a snapshot of `conversations` taken
@@ -990,6 +997,64 @@ extension ChatService {
         return stored
     }
 
+    // MARK: - Read state across an account switch
+
+    private func historyReadThroughKey(for address: String) -> String {
+        "kachat_history_read_through_\(address.lowercased())"
+    }
+
+    /// Log Out and an account switch: how far this account's messages had been fetched here. The
+    /// switch forgets the sync cursors, so signing in again re-reads every chat from the start,
+    /// and nothing mined before this is new (2026-12-03: past messages all came back unread).
+    /// Ten minutes short of it, as every sync reads that much again. Call while the account is
+    /// still signed in, before `resetForNewWallet`.
+    func rememberReadStateBeforeLeaving(_ address: String) {
+        flushPendingChatListSnapshotForBackground()
+        ReadStatusSyncManager.shared.flushAllPending()
+        // 0 while its first sync after a switch hasn't finished: what was saved before stands.
+        guard lastPollTime > syncReorgBufferMs else { return }
+        let through = max(Int64(lastPollTime - syncReorgBufferMs), historyReadThroughMs(for: address))
+        userDefaults.set(Int(through), forKey: historyReadThroughKey(for: address))
+        cachedHistoryReadThrough = (address, through)
+    }
+
+    func historyReadThroughMs(for address: String?) -> Int64 {
+        guard let address, !address.isEmpty else { return 0 }
+        if let cached = cachedHistoryReadThrough, cached.address == address { return cached.blockTimeMs }
+        let stored = Int64(userDefaults.integer(forKey: historyReadThroughKey(for: address)))
+        cachedHistoryReadThrough = (address, stored)
+        return stored
+    }
+
+    /// Everything at or before this is history for `address`, never new mail: the import moment,
+    /// or how far it had been fetched when it was last left.
+    func historyFloorMs(for address: String?) -> Int64 {
+        max(walletImportBaselineMs(for: address), historyReadThroughMs(for: address))
+    }
+
+    func removeHistoryReadThrough(forWallet address: String) {
+        userDefaults.removeObject(forKey: historyReadThroughKey(for: address))
+        if cachedHistoryReadThrough?.address.lowercased() == address.lowercased() { cachedHistoryReadThrough = nil }
+    }
+
+    /// The saved read cursors, before any sync adds a message: a sync that ran ahead of the
+    /// store's load counted re-read history as unread, and the load keeps the larger count. A chat
+    /// with nothing unread and no cursor of its own is read through its last message.
+    func seedReadCursorsIfNeeded() async {
+        guard let address = WalletManager.shared.currentWallet?.publicAddress,
+              readCursorsSeededFor != address, isMessageStoreReadyForCurrentWallet() else { return }
+        let meta = await messageStore.fetchConversationMeta()
+        guard isActiveWallet(address), readCursorsSeededFor != address else { return }
+        for (contact, saved) in meta {
+            var cursor = saved.lastReadBlockTime
+            if cursor == 0, saved.unreadCount == 0, let last = saved.lastMessageAt {
+                cursor = Int64(last.timeIntervalSince1970 * 1000)
+            }
+            readCursorByAddress[contact] = max(readCursorByAddress[contact] ?? 0, cursor)
+        }
+        readCursorsSeededFor = address
+    }
+
     /// Drops only the INCOMING-direction cursors for the given contacts, so the next fetch for
     /// those objects starts from the caller-supplied fallback instead of the stored block time.
     /// Incoming contextual keys are "ctx|in|<contactAddress>|<alias>[|<contactAddress>]" - the
@@ -1287,6 +1352,13 @@ extension ChatService {
         Task { [weak self] in
             await self?.writeDirtyConversations(owner: owner, allowMaintenance: false)
         }
+    }
+
+    /// Signing out: what is dirty is written while this account's store is still the open one.
+    func saveDirtyConversationsBeforeLeaving(_ owner: String) async {
+        messageSyncTask?.cancel()
+        messageStoreSyncTrailingPending = false
+        await writeDirtyConversations(owner: owner, allowMaintenance: false)
     }
 
     private func writeDirtyConversations(owner: String?, allowMaintenance: Bool) async {

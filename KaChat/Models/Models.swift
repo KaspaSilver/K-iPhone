@@ -1010,6 +1010,7 @@ enum MessageReplyCodec {
             // same way the NSE's `reactionPreviewText` does for push bodies.
             return "Reacted \(reaction.emoji)"
         }
+        if let multisig = MultisigMessage.preview(of: unwrapped) { return multisig }
         if VoiceMessageSniff.isVoiceMessage(unwrapped) {
             return "🎤 Audio message"
         }
@@ -2441,32 +2442,6 @@ extension KaspaUnit {
     }
 }
 
-/// App-wide appearance override. "System" (the default) just follows the device's own Light/Dark
-/// Mode setting like any well-behaved app — Light/Dark force one specific appearance regardless
-/// of what the device is currently set to.
-enum AppAppearance: String, Codable, CaseIterable {
-    case system
-    case light
-    case dark
-
-    var displayName: String {
-        switch self {
-        case .system: return "System"
-        case .light: return "Light"
-        case .dark: return "Dark"
-        }
-    }
-
-    /// nil tells SwiftUI's `.preferredColorScheme` to defer to the device setting.
-    var colorScheme: ColorScheme? {
-        switch self {
-        case .system: return nil
-        case .light: return .light
-        case .dark: return .dark
-        }
-    }
-}
-
 /// In-app language override, independent of the device's system language. `.system` (the
 /// default) means "follow the device setting" - the app never touches `AppleLanguages` in that
 /// case, so it behaves exactly as it did before this setting existed. Any other case persists a
@@ -2931,7 +2906,6 @@ struct AppSettings: Codable {
     var quickReactionEmojis: [String]?
 
     // Customization
-    var appearance: AppAppearance
     var language: AppLanguage
     var currency: AppCurrency
 
@@ -3155,7 +3129,6 @@ struct AppSettings: Codable {
             addressActivityNotificationsEnabled: true,
             showFeeEstimate: true,
             quickReactionEmojis: defaultQuickReactionEmojis,
-            appearance: .system,
             language: .system,
             currency: .usDollar,
             biometricSeedPhraseEnabled: true,
@@ -3202,7 +3175,6 @@ struct AppSettings: Codable {
         /// ignored.
         case kaPostsCooldownEnabled = "kaPostsCooldownOn"
         case quickReactionEmojis
-        case appearance
         case language
         case currency
         case biometricSeedPhraseEnabled
@@ -3255,7 +3227,6 @@ struct AppSettings: Codable {
         kaPostsTipAsset: KaPostsTipAsset? = nil,
         kaPostsCooldownEnabled: Bool = false,
         quickReactionEmojis: [String]? = nil,
-        appearance: AppAppearance = .system,
         language: AppLanguage = .system,
         currency: AppCurrency = .usDollar,
         biometricSeedPhraseEnabled: Bool = true,
@@ -3296,7 +3267,6 @@ struct AppSettings: Codable {
         self.kaPostsTipAsset = kaPostsTipAsset
         self.kaPostsCooldownEnabled = kaPostsCooldownEnabled
         self.quickReactionEmojis = quickReactionEmojis
-        self.appearance = appearance
         self.language = language
         self.currency = currency
         self.biometricSeedPhraseEnabled = biometricSeedPhraseEnabled
@@ -3367,7 +3337,6 @@ struct AppSettings: Codable {
         kaPostsTipAsset = (try? container.decodeIfPresent(KaPostsTipAsset.self, forKey: .kaPostsTipAsset)) ?? nil
         kaPostsCooldownEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .kaPostsCooldownEnabled)) ?? false
         quickReactionEmojis = try container.decodeIfPresent([String].self, forKey: .quickReactionEmojis)
-        appearance = try container.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .system
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         currency = try container.decodeIfPresent(AppCurrency.self, forKey: .currency) ?? .usDollar
         biometricSeedPhraseEnabled = try container.decodeIfPresent(Bool.self, forKey: .biometricSeedPhraseEnabled) ?? true
@@ -3468,7 +3437,6 @@ struct AppSettings: Codable {
         try container.encodeIfPresent(kaPostsTipAsset, forKey: .kaPostsTipAsset)
         try container.encode(kaPostsCooldownEnabled, forKey: .kaPostsCooldownEnabled)
         try container.encodeIfPresent(quickReactionEmojis, forKey: .quickReactionEmojis)
-        try container.encode(appearance, forKey: .appearance)
         try container.encode(language, forKey: .language)
         try container.encode(currency, forKey: .currency)
         try container.encode(biometricSeedPhraseEnabled, forKey: .biometricSeedPhraseEnabled)

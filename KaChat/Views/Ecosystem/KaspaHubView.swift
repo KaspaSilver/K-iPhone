@@ -17,8 +17,7 @@ final class DockLayout: ObservableObject {
     /// Kaspa Hub's grid, in order: every other tab.
     @Published private(set) var hub: [AppTab]
     /// Sections switched off in Settings > Appearance > Kaspa Hub (owner, 2026-11-28): left out
-    /// of the menu. Posts is in it too, from Settings > Chats & Posts: off is the whole feature off
-    /// (`KaPostsFeature`), and it leaves the dock.
+    /// of the menu. Never Posts: it can't be turned off (owner, 2026-12-03).
     @Published private(set) var hidden: Set<AppTab>
 
     /// The hidden sections, comma-separated raw values (a string, so `@AppStorage` can watch it).
@@ -32,8 +31,9 @@ final class DockLayout: ObservableObject {
         hiddenSet(from: UserDefaults.standard.string(forKey: hiddenKey) ?? "").contains(tab)
     }
 
+    /// Posts is left out: it was switched off here before 2026-12-03, and is on for everyone since.
     nonisolated static func hiddenSet(from raw: String) -> Set<AppTab> {
-        Set(raw.split(separator: ",").compactMap { AppTab(rawValue: String($0)) })
+        Set(raw.split(separator: ",").compactMap { AppTab(rawValue: String($0)) }).subtracting([.kaposts])
     }
 
     /// The sections the menu lists. One: a Kaspa Hub tap opens it, no menu. None: no Kaspa Hub.
@@ -70,27 +70,19 @@ final class DockLayout: ObservableObject {
         UserDefaults.standard.set(order.map(\.rawValue), forKey: Self.orderKey)
     }
 
-    /// Every section switched off: Kaspa Hub leaves the dock. Posts switched off: so does Posts.
+    /// Every section switched off: Kaspa Hub leaves the dock.
     private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
-        dock.filter { tab in
-            switch tab {
-            case .hub: return hub.contains { !hidden.contains($0) }
-            case .kaposts: return !hidden.contains(.kaposts)
-            default: return true
-            }
-        }
+        dock.filter { $0 != .hub || hub.contains { !hidden.contains($0) } }
     }
 
     /// Settings > Appearance > Kaspa Hub's Save: every section's switch at once, so the dock
     /// changes only then (owner, 2026-11-28).
     func setHidden(_ updated: Set<AppTab>) {
         guard updated != hidden else { return }
-        let postsChanged = updated.contains(.kaposts) != hidden.contains(.kaposts)
         hidden = updated
         UserDefaults.standard.set(updated.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.hiddenKey)
         let newDock = Self.dock(AppTab.defaultDock, hub: hub, hidden: updated)
         if newDock != dock { dock = newDock }
-        if postsChanged { KaPostsFeature.didChange() }
     }
 
     /// A stored arrangement made whole: Kaspa Hub in the dock, no tab twice, at most five in the
@@ -819,7 +811,7 @@ struct KaspaHubMenu: View {
 
 /// Settings > Appearance > Kaspa Hub (owner, 2026-11-28): a switch per section, in the menu's
 /// order. Off, it leaves the menu; one left on, Kaspa Hub opens it with no menu; none, Kaspa Hub
-/// leaves the dock. Posts off turns the feature off, its notifications too (`KaPostsFeature`).
+/// leaves the dock.
 struct KaspaHubSettingsView: View {
     @ObservedObject private var layout = DockLayout.shared
     @Environment(\.dismiss) private var dismiss

@@ -78,6 +78,8 @@ final class AddressActivityNotifier: ObservableObject {
     /// (`ColdStorageAddressCache`), so the sets fill in a moment after the accounts change.
     private var coldFingerprint = ""
     private var coldOwnSet: Set<String> = []
+    /// Which multisig wallet each of its addresses belongs to.
+    private var multisigWalletOf: [String: UUID] = [:]
     private var coldNotifySet: Set<String> = []
     /// The account each cold address belongs to, for the notification's wording.
     private var coldAccountLabels: [String: String] = [:]
@@ -289,7 +291,7 @@ final class AddressActivityNotifier: ObservableObject {
 
             // Fast path: the tx spends FROM one of our watched addresses in this same
             // batch - self-send (change, consolidation, withdrawal...), suppress silently.
-            if let removed = removedByTxId[txId], !removed.isDisjoint(with: ownAll) {
+            if let removed = removedByTxId[txId], hitAddresses.allSatisfy({ isOwnTransfer(from: removed, to: $0, ownAll: ownAll) }) {
                 markHandled(txId: txId, wallet: wallet.publicAddress)
                 Task { await self.refreshBaselines(for: hitAddresses, wallet: wallet.publicAddress) }
                 continue
@@ -423,7 +425,10 @@ final class AddressActivityNotifier: ObservableObject {
             .compactMap { $0.previousOutpointAddress }
             .filter { !$0.isEmpty }
         if !inputAddresses.isEmpty {
-            isSelfSend = inputAddresses.contains { ownAddresses.contains($0) }
+            // a multisig wallet's other signers paying you: their payment counts, its change doesn't
+            let outside = hits.filter { !isOwnTransfer(from: inputAddresses, to: $0.address, ownAll: ownAddresses) }
+            isSelfSend = outside.isEmpty
+            if !isSelfSend { hits = outside }
         }
         // The amounts come from the transaction itself: its outputs to each of our addresses
         // the batch named.
@@ -461,6 +466,17 @@ final class AddressActivityNotifier: ObservableObject {
 
         await refreshBaselines(for: tracked.union(hits.map { $0.address }), wallet: walletAddress)
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+    }
+
+    /// Whether what `address` got comes from the same person: anything spent from an address of theirs. A
+    /// multisig wallet is shared, so what it sends is only its own when it stays inside it (what this phone
+    /// sends from one is marked handled by `markOwnTransaction`).
+    private func isOwnTransfer<Inputs: Sequence>(from inputs: Inputs, to address: String, ownAll: Set<String>) -> Bool where Inputs.Element == String {
+        inputs.contains { input in
+            guard ownAll.contains(input) else { return false }
+            guard let wallet = multisigWalletOf[input] else { return true }
+            return multisigWalletOf[address] == wallet
+        }
     }
 
     // MARK: - Catch-up attribution
@@ -548,7 +564,7 @@ final class AddressActivityNotifier: ObservableObject {
             let inputAddresses = (tx.inputs ?? [])
                 .compactMap { $0.previousOutpointAddress }
                 .filter { !$0.isEmpty }
-            let isSelfSend = !inputAddresses.isEmpty && inputAddresses.contains { ownAll.contains($0) }
+            let isSelfSend = isOwnTransfer(from: inputAddresses, to: address, ownAll: ownAll)
             markHandled(txId: tx.transactionId, wallet: walletAddress)
             if !isSelfSend {
                 let blockTime = tx.blockTime ?? 0
@@ -624,7 +640,7 @@ final class AddressActivityNotifier: ObservableObject {
             // old coin dropped from it would come back as a new receive (audit 2026-12-01-3 N1).
             if floor > 0, let blockTime = tx.blockTime, blockTime <= floor { continue }
             let inputAddresses = (tx.inputs ?? []).compactMap { $0.previousOutpointAddress }.filter { !$0.isEmpty }
-            if inputAddresses.contains(where: { ownAll.contains($0) }) { continue }
+            if isOwnTransfer(from: inputAddresses, to: address, ownAll: ownAll) { continue }
             let toAddress = tx.outputs
                 .filter { $0.scriptPublicKeyAddress == address }
                 .reduce(UInt64(0)) { Self.saturatingAdd($0, $1.amount) }
@@ -840,8 +856,12 @@ final class AddressActivityNotifier: ObservableObject {
     private func refreshColdCaches(wallet: String, network: NetworkType, walletChanged: Bool) {
         let cold = ColdStorageManager.shared
         let accounts = cold.accounts
+        // KasSigner multisig wallets, mainnet only
+        let multisig = network == .mainnet ? MultisigManager.shared.wallets : []
         let fingerprint = ([wallet, network.rawValue, String(cold.hiddenRevision)] + accounts.map {
             "\($0.kpubString)|\($0.maxAddressIndex)|\($0.notifyOnReceive)|\($0.label)|\($0.quantumAddresses.map(\.address).joined(separator: "+"))"
+        } + multisig.map {
+            "\($0.group.descriptor)|\($0.notifyOnReceive)|\($0.label)|\($0.branch)|\($0.lastReceive)|\($0.nextChange)|\($0.highest.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: "+"))"
         }).joined(separator: ",")
         guard fingerprint != coldFingerprint else { return }
         coldFingerprint = fingerprint
@@ -854,16 +874,23 @@ final class AddressActivityNotifier: ObservableObject {
             coldAbsorbPending = []
         }
         coldAbsorbPending.formUnion(accounts.filter { $0.notifyOnReceive && coldNotifyFlags[$0.id] == false }.map(\.id))
+        coldAbsorbPending.formUnion(multisig.filter { $0.notifyOnReceive && coldNotifyFlags[$0.id] == false }.map(\.id))
         let switchedOn = coldAbsorbPending
-        coldNotifyFlags = Dictionary(accounts.map { ($0.id, $0.notifyOnReceive) }, uniquingKeysWith: { _, b in b })
+        coldNotifyFlags = Dictionary(accounts.map { ($0.id, $0.notifyOnReceive) } + multisig.map { ($0.id, $0.notifyOnReceive) },
+                                     uniquingKeysWith: { _, b in b })
         coldDeriveTask?.cancel()
-        guard !accounts.isEmpty else {
+        guard !accounts.isEmpty || !multisig.isEmpty else {
             let watchedBefore = coldNotifySet
             coldOwnSet = []
             coldNotifySet = []
             coldAccountLabels = [:]
             coldDeriveTask = nil
-            if !watchedBefore.isEmpty { ChatService.shared.checkAndResubscribeIfNeeded() }
+            multisigWalletOf = [:]
+            if !watchedBefore.isEmpty {
+                ChatService.shared.checkAndResubscribeIfNeeded()
+                // the push service stops watching the last one too
+                Self.pushAddressesMayHaveChanged()
+            }
             return
         }
         // Watched (and notifying) are the addresses each account shows; hidden ones are empty
@@ -876,6 +903,7 @@ final class AddressActivityNotifier: ObservableObject {
             var notify = Set<String>()
             var absorb = Set<String>()
             var labels: [String: String] = [:]
+            var walletOf: [String: UUID] = [:]
             for account in accounts {
                 let derived = await ColdStorageAddressCache.shared.addressesInBackground(
                     kpub: account.kpubString, network: network,
@@ -896,9 +924,27 @@ final class AddressActivityNotifier: ObservableObject {
                     }
                 }
             }
+            for wallet in multisig {
+                let places = wallet.places
+                let derived = await Task.detached(priority: .utility) {
+                    places.compactMap { place in (try? wallet.group.address(at: place)).map { (place, $0) } }
+                }.value
+                guard !Task.isCancelled else { return }
+                for (place, address) in derived {
+                    own.insert(address)
+                    walletOf[address] = wallet.id
+                    labels[address] = wallet.label
+                    // any cosigner's receive addresses, a few past the last one seen; change never rings
+                    if wallet.notifyOnReceive, place.chain == MultisigPlace.receive, wallet.notifies(place) {
+                        notify.insert(address)
+                        if switchedOn.contains(wallet.id) { absorb.insert(address) }
+                    }
+                }
+            }
             guard let self, !Task.isCancelled, self.coldFingerprint == fingerprint else { return }
             let watchedChanged = self.coldNotifySet != notify
             self.coldOwnSet = own
+            self.multisigWalletOf = walletOf
             self.coldNotifySet = notify
             self.coldAccountLabels = labels
             self.coldDeriveTask = nil
@@ -922,8 +968,27 @@ final class AddressActivityNotifier: ObservableObject {
         var set = Set<String>()
         if spendingReceiveNotificationsEnabled { set.formUnion(spendingAddressSet) }
         set.formUnion(coldNotifySet)
-        return withoutMuted(set)
+        let all = withoutMuted(set)
+        guard all.count > Self.maxPushWatched, let wallet = cachedWalletAddress else { return all }
+        // The push service keeps the first 200 it's given, so K picks them: what holds Kaspa, then each kind's
+        // newest in turn. Sorted by address, the everyday ones were the ones dropped (audit 2026-12-03 M15).
+        let baselines = loadBaselines(wallet: wallet)
+        let newest = WalletManager.shared.allSpendingAddresses().reversed().filter(all.contains)
+        let lanes: [[String]] = [
+            newest.filter { !$0.hasPrefix("kaspa:p") }, newest.filter { $0.hasPrefix("kaspa:p") },
+            all.subtracting(spendingAddressSet).filter { multisigWalletOf[$0] == nil }.sorted(),
+            all.filter { multisigWalletOf[$0] != nil }.sorted(),
+        ]
+        var picked = Set(all.filter { (baselines[$0] ?? 0) > 0 }.sorted().prefix(Self.maxPushWatched))
+        var at = 0
+        while picked.count < Self.maxPushWatched, lanes.contains(where: { at < $0.count }) {
+            for lane in lanes where at < lane.count && picked.count < Self.maxPushWatched { picked.insert(lane[at]) }
+            at += 1
+        }
+        return picked
     }
+
+    private static let maxPushWatched = 200
 
     /// The push registration follows the Received KAS addresses (it skips an unchanged set).
     static func pushAddressesMayHaveChanged() {

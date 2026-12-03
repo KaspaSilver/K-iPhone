@@ -69,10 +69,6 @@ struct OnboardingView: View {
                     }
                     .ignoresSafeArea()
                 )
-                // The background is dark in both appearances, so the system colors drawn on top
-                // of it have to be their dark variants too - otherwise `.primary` text renders
-                // black on near-black in light mode. Scoped to this subtree.
-                .environment(\.colorScheme, .dark)
             }
             // App-wide settings (Security, Appearance/Language/Currency, Connection,
             // Diagnostics) - reachable with NO account active. Account-tier settings stay in

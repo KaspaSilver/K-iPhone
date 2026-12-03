@@ -126,6 +126,14 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
   same receive again when it opens) and applies the device's switches (Push Notifications off,
   Play sound off) while the app is closed.
 
+- **2026-12-03 - Push registration limits (K audit 2026-12-03 M14, M15).** `validate_registration_limits`
+  (push.rs) refuses a whole registration over 256 watched addresses, 256 blinded group ids or 256
+  aliases, so someone in about six full groups (50 members each, one id per member) got no pushes of
+  any kind. K now sends only its most recent 256 of each, and picks its own 200
+  `watch_only_addresses`. Please raise the group id limit (50 members x 40 groups = 2,000 would do),
+  and the watch-only one to 1,000, and cut a list that's still too long instead of refusing it. K's own
+  caps come off once that's live.
+
 ## Done
 
 - **2026-10-22 - Chess leaderboard periods (This month / All time).** KaChat 77d6038,

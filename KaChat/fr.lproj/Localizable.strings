@@ -1930,8 +1930,6 @@
 "Claim Started" = "Réclamation lancée";
 "The claim didn't start." = "La réclamation n’a pas démarré.";
 "System" = "Système";
-"Light" = "Clair";
-"Dark" = "Sombre";
 "Selected: %@ (1 UTXO)" = "Sélection : %@ (1 UTXO)";
 "Selected: %@ (%lld UTXOs)" = "Sélection : %@ (%lld UTXO)";
 "Reveals the next unused address in this account." = "Affiche la prochaine adresse inutilisée de ce compte.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "Les frais de réseau dépassent un dixième de ce que cela déplace.";
 "Swap Stablecoins" = "Échanger des stablecoins";
 "Which stablecoin?" = "Quel stablecoin ?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "Recevez-en sur une nouvelle adresse, ou achetez-en avec Échanger des stablecoins dans l'onglet Portefeuille.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Recevez-en sur une nouvelle adresse, ou touchez Transaction puis Échanger dans l'onglet Portefeuille.";
 "Swapped %@ for %@" = "%@ échangés contre %@";
 "Swap sent: %@ for %@" = "Échange envoyé : %@ contre %@";
 "Swap Complete" = "Échange terminé";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Construit et vérifié par le propre code de Trestly dans K. Si le pool bouge avant, il recote : il ne continue qu'à ce prix ou mieux, vous redemande pour moins, et ne descend jamais sous le minimum du site.";
 "More stablecoins will show here as K adds them." = "D'autres stablecoins apparaîtront ici quand K les ajoutera.";
 "On Trestly, inside K" = "Sur Trestly, dans K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "Pour échanger des KAS et des kUSDT, ou ajouter au pool, touchez Échanger des stablecoins dans l'onglet Portefeuille et choisissez kUSDT. Le site de Trestly s'ouvre dans K, connecté à l'adresse choisie.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Pour échanger des KAS et des kUSDT, touchez Transaction puis Échanger dans l'onglet Portefeuille. Pour ajouter au pool, touchez Ouvrir Trestly là où vous gérez vos kUSDT : le site de Trestly s'ouvre dans K, connecté à l'adresse choisie.";
 "Trestly asks K to" = "Trestly demande à K de :";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Vos autres apps avec les mêmes mots affichent les mêmes kUSDT et peuvent les envoyer. L’échange se fait ici.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Choisissez ce qu’affiche Kaspa Hub.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Avec une seule section activée, Kaspa Hub l’ouvre directement. Sans aucune, Kaspa Hub quitte le dock.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Désactiver les publications désactive toute la fonctionnalité : elle quitte le profil et ses notifications s’arrêtent.";
 "Tap To Fund Your Chatting Address" = "Touchez pour alimenter votre adresse de discussion";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "Cette publication a été annulée sur le serveur, elle ne sera donc pas envoyée.";
 "Your changes are saved in Drafts." = "Vos modifications sont enregistrées dans les brouillons.";
 "Your changes are saved in that account's Drafts." = "Vos modifications sont enregistrées dans les brouillons de ce compte.";
-"Turn Off Posts?" = "Désactiver les publications ?";
-"Turn Off Posts" = "Désactiver les publications";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 publication programmée sera annulée. Son texte est conservé dans les brouillons.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d publications programmées seront annulées. Leur texte est conservé dans les brouillons.";
 "Swap Outcome Unknown" = "Issue de l'échange inconnue";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Ce montant ne peut pas être envoyé depuis ces pièces sans céder la plus grande partie de la monnaie en frais de réseau. Essayez un montant un peu plus élevé, ou regroupez d'abord cette adresse.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "Cela ne ressemble pas à une clé publique étendue Kaspa (kpub) valide.";
@@ -3752,7 +3745,6 @@
 "Account" = "Compte";
 "Chats & Posts" = "Discussions et publications";
 "Help & About" = "Aide et à propos";
-"Theme" = "Thème";
 "Cache & Photos" = "Cache et photos";
 /* Settings > Advanced */
 "Advanced Settings" = "Avancé";

@@ -361,8 +361,8 @@ struct ChessGameView: View {
             }
             .padding(.top, 8)
             // Re-asserts (never clears) the active-conversation flag `ChatDetailView` already set
-            // when it opened - both on appear and on disappear, since dismissing this full-screen
-            // cover returns to that still-open chat, not away from the conversation. Without this,
+            // when it opened. Not on disappear: the chat under it does that itself as it comes back,
+            // and a board closed by opening another chat marked the old one open again. Without this,
             // a move arriving while this board is on screen could still trigger a notification for
             // a game the user is already watching live, the same redundant-notification bug fixed
             // for Android's separate chess nav destination.
@@ -372,7 +372,6 @@ struct ChessGameView: View {
                 syncClock()
             }
             .onDisappear {
-                chatService.enterConversation(for: contact.address)
                 isBoardVisible = false
                 syncClock()
             }
@@ -1031,7 +1030,7 @@ struct WaitingOnOpponentOverlay: View {
 /// once a second, just after the shown second changes, and every tenth under 10 seconds,
 /// where the chip shows tenths.
 private struct ChessClockChip: View {
-    let label: String
+    let label: LocalizedStringKey
     let isActive: Bool
     /// What the chip shows when `runningSince` began (or always, when it's nil).
     let startMs: Int64

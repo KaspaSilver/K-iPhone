@@ -41,6 +41,7 @@ struct ContentView: View {
                 HubTabInterceptor.shared.reset()
                 // a debit-card order's poll stops with the account (audit 2026-11-27 M4)
                 CardBuyTracker.shared.signedOut()
+                KaPostsHeldPostStore.shared.signedOut()
             }
         }
         .onAppear { LaunchTrace.mark("first screen on") }

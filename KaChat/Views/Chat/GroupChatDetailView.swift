@@ -127,6 +127,8 @@ struct GroupChatDetailView: View {
     /// Which message (if any) currently has its double-tap quick-reaction bar open - mirrors 1:1
     /// chat's identical `ChatDetailView.activeQuickReactionMessageId`.
     @State private var activeQuickReactionMessageId: UUID?
+    /// This screen, to `GroupChatService`: only it closes the group it opened.
+    @State private var viewerId = UUID()
     /// The message whose full emoji picker is open. Owned by the SCREEN, not by the reaction bar.
     @State private var emojiPickerTarget: IdentifiedTxId?
     @State private var highlightedMessageID: UUID?
@@ -901,7 +903,7 @@ struct GroupChatDetailView: View {
                 if !saved.isEmpty { draft = saved }
             }
             groupChatService.loadMessages(for: group.id)
-            groupChatService.enterGroup(group.id)
+            groupChatService.enterGroup(group.id, viewer: viewerId)
             groupChatService.markGroupAsRead(group.id)
         }
         // What arrived while K wasn't in front is read once it is, if this group is still the
@@ -917,7 +919,7 @@ struct GroupChatDetailView: View {
                draftOwnerAddress == walletManager.currentWallet?.publicAddress.lowercased() {
                 chatService.setDraft(draft, for: "group:\(group.id)")
             }
-            groupChatService.exitGroup(group.id)
+            groupChatService.exitGroup(group.id, viewer: viewerId)
             // Leaving ends a recording, as in 1:1: the mic must not stay on behind another
             // screen, and the temp files go with it.
             recorder.cancel()
@@ -2879,7 +2881,7 @@ private struct GroupMessageBubbleRow: View {
     private var contactsManager: ContactsManager { .shared }
     @ObservedObject private var identityTicker = IdentityChangeTicker.shared
     /// Long-pressing a link surfaces this instead of the bubble's message sheet (the link
-    /// recognizer fires first and the sheet stands down - see `LinkLongPress`); matches 1:1
+    /// recognizer fires first and the menu stands down - see `LinkLongPress`); matches 1:1
     /// chat's own `linkMenuURL`.
     @State private var linkMenuURL: URL?
 
@@ -3165,6 +3167,13 @@ private struct GroupMessageBubbleRow: View {
                             onSelect: onSelect
                         )
                         .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId.wrappedValue = message.id })
+                    } else if let multisig = MultisigMessage.kind(of: displayContent) {
+                        MultisigMessageCard(
+                            text: displayContent, kind: multisig, isOutgoing: message.isOutgoing, txId: message.txId,
+                            chat: .group(group.id),
+                            onReply: onReply, onSelect: onSelect,
+                            onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil
+                        )
                     } else if let internalLink {
                         // A link into KaChat: the card IS the message, exactly as in 1:1 chats -
                         // text around the link is not drawn.
@@ -3221,7 +3230,16 @@ private struct GroupMessageBubbleRow: View {
                         .background(message.isOutgoing ? Self.bubbleColor : Color(.systemGray5))
                         .clipShape(RoundedRectangle(cornerRadius: 16))
                         .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId.wrappedValue = message.id })
-                        .messageActions(title: "Message", preview: displayContent) {
+                        .messageActions(link: $linkMenuURL, linkActions: { url in
+                            [
+                                .openLink { KaChatLinkRouter.openAnywhere(url, fromChat: true) },
+                                .copyLink {
+                                    onCopy(url.absoluteString, .success)
+                                    UIPasteboard.general.string = url.absoluteString
+                                },
+                                .reply(onReply)
+                            ]
+                        }) {
                             var actions: [MessageAction] = [.reply(onReply)]
                             if let onEdit { actions.append(.edit(onEdit)) }
                             actions.append(.copyMessage {
@@ -3242,18 +3260,6 @@ private struct GroupMessageBubbleRow: View {
                             return actions
                         }
                         .tint(.accentColor)
-                        // Half sheet rather than a confirmation dialog - see LinkActionsSheet.
-                        .sheet(item: Binding(get: { linkMenuURL.map(IdentifiedURL.init) }, set: { if $0 == nil { linkMenuURL = nil } })) { wrapper in
-                            LinkActionsSheet(
-                                url: wrapper.url,
-                                onOpen: { KaChatLinkRouter.openAnywhere(wrapper.url, fromChat: true) },
-                                onCopy: {
-                                    onCopy(wrapper.url.absoluteString, .success)
-                                    UIPasteboard.general.string = wrapper.url.absoluteString
-                                },
-                                onReply: onReply
-                            )
-                        }
                     }
                 }
                 .overlay(alignment: message.isOutgoing ? .bottomLeading : .bottomTrailing) {

@@ -1930,8 +1930,6 @@
 "Claim Started" = "Đã bắt đầu nhận";
 "The claim didn't start." = "Việc nhận chưa bắt đầu.";
 "System" = "Hệ thống";
-"Light" = "Sáng";
-"Dark" = "Tối";
 "Selected: %@ (1 UTXO)" = "Đã chọn: %@ (1 UTXO)";
 "Selected: %@ (%lld UTXOs)" = "Đã chọn: %@ (%lld UTXO)";
 "Reveals the next unused address in this account." = "Hiện địa chỉ chưa dùng tiếp theo của tài khoản này.";
@@ -2046,7 +2044,7 @@
 "The network fee is more than a tenth of what this moves." = "Phí mạng lớn hơn một phần mười số tiền được chuyển.";
 "Swap Stablecoins" = "Hoán đổi stablecoin";
 "Which stablecoin?" = "Stablecoin nào?";
-"Receive it on a fresh address, or buy it with Swap Stablecoins on the Wallet tab." = "Nhận vào một địa chỉ mới, hoặc mua bằng Hoán đổi stablecoin ở tab Ví.";
+"Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Nhận vào một địa chỉ mới, hoặc chạm Giao dịch, rồi Hoán đổi ở tab Ví.";
 "Swapped %@ for %@" = "Đã hoán đổi %@ lấy %@";
 "Swap sent: %@ for %@" = "Đã gửi hoán đổi: %@ lấy %@";
 "Swap Complete" = "Hoán đổi hoàn tất";
@@ -2055,7 +2053,7 @@
 "Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, giá sẽ được tính lại: chỉ tiếp tục ở giá này hoặc tốt hơn, hỏi lại nếu thấp hơn và không bao giờ dưới mức tối thiểu của trang.";
 "More stablecoins will show here as K adds them." = "Các stablecoin khác sẽ hiện ở đây khi K thêm vào.";
 "On Trestly, inside K" = "Trên Trestly, ngay trong K";
-"To swap KAS and kUSDT, or add to the pool, tap Swap Stablecoins on the Wallet tab and choose kUSDT. Trestly's own site opens inside K, connected to the address you pick." = "Để hoán đổi KAS và kUSDT, hoặc thêm vào pool, hãy chạm Hoán đổi stablecoin ở tab Ví và chọn kUSDT. Trang của Trestly mở ngay trong K, kết nối với địa chỉ bạn chọn.";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Để hoán đổi KAS và kUSDT, hãy chạm Giao dịch, rồi Hoán đổi ở tab Ví. Để thêm vào pool, hãy chạm Mở Trestly ở màn hình quản lý kUSDT: trang của Trestly mở ngay trong K, kết nối với địa chỉ bạn chọn.";
 "Trestly asks K to" = "Trestly yêu cầu K";
 "Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Các ứng dụng khác của bạn dùng cùng bộ từ sẽ hiển thị cùng kUSDT và có thể gửi. Hoán đổi diễn ra ở đây.";
 
@@ -3452,7 +3450,6 @@
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Chọn những gì Kaspa Hub hiển thị.";
 "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Khi chỉ bật một mục, Kaspa Hub mở thẳng mục đó. Khi không bật mục nào, Kaspa Hub rời khỏi thanh dock.";
-"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Tắt Bài đăng là tắt toàn bộ tính năng: nó rời khỏi Hồ sơ và thông báo của nó dừng lại.";
 "Tap To Fund Your Chatting Address" = "Chạm để nạp tiền vào Địa chỉ Trò chuyện";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3725,10 +3722,6 @@
 "This post was cancelled on the server, so it won't go out." = "Bài đăng này đã bị hủy trên máy chủ, nên sẽ không được gửi đi.";
 "Your changes are saved in Drafts." = "Thay đổi của bạn đã được lưu trong Bản nháp.";
 "Your changes are saved in that account's Drafts." = "Thay đổi của bạn đã được lưu trong Bản nháp của tài khoản đó.";
-"Turn Off Posts?" = "Tắt Bài đăng?";
-"Turn Off Posts" = "Tắt Bài đăng";
-"1 scheduled post will be cancelled. Its text is kept in Drafts." = "1 bài đăng đã lên lịch sẽ bị hủy. Nội dung của nó được giữ trong Bản nháp.";
-"%d scheduled posts will be cancelled. Their text is kept in Drafts." = "%d bài đăng đã lên lịch sẽ bị hủy. Nội dung của chúng được giữ trong Bản nháp.";
 "Swap Outcome Unknown" = "Chưa rõ kết quả hoán đổi";
 "This amount can't be sent from these coins without giving most of the change away as a network fee. Try a slightly larger amount, or compound this address first." = "Không thể gửi số tiền này từ các đồng coin này mà không mất phần lớn tiền thừa vào phí mạng. Hãy thử số tiền lớn hơn một chút, hoặc gộp địa chỉ này trước.";
 "That doesn't look like a valid Kaspa extended public key (kpub)." = "Đây có vẻ không phải là khóa công khai mở rộng Kaspa (kpub) hợp lệ.";
@@ -3752,7 +3745,6 @@
 "Account" = "Tài khoản";
 "Chats & Posts" = "Trò chuyện & Bài viết";
 "Help & About" = "Trợ giúp & Giới thiệu";
-"Theme" = "Chủ đề";
 "Cache & Photos" = "Bộ nhớ đệm & Ảnh";
 /* Settings > Advanced */
 "Advanced Settings" = "Nâng cao";

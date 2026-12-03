@@ -170,18 +170,15 @@ struct ChatDetailView: View {
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
-    /// The half sheet a choice from the + asks one more thing in: a time control for chess, which
-    /// dollars, or - with Nextcloud connected - where a camera shot / photo / voice note goes.
+    /// The half sheet a choice from the + asks one more thing in: which dollars, or - with Nextcloud connected - where a camera shot / photo / voice note goes.
     @State private var composerSheetStep: ComposerSheetStep?
     private enum ComposerSheetStep: Equatable, Identifiable {
-        case chess
         case media(ComposerMediaKind)
         /// Send Dollars: which dollar token (kUSDT today)
         case dollars
 
         var id: String {
             switch self {
-            case .chess: return "chess"
             case .dollars: return "dollars"
             case .media(let kind): return "media-\(kind)"
             }
@@ -479,6 +476,8 @@ struct ChatDetailView: View {
     /// The Send KAS sheet's confirmation: set once the payment went out, shown by the swipe-up
     /// send screen until Done.
     @State private var sentPayment: SentTransaction?
+    /// This screen, to `ChatService`: only it closes the chat it opened.
+    @State private var viewerId = UUID()
     @State private var activeChessGameId: String?
 
     /// On-chain voice notes: 16 kbps, parts of at most 14.5 s, up to 170 s (2:50) - as long as
@@ -1156,8 +1155,7 @@ struct ChatDetailView: View {
                     Button {
                         activeChessGameId = activeChessGame.gameId
                     } label: {
-                        Image(systemName: "checkerboard.rectangle")
-                            .font(.caption)
+                        ChessTabIcon.view(side: 14)
                             .frame(width: 22, height: 22)
                             .background(Circle().fill(Color.secondary.opacity(0.15)))
                     }
@@ -1347,7 +1345,7 @@ struct ChatDetailView: View {
                 didInitialScroll = false
                 hasPerformedInitialSetup = true
             }
-            chatService.enterConversation(for: contact.address)
+            chatService.enterConversation(for: contact.address, viewer: viewerId)
             if messageText.isEmpty {
                 messageText = chatService.draft(for: contact.address)
             }
@@ -1387,7 +1385,7 @@ struct ChatDetailView: View {
             // the invite the board is built from. The board re-enters the conversation itself,
             // and this view re-enters on appear when the board closes.
             if activeChessGameId == nil {
-                chatService.leaveConversation()
+                chatService.leaveConversation(viewer: viewerId)
             }
             chatService.cancelReply()
             cancelRecording()
@@ -1417,6 +1415,10 @@ struct ChatDetailView: View {
             guard !Task.isCancelled else { return }
             photosUnlockTick &+= 1
         }
+        // A group or a room opens over this one: its chess board closes first, or this chat stayed marked as
+        // the one being read (`onDisappear`; audit 2026-12-03 M17).
+        .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { _ in activeChessGameId = nil }
+        .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in activeChessGameId = nil }
         .onReceive(NotificationCenter.default.publisher(for: .openChat)) { notification in
             guard let targetAddress = notification.userInfo?["contactAddress"] as? String else { return }
             if targetAddress == contact.address {
@@ -1453,9 +1455,24 @@ struct ChatDetailView: View {
             showFeeEditor = false
             showCamera = false
             showPaymentSheet = false
+            dollarSendToken = nil
+            chatTipTarget = nil
+            composerSheetStep = nil
+            afterPlusSheet = nil
+            showPhotoQualitySheet = false
+            paymentDetailMessage = nil
+            plusPanel.close()
+            isSelectingMessages = false
+            selectedMessageIDs = []
+            // What was waiting in the composer was for the person before: a tip or a photo left there
+            // went to the next one on Send (audit 2026-12-03 H1).
+            pendingTip = nil
+            cancelPendingPhoto()
             // Tear down current conversation (same as onDisappear)
-            chatService.setDraft(messageText, for: contact.address)
-            chatService.leaveConversation()
+            if chatService.editingMessage == nil { chatService.setDraft(messageText, for: contact.address) }
+            chatService.cancelEditing()
+            chatService.cancelReply()
+            chatService.leaveConversation(viewer: viewerId)
             cancelRecording()
             snapshotRebuildTask?.cancel()
             storedCountTask?.cancel()
@@ -1502,7 +1519,7 @@ struct ChatDetailView: View {
             configureInitialMessageWindow()
             previousMessagesCount = messages.count
             previousFirstMessageId = messages.first?.id
-            chatService.enterConversation(for: newContact.address)
+            chatService.enterConversation(for: newContact.address, viewer: viewerId)
             messageText = chatService.draft(for: newContact.address)
             attachPendingShareImageIfAvailable(for: newContact.address)
             if let conv = chatService.conversations.first(where: { $0.contact.address == newContact.address }) {
@@ -2478,9 +2495,6 @@ struct ChatDetailView: View {
         }) { step in
             composerStepSheet(step)
         }
-        // Second step after "Play Chess": pick a time control. The blitz presets send the tc
-        // fields on the invite; "Casual" omits them entirely, which is the exact legacy wire
-        // shape - so casual games with old-version contacts stay byte-compatible.
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
             selection: $photoPickerItem,
@@ -2540,8 +2554,6 @@ struct ChatDetailView: View {
     @ViewBuilder
     private func composerStepSheet(_ step: ComposerSheetStep) -> some View {
         switch step {
-        case .chess:
-            chessTimeControlSheet
         case .media(let kind):
             ComposerMediaRouteStep(kind: kind, onChainVoiceSeconds: Int(maxRecordingDuration), onChoose: { viaNextcloud in
                 startMedia(kind, viaNextcloud: viaNextcloud)
@@ -2593,50 +2605,24 @@ struct ChatDetailView: View {
         }
     }
 
-    private var chessTimeControlSheet: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text("Play Chess")
-                    .font(.headline)
-                Text("Timed games count down only while the board is open on your turn.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            ActionSheetRow(title: "3 | 2 Blitz", subtitle: "Three minutes each, plus two seconds a move.", systemImage: "timer") {
-                startChessFromSheet(ChessTimeControl(minutes: 3, incSeconds: 2))
-            }
-            ActionSheetRow(title: "2 | 1 Bullet", subtitle: "Two minutes each, plus one second a move.", systemImage: "timer") {
-                startChessFromSheet(ChessTimeControl(minutes: 2, incSeconds: 1))
-            }
-            ActionSheetRow(title: "1 | 1 Bullet", subtitle: "One minute each, plus one second a move.", systemImage: "timer") {
-                startChessFromSheet(ChessTimeControl(minutes: 1, incSeconds: 1))
-            }
+    /// Play Chess' time controls, in the + panel itself (owner, 2026-12-03; a half sheet before).
+    private var chessItems: [FloatingActionMenu.Item] {
+        [
+            .init(title: "3 | 2 Blitz", hint: "Three minutes each, plus two seconds a move.", icon: "timer", startsGroup: true, showsHint: true) {
+                startChessGame(timeControl: ChessTimeControl(minutes: 3, incSeconds: 2))
+            },
+            .init(title: "2 | 1 Bullet", hint: "Two minutes each, plus one second a move.", icon: "timer", showsHint: true) {
+                startChessGame(timeControl: ChessTimeControl(minutes: 2, incSeconds: 1))
+            },
+            .init(title: "1 | 1 Bullet", hint: "One minute each, plus one second a move.", icon: "timer", showsHint: true) {
+                startChessGame(timeControl: ChessTimeControl(minutes: 1, incSeconds: 1))
+            },
             // Omits the tc fields entirely, which is the exact legacy wire shape - casual games
             // with older contacts stay byte-compatible.
-            ActionSheetRow(title: "Casual", subtitle: "No timer.", systemImage: "checkerboard.rectangle") {
-                startChessFromSheet(nil)
-            }
-
-            Button("Cancel") { composerSheetStep = nil }
-                .font(.subheadline.weight(.semibold))
-                .padding(.top, 4)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .fittedSheetDetent(estimate: 470)
-        .presentationDragIndicator(.visible)
-    }
-
-    private func startChessFromSheet(_ timeControl: ChessTimeControl?) {
-        composerSheetStep = nil
-        startChessGame(timeControl: timeControl)
+            .init(title: "Casual", hint: "No timer.", icon: "", isChess: true, showsHint: true) {
+                startChessGame(timeControl: nil)
+            },
+        ]
     }
 
     /// The + panel's choices.
@@ -2680,9 +2666,8 @@ struct ChatDetailView: View {
         items.append(.init(title: "Request Payment", hint: "Ask this contact for an exact amount, with what it's for.", icon: "doc.text") {
             showPaymentRequestSheet = true
         })
-        items.append(.init(title: "Play Chess", hint: "Invite this contact to a game on chain.", icon: "checkerboard.rectangle") {
-            composerSheetStep = .chess
-        })
+        items.append(.init(title: "Play Chess", hint: "Invite this contact to a game on chain.", icon: "", isChess: true,
+                           next: chessItems, nextNote: "Timed games count down only while the board is open on your turn."))
         // Only where first contact still needs one: an indexer without inbox lookups.
         if canSendRequestToCommunicate && !inboxSupported {
             // Says what already happened once a request is out, matching the dedicated button above
@@ -2852,6 +2837,8 @@ struct ChatDetailView: View {
     // MARK: - Handshake Actions
 
     private func sendHandshake() {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         Task { @MainActor in
             isRespondingHandshake = true
             defer { isRespondingHandshake = false }
@@ -2864,6 +2851,8 @@ struct ChatDetailView: View {
     }
 
     private func sendMessage() {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         let text = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
 
@@ -3899,6 +3888,8 @@ struct ChatDetailView: View {
     }
 
     private func executePayment(amountSompi: UInt64) {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         // one send at a time: a second swipe must never build a second transaction
         guard !isSending else { return }
         let extraFee = paymentExtraFeeSompi
@@ -4375,6 +4366,8 @@ struct ChatDetailView: View {
     }
 
     private func respondToChessInvite(gameId: String, accepted: Bool) {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         Task {
             try? await ChessGameService.respond(gameId: gameId, accepted: accepted, to: contact)
         }
@@ -4386,6 +4379,8 @@ struct ChatDetailView: View {
     /// one. Uses `ChessGameService.activeGame` (not `chessSummaryCache`) so this check is correct
     /// even if the cache hasn't rebuilt since the very latest message yet.
     private func startChessGame(timeControl: ChessTimeControl?) {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         Task {
             if let myAddress = walletManager.currentWallet?.publicAddress,
                let existing = ChessGameService.activeGame(in: messages, myAddress: myAddress, contactAddress: contact.address) {
@@ -4995,11 +4990,15 @@ struct ChatDetailView: View {
     }
 
     private func sendPendingPhotoAsync(tier: PhotoTier = .low) async {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
         // Guards against double-send: the button stays tappable during the compress+upload
         // window (see `canSend`), and `pendingPhotoImage` itself isn't cleared until the send
         // actually finishes, so without this a second tap mid-send would start a second,
         // fully concurrent send of the same photo.
         guard let image = pendingPhotoImage, !isSending, !isCompressingPhoto else { return }
+        // another chat's own photo stays
+        func clearSentPhoto() { if self.contact.address == contact.address { cancelPendingPhoto() } }
         isCompressingPhoto = true
         isSending = true
         defer {
@@ -5018,7 +5017,7 @@ struct ChatDetailView: View {
             case .ready(let shareURL):
                 do {
                     try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil)
-                    await MainActor.run { cancelPendingPhoto() }
+                    await MainActor.run { clearSentPhoto() }
                 } catch {
                     // The chain send itself failed; an on-chain image envelope would fail the
                     // same way, so surface the error instead of falling back.
@@ -5062,13 +5061,13 @@ struct ChatDetailView: View {
                 mimeType: gifData != nil ? "image/gif" : "image/jpeg"
             )
             await MainActor.run {
-                cancelPendingPhoto()
+                clearSentPhoto()
             }
         } catch let partsError as MediaPartsSendError {
             // A multi-part photo already in the chat, its unsent parts on Retry: clear it here so
             // a second Send can't pay for the whole photo again.
             await MainActor.run {
-                cancelPendingPhoto()
+                clearSentPhoto()
                 self.error = displayErrorMessage(partsError.underlying) + "\n\n"
                     + AppLocalization.string("Tap Retry on the photo to send the rest.")
             }
@@ -5558,6 +5557,22 @@ struct ChatDetailView: View {
 
     @MainActor
     private func sendAudioAsync() async {
+        // the person on screen now: the chat can be swapped for another while this runs
+        let contact = contact
+        /// Back to the normal text composer: staying in audio mode left the "tap send to record" bar up.
+        func clearSentRecording() {
+            // another chat's own recording stays
+            guard self.contact.address == contact.address else { return }
+            if let previewURL = recordedAudioPreviewURL { secureDeleteTempFile(previewURL) }
+            discardEncodedAudio()
+            recordedAudioURL = nil
+            recordedAudioPreviewURL = nil
+            recordingFeeSompi = nil
+            feeEstimateSompi = nil
+            stopPreview()
+            previewLabel = "--:--"
+            switchMode(.message)
+        }
         guard let url = recordedAudioURL else {
             self.error = "Audio is still being prepared. Please try again."
             return
@@ -5604,19 +5619,7 @@ struct ChatDetailView: View {
                 if let shareURL {
                     do {
                         try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil)
-                        if let previewURL = recordedAudioPreviewURL {
-                            secureDeleteTempFile(previewURL)
-                        }
-                        discardEncodedAudio()
-                        recordedAudioURL = nil
-                        recordedAudioPreviewURL = nil
-                        recordingFeeSompi = nil
-                        feeEstimateSompi = nil
-                        stopPreview()
-                        previewLabel = "--:--"
-                        // Back to the normal text composer — staying in audio mode after a
-                        // successful send left the "tap send to record" bar up.
-                        switchMode(.message)
+                        clearSentRecording()
                     } catch {
                         // The chain send itself failed — an on-chain audio envelope would fail
                         // the same way, so surface the error instead of falling back.
@@ -5647,36 +5650,14 @@ struct ChatDetailView: View {
                         )
                     }
                     await MainActor.run {
-                        if let previewURL = recordedAudioPreviewURL {
-                            secureDeleteTempFile(previewURL)
-                        }
-                        discardEncodedAudio()
-                        recordedAudioURL = nil
-                        recordedAudioPreviewURL = nil
-                        recordingFeeSompi = nil
-                        feeEstimateSompi = nil
-                        stopPreview()
-                        previewLabel = "--:--"
-                        // Back to the normal text composer — staying in audio mode after a
-                        // successful send left the "tap send to record" bar up.
-                        switchMode(.message)
+                        clearSentRecording()
                     }
                 } catch let partsError as MediaPartsSendError {
                     // The note is already in the chat, its unsent parts marked Failed with
                     // Retry. Keeping it here would invite sending the whole note (and its fee)
                     // a second time, so clear the composer and point to Retry.
                     await MainActor.run {
-                        if let previewURL = recordedAudioPreviewURL {
-                            secureDeleteTempFile(previewURL)
-                        }
-                        discardEncodedAudio()
-                        recordedAudioURL = nil
-                        recordedAudioPreviewURL = nil
-                        recordingFeeSompi = nil
-                        feeEstimateSompi = nil
-                        stopPreview()
-                        previewLabel = "--:--"
-                        switchMode(.message)
+                        clearSentRecording()
                         self.error = displayErrorMessage(partsError.underlying) + "\n\n"
                             + AppLocalization.string("Tap Retry on the voice message to send the rest.")
                     }
@@ -5730,10 +5711,11 @@ struct ChatDetailView: View {
                 waitingForTipPrice = true
                 let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
                 let account = WalletManager.shared.currentWallet?.publicAddress
+                let address = contact.address
                 Task { @MainActor in
                     _ = await KasPriceModel.shared.loadFreshPrice(in: currency)
                     waitingForTipPrice = false
-                    guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
+                    guard WalletManager.shared.currentWallet?.publicAddress == account, contact.address == address else { return }
                     tipFromChat(afterPriceWait: true)
                 }
                 return
@@ -5752,8 +5734,9 @@ struct ChatDetailView: View {
     /// to try again or take back).
     private func sendPendingTip() {
         guard let tip = pendingTip else { return }
+        let address = contact.address
         sendInstantTip(tip.sompi, fiatText: tip.fiatText) { sent in
-            if sent { withAnimation(.easeInOut(duration: 0.2)) { pendingTip = nil } }
+            if sent, contact.address == address { withAnimation(.easeInOut(duration: 0.2)) { pendingTip = nil } }
         }
     }
 

@@ -19,6 +19,8 @@ final class KaPostsHeldPostStore {
     /// The posts this run is looking after, with the account each was written as: its entry
     /// stays under that account even after a switch.
     private var active: [UUID: String] = [:]
+    /// Those on screen when their account was left: drafts again when it's back, unless one still lands.
+    private var left: [UUID: String] = [:]
 
     private init() {}
 
@@ -64,8 +66,15 @@ final class KaPostsHeldPostStore {
 
     /// The post landed, or was taken back: nothing left to keep.
     func release(_ id: UUID) {
-        guard let key = active.removeValue(forKey: id) else { return }
+        guard let key = active.removeValue(forKey: id) ?? left.removeValue(forKey: id) else { return }
         store(load(key).filter { $0.id != id }, key)
+    }
+
+    /// A sign-out takes the cards with it: what they held is found by `recover` at the next sign-in, not only after
+    /// K restarts (audit 2026-12-03 L11).
+    func signedOut() {
+        left.merge(active) { _, new in new }
+        active = [:]
     }
 
     /// Hands one kept post to the Drafts screen now. Stays kept if its account isn't the open one.

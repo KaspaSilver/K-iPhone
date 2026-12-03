@@ -162,7 +162,7 @@ struct LinkPreviewCardView: View {
             // of why they shared through their own cloud - so the row says only that it is gone.
             revokedShareTile
                 .onDoubleTapIfSet(onDoubleTap)
-                .messageActions(title: "Shared File") { menuActions(hideLink: true) }
+                .messageActions { menuActions(hideLink: true) }
         } else if let kind = data.nextcloudMedia, kind == .image || kind == .video {
             // Nextcloud media renders as a bare photo/video bubble (like a sent photo), not a
             // titled link card — the media IS the message. Tap opens the in-app viewer, which is
@@ -170,7 +170,7 @@ struct LinkPreviewCardView: View {
             nextcloudMediaBubble(data, kind: kind)
                 .onDoubleTapIfSet(onDoubleTap)
                 .onTapGesture { handleTap(data) }
-                .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+                .messageActions(cornerRadius: 18) { menuActions() }
         } else if data.nextcloudMedia == .audio,
                   let downloadString = data.mediaDownloadURLString,
                   let downloadURL = URL(string: downloadString) {
@@ -187,7 +187,7 @@ struct LinkPreviewCardView: View {
                 onSelect: onSelect
             )
             .onDoubleTapIfSet(onDoubleTap)
-            .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+            .messageActions { menuActions() }
         } else if let kind = data.nextcloudMedia {
             // PDF/other files: an attachment card (icon, filename, type · size). PDF opens the
             // in-app viewer; everything else opens Nextcloud's own web viewer, the only thing
@@ -195,7 +195,7 @@ struct LinkPreviewCardView: View {
             nextcloudAttachmentCard(data, kind: kind)
                 .onDoubleTapIfSet(onDoubleTap)
                 .onTapGesture { handleTap(data) }
-                .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+                .messageActions { menuActions() }
         } else {
             cardContent(data)
                 .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -203,7 +203,7 @@ struct LinkPreviewCardView: View {
                 .onTapGesture { handleTap(data) }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .frame(maxWidth: fillsWidth ? .infinity : 260, alignment: .leading)
-                .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+                .messageActions(cornerRadius: 14) { menuActions() }
         }
     }
 
@@ -370,7 +370,7 @@ struct LinkPreviewCardView: View {
             .contentShape(RoundedRectangle(cornerRadius: 16))
             .onDoubleTapIfSet(onDoubleTap)
             .onTapGesture { openURL(url) }
-            .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+            .messageActions { menuActions() }
     }
 
     /// Shown instead of an automatic fetch when `autoFetch` is false (non-accepted 1:1 senders):
@@ -409,7 +409,7 @@ struct LinkPreviewCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onDoubleTapIfSet(onDoubleTap)
         .onTapGesture { loadRequested = true }
-        .messageActions(title: "Link", preview: url.absoluteString) { menuActions() }
+        .messageActions(cornerRadius: 14) { menuActions() }
     }
 
     /// `hideLink` drops Copy Link, for a share the server says is revoked - the whole point of
