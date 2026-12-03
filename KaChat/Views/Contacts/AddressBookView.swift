@@ -6,8 +6,10 @@ import UniformTypeIdentifiers
 // The Address Book (the Contacts tab): saved Kaspa addresses with a name and a note, per
 // wallet. It replaced syncing with the phone's Contacts - see `AddressBookManager`.
 
-/// The Contacts tab.
+/// Contacts, opened from Chats' top left (owner, 2026-12-02; a Kaspa Hub section before).
 struct AddressBookView: View {
+    /// Pushed from Chats: on that tab's stack, not one of its own.
+    var embedded = false
     @ObservedObject private var book = AddressBookManager.shared
     @ObservedObject private var nextcloud = NextcloudService.shared
     @State private var search = ""
@@ -32,7 +34,14 @@ struct AddressBookView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            page
+        } else {
+            NavigationStack { page }
+        }
+    }
+
+    private var page: some View {
             VStack(spacing: 0) {
                 PinnedListHeader(
                     title: "Contacts",
@@ -97,7 +106,6 @@ struct AddressBookView: View {
                 runImport(data)
             }
             .toast(message: toastMessage, style: toastStyle)
-        }
     }
 
     // MARK: Add / import / export

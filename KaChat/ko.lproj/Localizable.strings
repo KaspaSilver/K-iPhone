@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "패스프레이즈는 따로 보관하세요";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "12개 또는 24개 단어와 따로 보관하세요. 둘 다 필요하며, 하나라도 잃으면 계정을 잃습니다.";
 "You can see it again" = "다시 볼 수 있습니다";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "12개 또는 24개 단어는 설정 > 계정 백업에서 계속 볼 수 있습니다.";
+"Your 12 or 24 words stay available in Settings > Account." = "12개 또는 24개 단어는 설정 > 계정에서 계속 볼 수 있습니다.";
 "Backup Hygiene" = "백업 안전 수칙";
 "Let's ensure your account is backed up in case you lose access to your phone." = "휴대폰에 접근할 수 없게 되더라도 계정을 되찾을 수 있도록 백업해 두세요.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "12개 또는 24개 단어 중 이 %lld개를 입력하세요. 각 칸에 단어의 번호가 표시됩니다.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "CSV 가져오기";
 "Import Failed" = "가져오기 실패";
 "KAS Price" = "KAS 가격";
+"Kaspa Price" = "Kaspa 가격";
 "No Cold Storage Accounts" = "콜드 스토리지 계정 없음";
 "No Transactions Yet" = "아직 거래 없음";
 "No addresses discovered yet." = "아직 발견된 주소가 없습니다.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "가져오기 실패. CSV 형식을 확인하세요";
 "Notes (optional)" = "메모 (선택 사항)";
 "Value" = "가치";
-"24h change not available yet" = "24시간 변동을 아직 확인할 수 없음";
 "Rank" = "순위";
 "Market Cap" = "시가총액";
 "Not enough history yet - check back after a few days of activity." = "아직 내역이 충분하지 않습니다 - 며칠간 활동한 후 다시 확인하세요.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "사용자 이름 받기";
 "What Tip sends, on a post and in a chat." = "팁으로 보낼 것 (게시물과 채팅에서).";
-"Tip this contact, as set in Settings > Customization > Tipping." = "설정 > 맞춤 설정 > 팁에서 정한 대로 이 연락처에 팁을 보냅니다.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "설정 > 채팅 및 게시물 > 팁에서 정한 대로 이 연락처에 팁을 보냅니다.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "팁은 상대의 채팅 주소로 kUSDT를 보냅니다. kUSDT 팁은 게시물에 집계되지 않습니다.";
-"Set what Tip sends in Settings > Customization > Tipping." = "팁으로 보낼 것을 설정 > 맞춤 설정 > 팁에서 정하세요.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "팁을 보내지 못했습니다: 네트워크가 받는 가장 작은 팁은 %@입니다. 설정 > 맞춤 설정 > 팁에서 기본 팁을 바꾸세요.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "팁으로 보낼 것을 설정 > 채팅 및 게시물 > 팁에서 정하세요.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "팁을 보내지 못했습니다: 네트워크가 받는 가장 작은 팁은 %@입니다. 설정 > 채팅 및 게시물 > 팁에서 기본 팁을 바꾸세요.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address에서 보낸 팁은 게시물에 집계되고 팁을 보낸 사람으로 표시됩니다. 다른 주소에서 보낸 팁은 비공개입니다. 작성자는 받고 채팅에서 볼 수 있지만, 게시물에 집계되지 않고 이름도 나오지 않습니다. 채팅에서 보내는 팁도 여기서 나갑니다.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "다른 언어";
 "How a Room You Create Works" = "직접 만든 방의 작동 방식";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "같은 이름을 입력한 사람은 같은 방에 들어옵니다. 주인도 초대도 없습니다.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "기록을 보관하는 인덱서가 없습니다. 방이 열려 있는 동안 K가 Kaspa 네트워크에서 읽고, 휴대폰에 최대 3일까지 보관합니다.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "기록을 보관하는 인덱서가 없습니다. 방이 열려 있는 동안 K가 Kaspa 네트워크에서 읽고, 휴대폰에 보관합니다.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K가 닫혀 있으면 알림이 없습니다. 벨을 켜면 K가 열려 있을 때만 알립니다.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "그곳에서 한 말은 모두 공개됩니다. 누구나 Kaspa 네트워크에서 읽을 수 있습니다.";
 "Create Room" = "방 만들기";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "이 주소에 사용 가능한 UTXO가 없습니다";
 "Insufficient funds to cover that amount plus the network fee" = "이 금액과 네트워크 수수료를 낼 잔액이 부족합니다";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "이 전송에는 UTXO %lld개가 필요하지만 KasSigner는 거래당 입력 %lld개까지만 지원합니다. 더 적은 금액을 보내거나 먼저 이 주소를 통합하세요.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "테스트넷용 게시물 인덱서가 없습니다. 메인넷에서 읽고 게시하려면 설정 > 연결 설정에서 테스트넷을 끄세요.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "테스트넷용 게시물 인덱서가 없습니다. 메인넷에서 읽고 게시하려면 설정 > 고급에서 테스트넷을 끄세요.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "게시물 서버가 응답하지 않습니다. 저장된 게시물과 네트워크의 새 게시물을 보여 줍니다.";
 "Opens Posts, where everyone's posts are." = "모든 사람의 게시물이 있는 게시물을 엽니다.";
 "Posts, Public Chats and Chess are read from this indexer too." = "게시물, 공개 채팅, 체스도 이 인덱서에서 읽어 옵니다.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "포트폴리오 만들기";
 "You don't have a portfolio yet. Create one to add transactions to it." = "아직 포트폴리오가 없습니다. 거래를 추가하려면 하나 만드세요.";
 "Open Stripe's Payment Page" = "Stripe 결제 페이지 열기";
+"Forever" = "영구";
+"Assets" = "자산";
+"Buy with Debit Card" = "직불카드로 구매";
+"What is KasSigner?" = "KasSigner란?";
+"Transact" = "거래";
+"Account" = "계정";
+"Chats & Posts" = "채팅 및 게시물";
+"Help & About" = "도움말 및 정보";
+"Theme" = "테마";
+"Cache & Photos" = "캐시 및 사진";
+/* Settings > Advanced */
+"Advanced Settings" = "고급";
+"Donate to K" = "K에 기부하기";

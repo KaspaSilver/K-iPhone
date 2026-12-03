@@ -38,8 +38,16 @@ struct ChartTouchOverlay: UIViewRepresentable {
         private weak var lockedScrollView: UIScrollView?
         private var singleStart: CGPoint?
 
+        /// The full-width swipe back (iOS 26), off while a finger is on the chart: a drag along the
+        /// line was taken for a swipe out of the page. The swipe from the screen's left edge, and
+        /// a swipe anywhere off the chart, still go back (owner, 2026-12-02).
+        private var pausedSwipeBack: [UIGestureRecognizer] = []
+
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-            if singleStart == nil, let touch = touches.first { singleStart = touch.location(in: self) }
+            if singleStart == nil, let touch = touches.first {
+                singleStart = touch.location(in: self)
+                pauseSwipeBack()
+            }
             report(event)
         }
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { report(event) }
@@ -55,6 +63,7 @@ struct ChartTouchOverlay: UIViewRepresentable {
                 pairActive = false
                 singleStart = nil
                 unlockPage()
+                resumeSwipeBack()
                 onSingle?(nil)
                 onPair?(nil)
             case 1:
@@ -73,6 +82,43 @@ struct ChartTouchOverlay: UIViewRepresentable {
             }
         }
 
+        override func willMove(toWindow newWindow: UIWindow?) {
+            super.willMove(toWindow: newWindow)
+            guard newWindow == nil else { return }
+            unlockPage()
+            resumeSwipeBack()
+        }
+
+        private func pauseSwipeBack() {
+            guard pausedSwipeBack.isEmpty else { return }
+            var responder: UIResponder? = self
+            var navigation: UINavigationController?
+            while let current = responder, navigation == nil {
+                navigation = (current as? UINavigationController) ?? (current as? UIViewController)?.navigationController
+                responder = current.next
+            }
+            guard let navigation else { return }
+            let edge = navigation.interactivePopGestureRecognizer
+            var recognizers = (navigation.view.gestureRecognizers ?? []).filter {
+                let name = String(describing: type(of: $0))
+                return $0 !== edge && (name.contains("ParallaxTransitionPan") || name.contains("PopGesture"))
+            }
+            if #available(iOS 26.0, *), let content = navigation.interactiveContentPopGestureRecognizer,
+               content !== edge, !recognizers.contains(where: { $0 === content }) {
+                recognizers.append(content)
+            }
+            // never one already carrying the screen away
+            for recognizer in recognizers where recognizer.isEnabled && recognizer.state == .possible {
+                recognizer.isEnabled = false
+                pausedSwipeBack.append(recognizer)
+            }
+        }
+
+        private func resumeSwipeBack() {
+            for recognizer in pausedSwipeBack { recognizer.isEnabled = true }
+            pausedSwipeBack = []
+        }
+
         private func lockPage() {
             guard lockedScrollView == nil else { return }
             var view: UIView? = superview
@@ -85,80 +131,6 @@ struct ChartTouchOverlay: UIViewRepresentable {
         private func unlockPage() {
             lockedScrollView?.isScrollEnabled = true
             lockedScrollView = nil
-        }
-    }
-}
-
-// MARK: - Swipe-back off while a chart is up
-
-extension View {
-    /// The navigation stack's swipe-back is off while this screen is on top. A finger scrubbing
-    /// along a chart from near the left edge was being taken for a swipe out of the page, and
-    /// the two fought over every drag. The back button still works; the gesture returns the
-    /// moment the screen goes away.
-    func swipeBackDisabled() -> some View {
-        background(SwipeBackDisabler())
-    }
-}
-
-private struct SwipeBackDisabler: UIViewRepresentable {
-    func makeUIView(context: Context) -> Probe {
-        let view = Probe()
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        return view
-    }
-
-    func updateUIView(_ uiView: Probe, context: Context) {}
-
-    static func dismantleUIView(_ uiView: Probe, coordinator: ()) {
-        uiView.restore()
-    }
-
-    final class Probe: UIView {
-        private var disabled: [UIGestureRecognizer] = []
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window == nil {
-                restore()
-            } else {
-                // The view controller chain is complete a beat after the view lands.
-                DispatchQueue.main.async { [weak self] in self?.disableSwipeBack() }
-            }
-        }
-
-        private func disableSwipeBack() {
-            guard window != nil, disabled.isEmpty else { return }
-            var responder: UIResponder? = self
-            var navigation: UINavigationController?
-            while let current = responder, navigation == nil {
-                if let found = current as? UINavigationController {
-                    navigation = found
-                } else if let controller = current as? UIViewController {
-                    navigation = controller.navigationController
-                }
-                responder = current.next
-            }
-            guard let navigation else { return }
-            var recognizers: [UIGestureRecognizer] = []
-            if let pop = navigation.interactivePopGestureRecognizer { recognizers.append(pop) }
-            // The full-width swipe back some builds add beside the edge one.
-            for recognizer in navigation.view.gestureRecognizers ?? [] where recognizer !== navigation.interactivePopGestureRecognizer {
-                let name = String(describing: type(of: recognizer))
-                if name.contains("ParallaxTransitionPan") || name.contains("PopGesture") {
-                    recognizers.append(recognizer)
-                }
-            }
-            for recognizer in recognizers where recognizer.isEnabled {
-                recognizer.isEnabled = false
-                disabled.append(recognizer)
-            }
-        }
-
-        func restore() {
-            for recognizer in disabled { recognizer.isEnabled = true }
-            disabled = []
         }
     }
 }

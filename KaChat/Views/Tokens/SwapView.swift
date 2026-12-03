@@ -1344,7 +1344,7 @@ struct SwapAgreementsView: View {
 
     static let changeNowTermsURL = URL(string: "https://changenow.io/terms-of-use")!
 
-    /// `/terms` on the Trestly site set in Settings > Connection (trestly.io on mainnet).
+    /// `/terms` on the Trestly site set in Settings > Advanced (trestly.io on mainnet).
     static var trestlyTermsURL: URL {
         let site = URL(string: AppSettings.load().trestlySiteURL) ?? URL(string: "https://trestly.io")!
         var parts = URLComponents()

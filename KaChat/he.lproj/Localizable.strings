@@ -1097,7 +1097,7 @@
 "Keep your passphrase apart" = "שמרו את ביטוי הסיסמה בנפרד";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "שמרו אותו הרחק מ-12 או 24 המילים שלכם. צריך את שניהם, ואובדן של אחד מהם מאבד את החשבון.";
 "You can see it again" = "אפשר לראות אותו שוב";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "12 או 24 המילים שלכם נשארות זמינות בהגדרות > גיבוי חשבון.";
+"Your 12 or 24 words stay available in Settings > Account." = "12 או 24 המילים שלכם נשארות זמינות בהגדרות > חשבון.";
 "Backup Hygiene" = "הרגלי גיבוי בטוחים";
 "Let's ensure your account is backed up in case you lose access to your phone." = "בואו נוודא שהחשבון שלכם מגובה למקרה שתאבדו גישה לטלפון.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "הזינו %lld מתוך 12 או 24 המילים שלכם. בכל תיבה מופיע מספר המילה.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "ייבא CSV";
 "Import Failed" = "הייבוא נכשל";
 "KAS Price" = "מחיר KAS";
+"Kaspa Price" = "מחיר Kaspa";
 "No Cold Storage Accounts" = "אין חשבונות אחסון קר";
 "No Transactions Yet" = "אין עדיין עסקאות";
 "No addresses discovered yet." = "טרם התגלו כתובות.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "הייבוא נכשל. בדקו את פורמט ה-CSV";
 "Notes (optional)" = "הערות (אופציונלי)";
 "Value" = "שווי";
-"24h change not available yet" = "שינוי של 24 שעות עדיין לא זמין";
 "Rank" = "דירוג";
 "Market Cap" = "שווי שוק";
 "Not enough history yet - check back after a few days of activity." = "עדיין אין מספיק היסטוריה - חזרו אחרי כמה ימים של פעילות.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "השיגו שם משתמש";
 "What Tip sends, on a post and in a chat." = "מה טיפ שולח, בפוסט ובצ'אט.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "תנו טיפ לאיש הקשר הזה, לפי מה שנקבע בהגדרות > התאמה אישית > מתן טיפים.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "תנו טיפ לאיש הקשר הזה, לפי מה שנקבע בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "טיפ שולח kUSDT לכתובת הצ'אט שלהם. טיפים ב־kUSDT לא נספרים בפוסט.";
-"Set what Tip sends in Settings > Customization > Tipping." = "בחרו מה טיפ שולח בהגדרות > התאמה אישית > מתן טיפים.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "הטיפ לא נשלח: הטיפ הקטן ביותר שהרשת מקבלת הוא %@. שנו את טיפ ברירת המחדל בהגדרות > התאמה אישית > מתן טיפים.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "בחרו מה טיפ שולח בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "הטיפ לא נשלח: הטיפ הקטן ביותר שהרשת מקבלת הוא %@. שנו את טיפ ברירת המחדל בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "טיפים מה-Chatting Address נספרים בפוסט, ואתה מופיע ברשימת נותני הטיפים. טיפ מכתובת אחרת הוא פרטי: הכותב מקבל אותו ורואה אותו בצ'אט שלכם, אבל הוא לא נספר בפוסט ולא מזכיר את שמך. גם טיפ בצ'אט נשלח מכאן.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "שפות אחרות";
 "How a Room You Create Works" = "איך עובד חדר שאתה יוצר";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "כל מי שמקליד אותו שם נכנס לאותו חדר. אין לו בעלים ואין הזמנה.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "שום אינדקסר לא שומר את ההיסטוריה שלו. K קורא אותה מרשת Kaspa כשהחדר פתוח, ושומר עד 3 ימים בטלפון שלך.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "שום אינדקסר לא שומר את ההיסטוריה שלו. K קורא אותה מרשת Kaspa כשהחדר פתוח, ושומר אותה בטלפון שלך.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "אין התראות כש-K סגור. עם הפעמון דולק, K מתריע רק כשהוא פתוח.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "כל מה שנאמר שם ציבורי: כל אחד יכול לקרוא אותו ברשת Kaspa.";
 "Create Room" = "יצירת חדר";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "אין UTXOs להוצאה בכתובת הזו";
 "Insufficient funds to cover that amount plus the network fee" = "אין מספיק יתרה לסכום הזה ולעמלת הרשת";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "השליחה הזו תדרוש %lld UTXOs, אבל KasSigner תומך רק ב-%lld קלטים לעסקה. שלח סכום קטן יותר או אחד קודם את הכתובת הזו.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "אין אינדקסר פוסטים לרשת הבדיקה. כבה את רשת הבדיקה בהגדרות > הגדרות חיבור כדי לקרוא ולפרסם ברשת הראשית.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "אין אינדקסר פוסטים לרשת הבדיקה. כבה את רשת הבדיקה בהגדרות > מתקדם כדי לקרוא ולפרסם ברשת הראשית.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "השרת של הפוסטים לא עונה. מוצגים פוסטים שמורים וחדשים מהרשת.";
 "Opens Posts, where everyone's posts are." = "פותח את הפוסטים, שם נמצאים הפוסטים של כולם.";
 "Posts, Public Chats and Chess are read from this indexer too." = "גם פוסטים, צ'אטים ציבוריים ושחמט נקראים מהאינדקסר הזה.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "צור תיק השקעות";
 "You don't have a portfolio yet. Create one to add transactions to it." = "עדיין אין לך תיק השקעות. צור אחד כדי להוסיף אליו עסקאות.";
 "Open Stripe's Payment Page" = "פתיחת דף התשלום של Stripe";
+"Forever" = "לתמיד";
+"Assets" = "נכסים";
+"Buy with Debit Card" = "קנייה בכרטיס חיוב";
+"What is KasSigner?" = "מה זה KasSigner?";
+"Transact" = "פעולות";
+"Account" = "חשבון";
+"Chats & Posts" = "צ'אטים ופוסטים";
+"Help & About" = "עזרה ואודות";
+"Theme" = "ערכת נושא";
+"Cache & Photos" = "מטמון ותמונות";
+/* Settings > Advanced */
+"Advanced Settings" = "מתקדם";
+"Donate to K" = "תרומה ל-K";

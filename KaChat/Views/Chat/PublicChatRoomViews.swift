@@ -161,7 +161,7 @@ private struct PublicRoomCreateInfoView: View {
                     .font(.title2.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                 point("number", "Anyone who types the same name joins the same room. It has no owner and no invite.")
-                point("tray", "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone.")
+                point("tray", "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone.")
                 point("bell.slash", "No notifications while K is closed. With its bell on, K notifies you only while it's open.")
                 point("eye", "Everything said there is public: anyone can read it on the Kaspa network.")
             }

@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "密码短语要分开保管";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "请与你的 12 或 24 个单词分开保存。两者缺一不可，丢了任何一个都会丢掉账户。";
 "You can see it again" = "你可以再次查看";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "你的 12 或 24 个单词仍可在“设置 > 备份账户”中查看。";
+"Your 12 or 24 words stay available in Settings > Account." = "你的 12 或 24 个单词仍可在“设置 > 账户”中查看。";
 "Backup Hygiene" = "备份安全守则";
 "Let's ensure your account is backed up in case you lose access to your phone." = "请确认你的账户已备份，以防你无法再使用这部手机。";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "请输入 12 或 24 个单词中的这 %lld 个。每个框都会显示该单词的序号。";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "导入 CSV";
 "Import Failed" = "导入失败";
 "KAS Price" = "KAS 价格";
+"Kaspa Price" = "Kaspa 价格";
 "No Cold Storage Accounts" = "没有冷存储账户";
 "No Transactions Yet" = "暂无交易";
 "No addresses discovered yet." = "尚未发现任何地址。";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "导入失败。请检查 CSV 格式";
 "Notes (optional)" = "备注（可选）";
 "Value" = "价值";
-"24h change not available yet" = "24 小时变化暂不可用";
 "Rank" = "排名";
 "Market Cap" = "市值";
 "Not enough history yet - check back after a few days of activity." = "历史记录还不够 - 活跃几天后再来查看。";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "获取用户名";
 "What Tip sends, on a post and in a chat." = "打赏发送什么（在帖子和聊天中）。";
-"Tip this contact, as set in Settings > Customization > Tipping." = "按 设置 > 个性化 > 打赏 中的设定打赏此联系人。";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "按 设置 > 聊天与帖子 > 打赏 中的设定打赏此联系人。";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "打赏会把 kUSDT 发送到对方的聊天地址。kUSDT 打赏不计入帖子。";
-"Set what Tip sends in Settings > Customization > Tipping." = "在 设置 > 个性化 > 打赏 中选择打赏发送什么。";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "打赏未发送：网络接受的最小打赏是 %@。请在 设置 > 个性化 > 打赏 中更改默认打赏。";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "在 设置 > 聊天与帖子 > 打赏 中选择打赏发送什么。";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "打赏未发送：网络接受的最小打赏是 %@。请在 设置 > 聊天与帖子 > 打赏 中更改默认打赏。";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "从你的 Chatting Address 打赏会计入帖子，你也会出现在打赏者名单中。从其他地址打赏是私密的：作者会收到，并在你们的聊天中看到，但不会计入帖子，也不会显示你的名字。聊天中的打赏也从这里发送。";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "其他语言";
 "How a Room You Create Works" = "你创建的房间如何运作";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "输入相同名称的人都会进入同一个房间。它没有所有者，也无需邀请。";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "没有索引器保存它的历史。房间打开时 K 从 Kaspa 网络读取，并在手机上最多保留 3 天。";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "没有索引器保存它的历史。房间打开时 K 从 Kaspa 网络读取，并保留在手机上。";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K 关闭时不会通知。打开铃铛后，K 仅在打开时通知你。";
 "Everything said there is public: anyone can read it on the Kaspa network." = "在那里说的一切都是公开的：任何人都能在 Kaspa 网络上读到。";
 "Create Room" = "创建房间";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "此地址没有可花费的 UTXO";
 "Insufficient funds to cover that amount plus the network fee" = "余额不足以支付该金额和网络费用";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "此次发送需要 %lld 个 UTXO，但 KasSigner 每笔交易最多支持 %lld 个输入。请减少金额，或先合并此地址。";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "测试网还没有帖子索引器。在“设置 > 连接设置”中关闭测试网，即可在主网阅读和发帖。";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "测试网还没有帖子索引器。在“设置 > 高级”中关闭测试网，即可在主网阅读和发帖。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "帖子服务器没有响应。正在显示已保存的帖子和网络上的新帖子。";
 "Opens Posts, where everyone's posts are." = "打开帖子，这里有所有人的帖子。";
 "Posts, Public Chats and Chess are read from this indexer too." = "帖子、公共聊天和国际象棋也从此索引器读取。";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "创建投资组合";
 "You don't have a portfolio yet. Create one to add transactions to it." = "你还没有投资组合。创建一个以添加交易。";
 "Open Stripe's Payment Page" = "打开 Stripe 的付款页面";
+"Forever" = "永久";
+"Assets" = "资产";
+"Buy with Debit Card" = "用借记卡购买";
+"What is KasSigner?" = "什么是 KasSigner？";
+"Transact" = "交易";
+"Account" = "账户";
+"Chats & Posts" = "聊天与帖子";
+"Help & About" = "帮助与关于";
+"Theme" = "主题";
+"Cache & Photos" = "缓存与照片";
+/* Settings > Advanced */
+"Advanced Settings" = "高级";
+"Donate to K" = "捐赠给 K";

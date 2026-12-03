@@ -63,7 +63,7 @@ enum AppTabBadge {
     /// What the dock shows on `tab`: Profile a red dot while the bell holds anything unread (the
     /// bell itself is a dot, so the dock says the same thing), Chats their unread
     /// message count.
-    /// Settings > Customization > Show Profile Badge (owner, 2026-11-28): off, Profile's dock
+    /// Settings > Appearance > Show Profile Badge (owner, 2026-11-28): off, Profile's dock
     /// icon shows no number. The bell inside Profile and the app icon still count.
     static let profileBadgeKey = "kachat_dock_profile_badge_shown"
     static var profileBadgeShown: Bool {

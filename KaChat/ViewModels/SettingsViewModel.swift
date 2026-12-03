@@ -188,7 +188,7 @@ final class SettingsViewModel: ObservableObject {
         NotificationCenter.default.post(name: .settingsDidChange, object: settings)
     }
 
-    /// Settings > Connection > Testnet. Only records the choice: the switch, with each network's
+    /// Settings > Advanced > Testnet. Only records the choice: the switch, with each network's
     /// own connection settings (`AppSettings.switchNetwork(to:)`), happens at the next launch
     /// (`PendingNetworkSwitch`). Choosing the network the app runs on cancels a pending switch.
     func switchNetwork(to network: NetworkType) {

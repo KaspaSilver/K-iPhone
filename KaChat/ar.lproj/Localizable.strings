@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "احتفظ بعبارة المرور بشكل منفصل";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "احتفظ بها بعيدًا عن كلماتك الـ 12 أو 24. تحتاج إلى كليهما، وفقدان أيٍّ منهما يعني فقدان الحساب.";
 "You can see it again" = "يمكنك رؤيتها مرة أخرى";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "تبقى كلماتك الـ 12 أو 24 متاحة في الإعدادات > نسخ الحساب احتياطيًا.";
+"Your 12 or 24 words stay available in Settings > Account." = "تبقى كلماتك الـ 12 أو 24 متاحة في الإعدادات > الحساب.";
 "Backup Hygiene" = "أفضل ممارسات النسخ الاحتياطي";
 "Let's ensure your account is backed up in case you lose access to your phone." = "لنتأكد من أن حسابك منسوخ احتياطيًا تحسبًا لفقدان وصولك إلى هاتفك.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "أدخل هذه الكلمات الـ %lld من كلماتك الـ 12 أو 24. يعرض كل مربع رقم الكلمة.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "استيراد CSV";
 "Import Failed" = "فشل الاستيراد";
 "KAS Price" = "سعر KAS";
+"Kaspa Price" = "سعر Kaspa";
 "No Cold Storage Accounts" = "لا توجد حسابات تخزين بارد";
 "No Transactions Yet" = "لا توجد معاملات بعد";
 "No addresses discovered yet." = "لم يتم اكتشاف أي عناوين بعد.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "فشل الاستيراد. تحقق من تنسيق ملف CSV";
 "Notes (optional)" = "ملاحظات (اختياري)";
 "Value" = "القيمة";
-"24h change not available yet" = "تغيّر 24 ساعة غير متاح بعد";
 "Rank" = "الترتيب";
 "Market Cap" = "القيمة السوقية";
 "Not enough history yet - check back after a few days of activity." = "لا يوجد سجل كافٍ بعد - عد بعد بضعة أيام من النشاط.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "احصل على اسم مستخدم";
 "What Tip sends, on a post and in a chat." = "ما ترسله الإكرامية، على المنشور وفي الدردشة.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "قدّم إكرامية لجهة الاتصال هذه، كما هو محدد في الإعدادات > التخصيص > الإكراميات.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "قدّم إكرامية لجهة الاتصال هذه، كما هو محدد في الإعدادات > المحادثات والمنشورات > الإكراميات.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "ترسل الإكرامية kUSDT إلى عنوان الدردشة الخاص بهم. إكراميات kUSDT لا تُحتسب على المنشور.";
-"Set what Tip sends in Settings > Customization > Tipping." = "اختر ما ترسله الإكرامية من الإعدادات > التخصيص > الإكراميات.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "لم تُرسل الإكرامية: أصغر إكرامية تقبلها الشبكة هي %@. غيّر إكراميتك الافتراضية في الإعدادات > التخصيص > الإكراميات.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "اختر ما ترسله الإكرامية من الإعدادات > المحادثات والمنشورات > الإكراميات.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "لم تُرسل الإكرامية: أصغر إكرامية تقبلها الشبكة هي %@. غيّر إكراميتك الافتراضية في الإعدادات > المحادثات والمنشورات > الإكراميات.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "الإكراميات من Chatting Address تُحسب على المنشور، وتظهر بين من قدّموا إكراميات. الإكرامية من عنوان آخر خاصة: يستلمها الكاتب ويراها في محادثتكما، لكنها لا تُحسب على المنشور ولا تذكر اسمك. والإكرامية في الدردشة تُرسل من هنا أيضًا.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "لغات أخرى";
 "How a Room You Create Works" = "كيف تعمل الغرفة التي تنشئها";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "كل من يكتب الاسم نفسه ينضم إلى الغرفة نفسها. لا مالك لها ولا دعوة.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "لا يحفظ أي مفهرس سجلها. يقرؤه K من شبكة كاسبا أثناء فتح الغرفة، ويحتفظ بما يصل إلى 3 أيام على هاتفك.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "لا يحفظ أي مفهرس سجلها. يقرؤه K من شبكة كاسبا أثناء فتح الغرفة، ويحتفظ به على هاتفك.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "لا إشعارات أثناء إغلاق K. مع تشغيل جرسها، يُشعرك K فقط أثناء فتحه.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "كل ما يُقال فيها علني: يمكن لأي شخص قراءته على شبكة كاسبا.";
 "Create Room" = "إنشاء غرفة";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "لا توجد UTXOs قابلة للإنفاق في هذا العنوان";
 "Insufficient funds to cover that amount plus the network fee" = "الرصيد غير كافٍ لتغطية هذا المبلغ مع رسوم الشبكة";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "يحتاج هذا الإرسال إلى %lld من UTXOs، لكن KasSigner يدعم %lld مدخلًا فقط لكل معاملة. أرسل مبلغًا أصغر أو ادمج هذا العنوان أولًا.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "لا يوجد مفهرس للمنشورات على الشبكة التجريبية. أوقف الشبكة التجريبية من الإعدادات > إعدادات الاتصال للقراءة والنشر على الشبكة الرئيسية.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "لا يوجد مفهرس للمنشورات على الشبكة التجريبية. أوقف الشبكة التجريبية من الإعدادات > متقدم للقراءة والنشر على الشبكة الرئيسية.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "خادم المنشورات لا يستجيب. يتم عرض المنشورات المحفوظة والجديدة من الشبكة.";
 "Opens Posts, where everyone's posts are." = "يفتح المنشورات، حيث منشورات الجميع.";
 "Posts, Public Chats and Chess are read from this indexer too." = "تُقرأ المنشورات والمحادثات العامة والشطرنج من هذا المفهرس أيضًا.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "إنشاء المحفظة الاستثمارية";
 "You don't have a portfolio yet. Create one to add transactions to it." = "ليس لديك محفظة استثمارية بعد. أنشئ واحدة لتضيف إليها المعاملات.";
 "Open Stripe's Payment Page" = "افتح صفحة الدفع في Stripe";
+"Forever" = "للأبد";
+"Assets" = "الأصول";
+"Buy with Debit Card" = "شراء ببطاقة الخصم";
+"What is KasSigner?" = "ما هو KasSigner؟";
+"Transact" = "معاملات";
+"Account" = "الحساب";
+"Chats & Posts" = "المحادثات والمنشورات";
+"Help & About" = "المساعدة وحول التطبيق";
+"Theme" = "المظهر";
+"Cache & Photos" = "ذاكرة التخزين المؤقت والصور";
+/* Settings > Advanced */
+"Advanced Settings" = "متقدم";
+"Donate to K" = "تبرّع لـ K";

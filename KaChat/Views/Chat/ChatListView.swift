@@ -68,8 +68,12 @@ struct ChatListView: View {
         var showsBots: Bool { self == .all || self == .bots }
     }
     @State private var listFilter: ListFilter = .all
-    /// The search field is open (the icon at the top left).
+    /// The search field is open (the icon beside the title).
     @State private var showsSearch = false
+    /// Contacts (the icon at the top left): pushed, a sheet in the iPad's split view.
+    @State private var showContacts = false
+    /// Contacts is on its way out for a chat to open: the chat waits for the slide.
+    @State private var contactsClosing = false
 
     /// The public rooms (Public Chats live in this list since 2026-11-21), as their summaries:
     /// last message, time and unread count, published only when one changes (audit #29). The
@@ -95,17 +99,19 @@ struct ChatListView: View {
     @State private var selectedGroup: GroupChat?
     /// Group ids pinned up into the circles row, newest pin first, saved per wallet.
     @State private var groupPins: [String] = []
-    /// The pinned group whose long-press half sheet is up (list rows swipe instead).
-    @State private var groupActionTarget: GroupChat?
     /// A group waiting on its delete confirmation.
     @State private var groupDeleteTarget: GroupChat?
     /// Public rooms pinned up into the circles row (room names), newest pin first, saved per
     /// wallet (`kachat_room_pins_<wallet>`).
     @State private var roomPins: [String] = []
-    /// The pinned room whose long-press half sheet is up (list rows swipe instead).
-    @State private var roomActionTarget: PublicChatRoomSummary?
-    /// The pinned bot whose long-press half sheet is up (list rows swipe instead).
-    @State private var botActionTarget: BotEntry?
+    /// The pinned groups and rooms as last shown, drawn until their stores open (a second after
+    /// launch), and only for a few seconds.
+    @State private var cachedPins = ChatListSnapshotStore.Pins()
+    @State private var cachedPinsExpired = false
+    /// The pin or row being held, lifted with its menu. Held, not observed: only its overlay follows it.
+    @State private var chatHold = ChatHold()
+    /// The title's filter menu.
+    @State private var titleMenu = TitleMenu()
     @State private var showMessageRequests = false
     @State private var selectedContactStartInPaymentMode = false
     /// The screen picked from the bottom-right +: New Chat, New Group Chat or Add Room.
@@ -135,12 +141,10 @@ struct ChatListView: View {
     @State private var isPullRefreshing = false
     @State private var splitColumnVisibility: NavigationSplitViewVisibility = .all
     @State private var showBulkDeleteConfirmation = false
-    /// Row-level delete targets from a row's swipe or a circle's half sheet - separate from the
+    /// Row-level delete targets from a row's swipe or a circle's menu - separate from the
     /// Select-mode bulk selection state so such a delete never touches (or is blocked by) edit mode.
     /// Confirmed via their own alerts below, which reuse `deleteConversations`.
     @State private var rowDeleteContact: Contact?
-    /// The pinned chat whose long-press action sheet is up (list rows swipe instead).
-    @State private var conversationActionTarget: Conversation?
     /// The chat row's "Add to Contacts" tile: the contact whose entry sheet is up.
     @State private var addressBookTarget: Contact?
     /// Read directly; names, pictures and Address Book changes redraw the list through
@@ -175,6 +179,7 @@ struct ChatListView: View {
                 .onAppear {
                     splitColumnVisibility = .all
                 }
+                .sheet(isPresented: $showContacts) { AddressBookView() }
             } else {
                 NavigationStack {
                     chatListPane
@@ -184,6 +189,7 @@ struct ChatListView: View {
                         ))
                         .modifier(GroupChatDetailNavigationDestination(selectedGroup: $selectedGroup))
                         .modifier(PublicChatChannelDestination(selectedChannel: $selectedPublicRoom))
+                        .navigationDestination(isPresented: $showContacts) { AddressBookView(embedded: true) }
                 }
             }
         }
@@ -210,23 +216,21 @@ struct ChatListView: View {
                     newButton
                 }
             }
+            .overlay { ChatHoldOverlay(hold: chatHold) }
+            .overlay { TitleMenuOverlay(menu: titleMenu) }
             .navigationTitle("Chats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Search (owner, 2026-12-02: an icon instead of a bar that was always there)
+                // Contacts (owner, 2026-12-02: its way in, out of Kaspa Hub; Search is by the title)
                 ToolbarItem(placement: .navigationBarLeading) {
                     if editMode != .active {
                         Button {
                             Haptics.impact(.light)
-                            if showsSearch {
-                                closeSearch()
-                            } else {
-                                withAnimation(.easeInOut(duration: 0.2)) { showsSearch = true }
-                            }
+                            showContacts = true
                         } label: {
-                            Image(systemName: "magnifyingglass")
+                            Image(systemName: AppTab.addressBook.icon)
                         }
-                        .accessibilityLabel(Text("Search"))
+                        .accessibilityLabel(Text("Contacts"))
                     }
                 }
                 // No gear for Public Chats any more (owner, 2026-11-26): nothing is added by
@@ -271,9 +275,6 @@ struct ChatListView: View {
                     presetName: contact.assignedName
                 ) { _ in }
             }
-            .sheet(item: $conversationActionTarget) { conversation in
-            conversationRowSheet(for: conversation)
-        }
         .alert(
                 bulkDeleteAlertTitle,
                 isPresented: $showBulkDeleteConfirmation
@@ -315,15 +316,6 @@ struct ChatListView: View {
             }
 
         let withGroupAlerts = withRowDeleteAlert
-            .sheet(item: $groupActionTarget) { group in
-                groupActionSheet(for: group)
-            }
-            .sheet(item: $roomActionTarget) { room in
-                roomActionSheet(for: room)
-            }
-            .sheet(item: $botActionTarget) { entry in
-                botActionSheet(for: entry)
-            }
             .alert(
                 "Delete Group?",
                 isPresented: Binding(get: { groupDeleteTarget != nil }, set: { if !$0 { groupDeleteTarget = nil } }),
@@ -412,8 +404,20 @@ struct ChatListView: View {
             selectedContactStartInPaymentMode = false
             linkedProfileContact = nil
             selectedEntryIDs = []
+            showContacts = false
         }
-        .onAppear { loadCirclePins() }
+        .onAppear {
+            loadCirclePins()
+            if !cachedPinsExpired { loadCachedPins() }
+            takeInsideRoute()
+        }
+        // a pinned group or room that's gone doesn't linger
+        .task(id: walletManager.currentWallet?.publicAddress) {
+            guard !cachedPinsExpired else { return }
+            try? await Task.sleep(nanoseconds: 8_000_000_000)
+            if !Task.isCancelled { cachedPinsExpired = true }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in takeInsideRoute() }
         // Public rooms: only the ones the person added (none at the start since 2026-11-26), and a
         // room handed over by a tapped notification or a room link opens here.
         .onAppear {
@@ -442,6 +446,10 @@ struct ChatListView: View {
         // Chats tapped again on the dock (owner, 2026-11-26): an open chat, group or room closes
         // back to the list; on the list, the filter goes back to All.
         .onReceive(NotificationCenter.default.publisher(for: .chatsTabReselected)) { _ in
+            if showContacts, selectedContact == nil {
+                showContacts = false
+                return
+            }
             if selectedContact != nil || selectedGroup != nil || selectedPublicRoom != nil {
                 selectedContact = nil
                 selectedGroup = nil
@@ -591,6 +599,7 @@ struct ChatListView: View {
         // once the list appears, never pushed onto a stack that isn't showing.
         if !startInPaymentMode && !pendingChatCanOpen {
             chatService.pendingChatNavigation = contactAddress
+            closeContactsForPendingChat()
             return
         }
         navigateToChat(address: contactAddress, startInPaymentMode: startInPaymentMode)
@@ -601,6 +610,7 @@ struct ChatListView: View {
     /// place), the iPad's split view, or a group or room pushed over the list while the Chats
     /// tab is showing. Anything else waits for the list (or the tab) to appear.
     private var pendingChatCanOpen: Bool {
+        if showContacts || contactsClosing { return false }
         if shouldUseSplitLayout || listOnScreen || selectedContact != nil { return true }
         if selectedGroup != nil || selectedPublicRoom != nil { return chatsTabSettled }
         return false
@@ -625,8 +635,16 @@ struct ChatListView: View {
         }
     }
 
+    /// A chat asked for with Contacts up (its Message, or a notification): Contacts goes, then the
+    /// chat opens.
+    private func closeContactsForPendingChat() {
+        guard showContacts, chatService.pendingChatNavigation != nil else { return }
+        closingContacts { checkPendingNavigation() }
+    }
+
     private func checkPendingNavigation() {
         guard let contactAddress = chatService.pendingChatNavigation else { return }
+        closeContactsForPendingChat()
         // Held, not consumed, while the list isn't showing (audit 2026-12-01-3 C1): the
         // pendingChatNavigation, conversations and contacts onChange handlers call this too, and
         // pushed a chat onto a stack mid tab switch (a blank screen). The list's onAppear, or the
@@ -749,9 +767,11 @@ struct ChatListView: View {
     // MARK: - Public rooms
 
     private func openRoom(_ name: String) {
-        selectedContact = nil
-        selectedGroup = nil
-        selectedPublicRoom = name
+        closingContacts {
+            selectedContact = nil
+            selectedGroup = nil
+            selectedPublicRoom = name
+        }
     }
 
     /// A room handed over from outside: a tapped notification, a shared room link, an @mention in
@@ -809,65 +829,6 @@ struct ChatListView: View {
         if let key = roomPinsKey { UserDefaults.standard.set(roomPins, forKey: key) }
     }
 
-    /// A pinned room's long-press half sheet: read state, pin, notifications and delete.
-    private func roomActionSheet(for room: PublicChatRoomSummary) -> some View {
-        let channel = room.channel
-        let isPinned = roomPins.contains(room.channelName)
-        return VStack(spacing: 12) {
-            Text(verbatim: "#\(room.displayName)")
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                if room.unreadCount > 0 {
-                    ActionSheetRow(title: "Mark as Read", subtitle: "Clears the unread badge on this public chat.", systemImage: "envelope.open") {
-                        roomActionTarget = nil
-                        publicChats.markChannelRead(channel.channelName)
-                        roomSummaries.recompute()
-                    }
-                } else {
-                    ActionSheetRow(title: "Mark as Unread", subtitle: "Puts the unread badge back so you come across it again.", systemImage: "envelope.badge") {
-                        roomActionTarget = nil
-                        publicChats.markChannelUnread(channel.channelName)
-                        roomSummaries.recompute()
-                    }
-                }
-                ActionSheetRow(
-                    title: isPinned ? "Unpin" : "Pin to Top Row",
-                    subtitle: isPinned ? "Moves it back into your chats." : "Moves it into the row above your chats.",
-                    systemImage: isPinned ? "pin.slash" : "pin"
-                ) {
-                    roomActionTarget = nil
-                    toggleRoomPin(channel.channelName)
-                }
-                ActionSheetRow(
-                    title: channel.notifyEnabled ? "Mute" : "Unmute",
-                    subtitle: channel.notifyEnabled
-                        ? "No notifications from this public chat."
-                        : "Notifications from this public chat resume.",
-                    systemImage: channel.notifyEnabled ? "bell.slash" : "bell"
-                ) {
-                    roomActionTarget = nil
-                    toggleRoomNotify(channel)
-                }
-                ActionSheetRow(title: "Delete", subtitle: "Removes this public chat from your chats.", systemImage: "trash", tint: .red) {
-                    roomActionTarget = nil
-                    // One turn later: the confirmation can't present while this sheet goes down.
-                    DispatchQueue.main.async { deleteRoom(channel.channelName) }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 4))])
-        .presentationDragIndicator(.visible)
-    }
-
     /// Who wrote a room's newest message, as its row says it.
     private func roomSenderName(_ room: PublicChatRoomSummary) -> String? {
         guard let sender = room.lastSender else { return nil }
@@ -878,6 +839,7 @@ struct ChatListView: View {
     private func roomRow(_ room: PublicChatRoomSummary) -> some View {
         let channel = room.channel
         return Button {
+            guard !chatHold.isHolding else { return }
             if editMode == .active {
                 toggleSelection(Self.roomEntryID(channel.channelName))
                 return
@@ -887,6 +849,9 @@ struct ChatListView: View {
         } label: {
             ChatsRoomRow(room: room, senderName: roomSenderName(room))
                 .equatable()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(rowHold(Self.roomEntryID(channel.channelName), menu: { roomMenu(room) },
+                                    art: { AnyView(ChatsRoomRow(room: room, senderName: roomSenderName(room))) }))
         }
         .buttonStyle(ChatRowPressStyle())
         // Delete, Mute and Pin; no full swipe, so a long swipe can't start a delete
@@ -1016,10 +981,59 @@ struct ChatListView: View {
         .padding(32)
     }
 
-    /// The title, which picks what the list shows.
+    /// The title, which picks what the list shows, and Search beside it (owner, 2026-12-02).
     private var filterTitle: some View {
-        TitlePicker(title: "Chats", options: ListFilter.allCases, selection: $listFilter,
-                    name: { $0.title }, icon: { $0.icon })
+        HStack(spacing: 8) {
+            TitlePicker(title: "Chats", options: ListFilter.allCases, selection: $listFilter,
+                        name: { $0.title }, icon: { $0.icon }, menu: titleMenu)
+            if editMode != .active { searchButton }
+        }
+    }
+
+    private var searchButton: some View {
+        Button {
+            Haptics.impact(.light)
+            if showsSearch {
+                closeSearch()
+            } else {
+                withAnimation(.easeInOut(duration: 0.2)) { showsSearch = true }
+            }
+        } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 34, height: 32)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Search"))
+    }
+
+    /// Runs `open` once Contacts is off the stack: a chat pushed while it was still sliding away
+    /// came up blank.
+    private func closingContacts(then open: @escaping () -> Void) {
+        guard showContacts else { open(); return }
+        showContacts = false
+        contactsClosing = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            contactsClosing = false
+            open()
+        }
+    }
+
+    /// Contacts from a link (`InsideTabRoute`), once the tab is on screen.
+    private func takeInsideRoute() {
+        guard InsideTabRoute.pending?.home == .chats else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard InsideTabRoute.pending?.home == .chats else { return }
+            InsideTabRoute.pending = nil
+            selectedContact = nil
+            selectedGroup = nil
+            selectedPublicRoom = nil
+            showContacts = true
+        }
     }
 
     private func closeSearch() {
@@ -1213,82 +1227,39 @@ struct ChatListView: View {
         displayedBots.filter { pins.bots[Self.botPinId($0.bot)] == nil }
     }
 
-    /// A pinned bot's half sheet: read state, Unpin and Silence. Never Delete.
-    private func botActionSheet(for entry: BotEntry) -> some View {
-        let conversation = entry.conversation
-        let isSilent = conversation?.contact.notificationModeOverride == .off
-        return VStack(spacing: 12) {
-            Text(verbatim: entry.bot.name)
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                if let conversation, conversation.lastMessage != nil {
-                    if conversation.unreadCount > 0 {
-                        ActionSheetRow(title: "Mark as Read", subtitle: "Clears the unread badge on this chat.", systemImage: "envelope.open") {
-                            botActionTarget = nil
-                            Task { await chatService.markConversationAsRead(conversation) }
-                        }
-                    } else {
-                        ActionSheetRow(title: "Mark as Unread", subtitle: "Puts the unread badge back so you come across it again.", systemImage: "envelope.badge") {
-                            botActionTarget = nil
-                            chatService.markConversationAsUnread(conversation)
-                        }
-                    }
-                }
-                ActionSheetRow(title: "Unpin", subtitle: "Moves it back into your chats.", systemImage: "pin.slash") {
-                    botActionTarget = nil
-                    toggleCirclePin(Self.botPinId(entry.bot))
-                }
-                if let conversation {
-                    ActionSheetRow(
-                        title: isSilent ? "Unsilence" : "Silence",
-                        subtitle: isSilent
-                            ? "Notifications from this chat resume."
-                            : "No notification from this chat, whatever your app-wide setting says.",
-                        systemImage: isSilent ? "bell" : "bell.slash"
-                    ) {
-                        botActionTarget = nil
-                        setSilent(!isSilent, for: conversation.contact)
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
+    @ViewBuilder
+    private func botRowContent(_ entry: BotEntry) -> some View {
+        if let conversation = entry.conversation, conversation.lastMessage != nil {
+            ConversationRowContent(
+                conversation: conversation,
+                name: entry.bot.name,
+                fetchState: chatService.chatFetchStates[conversation.contact.address],
+                reactionPreview: chatService.latestReactionByContact[conversation.contact.address],
+                previewMessage: conversation.lastMessage.map { chatService.messageForPreview($0) },
+                myAddress: walletManager.currentWallet?.publicAddress,
+                botImage: entry.bot.systemImage,
+                dayStamp: rowDayStamp
+            )
+            .equatable()
+        } else {
+            // nothing said yet: what the bot does
+            BotIntroRow(bot: entry.bot, isSilenced: entry.conversation?.contact.notificationModeOverride == .off)
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 3))])
-        .presentationDragIndicator(.visible)
     }
 
     private func botRow(_ entry: BotEntry) -> some View {
         Button {
+            guard !chatHold.isHolding else { return }
             if editMode == .active {
                 toggleSelection(Self.botPinId(entry.bot))
             } else {
                 openBot(entry.bot)
             }
         } label: {
-            if let conversation = entry.conversation, conversation.lastMessage != nil {
-                ConversationRowContent(
-                    conversation: conversation,
-                    name: entry.bot.name,
-                    fetchState: chatService.chatFetchStates[conversation.contact.address],
-                    reactionPreview: chatService.latestReactionByContact[conversation.contact.address],
-                    previewMessage: conversation.lastMessage.map { chatService.messageForPreview($0) },
-                    myAddress: walletManager.currentWallet?.publicAddress,
-                    botImage: entry.bot.systemImage,
-                    dayStamp: rowDayStamp
-                )
-                .equatable()
-            } else {
-                // nothing said yet: what the bot does
-                BotIntroRow(bot: entry.bot, isSilenced: entry.conversation?.contact.notificationModeOverride == .off)
-            }
+            botRowContent(entry)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(rowHold(Self.botPinId(entry.bot), menu: { botMenu(entry) },
+                                    art: { AnyView(botRowContent(entry)) }))
         }
         .buttonStyle(ChatRowPressStyle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1330,6 +1301,10 @@ struct ChatListView: View {
         return "kachat_chat_circle_pins_\(address)"
     }
 
+    private func loadCachedPins() {
+        cachedPins = walletManager.currentWallet.map { ChatListSnapshotStore.loadPins(walletAddress: $0.publicAddress) } ?? .init()
+    }
+
     private func loadCirclePins() {
         guard let key = circlePinsKey else { circlePins = []; return }
         circlePins = UserDefaults.standard.stringArray(forKey: key) ?? []
@@ -1364,6 +1339,8 @@ struct ChatListView: View {
         var bots: [String: BotEntry] = [:]
         /// The chats' and bots' pin ids, in order.
         var threadIds: [String] = []
+        /// Groups and rooms drawn from the last launch, by id, with the unread count they had.
+        var cached: [String: Int] = [:]
         var count: Int { groups.count + rooms.count + threadIds.count }
         var isEmpty: Bool { count == 0 }
     }
@@ -1373,10 +1350,30 @@ struct ChatListView: View {
         if !groupPins.isEmpty {
             let byId = Dictionary(groupChatService.groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             pins.groups = Array(groupPins.compactMap { byId[$0] }.prefix(Self.maxPins))
+            if byId.isEmpty, !cachedPinsExpired {
+                let last = Dictionary(cachedPins.groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                for pin in groupPins.compactMap({ last[$0] }).prefix(Self.maxPins) {
+                    pins.groups.append(GroupChat(id: pin.id, name: pin.name, adminAddress: "", adminXOnlyPubKeyHex: "",
+                                                 members: [], currentEpoch: 0, createdAt: .distantPast, isAdmin: false))
+                    pins.cached[pin.id] = pin.unread
+                }
+            }
         }
         if !roomPins.isEmpty, pins.count < Self.maxPins {
             let byName = Dictionary(roomSummaries.rooms.map { ($0.channelName, $0) }, uniquingKeysWith: { a, _ in a })
-            pins.rooms = Array(roomPins.compactMap { byName[$0] }.prefix(Self.maxPins - pins.count))
+            let room = Self.maxPins - pins.count
+            pins.rooms = Array(roomPins.compactMap { byName[$0] }.prefix(room))
+            if byName.isEmpty, !cachedPinsExpired {
+                let last = Dictionary(cachedPins.rooms.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                for pin in roomPins.compactMap({ last[$0] }).prefix(room) {
+                    pins.rooms.append(PublicChatRoomSummary(
+                        channel: PublicChatChannel(channelName: pin.id, alwaysListen: false, notifyEnabled: false,
+                                                   retentionMillis: 0, joinedAt: nil),
+                        lastMessageId: nil, lastSender: nil, lastPreview: nil, lastBlockTime: nil, unreadCount: pin.unread
+                    ))
+                    pins.cached[pin.id] = pin.unread
+                }
+            }
         }
         guard !circlePins.isEmpty, pins.count < Self.maxPins else { return pins }
         let chatIds = Set(circlePins.filter { $0.hasPrefix("c:") })
@@ -1407,6 +1404,18 @@ struct ChatListView: View {
         searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? resolvedPins() : Pins()
     }
 
+    /// What to keep of the pinned groups and rooms for the next launch; nil until both are live.
+    private func pinsToCache(_ pins: Pins) -> ChatListSnapshotStore.Pins? {
+        guard searchText.isEmpty, pins.cached.isEmpty else { return nil }
+        guard cachedPinsExpired
+                || ((groupPins.isEmpty || !groupChatService.groups.isEmpty) && (roomPins.isEmpty || !roomSummaries.rooms.isEmpty))
+        else { return nil }
+        return ChatListSnapshotStore.Pins(
+            groups: pins.groups.map { .init(id: $0.id, name: $0.name, unread: groupChatService.unreadCount(for: $0)) },
+            rooms: pins.rooms.map { .init(id: $0.channelName, name: $0.channelName, unread: $0.unreadCount) }
+        )
+    }
+
     /// False, with a word about it, when there's no room for another pin.
     private func canAddPin() -> Bool {
         guard resolvedPins().count >= Self.maxPins else { return true }
@@ -1421,17 +1430,26 @@ struct ChatListView: View {
             : contactsManager.displayName(for: conversation.contact)
     }
 
-    /// The pins the filter lets through, as circles. An open is guarded on the hold's half sheet:
-    /// the hold's touch-up still fires the circle's Button, and opened the chat behind the sheet.
+    /// The pins the filter lets through, as circles: a tap opens, a hold lifts the circle with its menu.
     private func pinnedCircles(_ pins: Pins) -> [PinnedCircle] {
         var circles: [PinnedCircle] = []
         if listFilter.showsChats {
             circles += pins.groups.map { group in
-                PinnedCircle(
-                    id: "g:\(group.id)", name: group.name, unread: groupChatService.unreadCount(for: group),
+                let cachedUnread = pins.cached[group.id]
+                return PinnedCircle(
+                    id: "g:\(group.id)", name: group.name,
+                    unread: cachedUnread ?? groupChatService.unreadCount(for: group),
                     avatar: .group(group),
-                    onTap: { if groupActionTarget == nil { selectedGroup = group } },
-                    onHold: { groupActionTarget = group }
+                    onTap: {
+                        if cachedUnread == nil {
+                            selectedGroup = group
+                        } else {
+                            // not read from the store yet: it opens as soon as it is
+                            groupChatService.pendingGroupNavigation = group.id
+                            checkPendingGroupNavigation()
+                        }
+                    },
+                    menu: cachedUnread == nil ? groupMenu(group) : []
                 )
             }
         }
@@ -1441,11 +1459,10 @@ struct ChatListView: View {
                     id: Self.roomEntryID(room.channelName), name: "#\(room.displayName)", unread: room.unreadCount,
                     avatar: .room,
                     onTap: {
-                        guard roomActionTarget == nil else { return }
                         Haptics.impact(.light)
                         openRoom(room.channelName)
                     },
-                    onHold: { roomActionTarget = room }
+                    menu: pins.cached[room.channelName] == nil ? roomMenu(room) : []
                 )
             }
         }
@@ -1455,23 +1472,131 @@ struct ChatListView: View {
                     id: id, name: circleName(for: chat), unread: chat.unreadCount,
                     avatar: .contact(chat.contact.address),
                     onTap: {
-                        guard conversationActionTarget == nil else { return }
                         selectedContactStartInPaymentMode = false
                         selectedContact = chat.contact
                     },
-                    // a pinned chat holds to the chat row's own half sheet (with Unpin)
-                    onHold: { conversationActionTarget = chat }
+                    menu: chatMenu(chat)
                 ))
             } else if let entry = pins.bots[id], listFilter.showsBots {
                 circles.append(PinnedCircle(
                     id: id, name: entry.bot.name, unread: entry.conversation?.unreadCount ?? 0,
                     avatar: .bot(entry.bot.systemImage),
-                    onTap: { if botActionTarget == nil { openBot(entry.bot) } },
-                    onHold: { botActionTarget = entry }
+                    onTap: { openBot(entry.bot) },
+                    menu: botMenu(entry)
                 ))
             }
         }
         return circles
+    }
+
+    // What a held circle or row offers (`ChatHoldOverlay`).
+
+    private func readItem(unread: Bool, markRead: @escaping () -> Void, markUnread: @escaping () -> Void) -> FloatingActionMenu.Item {
+        unread
+            ? .init(title: "Mark as Read", icon: "envelope.open", action: markRead)
+            : .init(title: "Mark as Unread", icon: "envelope.badge", action: markUnread)
+    }
+
+    private func pinItem(isPinned: Bool, toggle: @escaping () -> Void) -> FloatingActionMenu.Item {
+        .init(title: isPinned ? "Unpin" : "Pin", icon: isPinned ? "pin.slash" : "pin", action: toggle)
+    }
+
+    /// A row's touches for the hold, behind its content. `art` is the row as it's lifted.
+    private func rowHold(_ id: String, menu: @escaping () -> [FloatingActionMenu.Item], art: @escaping () -> AnyView) -> some View {
+        RowHoldProbe(id: id, hold: chatHold, isEnabled: editMode != .active, menu: menu, art: art)
+            .accessibilityHidden(true)
+    }
+
+    private func groupMenu(_ group: GroupChat) -> [FloatingActionMenu.Item] {
+        let isSilent = groupChatService.silentNotifications(for: group.id)
+        return [
+            readItem(unread: groupChatService.unreadCount(for: group) > 0,
+                     markRead: { groupChatService.markGroupAsRead(group.id) },
+                     markUnread: { groupChatService.markGroupAsUnread(group.id) }),
+            pinItem(isPinned: groupPins.contains(group.id)) { toggleGroupPin(group.id) },
+            .init(title: isSilent ? "Unsilence" : "Silence", icon: isSilent ? "bell" : "bell.slash") {
+                groupChatService.setSilentNotifications(!isSilent, for: group.id)
+            },
+            .init(title: "Delete", icon: "trash", isDestructive: true) {
+                groupDeleteTarget = group
+            },
+        ]
+    }
+
+    private func roomMenu(_ room: PublicChatRoomSummary) -> [FloatingActionMenu.Item] {
+        let channel = room.channel
+        return [
+            readItem(unread: room.unreadCount > 0,
+                     markRead: {
+                         publicChats.markChannelRead(channel.channelName)
+                         roomSummaries.recompute()
+                     },
+                     markUnread: {
+                         publicChats.markChannelUnread(channel.channelName)
+                         roomSummaries.recompute()
+                     }),
+            pinItem(isPinned: roomPins.contains(channel.channelName)) { toggleRoomPin(channel.channelName) },
+            .init(title: channel.notifyEnabled ? "Mute" : "Unmute", icon: channel.notifyEnabled ? "bell.slash" : "bell") {
+                toggleRoomNotify(channel)
+            },
+            // the invite with its link, copied, as Room Info's Share this room (owner, 2026-12-02)
+            .init(title: "Share", icon: "square.and.arrow.up") {
+                UIPasteboard.general.string = KaChatInternalLink.publicChatRoomShareText(channel: channel.channelName)
+                Haptics.success()
+                showToast(AppLocalization.string("Copied to clipboard"))
+            },
+            .init(title: "Delete", icon: "trash", isDestructive: true) {
+                deleteRoom(channel.channelName)
+            },
+        ]
+    }
+
+    /// Your own chat has no Contacts and no Delete: it's always there.
+    private func chatMenu(_ conversation: Conversation) -> [FloatingActionMenu.Item] {
+        let contact = conversation.contact
+        let isSilent = contact.notificationModeOverride == .off
+        var items: [FloatingActionMenu.Item] = [
+            readItem(unread: conversation.unreadCount > 0,
+                     markRead: { Task { await chatService.markConversationAsRead(conversation) } },
+                     markUnread: { chatService.markConversationAsUnread(conversation) }),
+        ]
+        let isOwn = isOwnChat(contact)
+        let pinId = Self.chatPinId(contact.address)
+        let isPinned = circlePins.contains(pinId)
+        // your own chat isn't pinned from here, as from its swipe
+        if isPinned || !isOwn { items.append(pinItem(isPinned: isPinned) { toggleCirclePin(pinId) }) }
+        items.append(.init(title: isSilent ? "Unsilence" : "Silence", icon: isSilent ? "bell" : "bell.slash") {
+            setSilent(!isSilent, for: contact)
+        })
+        guard !isOwn else { return items }
+        let saved = addressBook.entry(for: contact.address) != nil
+        items.append(.init(title: saved ? "Contacts" : "Add to Contacts",
+                           icon: saved ? "person.text.rectangle.fill" : "person.text.rectangle") {
+            addressBookTarget = contact
+        })
+        items.append(.init(title: "Delete", icon: "trash", isDestructive: true) {
+            rowDeleteContact = contact
+        })
+        return items
+    }
+
+    /// Never Delete.
+    private func botMenu(_ entry: BotEntry) -> [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if let conversation = entry.conversation, conversation.lastMessage != nil {
+            items.append(readItem(unread: conversation.unreadCount > 0,
+                                  markRead: { Task { await chatService.markConversationAsRead(conversation) } },
+                                  markUnread: { chatService.markConversationAsUnread(conversation) }))
+        }
+        let pinId = Self.botPinId(entry.bot)
+        items.append(pinItem(isPinned: circlePins.contains(pinId)) { toggleCirclePin(pinId) })
+        if let contact = entry.conversation?.contact {
+            let isSilent = contact.notificationModeOverride == .off
+            items.append(.init(title: isSilent ? "Unsilence" : "Silence", icon: isSilent ? "bell" : "bell.slash") {
+                setSilent(!isSilent, for: contact)
+            })
+        }
+        return items
     }
 
     private var chatsTabContent: some View {
@@ -1496,9 +1621,9 @@ struct ChatListView: View {
             : 0
         return List(selection: $selectedEntryIDs) {
             // What you pinned, as circles above the list, 4 across and 2 down at most. Tap opens, hold
-            // opens their half sheet. Nothing there with nothing pinned.
+            // lifts the circle with its menu. Nothing there with nothing pinned.
             if !circles.isEmpty {
-                PinnedGrid(items: circles)
+                PinnedGrid(items: circles, hold: chatHold)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -1569,6 +1694,10 @@ struct ChatListView: View {
         // as one batch update.
         .id(listFilter)
         .transition(.opacity)
+        .onChange(of: pinsToCache(pins)) { latest in
+            guard let latest, let address = walletManager.currentWallet?.publicAddress else { return }
+            Task.detached(priority: .utility) { ChatListSnapshotStore.savePins(latest, walletAddress: address) }
+        }
     }
 
     /// List(selection:)'s native edit-mode row-selection UI never gets a chance to see a row's tap
@@ -1581,8 +1710,24 @@ struct ChatListView: View {
         }
     }
 
+    private func chatRowContent(_ conversation: Conversation) -> some View {
+        let myAddress = walletManager.currentWallet?.publicAddress
+        return ConversationRowContent(
+            conversation: conversation,
+            name: ConversationRowContent.displayName(for: conversation, myAddress: myAddress),
+            fetchState: chatService.chatFetchStates[conversation.contact.address],
+            reactionPreview: chatService.latestReactionByContact[conversation.contact.address],
+            previewMessage: conversation.lastMessage.map { chatService.messageForPreview($0) },
+            myAddress: myAddress,
+            dayStamp: rowDayStamp
+        )
+        .equatable()
+    }
+
     private func chatRow(_ conversation: Conversation) -> some View {
         Button {
+            // the end of a hold is not a tap
+            guard !chatHold.isHolding else { return }
             if editMode == .active {
                 toggleSelection(Self.entryID(conversation))
             } else {
@@ -1590,17 +1735,10 @@ struct ChatListView: View {
                 selectedContact = conversation.contact
             }
         } label: {
-            let myAddress = walletManager.currentWallet?.publicAddress
-            ConversationRowContent(
-                conversation: conversation,
-                name: ConversationRowContent.displayName(for: conversation, myAddress: myAddress),
-                fetchState: chatService.chatFetchStates[conversation.contact.address],
-                reactionPreview: chatService.latestReactionByContact[conversation.contact.address],
-                previewMessage: conversation.lastMessage.map { chatService.messageForPreview($0) },
-                myAddress: myAddress,
-                dayStamp: rowDayStamp
-            )
-            .equatable()
+            chatRowContent(conversation)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(rowHold(Self.entryID(conversation), menu: { chatMenu(conversation) },
+                                    art: { AnyView(chatRowContent(conversation)) }))
         }
         .buttonStyle(ChatRowPressStyle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1619,6 +1757,7 @@ struct ChatListView: View {
 
     private func groupRow(_ group: GroupChat) -> some View {
         Button {
+            guard !chatHold.isHolding else { return }
             if editMode == .active {
                 toggleSelection(Self.entryID(group))
             } else {
@@ -1626,6 +1765,9 @@ struct ChatListView: View {
             }
         } label: {
             GroupChatRow(group: group)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(rowHold(Self.entryID(group), menu: { groupMenu(group) },
+                                    art: { AnyView(GroupChatRow(group: group)) }))
         }
         .buttonStyle(ChatRowPressStyle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -1717,63 +1859,6 @@ struct ChatListView: View {
         if let key = groupPinsKey { UserDefaults.standard.set(groupPins, forKey: key) }
     }
 
-    /// A pinned group's long-press half sheet: read state, pin, notifications and delete.
-    private func groupActionSheet(for group: GroupChat) -> some View {
-        let isSilent = groupChatService.silentNotifications(for: group.id)
-        let isPinned = groupPins.contains(group.id)
-        return VStack(spacing: 12) {
-            Text(group.name)
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                if groupChatService.unreadCount(for: group) > 0 {
-                    ActionSheetRow(title: "Mark as Read", subtitle: "Clears the unread badge on this group.", systemImage: "envelope.open") {
-                        groupActionTarget = nil
-                        groupChatService.markGroupAsRead(group.id)
-                    }
-                } else {
-                    ActionSheetRow(title: "Mark as Unread", subtitle: "Puts the unread badge back so you come across it again.", systemImage: "envelope.badge") {
-                        groupActionTarget = nil
-                        groupChatService.markGroupAsUnread(group.id)
-                    }
-                }
-                ActionSheetRow(
-                    title: isPinned ? "Unpin" : "Pin to Top Row",
-                    subtitle: isPinned ? "Moves it back into your chats." : "Moves it into the row above your chats.",
-                    systemImage: isPinned ? "pin.slash" : "pin"
-                ) {
-                    groupActionTarget = nil
-                    toggleGroupPin(group.id)
-                }
-                ActionSheetRow(
-                    title: isSilent ? "Unsilence" : "Silence",
-                    subtitle: isSilent
-                        ? "Notifications from this group resume, including mentions."
-                        : "No notification from this group, mentions included.",
-                    systemImage: isSilent ? "bell" : "bell.slash"
-                ) {
-                    groupActionTarget = nil
-                    groupChatService.setSilentNotifications(!isSilent, for: group.id)
-                }
-                ActionSheetRow(title: "Delete", subtitle: "Removes this group and its messages from this device.", systemImage: "trash", tint: .red) {
-                    groupActionTarget = nil
-                    // One turn later: the alert can't present while the sheet is going down.
-                    DispatchQueue.main.async { groupDeleteTarget = group }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 4))])
-        .presentationDragIndicator(.visible)
-    }
-
     /// A group row swiped left: Delete, Silence and Pin. No full swipe, so a long swipe can't start
     /// a delete; Delete still asks first.
     @ViewBuilder
@@ -1863,7 +1948,7 @@ struct ChatListView: View {
             groupChatService.pendingGroupNavigation = nil
         }
         editMode = .inactive
-        selectedGroup = target
+        closingContacts { selectedGroup = target }
     }
 
     /// A chat row swiped left: Delete, Silence and Pin; your own chat has only Silence. No full
@@ -2184,107 +2269,6 @@ struct ChatListView: View {
         roomSummaries.recompute()
     }
 
-    /// Long-press half sheet for a pinned 1:1 chat's circle. Read/Unread show contextually (the
-    /// relevant one only, matching Mail) and reuse the exact same service calls as the Select-mode
-    /// bulk bar; Delete routes through its own confirmation alert, which then reuses
-    /// `deleteConversations`. Empty while Select mode is active - the bulk bar owns actions there.
-    private func conversationRowSheet(for conversation: Conversation) -> some View {
-        let isSilent = conversation.contact.notificationModeOverride == .off
-        let pinId = Self.chatPinId(conversation.contact.address)
-        let isPinned = circlePins.contains(pinId)
-        let isOwn = isOwnChat(conversation.contact)
-        return VStack(spacing: 12) {
-            Text(contactsManager.displayName(for: conversation.contact))
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                if conversation.unreadCount > 0 {
-                    ActionSheetRow(
-                        title: "Mark as Read",
-                        subtitle: "Clears the unread badge on this chat.",
-                        systemImage: "envelope.open"
-                    ) {
-                        conversationActionTarget = nil
-                        Task { await chatService.markConversationAsRead(conversation) }
-                    }
-                } else {
-                    ActionSheetRow(
-                        title: "Mark as Unread",
-                        subtitle: "Puts the unread badge back so you come across it again.",
-                        systemImage: "envelope.badge"
-                    ) {
-                        conversationActionTarget = nil
-                        chatService.markConversationAsUnread(conversation)
-                    }
-                }
-
-                // Up into the circles row above the list, out of the list itself.
-                ActionSheetRow(
-                    title: isPinned ? "Unpin" : "Pin to Top Row",
-                    subtitle: isPinned
-                        ? "Moves it back into your chats list."
-                        : "Moves it into the row above your chats.",
-                    systemImage: isPinned ? "pin.slash" : "pin"
-                ) {
-                    conversationActionTarget = nil
-                    toggleCirclePin(pinId)
-                }
-
-                ActionSheetRow(
-                    title: isSilent ? "Unsilence" : "Silence",
-                    subtitle: isSilent
-                        ? "Notifications from this chat resume."
-                        : "No notification from this chat, whatever your app-wide setting says.",
-                    systemImage: isSilent ? "bell" : "bell.slash"
-                ) {
-                    conversationActionTarget = nil
-                    setSilent(!isSilent, for: conversation.contact)
-                }
-
-                // Save this person's address (or edit their saved entry) without leaving the list.
-                if !isOwnChat(conversation.contact) {
-                    let saved = addressBook.entry(for: conversation.contact.address) != nil
-                    ActionSheetRow(
-                        title: saved ? "Contacts" : "Add to Contacts",
-                        subtitle: saved
-                            ? "Edit or remove this saved address."
-                            : "Save this address with a name you'll recognize.",
-                        systemImage: saved ? "person.text.rectangle.fill" : "person.text.rectangle"
-                    ) {
-                        conversationActionTarget = nil
-                        // One turn later, like Delete: a sheet cannot present while this one leaves.
-                        DispatchQueue.main.async { addressBookTarget = conversation.contact }
-                    }
-                }
-
-                // Your chat with yourself cannot be deleted - it is always there.
-                if !isOwnChat(conversation.contact) {
-                    ActionSheetRow(
-                        title: "Delete",
-                        subtitle: "Removes this chat and its messages from this device.",
-                        systemImage: "trash",
-                        tint: .red
-                    ) {
-                        conversationActionTarget = nil
-                        // One turn later: the confirmation alert cannot present while the sheet is
-                        // still on its way out.
-                        DispatchQueue.main.async { rowDeleteContact = conversation.contact }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: isOwn ? 3 : 5))])
-        .presentationDragIndicator(.visible)
-    }
-
     /// Silencing a 1:1 chat is the existing per-contact notification override set to `.off` -
     /// the one the notification path and the push registration already consult - not a second,
     /// parallel mute flag that only some of them would honour.
@@ -2295,7 +2279,7 @@ struct ChatListView: View {
     }
 
     /// Shared delete path for both Select-mode bulk deletes and single-row deletes (a row's swipe,
-    /// a pinned chat's half sheet) - per-contact cleanup with one resubscribe and toast at the end.
+    /// a pinned chat's menu) - per-contact cleanup with one resubscribe and toast at the end.
     private func deleteConversations(_ contacts: [Contact]) {
         // Your own chat is never deleted, even when it was part of a Select All, nor a bot's.
         let contacts = contacts.filter { !isOwnChat($0) && !KaChatBot.isBot($0.address) }
@@ -2683,7 +2667,9 @@ struct ConversationRowContent: View, Equatable {
             case .publicChatRoom(let channel):
                 result = String(format: AppLocalization.string("Public chat room #%@"), channel)
             case .hubSection(let tab):
-                result = String(format: AppLocalization.string("Kaspa Hub: %@"), AppLocalization.string(tab.label))
+                result = tab.home == .hub
+                    ? String(format: AppLocalization.string("Kaspa Hub: %@"), AppLocalization.string(tab.label))
+                    : AppLocalization.string(tab.label)
             }
             Self.previewCache.setObject(result as NSString, forKey: key)
             return result
@@ -2967,7 +2953,7 @@ private struct PinnedCircle: Identifiable {
     let unread: Int
     let avatar: Avatar
     let onTap: () -> Void
-    let onHold: () -> Void
+    let menu: [FloatingActionMenu.Item]
 }
 
 /// The pins above the list, 4 across (owner, 2026-12-02: 8 at most, two rows, nothing to scroll). Not
@@ -2975,6 +2961,7 @@ private struct PinnedCircle: Identifiable {
 private struct PinnedGrid: View {
     private static let columns = 4
     let items: [PinnedCircle]
+    let hold: ChatHold
     @Environment(\.editMode) private var editMode
 
     private var isSelecting: Bool { editMode?.wrappedValue == .active }
@@ -3003,92 +2990,467 @@ private struct PinnedGrid: View {
     }
 
     private func cell(_ item: PinnedCircle) -> some View {
-        PinnedCircleButton(
-            name: item.name,
-            unreadCount: item.unread,
-            showsPin: true,
-            isSelecting: isSelecting,
-            onTap: item.onTap,
-            onLongPress: item.onHold
-        ) {
-            switch item.avatar {
-            case .group(let group):
-                GroupAvatar(group: group, size: 60)
-            case .room:
-                Circle()
-                    .fill(Color.accentColor.opacity(0.2))
-                    .overlay(
-                        Text(verbatim: "#")
-                            .font(.scaled(size: 28, weight: .bold, design: .rounded))
-                            .foregroundColor(.accentColor)
-                    )
-            case .contact(let address):
-                KNSAvatarView(avatarURLString: nil, fallbackText: item.name, size: 60, contactAddress: address)
-            case .bot(let symbol):
-                BotAvatar(systemImage: symbol, size: 60)
+        PinnedCircleButton(item: item, isSelecting: isSelecting, hold: hold)
+    }
+}
+
+/// A pin's picture with its pin and its red unread count, in a square with room for the two.
+private struct PinnedCircleArt: View {
+    static let margin: CGFloat = 10
+    static let side: CGFloat = 60 + margin * 2
+
+    let item: PinnedCircle
+    var isSelecting = false
+
+    var body: some View {
+        avatar
+            .frame(width: 60, height: 60)
+            .clipShape(Circle())
+            .opacity(isSelecting ? 0.55 : 1)
+            .overlay(alignment: .topTrailing) {
+                if !isSelecting && item.unread > 0 {
+                    ChatsTabUnreadBadge(count: item.unread)
+                        .offset(x: 6, y: -4)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if !isSelecting {
+                    Image(systemName: "pin.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(4)
+                        .background(Circle().fill(Color.accentColor))
+                        .offset(x: -2, y: 2)
+                }
+            }
+            .frame(width: Self.side, height: Self.side)
+    }
+
+    @ViewBuilder
+    private var avatar: some View {
+        switch item.avatar {
+        case .group(let group):
+            GroupAvatar(group: group, size: 60)
+                // given here: the circle's own UIKit view (`HoldableCircle`) inherits nothing
+                .environmentObject(GroupChatService.shared)
+        case .room:
+            Circle()
+                .fill(Color.accentColor.opacity(0.2))
+                .overlay(
+                    Text(verbatim: "#")
+                        .font(.scaled(size: 28, weight: .bold, design: .rounded))
+                        .foregroundColor(.accentColor)
+                )
+        case .contact(let address):
+            KNSAvatarView(avatarURLString: nil, fallbackText: item.name, size: 60, contactAddress: address)
+        case .bot(let symbol):
+            BotAvatar(systemImage: symbol, size: 60)
+        }
+    }
+}
+
+/// One circle above the chat list, its name under it. Tap opens. A hold feels like an app on the Home
+/// Screen (owner, 2026-12-02; a half sheet before): the circle sinks under the finger, then lifts off
+/// with everything behind it dimmed and its menu growing out of it (`ChatHoldOverlay`). Dimmed and
+/// inert while the list is in Select mode.
+private struct PinnedCircleButton: View {
+    let item: PinnedCircle
+    let isSelecting: Bool
+    let hold: ChatHold
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HoldableCircle(item: item, isSelecting: isSelecting, hold: hold)
+                .frame(width: PinnedCircleArt.side, height: PinnedCircleArt.side)
+                // its room for the badges isn't part of the layout
+                .padding(-PinnedCircleArt.margin)
+            // Two lines, always reserved, so both rows of pins have one known height (sized from
+            // the names, the row inside the list measured too short and cut them off).
+            Text(verbatim: item.name)
+                .font(.caption2)
+                .foregroundColor(.primary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+                .frame(maxWidth: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture { if !isSelecting { item.onTap() } }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: item.name))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !isSelecting { item.onTap() } }
+        .accessibilityActions {
+            if !isSelecting {
+                ForEach(item.menu) { choice in
+                    Button(LocalizedStringKey(choice.title), action: choice.action)
+                }
             }
         }
     }
 }
 
-/// One circle above the chat list: the avatar, the name under it, a red unread count and, when pinned, a pin. Tap opens; hold opens its half sheet.
-/// Dimmed and inert while the list is in Select mode.
-struct PinnedCircleButton<Avatar: View>: View {
-    let name: String
-    let unreadCount: Int
-    let showsPin: Bool
-    let isSelecting: Bool
-    let onTap: () -> Void
-    let onLongPress: () -> Void
-    @ViewBuilder let avatar: () -> Avatar
+/// The pin or row held down, lifted over the dimmed list with its menu.
+@MainActor
+private final class ChatHold: ObservableObject {
+    struct Held {
+        let id: String
+        /// What's lifted: the circle, or the row's content.
+        let art: AnyView
+        let isRow: Bool
+        let menu: [FloatingActionMenu.Item]
+        /// Its place on screen, in the window.
+        let frame: CGRect
+        /// Where the finger is, in the window.
+        let point: CGPoint
+    }
+
+    /// From the hold until everything is back in place.
+    var isHolding: Bool { held != nil }
+
+    @Published private(set) var held: Held?
+    @Published private(set) var isOpen = false
+    /// The choice under the finger that's still down.
+    @Published private(set) var highlighted: String?
+    /// Where the menu and its rows are, in the window and in the menu, for that finger.
+    var panelFrame: CGRect = .zero
+    var rowFrames: [String: CGRect] = [:]
+
+    /// The circle, or the row's cell, hidden while its copy is up.
+    private weak var source: UIView?
+    private var start: CGPoint = .zero
+
+    /// `hiding` is what the copy stands in for: the circle itself, or a row's whole cell.
+    func lift(_ new: Held, hiding view: UIView) {
+        source?.alpha = 1
+        source = view
+        start = new.point
+        highlighted = nil
+        panelFrame = .zero
+        rowFrames = [:]
+        isOpen = false
+        Haptics.impact(.medium)
+        held = new
+        // on the next turn, so the copy is there to grow from
+        DispatchQueue.main.async {
+            guard self.held?.id == new.id else { return }
+            self.source?.alpha = 0
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.68)) { self.isOpen = true }
+        }
+    }
+
+    func slide(to point: CGPoint) {
+        guard isOpen else { return }
+        let choice = choice(at: point)?.id
+        guard choice != highlighted else { return }
+        if choice != nil { Haptics.selection() }
+        highlighted = choice
+    }
+
+    /// Let go on a choice: picked. Let go where it was held: the menu stays, to be tapped.
+    func release(at point: CGPoint) {
+        let picked = choice(at: point)
+        highlighted = nil
+        if let picked {
+            pick(picked)
+        } else if hypot(point.x - start.x, point.y - start.y) > 40 {
+            close()
+        }
+    }
+
+    func pick(_ choice: FloatingActionMenu.Item) {
+        Haptics.impact(.light)
+        close()
+        // once it's back in the list: pinning or unpinning moves it
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) { choice.action() }
+    }
+
+    func close() {
+        guard let id = held?.id else { return }
+        highlighted = nil
+        withAnimation(.easeOut(duration: 0.2)) { isOpen = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.21) {
+            // another one was lifted meanwhile
+            guard self.held?.id == id, !self.isOpen else { return }
+            self.source?.alpha = 1
+            self.source = nil
+            self.held = nil
+        }
+    }
+
+    private func choice(at point: CGPoint) -> FloatingActionMenu.Item? {
+        guard let held, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
+        let y = point.y - panelFrame.minY
+        return held.menu.first { item in
+            guard let frame = rowFrames[item.id] else { return false }
+            return y >= frame.minY - 1 && y <= frame.maxY + 1
+        }
+    }
+}
+
+/// Over the Chats list: the held pin or row, larger, with its menu (the action button's panel) growing out of
+/// it, below it or above when there's no room. Keep the finger down and slide to a choice, or let go
+/// and tap one; a tap outside closes it.
+private struct ChatHoldOverlay: View {
+    @ObservedObject var hold: ChatHold
+    @State private var panelSize: CGSize = .zero
+
+    private static let width: CGFloat = 220
 
     var body: some View {
-        Button {
-            guard !isSelecting else { return }
-            onTap()
-        } label: {
-            VStack(spacing: 6) {
-                avatar()
-                    .frame(width: 60, height: 60)
-                    .clipShape(Circle())
-                    .opacity(isSelecting ? 0.55 : 1)
-                    .overlay(alignment: .topTrailing) {
-                        if !isSelecting && unreadCount > 0 {
-                            ChatsTabUnreadBadge(count: unreadCount)
-                                .offset(x: 6, y: -4)
-                        }
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        if showsPin && !isSelecting {
-                            Image(systemName: "pin.fill")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundColor(.white)
-                                .padding(4)
-                                .background(Circle().fill(Color.accentColor))
-                                .offset(x: -2, y: 2)
-                        }
-                    }
-                // Two lines, always reserved, so both rows of pins have one known height (sized from
-                // the names, the row inside the list measured too short and cut them off).
-                Text(verbatim: name)
-                    .font(.caption2)
-                    .foregroundColor(.primary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2, reservesSpace: true)
-                    .frame(maxWidth: .infinity, alignment: .top)
+        GeometryReader { geo in
+            if let held = hold.held {
+                content(held, in: geo.frame(in: .global))
             }
         }
-        .buttonStyle(.plain)
-        // A Button label needs simultaneousGesture (see the chat rows).
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                guard !isSelecting else { return }
-                Haptics.impact(.medium)
-                onLongPress()
+        .allowsHitTesting(hold.held != nil)
+        .onDisappear { hold.close() }
+    }
+
+    private func content(_ held: ChatHold.Held, in area: CGRect) -> some View {
+        let circle = held.frame.offsetBy(dx: -area.minX, dy: -area.minY)
+        let gap: CGFloat = held.isRow ? 14 : 6
+        let below = circle.maxY + gap
+        // a row is wide: its menu comes out under the finger
+        let from = held.isRow ? held.point.x - area.minX : circle.midX
+        let fitsBelow = below + panelSize.height <= area.height - 8
+        let x = min(max(from - Self.width / 2, 16), max(16, area.width - Self.width - 16))
+        let y = fitsBelow ? below : max(8, circle.minY - gap - panelSize.height)
+        let anchor = UnitPoint(x: (from - x) / Self.width, y: fitsBelow ? 0 : 1)
+        let open = hold.isOpen
+        return ZStack(alignment: .topLeading) {
+            Color.black.opacity(open ? 0.35 : 0)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { hold.close() }
+                .accessibilityHidden(true)
+            held.art
+                .frame(width: circle.width, height: circle.height, alignment: .leading)
+                .background {
+                    if held.isRow {
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(Color(.secondarySystemBackground))
+                            .padding(.horizontal, -8)
+                            .padding(.vertical, -6)
+                            .opacity(open ? 1 : 0)
+                    }
+                }
+                .scaleEffect(held.isRow ? (open ? 1.02 : 0.97) : (open ? 1.15 : 0.92))
+                .shadow(color: .black.opacity(open ? 0.35 : 0), radius: 12, y: 6)
+                .offset(x: circle.minX, y: circle.minY)
+                .allowsHitTesting(false)
+            FloatingActionPanel(items: held.menu, width: Self.width, highlighted: hold.highlighted) { hold.pick($0) }
+                .onPreferenceChange(FloatingActionRowFrames.self) { hold.rowFrames = $0 }
+                .background(GeometryReader { panel in
+                    Color.clear
+                        .onAppear { panelSize = panel.size }
+                        .onChange(of: panel.size) { panelSize = $0 }
+                })
+                .scaleEffect(open ? 1 : 0.3, anchor: anchor)
+                .opacity(open ? 1 : 0)
+                .offset(x: x, y: y)
+                .onAppear { note(x: x, y: y, in: area) }
+                .onChange(of: y) { note(x: x, y: $0, in: area) }
+                .onChange(of: panelSize) { _ in note(x: x, y: y, in: area) }
+        }
+        .frame(width: area.width, height: area.height, alignment: .topLeading)
+    }
+
+    private func note(x: CGFloat, y: CGFloat, in area: CGRect) {
+        hold.panelFrame = CGRect(x: area.minX + x, y: area.minY + y, width: Self.width, height: panelSize.height)
+    }
+}
+
+/// A pin's circle in a UIKit view, for the touches: it sinks while pressed, taps, and a hold lifts it
+/// and goes on following the finger. The list still scrolls from it.
+private struct HoldableCircle: UIViewRepresentable {
+    let item: PinnedCircle
+    let isSelecting: Bool
+    let hold: ChatHold
+
+    func makeUIView(context: Context) -> CircleView {
+        let view = CircleView()
+        apply(to: view)
+        return view
+    }
+
+    func updateUIView(_ view: CircleView, context: Context) { apply(to: view) }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: CircleView, context: Context) -> CGSize? {
+        CGSize(width: PinnedCircleArt.side, height: PinnedCircleArt.side)
+    }
+
+    private func apply(to view: CircleView) {
+        view.item = item
+        view.hold = hold
+        view.isEnabled = !isSelecting
+        view.show(PinnedCircleArt(item: item, isSelecting: isSelecting))
+    }
+
+    final class CircleView: UIView {
+        var item: PinnedCircle?
+        var hold: ChatHold?
+        var isEnabled = true
+        private var art: (UIView & UIContentView)?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+            press.minimumPressDuration = 0.35
+            addGestureRecognizer(press)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        func show(_ view: PinnedCircleArt) {
+            let configuration = UIHostingConfiguration { view }.margins(.all, 0)
+            if let art {
+                art.configuration = configuration
+                return
             }
-        )
-        .accessibilityLabel(Text(verbatim: name))
-        .accessibilityHint(Text("Hold for options"))
+            let made = configuration.makeContentView()
+            made.backgroundColor = .clear
+            made.isUserInteractionEnabled = false
+            made.frame = bounds
+            made.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(made)
+            art = made
+        }
+
+        @objc private func tapped() {
+            guard isEnabled else { return }
+            Haptics.impact(.light)
+            item?.onTap()
+        }
+
+        @objc private func held(_ press: UILongPressGestureRecognizer) {
+            guard let hold else { return }
+            let point = press.location(in: nil)
+            switch press.state {
+            case .began:
+                guard isEnabled, let item, !item.menu.isEmpty else { return }
+                hold.lift(.init(id: item.id, art: AnyView(PinnedCircleArt(item: item)), isRow: false, menu: item.menu,
+                                frame: convert(bounds, to: nil), point: point), hiding: self)
+                sink(false)
+            case .changed: hold.slide(to: point)
+            case .ended: hold.release(at: point)
+            // a call or the like: the menu stays, nothing picked
+            case .cancelled: hold.slide(to: .zero)
+            default: break
+            }
+        }
+
+        // The sink: the list passes a touch on only once it isn't a scroll, so a flick never shows it.
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            super.touchesBegan(touches, with: event)
+            if isEnabled { sink(true) }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+            super.touchesEnded(touches, with: event)
+            sink(false)
+        }
+
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+            super.touchesCancelled(touches, with: event)
+            sink(false)
+        }
+
+        private func sink(_ down: Bool) {
+            UIView.animate(withDuration: down ? 0.3 : 0.2, delay: 0,
+                           options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
+                self.art?.transform = down ? CGAffineTransform(scaleX: 0.9, y: 0.9) : .identity
+            }
+        }
+    }
+}
+
+/// A row's hold (owner, 2026-12-02: the list's rows as the pins have it). Behind the row's content,
+/// taking no touches: the long press is on the row's cell, beside the row's own tap and swipes, and the
+/// list scrolls as always until the hold has begun.
+private struct RowHoldProbe: UIViewRepresentable {
+    let id: String
+    let hold: ChatHold
+    let isEnabled: Bool
+    /// Asked for only when held.
+    let menu: () -> [FloatingActionMenu.Item]
+    let art: () -> AnyView
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.probe = self
+        return view
+    }
+
+    func updateUIView(_ view: ProbeView, context: Context) { view.probe = self }
+
+    static func dismantleUIView(_ view: ProbeView, coordinator: ()) { view.detach() }
+
+    final class ProbeView: UIView, UIGestureRecognizerDelegate {
+        var probe: RowHoldProbe?
+        private lazy var press: UILongPressGestureRecognizer = {
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+            press.minimumPressDuration = 0.35
+            press.delegate = self
+            return press
+        }()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            backgroundColor = .clear
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { detach(); return }
+            let cell = enclosingCell
+            guard press.view !== cell else { return }
+            detach()
+            cell?.addGestureRecognizer(press)
+        }
+
+        func detach() { press.view?.removeGestureRecognizer(press) }
+
+        private var enclosingCell: UICollectionViewCell? {
+            var view = superview
+            while let current = view {
+                if let cell = current as? UICollectionViewCell { return cell }
+                view = current.superview
+            }
+            return nil
+        }
+
+        @objc private func held(_ press: UILongPressGestureRecognizer) {
+            guard let probe else { return }
+            let point = press.location(in: nil)
+            switch press.state {
+            case .began:
+                let menu = probe.menu()
+                guard !menu.isEmpty, let cell = enclosingCell else { return }
+                probe.hold.lift(.init(id: probe.id, art: probe.art(), isRow: true, menu: menu,
+                                      frame: convert(bounds, to: nil), point: point), hiding: cell.contentView)
+            case .changed: probe.hold.slide(to: point)
+            case .ended: probe.hold.release(at: point)
+            case .cancelled: probe.hold.slide(to: .zero)
+            default: break
+            }
+        }
+
+        override func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard recognizer === press else { return true }
+            return probe?.isEnabled == true && probe?.hold.isHolding == false
+        }
+
+        // Beside the row's own tap (which ignores the end of a hold), never beside a scroll or a swipe.
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool {
+            !(other is UIPanGestureRecognizer)
+        }
     }
 }
 

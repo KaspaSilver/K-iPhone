@@ -1176,7 +1176,7 @@ final class WalletManager: ObservableObject {
     }
 
     /// The same key's address on the network the app is running on. A wallet record keeps the
-    /// address it was saved with; after Settings > Connection Settings > Testnet switches the
+    /// address it was saved with; after Settings > Advanced > Testnet switches the
     /// network, the account must appear as its `kaspatest:` (or back to its `kaspa:`) address -
     /// one key, one address per network. Not written back: the record stays as saved, and each
     /// launch re-encodes for whichever network is active.

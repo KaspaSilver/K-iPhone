@@ -57,15 +57,6 @@ struct PublicChatRoomInfoView: View {
         publicChatService.channels.first { $0.channelName == normalized }
     }
 
-    /// Only rooms the indexer tracks have history worth a number: the indexer keeps theirs, 30
-    /// days, which is what this phone keeps too. A room you made holds nothing for anyone who
-    /// was not there (see the room's info button).
-    private var retentionDescription: String? {
-        guard PublicChatService.isIndexerTracked(normalized) else { return nil }
-        let days = Int((Double(PublicChatStore.indexerRetentionMillis) / 86_400_000).rounded())
-        return String(format: AppLocalization.string(days == 1 ? "%d day" : "%d days"), locale: AppLocalization.locale, days)
-    }
-
     private var shareText: String {
         KaChatInternalLink.publicChatRoomShareText(channel: normalized)
     }
@@ -120,9 +111,8 @@ struct PublicChatRoomInfoView: View {
                         Text(oldest.formatted(date: .abbreviated, time: .shortened))
                     }
                 }
-                if let retentionDescription {
-                    LabeledContent("Kept for") { Text(retentionDescription) }
-                }
+                // never removed for their age (owner, 2026-12-02)
+                LabeledContent("Kept for") { Text("Forever") }
             }
 
             Section {

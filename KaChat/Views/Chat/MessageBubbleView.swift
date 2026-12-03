@@ -1173,7 +1173,7 @@ struct KaChatInternalLinkCardView: View {
         case .paymentRequest: return AppLocalization.string("Payment Request")
         case .kaPost: return AppLocalization.string("Post")
         case .publicChatRoom: return AppLocalization.string("Public Chat Room")
-        case .hubSection: return AppLocalization.string("Kaspa Hub")
+        case .hubSection(let tab): return AppLocalization.string(tab.home.label)
         }
     }
 

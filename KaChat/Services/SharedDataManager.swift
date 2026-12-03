@@ -61,7 +61,7 @@ final class SharedDataManager {
         static let verboseAPILogging = "shared_verbose_api_logging"
         static let groupMentionsOnlyNotifications = "shared_group_mentions_only"
         static let groupSilentNotifications = "shared_group_silent"
-        /// Settings > KaPost's six notification switches, `[kind: Bool]` with kinds "likes",
+        /// Settings > Notifications's six notification switches, `[kind: Bool]` with kinds "likes",
         /// "dislikes", "comments", "reposts", "follows", "mentions": the extension silences a
         /// `kaposts` push whose kind is switched off, even when the push service sent it (an older
         /// registration, a server that ignores a switch). KaPost is back since 2026-11-21; this
@@ -83,7 +83,7 @@ final class SharedDataManager {
         static let chatRequestAddresses = "chat_request_addresses"
         static let chatBlockedAddresses = "chat_blocked_addresses"
         static let chatRequestsWallet = "chat_requests_wallet"
-        /// The language picked in K (Settings > Customization > Language), as its `.lproj` code
+        /// The language picked in K (Settings > Appearance > Language), as its `.lproj` code
         /// ("de", "zh-Hans"); absent = the phone's language. The extensions run in their own
         /// processes and can't read the app's `AppleLanguages`, so pushes and the share sheet
         /// followed the phone instead (audit 2026-12-01 M11).

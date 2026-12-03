@@ -2589,16 +2589,19 @@ enum AppCurrency: String, Codable, CaseIterable {
 enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     case chats
     case wallet
-    /// Address Book (2026-10-08): saved Kaspa addresses with names, per wallet, kept in KaChat.
+    /// Address Book (2026-10-08): saved Kaspa addresses with names, per wallet, kept in KaChat. Opened
+    /// from Chats' top left (owner, 2026-12-02).
     case addressBook
     case profile
     /// Settings, its own tab since 2026-10-24 (it used to be a sheet behind Profile's gear).
     case settings
     /// Kaspa Hub (back 2026-11-20): the grid of every tab that isn't in the dock. Always in the dock.
     case hub
-    /// Portfolio (back 2026-11-21, from KaPay): watched addresses and the KAS price.
+    /// Portfolio (back 2026-11-21, from KaPay): watched addresses and what they're worth. Opened from
+    /// the Wallet tab only (owner, 2026-12-02): not a Kaspa Hub section (`insideTabs`).
     case portfolio
     /// Cold Storage (back 2026-11-21, from KaPay): watch-only KasSigner accounts, signed on the device.
+    /// Opened from the Wallet tab (owner, 2026-12-02).
     case coldStorage
     /// .kachat names (back 2026-11-21, from KaPay): claim, renew, sell, buy and offers.
     case kachatNames
@@ -2686,6 +2689,12 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
 
     /// The most tabs the dock shows.
     static let maxDockItems = 5
+    /// Screens reached from inside a dock tab (owner, 2026-12-02), so neither in the dock nor in
+    /// Kaspa Hub: Portfolio and Cold Storage on Wallet, Contacts on Chats. A link to one
+    /// (`kachat.app/hub/portfolio`) opens it there (`InsideTabRoute`).
+    static let insideTabs: [AppTab: AppTab] = [.portfolio: .wallet, .coldStorage: .wallet, .addressBook: .chats]
+    /// Where a screen lives: its dock tab, else Kaspa Hub.
+    var home: AppTab { Self.insideTabs[self] ?? .hub }
     /// Always in the dock: Kaspa Hub (the way to everything else) and Profile (owner's call,
     /// 2026-11-21: your KaPosts profile, with Edit Profile and Share Profile).
     static let pinnedToDock: [AppTab] = [.hub, .profile]
@@ -2933,7 +2942,7 @@ struct AppSettings: Codable {
     var biometricSpendingKeyEnabled: Bool
 
     // Diagnostics
-    /// Settings > Diagnostics > "Verbose API Logging" (default OFF): restores the per-request
+    /// Settings > Advanced > Diagnostics > "Verbose API Logging" (default OFF): restores the per-request
     /// [KasiaAPI] success log lines (full URL, connection kind, IP, timing breakdown). While
     /// off, the API client only logs failures and slow requests plus a once-a-minute rollup.
     /// The unified logging system rate-limits and eventually quarantines processes that log
@@ -2944,7 +2953,7 @@ struct AppSettings: Codable {
     // Connection settings
     var indexerURL: String
     var pushIndexerURL: String
-    /// Where `.kachat` names and profiles are read (Settings > Connection Settings >
+    /// Where `.kachat` names and profiles are read (Settings > Advanced > Connection Settings >
     /// Domains). Its own field so anyone can run the names indexer themselves without also moving
     /// their chats. Starts as the same KaChat indexer as `indexerURL`; settings saved before the
     /// field existed take whatever `indexerURL` held then, which is where names were read from.
@@ -3308,7 +3317,7 @@ struct AppSettings: Codable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         messageRetention = try container.decodeIfPresent(MessageRetention.self, forKey: .messageRetention) ?? .forever
-        // Settings > Connection Settings > Testnet (5.2) makes testnet selectable again; it had
+        // Settings > Advanced > Testnet (5.2) makes testnet selectable again; it had
         // been forced to mainnet since August 2026.
         networkType = try container.decodeIfPresent(NetworkType.self, forKey: .networkType) ?? .mainnet
         if let storedModeRaw = try container.decodeIfPresent(String.self, forKey: .notificationMode) {

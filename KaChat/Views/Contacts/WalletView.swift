@@ -1,9 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// The Wallet tab: everything this account holds and what you can do with it. The balance list up
-/// top (a row per asset: Kaspa opens Manage Addresses, kUSDT Manage kUSDT); Send, Receive, Swap and
-/// Buy under it; then Request Payment, Your Usernames and Buy/Sell History as cards in the list.
+/// The Wallet tab: everything this account holds and what you can do with it. Kaspa's price chart up
+/// top, then Assets (its screen lists Kaspa, opening Manage Addresses, and kUSDT, opening Manage kUSDT); then
+/// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across. Send, Receive,
+/// Request Payment, Swap and Buy rise out of the Transact pill at the bottom center.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
@@ -19,9 +20,15 @@ struct WalletView: View {
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
-    /// The balance list's Kaspa row, tapped: Manage Addresses, pushed.
-    @State private var showManageAddresses = false
-    /// A token's row of the balance list, tapped: Manage kUSDT (`TokenManageView`), pushed.
+    /// The Assets row, tapped: Kaspa and kUSDT (`WalletAssetsView`), pushed.
+    @State private var showAssets = false
+    /// The price card, tapped: the full Kaspa price chart, pushed.
+    @State private var showPriceChart = false
+    /// The Portfolio row, tapped: Portfolio, pushed.
+    @State private var showPortfolio = false
+    /// The Cold Storage row, tapped: its accounts, pushed.
+    @State private var showColdStorage = false
+    /// A token a notification named: Manage kUSDT (`TokenManageView`), pushed.
     @State private var openToken: WalletToken?
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
     /// separate start: a flag's cover read the start before it was set, so Swap History opened Swap.
@@ -54,6 +61,7 @@ struct WalletView: View {
                 .refreshable { await scanAndRefresh() }
             }
             .background(Color(UIColor.systemBackground).ignoresSafeArea())
+            .overlay { if walletManager.currentWallet != nil { actionsMenu } }
             .navigationTitle("Wallet")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -76,14 +84,25 @@ struct WalletView: View {
             .sheet(isPresented: $showBackupHygiene) {
                 BackupHygieneView()
             }
-            .navigationDestination(isPresented: $showManageAddresses) {
-                ManageAddressesView()
+            .navigationDestination(isPresented: $showAssets) {
+                WalletAssetsView(kaspaSompi: totalSompi(walletManager.currentWallet)) { await refresh(force: true) }
+            }
+            .navigationDestination(isPresented: $showPriceChart) {
+                KasPriceChartScreen(viewModel: .shared)
+            }
+            .navigationDestination(isPresented: $showPortfolio) {
+                PortfolioView(embedded: true)
+            }
+            .navigationDestination(isPresented: $showColdStorage) {
+                ColdStorageListView()
             }
             .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
                 if let openToken { TokenManageView(token: openToken) }
             }
             // a tapped "Received kUSDT" notification (`TokenRoute`): its Manage screen
             .onReceive(NotificationCenter.default.publisher(for: .openToken)) { _ in takeTokenRoute() }
+            // a link to Portfolio or Cold Storage (`InsideTabRoute`)
+            .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in takeInsideRoute() }
             .fullScreenCover(item: $swapCover) { start in
                 SwapView(start: start)
             }
@@ -101,6 +120,7 @@ struct WalletView: View {
             }
             .onAppear {
                 takeTokenRoute()
+                takeInsideRoute()
                 priceModel.refreshIfStale()
                 // Decided before the tap, so Receive opens on a code rather than a spinner.
                 Task { await warmReceiveAddress() }
@@ -131,7 +151,10 @@ struct WalletView: View {
             if !expiredKachatNames.visible.isEmpty {
                 KachatExpiredNamesBanner(model: expiredKachatNames)
             }
-            balanceList(wallet)
+            // Kaspa's price (owner, 2026-12-02)
+            WalletPriceCard { showPriceChart = true }
+            // one row for everything held (owner, 2026-12-02; a row per asset here before)
+            WalletAssetsRow(kaspaSompi: totalSompi(wallet)) { showAssets = true }
             if isScanningAddresses {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -142,7 +165,6 @@ struct WalletView: View {
                 .frame(maxWidth: .infinity)
                 .transition(.opacity)
             }
-            actionsRow
             if backupStatus.isHygieneDue(wallet.publicAddress) {
                 BackupHygieneCard { showBackupHygiene = true }
             }
@@ -150,17 +172,13 @@ struct WalletView: View {
             if AppSettings.load().networkType == .testnet {
                 TestnetFaucetClaimButton(address: wallet.publicAddress)
             }
-            // the Chatting Address card is gone (owner, 2026-11-28): Receive offers it
-            // Request moved off the button row into the list (owner, 2026-11-26)
-            listCard("Request Payment", systemImage: "doc.text") { action = .request }
-            // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
-            YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-            listCard("Buy/Sell History", systemImage: "clock.arrow.circlepath", showsSwapCount: true) { swapCover = .history }
+            squares
             // No Notifications card: they are behind Profile's bell since 2026-11-21, with KaPost's.
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 16)
+        // room to scroll the last card clear of the action button
+        .padding(.bottom, 88)
     }
 
     // MARK: - Balance
@@ -190,34 +208,6 @@ struct WalletView: View {
         return chatting + spendingTotalSompi
     }
 
-    /// What the account holds, one row per asset (owner, 2026-11-28: a list, so kUSDT is easy to
-    /// find, in place of cards swiped between): Kaspa with its total (chatting and spending),
-    /// opening Manage Addresses, then each token with its total, opening its screen.
-    private func balanceList(_ wallet: Wallet) -> some View {
-        let total = totalSompi(wallet)
-        return VStack(spacing: 0) {
-            WalletBalanceRow(
-                icon: AnyView(Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)),
-                name: AppLocalization.string("Kaspa"),
-                amount: total.map(KaspaUnit.groupedAmount) ?? "--",
-                value: fiatText(total)
-            ) {
-                showManageAddresses = true
-            }
-            // its own view, so kUSDT's updates redraw only these rows, not the whole tab
-            WalletTokenRows { openToken = $0 }
-        }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                )
-                .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-        )
-    }
-
     /// Opens the token a notification named, once the tab is on screen (a push onto a stack
     /// that isn't showing yet came up blank).
     private func takeTokenRoute() {
@@ -225,29 +215,44 @@ struct WalletView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard let id = TokenRoute.pending else { return }
             TokenRoute.pending = nil
+            showAssets = false
             openToken = TokenWallet.shared.tokens.first(where: { $0.id == id }) ?? .kusdt
         }
     }
 
-    /// What the total is worth in your currency. Testnet coins aren't worth anything. Two
-    /// decimals, as Manage Addresses' cards (`AddressBalanceCard`) show it (release audit).
-    private func fiatText(_ sompi: UInt64?) -> String? {
-        guard let sompi, AppSettings.load().networkType == .mainnet,
-              let price = priceModel.currentPriceUsd, price > 0 else { return nil }
-        return formatFiatAmount(Double(sompi) / 100_000_000.0 * price, currency: priceModel.currentCurrency)
+    /// Portfolio or Cold Storage from a link, the same way; whatever else was pushed here makes room.
+    private func takeInsideRoute() {
+        guard let asked = InsideTabRoute.pending, asked.home == .wallet else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard let tab = InsideTabRoute.pending, tab.home == .wallet else { return }
+            InsideTabRoute.pending = nil
+            showAssets = false
+            showPriceChart = false
+            openToken = nil
+            showPortfolio = tab == .portfolio
+            showColdStorage = tab == .coldStorage
+        }
     }
 
     // MARK: - Actions
 
-    private var actionsRow: some View {
-        HStack(alignment: .top, spacing: 12) {
-            actionButton(title: "Send", icon: "arrow.up") { action = .send }
-            actionButton(title: "Receive", icon: "arrow.down") { action = .receiveChoice }
-            // Swap (kUSDT or other cryptos, either way round), then Buy on its right (by debit
-            // card: Kaspa or kUSDT) (owner, 2026-12-01; they replaced Buy and Sell)
-            actionButton(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true }
-            actionButton(title: "Buy", icon: "plus") { showSwapChoice = true }
-        }
+    /// Send, Receive, Request Payment, Swap and Buy, out of one pill, Transact, at the bottom center (owner, 2026-12-02;
+    /// a row of four round buttons under the balance before). Swap is kUSDT or other cryptos, either
+    /// way round; Buy is by debit card, Kaspa or kUSDT (owner, 2026-12-01).
+    private var actionsMenu: some View {
+        FloatingActionMenu(
+            icon: "arrow.up.arrow.down",
+            label: "Actions",
+            width: 264,
+            pillTitle: "Transact",
+            items: [
+                .init(title: "Send", icon: "arrow.up") { action = .send },
+                .init(title: "Receive", icon: "arrow.down") { action = .receiveChoice },
+                .init(title: "Request Payment", icon: "doc.text") { action = .request },
+                .init(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true },
+                .init(title: "Buy with Debit Card", icon: "creditcard") { showSwapChoice = true },
+            ]
+        )
     }
 
     /// Receive (owner, 2026-12-01): a full-height sheet showing the QR at once, a fresh address
@@ -256,58 +261,39 @@ struct WalletView: View {
         ReceiveSwitcherSheet()
     }
 
-    private func actionButton(title: LocalizedStringKey, icon: String, perform: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.impact(.light)
-            perform()
-        } label: {
-            VStack(spacing: 8) {
-                Image(systemName: icon)
-                    .font(.scaled(size: 22, weight: .semibold))
-                    .foregroundColor(.black)
-                    .frame(width: 60, height: 60)
-                    .background(Circle().fill(Color.accentColor))
-                Text(title)
-                    .font(.subheadline)
-                    .foregroundColor(.primary)
+    /// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across (owner,
+    /// 2026-12-02; full-width rows before). Portfolio and Cold Storage left Kaspa Hub for here.
+    private var squares: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                square("Portfolio", systemImage: AppTab.portfolio.icon, detail: AnyView(WalletPortfolioValueText())) {
+                    showPortfolio = true
+                }
+                square("Cold Storage", systemImage: AppTab.coldStorage.icon, detail: AnyView(ColdStorageCountText())) {
+                    showColdStorage = true
+                }
             }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
+            .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 12) {
+                // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
+                YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
+                square("Buy/Sell History", systemImage: "clock.arrow.circlepath", detail: AnyView(SwapHistoryCountText())) {
+                    swapCover = .history
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.plain)
     }
 
-    /// A row of the list under the buttons (Request Payment, Buy/Sell History).
-    /// `showsSwapCount`: Buy/Sell History's card shows how many swaps it holds (owner, 2026-12-01),
-    /// as Your Usernames shows its names.
-    private func listCard(_ title: LocalizedStringKey, systemImage: String, showsSwapCount: Bool = false,
-                          perform: @escaping () -> Void) -> some View {
+    private func square(_ title: LocalizedStringKey, systemImage: String, detail: AnyView,
+                        perform: @escaping () -> Void) -> some View {
         Button {
             Haptics.impact(.light)
             perform()
         } label: {
-            HStack {
-                Label(title, systemImage: systemImage)
-                    .foregroundColor(.primary)
-                Spacer()
-                if showsSwapCount { SwapHistoryCountText() }
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(16)
-            .contentShape(Rectangle())
+            WalletSquare(title: title, systemImage: systemImage, detail: detail)
         }
         .buttonStyle(.plain)
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(.regularMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                )
-                .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-        )
     }
 
     // MARK: - Loading
@@ -325,9 +311,10 @@ struct WalletView: View {
     /// Pull to refresh (owner's call, 2026-11-20): every address scanned for what it holds, every
     /// time. The balances are read first and the spinner ends there; then Kaspa's Discover (the
     /// spending chain swept for balances and domains, any found put on Manage Addresses) and
-    /// kUSDT's (every address through 20 past the last) run side by side, shown under the balance
-    /// card, and the balances are read again when they finish.
+    /// kUSDT's (every address through 20 past the last) run side by side, shown under the
+    /// Assets row, and the balances are read again when they finish.
     private func scanAndRefresh() async {
+        Task { await PortfolioViewModel.shared.refreshPriceAsync() }
         await refresh(force: true)
         guard !isScanningAddresses else { return }
         withAnimation { isScanningAddresses = true }
@@ -400,7 +387,137 @@ struct BuyKaspaOpen: Identifiable {
     let resume: CardBuy?
 }
 
-/// One row of the Wallet tab's balance list (owner, 2026-11-28): the asset's logo and name, its
+/// What Kaspa is worth in your currency. Testnet coins aren't worth anything.
+@MainActor
+private func kaspaValue(_ sompi: UInt64?, _ priceModel: KasPriceModel) -> Double? {
+    guard let sompi, AppSettings.load().networkType == .mainnet,
+          let price = priceModel.currentPriceUsd, price > 0 else { return nil }
+    return Double(sompi) / 100_000_000.0 * price
+}
+
+private func walletCard() -> some View {
+    RoundedRectangle(cornerRadius: 18, style: .continuous)
+        .fill(.regularMaterial)
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
+}
+
+/// Wallet's one Assets row (owner, 2026-12-02): the Kaspa and kUSDT logos together, and what
+/// everything is worth. Its own view, so kUSDT's updates redraw only it, not the whole tab.
+private struct WalletAssetsRow: View {
+    let kaspaSompi: UInt64?
+    let onOpen: () -> Void
+    @ObservedObject private var tokens = TokenWallet.shared
+    @ObservedObject private var priceModel = KasPriceModel.shared
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            onOpen()
+        } label: {
+            HStack(spacing: 14) {
+                HStack(spacing: -12) {
+                    Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)
+                        .zIndex(1)
+                    ForEach(tokens.tokens) { token in
+                        TokenIcon(token: token, size: 36)
+                    }
+                }
+                Text("Assets")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                Spacer(minLength: 8)
+                if let worth {
+                    Text(verbatim: worth)
+                        .font(.headline.monospacedDigit())
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(walletCard())
+        .task { await tokens.refreshIfStale() }
+    }
+
+    /// One figure in US dollars; in another currency the dollars stay beside Kaspa's value, never
+    /// added to it. Nothing on testnet or with no price; a dash while a balance is unknown.
+    private var worth: String? {
+        guard AppSettings.load().networkType == .mainnet, let price = priceModel.currentPriceUsd, price > 0 else { return nil }
+        guard let kaspa = kaspaValue(kaspaSompi, priceModel) else { return "--" }
+        var dollars = 0.0
+        var dollarTexts: [String] = []
+        for token in tokens.tokens where token.isDollarStable {
+            guard let units = tokens.balance(of: token) else { return "--" }
+            guard units > 0 else { continue }
+            dollars += Double(units) / pow(10, Double(token.decimals))
+            if let text = TokenAmount.dollars(units, token: token) { dollarTexts.append(text) }
+        }
+        let currency = priceModel.currentCurrency
+        if currency == .usDollar { return formatFiatAmount(kaspa + dollars, currency: currency) }
+        return ([formatFiatAmount(kaspa, currency: currency)] + dollarTexts).joined(separator: " + ")
+    }
+}
+
+/// Assets (owner, 2026-12-02): what the account holds, a row each. Kaspa with its total (chatting and
+/// spending) opens Manage Addresses; kUSDT opens Manage kUSDT.
+private struct WalletAssetsView: View {
+    let kaspaSompi: UInt64?
+    let onRefresh: () async -> Void
+    @ObservedObject private var priceModel = KasPriceModel.shared
+    @State private var showManageAddresses = false
+    @State private var openToken: WalletToken?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PinnedListHeader(title: "Assets")
+            ScrollView {
+                VStack(spacing: 0) {
+                    WalletBalanceRow(
+                        icon: AnyView(Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)),
+                        name: AppLocalization.string("Kaspa"),
+                        amount: kaspaSompi.map(KaspaUnit.groupedAmount) ?? "--",
+                        value: kaspaValue(kaspaSompi, priceModel).map { formatFiatAmount($0, currency: priceModel.currentCurrency) }
+                    ) {
+                        showManageAddresses = true
+                    }
+                    WalletTokenRows { openToken = $0 }
+                }
+                .background(walletCard())
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+            }
+            .refreshable {
+                await onRefresh()
+                await TokenWallet.shared.refresh()
+            }
+        }
+        .background(Color(UIColor.systemBackground).ignoresSafeArea())
+        .navigationTitle("Assets")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
+        }
+        .navigationDestination(isPresented: $showManageAddresses) {
+            ManageAddressesView()
+        }
+        .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
+            if let openToken { TokenManageView(token: openToken) }
+        }
+    }
+}
+
+/// One row of Assets: the asset's logo and name, its
 /// total and what it's worth, and a tap to its screen.
 private struct WalletBalanceRow: View {
     let icon: AnyView
@@ -444,7 +561,7 @@ private struct WalletBalanceRow: View {
     }
 }
 
-/// The balance list's token rows (kUSDT), each opening the token's screen.
+/// Assets' token rows (kUSDT), each opening the token's screen.
 private struct WalletTokenRows: View {
     let onOpen: (WalletToken) -> Void
     @ObservedObject private var tokens = TokenWallet.shared
@@ -466,7 +583,60 @@ private struct WalletTokenRows: View {
     }
 }
 
-/// How many swaps Buy/Sell History holds, beside its card's chevron (owner, 2026-12-01). Read from
+/// One of Wallet's squares: the icon at the top, the name at the bottom and a figure under it (what
+/// it's worth, or how many it holds). `badge` sits at the top right.
+struct WalletSquare: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let detail: AnyView
+    var badge: AnyView? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.scaled(size: 19, weight: .semibold))
+                    .foregroundColor(.accentColor)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                Spacer(minLength: 0)
+                if let badge { badge }
+            }
+            Spacer(minLength: 14)
+            Text(title)
+                .font(.headline)
+                .foregroundColor(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.leading)
+            // its line is kept with nothing to say, so the names stay level
+            ZStack(alignment: .leading) {
+                Text(verbatim: " ").accessibilityHidden(true)
+                detail.minimumScaleFactor(0.7)
+            }
+            .font(.subheadline)
+            .lineLimit(1)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 144, maxHeight: .infinity, alignment: .leading)
+        .background(walletCard())
+        .contentShape(Rectangle())
+    }
+}
+
+/// How many Cold Storage accounts are watched.
+private struct ColdStorageCountText: View {
+    @EnvironmentObject private var walletManager: WalletManager
+    @ObservedObject private var manager = ColdStorageManager.shared
+
+    var body: some View {
+        Text(verbatim: "\(manager.accounts.count)")
+            .foregroundColor(.secondary)
+            .task(id: walletManager.currentWallet?.publicAddress) { manager.ensureTiedToSignedInAccount() }
+    }
+}
+
+/// How many swaps Buy/Sell History holds, on its square (owner, 2026-12-01). Read from
 /// what's saved (`SwapService.savedHistoryCount`), not the service, which would hold a fresh payout
 /// address just to show a number; again on every history change and account switch.
 private struct SwapHistoryCountText: View {

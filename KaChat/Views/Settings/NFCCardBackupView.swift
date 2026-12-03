@@ -1,7 +1,7 @@
 #if canImport(CoreNFC) && !targetEnvironment(macCatalyst)
 import SwiftUI
 
-/// Settings > Back Up to NFC Card, behind the seed phrase's biometric gate and only offered for an
+/// Settings > Account > Back Up to NFC Card, behind the seed phrase's biometric gate and only offered for an
 /// account with a passphrase. Two taps: the first reads the card to learn whether it needs a new PIN
 /// or already holds a backup, the second saves. The passphrase is never written to the card.
 /// It never clears the "not backed up" card on Profile: the written seed phrase stays the main copy.

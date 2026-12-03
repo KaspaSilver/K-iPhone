@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Храните парольную фразу отдельно";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Храните её отдельно от 12 или 24 слов. Нужно и то и другое: потеряв хоть одно, вы потеряете аккаунт.";
 "You can see it again" = "Вы сможете увидеть их снова";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "Ваши 12 или 24 слова остаются доступны в Настройки > Резервная копия аккаунта.";
+"Your 12 or 24 words stay available in Settings > Account." = "Ваши 12 или 24 слова остаются доступны в Настройки > Аккаунт.";
 "Backup Hygiene" = "Правила хранения копии";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Давайте сделаем резервную копию аккаунта на случай, если вы потеряете доступ к телефону.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Введите эти %lld из ваших 12 или 24 слов. В каждом поле указан номер слова.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "Импорт CSV";
 "Import Failed" = "Ошибка импорта";
 "KAS Price" = "Цена KAS";
+"Kaspa Price" = "Цена Kaspa";
 "No Cold Storage Accounts" = "Нет аккаунтов холодного хранилища";
 "No Transactions Yet" = "Пока нет транзакций";
 "No addresses discovered yet." = "Пока не найдено адресов.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "Ошибка импорта. Проверьте формат CSV";
 "Notes (optional)" = "Заметки (необязательно)";
 "Value" = "Стоимость";
-"24h change not available yet" = "Изменение за 24 ч пока недоступно";
 "Rank" = "Место";
 "Market Cap" = "Рыночная капитализация";
 "Not enough history yet - check back after a few days of activity." = "Пока недостаточно истории - загляните снова через несколько дней активности.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Получить имя пользователя";
 "What Tip sends, on a post and in a chat." = "Что отправляет «Чаевые» — в посте и в чате.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Отправить чаевые этому контакту, как задано в Настройки > Персонализация > Чаевые.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Отправить чаевые этому контакту, как задано в Настройки > Чаты и посты > Чаевые.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "«Чаевые» отправляет kUSDT на адрес для чата получателя. Чаевые в kUSDT не учитываются в посте.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Выберите, что отправляет «Чаевые», в Настройки > Персонализация > Чаевые.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "Чаевые не отправлены: сеть принимает чаевые не меньше %@. Измените чаевые по умолчанию в Настройки > Персонализация > Чаевые.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Выберите, что отправляет «Чаевые», в Настройки > Чаты и посты > Чаевые.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Чаевые не отправлены: сеть принимает чаевые не меньше %@. Измените чаевые по умолчанию в Настройки > Чаты и посты > Чаевые.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Чаевые с вашего Chatting Address засчитываются посту, и вы в списке давших чаевые. С другого адреса чаевые приватны: автор их получит и увидит в вашем чате, но они не засчитываются посту и не называют вас. Чаевые в чате тоже отправляются отсюда.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "Другие языки";
 "How a Room You Create Works" = "Как работает созданная вами комната";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Любой, кто введёт то же имя, попадёт в ту же комнату. У неё нет владельца и приглашений.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "Её историю не хранит ни один индексатор. K читает её из сети Kaspa, пока комната открыта, и хранит до 3 дней на телефоне.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Её историю не хранит ни один индексатор. K читает её из сети Kaspa, пока комната открыта, и хранит на телефоне.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Пока K закрыт, уведомлений нет. С включённым колокольчиком K уведомляет только пока открыт.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Всё сказанное там публично: любой может прочитать это в сети Kaspa.";
 "Create Room" = "Создать комнату";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "На этом адресе нет UTXO для траты";
 "Insufficient funds to cover that amount plus the network fee" = "Недостаточно средств на эту сумму с комиссией сети";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Для этой отправки нужно UTXO: %lld, но KasSigner поддерживает не более %lld входов в транзакции. Отправьте меньшую сумму или сначала объедините этот адрес.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "Для тестовой сети нет индексатора постов. Выключите тестовую сеть в Настройки > Настройки подключения, чтобы читать и публиковать в основной сети.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Для тестовой сети нет индексатора постов. Выключите тестовую сеть в Настройки > Дополнительно, чтобы читать и публиковать в основной сети.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Сервер постов не отвечает. Показаны сохранённые посты и новые из сети.";
 "Opens Posts, where everyone's posts are." = "Открывает посты, где публикуют все.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Посты, публичные чаты и шахматы тоже читаются с этого индексатора.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "Создать портфель";
 "You don't have a portfolio yet. Create one to add transactions to it." = "У вас пока нет портфеля. Создайте его, чтобы добавлять транзакции.";
 "Open Stripe's Payment Page" = "Открыть страницу оплаты Stripe";
+"Forever" = "Всегда";
+"Assets" = "Активы";
+"Buy with Debit Card" = "Купить дебетовой картой";
+"What is KasSigner?" = "Что такое KasSigner?";
+"Transact" = "Операции";
+"Account" = "Аккаунт";
+"Chats & Posts" = "Чаты и посты";
+"Help & About" = "Помощь и о приложении";
+"Theme" = "Тема";
+"Cache & Photos" = "Кэш и фото";
+/* Settings > Advanced */
+"Advanced Settings" = "Дополнительно";
+"Donate to K" = "Поддержать K";

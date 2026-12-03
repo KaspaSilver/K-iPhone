@@ -186,7 +186,7 @@ struct ChatDetailView: View {
     /// Send Dollars' pick: the token's send sheet, to this chat
     @State private var dollarSendToken: WalletToken?
     /// The + sheet's Tip, when it needs a screen: the tip amount (Kaspa), or "What are you tipping
-    /// in?" (Ask Each Time). Settings > Customization > Tipping decides, as for a KaPost tip.
+    /// in?" (Ask Each Time). Settings > Chats & Posts > Tipping decides, as for a KaPost tip.
     @State private var chatTipTarget: ChatTipTarget?
     /// An instant tip going out: a second tap waits for it.
     @State private var isSendingInstantTip = false
@@ -2669,12 +2669,12 @@ struct ChatDetailView: View {
                     ) {
                         composerSheetStep = .dollars
                     }
-                    // Tip (2026-11-23): what Settings > Customization > Tipping sets, as on a
+                    // Tip (2026-11-23): what Settings > Chats & Posts > Tipping sets, as on a
                     // KaPost: a default Kaspa tip goes at once, else the tip screen.
                     if !isSelfChat {
                         ActionSheetRow(
                             title: "Tip",
-                            subtitle: "Tip this contact, as set in Settings > Customization > Tipping.",
+                            subtitle: "Tip this contact, as set in Settings > Chats & Posts > Tipping.",
                             systemImage: "gift"
                         ) {
                             afterPlusSheet = { tipFromChat() }
@@ -5782,7 +5782,7 @@ struct ChatDetailView: View {
 
     // MARK: - Tip
 
-    /// The + sheet's Tip: Tip In (Settings > Customization > Tipping) picks Kaspa, kUSDT or asking;
+    /// The + sheet's Tip: Tip In (Settings > Chats & Posts > Tipping) picks Kaspa, kUSDT or asking;
     /// a Kaspa tip with a default amount goes at once (at most 10 KAS, as on a KaPost), from Tips
     /// From, as an ordinary payment in this chat. kUSDT is the chat's Send Dollars.
     /// A tip waiting for the KAS price in its currency (one wait at a time).
@@ -5807,7 +5807,7 @@ struct ChatDetailView: View {
             chatTipTarget = ChatTipTarget(asset: .kaspa, failure: KaPostsSettingsView.instantTipLimitNotice)
         case .tooSmall:
             Haptics.error()
-            showToast(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping."),
+            showToast(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping."),
                              KaPostsSettingsView.instantTipMinimumText), style: .error)
         case .noPrice(let fiatText):
             // no recent price in the tip's currency: wait for one fetch, then try once more (audit

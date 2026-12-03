@@ -16,13 +16,13 @@ final class DockLayout: ObservableObject {
     @Published private(set) var dock: [AppTab]
     /// Kaspa Hub's grid, in order: every other tab.
     @Published private(set) var hub: [AppTab]
-    /// Sections switched off in Settings > Customization > Kaspa Hub (owner, 2026-11-28): left out
+    /// Sections switched off in Settings > Appearance > Kaspa Hub (owner, 2026-11-28): left out
     /// of the menu. Posts off is the whole feature off (`KaPostsFeature`).
     @Published private(set) var hidden: Set<AppTab>
 
     /// The hidden sections, comma-separated raw values (a string, so `@AppStorage` can watch it).
     nonisolated static let hiddenKey = "kachat_hub_hidden_sections"
-    /// The menu's order as set in Settings > Customization > Kaspa Hub (owner, 2026-11-28).
+    /// The menu's order as set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28).
     /// Absent until someone reorders: alphabetical by the name shown, as before.
     private static let orderKey = "kachat_hub_order_v1"
 
@@ -62,7 +62,7 @@ final class DockLayout: ObservableObject {
         return inOrder + alphabetical.filter { !inOrder.contains($0) }
     }
 
-    /// Settings > Customization > Kaspa Hub's Save: the menu's new order.
+    /// Settings > Appearance > Kaspa Hub's Save: the menu's new order.
     func setHubOrder(_ order: [AppTab]) {
         guard order != hub, Set(order) == Set(hub) else { return }
         hub = order
@@ -74,7 +74,7 @@ final class DockLayout: ObservableObject {
         hub.contains(where: { !hidden.contains($0) }) ? dock : dock.filter { $0 != .hub }
     }
 
-    /// Settings > Customization > Kaspa Hub's Save: every section's switch at once, so the dock
+    /// Settings > Appearance > Kaspa Hub's Save: every section's switch at once, so the dock
     /// changes only then (owner, 2026-11-28).
     func setHidden(_ updated: Set<AppTab>) {
         guard updated != hidden else { return }
@@ -102,8 +102,9 @@ final class DockLayout: ObservableObject {
             newDock.remove(at: drop)
         }
         let inDock = Set(newDock)
-        var newHub = hub.filter { !inDock.contains($0) && seen.insert($0).inserted }
-        for tab in AppTab.allCases where !inDock.contains(tab) && !newHub.contains(tab) { newHub.append(tab) }
+        let elsewhere = inDock.union(AppTab.insideTabs.keys)
+        var newHub = hub.filter { !elsewhere.contains($0) && seen.insert($0).inserted }
+        for tab in AppTab.allCases where !elsewhere.contains(tab) && !newHub.contains(tab) { newHub.append(tab) }
         return (newDock, newHub)
     }
 }
@@ -258,7 +259,7 @@ struct KaspaHubView: View {
     /// an open chat or room marks itself read and polls until its onDisappear, which a hidden
     /// section never gets, and a web page would keep playing.
     private static let keptAlive: Set<AppTab> = [
-        .kaposts, .portfolio, .games, .kachatNames, .coldStorage, .explorer,
+        .kaposts, .games, .kachatNames, .explorer,
     ]
 
     /// The section on screen, if it's still one of the Hub's.
@@ -553,7 +554,7 @@ struct KaspaHubLinkCard: View {
             }
             .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Kaspa Hub")
+                Text(LocalizedStringKey(tab.home.label))
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.accentColor)
                     .textCase(.uppercase)
@@ -604,7 +605,47 @@ struct KaspaHubLinkCard: View {
 @MainActor
 final class HubMenuState: ObservableObject {
     static let shared = HubMenuState()
-    @Published var isPresented = false
+    @Published var isPresented = false {
+        didSet { if !isPresented, highlighted != nil { highlighted = nil } }
+    }
+    /// The section under a finger holding Kaspa Hub and sliding (owner, 2026-12-02).
+    @Published private(set) var highlighted: AppTab?
+    /// The section that finger was let go on: the menu opens it and clears this.
+    @Published var released: AppTab?
+    /// The panel's place in the window, and each row's in the panel, for that finger.
+    var panelFrame: CGRect = .zero
+    var rowFrames: [AppTab: CGRect] = [:]
+
+    func slide(to point: CGPoint?) {
+        let under = point.flatMap { section(at: $0) }
+        guard under != highlighted else { return }
+        if under != nil { Haptics.selection() }
+        highlighted = under
+    }
+
+    /// Let go on a section: opened. Away from them all the menu closes; on Kaspa Hub it stays, to be tapped.
+    func release(at point: CGPoint, movedAway: Bool) {
+        let picked = section(at: point)
+        highlighted = nil
+        if let picked {
+            released = picked
+        } else if movedAway {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isPresented = false }
+        }
+    }
+
+    private func section(at point: CGPoint) -> AppTab? {
+        guard isPresented, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
+        let y = point.y - panelFrame.minY
+        return rowFrames.first { y >= $0.value.minY - 1 && y <= $0.value.maxY + 1 }?.key
+    }
+}
+
+private struct HubMenuRowFrames: PreferenceKey {
+    static let defaultValue: [AppTab: CGRect] = [:]
+    static func reduce(value: inout [AppTab: CGRect], nextValue: () -> [AppTab: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
 }
 
 struct KaspaHubMenu: View {
@@ -626,7 +667,7 @@ struct KaspaHubMenu: View {
                 // a tap outside, the dock included, closes it
                 // `contentShape`: while it fades in the colour is almost clear and took no taps, so
                 // a tap in the first moments went through to the screen beneath (it opened a chat).
-                Color.black.opacity(shown ? 0.18 : 0)
+                Color.black.opacity(shown ? 0.35 : 0)
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { close() }
@@ -641,6 +682,45 @@ struct KaspaHubMenu: View {
                     .accessibilityHidden(!shown)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            // where the panel rests when open, for a finger sliding from the dock
+            .onAppear { notePanel(geo) }
+            .onChange(of: geo.frame(in: .global)) { _ in notePanel(geo) }
+            .onChange(of: menuContentHeight) { _ in notePanel(geo) }
+            .onChange(of: menu.isPresented) { _ in notePanel(geo) }
+        }
+        .onChange(of: menu.released) { tab in
+            guard let tab else { return }
+            menu.released = nil
+            pick(tab)
+        }
+    }
+
+    private func notePanel(_ geo: GeometryProxy) {
+        let area = geo.frame(in: .global)
+        let height = panelHeight(max: geo.size.height * 0.5)
+        menu.panelFrame = CGRect(x: area.minX + 16, y: area.maxY - Self.dockClearance - height,
+                                 width: min(geo.size.width * 0.64, 300), height: height)
+    }
+
+    /// Its rows' measured height (larger text and 6+ rows were cut by the old 48 pt estimate; audit
+    /// 2026-11-29), at most half the screen, scrolling past that.
+    private func panelHeight(max limit: CGFloat) -> CGFloat {
+        min(menuContentHeight > 0 ? menuContentHeight : CGFloat(layout.visibleHub.count) * 50 + 16, limit)
+    }
+
+    private func pick(_ tab: AppTab) {
+        Haptics.impact(.light)
+        // A quick fade, and the section opens once it's gone: building a section
+        // (Posts, the Explorer, a web view) during the close stalled it.
+        if #available(iOS 17.0, *) {
+            withAnimation(.easeOut(duration: 0.15), completionCriteria: .logicallyComplete) {
+                menu.isPresented = false
+            } completion: {
+                onPick(tab)
+            }
+        } else {
+            withAnimation(.easeOut(duration: 0.15)) { menu.isPresented = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onPick(tab) }
         }
     }
 
@@ -648,7 +728,7 @@ struct KaspaHubMenu: View {
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { menu.isPresented = false }
     }
 
-    /// The sections switched on, in the order set in Settings > Customization > Kaspa Hub
+    /// The sections switched on, in the order set in Settings > Appearance > Kaspa Hub
     /// (owner, 2026-11-28; alphabetical until reordered, `DockLayout.ordered`).
     private var alphabeticalTabs: [AppTab] {
         layout.visibleHub
@@ -663,19 +743,7 @@ struct KaspaHubMenu: View {
             VStack(spacing: 2) {
                 ForEach(alphabeticalTabs) { tab in
                     Button {
-                        Haptics.impact(.light)
-                        // A quick fade, and the section opens once it's gone: building a section
-                        // (Posts, the Explorer, a web view) during the close stalled it.
-                        if #available(iOS 17.0, *) {
-                            withAnimation(.easeOut(duration: 0.15), completionCriteria: .logicallyComplete) {
-                                menu.isPresented = false
-                            } completion: {
-                                onPick(tab)
-                            }
-                        } else {
-                            withAnimation(.easeOut(duration: 0.15)) { menu.isPresented = false }
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onPick(tab) }
-                        }
+                        pick(tab)
                     } label: {
                         HStack(spacing: 12) {
                             AppTabIcon(tab: tab, size: 18)
@@ -697,9 +765,16 @@ struct KaspaHubMenu: View {
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
+                        .background(
+                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                .fill(Color.accentColor.opacity(menu.highlighted == tab ? 0.22 : 0))
+                        )
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .background(GeometryReader { row in
+                        Color.clear.preference(key: HubMenuRowFrames.self, value: [tab: row.frame(in: .named("hubMenuPanel"))])
+                    })
                 }
             }
             .padding(.vertical, 8)
@@ -716,32 +791,27 @@ struct KaspaHubMenu: View {
             if presented, let first = alphabeticalTabs.first { proxy.scrollTo(first.id, anchor: .top) }
         }
         }
-        // its rows' measured height (larger text and 6+ rows were cut by the old 48 pt estimate;
-        // audit 2026-11-29), at most half the screen, scrolling past that
-        .frame(height: min(menuContentHeight > 0 ? menuContentHeight
-                                                 : CGFloat(layout.visibleHub.count) * 50 + 16, maxHeight))
+        .frame(height: panelHeight(max: maxHeight))
+        .coordinateSpace(name: "hubMenuPanel")
+        .onPreferenceChange(HubMenuRowFrames.self) { menu.rowFrames = $0 }
         .background(menuGlass)
-        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
     }
 
-    @ViewBuilder
+    /// The action buttons' panel (`FloatingActionPanel`), not the system's glass (owner, 2026-12-02).
     private var menuGlass: some View {
-        if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        } else {
-            RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                )
-        }
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .fill(.regularMaterial)
+            .overlay(
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+            )
     }
 }
 
 
-/// Settings > Customization > Kaspa Hub (owner, 2026-11-28): a switch per section, in the menu's
+/// Settings > Appearance > Kaspa Hub (owner, 2026-11-28): a switch per section, in the menu's
 /// order. Off, it leaves the menu; one left on, Kaspa Hub opens it with no menu; none, Kaspa Hub
 /// leaves the dock. Posts off turns the feature off, its notifications too (`KaPostsFeature`).
 struct KaspaHubSettingsView: View {

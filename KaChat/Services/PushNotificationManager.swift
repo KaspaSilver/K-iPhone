@@ -2404,7 +2404,7 @@ struct PushRegistrationRequest: Codable {
     let kapostsNotifyComments: Bool
     let kapostsNotifyReposts: Bool
     let kapostsNotifyFollows: Bool
-    /// "mentioned you" (Settings > KaPost > Mentions; audit 2026-11-24 notifications).
+    /// "mentioned you" (Settings > Notifications > Mentions; audit 2026-11-24 notifications).
     let kapostsNotifyMentions: Bool
     /// Settings > Notifications > Play sound: false makes every push from the service silent
     /// (kasia-indexer `notify_sound`, `silent_tokens`), Received KAS and .kachat included.
@@ -2468,7 +2468,7 @@ struct PushUpdateRequest: Codable {
     let kapostsNotifyComments: Bool
     let kapostsNotifyReposts: Bool
     let kapostsNotifyFollows: Bool
-    /// "mentioned you" (Settings > KaPost > Mentions; audit 2026-11-24 notifications).
+    /// "mentioned you" (Settings > Notifications > Mentions; audit 2026-11-24 notifications).
     let kapostsNotifyMentions: Bool
     /// Settings > Notifications > Play sound: false makes every push from the service silent
     /// (kasia-indexer `notify_sound`, `silent_tokens`), Received KAS and .kachat included.

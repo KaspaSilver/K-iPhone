@@ -25,6 +25,7 @@ enum ColdStorageClipboard {
 /// air-gapped KasSigner device. Everything here is watch-only (public keys only); signing always
 /// happens on the physical device via QR exchange, never inside KaChat.
 struct ColdStorageListView: View {
+    @Environment(\.openURL) private var openURL
     @ObservedObject private var manager = ColdStorageManager.shared
 
     @State private var showScanner = false
@@ -288,6 +289,20 @@ struct ColdStorageListView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
+            // a video about it, in YouTube or the browser (owner, 2026-12-02)
+            Button {
+                Haptics.impact(.light)
+                openURL(URL(string: "https://youtu.be/eTplBPaoUH8")!)
+            } label: {
+                Label("What is KasSigner?", systemImage: "play.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 40)
@@ -2415,7 +2430,7 @@ struct CoinControlView: View {
 }
 
 /// Transaction history for a single Cold Storage address, opening each transaction directly on
-/// whichever block explorer is selected in Settings > Connection > Kaspa Explorer.
+/// whichever block explorer is selected in Settings > Advanced > Kaspa Explorer.
 struct ColdStorageAddressTransactionHistoryView: View {
     let entry: ColdStorageAddressEntry
 

@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "パスフレーズは別に保管";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "12語または24語とは別の場所に保管してください。両方が必要で、どちらか一方を失うとアカウントを失います。";
 "You can see it again" = "もう一度見られます";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "12語または24語は、設定 > アカウントをバックアップ でいつでも確認できます。";
+"Your 12 or 24 words stay available in Settings > Account." = "12語または24語は、設定 > アカウント でいつでも確認できます。";
 "Backup Hygiene" = "バックアップの注意点";
 "Let's ensure your account is backed up in case you lose access to your phone." = "携帯にアクセスできなくなった場合に備えて、アカウントがバックアップされているか確認しましょう。";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "12語または24語のうち、この%lld語を入力してください。各ボックスに単語の番号が表示されます。";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "CSVをインポート";
 "Import Failed" = "インポートに失敗しました";
 "KAS Price" = "KAS価格";
+"Kaspa Price" = "Kaspa の価格";
 "No Cold Storage Accounts" = "コールドストレージアカウントがありません";
 "No Transactions Yet" = "まだ取引がありません";
 "No addresses discovered yet." = "まだアドレスが検出されていません。";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "インポートに失敗しました。CSV形式を確認してください";
 "Notes (optional)" = "メモ（任意）";
 "Value" = "評価額";
-"24h change not available yet" = "24時間の変動はまだ利用できません";
 "Rank" = "順位";
 "Market Cap" = "時価総額";
 "Not enough history yet - check back after a few days of activity." = "履歴がまだ足りません - 数日間の取引後にもう一度確認してください。";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "ユーザー名を入手";
 "What Tip sends, on a post and in a chat." = "チップで送るもの（投稿とチャット）。";
-"Tip this contact, as set in Settings > Customization > Tipping." = "設定 > カスタマイズ > チップ の設定どおりにこの連絡先にチップを送ります。";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "設定 > チャットと投稿 > チップ の設定どおりにこの連絡先にチップを送ります。";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "チップは相手のチャットアドレスに kUSDT を送ります。kUSDT のチップは投稿には数えられません。";
-"Set what Tip sends in Settings > Customization > Tipping." = "チップで送るものは 設定 > カスタマイズ > チップ で選べます。";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "チップを送れませんでした: ネットワークが受け付ける最小のチップは %@ です。設定 > カスタマイズ > チップ でデフォルトのチップを変更してください。";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "チップで送るものは 設定 > チャットと投稿 > チップ で選べます。";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "チップを送れませんでした: ネットワークが受け付ける最小のチップは %@ です。設定 > チャットと投稿 > チップ でデフォルトのチップを変更してください。";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Addressからのチップは投稿にカウントされ、チップを送った人として表示されます。別のアドレスからのチップは非公開です。投稿者は受け取り、チャットで確認できますが、投稿にはカウントされず、あなたの名前も出ません。チャットでのチップもここから送られます。";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "その他の言語";
 "How a Room You Create Works" = "作成したルームの仕組み";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "同じ名前を入力した人は同じルームに入ります。オーナーも招待もありません。";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "履歴を保存するインデクサーはありません。ルームを開いている間にKがKaspaネットワークから読み込み、端末には最大3日分を保存します。";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "履歴を保存するインデクサーはありません。ルームを開いている間にKがKaspaネットワークから読み込み、端末に保存します。";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Kを閉じている間は通知されません。ベルをオンにすると、Kが開いている間だけ通知します。";
 "Everything said there is public: anyone can read it on the Kaspa network." = "そこでの発言はすべて公開され、誰でもKaspaネットワーク上で読めます。";
 "Create Room" = "ルームを作成";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "このアドレスに使用可能なUTXOがありません";
 "Insufficient funds to cover that amount plus the network fee" = "この金額とネットワーク手数料に必要な残高が足りません";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "この送金には%lld個のUTXOが必要ですが、KasSignerは1件の取引につき%lld個の入力までしか対応していません。金額を減らすか、先にこのアドレスを統合してください。";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "テストネット用の投稿インデクサーはありません。メインネットで閲覧・投稿するには、設定 > 接続設定 でテストネットをオフにしてください。";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "テストネット用の投稿インデクサーはありません。メインネットで閲覧・投稿するには、設定 > 詳細設定 でテストネットをオフにしてください。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "投稿のサーバーが応答していません。保存済みの投稿とネットワークからの新しい投稿を表示しています。";
 "Opens Posts, where everyone's posts are." = "みんなの投稿がある「投稿」を開きます。";
 "Posts, Public Chats and Chess are read from this indexer too." = "投稿、パブリックチャット、チェスもこのインデクサーから読み込まれます。";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "ポートフォリオを作成";
 "You don't have a portfolio yet. Create one to add transactions to it." = "ポートフォリオがまだありません。取引を追加するには作成してください。";
 "Open Stripe's Payment Page" = "Stripeの支払いページを開く";
+"Forever" = "無期限";
+"Assets" = "資産";
+"Buy with Debit Card" = "デビットカードで購入";
+"What is KasSigner?" = "KasSignerとは？";
+"Transact" = "取引";
+"Account" = "アカウント";
+"Chats & Posts" = "チャットと投稿";
+"Help & About" = "ヘルプと情報";
+"Theme" = "テーマ";
+"Cache & Photos" = "キャッシュと写真";
+/* Settings > Advanced */
+"Advanced Settings" = "詳細設定";
+"Donate to K" = "Kに寄付";

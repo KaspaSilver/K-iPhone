@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The .kachat names guide: claim a name, how a name works, make it your name, keep it. Opened
-/// from Settings > Help.
+/// from Settings > Help & About.
 struct KachatSetupGuideView: View {
     let onClose: () -> Void
 

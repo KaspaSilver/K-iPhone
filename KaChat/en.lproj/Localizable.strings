@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Keep your passphrase apart";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Store it away from your 12 or 24 words. You need both, and losing either one loses the account.";
 "You can see it again" = "You can see it again";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "Your 12 or 24 words stay available in Settings > Back Up Account.";
+"Your 12 or 24 words stay available in Settings > Account." = "Your 12 or 24 words stay available in Settings > Account.";
 "Backup Hygiene" = "Backup Hygiene";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Let's ensure your account is backed up in case you lose access to your phone.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Enter these %lld of your 12 or 24 words. Each box shows the word's number.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "Import CSV";
 "Import Failed" = "Import Failed";
 "KAS Price" = "KAS Price";
+"Kaspa Price" = "Kaspa Price";
 "No Cold Storage Accounts" = "No Cold Storage Accounts";
 "No Transactions Yet" = "No Transactions Yet";
 "No addresses discovered yet." = "No addresses discovered yet.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "Import failed. Check the CSV format";
 "Notes (optional)" = "Notes (optional)";
 "Value" = "Value";
-"24h change not available yet" = "24h change not available yet";
 "Rank" = "Rank";
 "Market Cap" = "Market Cap";
 "Not enough history yet - check back after a few days of activity." = "Not enough history yet - check back after a few days of activity.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Get a username";
 "What Tip sends, on a post and in a chat." = "What Tip sends, on a post and in a chat.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Tip this contact, as set in Settings > Customization > Tipping.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Tip this contact, as set in Settings > Chats & Posts > Tipping.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Set what Tip sends in Settings > Customization > Tipping.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Set what Tip sends in Settings > Chats & Posts > Tipping.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "Other Languages";
 "How a Room You Create Works" = "How a Room You Create Works";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Anyone who types the same name joins the same room. It has no owner and no invite.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "No notifications while K is closed. With its bell on, K notifies you only while it's open.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Everything said there is public: anyone can read it on the Kaspa network.";
 "Create Room" = "Create Room";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "No spendable UTXOs at this address";
 "Insufficient funds to cover that amount plus the network fee" = "Insufficient funds to cover that amount plus the network fee";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Posts' server isn't answering. Showing saved posts and new ones from the network.";
 "Opens Posts, where everyone's posts are." = "Opens Posts, where everyone's posts are.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Posts, Public Chats and Chess are read from this indexer too.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "Create Portfolio";
 "You don't have a portfolio yet. Create one to add transactions to it." = "You don't have a portfolio yet. Create one to add transactions to it.";
 "Open Stripe's Payment Page" = "Open Stripe's Payment Page";
+"Forever" = "Forever";
+"Assets" = "Assets";
+"Buy with Debit Card" = "Buy with Debit Card";
+"What is KasSigner?" = "What is KasSigner?";
+"Transact" = "Transact";
+"Account" = "Account";
+"Chats & Posts" = "Chats & Posts";
+"Help & About" = "Help & About";
+"Theme" = "Theme";
+"Cache & Photos" = "Cache & Photos";
+/* Settings > Advanced */
+"Advanced Settings" = "Advanced";
+"Donate to K" = "Donate to K";

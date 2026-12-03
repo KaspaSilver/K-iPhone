@@ -46,7 +46,7 @@ struct WelcomeGuideView: View {
         // no Fund Your Chatting Address step (owner, 2026-11-26): "5 Kaspa lets you send around
         // 2,500 messages" is on the fees step. No Connect to a Node step either (owner, same
         // day): a newcomer wouldn't know what it means, so K starts on the default node and the
-        // choice lives in Settings > Connection Settings > Node.
+        // choice lives in Settings > Advanced > Connection Settings > Node.
         case addressExplainer
         /// The guide's final step (owner, 2026-11-26): share the chatting address so people can
         /// reach you.

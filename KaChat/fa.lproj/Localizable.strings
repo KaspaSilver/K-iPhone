@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "عبارت عبور را جدا نگه دارید";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "آن را جدا از ۱۲ یا ۲۴ کلمه خود نگه دارید. به هر دو نیاز دارید و از دست دادن هر کدام یعنی از دست دادن حساب.";
 "You can see it again" = "می‌توانید دوباره ببینید";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "۱۲ یا ۲۴ کلمه شما در تنظیمات > پشتیبان‌گیری از حساب در دسترس می‌ماند.";
+"Your 12 or 24 words stay available in Settings > Account." = "۱۲ یا ۲۴ کلمه شما در تنظیمات > حساب در دسترس می‌ماند.";
 "Backup Hygiene" = "بهترین روش‌های پشتیبان‌گیری";
 "Let's ensure your account is backed up in case you lose access to your phone." = "مطمئن شویم از حساب شما نسخه پشتیبان وجود دارد، برای وقتی که دسترسی به گوشی را از دست بدهید.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "این %lld کلمه از ۱۲ یا ۲۴ کلمه خود را وارد کنید. هر کادر شماره کلمه را نشان می‌دهد.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "وارد کردن CSV";
 "Import Failed" = "وارد کردن ناموفق بود";
 "KAS Price" = "قیمت KAS";
+"Kaspa Price" = "قیمت Kaspa";
 "No Cold Storage Accounts" = "هیچ حساب ذخیره سردی وجود ندارد";
 "No Transactions Yet" = "هنوز هیچ تراکنشی وجود ندارد";
 "No addresses discovered yet." = "هنوز هیچ آدرسی کشف نشده است.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "وارد کردن ناموفق بود. قالب CSV را بررسی کنید";
 "Notes (optional)" = "یادداشت (اختیاری)";
 "Value" = "ارزش";
-"24h change not available yet" = "تغییر ۲۴ ساعته هنوز در دسترس نیست";
 "Rank" = "رتبه";
 "Market Cap" = "ارزش بازار";
 "Not enough history yet - check back after a few days of activity." = "هنوز سابقه کافی نیست - پس از چند روز فعالیت دوباره سر بزنید.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "دریافت نام کاربری";
 "What Tip sends, on a post and in a chat." = "آنچه انعام می‌فرستد، روی پست و در گفتگو.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "به این مخاطب انعام بدهید، طبق آنچه در تنظیمات > شخصی‌سازی > انعام‌دهی تنظیم شده است.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "به این مخاطب انعام بدهید، طبق آنچه در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی تنظیم شده است.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "انعام، kUSDT را به آدرس گفتگوی او می‌فرستد. انعام‌های kUSDT روی پست شمرده نمی‌شوند.";
-"Set what Tip sends in Settings > Customization > Tipping." = "آنچه انعام می‌فرستد را در تنظیمات > شخصی‌سازی > انعام‌دهی انتخاب کنید.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "انعام ارسال نشد: کوچک‌ترین انعامی که شبکه می‌پذیرد %@ است. انعام پیش‌فرض خود را در تنظیمات > شخصی‌سازی > انعام‌دهی تغییر دهید.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "آنچه انعام می‌فرستد را در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی انتخاب کنید.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "انعام ارسال نشد: کوچک‌ترین انعامی که شبکه می‌پذیرد %@ است. انعام پیش‌فرض خود را در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی تغییر دهید.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "انعام‌ها از Chatting Address روی پست شمرده می‌شوند و نام شما در فهرست انعام‌دهندگان می‌آید. انعام از آدرس دیگر خصوصی است: نویسنده آن را دریافت می‌کند و در گفتگوی شما می‌بیند، اما روی پست شمرده نمی‌شود و نامی از شما نمی‌برد. انعام در گفتگو هم از همین‌جا فرستاده می‌شود.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "زبان‌های دیگر";
 "How a Room You Create Works" = "اتاقی که می‌سازید چطور کار می‌کند";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "هر کس همان نام را بنویسد وارد همان اتاق می‌شود. مالک و دعوت‌نامه ندارد.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "هیچ ایندکسری تاریخچه‌اش را نگه نمی‌دارد. K وقتی اتاق باز است آن را از شبکه کسپا می‌خواند و تا ۳ روز روی گوشی شما نگه می‌دارد.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "هیچ ایندکسری تاریخچه‌اش را نگه نمی‌دارد. K وقتی اتاق باز است آن را از شبکه کسپا می‌خواند و روی گوشی شما نگه می‌دارد.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "وقتی K بسته است اعلانی نیست. با زنگ روشن، K فقط وقتی باز است اعلان می‌دهد.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "هر چه آنجا گفته شود عمومی است: هر کسی می‌تواند آن را در شبکه کسپا بخواند.";
 "Create Room" = "ساخت اتاق";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "هیچ UTXO قابل خرجی در این آدرس نیست";
 "Insufficient funds to cover that amount plus the network fee" = "موجودی برای این مبلغ به‌علاوه کارمزد شبکه کافی نیست";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "این ارسال به %lld UTXO نیاز دارد، اما KasSigner فقط %lld ورودی در هر تراکنش را پشتیبانی می‌کند. مبلغ کمتری بفرستید یا ابتدا این آدرس را تجمیع کنید.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "برای شبکه آزمایشی هیچ ایندکسر پست‌ها وجود ندارد. برای خواندن و ارسال در شبکه اصلی، شبکه آزمایشی را در تنظیمات > تنظیمات اتصال خاموش کنید.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "برای شبکه آزمایشی هیچ ایندکسر پست‌ها وجود ندارد. برای خواندن و ارسال در شبکه اصلی، شبکه آزمایشی را در تنظیمات > پیشرفته خاموش کنید.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "سرور پست‌ها پاسخ نمی‌دهد. پست‌های ذخیره‌شده و پست‌های جدید از شبکه نمایش داده می‌شوند.";
 "Opens Posts, where everyone's posts are." = "پست‌ها را باز می‌کند، جایی که پست‌های همه هست.";
 "Posts, Public Chats and Chess are read from this indexer too." = "پست‌ها، گفتگوهای عمومی و شطرنج هم از این ایندکسر خوانده می‌شوند.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "ساخت سبد دارایی";
 "You don't have a portfolio yet. Create one to add transactions to it." = "هنوز سبد دارایی ندارید. یکی بسازید تا تراکنش‌ها را به آن اضافه کنید.";
 "Open Stripe's Payment Page" = "باز کردن صفحه پرداخت Stripe";
+"Forever" = "برای همیشه";
+"Assets" = "دارایی‌ها";
+"Buy with Debit Card" = "خرید با کارت بانکی";
+"What is KasSigner?" = "KasSigner چیست؟";
+"Transact" = "تراکنش";
+"Account" = "حساب";
+"Chats & Posts" = "گفتگوها و پست‌ها";
+"Help & About" = "راهنما و درباره";
+"Theme" = "پوسته";
+"Cache & Photos" = "حافظه پنهان و عکس‌ها";
+/* Settings > Advanced */
+"Advanced Settings" = "پیشرفته";
+"Donate to K" = "حمایت مالی از K";

@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "আপনার পাসফ্রেজ আলাদা রাখুন";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "এটি আপনার ১২ বা ২৪টি শব্দ থেকে আলাদা জায়গায় রাখুন। দুটোই লাগে, আর একটি হারালে অ্যাকাউন্ট হারিয়ে যায়।";
 "You can see it again" = "আপনি এটি আবার দেখতে পারবেন";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "আপনার ১২ বা ২৪টি শব্দ সেটিংস > অ্যাকাউন্ট ব্যাকআপ করুন-এ পাওয়া যাবে।";
+"Your 12 or 24 words stay available in Settings > Account." = "আপনার ১২ বা ২৪টি শব্দ সেটিংস > অ্যাকাউন্ট-এ পাওয়া যাবে।";
 "Backup Hygiene" = "ব্যাকআপের ভালো অভ্যাস";
 "Let's ensure your account is backed up in case you lose access to your phone." = "ফোনে অ্যাক্সেস হারালেও যাতে আপনার অ্যাকাউন্টের ব্যাকআপ থাকে, চলুন তা নিশ্চিত করি।";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "আপনার ১২ বা ২৪টি শব্দের মধ্যে এই %lldটি লিখুন। প্রতিটি বক্সে শব্দের নম্বর দেখানো আছে।";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "CSV ইম্পোর্ট করুন";
 "Import Failed" = "ইম্পোর্ট ব্যর্থ হয়েছে";
 "KAS Price" = "KAS মূল্য";
+"Kaspa Price" = "Kaspa-র দাম";
 "No Cold Storage Accounts" = "কোনো কোল্ড স্টোরেজ অ্যাকাউন্ট নেই";
 "No Transactions Yet" = "এখনও কোনো লেনদেন নেই";
 "No addresses discovered yet." = "এখনও কোনো ঠিকানা আবিষ্কৃত হয়নি।";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "ইমপোর্ট ব্যর্থ হয়েছে। CSV ফরম্যাট পরীক্ষা করুন";
 "Notes (optional)" = "নোট (ঐচ্ছিক)";
 "Value" = "মূল্য";
-"24h change not available yet" = "২৪ ঘণ্টার পরিবর্তন এখনো পাওয়া যায়নি";
 "Rank" = "র‍্যাঙ্ক";
 "Market Cap" = "মার্কেট ক্যাপ";
 "Not enough history yet - check back after a few days of activity." = "এখনো যথেষ্ট ইতিহাস নেই - কয়েক দিনের কার্যকলাপের পরে আবার দেখুন।";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "ব্যবহারকারীর নাম নিন";
 "What Tip sends, on a post and in a chat." = "টিপ কী পাঠায়, পোস্টে ও চ্যাটে।";
-"Tip this contact, as set in Settings > Customization > Tipping." = "এই কন্টাক্টকে টিপ দিন, সেটিংস > কাস্টমাইজেশন > টিপ দেওয়া-তে যেমন সেট করা আছে।";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "এই কন্টাক্টকে টিপ দিন, সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে যেমন সেট করা আছে।";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "টিপ তাঁদের চ্যাট ঠিকানায় kUSDT পাঠায়। kUSDT টিপ পোস্টে গোনা হয় না।";
-"Set what Tip sends in Settings > Customization > Tipping." = "টিপ কী পাঠাবে তা সেটিংস > কাস্টমাইজেশন > টিপ দেওয়া-তে বেছে নিন।";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "টিপ পাঠানো যায়নি: নেটওয়ার্ক সবচেয়ে ছোট যে টিপ নেয় তা %@। সেটিংস > কাস্টমাইজেশন > টিপ দেওয়া-তে আপনার ডিফল্ট টিপ বদলান।";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "টিপ কী পাঠাবে তা সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে বেছে নিন।";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "টিপ পাঠানো যায়নি: নেটওয়ার্ক সবচেয়ে ছোট যে টিপ নেয় তা %@। সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে আপনার ডিফল্ট টিপ বদলান।";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address থেকে দেওয়া টিপ পোস্টে গোনা হয়, আর আপনি টিপদাতাদের তালিকায় থাকেন। অন্য ঠিকানা থেকে টিপ ব্যক্তিগত: লেখক পান এবং আপনাদের চ্যাটে দেখেন, কিন্তু পোস্টে গোনা হয় না এবং আপনার নাম আসে না। চ্যাটে দেওয়া টিপও এখান থেকেই যায়।";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "অন্যান্য ভাষা";
 "How a Room You Create Works" = "আপনার তৈরি রুম কীভাবে কাজ করে";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "একই নাম যে-ই লেখে, সে একই রুমে যোগ দেয়। এর কোনো মালিক বা আমন্ত্রণ নেই।";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "কোনো ইনডেক্সার এর ইতিহাস রাখে না। রুম খোলা থাকলে K ক্যাসপা নেটওয়ার্ক থেকে পড়ে, আর আপনার ফোনে সর্বোচ্চ 3 দিন রাখে।";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "কোনো ইনডেক্সার এর ইতিহাস রাখে না। রুম খোলা থাকলে K ক্যাসপা নেটওয়ার্ক থেকে পড়ে, আর আপনার ফোনে রেখে দেয়।";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K বন্ধ থাকলে কোনো নোটিফিকেশন নেই। ঘণ্টা চালু থাকলে K খোলা থাকলেই কেবল নোটিফাই করে।";
 "Everything said there is public: anyone can read it on the Kaspa network." = "সেখানে বলা সবকিছু সর্বজনীন: যে কেউ ক্যাসপা নেটওয়ার্কে পড়তে পারে।";
 "Create Room" = "রুম তৈরি করুন";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "এই ঠিকানায় খরচযোগ্য কোনো UTXO নেই";
 "Insufficient funds to cover that amount plus the network fee" = "এই পরিমাণ ও নেটওয়ার্ক ফি দেওয়ার মতো পর্যাপ্ত ব্যালেন্স নেই";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "এই পাঠাতে %lld টি UTXO লাগবে, কিন্তু KasSigner প্রতি লেনদেনে মাত্র %lld টি ইনপুট সমর্থন করে। কম পরিমাণ পাঠান বা আগে এই ঠিকানা একত্র করুন।";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "টেস্টনেটের জন্য পোস্টের কোনো ইনডেক্সার নেই। মেইননেটে পড়তে ও পোস্ট করতে সেটিংস > সংযোগ সেটিংস থেকে টেস্টনেট বন্ধ করুন।";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "টেস্টনেটের জন্য পোস্টের কোনো ইনডেক্সার নেই। মেইননেটে পড়তে ও পোস্ট করতে সেটিংস > উন্নত থেকে টেস্টনেট বন্ধ করুন।";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "পোস্টের সার্ভার সাড়া দিচ্ছে না। সংরক্ষিত পোস্ট ও নেটওয়ার্ক থেকে নতুন পোস্ট দেখানো হচ্ছে।";
 "Opens Posts, where everyone's posts are." = "পোস্ট খোলে, যেখানে সবার পোস্ট থাকে।";
 "Posts, Public Chats and Chess are read from this indexer too." = "পোস্ট, পাবলিক চ্যাট ও দাবাও এই ইনডেক্সার থেকে পড়া হয়।";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "পোর্টফোলিও তৈরি করুন";
 "You don't have a portfolio yet. Create one to add transactions to it." = "আপনার এখনও কোনো পোর্টফোলিও নেই। লেনদেন যোগ করতে একটি তৈরি করুন।";
 "Open Stripe's Payment Page" = "Stripe-এর পেমেন্ট পেজ খুলুন";
+"Forever" = "চিরকাল";
+"Assets" = "সম্পদ";
+"Buy with Debit Card" = "ডেবিট কার্ডে কিনুন";
+"What is KasSigner?" = "KasSigner কী?";
+"Transact" = "লেনদেন";
+"Account" = "অ্যাকাউন্ট";
+"Chats & Posts" = "চ্যাট ও পোস্ট";
+"Help & About" = "সহায়তা ও পরিচিতি";
+"Theme" = "থিম";
+"Cache & Photos" = "ক্যাশ ও ছবি";
+/* Settings > Advanced */
+"Advanced Settings" = "উন্নত";
+"Donate to K" = "K-কে অনুদান দিন";

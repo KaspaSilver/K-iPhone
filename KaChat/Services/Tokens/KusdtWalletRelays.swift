@@ -5,7 +5,7 @@ import WebKit
 /// its `fetch` with this). Only https, and only to:
 /// - the public Kaspa node resolvers their node client asks (`<name>.kaspa.stream`, `.red`, `.green`,
 ///   `.blue`, the same rule as kusdt-open's `NODE_HOST`), and
-/// - the Trestly API host set in Settings > Connection > Trestly.
+/// - the Trestly API host set in Settings > Advanced > Connection Settings > Trestly.
 /// Anything else is refused, and so is a redirect to anywhere else (each hop is checked again).
 /// Requests carry at most 64 KB; answers are read only up to 4 MB.
 @MainActor

@@ -4,7 +4,7 @@ import Foundation
 /// No API key required. Mirrors the cache-on-failure philosophy used throughout the app's
 /// other REST clients (e.g. KNSService): return nil/empty on any failure rather than throwing,
 /// so callers can fall back to their own last-known-good state instead of crashing or showing
-/// a hard error. Currency is caller-supplied (`AppCurrency`, Settings > Customization > Currency) -
+/// a hard error. Currency is caller-supplied (`AppCurrency`, Settings > Appearance > Currency) -
 /// CoinGecko's public API natively supports any of its listed `vs_currency` values, so switching
 /// away from USD needs no change on CoinGecko's side, just passing the selected code through.
 /// `Sendable` (all stored properties immutable) - PortfolioViewModel hands the instance from
@@ -334,7 +334,7 @@ final class KasPriceModel: ObservableObject {
     @Published private(set) var currentCurrency: AppCurrency
 
     /// Bumped when a price in another currency than the app's lands (`freshPrice(in:)`'s fetch):
-    /// it's only saved, so without this a screen showing it (Settings > Customization > Tipping)
+    /// it's only saved, so without this a screen showing it (Settings > Chats & Posts > Tipping)
     /// never redrew and a currency tip read "no recent KAS price" until something else changed
     /// (audit 2026-11-29).
     @Published private(set) var otherCurrencyPriceRevision = 0

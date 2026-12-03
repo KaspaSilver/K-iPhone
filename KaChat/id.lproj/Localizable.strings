@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Simpan frasa sandi Anda terpisah";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Simpan terpisah dari 12 atau 24 kata Anda. Anda membutuhkan keduanya, dan kehilangan salah satunya berarti kehilangan akun.";
 "You can see it again" = "Anda bisa melihatnya lagi";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "12 atau 24 kata Anda tetap tersedia di Pengaturan > Cadangkan Akun.";
+"Your 12 or 24 words stay available in Settings > Account." = "12 atau 24 kata Anda tetap tersedia di Pengaturan > Akun.";
 "Backup Hygiene" = "Praktik Cadangan yang Aman";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Pastikan akun Anda dicadangkan jika Anda kehilangan akses ke ponsel.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Masukkan %lld dari 12 atau 24 kata Anda ini. Setiap kotak menampilkan nomor kata.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "Impor CSV";
 "Import Failed" = "Impor Gagal";
 "KAS Price" = "Harga KAS";
+"Kaspa Price" = "Harga Kaspa";
 "No Cold Storage Accounts" = "Tidak Ada Akun Penyimpanan Dingin";
 "No Transactions Yet" = "Belum Ada Transaksi";
 "No addresses discovered yet." = "Belum ada alamat yang ditemukan.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "Impor gagal. Periksa format CSV";
 "Notes (optional)" = "Catatan (opsional)";
 "Value" = "Nilai";
-"24h change not available yet" = "Perubahan 24 jam belum tersedia";
 "Rank" = "Peringkat";
 "Market Cap" = "Kapitalisasi Pasar";
 "Not enough history yet - check back after a few days of activity." = "Riwayat belum cukup - periksa lagi setelah beberapa hari aktivitas.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Dapatkan nama pengguna";
 "What Tip sends, on a post and in a chat." = "Apa yang dikirim Tip, di postingan dan di chat.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Beri tip ke kontak ini, sesuai yang diatur di Pengaturan > Kustomisasi > Tip.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Beri tip ke kontak ini, sesuai yang diatur di Pengaturan > Chat & Postingan > Tip.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip mengirim kUSDT ke alamat obrolan mereka. Tip kUSDT tidak dihitung di postingan.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Atur apa yang dikirim Tip di Pengaturan > Kustomisasi > Tip.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "Tip tidak terkirim: tip terkecil yang diterima jaringan adalah %@. Ubah tip default Anda di Pengaturan > Kustomisasi > Tip.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Atur apa yang dikirim Tip di Pengaturan > Chat & Postingan > Tip.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Tip tidak terkirim: tip terkecil yang diterima jaringan adalah %@. Ubah tip default Anda di Pengaturan > Chat & Postingan > Tip.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tip dari Chatting Address dihitung di postingan dan Anda tercantum sebagai pemberi tip. Dari alamat lain, tip bersifat privat: penulis menerimanya dan melihatnya di chat kalian, tapi tidak dihitung di postingan dan tidak menyebut Anda. Tip di chat juga dikirim dari sini.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "Bahasa Lain";
 "How a Room You Create Works" = "Cara Kerja Ruang yang Anda Buat";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Siapa pun yang mengetik nama yang sama masuk ke ruang yang sama. Tidak ada pemilik dan tidak ada undangan.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "Tidak ada indexer yang menyimpan riwayatnya. K membacanya dari jaringan Kaspa saat ruang terbuka, dan menyimpan hingga 3 hari di ponsel Anda.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Tidak ada indexer yang menyimpan riwayatnya. K membacanya dari jaringan Kaspa saat ruang terbuka, dan menyimpannya di ponsel Anda.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Tidak ada notifikasi saat K tertutup. Dengan lonceng aktif, K memberi tahu Anda hanya saat terbuka.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Semua yang dikatakan di sana bersifat publik: siapa pun bisa membacanya di jaringan Kaspa.";
 "Create Room" = "Buat Ruang";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "Tidak ada UTXO yang dapat dibelanjakan di alamat ini";
 "Insufficient funds to cover that amount plus the network fee" = "Dana tidak cukup untuk jumlah itu ditambah biaya jaringan";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Pengiriman ini membutuhkan %lld UTXO, tetapi KasSigner hanya mendukung %lld input per transaksi. Kirim jumlah lebih kecil atau gabungkan alamat ini terlebih dahulu.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "Belum ada indexer Postingan untuk testnet. Matikan Testnet di Pengaturan > Pengaturan Koneksi untuk membaca dan memposting di mainnet.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Belum ada indexer Postingan untuk testnet. Matikan Testnet di Pengaturan > Lanjutan untuk membaca dan memposting di mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Server Postingan tidak merespons. Menampilkan postingan tersimpan dan yang baru dari jaringan.";
 "Opens Posts, where everyone's posts are." = "Membuka Postingan, tempat postingan semua orang.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Postingan, Obrolan Publik, dan Catur juga dibaca dari indexer ini.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "Buat Portofolio";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Anda belum punya portofolio. Buat satu untuk menambahkan transaksi.";
 "Open Stripe's Payment Page" = "Buka Halaman Pembayaran Stripe";
+"Forever" = "Selamanya";
+"Assets" = "Aset";
+"Buy with Debit Card" = "Beli dengan Kartu Debit";
+"What is KasSigner?" = "Apa itu KasSigner?";
+"Transact" = "Transaksi";
+"Account" = "Akun";
+"Chats & Posts" = "Chat & Postingan";
+"Help & About" = "Bantuan & Tentang";
+"Theme" = "Tema";
+"Cache & Photos" = "Cache & Foto";
+/* Settings > Advanced */
+"Advanced Settings" = "Lanjutan";
+"Donate to K" = "Donasi ke K";

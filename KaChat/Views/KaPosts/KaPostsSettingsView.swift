@@ -1,24 +1,59 @@
 import SwiftUI
 
-/// KaPosts' own settings, reached from the gear in the feed's icon row: the cool down before
-/// post (the 5-second Undo window every action waits out, or none), and the default tip - the
-/// amount a tap on "Tip" sends at once, with no amount screen in between. The tip is set in KAS
+/// Settings > Chats & Posts, the Posts sections: the cool down (the 5-second Undo window every action
+/// waits out, or none), and who's muted or blocked.
+struct PostsSettingsSections: View {
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @ObservedObject private var moderationStore = KaPostsModerationStore.shared
+
+    var body: some View {
+        Section {
+            Toggle("Cool down before post", isOn: Binding(
+                get: { settingsViewModel.settings.kaPostsCooldownEnabled },
+                set: { enabled in
+                    guard enabled != settingsViewModel.settings.kaPostsCooldownEnabled else { return }
+                    settingsViewModel.settings.kaPostsCooldownEnabled = enabled
+                    settingsViewModel.saveSettings()
+                }
+            ))
+        } header: {
+            Text("Posts")
+        } footer: {
+            Text(settingsViewModel.settings.kaPostsCooldownEnabled
+                 ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
+                 : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
+        }
+        // From Posts' own menu, which is gone (owner, 2026-12-02).
+        Section {
+            moderationLink(.muted, count: moderationStore.muted.count)
+            moderationLink(.blocked, count: moderationStore.blocked.count)
+        }
+    }
+
+    private func moderationLink(_ kind: KaPostsModerationList.Kind, count: Int) -> some View {
+        NavigationLink {
+            KaPostsModerationList(kind: kind)
+        } label: {
+            HStack {
+                Label(LocalizedStringKey(kind.title), systemImage: kind.icon)
+                Spacer()
+                Text(verbatim: "\(count)")
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
+/// Settings > Chats & Posts > Tipping: what Tip sends, on a post and in a 1:1 chat's + - Tip In, and the
+/// default tip a tap on "Tip" sends at once, with no amount screen in between. The tip is set in KAS
 /// or, with the unit tapped, in the app's currency (USD unless changed in Settings): then each
 /// tip sends that much worth of KAS at the price of the moment.
 struct KaPostsSettingsView: View {
-    let onClose: () -> Void
-    /// Pushed from Settings rather than presented: no stack of its own.
-    var embedded = false
-    /// Which page: Settings > KaPost (the cool down) or Settings > Customization > Tipping (what
-    /// Tip sends, on a post and in a 1:1 chat's +, since 2026-11-23).
-    enum Part { case kaPost, tipping }
-    var part: Part = .kaPost
-
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @ObservedObject private var priceService = KasPriceModel.shared
     /// Tips From on the row below, once its page has changed it.
     @ObservedObject private var tipSourceStore = KaPostsTipSourceStore.shared
-    @ObservedObject private var moderationStore = KaPostsModerationStore.shared
     @State private var defaultTipText = ""
     @State private var instantTipEnabled = false
     /// The tip amount is being typed: a checkmark beside it locks it in, then it's read-only
@@ -28,7 +63,6 @@ struct KaPostsSettingsView: View {
     /// The default tip is typed in `tipCurrency` rather than KAS.
     @State private var tipInFiat = false
     @State private var tipCurrency: AppCurrency = .usDollar
-    @State private var cooldownEnabled = false
     /// Tip In: Kaspa, kUSDT, or nil to ask each time.
     @State private var tipAsset: KaPostsTipAsset?
 
@@ -89,17 +123,6 @@ struct KaPostsSettingsView: View {
         return UInt64(value)
     }
 
-    var body: some View {
-        if embedded {
-            form
-        } else {
-            NavigationStack {
-                form
-                    .kaPostsStatusChrome()
-            }
-        }
-    }
-
     private var tipSourceTitle: String {
         switch SendSource.defaultTip() {
         case .chatting: return AppLocalization.string("Chatting Address")
@@ -108,44 +131,8 @@ struct KaPostsSettingsView: View {
         }
     }
 
-    private func moderationLink(_ kind: KaPostsModerationList.Kind, count: Int) -> some View {
-        NavigationLink {
-            KaPostsModerationList(kind: kind)
-        } label: {
-            HStack {
-                Label(LocalizedStringKey(kind.title), systemImage: kind.icon)
-                Spacer()
-                Text(verbatim: "\(count)")
-                    .foregroundColor(.secondary)
-                    .monospacedDigit()
-            }
-        }
-    }
-
-    private var form: some View {
+    var body: some View {
             Form {
-                if part == .kaPost {
-                Section {
-                    Toggle("Cool down before post", isOn: $cooldownEnabled)
-                        .onChange(of: cooldownEnabled) { enabled in
-                            guard enabled != settingsViewModel.settings.kaPostsCooldownEnabled else { return }
-                            settingsViewModel.settings.kaPostsCooldownEnabled = enabled
-                            settingsViewModel.saveSettings()
-                        }
-                } footer: {
-                    Text(cooldownEnabled
-                         ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
-                         : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
-                }
-
-                // From Posts' own menu, which is gone (owner, 2026-12-02).
-                Section {
-                    moderationLink(.muted, count: moderationStore.muted.count)
-                    moderationLink(.blocked, count: moderationStore.blocked.count)
-                }
-                }
-
-                if part == .tipping {
                 Section {
                     Picker("Tip In", selection: $tipAsset) {
                         Text("Ask Each Time").tag(KaPostsTipAsset?.none)
@@ -288,12 +275,10 @@ struct KaPostsSettingsView: View {
                         }
                     }
                 }
-                }
             }
-            .navigationTitle(AppLocalization.string(part == .tipping ? "Tipping" : "Posts"))
+            .navigationTitle("Tipping")
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {
-                cooldownEnabled = settingsViewModel.settings.kaPostsCooldownEnabled
                 let settings = settingsViewModel.settings
                 tipCurrency = settings.currency
                 tipAsset = settings.kaPostsTipAssetInUse
@@ -449,7 +434,7 @@ struct KaPostsSettingsView: View {
 }
 
 
-/// Settings > Customization > Tipping > Tips From: the address tips leave from unless the tip
+/// Settings > Chats & Posts > Tipping > Tips From: the address tips leave from unless the tip
 /// sheet picks another.
 /// The chatting address sends a tip that counts on the post; another address sends it privately
 /// (`ChatService.sendPayment`: no post named, nothing counted, nobody listed as the tipper).
@@ -478,7 +463,7 @@ private struct TipSourcePage: View {
     }
 }
 
-/// The accounts muted or blocked in Posts, each with its way back (Settings > Posts).
+/// The accounts muted or blocked in Posts, each with its way back (Settings > Chats & Posts).
 struct KaPostsModerationList: View {
     enum Kind {
         case muted, blocked

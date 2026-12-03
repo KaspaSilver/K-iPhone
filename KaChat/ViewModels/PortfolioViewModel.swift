@@ -577,6 +577,20 @@ final class PortfolioViewModel: ObservableObject {
         }
     }
 
+    private var lastChartRefreshAt: Date?
+
+    /// The Wallet tab's price card coming on screen: the price as above, and the line again when
+    /// it's a quarter of an hour old (it's on the main screen now, not behind Portfolio). What's
+    /// drawn stays until the new one lands.
+    func refreshChartIfStale() {
+        refreshSpotPriceIfStale()
+        // the launch's own load counts as the first
+        guard let last = lastChartRefreshAt else { lastChartRefreshAt = Date(); return }
+        guard Date().timeIntervalSince(last) > 15 * 60 else { return }
+        lastChartRefreshAt = Date()
+        fetchPriceHistory(days: priceRangeDays, force: true)
+    }
+
     /// Re-fetches price/history in the new currency whenever it changes - a currency switch
     /// while Portfolio is open must not just reformat the existing (wrong-currency) numbers.
     private func handleSettingsChanged() {

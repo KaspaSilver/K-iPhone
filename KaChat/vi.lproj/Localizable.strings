@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Giữ cụm mật khẩu riêng biệt";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Hãy cất nó tách khỏi 12 hoặc 24 từ của bạn. Bạn cần cả hai, và mất một trong hai là mất tài khoản.";
 "You can see it again" = "Bạn có thể xem lại";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "12 hoặc 24 từ của bạn vẫn có trong Cài đặt > Sao lưu tài khoản.";
+"Your 12 or 24 words stay available in Settings > Account." = "12 hoặc 24 từ của bạn vẫn có trong Cài đặt > Tài khoản.";
 "Backup Hygiene" = "Quy tắc sao lưu an toàn";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Hãy đảm bảo tài khoản của bạn đã được sao lưu phòng khi bạn mất quyền truy cập vào điện thoại.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Nhập %lld trong số 12 hoặc 24 từ của bạn. Mỗi ô hiển thị số thứ tự của từ.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "Nhập CSV";
 "Import Failed" = "Nhập không thành công";
 "KAS Price" = "Giá KAS";
+"Kaspa Price" = "Giá Kaspa";
 "No Cold Storage Accounts" = "Không có tài khoản lưu trữ lạnh";
 "No Transactions Yet" = "Chưa có giao dịch nào";
 "No addresses discovered yet." = "Chưa khám phá được địa chỉ nào.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "Nhập thất bại. Hãy kiểm tra định dạng CSV";
 "Notes (optional)" = "Ghi chú (không bắt buộc)";
 "Value" = "Giá trị";
-"24h change not available yet" = "Chưa có thay đổi 24 giờ";
 "Rank" = "Thứ hạng";
 "Market Cap" = "Vốn hóa thị trường";
 "Not enough history yet - check back after a few days of activity." = "Chưa đủ lịch sử - hãy quay lại sau vài ngày hoạt động.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Nhận tên người dùng";
 "What Tip sends, on a post and in a chat." = "Thứ mà Tip gửi, trên bài đăng và trong cuộc trò chuyện.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Tip cho liên hệ này, theo thiết lập trong Cài đặt > Tùy chỉnh > Tip.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Tip cho liên hệ này, theo thiết lập trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip gửi kUSDT đến địa chỉ trò chuyện của họ. Tiền tip bằng kUSDT không được tính trên bài đăng.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Chọn thứ mà Tip gửi trong Cài đặt > Tùy chỉnh > Tip.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "Không gửi được tiền tip: mạng chỉ nhận tiền tip từ %@ trở lên. Hãy đổi tiền tip mặc định trong Cài đặt > Tùy chỉnh > Tip.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Chọn thứ mà Tip gửi trong Cài đặt > Trò chuyện & Bài viết > Tip.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Không gửi được tiền tip: mạng chỉ nhận tiền tip từ %@ trở lên. Hãy đổi tiền tip mặc định trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tiền tip từ Chatting Address được tính trên bài đăng và bạn có tên trong danh sách người tip. Từ địa chỉ khác, tiền tip là riêng tư: tác giả nhận và thấy trong cuộc trò chuyện, nhưng không tính trên bài đăng và không nêu tên bạn. Tiền tip trong cuộc trò chuyện cũng được gửi từ đây.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "Ngôn ngữ khác";
 "How a Room You Create Works" = "Phòng bạn tạo hoạt động thế nào";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Ai gõ cùng tên sẽ vào cùng phòng. Phòng không có chủ và không cần lời mời.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "Không indexer nào lưu lịch sử của phòng. K đọc từ mạng Kaspa khi phòng đang mở và giữ tối đa 3 ngày trên điện thoại.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Không indexer nào lưu lịch sử của phòng. K đọc từ mạng Kaspa khi phòng đang mở và giữ trên điện thoại của bạn.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Không có thông báo khi K đóng. Khi bật chuông, K chỉ thông báo lúc đang mở.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Mọi điều nói ở đó đều công khai: ai cũng đọc được trên mạng Kaspa.";
 "Create Room" = "Tạo phòng";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "Không có UTXO có thể chi tiêu ở địa chỉ này";
 "Insufficient funds to cover that amount plus the network fee" = "Không đủ số dư cho số tiền này cộng phí mạng";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Lần gửi này cần %lld UTXO, nhưng KasSigner chỉ hỗ trợ %lld đầu vào mỗi giao dịch. Hãy gửi số tiền nhỏ hơn hoặc gộp địa chỉ này trước.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "Chưa có trình lập chỉ mục Bài đăng cho testnet. Tắt Testnet trong Cài đặt > Cài đặt kết nối để đọc và đăng trên mainnet.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Chưa có trình lập chỉ mục Bài đăng cho testnet. Tắt Testnet trong Cài đặt > Nâng cao để đọc và đăng trên mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Máy chủ Bài đăng không phản hồi. Đang hiển thị bài đã lưu và bài mới từ mạng.";
 "Opens Posts, where everyone's posts are." = "Mở Bài đăng, nơi có bài của mọi người.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Bài đăng, Trò chuyện công khai và Cờ vua cũng được đọc từ trình lập chỉ mục này.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "Tạo danh mục";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Bạn chưa có danh mục nào. Hãy tạo một danh mục để thêm giao dịch.";
 "Open Stripe's Payment Page" = "Mở trang thanh toán của Stripe";
+"Forever" = "Mãi mãi";
+"Assets" = "Tài sản";
+"Buy with Debit Card" = "Mua bằng thẻ ghi nợ";
+"What is KasSigner?" = "KasSigner là gì?";
+"Transact" = "Giao dịch";
+"Account" = "Tài khoản";
+"Chats & Posts" = "Trò chuyện & Bài viết";
+"Help & About" = "Trợ giúp & Giới thiệu";
+"Theme" = "Chủ đề";
+"Cache & Photos" = "Bộ nhớ đệm & Ảnh";
+/* Settings > Advanced */
+"Advanced Settings" = "Nâng cao";
+"Donate to K" = "Ủng hộ K";

@@ -53,9 +53,10 @@ kchat:1:bcast:<channel>:<content>
 - No signature scheme exists for public chats (unlike KaPosts' `kchat:1:` payloads) — the sender is
   authenticated by having signed the transaction itself. Nothing to verify beyond the tx
   being accepted.
-- Retention: **the product retention for these channels is 3 days** — clients display/prune at
-  a fixed 3 days (the in-app retention setting is hidden for them). Serve at least 3 days of
-  history; keeping more server-side is fine (clients just won't show it).
+- Retention: **forever** (owner, 2026-12-02; 30 days before). Room messages are never deleted for
+  their age, on the server or the phone. A phone loads a room's last 30 days on opening it and pages
+  older history with `before` when the reader asks for it. Deletes for everyone and moderation
+  still remove rows.
 
 ## 3. REST API (compatibility bar — matches `PublicChatIndexerClient`)
 
@@ -233,8 +234,7 @@ in-app bell toggle. The plumbing on the app side is DONE:
   `/broadcast-channels`, or one whose `/get-broadcasts` returned rows in the last 30 days (an
   indexer stores only rooms it tracks; this also covers older indexers and a room's own indexer
   override). Such a room, once the user joins it, gets what a default room gets: the phone
-  keeps the indexer's full 30 days (instead of the 3-day cap for rooms only the phone sees),
-  its bell registers it for remote push, the cellular block-stream skip and the push-covered
+  loads its history from the indexer, its bell registers it for remote push, the cellular block-stream skip and the push-covered
   banner skip apply, and the wording says "even when the app is closed". It stays a room the
   user added: it is not auto-joined, not in Popular, and it can be left.
   (`IndexerTrackedRooms` in `PublicChatService.swift`.)

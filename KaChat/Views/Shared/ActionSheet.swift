@@ -1194,12 +1194,11 @@ struct PinnedListHeader: View {
 
 // MARK: - Title picker
 
-/// A screen's title that is also its filter (owner, 2026-12-02): tap it for a menu of what to show,
-/// and the tab beside it names the one you're in. Posts' feeds and the Chats list use it; it
-/// replaced their cycle buttons, which made you tap through the ones in between.
-///
-/// The menu lies clear over the title rather than having it as its label: a menu's label is held in
-/// a UIKit button that kept its old width while the tab's changed, cutting the title's first letter.
+/// A screen's title that is also its filter (owner, 2026-12-02): tap it for a menu of what to show, or
+/// hold it, slide to one and let go. The tab beside it names the one you're in. Posts' feeds and the
+/// Chats list use it; it replaced their cycle buttons, which made you tap through the ones in between.
+/// The menu is the action button's panel, never the system's glass one: the screen draws it over
+/// everything with `TitleMenuOverlay`, sharing one `TitleMenu`.
 struct TitlePicker<Option: Hashable>: View {
     let title: LocalizedStringKey
     let options: [Option]
@@ -1207,6 +1206,13 @@ struct TitlePicker<Option: Hashable>: View {
     /// An option's name, a localization key.
     let name: (Option) -> String
     let icon: (Option) -> String
+    let menu: TitleMenu
+
+    @State private var frame: CGRect = .zero
+    @State private var holdTask: Task<Void, Never>?
+    @State private var sliding = false
+    /// Back to false by itself however the press ends, a cancelled one included.
+    @GestureState private var pressing = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1228,44 +1234,179 @@ struct TitlePicker<Option: Hashable>: View {
                 .background(Capsule().fill(Color.accentColor.opacity(0.15)))
         }
         .lineLimit(1)
-        .accessibilityHidden(true)
-        .overlay {
-            Menu {
-                Picker(selection: Binding(
-                    get: { selection },
-                    set: { option in
-                        guard option != selection else { return }
-                        Haptics.selection()
-                        withAnimation(.easeInOut(duration: 0.25)) { selection = option }
-                    }
-                )) {
-                    ForEach(options, id: \.self) { option in
-                        Label {
-                            Text(LocalizedStringKey(name(option)))
-                        } icon: {
-                            menuIcon(icon(option))
-                        }
-                        .tag(option)
-                    }
-                } label: {
-                    EmptyView()
-                }
-                .pickerStyle(.inline)
-            } label: {
-                Color.clear
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { frame = geo.frame(in: .global) }
+                .onChange(of: geo.frame(in: .global)) { frame = $0 }
+        })
+        .contentShape(Rectangle())
+        .opacity(pressing ? 0.6 : 1)
+        .animation(.easeOut(duration: 0.12), value: pressing)
+        .gesture(press)
+        .onChange(of: pressing) { down in
+            guard !down else { return }
+            // after the gesture's own end; a cancelled press only gets here
+            DispatchQueue.main.async {
+                holdTask?.cancel()
+                holdTask = nil
+                sliding = false
+                menu.slide(to: nil)
             }
-            .accessibilityLabel(Text(title))
-            .accessibilityValue(Text(LocalizedStringKey(name(selection))))
-            .accessibilityHint(Text("Choose what to show"))
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(LocalizedStringKey(name(selection))))
+        .accessibilityHint(Text("Choose what to show"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open() }
     }
 
-    /// A menu's icons take the system's blue whatever the tint, so the colour is in the image.
-    private func menuIcon(_ name: String) -> Image {
-        guard let image = UIImage(systemName: name) else { return Image(systemName: name) }
-        return Image(uiImage: image.withTintColor(UIColor(named: "AccentColor") ?? .systemTeal, renderingMode: .alwaysOriginal))
+    private var press: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .global)
+            .updating($pressing) { _, state, _ in state = true }
+            .onChanged { value in
+                if holdTask == nil {
+                    holdTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 220_000_000)
+                        guard !Task.isCancelled else { return }
+                        beginSliding()
+                    }
+                }
+                if !sliding, hypot(value.translation.width, value.translation.height) > 10 { beginSliding() }
+                if sliding { menu.slide(to: value.location) }
+            }
+            .onEnded { value in
+                holdTask?.cancel()
+                holdTask = nil
+                guard sliding else { open(); return }
+                sliding = false
+                menu.release(at: value.location, movedAway: hypot(value.translation.width, value.translation.height) > 40)
+            }
+    }
+
+    private func beginSliding() {
+        guard !sliding else { return }
+        sliding = true
+        open()
+    }
+
+    private func open() {
+        guard !menu.isOpen else { return }
+        Haptics.impact(.light)
+        menu.open(
+            options.map { option in
+                FloatingActionMenu.Item(title: name(option), icon: icon(option)) {
+                    guard option != selection else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) { selection = option }
+                }
+            },
+            selected: name(selection), under: frame
+        )
+    }
+}
+
+/// A title's open menu, shared by the title (`TitlePicker`) and the overlay that draws it. Hold it in
+/// `@State`: only the overlay follows it, so opening it redraws nothing behind.
+@MainActor
+final class TitleMenu: ObservableObject {
+    @Published private(set) var items: [FloatingActionMenu.Item] = []
+    @Published private(set) var selected: String?
+    @Published private(set) var isOpen = false
+    /// The choice under a finger still down.
+    @Published private(set) var highlighted: String?
+    /// The title's place, in the window.
+    @Published private(set) var titleFrame: CGRect = .zero
+    /// The panel's place in the window, and its rows' in it.
+    var panelFrame: CGRect = .zero
+    var rowFrames: [String: CGRect] = [:]
+
+    func open(_ items: [FloatingActionMenu.Item], selected: String, under frame: CGRect) {
+        self.items = items
+        self.selected = selected
+        titleFrame = frame
+        highlighted = nil
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = true }
+    }
+
+    func close() {
+        guard isOpen else { return }
+        highlighted = nil
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = false }
+    }
+
+    func slide(to point: CGPoint?) {
+        let under = point.flatMap { item(at: $0)?.id }
+        guard under != highlighted else { return }
+        if under != nil { Haptics.selection() }
+        highlighted = under
+    }
+
+    /// On a choice it's picked; away from them all it closes; on the title the menu stays, to be tapped.
+    func release(at point: CGPoint, movedAway: Bool) {
+        if let item = item(at: point) { pick(item) } else if movedAway { close() }
+    }
+
+    func pick(_ item: FloatingActionMenu.Item) {
+        Haptics.impact(.light)
+        close()
+        item.action()
+    }
+
+    private func item(at point: CGPoint) -> FloatingActionMenu.Item? {
+        guard isOpen, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
+        let y = point.y - panelFrame.minY
+        return items.first { item in
+            guard let frame = rowFrames[item.id] else { return false }
+            return y >= frame.minY - 1 && y <= frame.maxY + 1
+        }
+    }
+}
+
+/// Draws a title's menu over the screen, growing out of the title. Lay it over the whole screen.
+struct TitleMenuOverlay: View {
+    @ObservedObject var menu: TitleMenu
+    @Environment(\.hubSectionHidden) private var hubHidden
+
+    private static let width: CGFloat = 236
+
+    var body: some View {
+        GeometryReader { geo in
+            let area = geo.frame(in: .global)
+            let x = min(max(menu.titleFrame.minX - area.minX, 16), max(16, area.width - Self.width - 16))
+            let y = max(0, menu.titleFrame.maxY - area.minY + 6)
+            ZStack(alignment: .topLeading) {
+                // a tap outside closes it
+                Color.black.opacity(menu.isOpen ? 0.35 : 0)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { menu.close() }
+                    .accessibilityHidden(true)
+                FloatingActionPanel(items: menu.items, width: Self.width, highlighted: menu.highlighted,
+                                    selected: menu.selected) { menu.pick($0) }
+                    .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
+                    .background(GeometryReader { panel in
+                        Color.clear
+                            .onAppear { note(x, y, panel.size, in: area) }
+                            .onChange(of: panel.size) { note(x, y, $0, in: area) }
+                            .onChange(of: CGPoint(x: area.minX + x, y: area.minY + y)) { _ in
+                                note(x, y, panel.size, in: area)
+                            }
+                    })
+                    .scaleEffect(menu.isOpen ? 1 : 0.4, anchor: .topLeading)
+                    .opacity(menu.isOpen ? 1 : 0)
+                    .offset(x: x, y: y)
+                    .accessibilityHidden(!menu.isOpen)
+            }
+            .frame(width: area.width, height: area.height, alignment: .topLeading)
+        }
+        // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
+        .allowsHitTesting(menu.isOpen)
+        .onDisappear { menu.close() }
+        .onChange(of: hubHidden) { hidden in if hidden { menu.close() } }
+    }
+
+    private func note(_ x: CGFloat, _ y: CGFloat, _ size: CGSize, in area: CGRect) {
+        menu.panelFrame = CGRect(x: area.minX + x, y: area.minY + y, width: size.width, height: size.height)
     }
 }
 
@@ -1273,7 +1414,7 @@ struct TitlePicker<Option: Hashable>: View {
 
 /// A floating button at the bottom right whose tap raises its choices out of it in a glass panel, as
 /// Kaspa Hub's menu rises from the dock (owner, 2026-12-02): Posts' and Profile's pencil, the + in
-/// Chats and in Portfolio. Tap it and then a choice, or hold it, slide to a choice and let go (it
+/// Chats and in Portfolio, Wallet's Send, Receive, Swap and Buy. Tap it and then a choice, or hold it, slide to a choice and let go (it
 /// lights up under the finger). It keeps its own open state, so opening it redraws nothing behind. Lay it
 /// over the whole screen (an overlay): it draws the dimmed backdrop too.
 struct FloatingActionMenu: View {
@@ -1284,6 +1425,8 @@ struct FloatingActionMenu: View {
         let icon: String
         /// A line above it, setting it apart from the ones before.
         var startsGroup = false
+        /// Red, as Delete.
+        var isDestructive = false
         let action: () -> Void
         var id: String { title }
     }
@@ -1292,6 +1435,9 @@ struct FloatingActionMenu: View {
     /// The button's name for VoiceOver, a localization key.
     let label: String
     var width: CGFloat = 220
+    /// Set, the button is a wide pill with this name (a localization key) at the bottom center, and
+    /// its panel rises over it (Wallet, owner 2026-12-02).
+    var pillTitle: String? = nil
     let items: [Item]
     /// Changed by the screen to open the panel itself.
     var openRequest = 0
@@ -1319,10 +1465,12 @@ struct FloatingActionMenu: View {
     private static let panelTrailing: CGFloat = 20
     private static let panelBottom: CGFloat = 84
     private static let space = "floatingActionMenu"
-    private static let panelSpace = "floatingActionPanel"
+
+    private var isPill: Bool { pillTitle != nil }
+    private var alignment: Alignment { isPill ? .bottom : .bottomTrailing }
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
+        ZStack(alignment: alignment) {
             // a tap outside closes it
             Color.black.opacity(isOpen ? 0.35 : 0)
                 .ignoresSafeArea()
@@ -1333,18 +1481,18 @@ struct FloatingActionMenu: View {
 
             // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
             panel
-                .padding(.trailing, Self.panelTrailing)
+                .padding(.trailing, isPill ? 0 : Self.panelTrailing)
                 .padding(.bottom, Self.panelBottom)
-                .scaleEffect(isOpen ? 1 : 0.4, anchor: .bottomTrailing)
+                .scaleEffect(isOpen ? 1 : 0.4, anchor: isPill ? .bottom : .bottomTrailing)
                 .opacity(isOpen ? 1 : 0)
                 .allowsHitTesting(isOpen)
                 .accessibilityHidden(!isOpen)
 
             button
-                .padding(.trailing, 20)
+                .padding(.trailing, isPill ? 0 : 20)
                 .padding(.bottom, 16)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
         .background(GeometryReader { geo in
             Color.clear
                 .onAppear { containerSize = geo.size }
@@ -1374,17 +1522,26 @@ struct FloatingActionMenu: View {
     }
 
     private var button: some View {
-        Image(systemName: isOpen ? "xmark" : icon)
-            .font(.scaled(size: 22, weight: .semibold))
+        HStack(spacing: 10) {
+            Image(systemName: isOpen ? "xmark" : icon)
+                .font(.scaled(size: isPill ? 19 : 22, weight: .semibold))
+            if let pillTitle {
+                Text(LocalizedStringKey(isOpen ? "Close" : pillTitle))
+                    .font(.headline)
+                    .lineLimit(1)
+            }
+        }
             .foregroundColor(.accentColor)
-            .frame(width: 56, height: 56)
+            .padding(.horizontal, isPill ? 24 : 0)
+            .frame(minWidth: isPill ? 200 : 56, minHeight: 56, maxHeight: 56)
+            // a capsule as tall as it's wide is the round button
             .background(
-                Circle()
+                Capsule()
                     .fill(.regularMaterial)
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
                     .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
             )
-            .contentShape(Circle())
+            .contentShape(Capsule())
             .scaleEffect(pressing ? 0.93 : 1)
             .animation(.easeOut(duration: 0.12), value: pressing)
             .gesture(press)
@@ -1458,7 +1615,10 @@ struct FloatingActionMenu: View {
     /// The choice at a point of the screen, the panel being where it rests when open. A little wide
     /// of the panel counts too, so a thumb sliding up its edge doesn't miss.
     private func item(at point: CGPoint) -> Item? {
-        let x = point.x - (containerSize.width - Self.panelTrailing - panelSize.width)
+        let left = isPill
+            ? (containerSize.width - panelSize.width) / 2
+            : containerSize.width - Self.panelTrailing - panelSize.width
+        let x = point.x - left
         let y = point.y - (containerSize.height - Self.panelBottom - panelSize.height)
         guard x > -24, x < panelSize.width + Self.panelTrailing else { return nil }
         return items.first { item in
@@ -1476,6 +1636,34 @@ struct FloatingActionMenu: View {
     }
 
     private var panel: some View {
+        FloatingActionPanel(items: items, width: width, highlighted: highlighted, onPick: pick)
+            .onPreferenceChange(FloatingActionRowFrames.self) { rowFrames = $0 }
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { panelSize = geo.size }
+                    .onChange(of: geo.size) { panelSize = $0 }
+            })
+    }
+
+    private func setOpen(_ open: Bool) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = open }
+    }
+}
+
+/// The panel of choices itself: an action button's, a held chat's or pin's (`ChatHoldOverlay`) and a
+/// title's (`TitleMenuOverlay`).
+/// It reports each row's place in it (`FloatingActionRowFrames`), for a finger sliding over them.
+struct FloatingActionPanel: View {
+    let items: [FloatingActionMenu.Item]
+    var width: CGFloat = 220
+    var highlighted: String? = nil
+    /// The choice already in effect, with a check.
+    var selected: String? = nil
+    let onPick: (FloatingActionMenu.Item) -> Void
+
+    private static let space = "floatingActionPanel"
+
+    var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(items) { item in
                 if item.startsGroup {
@@ -1489,13 +1677,7 @@ struct FloatingActionMenu: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 6)
         .frame(width: width)
-        .coordinateSpace(name: Self.panelSpace)
-        .onPreferenceChange(FloatingActionRowFrames.self) { rowFrames = $0 }
-        .background(GeometryReader { geo in
-            Color.clear
-                .onAppear { panelSize = geo.size }
-                .onChange(of: geo.size) { panelSize = $0 }
-        })
+        .coordinateSpace(name: Self.space)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .fill(.regularMaterial)
@@ -1507,45 +1689,49 @@ struct FloatingActionMenu: View {
         )
     }
 
-    private func row(_ item: Item) -> some View {
-        Button {
-            pick(item)
+    private func row(_ item: FloatingActionMenu.Item) -> some View {
+        let tint: Color = item.isDestructive ? .red : .accentColor
+        return Button {
+            onPick(item)
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: item.icon)
                     .font(.scaled(size: 16, weight: .semibold))
-                    .foregroundColor(.accentColor)
+                    .foregroundColor(tint)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                    .background(Circle().fill(tint.opacity(0.18)))
                 Text(LocalizedStringKey(item.title))
                     .font(.body.weight(.medium))
-                    .foregroundColor(.primary)
+                    .foregroundColor(item.isDestructive ? .red : .primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Spacer(minLength: 4)
+                if selected == item.id {
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundColor(.accentColor)
+                        .padding(.trailing, 4)
+                }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Color.accentColor.opacity(highlighted == item.id ? 0.22 : 0))
+                    .fill(tint.opacity(highlighted == item.id ? 0.22 : 0))
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .background(GeometryReader { geo in
             Color.clear.preference(key: FloatingActionRowFrames.self,
-                                   value: [item.id: geo.frame(in: .named(Self.panelSpace))])
+                                   value: [item.id: geo.frame(in: .named(Self.space))])
         })
         .accessibilityHint(item.hint.isEmpty ? Text(verbatim: "") : Text(LocalizedStringKey(item.hint)))
-    }
-
-    private func setOpen(_ open: Bool) {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = open }
+        .accessibilityAddTraits(selected == item.id ? .isSelected : [])
     }
 }
 
-private struct FloatingActionRowFrames: PreferenceKey {
+struct FloatingActionRowFrames: PreferenceKey {
     static let defaultValue: [String: CGRect] = [:]
     static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
         value.merge(nextValue()) { _, new in new }

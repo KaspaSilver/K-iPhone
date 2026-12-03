@@ -4,7 +4,7 @@ import P256K
 import UIKit
 import UserNotifications
 
-/// REST client for the K social-network indexer (Settings > Connection Settings > KaPost
+/// REST client for the K social-network indexer (Settings > Advanced > Connection Settings > Notifications
 /// Indexer URL, default mainnet.kaspatalk.net) - the read side of KaPosts wiring.
 ///
 /// Division of responsibilities (deliberate):
@@ -1756,7 +1756,7 @@ extension KaPostsAPIClient {
 
 // MARK: - KaPosts notification poll (the bell's count)
 
-/// Posts as a feature (owner, 2026-11-28): Settings > Customization > Kaspa Hub turning Posts off
+/// Posts as a feature (owner, 2026-11-28): Settings > Appearance > Kaspa Hub turning Posts off
 /// turns the feature off. Gone from the Hub and from Profile (its posts, follows, compose), and
 /// none of its notifications: no poll, no push (the registration leaves out the KaPost key), no
 /// bell rows or counts, its links don't open.

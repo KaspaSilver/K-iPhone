@@ -1190,7 +1190,7 @@ struct TrestlyBrowserView: View {
         _provider = StateObject(wrappedValue: TrestlyProvider(target: target, siteURL: Self.siteURL))
     }
 
-    /// Settings > Connection Settings > Trestly (this network's own by default).
+    /// Settings > Advanced > Connection Settings > Trestly (this network's own by default).
     static var siteURL: URL {
         URL(string: AppSettings.load().trestlySiteURL) ?? URL(string: AppSettings.defaultTrestlySiteURL(for: .mainnet))!
     }

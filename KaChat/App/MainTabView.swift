@@ -275,6 +275,12 @@ struct MainTabView: View {
         let interceptor = HubTabInterceptor.shared
         interceptor.hubIndex = { layout.dock.firstIndex(of: .hub) }
         interceptor.onHubTap = { _ = hubTapped() }
+        // held: the menu, whatever a tap would have done, and the finger slides to a section
+        interceptor.canHold = { layout.visibleHub.count > 1 }
+        interceptor.onHubHold = {
+            Haptics.impact(.light)
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { showHubMenu = true }
+        }
         // the tap only opens or closes the menu: caught before the bar, so its glass stays put
         interceptor.catchesTouch = {
             showHubMenu || selectedTab == AppTab.hub.tag || HubRouter.shared.openSection == nil
@@ -299,7 +305,7 @@ struct MainTabView: View {
         Haptics.impact(.light)
         // no section on: there's no Kaspa Hub to open (audit 2026-11-28 L4)
         guard !layout.visibleHub.isEmpty else { return false }
-        // One section left on (Settings > Customization > Kaspa Hub, owner 2026-11-28): Kaspa Hub
+        // One section left on (Settings > Appearance > Kaspa Hub, owner 2026-11-28): Kaspa Hub
         // opens it, never the menu. True once it opened, so the tab binding's fallback stays
         // (audit L3).
         if layout.visibleHub.count == 1, let only = layout.visibleHub.first {
@@ -330,6 +336,13 @@ struct MainTabView: View {
         // target left waiting for it is dropped (audit 2026-11-28 M2)
         if tab == .kaposts, !KaPostsFeature.isEnabled {
             KaPostsDeepLink.clearPending()
+            return
+        }
+        if let home = AppTab.insideTabs[tab] {
+            // inside Wallet or Chats (owner, 2026-12-02): that tab, with it pushed
+            InsideTabRoute.pending = tab
+            show(home)
+            NotificationCenter.default.post(name: .openInsideTab, object: nil)
             return
         }
         if tab == .hub {
@@ -643,7 +656,7 @@ private struct KaPostsRoutes: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // Posts switched off (Settings > Customization > Kaspa Hub): its links don't open,
+            // Posts switched off (Settings > Appearance > Kaspa Hub): its links don't open,
             // and the target they left in `KaPostsDeepLink` is dropped, or it opened the next
             // time Posts showed (audit 2026-11-29)
             .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { _ in
@@ -751,10 +764,14 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     /// Whether a Hub tap now would only show or hide the menu (no section to go back to).
     var catchesTouch: () -> Bool = { false }
     var onHubTap: () -> Void = {}
+    /// Kaspa Hub held (owner, 2026-12-02): whether it has a menu to slide into, and bringing it up.
+    var canHold: () -> Bool = { false }
+    var onHubHold: () -> Void = {}
 
     private weak var original: UITabBarControllerDelegate?
     private weak var installedOn: UITabBarController?
     private var recognizer: UITapGestureRecognizer?
+    private var hold: HubHoldRecognizer?
 
     /// A sign-out: the closures holding the last session's tab view go (audit 2026-11-27 L22);
     /// the next session's tabs install their own.
@@ -762,6 +779,8 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         hubIndex = { nil }
         catchesTouch = { false }
         onHubTap = {}
+        canHold = { false }
+        onHubHold = {}
     }
 
     /// Puts the interceptor on the dock's tab bar controller, once it exists. Safe to call again.
@@ -773,12 +792,21 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         }
         if installedOn !== tabs || recognizer?.view !== tabs.tabBar {
             if let old = recognizer { old.view?.removeGestureRecognizer(old) }
+            if let old = hold { old.view?.removeGestureRecognizer(old) }
             let tap = UITapGestureRecognizer(target: self, action: #selector(caughtTap(_:)))
             tap.delegate = self
             tap.cancelsTouchesInView = true
             tap.delaysTouchesBegan = true
             tabs.tabBar.addGestureRecognizer(tap)
             recognizer = tap
+            let hold = HubHoldRecognizer(target: self, action: #selector(heldHub(_:)))
+            hold.delegate = self
+            hold.cancelsTouchesInView = true
+            hold.delaysTouchesBegan = true
+            tabs.tabBar.addGestureRecognizer(hold)
+            // a quick tap is still a tap, once it's not a hold
+            tap.require(toFail: hold)
+            self.hold = hold
         }
         installedOn = tabs
     }
@@ -790,8 +818,21 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         onHubTap()
     }
 
+    @objc private func heldHub(_ hold: HubHoldRecognizer) {
+        let point = hold.location(in: nil)
+        switch hold.state {
+        case .began:
+            onHubHold()
+            HubMenuState.shared.slide(to: point)
+        case .changed: HubMenuState.shared.slide(to: point)
+        case .ended: HubMenuState.shared.release(at: point, movedAway: hold.distance > 40)
+        case .cancelled: HubMenuState.shared.slide(to: nil)
+        default: break
+        }
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard gestureRecognizer === recognizer, catchesTouch(),
+        guard gestureRecognizer === hold ? canHold() : (gestureRecognizer === recognizer && catchesTouch()),
               let bar = installedOn?.tabBar, let frame = hubItemFrame(in: bar) else { return false }
         return frame.contains(touch.location(in: bar))
     }
@@ -800,7 +841,8 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     /// takes never reaches them.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === recognizer, let bar = installedOn?.tabBar,
+        guard gestureRecognizer === recognizer || gestureRecognizer === hold,
+              other !== recognizer, other !== hold, let bar = installedOn?.tabBar,
               let view = other.view else { return false }
         return view.isDescendant(of: bar)
     }
@@ -883,6 +925,66 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
             }
         }
         return nil
+    }
+}
+
+/// Kaspa Hub held, or pressed and slid up: begins after a moment, or as soon as the finger heads for the
+/// menu, then follows it. Lifted before that it fails, and the touch is a tap; slid sideways it fails
+/// too, and the bar has its own drag.
+final class HubHoldRecognizer: UIGestureRecognizer {
+    private static let delay: TimeInterval = 0.22
+    private var start: CGPoint = .zero
+    private var timer: Timer?
+    /// How far the finger is from where it went down.
+    private(set) var distance: CGFloat = 0
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesBegan(touches, with: event)
+        guard numberOfTouches == 1, timer == nil, state == .possible, let touch = touches.first else {
+            if state == .possible { state = .failed }
+            return
+        }
+        start = touch.location(in: nil)
+        distance = 0
+        let timer = Timer(timeInterval: Self.delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.state == .possible else { return }
+                self.state = .began
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        guard let touch = touches.first else { return }
+        let point = touch.location(in: nil)
+        let dx = point.x - start.x, dy = point.y - start.y
+        distance = hypot(dx, dy)
+        switch state {
+        case .possible:
+            guard distance > 10 else { return }
+            state = dy < 0 && abs(dy) > abs(dx) ? .began : .failed
+        case .began, .changed: state = .changed
+        default: break
+        }
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesEnded(touches, with: event)
+        state = state == .began || state == .changed ? .ended : .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesCancelled(touches, with: event)
+        state = state == .began || state == .changed ? .cancelled : .failed
+    }
+
+    override func reset() {
+        super.reset()
+        timer?.invalidate()
+        timer = nil
     }
 }
 

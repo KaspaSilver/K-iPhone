@@ -2,17 +2,25 @@ import SwiftUI
 import Charts
 
 struct PortfolioView: View {
+    /// Pushed from the Wallet tab (its Portfolio row): on that tab's stack, not one of its own.
+    var embedded = false
     @ObservedObject private var viewModel = PortfolioViewModel.shared
     @ObservedObject private var portfolioManager = PortfolioManager.shared
     @EnvironmentObject var settingsViewModel: SettingsViewModel
-    @State private var showPriceChart = false
     @State private var showValueChart = false
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
 
     var body: some View {
-        NavigationStack {
-            // One continuous page: portfolio picker cards, then the two launcher squares, then the
+        if embedded {
+            page
+        } else {
+            NavigationStack { page }
+        }
+    }
+
+    private var page: some View {
+            // One continuous page: portfolio picker cards, then the value chart's card, then the
             // Transactions section - no Data/Transactions tabs. Everything lives in the
             // transactions view's List, so scrolling flows straight from cards into
             // transactions, and the picker cards scroll away (collapse) cleanly.
@@ -35,10 +43,9 @@ struct PortfolioView: View {
                 .listRowSeparator(.hidden)
 
                 Section {
-                    // Two tappable squares: KAS price (left) and portfolio value (right). Each
-                    // opens its own full-screen chart screen. The old inline price/value
-                    // sparkline sliders were removed - those views now live behind these squares.
-                    launcherSquares
+                    // The portfolio's value over time, the whole width; it opens the full chart.
+                    // Kaspa's price moved to the Wallet tab (owner, 2026-12-02).
+                    valueCard
                 }
                 .listRowInsets(EdgeInsets(top: 5, leading: 12, bottom: 5, trailing: 12))
                 .listRowBackground(Color.clear)
@@ -66,16 +73,13 @@ struct PortfolioView: View {
                 viewModel.ensureActivePortfolio(seedIfNone: false)
                 viewModel.refreshSpotPriceIfStale()
             }
-            // All three destinations live HERE, on the stack's root, not on the buttons that
+            // The destination lives HERE, on the stack's root, not on the buttons that
             // present them. Those buttons sit inside the transactions List, and a lazy container
             // only builds a child when it is about to be drawn - so the navigation stack could
             // not see a destination until its row happened to be on screen, which is both what
             // the runtime warning is about ("it will be ignored in a future release") and why
             // opening a chart took a visible moment: the push had to wait for SwiftUI to realise
             // the row and evaluate the destination before it had anything to push.
-            .navigationDestination(isPresented: $showPriceChart) {
-                KasPriceChartScreen(viewModel: viewModel)
-            }
             .navigationDestination(isPresented: $showValueChart) {
                 PortfolioValueChartScreen(viewModel: viewModel)
             }
@@ -93,7 +97,6 @@ struct PortfolioView: View {
                     }
                 }
             }
-        }
     }
 
     private func cardModel(for portfolio: Portfolio) -> PortfolioCardModel {
@@ -107,25 +110,21 @@ struct PortfolioView: View {
         )
     }
 
-    // MARK: - Launcher squares
+    // MARK: - Value
 
-    private var launcherSquares: some View {
-        HStack(spacing: 10) {
-            Button {
-                Haptics.impact(.light)
-                showPriceChart = true
-            } label: {
-                priceSquare
-            }
-            .buttonStyle(.plain)
-
-            Button {
-                Haptics.impact(.light)
-                showValueChart = true
-            } label: {
-                valueSquare
-            }
-            .buttonStyle(.plain)
+    private var valueCard: some View {
+        let history = viewModel.valueHistory
+        let hidden = viewModel.valuesHidden
+        return TrendCard(
+            icon: Image(systemName: "chart.line.uptrend.xyaxis"),
+            title: "Value",
+            value: hidden ? PortfolioFormat.masked : PortfolioFormat.currency(viewModel.summary.currentValue, currency),
+            changePercent: PortfolioViewModel.computeRangeChange(history)?.percent,
+            rangeLabel: viewModel.priceRangeLabel,
+            points: history,
+            placeholder: "Not enough history yet - check back after a few days of activity."
+        ) {
+            showValueChart = true
         }
     }
 
@@ -251,88 +250,183 @@ struct PortfolioView: View {
         return (formatter.string(from: NSNumber(value: value)) ?? String(format: "%.8f", value)) + " " + KaspaUnit.symbol
     }
 
-    private var priceSquare: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image("KaspaLogo")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 26, height: 26)
-                Text("Kaspa")
-                    .font(.subheadline).fontWeight(.semibold)
-                    .foregroundColor(.secondary)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary)
+}
+
+// MARK: - Trend card
+
+/// A chart's card: what it is and its figure, the move over the range its chart is on, and the line
+/// itself, the whole width. Tap it for the full chart. Wallet's Kaspa price and Portfolio's Value,
+/// the size of Wallet's balance list (owner, 2026-12-02).
+struct TrendCard: View {
+    let icon: Image
+    /// Drawn as it is (the Kaspa logo) rather than tinted like a symbol.
+    var iconIsLogo = false
+    let title: LocalizedStringKey
+    let value: String
+    let changePercent: Double?
+    let rangeLabel: String
+    let points: [PricePoint]
+    /// In the line's place while there's too little to draw.
+    var placeholder: LocalizedStringKey? = nil
+    let onTap: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            onTap()
+        } label: {
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    if iconIsLogo {
+                        icon.resizable().scaledToFit().frame(width: 36, height: 36)
+                    } else {
+                        icon
+                            .font(.scaled(size: 16, weight: .semibold))
+                            .foregroundColor(.accentColor)
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                    }
+                    Text(title)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    Spacer(minLength: 8)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: value)
+                            .font(.headline.monospacedDigit())
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        if let changePercent {
+                            HStack(spacing: 3) {
+                                Image(systemName: changePercent >= 0 ? "arrow.up" : "arrow.down")
+                                    .font(.caption2.weight(.bold))
+                                Text(verbatim: "\(String(format: "%.2f", abs(changePercent)))%")
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                Text(verbatim: rangeLabel)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.secondary)
+                            }
+                            .foregroundColor(changePercent >= 0 ? .green : .red)
+                        }
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                Group {
+                    if points.count >= 2 {
+                        TrendLine(points: points)
+                            .accessibilityHidden(true)
+                    } else if let placeholder {
+                        Text(placeholder)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 60)
             }
-            Spacer(minLength: 0)
-            Text(viewModel.currentPriceUsd.map { PortfolioFormat.price($0, currency: currency) } ?? "—")
-                .font(.scaled(size: 22, weight: .bold))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            if let change = viewModel.priceChange24h {
-                changeBadge(percent: change, positive: change >= 0)
-            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 128)
-        .padding(14)
+        .buttonStyle(.plain)
         .background(portfolioGlassBackground(cornerRadius: 18))
     }
+}
 
-    private var valueSquare: some View {
-        let summary = viewModel.summary
-        let todayChange = PortfolioManager.shared.activePortfolioId
-            .flatMap { viewModel.todayChange(for: $0) }
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "chart.line.uptrend.xyaxis")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                Text("Value")
-                    .font(.subheadline).fontWeight(.semibold)
-                    .foregroundColor(.secondary)
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundColor(.secondary)
-            }
-            Spacer(minLength: 0)
-            Text(viewModel.valuesHidden ? PortfolioFormat.masked : PortfolioFormat.currency(summary.currentValue, currency))
-                .font(.scaled(size: 22, weight: .bold))
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            // The last 24 hours, not all-time P&L. A card showing a number that only ever grows
-            // over the life of the portfolio says nothing about today, and it sat next to the
-            // Kaspa card's 24h figure reading as though the two were comparable.
-            if let change = todayChange {
-                changeBadge(percent: change.percent, positive: change.amount >= 0)
-            } else {
-                // No sample 24h old yet - a fresh portfolio has no move to report, and 0.00%
-                // would be a claim rather than an absence.
-                Text("24h change not available yet")
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+/// The card's line: drawn once as a path, no axes or scrubbing (Swift Charts is for the full
+/// screens; two of them on the Wallet and Portfolio pages would be a lot for a glance).
+private struct TrendLine: View {
+    let points: [PricePoint]
+
+    var body: some View {
+        GeometryReader { geo in
+            let line = path(in: geo.size, closed: false)
+            ZStack {
+                path(in: geo.size, closed: true)
+                    .fill(LinearGradient(colors: [Color.accentColor.opacity(0.28), Color.accentColor.opacity(0.02)],
+                                         startPoint: .top, endPoint: .bottom))
+                line.stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 128)
-        .padding(14)
-        .background(portfolioGlassBackground(cornerRadius: 18))
     }
 
-    private func changeBadge(percent: Double, positive: Bool) -> some View {
-        HStack(spacing: 2) {
-            Image(systemName: positive ? "arrow.up" : "arrow.down").font(.caption2)
-            Text("\(String(format: "%.2f", abs(percent)))%")
-                .font(.footnote).fontWeight(.semibold)
+    private func path(in size: CGSize, closed: Bool) -> Path {
+        guard let first = points.first, let last = points.last else { return Path() }
+        let values = points.map(\.value)
+        let low = values.min() ?? 0
+        let span = max((values.max() ?? 0) - low, .ulpOfOne)
+        let start = first.timestamp.timeIntervalSinceReferenceDate
+        let duration = max(last.timestamp.timeIntervalSinceReferenceDate - start, 1)
+        let inset: CGFloat = 2
+        let height = max(size.height - inset * 2, 1)
+        // a value that never moved is a line through the middle, not along the bottom
+        let flat = (values.max() ?? 0) == low
+        func place(_ point: PricePoint) -> CGPoint {
+            CGPoint(x: size.width * CGFloat((point.timestamp.timeIntervalSinceReferenceDate - start) / duration),
+                    y: inset + height * (flat ? 0.5 : CGFloat(1 - (point.value - low) / span)))
         }
-        .foregroundColor(positive ? .green : .red)
+        var path = Path()
+        path.move(to: place(first))
+        for point in points.dropFirst() { path.addLine(to: place(point)) }
+        if closed {
+            path.addLine(to: CGPoint(x: size.width, y: size.height))
+            path.addLine(to: CGPoint(x: 0, y: size.height))
+            path.closeSubpath()
+        }
+        return path
+    }
+}
+
+/// Kaspa's price on the Wallet tab, above what the account holds (owner, 2026-12-02; it was one of
+/// Portfolio's two squares). Its own view, so a price landing redraws only this card.
+struct WalletPriceCard: View {
+    let onOpen: () -> Void
+    @ObservedObject private var viewModel = PortfolioViewModel.shared
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
+
+    var body: some View {
+        TrendCard(
+            icon: Image("KaspaLogo"),
+            iconIsLogo: true,
+            title: "Kaspa Price",
+            value: viewModel.currentPriceUsd.map { PortfolioFormat.price($0, currency: settingsViewModel.settings.currency) } ?? "—",
+            changePercent: PortfolioViewModel.computeRangeChange(viewModel.priceHistory)?.percent ?? viewModel.priceChange24h,
+            rangeLabel: viewModel.priceHistory.count >= 2 ? viewModel.priceRangeLabel : "24h",
+            points: viewModel.priceHistory,
+            onTap: onOpen
+        )
+        .onAppear { viewModel.refreshChartIfStale() }
+    }
+}
+
+/// What every portfolio is worth together, beside Wallet's Portfolio row; dots while the eye hides
+/// amounts, nothing with no portfolio or no price yet.
+struct WalletPortfolioValueText: View {
+    @ObservedObject private var viewModel = PortfolioViewModel.shared
+    @ObservedObject private var portfolioManager = PortfolioManager.shared
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
+
+    var body: some View {
+        if !portfolioManager.portfolios.isEmpty, viewModel.currentPriceUsd != nil {
+            let total = portfolioManager.portfolios.reduce(0) { $0 + viewModel.currentValue(for: $1.id) }
+            Text(verbatim: viewModel.valuesHidden
+                 ? PortfolioFormat.masked
+                 : PortfolioFormat.currency(total, settingsViewModel.settings.currency))
+                .foregroundColor(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
     }
 }
 
 // MARK: - KAS price full-screen chart
 
-private struct KasPriceChartScreen: View {
+struct KasPriceChartScreen: View {
     @ObservedObject var viewModel: PortfolioViewModel
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     /// Held, not observed: only the header and the chart's marker watch a scrub.
@@ -364,8 +458,6 @@ private struct KasPriceChartScreen: View {
         .sheet(isPresented: $showPairSettings) {
             ChartPairSettingsSheet(viewModel: viewModel)
         }
-        // A finger scrubbing along the line from near the left edge is not a swipe out.
-        .swipeBackDisabled()
     }
 
     private func flip() {
@@ -536,8 +628,6 @@ private struct PortfolioValueChartScreen: View {
         .sheet(isPresented: $showPairSettings) {
             ChartPairSettingsSheet(viewModel: viewModel)
         }
-        // A finger scrubbing along the line from near the left edge is not a swipe out.
-        .swipeBackDisabled()
     }
 
     private func header(currentValue: Double?, scrubbed: PricePoint?, range: ChartRangeSelection?) -> some View {

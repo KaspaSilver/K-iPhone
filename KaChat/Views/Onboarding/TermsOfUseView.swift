@@ -56,7 +56,7 @@ private struct KaChatTermsText: View {
     }
 }
 
-/// Settings > About > Terms of Use.
+/// Settings > Help & About > Terms of Use.
 struct TermsOfUseView: View {
     var body: some View {
         ScrollView {

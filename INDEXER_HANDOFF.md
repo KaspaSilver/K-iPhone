@@ -21,6 +21,12 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-02 - Room messages kept for good.** `PublicChatStore.pruneExpiredMessages`,
+  `PublicChatService.loadOlderMessages`. K no longer removes room messages for their age, and Load
+  earlier messages pages past 30 days with `GET /get-broadcasts?channel=&limit=200&before=`. The
+  indexer still deletes `kachat_broadcasts` and `kachat_room_deletes` rows older than
+  `--broadcast-retention-days 30`, hourly: stop that (0 = never, in `run-processor.sh` too). In the
+  indexer repo as `docs/ROOM_HISTORY_FOREVER.md`. Deploy soon: each day without it deletes a day.
 - **2026-12-01 - `/metrics` answers 502.** Every other endpoint answers 200, but `/metrics`, the
   apps' liveness check, returns 502, so Connection Status read Degraded and an outage couldn't end
   through that check. Fix the route to answer 200 again. K iOS now falls back to `/stats` and

@@ -55,7 +55,7 @@ struct AccountBackupBanner: View {
 
 /// Backing up an account's seed phrase and passphrase, in plain steps: why, getting ready, the
 /// words a few at a time, proving they were written down, then where to keep them. Words are
-/// written by hand: this flow never offers a copy (Settings > Back Up Account > View Seed Phrase does).
+/// written by hand: this flow never offers a copy (Settings > Account > View Seed Phrase does).
 struct AccountBackupView: View {
     private enum Step: Int, CaseIterable {
         case why, prepare, words, wordCheck, passphrase, passphraseCheck, tips
@@ -466,7 +466,7 @@ struct AccountBackupView: View {
                       "Store it away from your 12 or 24 words. You need both, and losing either one loses the account.")
             }
             point("gearshape.fill", "You can see it again",
-                  "Your 12 or 24 words stay available in Settings > Back Up Account.")
+                  "Your 12 or 24 words stay available in Settings > Account.")
         }
     }
 

@@ -13,7 +13,7 @@ import P256K
 import Security
 import UserNotifications
 
-/// A push's text in the language picked in K (Settings > Customization > Language), which the
+/// A push's text in the language picked in K (Settings > Appearance > Language), which the
 /// app copies to the App Group as `shared_app_language` ("de", "zh-Hans"); with none picked, or
 /// no table for it here, the phone's language as before. Plain `NSLocalizedString` followed the
 /// phone only: this process can't see the app's own `AppleLanguages` (audit 2026-12-01 M11).
@@ -92,7 +92,7 @@ class NotificationService: UNNotificationServiceExtension {
     /// The app's Push Notifications switch (`SharedDataManager`, `notificationMode != .disabled`).
     /// Absent = on: an older app never wrote it.
     private static let notificationsEnabledKey = "shared_notifications_enabled"
-    /// Settings > KaPost's switches, `[kind: Bool]` ("likes", "dislikes", "comments", "reposts",
+    /// Settings > Notifications's switches, `[kind: Bool]` ("likes", "dislikes", "comments", "reposts",
     /// "follows", "mentions"), written by `SharedDataManager.syncNotificationSettingsForExtension`.
     private let kaPostsNotifyKindsKey = "shared_kaposts_notify_kinds"
 
@@ -102,7 +102,7 @@ class NotificationService: UNNotificationServiceExtension {
     private final class SoundChoice { var contactChoseSound = false }
     private let soundChoice = SoundChoice()
 
-    /// Mirror of the main app's Verbose API Logging toggle (Settings > Diagnostics), written to
+    /// Mirror of the main app's Verbose API Logging toggle (Settings > Advanced > Diagnostics), written to
     /// the App Group by SharedDataManager.syncNotificationSettingsForExtension - the NSE cannot
     /// read standard UserDefaults. Gates the push-payload debug residue below. Default off.
     private let verboseAPILoggingKey = "shared_verbose_api_logging"
@@ -253,7 +253,7 @@ class NotificationService: UNNotificationServiceExtension {
             if let actor = userInfo["actor_pubkey"] as? String, isHiddenKaPostsActor(actor) {
                 silence(content)
             } else if !isKaPostsKindEnabled(kind) {
-                // A kind switched off in Settings > KaPost, sent anyway (an older registration,
+                // A kind switched off in Settings > Notifications, sent anyway (an older registration,
                 // a server that doesn't honor that switch): nothing shows
                 // (audit 2026-11-24 notifications).
                 silence(content)
@@ -1592,7 +1592,7 @@ class NotificationService: UNNotificationServiceExtension {
         return false
     }
 
-    /// Whether Settings > KaPost lets this kind of push through (the extension's kinds from
+    /// Whether Settings > Notifications lets this kind of push through (the extension's kinds from
     /// `kaPostsKind`, mapped as the app's `kaPostsPushAllowed`). Unknown kinds, a tip, and no
     /// list written yet (an older app) all pass.
     private func isKaPostsKindEnabled(_ kind: String) -> Bool {

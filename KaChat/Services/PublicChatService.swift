@@ -29,8 +29,7 @@ final class PublicChatService: ObservableObject {
 
     /// Curated per-language rooms, listed straight in Public Chats under the two featured rooms
     /// (KaPosts lists every default room; the customize button switches off the unwanted ones).
-    /// Indexer-tracked exactly like the featured rooms (30-day retention, indexer history, no
-    /// retention gear, remote-push eligible). They are joined like the featured rooms but with
+    /// Indexer-tracked exactly like the featured rooms (indexer history, remote-push eligible). They are joined like the featured rooms but with
     /// notifications OFF, which is what keeps them cheap: the closed-room sweep and the push
     /// registration only cover rooms whose bell is on.
     /// Ordered alphabetically by display name, Latin scripts first (see `languageDisplayName`).
@@ -78,9 +77,9 @@ final class PublicChatService: ObservableObject {
     }
 
     /// Whether the indexer keeps this room's history: the curated rooms, and any other room the
-    /// indexer tracks - one the operator adds on the indexer (it then keeps 30 days of it) needs
+    /// indexer tracks - one the operator adds on the indexer (it then keeps its history) needs
     /// no app update. EVERYTHING that follows from "the indexer serves this room's history" keys
-    /// off this - 30-day retention, remote-push registration, the block-stream skip,
+    /// off this - history, remote-push registration, the block-stream skip,
     /// the push-covered local-banner skip, the "even when the app is closed" wording. See
     /// `IndexerTrackedRooms` for how the app learns the extra rooms.
     nonisolated static func isIndexerTracked(_ channel: String) -> Bool {
@@ -358,6 +357,8 @@ final class PublicChatService: ObservableObject {
             settledPendingChannels = []
             settledWhileIndexerDown = []
             deepBackfilledChannels = []
+            olderHistoryCursor = [:]
+            historyStartReached = []
             deepBackfillResume = [:]
             deepBackfillFloor = [:]
             indexerFetchedChannels = []
@@ -776,7 +777,7 @@ final class PublicChatService: ObservableObject {
     private var lateUnreadByChannel: [String: Set<String>] = [:]
     private var lateUnreadKey: String? { walletAddress.map { "kachat_broadcast_late_unread_\($0)" } }
     /// How far before the marker a newly arrived row still counts as late rather than history
-    /// paged in (a room's 30 days load on joining and as you scroll up).
+    /// paged in (a room's last 30 days load on joining and as you scroll up).
     private static let lateUnreadWindowMs: Int64 = 10 * 60 * 1000
     private static let lateUnreadCapPerRoom = 200
 
@@ -1319,6 +1320,8 @@ final class PublicChatService: ObservableObject {
         // The store no longer has what these say was fetched and applied: a rejoin this session
         // pages the room in again.
         deepBackfilledChannels.remove(normalized)
+        olderHistoryCursor[normalized] = nil
+        historyStartReached.remove(normalized)
         deepBackfillResume[normalized] = nil
         deepBackfillFloor[normalized] = nil
         indexerNewestSeen[normalized] = nil
@@ -1566,7 +1569,6 @@ final class PublicChatService: ObservableObject {
         if liveViewRefCounts[normalized] == nil { firstMissRemovesChannels.insert(normalized) }
         liveViewRefCounts[normalized, default: 0] += 1
         windowTrimWork.removeValue(forKey: normalized)?.cancel()
-        Task { await store.pruneExpiredMessages() }
         loadMessages(for: normalized)
         // A room with no indexer has no history coming to wait for.
         if !Self.isIndexerTracked(normalized) { settlePendingSendsFromBeforeThisRun(channel: normalized) }
@@ -1579,7 +1581,7 @@ final class PublicChatService: ObservableObject {
 
     /// Per-channel indexer poll loops, running while that channel's screen is open.
     private var indexerPollTasks: [String: Task<Void, Never>] = [:]
-    /// Channels whose FULL indexer history (up to the 30-day window) was already paged in this
+    /// Channels whose last 30 days on the indexer were already paged in this
     /// session — the deep backfill runs once per room per launch; the 8s poll then only needs
     /// the newest page to stay fresh.
     private var deepBackfilledChannels: Set<String> = []
@@ -1730,11 +1732,11 @@ final class PublicChatService: ObservableObject {
             // arena's timeout claims are judged from it).
             var coveredFrom: Int64? = messages.hasMore ? (messages.messages.map(\.blockTime).min() ?? askedAt) : 0
             // Deep backfill: page older history with `before` until the indexer runs out or we
-            // reach its 30-day window, or the floor of a repeat after a gap. Without this, rooms
+            // reach 30 days (older loads on demand, `loadOlderMessages`), or the floor of a repeat after a gap. Without this, rooms
             // only ever showed the newest single page (200 rows) — busy rooms like
             // #kachat-bugs never loaded anywhere near the 30 days the indexer holds.
             if !deepBackfilledChannels.contains(channel) {
-                let cutoff = Int64(Date().timeIntervalSince1970 * 1000) - PublicChatStore.indexerRetentionMillis
+                let cutoff = Int64(Date().timeIntervalSince1970 * 1000) - PublicChatStore.backfillWindowMillis
                 var hasMore: Bool
                 var oldest: Int64?
                 var pagesLeft: Int
@@ -1777,7 +1779,7 @@ final class PublicChatService: ObservableObject {
                     }
                     guard stillWanted() else { return }
                     pagedSome = true
-                    guard !page.messages.isEmpty else { break }
+                    guard !page.messages.isEmpty else { hasMore = false; break }
                     // Each page merged as it arrives, oldest last.
                     await mergeIndexerRows(page.messages, channel: channel, prune: false, generation: generation)
                     guard stillWanted() else { return }
@@ -1817,6 +1819,7 @@ final class PublicChatService: ObservableObject {
                 // kept failing); a paused one keeps its resume cursor and the next poll
                 // continues from there.
                 if !interrupted {
+                    noteHistoryEdge(channel: channel, hasMore: hasMore, oldest: oldest)
                     deepBackfilledChannels.insert(channel)
                     deepBackfillResume[channel] = nil
                     deepBackfillFloor[channel] = nil
@@ -1838,7 +1841,7 @@ final class PublicChatService: ObservableObject {
 
     /// One page of indexer rows into the room: edits and reactions to their indexes, the
     /// rest into the store, the room reloaded when anything was new.
-    private func mergeIndexerRows(_ page: [PublicChatIndexerClient.IndexedPublicChat], channel: String, prune: Bool, generation: Int) async {
+    private func mergeIndexerRows(_ page: [PublicChatIndexerClient.IndexedPublicChat], channel: String, prune: Bool, generation: Int, reload: Bool = true) async {
         guard isCurrentWallet(generation) else { return }
         let hidden = store.hiddenSenderAddresses(forChannel: channel)
         let visible = page.filter { !hidden.contains($0.senderAddress) }
@@ -1914,8 +1917,8 @@ final class PublicChatService: ObservableObject {
             }
         }
         if insertedCount > 0 {
-            if prune { await store.pruneExpiredMessages() }
-            guard isCurrentWallet(generation) else { return }
+            if prune, Self.serviceChannels.contains(channel) { await store.pruneExpiredMessages() }
+            guard isCurrentWallet(generation), reload else { return }
             loadMessages(for: channel)
         }
     }
@@ -1930,8 +1933,8 @@ final class PublicChatService: ObservableObject {
     ///   message goes too once deleted; the last 90 seconds are left for the indexer to catch up;
     /// - an older page (`before`): between its oldest row and `before`, a minute inside both;
     /// - never below the page's oldest row: an indexer holding less than this phone (rebuilt, newly
-    ///   tracking the room) says nothing about older messages, which stay; never the oldest day of
-    ///   the 30-day window (retention's edge).
+    ///   tracking the room, or no longer holding its oldest) says nothing about older messages,
+    ///   which stay.
     /// Only the app-wide indexer, never the machinery rooms (chess, bots, arcade), never an empty
     /// page or a failed read. Your own messages too, once 5 minutes old (sends still on their way
     /// to the indexer stay). A row goes on its second miss (`absenceStrikes`), so one odd read
@@ -1952,8 +1955,7 @@ final class PublicChatService: ObservableObject {
         // the newest page answers for everything up to now, less the indexer's catch-up time
         var upper = before.map { $0 - 1 - margin } ?? (now - 90_000)
         upper = min(upper, now - 90_000)
-        var lower = oldest + margin
-        lower = max(lower, now - PublicChatStore.indexerRetentionMillis + 86_400_000)
+        let lower = oldest + margin
         guard lower <= upper else { return }
         let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() ?? ""
         let onPage = Set(page.map { $0.txId.lowercased() })
@@ -2389,15 +2391,68 @@ final class PublicChatService: ObservableObject {
     func hasOlderMessages(forChannel name: String) -> Bool {
         let channel = PublicChatChannelName.normalize(name)
         guard windowSize(for: channel) != nil else { return false }
-        return !windowExhausted.contains(channel)
+        return !windowExhausted.contains(channel) || olderHistoryCursor[channel] != nil
     }
 
-    /// Widens the room's window by another `roomWindowSize` and reloads it.
-    func loadOlderMessages(forChannel name: String) async {
+    /// Where the indexer's history older than what this phone paged in starts (the next `before`),
+    /// for the rooms that have any. Not the oldest row held: a phone that was away for months
+    /// holds old rows with a gap after them, and paging from this fills it.
+    @Published private var olderHistoryCursor: [String: Int64] = [:]
+    /// Rooms paged back to their first message this session.
+    private var historyStartReached: Set<String> = []
+    private static let olderPagesPerLoad = 5
+
+    private func noteHistoryEdge(channel: String, hasMore: Bool, oldest: Int64?) {
+        guard !Self.serviceChannels.contains(channel), !historyStartReached.contains(channel) else { return }
+        guard hasMore, let oldest else {
+            historyStartReached.insert(channel)
+            if olderHistoryCursor[channel] != nil { olderHistoryCursor[channel] = nil }
+            return
+        }
+        let edge = min(oldest, olderHistoryCursor[channel] ?? oldest)
+        if olderHistoryCursor[channel] != edge { olderHistoryCursor[channel] = edge }
+    }
+
+    /// Widens the room's window by another `roomWindowSize` and reloads it, paging older history
+    /// in from the indexer first when the phone doesn't hold that much (rooms go back for good,
+    /// like posts; owner, 2026-12-02). False when the indexer didn't answer and nothing was added.
+    @discardableResult
+    func loadOlderMessages(forChannel name: String) async -> Bool {
         let channel = PublicChatChannelName.normalize(name)
-        guard let current = windowSize(for: channel), !windowExhausted.contains(channel) else { return }
-        windowSizeByChannel[channel] = current + Self.roomWindowSize
-        await reloadMessages(for: channel)
+        guard let current = windowSize(for: channel), hasOlderMessages(forChannel: channel) else { return true }
+        let generation = walletGeneration
+        let countBefore = messagesByChannel[channel]?.count ?? 0
+        let wanted = current + Self.roomWindowSize
+        let base = Self.indexerBaseURL(forChannel: channel)
+        var failed = false
+        for _ in 0..<Self.olderPagesPerLoad {
+            guard let before = olderHistoryCursor[channel], !base.isEmpty else { break }
+            let held = await store.messages(forChannel: channel, newestLimit: wanted)
+            guard isCurrentWallet(generation) else { return true }
+            if held.count >= wanted, let oldestHeld = held.map(\.blockTime).min(), oldestHeld >= before { break }
+            do {
+                let page = try await PublicChatIndexerClient.fetchHistoryPage(
+                    baseURL: base, channel: channel, before: before, isBackfill: true
+                )
+                guard isCurrentWallet(generation) else { return true }
+                await mergeIndexerRows(page.messages, channel: channel, prune: false, generation: generation, reload: false)
+                guard isCurrentWallet(generation) else { return true }
+                // The oldest millisecond again, as the backfill pages (`fetchFromIndexerAndMerge`).
+                let pageOldest = page.messages.map(\.blockTime).min()
+                let next = pageOldest.map { $0 + 1 < before ? $0 + 1 : $0 }
+                noteHistoryEdge(channel: channel, hasMore: page.hasMore, oldest: next)
+            } catch {
+                guard isCurrentWallet(generation) else { return true }
+                AppLog.log("%@", "[PublicChat] Older history for #\(channel) failed at before=\(before): \(error.localizedDescription)")
+                failed = true
+                break
+            }
+        }
+        // closed meanwhile: its window was given back
+        guard isViewing(channel: channel) else { return true }
+        windowSizeByChannel[channel] = wanted
+        await reloadMessagesNow(for: channel)
+        return !failed || (messagesByChannel[channel]?.count ?? 0) > countBefore
     }
 
     /// Reads the room's window on a background context and publishes it if it changed. Not
@@ -2461,16 +2516,6 @@ final class PublicChatService: ObservableObject {
         messagesByIdByChannel[channel] = byId
         messagesByChannel[channel] = fresh
         return true
-    }
-
-    /// Prunes expired messages across all joined channels and refreshes the given channel's
-    /// visible list - called on a timer while a channel screen is open so retention feels
-    /// live. Off the main thread now, so the timer is cheap; it still only re-reads the room
-    /// when something was actually removed.
-    func pruneNowAndRefresh(forChannel name: String) async {
-        if await store.pruneExpiredMessages() {
-            await reloadMessages(for: PublicChatChannelName.normalize(name))
-        }
     }
 
     // MARK: - Reply
@@ -4403,7 +4448,7 @@ private actor RoomAuthorLookups {
 }
 
 /// The rooms an indexer tracks beyond the curated ones, so a room the operator adds on the
-/// indexer gets everything a default room gets - its 30 days of history kept on the phone,
+/// indexer gets everything a default room gets - its history,
 /// remote push, the cellular savings - with no app update. Learned two ways:
 /// - **Reported**: the app-wide indexer's `GET /broadcast-channels` (replaced on every answer).
 /// - **Served**: a room whose `/get-broadcasts` on the app-wide indexer returned rows - an indexer

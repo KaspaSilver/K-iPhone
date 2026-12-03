@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Bewahre deine Passphrase getrennt auf";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Bewahre sie getrennt von deinen 12 oder 24 Wörtern auf. Du brauchst beides, und wenn eines verloren geht, ist das Konto verloren.";
 "You can see it again" = "Du kannst es dir wieder ansehen";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "Deine 12 oder 24 Wörter bleiben unter Einstellungen > Konto sichern verfügbar.";
+"Your 12 or 24 words stay available in Settings > Account." = "Deine 12 oder 24 Wörter bleiben unter Einstellungen > Konto verfügbar.";
 "Backup Hygiene" = "Backup-Tipps";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Stellen wir sicher, dass dein Konto gesichert ist, falls du den Zugriff auf dein Handy verlierst.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Gib diese %lld deiner 12 oder 24 Wörter ein. Jedes Feld zeigt die Nummer des Wortes.";
@@ -1543,6 +1543,7 @@
 "Import CSV" = "CSV importieren";
 "Import Failed" = "Import fehlgeschlagen";
 "KAS Price" = "KAS-Preis";
+"Kaspa Price" = "Kaspa-Kurs";
 "No Cold Storage Accounts" = "Keine Kaltlagerungskonten";
 "No Transactions Yet" = "Noch keine Transaktionen";
 "No addresses discovered yet." = "Noch keine Adressen entdeckt.";
@@ -1847,7 +1848,6 @@
 "Import failed. Check the CSV format" = "Import fehlgeschlagen. Prüfe das CSV-Format";
 "Notes (optional)" = "Notizen (optional)";
 "Value" = "Wert";
-"24h change not available yet" = "24-Stunden-Änderung noch nicht verfügbar";
 "Rank" = "Rang";
 "Market Cap" = "Marktkapitalisierung";
 "Not enough history yet - check back after a few days of activity." = "Noch nicht genug Verlauf - schau nach ein paar Tagen Aktivität wieder vorbei.";
@@ -2798,10 +2798,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Einen Benutzernamen holen";
 "What Tip sends, on a post and in a chat." = "Was Trinkgeld sendet, bei einem Beitrag und in einem Chat.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Diesem Kontakt Trinkgeld geben, wie unter Einstellungen > Anpassung > Trinkgeld festgelegt.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Diesem Kontakt Trinkgeld geben, wie unter Einstellungen > Chats & Posts > Trinkgeld festgelegt.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Trinkgeld sendet kUSDT an die Chat-Adresse des Empfängers. kUSDT-Trinkgelder werden nicht bei einem Beitrag gezählt.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Lege unter Einstellungen > Anpassung > Trinkgeld fest, was Trinkgeld sendet.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "Trinkgeld nicht gesendet: Das kleinste Trinkgeld, das das Netzwerk annimmt, ist %@. Ändere dein Standard-Trinkgeld unter Einstellungen > Anpassung > Trinkgeld.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Lege unter Einstellungen > Chats & Posts > Trinkgeld fest, was Trinkgeld sendet.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Trinkgeld nicht gesendet: Das kleinste Trinkgeld, das das Netzwerk annimmt, ist %@. Ändere dein Standard-Trinkgeld unter Einstellungen > Chats & Posts > Trinkgeld.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Trinkgeld von deiner Chatting Address zählt beim Beitrag, und du stehst in der Liste der Trinkgeldgeber. Von einer anderen Adresse ist ein Trinkgeld privat: Der Autor erhält es und sieht es in eurem Chat, aber es zählt nicht beim Beitrag und nennt dich nicht. Ein Trinkgeld in einem Chat kommt auch von hier.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3283,7 +3283,7 @@
 "Other Languages" = "Weitere Sprachen";
 "How a Room You Create Works" = "So funktioniert ein selbst erstellter Raum";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Wer denselben Namen eingibt, landet im selben Raum. Er hat keinen Besitzer und keine Einladung.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "Kein Indexer speichert seinen Verlauf. K liest ihn aus dem Kaspa-Netzwerk, solange der Raum offen ist, und behält bis zu 3 Tage auf deinem Telefon.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Kein Indexer speichert seinen Verlauf. K liest ihn aus dem Kaspa-Netzwerk, solange der Raum offen ist, und behält ihn auf deinem Telefon.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Keine Benachrichtigungen, solange K geschlossen ist. Mit eingeschalteter Glocke benachrichtigt dich K nur, solange es offen ist.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Alles, was dort geschrieben wird, ist öffentlich: Jeder kann es im Kaspa-Netzwerk lesen.";
 "Create Room" = "Raum erstellen";
@@ -3410,7 +3410,7 @@
 "No spendable UTXOs at this address" = "Keine ausgebbaren UTXOs an dieser Adresse";
 "Insufficient funds to cover that amount plus the network fee" = "Guthaben reicht für diesen Betrag plus Netzwerkgebühr nicht aus";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Diese Überweisung bräuchte %lld UTXOs, KasSigner unterstützt aber nur %lld Eingänge pro Transaktion. Sende einen kleineren Betrag oder fasse diese Adresse zuerst zusammen.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "Für das Testnet gibt es keinen Beiträge-Indexer. Schalte Testnet unter Einstellungen > Verbindungseinstellungen aus, um im Mainnet zu lesen und zu posten.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Für das Testnet gibt es keinen Beiträge-Indexer. Schalte Testnet unter Einstellungen > Erweitert aus, um im Mainnet zu lesen und zu posten.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Der Server für Beiträge antwortet nicht. Gespeicherte Beiträge und neue aus dem Netzwerk werden angezeigt.";
 "Opens Posts, where everyone's posts are." = "Öffnet Beiträge, wo die Beiträge aller sind.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Beiträge, öffentliche Chats und Schach werden ebenfalls von diesem Indexer gelesen.";
@@ -3747,3 +3747,16 @@
 "Create Portfolio" = "Portfolio erstellen";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Du hast noch kein Portfolio. Erstelle eins, um Transaktionen hinzuzufügen.";
 "Open Stripe's Payment Page" = "Zahlungsseite von Stripe öffnen";
+"Forever" = "Für immer";
+"Assets" = "Vermögenswerte";
+"Buy with Debit Card" = "Mit Debitkarte kaufen";
+"What is KasSigner?" = "Was ist KasSigner?";
+"Transact" = "Transaktion";
+"Account" = "Konto";
+"Chats & Posts" = "Chats & Posts";
+"Help & About" = "Hilfe & Info";
+"Theme" = "Design";
+"Cache & Photos" = "Cache & Fotos";
+/* Settings > Advanced */
+"Advanced Settings" = "Erweitert";
+"Donate to K" = "An K spenden";

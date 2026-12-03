@@ -196,22 +196,6 @@ struct PublicChatChannelView: View {
             // language pair that can succeed. No-op after the first answer.
             PostTranslationService.shared.refreshSupportedLanguages()
         }
-        .task {
-            // Keeps retention feeling "live" while this room is open - a message disappears
-            // shortly after it expires rather than only on the next open or send.
-            //
-            // Every five minutes. The prune runs off the main thread now, but it is still two
-            // batch deletes per channel, and retention is measured in DAYS (3, or 30 for
-            // indexed rooms), so minutes of precision cost nothing anyone can see.
-            while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 300_000_000_000)
-                guard !Task.isCancelled else { return }
-                // Not while backgrounded: nobody is looking. The loop stays alive so the first
-                // tick after returning to the foreground prunes as before.
-                guard UIApplication.shared.applicationState == .active else { continue }
-                await publicChatService.pruneNowAndRefresh(forChannel: channelName)
-            }
-        }
         .onChange(of: recorder.state) { state in
             switch state {
             case .failed(let message):
@@ -452,11 +436,8 @@ struct PublicChatChannelView: View {
         PublicChatRoomTitleChip(channelName: channelName) { showRoomInfo = true }
     }
 
-    /// Jumps to the oldest message in the room, from a tap on the header band.
-    ///
-    /// Simpler than the other two threads': a room renders its whole history, with no store
-    /// pagination behind it and no render window in front of it, so there is nothing to open up
-    /// first. The scroll itself has to happen where the proxy is, hence the pending flag.
+    /// Jumps to the oldest message loaded, from a tap on the header band (Load earlier messages
+    /// is there). The scroll itself has to happen where the proxy is, hence the pending flag.
     private func jumpToRoomStart() {
         guard !publicChatService.messages(forChannel: channelName).isEmpty else { return }
         Haptics.impact(.light)
@@ -491,8 +472,9 @@ struct PublicChatChannelView: View {
                                         bottomSettleToken = nil
                                         let countBefore = messages.count
                                         Task {
-                                            await publicChatService.loadOlderMessages(forChannel: channelName)
+                                            let loaded = await publicChatService.loadOlderMessages(forChannel: channelName)
                                             isLoadingOlder = false
+                                            if !loaded { showToast("Couldn't load more") }
                                             // Nothing older came: no count change will clear the
                                             // anchor, which would keep new messages from scrolling.
                                             if publicChatService.messages(forChannel: channelName).count == countBefore {
@@ -661,9 +643,7 @@ struct PublicChatChannelView: View {
         }
     }
 
-    /// Tap-a-reply-quote-to-jump-to-original - public chat has no pagination (the full room
-    /// history is already in `messages`), so a jump either finds the target right away or it's
-    /// genuinely gone (pruned/undelivered).
+    /// Tap-a-reply-quote-to-jump-to-original, when it's among the messages loaded.
     private func jumpToReplyOriginal(id rawId: String, in messages: [PublicChatMessage], using proxy: ScrollViewProxy) {
         // A reply to a hidden part of a long voice note goes to the note's one bubble.
         let id = publicChatService.voiceNotes(forChannel: channelName).anchorIdByPartId[rawId] ?? rawId

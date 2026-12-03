@@ -7,7 +7,7 @@ import UIKit
 
 struct SettingsView: View {
     @AppStorage(AppTabBadge.profileBadgeKey) private var showProfileBadge = true
-    /// Kaspa Hub's switched-off sections: Posts off hides Settings > Posts too.
+    /// Kaspa Hub's switched-off sections: Posts off hides its settings too.
     @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
     @EnvironmentObject var walletManager: WalletManager
     @EnvironmentObject var settingsViewModel: SettingsViewModel
@@ -27,6 +27,7 @@ struct SettingsView: View {
     // this view only presents the blocking modal and observes.
     @ObservedObject private var resyncCoordinator = IncomingResyncCoordinator.shared
 
+    @State private var showDonate = false
     @State private var showSeedPhrase = false
     @State private var showNFCCardBackup = false
     /// The backup steps from Back Up Account. Finishing them clears the backup banner.
@@ -52,9 +53,6 @@ struct SettingsView: View {
     @State private var toastToken = UUID()
     @State private var toastStyle: ToastStyle = .success
     @State private var messageStoreSize = "Unknown"
-    /// Settings > Storage > Address Book Photos: bytes on this device, nil while measuring.
-    @State private var addressBookPhotoBytes: Int64?
-    @State private var confirmRemoveAddressBookPhotos = false
     @State private var chatHistoryArchiveURL: URL?
     @State private var showChatHistoryShareSheet = false
     @State private var showChatHistoryImporter = false
@@ -72,87 +70,30 @@ struct SettingsView: View {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
                 Form {
-                    // Alphabetical, down to the wipe row. Delete Account stays apart below.
-                    settingsCategoryRow("About", icon: "info.circle", tint: .accentColor) {
-                        AccountAboutPage()
-                    }
-                    settingsCategoryRow("Account Name", icon: "pencil", tint: .accentColor) {
-                        AccountNamePage()
-                    }
-                    settingsCategoryRow("Back Up Account", icon: "key", tint: .accentColor) {
-                        backUpAccountPage
-                    }
-                    settingsCategoryRow("Chats", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
-                        chatsPage
-                    }
-                    settingsCategoryRow("Connection", icon: "antenna.radiowaves.left.and.right", tint: .accentColor) {
-                        connectionPage
-                    }
-                    settingsCategoryRow("Customization", icon: "paintbrush.pointed", tint: .accentColor) {
-                        customizationPage
-                    }
-                    settingsCategoryRow("Diagnostics", icon: "stethoscope", tint: .accentColor) {
-                        diagnosticsPage
-                    }
-                    // moved here from the old Profile screen, which became your KaPosts profile
-                    // (2026-11-21)
-                    settingsCategoryRow("Help", icon: "questionmark.circle", tint: .accentColor) {
-                        ProfileHelpView(onWelcomeGuide: { showWelcomeGuideReplay = true })
+                    // Seven, most used first (owner, 2026-12-02; fourteen in alphabetical order before).
+                    // An option goes in one of these, not in a row of its own here.
+                    settingsCategoryRow("Account", icon: "person.crop.circle", tint: .accentColor) {
+                        accountPage
                     }
                     settingsCategoryRow("Notifications", icon: "bell.badge", tint: .accentColor) {
                         NotificationsHubPage()
                     }
-                    // KaPosts' own settings (the cool down), here since 2026-11-21 rather than in the
-                    // feed's menu; its tips moved to Customization > Tipping on 2026-11-23. Under
-                    // its name, Posts, in the alphabetical list (release audit).
-                    // gone with Posts switched off (Customization > Kaspa Hub)
-                    if !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) {
-                        settingsCategoryRow("Posts", icon: "square.text.square", tint: .accentColor) {
-                            KaPostsSettingsView(onClose: {}, embedded: true, part: .kaPost)
-                        }
+                    settingsCategoryRow(chatsPageTitle, icon: "bubble.left.and.bubble.right", tint: .accentColor) {
+                        chatsPage
                     }
-                    settingsCategoryRow("Security", icon: "lock.shield", tint: .accentColor) {
-                        securityPage
+                    settingsCategoryRow("Appearance", icon: "paintbrush.pointed", tint: .accentColor) {
+                        customizationPage
                     }
                     settingsCategoryRow("Storage", icon: "internaldrive", tint: .accentColor) {
                         storagePage
                     }
-                    wipeAndResyncRow
-
-                    // Back in Settings (it spent a while on Profile): its own section at the very
-                    // bottom, apart from the category rows, so it is easy to find and hard to hit
-                    // by accident.
-                    Section {
-                        Button(role: .destructive) {
-                            showDeleteAccountConfirmation = true
-                        } label: {
-                            Label {
-                                Text("Delete Account")
-                                    .foregroundColor(.red)
-                            } icon: {
-                                Image(systemName: "trash")
-                                    .foregroundColor(.red)
-                            }
-                        }
-                        .sheet(isPresented: $showDeleteAccountConfirmation) {
-                            DeleteAccountSheet(
-                                confirmSubtitle: "Removes this account and its data from this device.",
-                                onViewSeedPhrase: { unlockSeedPhrase { showSeedPhraseOverDeleteWarning = true } },
-                                notBackedUp: backupStatus.isPending(walletManager.currentWallet?.publicAddress),
-                                onBackUp: { AccountBackupView.unlock { showBackupOverDeleteWarning = true } }
-                            ) {
-                                DeviceAuth.authenticate(reason: AppLocalization.string("Confirm deleting this account")) {
-                                    Task { await walletManager.deleteCurrentAccount() }
-                                }
-                            }
-                            .sheet(isPresented: $showSeedPhraseOverDeleteWarning) {
-                                SeedPhraseView()
-                            }
-                            .sheet(isPresented: $showBackupOverDeleteWarning) {
-                                AccountBackupView()
-                            }
-                        }
+                    settingsCategoryRow("Advanced Settings", icon: "gearshape.2", tint: .accentColor) {
+                        AdvancedSettingsPage()
                     }
+                    settingsCategoryRow("Help & About", icon: "questionmark.circle", tint: .accentColor) {
+                        HelpAndAboutPage(onWelcomeGuide: { showWelcomeGuideReplay = true })
+                    }
+                    donateSection
                 }
             }
             // the form's own background, behind the header and the bar too
@@ -252,6 +193,38 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Donate
+
+    /// @kdigitalfreedom's address. Written here, not looked up from the username: a name can lapse or
+    /// be sold, and a donation must never follow it to someone else.
+    private static let donationAddress = "kaspa:qqu4esq4aw8n06dscadan6mx0y98w09wzpts6curehp4pwz0vdtc2wv0cxzsy"
+
+    /// Donate to K, on its own under the list (owner, 2026-12-02): Send Kaspa with the address filled
+    /// in, so it opens on From. Mainnet only: testnet coins aren't worth giving.
+    @ViewBuilder
+    private var donateSection: some View {
+        if let wallet = walletManager.currentWallet, settingsViewModel.launchNetworkType == .mainnet {
+            Section {
+                Button {
+                    Haptics.impact(.light)
+                    showDonate = true
+                } label: {
+                    Label {
+                        Text("Donate to K")
+                            .foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "heart.fill")
+                            .foregroundColor(.accentColor)
+                    }
+                }
+                .sheet(isPresented: $showDonate) {
+                    WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
+                                      prefillAddress: Self.donationAddress, prefillName: "kdigitalfreedom")
+                }
+            }
+        }
+    }
+
     // MARK: - Settings categories (each section is its own page)
 
     private var customizationPage: some View {
@@ -275,8 +248,6 @@ struct SettingsView: View {
                             AppTabBadge.syncDockBadges(dockTabs: DockLayout.shared.dock)
                         }
 
-                } header: {
-                    Text("Customization")
                 }
 
                 // Which sections Kaspa Hub's menu lists (owner, 2026-11-28)
@@ -298,29 +269,14 @@ struct SettingsView: View {
                     Text("Choose what Kaspa Hub shows.")
                 }
 
-                // What Tip sends, the same in KaPost and in a 1:1 chat's + (owner's call, 2026-11-23:
-                // moved here from Settings > KaPost)
-                Section {
-                    NavigationLink {
-                        KaPostsSettingsView(onClose: {}, embedded: true, part: .tipping)
-                    } label: {
-                        Label("Tipping", systemImage: "gift")
-                    }
-                } footer: {
-                    Text("What Tip sends, on a post and in a chat.")
-                }
         }
-        .navigationTitle("Customization")
+        .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var securityPage: some View {
-        SecuritySettingsPage()
-    }
-
-    private var connectionPage: some View {
-        ConnectionHubPage()
-    }
+    /// Posts switched off (Appearance > Kaspa Hub): its settings go, and its name with them.
+    private var postsOn: Bool { !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
+    private var chatsPageTitle: LocalizedStringKey { postsOn ? "Chats & Posts" : "Chats" }
 
     private var chatsPage: some View {
         Form {
@@ -329,7 +285,7 @@ struct SettingsView: View {
             } footer: {
                 Text("Who can start a chat with you. People you already chat with aren't affected.")
             }
-            Section("Chats") {
+            Section {
                     NavigationLink {
                         QuickReactionEmojisSettingsView(settingsViewModel: settingsViewModel)
                     } label: {
@@ -341,9 +297,19 @@ struct SettingsView: View {
                         }
                     }
                 }
-
+            // What Tip sends, the same in Posts and in a 1:1 chat's + (owner's call, 2026-11-23)
+            Section {
+                NavigationLink {
+                    KaPostsSettingsView()
+                } label: {
+                    Label("Tipping", systemImage: "gift")
+                }
+            } footer: {
+                Text("What Tip sends, on a post and in a chat.")
+            }
+            if postsOn { PostsSettingsSections() }
         }
-        .navigationTitle("Chats")
+        .navigationTitle(chatsPageTitle)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -430,47 +396,8 @@ struct WhoCanMessageView: View {
                 Text("On This Device")
             }
 
-            // Your own data, not cache: photos you assigned in the Address Book. Kept apart from
-            // Cache, whose "clear" must never delete anything you'd miss.
             Section {
-                HStack {
-                    Label("Contact Photos", systemImage: "person.text.rectangle")
-                    Spacer()
-                    if let bytes = addressBookPhotoBytes {
-                        Text(CacheManager.formatted(bytes))
-                            .monospacedDigit()
-                            .foregroundColor(.secondary)
-                    } else {
-                        ProgressView()
-                    }
-                }
-                if (addressBookPhotoBytes ?? 0) > 0 {
-                    Button(role: .destructive) {
-                        confirmRemoveAddressBookPhotos = true
-                    } label: {
-                        Text("Remove Contact Photos")
-                            .foregroundColor(.red)
-                    }
-                }
-            }
-            .task { await refreshAddressBookPhotoBytes() }
-            .sheet(isPresented: $confirmRemoveAddressBookPhotos) {
-                ConfirmActionSheet(
-                    title: AppLocalization.string("Remove Contact Photos?"),
-                    confirmTitle: AppLocalization.string("Remove"),
-                    confirmSubtitle: String(
-                        format: AppLocalization.string("Frees %@. Saved addresses keep their names; they show the avatar their owner set instead."),
-                        CacheManager.formatted(addressBookPhotoBytes ?? 0)
-                    ),
-                    confirmSystemImage: "trash"
-                ) {
-                    AddressBookManager.shared.removeAllPhotos()
-                    Task { await refreshAddressBookPhotoBytes() }
-                }
-            }
-
-            Section {
-                settingsCategoryRow("Cache", icon: "trash", tint: .accentColor) {
+                settingsCategoryRow("Cache & Photos", icon: "photo.stack", tint: .accentColor) {
                     CacheSettingsPage()
                 }
             }
@@ -486,15 +413,12 @@ struct WhoCanMessageView: View {
             } header: {
                 Text("Cloud Storage")
             }
+
+            // for when messages are missing: it asks first
+            Section { wipeAndResyncRow }
         }
         .navigationTitle("Storage")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func refreshAddressBookPhotoBytes() async {
-        addressBookPhotoBytes = await Task.detached(priority: .utility) {
-            AddressBookManager.photosBytesOnDevice()
-        }.value
     }
 
     private var nextcloudStoragePage: some View {
@@ -535,9 +459,11 @@ struct WhoCanMessageView: View {
         }
     }
 
-    /// The seed phrase, straight in behind the biometric gate when enabled, and the card backup.
-    private var backUpAccountPage: some View {
+    /// Who this account is and what protects it: its name, its backup (the seed phrase behind the
+    /// biometric gate when enabled, and the card), the biometric switches, and Delete Account.
+    private var accountPage: some View {
         Form {
+            AccountNameSection()
             if backupStatus.isPending(walletManager.currentWallet?.publicAddress) {
                 Section {
                     Button {
@@ -553,7 +479,7 @@ struct WhoCanMessageView: View {
                     }
                 }
             }
-            Section {
+            Section("Back Up Account") {
                 Button {
                     unlockSeedPhrase { showSeedPhrase = true }
                 } label: {
@@ -582,13 +508,46 @@ struct WhoCanMessageView: View {
                 }
                 #endif
             }
+            SecuritySection()
+            deleteAccountSection
         }
-        .navigationTitle("Back Up Account")
+        .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private var diagnosticsPage: some View {
-        DiagnosticsSettingsPage()
+    /// Last on Account, apart from the rest. Never blocked by a missing backup, only warned about.
+    private var deleteAccountSection: some View {
+        Section {
+            Button(role: .destructive) {
+                showDeleteAccountConfirmation = true
+            } label: {
+                Label {
+                    Text("Delete Account")
+                        .foregroundColor(.red)
+                } icon: {
+                    Image(systemName: "trash")
+                        .foregroundColor(.red)
+                }
+            }
+            .sheet(isPresented: $showDeleteAccountConfirmation) {
+                DeleteAccountSheet(
+                    confirmSubtitle: "Removes this account and its data from this device.",
+                    onViewSeedPhrase: { unlockSeedPhrase { showSeedPhraseOverDeleteWarning = true } },
+                    notBackedUp: backupStatus.isPending(walletManager.currentWallet?.publicAddress),
+                    onBackUp: { AccountBackupView.unlock { showBackupOverDeleteWarning = true } }
+                ) {
+                    DeviceAuth.authenticate(reason: AppLocalization.string("Confirm deleting this account")) {
+                        Task { await walletManager.deleteCurrentAccount() }
+                    }
+                }
+                .sheet(isPresented: $showSeedPhraseOverDeleteWarning) {
+                    SeedPhraseView()
+                }
+                .sheet(isPresented: $showBackupOverDeleteWarning) {
+                    AccountBackupView()
+                }
+            }
+        }
     }
 
     /// Settings' wipe-and-resync row. Tapping only opens the half sheet that asks; nothing is wiped
@@ -783,22 +742,19 @@ struct WhoCanMessageView: View {
 
 // MARK: - Account name
 
-/// Your own label for this account, on this device. Saved when you leave the screen.
-private struct AccountNamePage: View {
+/// Your own label for this account, on this device. Saved with Done and when you leave the screen.
+private struct AccountNameSection: View {
     @EnvironmentObject private var walletManager: WalletManager
     @State private var name = ""
 
     var body: some View {
-        Form {
-            Section {
-                TextField("Account name", text: $name)
-                    .submitLabel(.done)
-            }
+        Section("Account Name") {
+            TextField("Account name", text: $name)
+                .submitLabel(.done)
+                .onSubmit(save)
+                .onAppear { name = walletManager.currentWallet?.alias ?? "" }
+                .onDisappear(perform: save)
         }
-        .navigationTitle("Account Name")
-        .navigationBarTitleDisplayMode(.inline)
-        .onAppear { name = walletManager.currentWallet?.alias ?? "" }
-        .onDisappear(perform: save)
     }
 
     private func save() {
@@ -812,8 +768,22 @@ private struct AccountNamePage: View {
 
 // MARK: - About
 
-/// Settings > About: this account's created date, then the app's version, links and licenses.
-private struct AccountAboutPage: View {
+/// Settings > Help & About: the guides, then About.
+private struct HelpAndAboutPage: View {
+    let onWelcomeGuide: () -> Void
+
+    var body: some View {
+        Form {
+            HelpGuidesSection(onWelcomeGuide: onWelcomeGuide)
+            AboutSection()
+        }
+        .navigationTitle("Help & About")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// This account's created date, then the app's version, links and licenses.
+private struct AboutSection: View {
     @EnvironmentObject private var walletManager: WalletManager
 
     @State private var showOpenSourceLicenses = false
@@ -823,8 +793,7 @@ private struct AccountAboutPage: View {
     private static let supportEmailURL = URL(string: "mailto:kaspasilver@gmail.com")!
 
     var body: some View {
-        Form {
-            Section {
+            Section("About") {
                 if let wallet = walletManager.currentWallet {
                     HStack {
                         Text("Created")
@@ -885,13 +854,10 @@ private struct AccountAboutPage: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                .sheet(isPresented: $showOpenSourceLicenses) {
+                    OpenSourceLicensesView()
+                }
             }
-        }
-        .navigationTitle("About")
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showOpenSourceLicenses) {
-            OpenSourceLicensesView()
-        }
     }
 }
 
@@ -925,9 +891,10 @@ fileprivate func settingsCategoryRow<Destination: View>(
 // (see AppSettingsView) can host the SAME views without a wallet loaded. The in-account
 // SettingsView embeds them unchanged, so there's exactly one source of truth per page.
 
-/// Security page: the biometric toggles. All fields live in the global AppSettings blob -
-/// nothing here needs an active account, so it is reachable from the accounts list too.
-struct SecuritySettingsPage: View {
+/// The biometric switches, on Settings > Account. All fields live in the global AppSettings blob -
+/// nothing here needs an active account, so it is reachable from the accounts list too
+/// (`SecuritySettingsPage`).
+struct SecuritySection: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject private var walletManager = WalletManager.shared
 
@@ -956,7 +923,6 @@ struct SecuritySettingsPage: View {
     }
 
     var body: some View {
-        Form {
             Section("Security") {
                 biometricToggle(
                     "Biometrics for 12 or 24 Words",
@@ -974,9 +940,15 @@ struct SecuritySettingsPage: View {
                     isOn: $settingsViewModel.settings.biometricSpendingKeyEnabled
                 )
             }
-        }
-        .navigationTitle("Security")
-        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The switches on a page of their own, for the accounts list's App Settings.
+struct SecuritySettingsPage: View {
+    var body: some View {
+        Form { SecuritySection() }
+            .navigationTitle("Security")
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -988,7 +960,7 @@ struct AppWideCustomizationPickers: View {
 
     var body: some View {
         Group {
-            Picker("Appearance", selection: $settingsViewModel.settings.appearance) {
+            Picker("Theme", selection: $settingsViewModel.settings.appearance) {
                 ForEach(AppAppearance.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
                 }
@@ -1019,18 +991,40 @@ struct AppWideCustomizationPickers: View {
     }
 }
 
-/// Connection hub: endpoints (indexers/KNS/REST/node) and explorer choice - all global
-/// AppSettings fields, safe with no active account.
-struct ConnectionHubPage: View {
+/// Settings > Advanced: the endpoints (indexers, node, REST), the explorer, Testnet and Diagnostics -
+/// all global AppSettings fields, safe with no active account.
+struct AdvancedSettingsPage: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
 
     var body: some View {
         Form {
             Section {
-                // Mainnet <-> testnet, first in the section (no footer). The choice applies at the
-                // next launch, all at once (`PendingNetworkSwitch`); each network keeps its own
-                // connection settings (`AppSettings.switchNetwork(to:)`), so after the restart
-                // Connection Settings below shows that network's values.
+                NavigationLink {
+                    ConnectionSettingsView()
+                } label: {
+                    Label("Connection Settings", systemImage: "network")
+                }
+                NavigationLink {
+                    KaspaExplorerSettingsView()
+                } label: {
+                    HStack {
+                        Label("Kaspa Explorer", systemImage: "safari")
+                        Spacer()
+                        Text(settingsViewModel.settings.kaspaExplorer.displayName)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                settingsCategoryRow("Diagnostics", icon: "stethoscope", tint: .accentColor) {
+                    DiagnosticsSettingsPage()
+                }
+            }
+
+            Section {
+                // Mainnet <-> testnet (no footer). The choice applies at the next launch, all at once
+                // (`PendingNetworkSwitch`); each network keeps its own connection settings
+                // (`AppSettings.switchNetwork(to:)`), so after the restart Connection Settings above
+                // shows that network's values.
                 Toggle(isOn: Binding(
                     get: { settingsViewModel.selectedNetworkType == .testnet },
                     set: { on in
@@ -1053,31 +1047,9 @@ struct ConnectionHubPage: View {
                     }
                     .font(.subheadline)
                 }
-
-                NavigationLink {
-                    ConnectionSettingsView()
-                } label: {
-                    Label("Connection Settings", systemImage: "network")
-                }
-            } header: {
-                Text("Connection")
-            }
-
-            Section {
-                NavigationLink {
-                    KaspaExplorerSettingsView()
-                } label: {
-                    HStack {
-                        Label("Kaspa Explorer", systemImage: "safari")
-                        Spacer()
-                        Text(settingsViewModel.settings.kaspaExplorer.displayName)
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
             }
         }
-        .navigationTitle("Connection")
+        .navigationTitle("Advanced Settings")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1325,8 +1297,7 @@ struct DiagnosticsSettingsPage: View {
 
 /// The app-wide settings tier, reachable from the accounts list's gear button when no account
 /// is active. Contains ONLY settings that apply to the entire install: Customization
-/// (Appearance/Language/Currency), Security (the biometric toggles), Connection endpoints, and
-/// Diagnostics. Everything account-specific (dock, chats, contacts, storage, chat history,
+/// (Appearance/Language/Currency), Security (the biometric toggles), and Advanced. Everything account-specific (dock, chats, contacts, storage, chat history,
 /// notifications, danger zone) intentionally lives only in the in-account SettingsView.
 struct AppSettingsView: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
@@ -1335,17 +1306,14 @@ struct AppSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                settingsCategoryRow("Customization", icon: "paintbrush.pointed", tint: .accentColor) {
+                settingsCategoryRow("Appearance", icon: "paintbrush.pointed", tint: .accentColor) {
                     appCustomizationPage
                 }
                 settingsCategoryRow("Security", icon: "lock.shield", tint: .accentColor) {
                     SecuritySettingsPage()
                 }
-                settingsCategoryRow("Connection", icon: "antenna.radiowaves.left.and.right", tint: .accentColor) {
-                    ConnectionHubPage()
-                }
-                settingsCategoryRow("Diagnostics", icon: "stethoscope", tint: .accentColor) {
-                    DiagnosticsSettingsPage()
+                settingsCategoryRow("Advanced Settings", icon: "gearshape.2", tint: .accentColor) {
+                    AdvancedSettingsPage()
                 }
             }
             .navigationTitle("App Settings")
@@ -1362,11 +1330,11 @@ struct AppSettingsView: View {
 
     private var appCustomizationPage: some View {
         Form {
-            Section("Customization") {
+            Section {
                 AppWideCustomizationPickers()
             }
         }
-        .navigationTitle("Customization")
+        .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -1445,15 +1413,14 @@ private struct QuickReactionSlotSelection: Identifiable {
     var id: Int { index }
 }
 
-/// Settings > Notifications > KaPosts: per-event-type gates for KaPosts pings, mapped from
+/// Settings > Notifications, the Posts section: per-event-type gates for KaPosts pings, mapped from
 /// the K notifications API's action kinds (see AppSettings.shouldNotifyKaPostsAction).
 /// Disabled types are silently skipped - never queued for later (from KaPost, 2026-11-21).
-struct KaPostsNotificationSettingsView: View {
+struct PostsNotificationSection: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
 
     var body: some View {
-        Form {
-            Section {
+            Section("Posts") {
                 Toggle("Likes", isOn: $settingsViewModel.settings.kaPostsNotifyLikes)
                     .onChange(of: settingsViewModel.settings.kaPostsNotifyLikes) { _ in
                         settingsViewModel.saveSettings()
@@ -1497,16 +1464,12 @@ struct KaPostsNotificationSettingsView: View {
                         Task { await PushNotificationManager.shared.forceReregister(reason: "kaposts notification kinds changed") }
                     }
             }
-        }
-        .navigationTitle("Posts")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-/// Top-level Settings > Notifications hub: a category list (same row style as the main
-/// Settings screen) splitting notification prefs by feature - Chats (the pre-existing
-/// mode/sound/vibration page, moved here intact from Settings > Chats) and Wallet (own-address
-/// receive activity).
+/// Settings > Notifications, all on one page (owner, 2026-12-02; a page each for Chats, Wallet and
+/// Posts before): the master switch, sound and vibration, the wallet's, and the kinds of Posts activity.
+/// Chats, groups and public chats are switched on their own screens.
 struct NotificationsHubPage: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @EnvironmentObject var pushManager: PushNotificationManager
@@ -1548,20 +1511,10 @@ struct NotificationsHubPage: View {
                 .disabled(isEnablingPush)
             }
 
-            Section("Notifications") {
-                settingsCategoryRow("Chats", icon: "bubble.left.and.bubble.right", tint: .accentColor) {
-                    NotificationsSettingsView()
-                }
-                settingsCategoryRow("Wallet", icon: "banknote", tint: .accentColor) {
-                    WalletNotificationSettingsView()
-                }
-                // KaPosts' kinds; Public Chats rooms keep their own bells, in each room.
-                if KaPostsFeature.isEnabled {
-                    settingsCategoryRow("Posts", icon: AppTab.kaposts.icon, tint: .accentColor) {
-                        KaPostsNotificationSettingsView()
-                    }
-                }
-            }
+            SoundNotificationSection()
+            WalletNotificationSection()
+            // Posts' kinds; public chats keep their own bells, in each room.
+            if KaPostsFeature.isEnabled { PostsNotificationSection() }
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
@@ -1645,16 +1598,15 @@ struct NotificationsHubPage: View {
     }
 }
 
-/// Settings > Notifications > Wallet: the own-address receive-activity toggle (see
+/// Settings > Notifications, the Wallet section: the own-address receive-activity toggle (see
 /// AddressActivityNotifier), and this account's switch for its spending addresses' receives
 /// (moved here from Manage Addresses, owner's call 2026-11-20).
-struct WalletNotificationSettingsView: View {
+struct WalletNotificationSection: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject private var activityNotifier = AddressActivityNotifier.shared
 
     var body: some View {
-        Form {
-            Section {
+            Section("Wallet") {
                 Toggle("Address Activity", isOn: $settingsViewModel.settings.addressActivityNotificationsEnabled)
                     .onChange(of: settingsViewModel.settings.addressActivityNotificationsEnabled) { _ in
                         settingsViewModel.saveSettings()
@@ -1672,19 +1624,16 @@ struct WalletNotificationSettingsView: View {
                     }
                 }
                 .disabled(!settingsViewModel.settings.addressActivityNotificationsEnabled)
+                .onAppear { activityNotifier.reloadSpendingSwitchForCurrentWallet() }
             }
-        }
-        .onAppear { activityNotifier.reloadSpendingSwitchForCurrentWallet() }
-        .navigationTitle("Wallet")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-struct NotificationsSettingsView: View {
+/// Settings > Notifications, the sound and vibration of every notification.
+struct SoundNotificationSection: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
 
     var body: some View {
-        Form {
             Section {
                 Toggle("Play sound", isOn: $settingsViewModel.settings.incomingNotificationSoundEnabled)
                     .onChange(of: settingsViewModel.settings.incomingNotificationSoundEnabled) { _ in
@@ -1702,9 +1651,6 @@ struct NotificationsSettingsView: View {
             } header: {
                 Text("Sound & Vibration")
             }
-        }
-        .navigationTitle("Chats")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -2756,7 +2702,7 @@ struct ConnectionSettingsView: View {
 // MARK: - Kaspa Node (quick access from Connection Status)
 
 /// A single dropdown for picking which node to connect to, right from the connection status
-/// sheet (tap the status dot) without navigating to Settings > Connection Settings: the default
+/// sheet (tap the status dot) without navigating to Settings > Advanced > Connection Settings: the default
 /// node (recommended), automatic discovery, or any address already saved in the IP Address Book
 /// there. Managing the address book itself (adding/removing/labeling entries) still lives in
 /// `ConnectionSettingsView` - this is a quick-select surface over that same underlying list, not
@@ -2770,7 +2716,7 @@ struct KaspaNodeQuickAccessSections: View {
         case defaultNode
         case saved(String)
         /// A trusted node address that's currently active but matches neither the default nor any
-        /// saved address book entry (e.g. entered as free text in Settings > Connection Settings) -
+        /// saved address book entry (e.g. entered as free text in Settings > Advanced > Connection Settings) -
         /// shown so the picker always reflects the real current state instead of silently
         /// misrepresenting it as "Automatic Scan".
         case custom(String)
@@ -4784,6 +4730,9 @@ struct CacheSettingsPage: View {
     @StateObject private var cache = CacheManager.shared
     @State private var pendingClear: CacheManager.Category?
     @State private var showClearAllConfirm = false
+    /// The contact photos' bytes on this device, nil while measuring.
+    @State private var contactPhotoBytes: Int64?
+    @State private var confirmRemoveContactPhotos = false
 
     var body: some View {
         Form {
@@ -4844,8 +4793,47 @@ struct CacheSettingsPage: View {
                 }
                 .disabled(cache.totalBytes <= 0)
             }
+
+            // Your own data, not cache: photos you assigned in Contacts. Their own section, with their
+            // own button: clearing the cache never touches them.
+            Section {
+                HStack {
+                    Label("Contact Photos", systemImage: "person.text.rectangle")
+                    Spacer()
+                    if let contactPhotoBytes {
+                        Text(CacheManager.formatted(contactPhotoBytes))
+                            .monospacedDigit()
+                            .foregroundColor(.secondary)
+                    } else {
+                        ProgressView()
+                    }
+                }
+                if (contactPhotoBytes ?? 0) > 0 {
+                    Button(role: .destructive) {
+                        confirmRemoveContactPhotos = true
+                    } label: {
+                        Text("Remove Contact Photos")
+                            .foregroundColor(.red)
+                    }
+                }
+            }
+            .task { await measureContactPhotos() }
+            .sheet(isPresented: $confirmRemoveContactPhotos) {
+                ConfirmActionSheet(
+                    title: AppLocalization.string("Remove Contact Photos?"),
+                    confirmTitle: AppLocalization.string("Remove"),
+                    confirmSubtitle: String(
+                        format: AppLocalization.string("Frees %@. Saved addresses keep their names; they show the avatar their owner set instead."),
+                        CacheManager.formatted(contactPhotoBytes ?? 0)
+                    ),
+                    confirmSystemImage: "trash"
+                ) {
+                    AddressBookManager.shared.removeAllPhotos()
+                    Task { await measureContactPhotos() }
+                }
+            }
         }
-        .navigationTitle("Cache")
+        .navigationTitle("Cache & Photos")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cache.refreshSizes() }
         .task { await cache.refreshSizes() }
@@ -4869,5 +4857,11 @@ struct CacheSettingsPage: View {
                 Task { await cache.clearAll() }
             }
         }
+    }
+
+    private func measureContactPhotos() async {
+        contactPhotoBytes = await Task.detached(priority: .utility) {
+            AddressBookManager.photosBytesOnDevice()
+        }.value
     }
 }

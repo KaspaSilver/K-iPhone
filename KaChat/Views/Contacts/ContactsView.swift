@@ -8,7 +8,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 
-/// Your Domains, as a card on the Wallet tab (owner's call, 2026-11-19: it moved there from
+/// Your Usernames, one of the Wallet tab's squares (owner's call, 2026-11-19: it moved there from
 /// Profile, beside the Chatting Address card, as KaPay has it). Only .kachat names since
 /// 2026-11-23 (owner's call: every other name service is gone): the row counts the account's
 /// names and opens them (`KachatLiveDomainsTab`: claim, renew, list, set as primary).
@@ -29,38 +29,33 @@ struct YourDomainsCard: View {
                     .navigationTitle("Your Usernames")
                     .navigationBarTitleDisplayMode(.inline)
             } label: {
-                HStack {
-                    Label("Your Usernames", systemImage: "at")
-                        .foregroundColor(.primary)
-                    Spacer()
-                    // one of them expired and is in grace (owner, 2026-11-27)
-                    if !expiredNames.expired.isEmpty {
-                        Label(expiredNames.expired.count == 1
-                              ? AppLocalization.string("1 Expired")
-                              : String(format: AppLocalization.string("%lld Expired"), expiredNames.expired.count),
-                              systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundColor(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.red))
-                    }
-                    Text("\(max(kachatOwnedCount, expiredNames.expired.count))")
-                        .foregroundColor(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                .padding(16)
-                .contentShape(Rectangle())
+                WalletSquare(
+                    title: "Your Usernames",
+                    systemImage: "at",
+                    detail: AnyView(Text(verbatim: "\(max(kachatOwnedCount, expiredNames.expired.count))").foregroundColor(.secondary)),
+                    badge: expiredNames.expired.isEmpty ? nil : AnyView(expiredBadge)
+                )
             }
             .buttonStyle(.plain)
-            .background(glassBackground(cornerRadius: 18))
             // Reloads whenever the registry moves (a name bought, renewed or transferred lands).
             .task(id: "\(walletAddress)-\(kachatRegistry.revision)") {
                 await loadKachatOwnedCount(walletAddress)
             }
         }
+    }
+
+    /// One of them expired and is in grace (owner, 2026-11-27).
+    private var expiredBadge: some View {
+        Text(verbatim: expiredNames.expired.count == 1
+             ? AppLocalization.string("1 Expired")
+             : String(format: AppLocalization.string("%lld Expired"), expiredNames.expired.count))
+            .font(.caption.weight(.bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .foregroundColor(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.red))
     }
 
     private func loadKachatOwnedCount(_ address: String) async {
@@ -713,7 +708,7 @@ struct ChattingAddressManageView: View {
 /// SpendingAddressPrivateKeyView, but reads the wallet's own root private key rather than a
 /// derived spending key, since the identity address isn't part of the spending-chain derivation.
 /// Gated by `biometricSeedPhraseEnabled` (not `biometricSpendingKeyEnabled`) since this is the
-/// wallet's primary key, matching the same higher-stakes gate as Settings > Back Up Account.
+/// wallet's primary key, matching the same higher-stakes gate as Settings > Account.
 private struct ChattingAddressPrivateKeyView: View {
     let address: String
     @Environment(\.dismiss) private var dismiss
@@ -980,6 +975,8 @@ struct WithdrawKaspaView: View {
     var isCompoundMode: Bool = false
     /// Pre-fills the recipient (Address Book > Send KAS); it stays editable.
     var prefillAddress: String? = nil
+    /// What the pre-filled address is called, when nothing else names it (Donate to K).
+    var prefillName: String? = nil
     /// Someone's payment request (a tapped or pasted link): its address is locked in, its amount
     /// and memo filled in. A request pasted into the recipient field does the same.
     var paymentRequest: PaymentRequest? = nil
@@ -1497,6 +1494,7 @@ struct WithdrawKaspaView: View {
     /// The recipient's name: the domain it resolved from, else its Address Book name.
     private var recipientName: String? {
         resolvedDomain ?? AddressBookManager.shared.entry(for: effectiveAddress)?.customName
+            ?? (effectiveAddress == prefillAddress ? prefillName : nil)
     }
 
     // MARK: Step 4 - Review
@@ -2012,17 +2010,16 @@ enum ProfileQRCodeCache {
 
 // MARK: - Profile Help screen
 
-/// All the app's guides in one place, reached from Settings > Help: the first-run Welcome
+/// All the app's guides in one place, reached from Settings > Help & About: the first-run Welcome
 /// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names and kUSDT
 /// guides (back 2026-11-21).
-struct ProfileHelpView: View {
+struct HelpGuidesSection: View {
     let onWelcomeGuide: () -> Void
     /// KaPay's .kachat Names Guide (back 2026-11-21 with the .kachat market), full screen.
     @State private var showKachatSetupGuide = false
 
     var body: some View {
-        List {
-            Section {
+            Section("Help") {
                 helpRow(
                     icon: "sparkles",
                     title: "Welcome Guide",
@@ -2038,6 +2035,9 @@ struct ProfileHelpView: View {
                 ) {
                     showKachatSetupGuide = true
                 }
+                .fullScreenCover(isPresented: $showKachatSetupGuide) {
+                    KachatSetupGuideView { showKachatSetupGuide = false }
+                }
                 NavigationLink {
                     TokenGuideView()
                 } label: {
@@ -2046,12 +2046,6 @@ struct ProfileHelpView: View {
                                  showsChevron: false)
                 }
             }
-        }
-        .navigationTitle("Help")
-        .navigationBarTitleDisplayMode(.large)
-        .fullScreenCover(isPresented: $showKachatSetupGuide) {
-            KachatSetupGuideView { showKachatSetupGuide = false }
-        }
     }
 
     private func helpRow(

@@ -1099,7 +1099,7 @@
 "Keep your passphrase apart" = "Mantenha sua frase secreta separada";
 "Store it away from your 12 or 24 words. You need both, and losing either one loses the account." = "Guarde-a longe das suas 12 ou 24 palavras. Você precisa das duas, e perder qualquer uma significa perder a conta.";
 "You can see it again" = "Você pode vê-las de novo";
-"Your 12 or 24 words stay available in Settings > Back Up Account." = "Suas 12 ou 24 palavras continuam disponíveis em Configurações > Fazer backup da conta.";
+"Your 12 or 24 words stay available in Settings > Account." = "Suas 12 ou 24 palavras continuam disponíveis em Configurações > Conta.";
 "Backup Hygiene" = "Boas práticas de backup";
 "Let's ensure your account is backed up in case you lose access to your phone." = "Vamos garantir que sua conta tenha backup, caso você perca o acesso ao celular.";
 "Enter these %lld of your 12 or 24 words. Each box shows the word's number." = "Digite estas %lld das suas 12 ou 24 palavras. Cada campo mostra o número da palavra.";
@@ -1540,6 +1540,7 @@
 "Import CSV" = "Importar CSV";
 "Import Failed" = "Falha na importacao";
 "KAS Price" = "Preco do KAS";
+"Kaspa Price" = "Preço da Kaspa";
 "No Cold Storage Accounts" = "Nenhuma conta de armazenamento a frio";
 "No Transactions Yet" = "Ainda nenhuma transacao";
 "No addresses discovered yet." = "Nenhum endereco descoberto ainda.";
@@ -1844,7 +1845,6 @@
 "Import failed. Check the CSV format" = "Falha na importação. Verifique o formato do CSV";
 "Notes (optional)" = "Notas (opcional)";
 "Value" = "Valor";
-"24h change not available yet" = "Variação de 24h ainda não disponível";
 "Rank" = "Posição";
 "Market Cap" = "Capitalização de mercado";
 "Not enough history yet - check back after a few days of activity." = "Ainda não há histórico suficiente - volte depois de alguns dias de atividade.";
@@ -2795,10 +2795,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Obter um nome de usuário";
 "What Tip sends, on a post and in a chat." = "O que Gorjeta envia, em uma publicação e em um chat.";
-"Tip this contact, as set in Settings > Customization > Tipping." = "Dar gorjeta a este contato, como definido em Configurações > Personalização > Gorjetas.";
+"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Dar gorjeta a este contato, como definido em Configurações > Conversas e posts > Gorjetas.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Gorjeta envia kUSDT para o endereço de chat da pessoa. Gorjetas em kUSDT não são contadas em uma publicação.";
-"Set what Tip sends in Settings > Customization > Tipping." = "Escolha o que Gorjeta envia em Configurações > Personalização > Gorjetas.";
-"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping." = "A gorjeta não foi enviada: a menor gorjeta que a rede aceita é %@. Altere sua gorjeta padrão em Configurações > Personalização > Gorjetas.";
+"Set what Tip sends in Settings > Chats & Posts > Tipping." = "Escolha o que Gorjeta envia em Configurações > Conversas e posts > Gorjetas.";
+"Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "A gorjeta não foi enviada: a menor gorjeta que a rede aceita é %@. Altere sua gorjeta padrão em Configurações > Conversas e posts > Gorjetas.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Gorjetas do seu Chatting Address contam na publicação e você aparece entre quem deu gorjeta. De outro endereço uma gorjeta é privada: o autor recebe e vê no chat de vocês, mas ela não conta na publicação nem cita você. Uma gorjeta em um chat também sai daqui.";
 
 /* KaPost feed button (2026-11-23) */
@@ -3280,7 +3280,7 @@
 "Other Languages" = "Outros idiomas";
 "How a Room You Create Works" = "Como funciona uma sala criada por você";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Quem digitar o mesmo nome entra na mesma sala. Ela não tem dono nem convite.";
-"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps up to 3 days on your phone." = "Nenhum indexador guarda o histórico dela. O K lê da rede Kaspa enquanto a sala está aberta e guarda até 3 dias no seu telefone.";
+"No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Nenhum indexador guarda o histórico dela. O K lê da rede Kaspa enquanto a sala está aberta e guarda no seu telefone.";
 "No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Sem notificações com o K fechado. Com o sino ligado, o K avisa só enquanto está aberto.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Tudo o que é dito lá é público: qualquer pessoa pode ler na rede Kaspa.";
 "Create Room" = "Criar sala";
@@ -3407,7 +3407,7 @@
 "No spendable UTXOs at this address" = "Nenhum UTXO para gastar neste endereço";
 "Insufficient funds to cover that amount plus the network fee" = "Saldo insuficiente para cobrir esse valor mais a taxa de rede";
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Este envio precisaria de %lld UTXOs, mas o KasSigner suporta apenas %lld entradas por transação. Envie um valor menor ou consolide este endereço antes.";
-"There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet." = "Não há um indexador de Publicações para a testnet. Desative a Testnet em Ajustes > Configurações de conexão para ler e publicar na mainnet.";
+"There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Não há um indexador de Publicações para a testnet. Desative a Testnet em Ajustes > Avançado para ler e publicar na mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "O servidor de Publicações não está respondendo. Mostrando publicações salvas e novas da rede.";
 "Opens Posts, where everyone's posts are." = "Abre Publicações, onde estão as publicações de todos.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Publicações, Chats públicos e Xadrez também são lidos deste indexador.";
@@ -3744,3 +3744,16 @@
 "Create Portfolio" = "Criar portfólio";
 "You don't have a portfolio yet. Create one to add transactions to it." = "Você ainda não tem um portfólio. Crie um para adicionar transações a ele.";
 "Open Stripe's Payment Page" = "Abrir a página de pagamento da Stripe";
+"Forever" = "Para sempre";
+"Assets" = "Ativos";
+"Buy with Debit Card" = "Comprar com cartão de débito";
+"What is KasSigner?" = "O que é o KasSigner?";
+"Transact" = "Transação";
+"Account" = "Conta";
+"Chats & Posts" = "Conversas e posts";
+"Help & About" = "Ajuda e sobre";
+"Theme" = "Tema";
+"Cache & Photos" = "Cache e fotos";
+/* Settings > Advanced */
+"Advanced Settings" = "Avançado";
+"Donate to K" = "Doar para o K";

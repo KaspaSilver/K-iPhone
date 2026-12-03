@@ -45,24 +45,18 @@ struct PublicChatMessage: Identifiable, Equatable {
 }
 
 /// Local-only, per-wallet store for KaChat 2.0 Public Chat channel data.
-/// Never part of the Nextcloud archive either: public chat channels are public, on-chain,
-/// and ephemeral (retention-pruned locally), matching the Android client's local-only Room
-/// tables for the same feature.
+/// Never part of the Nextcloud archive either: public chat channels are public and on-chain.
+/// Messages are kept for good (owner, 2026-12-02), until the room is deleted or the indexer no
+/// longer has them; only the machinery rooms are pruned by age.
 final class PublicChatStore {
     static let shared = PublicChatStore()
 
-    /// Hard cap on how long any channel's messages are retained locally, regardless
-    /// of the per-channel setting - matches Android's `PublicChatRetention.MAX_MILLIS`.
-    static let maxRetentionMillis: Int64 = 3 * 24 * 60 * 60 * 1000
+    /// How much history a room loads by itself when it's opened, and how long the machinery rooms
+    /// (chess arena, bots, arcade) are kept. Older messages of a room load on "Load earlier
+    /// messages", and nothing in a chat room is removed for its age (owner, 2026-12-02).
+    static let backfillWindowMillis: Int64 = 30 * 24 * 60 * 60 * 1000
 
-    /// Retention for the FEATURED, indexer-tracked rooms (#kaspa / #report-bugs): the KaChat
-    /// indexer holds 30 days of history for them, and the room should always show everything
-    /// the indexer holds — the old 3-day cap silently pruned days 4-30 locally even though the
-    /// backfill had fetched them.
-    static let indexerRetentionMillis: Int64 = 30 * 24 * 60 * 60 * 1000
-
-    /// Default retention applied when a channel is first joined - a conservative starting point
-    /// for a fresh install; users can raise it up to `maxRetentionMillis` via the retention sheet.
+    /// Saved with each room by the store's schema; no longer used.
     static let defaultRetentionMillis: Int64 = 3 * 60 * 60 * 1000
 
     private let container: NSPersistentContainer
@@ -1257,16 +1251,15 @@ final class PublicChatStore {
 
     // MARK: - Retention pruning
 
-    /// Prune messages in each joined channel older than that channel's retention window
-    /// (capped at `maxRetentionMillis`). Call periodically (e.g. on scan / app-active).
-    /// Returns whether anything was actually deleted, so the once-a-second room poll can skip its
-    /// follow-up message re-fetch/re-map when nothing expired (see `pruneNowAndRefresh`).
+    /// Prunes the machinery rooms (the chess arena and the like) to their 30-day window. Rooms
+    /// people read are never pruned: their messages are kept for good, like posts. Returns
+    /// whether anything was deleted.
     @discardableResult
     func pruneExpiredMessages() async -> Bool {
         guard isLoaded, let store = currentStore else { return false }
         let nowMillis = Int64(Date().timeIntervalSince1970 * 1000)
         // Read on the caller's side: these are the service's main-actor sets.
-        let fullWindowChannels = PublicChatService.indexerTrackedChannels.union(PublicChatService.serviceChannels)
+        let machineryRooms = PublicChatService.serviceChannels.union(PublicChatService.hiddenIndexerRooms)
         let viewContext = self.viewContext
         // Off the main thread: two batch deletes per channel every prune, and it used to run
         // every 30 s while a room was open and after every merge, all on main.
@@ -1280,18 +1273,10 @@ final class PublicChatStore {
             var didDelete = false
             let channelRequest = NSFetchRequest<CDPublicChatChannel>(entityName: CDPublicChatChannel.entityName)
             let channels = (try? context.fetch(channelRequest)) ?? []
-            for channel in channels {
-                // Indexer-tracked channels keep the indexer's FULL 30-day window (the gear is
-                // hidden for them in the UI; the indexer serves 30 days and the room should
-                // always show all of it). Other channels keep the user setting, 3-day cap.
-                // The chess arena too: every phone must hold the same rooms, and the rooms are
-                // whatever the indexer's 30-day window holds. With the short default here, a
-                // phone forgot yesterday's rooms overnight and offered a room number the
-                // others had moved past.
-                let retention = fullWindowChannels.contains(channel.channelName)
-                    ? Self.indexerRetentionMillis
-                    : min(channel.retentionMillis, Self.maxRetentionMillis)
-                let cutoff = nowMillis - retention
+            for channel in channels where machineryRooms.contains(channel.channelName) {
+                // Every phone must hold the same chess rooms, and the rooms are whatever this
+                // window holds: a phone holding less offered a room number the others had moved past.
+                let cutoff = nowMillis - Self.backfillWindowMillis
                 // Reactions age out on the same clock as their channel's messages - once the
                 // message a reaction targets is pruned there's nothing to render it on, and the
                 // tombstones' replay-idempotency job (see the Reactions section) only matters

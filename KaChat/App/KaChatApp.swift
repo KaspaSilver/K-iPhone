@@ -1348,6 +1348,12 @@ enum TokenRoute {
     static var pending: String?
 }
 
+/// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
+/// the tab opens it once it shows.
+enum InsideTabRoute {
+    static var pending: AppTab?
+}
+
 /// Public Chats and KaPosts left the app on 2026-10-24 (`runOnce`), then the wallet features
 /// (`runOnceV2`). What Public Chats and KaPosts kept on this phone - each
 /// account's public room history (its own SQLite file) and the KaPosts drafts, follows, mutes and
@@ -1701,6 +1707,8 @@ extension Notification.Name {
     static let openOwnAddress = Notification.Name("openOwnAddress")
     /// A token's Manage screen (a "Received kUSDT" notification): `TokenRoute.pending` names it.
     static let openToken = Notification.Name("openToken")
+    /// A screen inside a dock tab (`InsideTabRoute`).
+    static let openInsideTab = Notification.Name("openInsideTab")
     static let openGroup = Notification.Name("openGroup")
     /// A KaPosts post or notification: the KaPosts tab (`KaPostsDeepLink` says what to open).
     static let openKaPost = Notification.Name("openKaPost")
@@ -1910,7 +1918,7 @@ enum WindowAppearance {
         applyToAllWindows()
     }
 
-    /// A change in Settings > Customization.
+    /// A change in Settings > Appearance.
     static func set(_ appearance: AppAppearance) {
         style = uiStyle(for: appearance)
         applyToAllWindows()

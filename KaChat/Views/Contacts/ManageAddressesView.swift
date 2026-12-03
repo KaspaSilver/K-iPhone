@@ -2224,7 +2224,7 @@ private struct SpendingAddressPrivateKeyView: View {
 }
 
 /// Transaction history for a single spending address. Tapping a transaction opens it
-/// directly on whichever block explorer is selected in Settings > Connection > Kaspa
+/// directly on whichever block explorer is selected in Settings > Advanced > Kaspa
 /// Explorer, rather than showing an in-app detail screen.
 struct SpendingAddressTransactionHistoryView: View {
     let entry: SpendingAddressEntry

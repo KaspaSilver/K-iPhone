@@ -141,7 +141,7 @@ private struct KaPostsUnavailableView: View {
             Text("Posts aren't available on Testnet yet")
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            Text("There is no Posts indexer for testnet. Turn off Testnet in Settings > Connection Settings to read and post on mainnet.")
+            Text("There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -153,7 +153,7 @@ private struct KaPostsUnavailableView: View {
 }
 
 struct KaPostsView: View {
-    /// Kaspa Hub's switched-off sections (Settings > Customization > Kaspa Hub): with Posts off,
+    /// Kaspa Hub's switched-off sections (Settings > Appearance > Kaspa Hub): with Posts off,
     /// Profile keeps only who you are (owner, 2026-11-28).
     @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
     private var postsOn: Bool { !DockLayout.hiddenSet(from: hubHiddenRaw).contains(.kaposts) }
@@ -298,6 +298,8 @@ struct KaPostsView: View {
     }
 
     @State private var selectedFeed: FeedTab = .feed
+    /// The title's feed menu.
+    @State private var titleMenu = TitleMenu()
     /// This session's posts (composer output), merged into the feed by time. A card still held,
     /// going out or failed exists only here; its words are kept by `KaPostsHeldPostStore`.
     @State private var posts: [DraftPost] = []
@@ -786,6 +788,7 @@ struct KaPostsView: View {
                 createPostButton
             }
         }
+        .overlay { if rootMode == .feed { TitleMenuOverlay(menu: titleMenu) } }
         .overlay(alignment: .bottom) {
             toastOverlay
         }
@@ -1072,7 +1075,7 @@ struct KaPostsView: View {
             Divider()
         }
         // Search top right (owner, 2026-12-02: no menu up here). Bookmarks, Drafts and Scheduled are in
-        // the action button (`createPostButton`), Muted and Blocked in Settings > Posts.
+        // the action button (`createPostButton`), Muted and Blocked in Settings > Chats & Posts.
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button {
@@ -1121,7 +1124,7 @@ struct KaPostsView: View {
     /// tap it and pick Following, Feed or Popular. The tab beside it says which one you're in.
     private var feedPickerTitle: some View {
         TitlePicker(title: "Posts", options: FeedTab.allCases, selection: $selectedFeed,
-                    name: { $0.title }, icon: { $0.icon })
+                    name: { $0.title }, icon: { $0.icon }, menu: titleMenu)
     }
 
     // MARK: - Feed content
@@ -5805,7 +5808,7 @@ struct KaPostsView: View {
     /// The default tip is under what the network takes (`instantTipMinimumSompi`), say from an
     /// older build that saved any amount.
     private func instantTipTooSmall() {
-        instantTipFailed(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Customization > Tipping."),
+        instantTipFailed(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping."),
                                 KaPostsSettingsView.instantTipMinimumText))
     }
 
@@ -8842,7 +8845,7 @@ struct KaPostTipFlow: View {
                         subtitle: tip == nil ? WalletToken.kusdt.symbol : AppLocalization.string("Not counted on the post"),
                         amount: tokens.balance(of: .kusdt).map { TokenAmount.amount($0, token: .kusdt) }
                     ) { pick(.kusdt) }
-                    Text("Set what Tip sends in Settings > Customization > Tipping.")
+                    Text("Set what Tip sends in Settings > Chats & Posts > Tipping.")
                         .font(.footnote)
                         .foregroundColor(.secondary)
                         .padding(.top, 4)

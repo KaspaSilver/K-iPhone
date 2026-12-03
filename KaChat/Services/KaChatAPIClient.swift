@@ -29,7 +29,7 @@ extension KasiaAPIClientError: LocalizedError {
 /// Policy:
 /// - Failures (transport error, non-2xx, decode error) always log, with full detail.
 /// - Slow successes (total time above `slowRequestMs`) always log, tagged SLOW.
-/// - All other successes log only while Settings > Diagnostics > "Verbose API Logging" is on;
+/// - All other successes log only while Settings > Advanced > Diagnostics > "Verbose API Logging" is on;
 ///   otherwise they fold into a one-line rollup emitted at most once per 60s (and only when at
 ///   least one request happened), so silence still reads as health rather than death.
 private final class APIRequestLogGate: @unchecked Sendable {

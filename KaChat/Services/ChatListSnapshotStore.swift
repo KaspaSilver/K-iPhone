@@ -90,7 +90,48 @@ enum ChatListSnapshotStore {
         write(sealed, walletAddress: walletAddress, directory: directory)
     }
 
+    /// The pinned groups and public chats as last shown, so their circles are there the moment K
+    /// opens: both come from stores that take a second to open (chats are in the snapshot above, bots
+    /// are always known). Sealed like it, since it holds group names.
+    struct Pins: Codable, Equatable {
+        struct Pin: Codable, Equatable {
+            /// The group's id, or the room's name.
+            let id: String
+            let name: String
+            let unread: Int
+        }
+        var groups: [Pin] = []
+        var rooms: [Pin] = []
+    }
+
+    static func loadPins(walletAddress: String) -> Pins {
+        guard let key = sealingKey(for: walletAddress),
+              let url = pinsURL(walletAddress, defaultDirectory),
+              let sealed = try? Data(contentsOf: url),
+              let data = try? CryptoUtils.decrypt(sealed, using: key),
+              let pins = try? JSONDecoder().decode(Pins.self, from: data) else { return Pins() }
+        return pins
+    }
+
+    static func savePins(_ pins: Pins, walletAddress: String) {
+        guard let key = sealingKey(for: walletAddress),
+              let directory = defaultDirectory, let url = pinsURL(walletAddress, directory),
+              let data = try? JSONEncoder().encode(pins),
+              let sealed = try? CryptoUtils.encrypt(data, using: key) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? sealed.write(to: url, options: .atomic)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        var excluded = url
+        try? excluded.setResourceValues(values)
+    }
+
+    private static func pinsURL(_ walletAddress: String, _ directory: URL?) -> URL? {
+        fileURL(walletAddress, directory)?.deletingPathExtension().appendingPathExtension("pins")
+    }
+
     static func clear(walletAddress: String, directory: URL? = defaultDirectory) {
+        if let pins = pinsURL(walletAddress, directory) { try? FileManager.default.removeItem(at: pins) }
         if let url = fileURL(walletAddress, directory) {
             try? FileManager.default.removeItem(at: url)
             try? FileManager.default.removeItem(at: url.deletingPathExtension().appendingPathExtension(plaintextExtension))

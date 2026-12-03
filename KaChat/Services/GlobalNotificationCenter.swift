@@ -389,7 +389,7 @@ extension Notification.Name {
 /// Profile's bell: the unseen count across KaPosts activity and the wallet's notifications.
 struct AllNotificationsBadge {
     @MainActor static var count: Int {
-        // Posts switched off (Settings > Customization > Kaspa Hub): its activity doesn't count
+        // Posts switched off (Settings > Appearance > Kaspa Hub): its activity doesn't count
         (KaPostsFeature.isEnabled ? KaPostsNotificationCenter.shared.unseenCount : 0)
             + GlobalNotificationCenter.shared.unreadCount
     }
