@@ -53,9 +53,6 @@ struct MainTabView: View {
     // The dock's badges follow it through `DockBadgeSync` (audit 2026-11-24 #29).
     /// The dock's tabs, as Customize Dock arranged them (Kaspa Hub always among them).
     @ObservedObject private var layout = DockLayout.shared
-    /// The dot on the dock's Settings icon (owner's call, 2026-11-23). Publishes only when the
-    /// color changes.
-    @ObservedObject private var connection = ConnectionHealth.shared
     /// The yellow dot on the dock's Profile icon while the account's backup is owed.
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @Environment(\.colorScheme) private var colorScheme
@@ -83,11 +80,6 @@ struct MainTabView: View {
                                     backupOwed: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress),
                                     selected: selectedTab == tab.tag,
                                     dark: colorScheme == .dark))
-                            } else if tab == .settings {
-                                // the gear with the connection dot: green connected, red not
-                                Image(uiImage: SettingsDockIcon.image(dot: connection.uiColor,
-                                                                      selected: selectedTab == tab.tag,
-                                                                      dark: colorScheme == .dark))
                             } else if tab == .kachatNames {
                                 // the ".kachat" wordmark, small enough to sit between the tabs
                                 Image(uiImage: KachatTabIcon.image(side: 24, fontScale: 0.42))
@@ -117,6 +109,8 @@ struct MainTabView: View {
                 openHubSection(tab)
             }
         }
+        // Profile held: the saved accounts, to slide into (owner, 2026-12-03)
+        .overlay { AccountMenu() }
         // a section closed (Kasshi's X): back to the tab you came from, never a Hub screen
         .onReceive(HubRouter.shared.$openSection) { section in
             guard section == nil, selectedTab == AppTab.hub.tag else { return }
@@ -281,6 +275,7 @@ struct MainTabView: View {
             Haptics.impact(.light)
             withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { showHubMenu = true }
         }
+        interceptor.profileIndex = { layout.dock.firstIndex(of: .profile) }
         // the tap only opens or closes the menu: caught before the bar, so its glass stays put
         interceptor.catchesTouch = {
             showHubMenu || selectedTab == AppTab.hub.tag || HubRouter.shared.openSection == nil
@@ -428,8 +423,8 @@ struct MainTabView: View {
         if newValue == selectedTab, newValue == AppTab.chats.tag {
             NotificationCenter.default.post(name: .chatsTabReselected, object: nil)
         }
-        // KaPosts tapped again (or after another tab): the feed back to its top, as in KaPost
-        if newValue == AppTab.kaposts.tag {
+        // Posts tapped again: the feed back to its top. From another tab it's as you left it.
+        if newValue == selectedTab, newValue == AppTab.kaposts.tag {
             NotificationCenter.default.post(name: .kaPostsScrollFeedToTop, object: nil)
         }
         selectedTab = newValue
@@ -676,6 +671,9 @@ private struct KaPostsRoutes: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .kaPostsSelectDockTab)) { note in
                 guard let tab = note.object as? AppTab else { return }
                 if tab == .kaposts, !KaPostsFeature.isEnabled { KaPostsDeepLink.clearPending(); return }
+                // Posts or Profile tapped on the dock copy over their own screens: those have closed, and
+                // what was under them stays where it was
+                if tab == KaPostsDockRouter.shared.selectedTab, tab == .kaposts || tab == .profile { return }
                 show(tab)
             }
             // A bot challenge from a post's card (`ChessBotLinks.open`): the Games tab, which opens
@@ -767,11 +765,14 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     /// Kaspa Hub held (owner, 2026-12-02): whether it has a menu to slide into, and bringing it up.
     var canHold: () -> Bool = { false }
     var onHubHold: () -> Void = {}
+    /// Profile's place on the dock: held, it brings up the saved accounts (`AccountMenu`).
+    var profileIndex: () -> Int? = { nil }
 
     private weak var original: UITabBarControllerDelegate?
     private weak var installedOn: UITabBarController?
     private var recognizer: UITapGestureRecognizer?
     private var hold: HubHoldRecognizer?
+    private var profileHold: HubHoldRecognizer?
 
     /// A sign-out: the closures holding the last session's tab view go (audit 2026-11-27 L22);
     /// the next session's tabs install their own.
@@ -781,6 +782,8 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         onHubTap = {}
         canHold = { false }
         onHubHold = {}
+        profileIndex = { nil }
+        AccountMenuState.shared.isPresented = false
     }
 
     /// Puts the interceptor on the dock's tab bar controller, once it exists. Safe to call again.
@@ -792,7 +795,7 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         }
         if installedOn !== tabs || recognizer?.view !== tabs.tabBar {
             if let old = recognizer { old.view?.removeGestureRecognizer(old) }
-            if let old = hold { old.view?.removeGestureRecognizer(old) }
+            for old in [hold, profileHold].compactMap({ $0 }) { old.view?.removeGestureRecognizer(old) }
             let tap = UITapGestureRecognizer(target: self, action: #selector(caughtTap(_:)))
             tap.delegate = self
             tap.cancelsTouchesInView = true
@@ -807,6 +810,12 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
             // a quick tap is still a tap, once it's not a hold
             tap.require(toFail: hold)
             self.hold = hold
+            let profileHold = HubHoldRecognizer(target: self, action: #selector(heldProfile(_:)))
+            profileHold.delegate = self
+            profileHold.cancelsTouchesInView = true
+            profileHold.delaysTouchesBegan = true
+            tabs.tabBar.addGestureRecognizer(profileHold)
+            self.profileHold = profileHold
         }
         installedOn = tabs
     }
@@ -831,9 +840,28 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         }
     }
 
+    @objc private func heldProfile(_ hold: HubHoldRecognizer) {
+        let point = hold.location(in: nil)
+        let menu = AccountMenuState.shared
+        switch hold.state {
+        case .began:
+            Haptics.impact(.light)
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { menu.isPresented = true }
+            menu.slide(to: point)
+        case .changed: menu.slide(to: point)
+        case .ended: menu.release(at: point, movedAway: hold.distance > 40)
+        case .cancelled: menu.slide(to: nil)
+        default: break
+        }
+    }
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === profileHold {
+            guard let bar = installedOn?.tabBar, let frame = itemFrame(at: profileIndex(), in: bar) else { return false }
+            return frame.contains(touch.location(in: bar))
+        }
         guard gestureRecognizer === hold ? canHold() : (gestureRecognizer === recognizer && catchesTouch()),
-              let bar = installedOn?.tabBar, let frame = hubItemFrame(in: bar) else { return false }
+              let bar = installedOn?.tabBar, let frame = itemFrame(at: hubIndex(), in: bar) else { return false }
         return frame.contains(touch.location(in: bar))
     }
 
@@ -841,16 +869,16 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     /// takes never reaches them.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === recognizer || gestureRecognizer === hold,
-              other !== recognizer, other !== hold, let bar = installedOn?.tabBar,
+        guard gestureRecognizer === recognizer || gestureRecognizer === hold || gestureRecognizer === profileHold,
+              other !== recognizer, other !== hold, other !== profileHold, let bar = installedOn?.tabBar,
               let view = other.view else { return false }
         return view.isDescendant(of: bar)
     }
 
-    /// Kaspa Hub's button on the bar: the bar's buttons, left to right, one per tab. Nil (and so
-    /// nothing caught) when they can't be told apart.
-    private func hubItemFrame(in bar: UITabBar) -> CGRect? {
-        guard let index = hubIndex(), let count = bar.items?.count, count > 0 else { return nil }
+    /// A tab's button on the bar: the bar's buttons, left to right, one per tab. Nil (and so nothing
+    /// caught) when they can't be told apart.
+    private func itemFrame(at index: Int?, in bar: UITabBar) -> CGRect? {
+        guard let index, let count = bar.items?.count, count > 0 else { return nil }
         var buttons: [UIView] = []
         var queue: [UIView] = [bar]
         while let view = queue.popLast() {
@@ -928,7 +956,7 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     }
 }
 
-/// Kaspa Hub held, or pressed and slid up: begins after a moment, or as soon as the finger heads for the
+/// Kaspa Hub or Profile held, or pressed and slid up: begins after a moment, or as soon as the finger heads for the
 /// menu, then follows it. Lifted before that it fails, and the touch is a tap; slid sideways it fails
 /// too, and the bar has its own drag.
 final class HubHoldRecognizer: UIGestureRecognizer {

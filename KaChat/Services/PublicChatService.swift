@@ -65,7 +65,7 @@ final class PublicChatService: ObservableObject {
 
     /// Rooms the operator added on the indexer (owner, 2026-11-25): what its `/broadcast-channels`
     /// reports beyond the built-in rooms, so a room added in the indexer's panel becomes a default
-    /// room in K's Add Room list (owner, 2026-11-26: offered, never joined for anyone) - with no
+    /// room in K's Add Public Chat list (owner, 2026-11-26: offered, never joined for anyone) - with no
     /// app update. The machinery rooms and retired names are left out. A room the indexer drops
     /// stops being a default: joined, it stays as an ordinary room; switched off, it's left.
     nonisolated static var indexerDefaultChannels: [String] {
@@ -332,7 +332,7 @@ final class PublicChatService: ObservableObject {
     /// Asks the app-wide public chat indexer which rooms it tracks (`/broadcast-channels`), at
     /// most once an hour per indexer - on app open and wallet switch. An indexer without the
     /// endpoint answers nothing and the set keeps what it learned from served rows.
-    /// `maxAge` is shorter where a new room is looked for (Add Room: a minute).
+    /// `maxAge` is shorter where a new room is looked for (Add Public Chat: a minute).
     func refreshIndexerTrackedRooms(maxAge: TimeInterval = 3600) {
         let base = AppSettings.load().publicChatIndexerURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !base.isEmpty else { return }
@@ -2429,7 +2429,8 @@ final class PublicChatService: ObservableObject {
             guard let before = olderHistoryCursor[channel], !base.isEmpty else { break }
             let held = await store.messages(forChannel: channel, newestLimit: wanted)
             guard isCurrentWallet(generation) else { return true }
-            if held.count >= wanted, let oldestHeld = held.map(\.blockTime).min(), oldestHeld >= before { break }
+            // the cursor is the last page's oldest row plus one, so a window ending exactly on that row is full
+            if held.count >= wanted, let oldestHeld = held.map(\.blockTime).min(), oldestHeld >= before - 1 { break }
             do {
                 let page = try await PublicChatIndexerClient.fetchHistoryPage(
                     baseURL: base, channel: channel, before: before, isBackfill: true

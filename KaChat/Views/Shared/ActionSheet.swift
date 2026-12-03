@@ -1198,7 +1198,7 @@ struct PinnedListHeader: View {
 /// hold it, slide to one and let go. The tab beside it names the one you're in. Posts' feeds and the
 /// Chats list use it; it replaced their cycle buttons, which made you tap through the ones in between.
 /// The menu is the action button's panel, never the system's glass one: the screen draws it over
-/// everything with `TitleMenuOverlay`, sharing one `TitleMenu`.
+/// everything with `PanelMenuOverlay`, sharing one `PanelMenu`.
 struct TitlePicker<Option: Hashable>: View {
     let title: LocalizedStringKey
     let options: [Option]
@@ -1206,13 +1206,7 @@ struct TitlePicker<Option: Hashable>: View {
     /// An option's name, a localization key.
     let name: (Option) -> String
     let icon: (Option) -> String
-    let menu: TitleMenu
-
-    @State private var frame: CGRect = .zero
-    @State private var holdTask: Task<Void, Never>?
-    @State private var sliding = false
-    /// Back to false by itself however the press ends, a cancelled one included.
-    @GestureState private var pressing = false
+    let menu: PanelMenu
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1234,31 +1228,77 @@ struct TitlePicker<Option: Hashable>: View {
                 .background(Capsule().fill(Color.accentColor.opacity(0.15)))
         }
         .lineLimit(1)
-        .background(GeometryReader { geo in
-            Color.clear
-                .onAppear { frame = geo.frame(in: .global) }
-                .onChange(of: geo.frame(in: .global)) { frame = $0 }
-        })
-        .contentShape(Rectangle())
-        .opacity(pressing ? 0.6 : 1)
-        .animation(.easeOut(duration: 0.12), value: pressing)
-        .gesture(press)
-        .onChange(of: pressing) { down in
-            guard !down else { return }
-            // after the gesture's own end; a cancelled press only gets here
-            DispatchQueue.main.async {
-                holdTask?.cancel()
-                holdTask = nil
-                sliding = false
-                menu.slide(to: nil)
-            }
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(LocalizedStringKey(name(selection))))
         .accessibilityHint(Text("Choose what to show"))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open() }
+        .contentShape(Rectangle())
+        // last, so its accessibility action is on the element above
+        .panelMenuPress(menu, placement: .below, selected: name(selection)) { choices }
+    }
+
+    private var choices: [FloatingActionMenu.Item] {
+        options.map { option in
+            FloatingActionMenu.Item(title: name(option), icon: icon(option)) {
+                guard option != selection else { return }
+                withAnimation(.easeInOut(duration: 0.25)) { selection = option }
+            }
+        }
+    }
+}
+
+// MARK: - Panel menu
+
+extension View {
+    /// Makes this the button of a `PanelMenu`: tap it and then a choice, or hold it, slide to a choice
+    /// and let go. The screen draws the panel over everything with `PanelMenuOverlay`. `onOpen` runs
+    /// first (the message box's keyboard going down).
+    func panelMenuPress(_ menu: PanelMenu, placement: PanelMenu.Placement, selected: String? = nil,
+                        onOpen: @escaping () -> Void = {},
+                        items: @escaping () -> [FloatingActionMenu.Item]) -> some View {
+        modifier(PanelMenuPress(menu: menu, placement: placement, selected: selected, onOpen: onOpen, items: items))
+    }
+}
+
+private struct PanelMenuPress: ViewModifier {
+    let menu: PanelMenu
+    let placement: PanelMenu.Placement
+    let selected: String?
+    let onOpen: () -> Void
+    let items: () -> [FloatingActionMenu.Item]
+
+    @State private var frame: CGRect = .zero
+    @State private var holdTask: Task<Void, Never>?
+    @State private var sliding = false
+    /// Back to false by itself however the press ends, a cancelled one included.
+    @GestureState private var pressing = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { frame = geo.frame(in: .global) }
+                    .onChange(of: geo.frame(in: .global)) { moved in
+                        frame = moved
+                        // the keyboard went down under an open panel: it follows its button
+                        menu.follow(moved)
+                    }
+            })
+            .opacity(pressing ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.12), value: pressing)
+            .gesture(press)
+            .onChange(of: pressing) { down in
+                guard !down else { return }
+                // after the gesture's own end; a cancelled press only gets here
+                DispatchQueue.main.async {
+                    holdTask?.cancel()
+                    holdTask = nil
+                    sliding = false
+                    menu.slide(to: nil)
+                }
+            }
+            .accessibilityAction { open() }
     }
 
     private var press: some Gesture {
@@ -1272,17 +1312,22 @@ struct TitlePicker<Option: Hashable>: View {
                         beginSliding()
                     }
                 }
-                if !sliding, hypot(value.translation.width, value.translation.height) > 10 { beginSliding() }
-                if sliding { menu.slide(to: value.location) }
+                let distance = hypot(value.translation.width, value.translation.height)
+                if !sliding, distance > 10 { beginSliding() }
+                // Nothing lights up until the finger has moved: a panel can come to rest under it.
+                if sliding { menu.slide(to: distance > Self.picksFrom ? value.location : nil) }
             }
             .onEnded { value in
                 holdTask?.cancel()
                 holdTask = nil
                 guard sliding else { open(); return }
                 sliding = false
-                menu.release(at: value.location, movedAway: hypot(value.translation.width, value.translation.height) > 40)
+                let distance = hypot(value.translation.width, value.translation.height)
+                menu.release(at: distance > Self.picksFrom ? value.location : nil, movedAway: distance > 40)
             }
     }
+
+    private static let picksFrom: CGFloat = 16
 
     private func beginSliding() {
         guard !sliding else { return }
@@ -1293,39 +1338,41 @@ struct TitlePicker<Option: Hashable>: View {
     private func open() {
         guard !menu.isOpen else { return }
         Haptics.impact(.light)
-        menu.open(
-            options.map { option in
-                FloatingActionMenu.Item(title: name(option), icon: icon(option)) {
-                    guard option != selection else { return }
-                    withAnimation(.easeInOut(duration: 0.25)) { selection = option }
-                }
-            },
-            selected: name(selection), under: frame
-        )
+        onOpen()
+        menu.open(items(), selected: selected, at: frame, placement: placement)
     }
 }
 
-/// A title's open menu, shared by the title (`TitlePicker`) and the overlay that draws it. Hold it in
-/// `@State`: only the overlay follows it, so opening it redraws nothing behind.
+/// An open panel menu, shared by its button (`panelMenuPress`: a title, a message's +) and the overlay
+/// that draws it. Hold it in `@State`: only the overlay follows it, so opening it redraws nothing behind.
 @MainActor
-final class TitleMenu: ObservableObject {
+final class PanelMenu: ObservableObject {
     @Published private(set) var items: [FloatingActionMenu.Item] = []
     @Published private(set) var selected: String?
     @Published private(set) var isOpen = false
     /// The choice under a finger still down.
     @Published private(set) var highlighted: String?
-    /// The title's place, in the window.
-    @Published private(set) var titleFrame: CGRect = .zero
+    /// Below its button from the leading edge (a title), or above it from the trailing one (a composer's +).
+    enum Placement { case below, above }
+    @Published private(set) var placement: Placement = .below
+    /// The button's place, in the window.
+    @Published private(set) var buttonFrame: CGRect = .zero
     /// The panel's place in the window, and its rows' in it.
     var panelFrame: CGRect = .zero
     var rowFrames: [String: CGRect] = [:]
 
-    func open(_ items: [FloatingActionMenu.Item], selected: String, under frame: CGRect) {
+    func open(_ items: [FloatingActionMenu.Item], selected: String?, at frame: CGRect, placement: Placement) {
         self.items = items
         self.selected = selected
-        titleFrame = frame
+        self.placement = placement
+        buttonFrame = frame
         highlighted = nil
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = true }
+    }
+
+    func follow(_ frame: CGRect) {
+        guard isOpen, frame != buttonFrame else { return }
+        withAnimation(.easeOut(duration: 0.25)) { buttonFrame = frame }
     }
 
     func close() {
@@ -1341,9 +1388,9 @@ final class TitleMenu: ObservableObject {
         highlighted = under
     }
 
-    /// On a choice it's picked; away from them all it closes; on the title the menu stays, to be tapped.
-    func release(at point: CGPoint, movedAway: Bool) {
-        if let item = item(at: point) { pick(item) } else if movedAway { close() }
+    /// On a choice it's picked; away from them all it closes; on the button the menu stays, to be tapped.
+    func release(at point: CGPoint?, movedAway: Bool) {
+        if let item = point.flatMap({ item(at: $0) }) { pick(item) } else if movedAway { close() }
     }
 
     func pick(_ item: FloatingActionMenu.Item) {
@@ -1362,18 +1409,23 @@ final class TitleMenu: ObservableObject {
     }
 }
 
-/// Draws a title's menu over the screen, growing out of the title. Lay it over the whole screen.
-struct TitleMenuOverlay: View {
-    @ObservedObject var menu: TitleMenu
+/// Draws a panel menu over the screen, growing out of its button. Lay it over the whole screen.
+struct PanelMenuOverlay: View {
+    @ObservedObject var menu: PanelMenu
     @Environment(\.hubSectionHidden) private var hubHidden
+
+    @State private var panelHeight: CGFloat = 0
 
     private static let width: CGFloat = 236
 
     var body: some View {
         GeometryReader { geo in
             let area = geo.frame(in: .global)
-            let x = min(max(menu.titleFrame.minX - area.minX, 16), max(16, area.width - Self.width - 16))
-            let y = max(0, menu.titleFrame.maxY - area.minY + 6)
+            let button = menu.buttonFrame.offsetBy(dx: -area.minX, dy: -area.minY)
+            let above = menu.placement == .above
+            let room = above ? button.minY - 16 : area.height - button.maxY - 14
+            let x = min(max(above ? button.maxX - Self.width : button.minX, 16), max(16, area.width - Self.width - 16))
+            let y = above ? max(8, button.minY - 8 - panelHeight) : max(0, button.maxY + 6)
             ZStack(alignment: .topLeading) {
                 // a tap outside closes it
                 Color.black.opacity(menu.isOpen ? 0.35 : 0)
@@ -1382,17 +1434,18 @@ struct TitleMenuOverlay: View {
                     .onTapGesture { menu.close() }
                     .accessibilityHidden(true)
                 FloatingActionPanel(items: menu.items, width: Self.width, highlighted: menu.highlighted,
-                                    selected: menu.selected) { menu.pick($0) }
+                                    selected: menu.selected, maxHeight: max(120, room)) { menu.pick($0) }
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
                     .background(GeometryReader { panel in
+                        // Where it rests, as one value taken from the change itself: values the closure
+                        // captured are the last pass's, so a panel that moved (the keyboard going down)
+                        // picked the row that was there before.
+                        let rest = CGRect(x: area.minX + x, y: area.minY + y, width: panel.size.width, height: panel.size.height)
                         Color.clear
-                            .onAppear { note(x, y, panel.size, in: area) }
-                            .onChange(of: panel.size) { note(x, y, $0, in: area) }
-                            .onChange(of: CGPoint(x: area.minX + x, y: area.minY + y)) { _ in
-                                note(x, y, panel.size, in: area)
-                            }
+                            .onAppear { note(rest) }
+                            .onChange(of: rest) { note($0) }
                     })
-                    .scaleEffect(menu.isOpen ? 1 : 0.4, anchor: .topLeading)
+                    .scaleEffect(menu.isOpen ? 1 : 0.4, anchor: above ? .bottomTrailing : .topLeading)
                     .opacity(menu.isOpen ? 1 : 0)
                     .offset(x: x, y: y)
                     .accessibilityHidden(!menu.isOpen)
@@ -1405,8 +1458,9 @@ struct TitleMenuOverlay: View {
         .onChange(of: hubHidden) { hidden in if hidden { menu.close() } }
     }
 
-    private func note(_ x: CGFloat, _ y: CGFloat, _ size: CGSize, in area: CGRect) {
-        menu.panelFrame = CGRect(x: area.minX + x, y: area.minY + y, width: size.width, height: size.height)
+    private func note(_ rest: CGRect) {
+        if abs(rest.height - panelHeight) > 0.5 { panelHeight = rest.height }
+        menu.panelFrame = rest
     }
 }
 
@@ -1427,6 +1481,8 @@ struct FloatingActionMenu: View {
         var startsGroup = false
         /// Red, as Delete.
         var isDestructive = false
+        /// A picture in place of the icon (the Kaspa logo).
+        var image: String? = nil
         let action: () -> Void
         var id: String { title }
     }
@@ -1650,8 +1706,8 @@ struct FloatingActionMenu: View {
     }
 }
 
-/// The panel of choices itself: an action button's, a held chat's or pin's (`ChatHoldOverlay`) and a
-/// title's (`TitleMenuOverlay`).
+/// The panel of choices itself: an action button's, a held chat's or pin's (`ChatHoldOverlay`), a
+/// title's and a message's + (`PanelMenuOverlay`).
 /// It reports each row's place in it (`FloatingActionRowFrames`), for a finger sliding over them.
 struct FloatingActionPanel: View {
     let items: [FloatingActionMenu.Item]
@@ -1659,23 +1715,26 @@ struct FloatingActionPanel: View {
     var highlighted: String? = nil
     /// The choice already in effect, with a check.
     var selected: String? = nil
+    /// With more choices than fit in it, the rows close up, then the list scrolls.
+    var maxHeight: CGFloat? = nil
     let onPick: (FloatingActionMenu.Item) -> Void
 
     private static let space = "floatingActionPanel"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(items) { item in
-                if item.startsGroup {
-                    Divider()
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
+        Group {
+            if let maxHeight {
+                CappedHeight(limit: maxHeight) {
+                    ViewThatFits(in: .vertical) {
+                        rows(padding: 7)
+                        rows(padding: 2)
+                        ScrollView { rows(padding: 4) }
+                    }
                 }
-                row(item)
+            } else {
+                rows(padding: 7)
             }
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 6)
         .frame(width: width)
         .coordinateSpace(name: Self.space)
         .background(
@@ -1689,17 +1748,39 @@ struct FloatingActionPanel: View {
         )
     }
 
-    private func row(_ item: FloatingActionMenu.Item) -> some View {
+    private func rows(padding: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(items) { item in
+                if item.startsGroup {
+                    Divider()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                }
+                row(item, padding: padding)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+    }
+
+    private func row(_ item: FloatingActionMenu.Item, padding: CGFloat) -> some View {
         let tint: Color = item.isDestructive ? .red : .accentColor
         return Button {
             onPick(item)
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: item.icon)
-                    .font(.scaled(size: 16, weight: .semibold))
-                    .foregroundColor(tint)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(tint.opacity(0.18)))
+                if let image = item.image {
+                    Image(image)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+                } else {
+                    Image(systemName: item.icon)
+                        .font(.scaled(size: 16, weight: .semibold))
+                        .foregroundColor(tint)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(tint.opacity(0.18)))
+                }
                 Text(LocalizedStringKey(item.title))
                     .font(.body.weight(.medium))
                     .foregroundColor(item.isDestructive ? .red : .primary)
@@ -1714,7 +1795,7 @@ struct FloatingActionPanel: View {
                 }
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 7)
+            .padding(.vertical, padding)
             .background(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(tint.opacity(highlighted == item.id ? 0.22 : 0))
@@ -1728,6 +1809,20 @@ struct FloatingActionPanel: View {
         })
         .accessibilityHint(item.hint.isEmpty ? Text(verbatim: "") : Text(LocalizedStringKey(item.hint)))
         .accessibilityAddTraits(selected == item.id ? .isSelected : [])
+    }
+}
+
+/// Offers its one view `limit` of height and takes only what the view uses (a frame's maxHeight takes it
+/// all).
+private struct CappedHeight: Layout {
+    let limit: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews.first?.sizeThatFits(ProposedViewSize(width: proposal.width, height: limit)) ?? .zero
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: limit))
     }
 }
 

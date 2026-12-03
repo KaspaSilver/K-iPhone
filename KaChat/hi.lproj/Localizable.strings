@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "इसमें यह लेन-देन पहले से है।";
 "Move this transaction here." = "यह लेन-देन यहाँ ले जाएँ।";
 "Moved to %@." = "%@ में ले जाया गया।";
-"Add Chatting Address" = "चैट पता जोड़ें";
+"Use My Chatting Address" = "मेरा चैट पता इस्तेमाल करें";
 ". Network fees counted: %lld" = ". गिने गए नेटवर्क शुल्क: %lld";
 "No sells yet this year." = "इस साल अभी कोई बिक्री नहीं।";
 "Sells: %lld. Oldest buys first (FIFO)." = "बिक्री: %lld. सबसे पुरानी खरीद पहले (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "आपका KAS कई छोटे कॉइन में बँटा है। पहले उन्हें एक में मिलाया जा रहा है...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "जब तक नाम आपके पास है, %@ उसके साथ लॉक रहता है (बॉन्ड + रजिस्ट्री जमा)। नाम छोड़ने पर आपको वापस मिल जाता है।";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ इस नाम के साथ लॉक है। इसे छोड़ने पर यह आपको वापस मिल जाएगा।";
-"Your chatting address's buys and sells, and every network fee it has paid." = "आपके चैट पते की खरीद-बिक्री और उसका चुकाया हर नेटवर्क शुल्क।";
 "Add your chatting address with + to count the network fees it has paid." = "चुकाए गए नेटवर्क शुल्क गिनने के लिए + से अपना चैट पता जोड़ें।";
 "Not enough KAS on your chatting address for this name." = "इस नाम के लिए आपके चैटिंग पते पर पर्याप्त KAS नहीं है।";
 "Not enough KAS on your chatting address for this." = "इसके लिए आपके चैटिंग पते पर पर्याप्त KAS नहीं है।";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@alice जैसा यूज़रनेम लें, ताकि लोग आपके लंबे पते के बिना आपको ढूँढकर संदेश भेज सकें। इसे Kaspa Hub > उपयोगकर्ता नाम में पाएँ।";
 "Share Your Chatting Address" = "अपना चैटिंग पता शेयर करें";
 "Send it to someone so they can find and message you on K." = "इसे किसी को भेजें ताकि वह K पर आपको ढूँढकर संदेश भेज सके।";
-"Add Room" = "रूम जोड़ें";
+"Add Public Chat" = "सार्वजनिक चैट जोड़ें";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "इंडेक्सर जिन रूम्स को रखता है: उनका इतिहास सहेजा जाता है और K बंद होने पर भी वे आपको सूचित कर सकते हैं।";
 "Other Languages" = "अन्य भाषाएँ";
 "How a Room You Create Works" = "आपका बनाया रूम कैसे काम करता है";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "अपने रूम का नाम रखें";
 "No public chats yet" = "अभी कोई पब्लिक चैट नहीं";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "इंडेक्सर जिन रूम्स को रखता है, जैसे #kaspa, उन्हें जोड़ें या अपना बनाएँ। आपके चुने बिना कुछ नहीं जुड़ता।";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ हटाया गया। रूम जोड़ें से कभी भी दोबारा जोड़ें।";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "इंडेक्सर जिन रूम्स को रखता है, उन्हें रूम जोड़ें से दोबारा जोड़ा जा सकता है। आपके बनाए रूम उनके संदेशों के साथ इस डिवाइस से हट जाते हैं।";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ हटाया गया। सार्वजनिक चैट जोड़ें से कभी भी दोबारा जोड़ें।";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "इंडेक्सर जिन रूम्स को रखता है, उन्हें सार्वजनिक चैट जोड़ें से दोबारा जोड़ा जा सकता है। आपके बनाए रूम उनके संदेशों के साथ इस डिवाइस से हट जाते हैं।";
 "This room isn't in your Public Chats. Add it?" = "यह रूम आपकी पब्लिक चैट में नहीं है। जोड़ें?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "इंडेक्सर द्वारा रखा गया रूम। आपने इसे जोड़ा है, और K पर कोई भी इसमें पोस्ट कर सकता है।";
 "K Explorer" = "K एक्सप्लोरर";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "चुनें कि Kaspa Hub क्या दिखाए।";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "एक सेक्शन चालू हो तो Kaspa Hub उसे सीधे खोलता है। कोई न हो तो Kaspa Hub डॉक से हट जाता है। Posts बंद करने से पूरी सुविधा बंद हो जाती है: यह प्रोफ़ाइल से हटती है और इसकी सूचनाएँ बंद हो जाती हैं।";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "एक सेक्शन चालू हो तो Kaspa Hub उसे सीधे खोलता है। कोई न हो तो Kaspa Hub डॉक से हट जाता है।";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Posts बंद करने से पूरी सुविधा बंद हो जाती है: यह प्रोफ़ाइल से हटती है और इसकी सूचनाएँ बंद हो जाती हैं।";
 "Tap To Fund Your Chatting Address" = "अपने चैटिंग पते में राशि डालने के लिए टैप करें";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "उन्नत";
 "Donate to K" = "K को दान दें";
+"Last 24 Hours" = "पिछले 24 घंटे";

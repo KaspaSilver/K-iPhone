@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "Bu işlem zaten var.";
 "Move this transaction here." = "Bu işlemi buraya taşı.";
 "Moved to %@." = "%@ portföyüne taşındı.";
-"Add Chatting Address" = "Sohbet Adresini Ekle";
+"Use My Chatting Address" = "Sohbet Adresimi Kullan";
 ". Network fees counted: %lld" = ". Sayılan ağ ücretleri: %lld";
 "No sells yet this year." = "Bu yıl henüz satış yok.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Satışlar: %lld. Önce en eski alımlar (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KAS'ınız birçok küçük coine dağılmış. Önce tek bir coinde birleştiriliyor...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "Adınız sizde kaldıkça %@ onunla birlikte kilitli kalır (teminat + kayıt depozitosu). Adı bıraktığınızda geri alırsınız.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ bu adla birlikte kilitli. Adı bıraktığınızda size geri döner.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "Sohbet adresinin alımları, satımları ve ödediği tüm ağ ücretleri.";
 "Add your chatting address with + to count the network fees it has paid." = "Ödediği ağ ücretlerini saymak için sohbet adresini + ile ekle.";
 "Not enough KAS on your chatting address for this name." = "Sohbet adresinizde bu ad için yeterli KAS yok.";
 "Not enough KAS on your chatting address for this." = "Sohbet adresinizde bunun için yeterli KAS yok.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@alice gibi bir kullanıcı adı alın; böylece insanlar uzun adresiniz olmadan sizi bulup mesaj atabilir. Kaspa Hub > Kullanıcı Adları'ndan alın.";
 "Share Your Chatting Address" = "Sohbet Adresinizi Paylaşın";
 "Send it to someone so they can find and message you on K." = "Birine gönderin; K'de sizi bulup mesaj atabilsin.";
-"Add Room" = "Oda Ekle";
+"Add Public Chat" = "Herkese Açık Sohbet Ekle";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Dizinleyicinin tuttuğu odalar: geçmişleri saklanır ve K kapalıyken bile bildirim gönderebilirler.";
 "Other Languages" = "Diğer Diller";
 "How a Room You Create Works" = "Oluşturduğunuz Oda Nasıl Çalışır";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "Odanıza Ad Verin";
 "No public chats yet" = "Henüz herkese açık sohbet yok";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "#kaspa gibi dizinleyicinin tuttuğu odaları ekleyin veya kendinizinkini oluşturun. Siz seçmeden hiçbir şey eklenmez.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ kaldırıldı. Oda Ekle'den istediğiniz zaman tekrar ekleyin.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "Dizinleyicinin tuttuğu odalar Oda Ekle'den tekrar eklenebilir. Oluşturduğunuz odalar mesajlarıyla birlikte bu cihazdan silinir.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ kaldırıldı. Herkese Açık Sohbet Ekle'den istediğiniz zaman tekrar ekleyin.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "Dizinleyicinin tuttuğu odalar Herkese Açık Sohbet Ekle'den tekrar eklenebilir. Oluşturduğunuz odalar mesajlarıyla birlikte bu cihazdan silinir.";
 "This room isn't in your Public Chats. Add it?" = "Bu oda herkese açık sohbetlerinizde yok. Eklensin mi?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Dizinleyicinin tuttuğu bir oda. Siz eklediniz ve K'deki herkes buraya yazabilir.";
 "K Explorer" = "K Gezgini";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub'ın ne göstereceğini seçin.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Tek bir bölüm açıksa Kaspa Hub onu doğrudan açar. Hiç yoksa Kaspa Hub dock'tan kalkar. Gönderileri kapatmak tüm özelliği kapatır: profilden kalkar ve bildirimleri durur.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Tek bir bölüm açıksa Kaspa Hub onu doğrudan açar. Hiç yoksa Kaspa Hub dock'tan kalkar.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Gönderileri kapatmak tüm özelliği kapatır: profilden kalkar ve bildirimleri durur.";
 "Tap To Fund Your Chatting Address" = "Sohbet Adresinize Para Yüklemek İçin Dokunun";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "Gelişmiş";
 "Donate to K" = "K'ye Bağış Yap";
+"Last 24 Hours" = "Son 24 Saat";

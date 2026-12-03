@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "この取引はすでにあります。";
 "Move this transaction here." = "この取引をここへ移動します。";
 "Moved to %@." = "%@ に移動しました。";
-"Add Chatting Address" = "チャットアドレスを追加";
+"Use My Chatting Address" = "自分のチャットアドレスを使う";
 ". Network fees counted: %lld" = "。集計したネットワーク手数料：%lld";
 "No sells yet this year." = "今年はまだ売却がありません。";
 "Sells: %lld. Oldest buys first (FIFO)." = "売却：%lld 件。古い購入から順に（FIFO）。";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KASが多数の小さなコインに分かれています。まず1つにまとめています...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "名前を保有している間、%@ が名前とともにロックされます（保証金 + レジストリ預託金）。名前を手放すと戻ってきます。";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ がこの名前とともにロックされています。名前を手放すとあなたに戻ります。";
-"Your chatting address's buys and sells, and every network fee it has paid." = "チャットアドレスの購入・売却と、支払ったすべてのネットワーク手数料。";
 "Add your chatting address with + to count the network fees it has paid." = "+ からチャットアドレスを追加すると、支払ったネットワーク手数料を集計できます。";
 "Not enough KAS on your chatting address for this name." = "この名前にはチャットアドレスの KAS が足りません。";
 "Not enough KAS on your chatting address for this." = "チャット用アドレスにこれを行うのに十分なKASがありません。";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@aliceのようなユーザー名を取得すると、長いアドレスなしで見つけてもらい、メッセージを受け取れます。Kaspa Hub > ユーザー名から取得できます。";
 "Share Your Chatting Address" = "チャットアドレスを共有";
 "Send it to someone so they can find and message you on K." = "相手に送れば、Kであなたを見つけてメッセージを送れます。";
-"Add Room" = "ルームを追加";
+"Add Public Chat" = "パブリックチャットを追加";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "インデクサーが保存するルーム：履歴が残り、Kを閉じていても通知できます。";
 "Other Languages" = "その他の言語";
 "How a Room You Create Works" = "作成したルームの仕組み";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "ルーム名を入力";
 "No public chats yet" = "まだ公開チャットはありません";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "#kaspaのようなインデクサーが保存するルームを追加するか、自分で作成します。あなたが選ばない限り何も追加されません。";
-"#%@ removed. Add it again anytime from Add Room." = "#%@を削除しました。「ルームを追加」からいつでも再追加できます。";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "インデクサーが保存するルームは「ルームを追加」から再追加できます。自分で作成したルームはメッセージごとこの端末から削除されます。";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@を削除しました。「パブリックチャットを追加」からいつでも再追加できます。";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "インデクサーが保存するルームは「パブリックチャットを追加」から再追加できます。自分で作成したルームはメッセージごとこの端末から削除されます。";
 "This room isn't in your Public Chats. Add it?" = "このルームは公開チャットにありません。追加しますか？";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "インデクサーが保存するルーム。あなたが追加したルームで、Kの誰でも投稿できます。";
 "K Explorer" = "Kエクスプローラー";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hubに表示する項目を選びます。";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "セクションが1つだけなら、Kaspa Hubはそれを直接開きます。1つもなければ、Kaspa Hubはドックから消えます。投稿をオフにすると機能全体がオフになり、プロフィールから消えて通知も止まります。";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "セクションが1つだけなら、Kaspa Hubはそれを直接開きます。1つもなければ、Kaspa Hubはドックから消えます。";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "投稿をオフにすると機能全体がオフになり、プロフィールから消えて通知も止まります。";
 "Tap To Fund Your Chatting Address" = "タップしてチャットアドレスに入金";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "詳細設定";
 "Donate to K" = "Kに寄付";
+"Last 24 Hours" = "過去24時間";

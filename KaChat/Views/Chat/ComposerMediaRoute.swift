@@ -20,7 +20,7 @@ enum ComposerMediaLimits {
     static let nextcloudVoiceSeconds: TimeInterval = 300
 }
 
-/// The "+" sheet's second step for Camera / Photo / Voice Message: on chain, or via Nextcloud.
+/// The half sheet after the + panel's Camera / Photo / Voice Message: on chain, or via Nextcloud.
 /// Shown only while a Nextcloud server is connected.
 struct ComposerMediaRouteStep: View {
     let kind: ComposerMediaKind
@@ -28,7 +28,7 @@ struct ComposerMediaRouteStep: View {
     /// groups (`VoiceNotePolicy`). Shown as "Up to 2:50, sent on chain."
     var onChainVoiceSeconds: Int = Int(VoiceNotePolicy.oneToOne.maxSeconds)
     let onChoose: (_ viaNextcloud: Bool) -> Void
-    let onBack: () -> Void
+    let onCancel: () -> Void
 
     var body: some View {
         VStack(spacing: 12) {
@@ -48,7 +48,7 @@ struct ComposerMediaRouteStep: View {
                 onChoose(true)
             }
 
-            Button("Back", action: onBack)
+            Button("Cancel", action: onCancel)
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 4)
 

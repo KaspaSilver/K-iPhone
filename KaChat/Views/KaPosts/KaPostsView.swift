@@ -298,8 +298,10 @@ struct KaPostsView: View {
     }
 
     @State private var selectedFeed: FeedTab = .feed
+    /// Settings, pushed on your profile (its gear).
+    @State private var showSettings = false
     /// The title's feed menu.
-    @State private var titleMenu = TitleMenu()
+    @State private var titleMenu = PanelMenu()
     /// This session's posts (composer output), merged into the feed by time. A card still held,
     /// going out or failed exists only here; its words are kept by `KaPostsHeldPostStore`.
     @State private var posts: [DraftPost] = []
@@ -783,12 +785,11 @@ struct KaPostsView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            // on your profile too (the dock's Profile tab, owner's call 2026-11-21): post from there
-            if rootMode == .feed || (rootMode == .myProfile && postsOn) {
+            if rootMode == .feed {
                 createPostButton
             }
         }
-        .overlay { if rootMode == .feed { TitleMenuOverlay(menu: titleMenu) } }
+        .overlay { if rootMode == .feed { PanelMenuOverlay(menu: titleMenu) } }
         .overlay(alignment: .bottom) {
             toastOverlay
         }
@@ -5032,8 +5033,8 @@ struct KaPostsView: View {
                             .clipped()
                     }
 
-                    // Avatar overlapping the banner, X-style. Beside it, the way to everyone's posts
-                    // (owner's call, 2026-11-21: Profile is a dock tab, KaPosts sits in Kaspa Hub).
+                    // Avatar overlapping the banner, X-style. Everyone's posts are the dock's
+                    // Posts (See All Posts was beside the avatar until it came to the dock).
                     HStack(alignment: .bottom) {
                         KNSAvatarView(
                             avatarURLString: nil,
@@ -5043,17 +5044,7 @@ struct KaPostsView: View {
                         )
                         .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
                         .padding(.top, -38)
-                        Spacer(minLength: 12)
-                        if postsOn {
-                            Button {
-                                Haptics.impact(.light)
-                                NotificationCenter.default.post(name: .kaPostsSelectDockTab, object: AppTab.kaposts)
-                            } label: {
-                                profileHeaderButtonLabel("See All Posts", systemImage: "newspaper")
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint(Text("Opens Posts, where everyone's posts are."))
-                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 16)
 
@@ -5136,25 +5127,26 @@ struct KaPostsView: View {
             // leaving the profile's own chrome sitting on top of an image.
             // Share Profile beside the title (owner's call, 2026-11-21); Edit Profile and Log
             // Out stay under your name
-            // you, in glass, beside the title: a tap switches to another saved account (owner,
-            // 2026-11-24; Share Profile moved to the top left)
-            // Share Profile beside the title, the account switcher top left (owner, 2026-11-26:
-            // swapped back, the switcher now just your picture with a switch symbol)
+            // Switching accounts is a hold on the dock's Profile (`AccountMenu`, owner 2026-12-03; a button
+            // at the top left before).
             .kaPostsFixedTitle("Profile") {
                 ProfileShareChip { showShareProfile = true }
             }
             .navigationTitle("Profile")
             .navigationBarTitleDisplayMode(.inline)
             .kaPostsStatusChrome()
-            // every notification, KaPosts' and the wallet's, behind the bell top right
+            // every notification, KaPosts' and the wallet's, behind the bell top left, and Settings top
+            // right (owner, 2026-12-03: it left the dock for Posts)
             .toolbar {
-                // the account switcher top left: your picture with a switch symbol
                 ToolbarItem(placement: .navigationBarLeading) {
-                    ProfileAccountChip()
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
                     AllNotificationsBell { showAllNotifications = true }
                 }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    ProfileSettingsButton { showSettings = true }
+                }
+            }
+            .navigationDestination(isPresented: $showSettings) {
+                SettingsView(embedded: true)
             }
             // a sheet, so it has no back arrow (owner's call, 2026-11-21)
             .sheet(isPresented: $showAllNotifications) {

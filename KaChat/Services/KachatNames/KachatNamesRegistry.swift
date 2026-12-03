@@ -835,20 +835,21 @@ final class KachatNamesRegistry: ObservableObject {
         return Array(try readChainState().events.reversed().prefix(200))
     }
 
-    /// What usernames have paid the network over the last 7 and 30 days and all time, in sompi
+    /// What usernames have paid the network over the last 24 hours, 7 and 30 days and all time, in sompi
     /// (the Usernames screen's stats button). A name's price is paid to miners as fee. nil: this
     /// source can't tell (the screen shows "–").
     struct FeeStats: Equatable {
+        var last24h: UInt64?
         var last7d: UInt64?
         var last30d: UInt64?
         var total: UInt64?
     }
 
     /// The indexer's `/names/activity/stats` fees (every .kachat transaction's inputs minus
-    /// outputs, once each) for 7 days and all time; 30 days from its `last30d` once served
+    /// outputs, once each) for 24 hours, 7 days and all time; 30 days from its `last30d` once served
     /// (INDEXER_HANDOFF.md), until then the registry prices of the last 30 days' activity, which
     /// leave out only the network fee (about 0.1%). Without an indexer, or one with no fee totals,
-    /// all three from the chain copy: its walked events and its day totals, which unlike the
+    /// all four from the chain copy: its walked events and its day totals, which unlike the
     /// events are never trimmed (audit 2026-12-01 M10).
     func feeStats() async throws -> FeeStats {
         let m = try await prepare()
@@ -871,8 +872,9 @@ final class KachatNamesRegistry: ObservableObject {
                 stats = nil
             }
             if let fees = stats?.fees, let total = UInt64(fees.total), let week = fees.last7d.flatMap(UInt64.init) {
+                let today = fees.last24h.flatMap(UInt64.init)
                 if let month = fees.last30d.flatMap(UInt64.init) {
-                    return FeeStats(last7d: week, last30d: month, total: total)
+                    return FeeStats(last24h: today, last7d: week, last30d: month, total: total)
                 }
                 // Page the activity back past 30 days (about 200 events a page). A page that
                 // fails counts the 30 days from the chain copy instead, or leaves them "–".
@@ -894,7 +896,7 @@ final class KachatNamesRegistry: ObservableObject {
                     month = (try? await feeChainCopy(m))?.pricesPaid(since: now - 30 * day, params: params)
                 }
                 // never below the week's own total, which includes network fees
-                return FeeStats(last7d: week, last30d: month.map { max($0, week) }, total: total)
+                return FeeStats(last24h: today, last7d: week, last30d: month.map { max($0, week) }, total: total)
             }
             if let indexerError {
                 AppLog.log("[KachatNames] the names indexer didn't answer for fee totals (%@); counting them from the chain copy", KachatNames.detail(indexerError))
@@ -911,6 +913,7 @@ final class KachatNamesRegistry: ObservableObject {
         let total = state.pricesPaid(since: Int64.min, params: params)
         if total == nil { rebuildFeeDaysIfNeeded(m) }
         return FeeStats(
+            last24h: state.pricesPaid(since: now - day, params: params),
             last7d: state.pricesPaid(since: now - 7 * day, params: params),
             last30d: state.pricesPaid(since: now - 30 * day, params: params),
             total: total

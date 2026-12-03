@@ -175,10 +175,10 @@ struct GroupChatDetailView: View {
     @State private var profileContact: Contact?
 
     @State private var photoPickerItem: PhotosPickerItem?
-    /// The photo / voice note was sent "via Nextcloud" from the "+" sheet; everything else goes
+    /// The photo / voice note was sent "via Nextcloud" from the "+" panel; everything else goes
     /// on chain. Mirrors ChatDetailView.
     @State private var nextcloudPhotoRequested = false
-    /// The "+" sheet's GIF: the picker shows only animated images (`GIFPrep`).
+    /// The "+" panel's GIF: the picker shows only animated images (`GIFPrep`).
     @State private var gifPickerRequested = false
     /// The pending photo is an animated GIF going on chain: its tiers are GIFs, not JPEGs.
     @State private var pendingPhotoIsGIF = false
@@ -205,12 +205,17 @@ struct GroupChatDetailView: View {
     @State private var nextcloudStaged: NextcloudStagedMedia?
     @State private var nextcloudUploadTask: Task<Void, Never>?
     @State private var showNextcloudPicker = false
-    @State private var showPlusSheet = false
-    /// What a row of that sheet opens next, run from its onDismiss: a sheet presented while
-    /// another is still closing can be dropped by iOS.
+    /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var plusPanel = PanelMenu()
+    /// What a choice in the half sheet after the + opens next, run from its onDismiss: a sheet
+    /// presented while another is still closing can be dropped by iOS.
     @State private var afterPlusSheet: (() -> Void)?
-    /// The "+" sheet's second step (on chain or via Nextcloud), or nil for the options.
-    @State private var plusSheetMediaStep: ComposerMediaKind?
+    /// The half sheet after the +: on chain or via Nextcloud.
+    @State private var plusMediaStep: PlusMediaStep?
+    private struct PlusMediaStep: Identifiable {
+        let kind: ComposerMediaKind
+        var id: String { "\(kind)" }
+    }
     /// The sender whose avatar was tapped; non-nil presents `senderSheet`.
     @State private var senderSheetTarget: SenderSheetTarget?
     private struct SenderSheetTarget: Identifiable {
@@ -218,7 +223,7 @@ struct GroupChatDetailView: View {
         let isOwnMessage: Bool
         var id: String { address }
     }
-    /// With a Nextcloud server linked, the "+" sheet's Camera / Photo / Voice Message rows ask
+    /// With a Nextcloud server linked, the "+" panel's Camera / Photo / Voice Message rows ask
     /// on chain or via Nextcloud, and File appears. Mirrors 1:1 chat's `ChatDetailView`.
     @ObservedObject private var nextcloudService = NextcloudService.shared
     @StateObject private var recorder = VoiceNoteRecorder()
@@ -934,6 +939,7 @@ struct GroupChatDetailView: View {
                 feeEstimateSompi = total
             }
         }
+        .overlay { PanelMenuOverlay(menu: plusPanel) }
         .toast(message: toastMessage, style: toastStyle)
         .alert("Adjust Network Fee", isPresented: $showFeeEditor) {
             TextField(KaspaUnit.label(AppLocalization.string("Fee (KAS)")), text: $feeEditorText)
@@ -1584,112 +1590,60 @@ struct GroupChatDetailView: View {
         }
     }
 
-    /// The composer's "+" options, as a half sheet - each with a line saying what it does.
-    /// Mirrors 1:1's composerPlusSheet, minus Pay in Kaspa and chess (a group has no single
-    /// recipient for either). Mentioning someone isn't here - type "@" in the composer instead,
-    /// see `mentionSuggestions`.
-    @ViewBuilder
-    private var plusSheet: some View {
-        if let kind = plusSheetMediaStep {
-            ComposerMediaRouteStep(kind: kind, onChainVoiceSeconds: Int(VoiceNoteRecorder.maxOnChainDuration), onChoose: { viaNextcloud in
-                showPlusSheet = false
-                startMedia(kind, viaNextcloud: viaNextcloud)
-            }, onBack: { plusSheetMediaStep = nil })
-            .fittedSheetDetent(estimate: 330)
-            .presentationDragIndicator(.visible)
-        } else {
-            plusOptions
+    /// The + panel's choices. Mirrors 1:1's, minus paying and chess (a group has no single recipient for
+    /// either). Mentioning someone isn't here - type "@" in the composer instead, see `mentionSuggestions`.
+    private var plusItems: [FloatingActionMenu.Item] {
+        // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
+        // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
+        // straight on chain when none is.
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Camera", hint: "Take a photo and send it to the group.", icon: "camera") { chooseMedia(.camera) },
+            .init(title: "Photo", hint: "Pick an image from your library and send it to the group.", icon: "photo") { chooseMedia(.photo) },
+            // Always on chain: a GIF from your library, made to fit the quality you pick.
+            .init(title: "GIF", hint: "Send an animated GIF from your library to the group.", icon: "play.rectangle.on.rectangle") {
+                nextcloudPhotoRequested = false
+                gifPickerRequested = true
+                showPhotoPicker = true
+            },
+            .init(title: "Voice Message", hint: "Record a voice message and send it to the group.", icon: "mic") { chooseMedia(.voice) },
+        ]
+        if nextcloudService.isConnected {
+            items.append(.init(title: "File", hint: "Send any file from your Nextcloud. It shows as a preview.", icon: "doc") {
+                showNextcloudPicker = true
+            })
         }
-    }
-
-    private var plusOptions: some View {
-        VStack(spacing: 12) {
-            Text("Send")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
-                // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
-                // straight on chain when none is.
-                ActionSheetRow(
-                    title: "Camera",
-                    subtitle: "Take a photo and send it to the group.",
-                    systemImage: "camera"
-                ) {
-                    chooseMedia(.camera)
-                }
-                ActionSheetRow(
-                    title: "Photo",
-                    subtitle: "Pick an image from your library and send it to the group.",
-                    systemImage: "photo"
-                ) {
-                    chooseMedia(.photo)
-                }
-                // Always on chain: a GIF from your library, made to fit the quality you pick.
-                ActionSheetRow(
-                    title: "GIF",
-                    subtitle: "Send an animated GIF from your library to the group.",
-                    systemImage: "play.rectangle.on.rectangle"
-                ) {
-                    nextcloudPhotoRequested = false
-                    gifPickerRequested = true
-                    afterPlusSheet = { showPhotoPicker = true }
-                    showPlusSheet = false
-                }
-                ActionSheetRow(
-                    title: "Voice Message",
-                    subtitle: "Record a voice message and send it to the group.",
-                    systemImage: "mic"
-                ) {
-                    chooseMedia(.voice)
-                }
-                if nextcloudService.isConnected {
-                    ActionSheetRow(
-                        title: "File",
-                        subtitle: "Send any file from your Nextcloud. It shows as a preview.",
-                        systemImage: "doc"
-                    ) {
-                        afterPlusSheet = { showNextcloudPicker = true }
-                        showPlusSheet = false
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: nextcloudService.isConnected ? 5 : 4))])
-        .presentationDragIndicator(.visible)
+        return items
     }
 
     private func chooseMedia(_ kind: ComposerMediaKind) {
         if nextcloudService.isConnected {
-            plusSheetMediaStep = kind
+            plusMediaStep = PlusMediaStep(kind: kind)
         } else {
-            showPlusSheet = false
             startMedia(kind, viaNextcloud: false)
         }
+    }
+
+    /// Runs `next` now, or once the half sheet that's up has gone.
+    private func afterPlusStep(_ next: @escaping () -> Void) {
+        guard plusMediaStep != nil else { next(); return }
+        afterPlusSheet = next
+        plusMediaStep = nil
     }
 
     private func startMedia(_ kind: ComposerMediaKind, viaNextcloud: Bool) {
         switch kind {
         case .camera:
-            // After the sheet is gone: a full-screen cover can't present from under it.
-            afterPlusSheet = { takePhoto(viaNextcloud: viaNextcloud) }
+            afterPlusStep { takePhoto(viaNextcloud: viaNextcloud) }
         case .photo:
             nextcloudPhotoRequested = viaNextcloud
             gifPickerRequested = false
-            afterPlusSheet = { showPhotoPicker = true }
+            afterPlusStep { showPhotoPicker = true }
         case .voice:
             if MediaAccess.microphone.isDenied {
-                // After the sheet is gone, so the alert has somewhere to show.
-                afterPlusSheet = { deniedMediaAccess = .microphone }
+                afterPlusStep { deniedMediaAccess = .microphone }
                 return
             }
+            plusMediaStep = nil
             feeEstimateSompi = nil
             nextcloudVoiceRequested = viaNextcloud
             recorder.start()
@@ -1785,24 +1739,27 @@ struct GroupChatDetailView: View {
     }
 
     private var plusMenu: some View {
-        Button {
-            Haptics.impact(.light)
-            showPlusSheet = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.title3)
-                .foregroundColor(.accentColor)
-                .frame(width: 44, height: 44)
-                .background(glassBackground(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
+        Image(systemName: "plus")
+            .font(.title3)
+            .foregroundColor(.accentColor)
+            .frame(width: 44, height: 44)
+            .background(glassBackground(cornerRadius: 14))
+            .contentShape(Rectangle())
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text("More options"))
-        .sheet(isPresented: $showPlusSheet, onDismiss: {
-            plusSheetMediaStep = nil
+        .panelMenuPress(plusPanel, placement: .above, onOpen: { isComposerFocused = false }) { plusItems }
+        .sheet(item: $plusMediaStep, onDismiss: {
             let next = afterPlusSheet
             afterPlusSheet = nil
             next?()
-        }) { plusSheet }
+        }) { step in
+            ComposerMediaRouteStep(kind: step.kind, onChainVoiceSeconds: Int(VoiceNoteRecorder.maxOnChainDuration), onChoose: { viaNextcloud in
+                startMedia(step.kind, viaNextcloud: viaNextcloud)
+            }, onCancel: { plusMediaStep = nil })
+            .fittedSheetDetent(estimate: 330)
+            .presentationDragIndicator(.visible)
+        }
         .sheet(item: $senderSheetTarget) { senderSheet(for: $0) }
         .photosPicker(
             isPresented: $showPhotoPicker,
@@ -1849,7 +1806,7 @@ struct GroupChatDetailView: View {
                         return
                     }
                     isComposerFocused = false
-                    // The route was chosen in the "+" sheet before the picker opened.
+                    // The route was chosen in the "+" panel before the picker opened.
                     pendingPhotoImage = image
                     pendingPhotoOriginalData = data
                     pendingPhotoIsGIF = !photoViaNextcloud && GIFPrep.isAnimated(data)
@@ -2277,7 +2234,7 @@ struct GroupChatDetailView: View {
         }
     }
 
-    // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" sheet)
+    // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" panel)
 
     /// Human-sortable timestamp for uploaded media filenames (photo_20260811-101502.jpg) -
     /// duplicated from `ChatDetailView` (private there), matching this file's convention of

@@ -42,8 +42,6 @@ struct PortfolioTransactionsView<Header: View>: View {
     /// Bumped to raise the floating +'s choices from here (after creating the first portfolio).
     @State private var actionsRequest = 0
     @State private var showCsvImporter = false
-    /// Set for "Add Chatting Address": the address sheet imports this one straight away.
-    @State private var addAddressPreset: String?
     /// The transaction a long press is moving to another portfolio, while its sheet is up.
     @State private var movingTransaction: PortfolioTransaction?
     @ObservedObject private var portfolioManager = PortfolioManager.shared
@@ -141,7 +139,7 @@ struct PortfolioTransactionsView<Header: View>: View {
         .sheet(isPresented: $showCreateFirst) { createFirstPortfolioSheet }
         .sheet(item: $movingTransaction) { tx in moveSheet(tx) }
         .sheet(isPresented: $showAddAddressSheet) {
-            AddPortfolioAddressSheet(viewModel: viewModel, presetAddress: addAddressPreset) { result in
+            AddPortfolioAddressSheet(viewModel: viewModel) { result in
                 switch result {
                 case .success(let importResult):
                     var message = importResult.imported.count == 1
@@ -468,21 +466,12 @@ struct PortfolioTransactionsView<Header: View>: View {
             .init(title: "Add Transaction", hint: "Record a buy or a sell by hand.", icon: "pencil") {
                 showAddSheet = true
             },
+            // your own chatting address too, with the button on that screen (owner, 2026-12-03: it was
+            // its own choice here, which did the same thing)
             .init(title: "Add Kaspa Address", hint: "Track an address's balance as part of this portfolio.", icon: "arrow.left.arrow.right") {
-                addAddressPreset = nil
                 showAddAddressSheet = true
             },
         ]
-        // One tap for the address the wallet itself spends from: its buys and sells, and every
-        // network fee it paid for the Fees Spent card.
-        if let chattingAddress = WalletManager.shared.currentWallet?.publicAddress {
-            items.append(.init(title: "Add Chatting Address",
-                               hint: "Your chatting address's buys and sells, and every network fee it has paid.",
-                               icon: "bubble.left.and.bubble.right") {
-                addAddressPreset = chattingAddress
-                showAddAddressSheet = true
-            })
-        }
         items.append(.init(title: "Import CSV", hint: "Read transactions in from a file.",
                            icon: "square.and.arrow.down", startsGroup: true) {
             showCsvImporter = true
@@ -629,9 +618,6 @@ private struct PortfolioCsvShareSheet: UIViewControllerRepresentable {
 /// stored (rows dedupe/group purely by `sourceAddress`).
 private struct AddPortfolioAddressSheet: View {
     @ObservedObject var viewModel: PortfolioViewModel
-    /// "Add Chatting Address": no field to fill - the import of this address starts as the
-    /// sheet opens, and the sheet shows only its progress.
-    var presetAddress: String? = nil
     let onCompletion: (Result<PortfolioAddressImporter.ImportResult, PortfolioAddressImporter.ImportError>) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -674,7 +660,7 @@ private struct AddPortfolioAddressSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if isImporting || presetAddress != nil {
+                if isImporting {
                     Section {
                         HStack(spacing: 12) {
                             ProgressView()
@@ -711,30 +697,36 @@ private struct AddPortfolioAddressSheet: View {
                             }
                         }
                         .buttonStyle(.borderless)
+
+                        // the address this account spends from: its buys and sells, and every
+                        // network fee it paid for the Fees Spent card
+                        if let chattingAddress = WalletManager.shared.currentWallet?.publicAddress,
+                           trimmedInput != chattingAddress {
+                            Button {
+                                Haptics.selection()
+                                addressText = chattingAddress
+                            } label: {
+                                Label("Use My Chatting Address", systemImage: "bubble.left.and.bubble.right")
+                            }
+                        }
                     } footer: {
                         Text("Enter a Kaspa address or a username like @name. Every received transaction on this address becomes a buy, every sent transaction becomes a sell, priced at that day's historical KAS price. Re-adding the same address later only imports transactions found since the last import.")
                     }
                 }
             }
-            .navigationTitle(presetAddress == nil ? "Add Kaspa Address" : "Add Chatting Address")
+            .navigationTitle("Add Kaspa Address")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                         .disabled(isImporting)
                 }
-                if presetAddress == nil {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Import") {
-                            startImport()
-                        }
-                        .disabled(!canImport || isImporting)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Import") {
+                        startImport()
                     }
+                    .disabled(!canImport || isImporting)
                 }
-            }
-            .task {
-                guard let presetAddress, !isImporting else { return }
-                startImport(address: presetAddress)
             }
             // A half sheet, and it STAYS one while the import runs - the progress replaces the
             // field in place rather than handing off to another screen. Expandable because the

@@ -168,30 +168,34 @@ struct ChatDetailView: View {
     /// row on every keystroke (any `@State` change on this view re-invokes `body`, and `messageRow`
     /// is a plain function inlined into it, not an independently-diffed `View`).
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
-    /// Presents the time-control picker step between tapping "Play Chess" and actually sending
-    /// the invite - see `composerPlusMenu`'s confirmation dialog.
-    @State private var showComposerPlusSheet = false
-    /// The composer sheet's second step: which time control to play. Kept in the SAME sheet -
-    /// dismissing into a dialog to answer one follow-up question loses the thread of the action.
-    /// Which step the composer's "+" sheet shows: the options, a time control for chess, or -
-    /// with Nextcloud connected - where a camera shot / photo / voice note goes.
-    @State private var composerSheetStep: ComposerSheetStep = .options
-    private enum ComposerSheetStep: Equatable {
-        case options
+    /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var plusPanel = PanelMenu()
+    /// The half sheet a choice from the + asks one more thing in: a time control for chess, which
+    /// dollars, or - with Nextcloud connected - where a camera shot / photo / voice note goes.
+    @State private var composerSheetStep: ComposerSheetStep?
+    private enum ComposerSheetStep: Equatable, Identifiable {
         case chess
         case media(ComposerMediaKind)
         /// Send Dollars: which dollar token (kUSDT today)
         case dollars
+
+        var id: String {
+            switch self {
+            case .chess: return "chess"
+            case .dollars: return "dollars"
+            case .media(let kind): return "media-\(kind)"
+            }
+        }
     }
     /// Send Dollars' pick: the token's send sheet, to this chat
     @State private var dollarSendToken: WalletToken?
-    /// The + sheet's Tip, when it needs a screen: the tip amount (Kaspa), or "What are you tipping
+    /// The + panel's Tip, when it needs a screen: the tip amount (Kaspa), or "What are you tipping
     /// in?" (Ask Each Time). Settings > Chats & Posts > Tipping decides, as for a KaPost tip.
     @State private var chatTipTarget: ChatTipTarget?
     /// An instant tip going out: a second tap waits for it.
     @State private var isSendingInstantTip = false
     /// The default tip, waiting in the composer as a card until Send (owner's call, 2026-11-23:
-    /// never straight out of the + sheet). The trash takes it back.
+    /// never straight out of the + panel). The trash takes it back.
     @State private var pendingTip: PendingTip?
     private struct PendingTip: Equatable {
         let sompi: UInt64
@@ -343,13 +347,13 @@ struct ChatDetailView: View {
     @State private var inputMode: InputMode = .message
     @State private var amountText = ""
     /// The "Send KAS" sheet (amount, encrypted memo, slide to send). It replaced the composer's
-    /// old payment mode; every way into a payment (the "+" sheet, "Pay in Kaspa" elsewhere in
+    /// old payment mode; every way into a payment (the "+" panel, "Pay in Kaspa" elsewhere in
     /// the app, the audio bar's Send KAS) opens it.
     @State private var showPaymentSheet = false
     /// Opened with `startInPaymentMode`: presented once the push has landed, not mid-transition.
     @State private var openPaymentOnAppear = false
-    /// What a "+" sheet row opens next (Send Kaspa, the photo picker, the camera...), run from
-    /// that sheet's onDismiss: a sheet presented while another is still closing can be dropped.
+    /// What a choice in that half sheet opens next (the photo picker, the camera...), run from its
+    /// onDismiss: a sheet presented while another is still closing can be dropped.
     @State private var afterPlusSheet: (() -> Void)?
     /// The payment's memo, encrypted to the recipient with the payment (shown in its bubble).
     @State private var paymentNote = ""
@@ -421,11 +425,11 @@ struct ChatDetailView: View {
     @State private var composerAudio = ComposerAudioSession()
     @State private var photoPickerItem: PhotosPickerItem?
     @State private var showPhotoPickerFromMenu = false
-    /// The photo / voice note in the composer was sent "via Nextcloud" from the "+" sheet.
+    /// The photo / voice note in the composer was sent "via Nextcloud" from the "+" panel.
     /// Everything else (on-chain rows, paste, drop, share extension) goes on chain. Cleared when
     /// the attachment is sent or discarded.
     @State private var nextcloudPhotoRequested = false
-    /// The "+" sheet's GIF: the picker shows only animated images (`GIFPrep`).
+    /// The "+" panel's GIF: the picker shows only animated images (`GIFPrep`).
     @State private var gifPickerRequested = false
     /// The pending photo is an animated GIF going on chain: its tiers are GIFs, not JPEGs.
     @State private var pendingPhotoIsGIF = false
@@ -439,7 +443,7 @@ struct ChatDetailView: View {
     @State private var showNextcloudPicker = false
     /// + > Request Payment: a payment request made for this contact and sent into this chat.
     @State private var showPaymentRequestSheet = false
-    /// With a Nextcloud server linked, the "+" sheet's Camera / Photo / Voice Message rows ask
+    /// With a Nextcloud server linked, the "+" panel's Camera / Photo / Voice Message rows ask
     /// on chain or via Nextcloud, and File appears.
     @ObservedObject private var nextcloudService = NextcloudService.shared
     @State private var showCamera = false
@@ -489,7 +493,7 @@ struct ChatDetailView: View {
         voiceViaNextcloud ? ComposerMediaLimits.nextcloudVoiceSeconds : maxRecordingDuration
     }
 
-    /// The pending photo / voice note goes via Nextcloud: chosen in the "+" sheet, and the server
+    /// The pending photo / voice note goes via Nextcloud: chosen in the "+" panel, and the server
     /// is still connected.
     private var photoViaNextcloud: Bool { nextcloudPhotoRequested && nextcloudService.isConnected }
 
@@ -1075,6 +1079,7 @@ struct ChatDetailView: View {
             isTargeted: $isImageDropTarget,
             perform: handleImageDrop
         )
+        .overlay { PanelMenuOverlay(menu: plusPanel) }
         .toast(message: toastMessage, style: toastStyle)
         .task { inboxSupported = await chatService.inboxSupported() }
         // Reactive read-marking: the once-at-appear mark silently no-ops when a notification
@@ -2454,27 +2459,24 @@ struct ChatDetailView: View {
     }
 
     private var composerPlusMenu: some View {
-        Button {
-            Haptics.impact(.light)
-            showComposerPlusSheet = true
-        } label: {
-            // Same size as the group chat's + and the composer's other 44pt buttons.
-            Image(systemName: "plus")
-                .font(.title3)
-                .foregroundColor(.accentColor)
-                .frame(width: 44, height: 44)
-                .background(glassBackground(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
+        // Same size as the group chat's + and the composer's other 44pt buttons.
+        Image(systemName: "plus")
+            .font(.title3)
+            .foregroundColor(.accentColor)
+            .frame(width: 44, height: 44)
+            .background(glassBackground(cornerRadius: 14))
+            .contentShape(Rectangle())
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text("More options"))
-        // Reopens on the options step, never on whichever step it was closed from.
-        .sheet(isPresented: $showComposerPlusSheet, onDismiss: {
-            composerSheetStep = .options
+        // the app's panel, over the composer, as every other + (owner, 2026-12-02; a half sheet before)
+        .panelMenuPress(plusPanel, placement: .above, onOpen: { isMessageFocused = false }) { plusItems }
+        .sheet(item: $composerSheetStep, onDismiss: {
             let next = afterPlusSheet
             afterPlusSheet = nil
             next?()
-        }) {
-            composerPlusSheet
+        }) { step in
+            composerStepSheet(step)
         }
         // Second step after "Play Chess": pick a time control. The blitz presets send the tc
         // fields on the invite; "Casual" omits them entirely, which is the exact legacy wire
@@ -2527,48 +2529,47 @@ struct ChatDetailView: View {
                         self.error = "That isn't an animated GIF. Please pick another."
                         return
                     }
-                    // The route was chosen in the "+" sheet before the picker opened.
+                    // The route was chosen in the "+" panel before the picker opened.
                     if !attachImageData(data) { nextcloudPhotoRequested = false }
                 }
             }
         }
     }
 
-    /// The composer's "+" options, as a half sheet - each with a line saying what it does.
-    /// "Play Chess" swaps this for the time-control step, and Camera / Photo / Voice Message for
-    /// the on-chain-or-Nextcloud step, rather than dismissing into a dialog.
+    /// What a choice from the + asks next.
     @ViewBuilder
-    private var composerPlusSheet: some View {
-        switch composerSheetStep {
-        case .options:
-            composerPlusOptions
+    private func composerStepSheet(_ step: ComposerSheetStep) -> some View {
+        switch step {
         case .chess:
             chessTimeControlSheet
         case .media(let kind):
             ComposerMediaRouteStep(kind: kind, onChainVoiceSeconds: Int(maxRecordingDuration), onChoose: { viaNextcloud in
-                showComposerPlusSheet = false
                 startMedia(kind, viaNextcloud: viaNextcloud)
-            }, onBack: { composerSheetStep = .options })
+            }, onCancel: { composerSheetStep = nil })
             .fittedSheetDetent(estimate: 330)
             .presentationDragIndicator(.visible)
         case .dollars:
             DollarTokenChooser(onPick: { token in
-                // Opens once this sheet is gone (see the sheet's onDismiss).
-                afterPlusSheet = { dollarSendToken = token }
-                showComposerPlusSheet = false
-            }, onBack: { composerSheetStep = .options })
+                afterPlusStep { dollarSendToken = token }
+            }, onCancel: { composerSheetStep = nil })
             .fittedSheetDetent(estimate: 260)
             .presentationDragIndicator(.visible)
         }
     }
 
-    /// A "+" sheet media row: asks on chain or via Nextcloud when a server is connected,
-    /// otherwise goes straight to the on-chain path.
+    /// Runs `next` now, or once the half sheet that's up has gone.
+    private func afterPlusStep(_ next: @escaping () -> Void) {
+        guard composerSheetStep != nil else { next(); return }
+        afterPlusSheet = next
+        composerSheetStep = nil
+    }
+
+    /// A media choice: asks on chain or via Nextcloud when a server is connected, otherwise goes
+    /// straight to the on-chain path.
     private func chooseMedia(_ kind: ComposerMediaKind) {
         if nextcloudService.isConnected {
             composerSheetStep = .media(kind)
         } else {
-            showComposerPlusSheet = false
             startMedia(kind, viaNextcloud: false)
         }
     }
@@ -2576,18 +2577,17 @@ struct ChatDetailView: View {
     private func startMedia(_ kind: ComposerMediaKind, viaNextcloud: Bool) {
         switch kind {
         case .camera:
-            // After the sheet is gone: a full-screen cover can't present from under it.
-            afterPlusSheet = { takePhoto(viaNextcloud: viaNextcloud) }
+            afterPlusStep { takePhoto(viaNextcloud: viaNextcloud) }
         case .photo:
             nextcloudPhotoRequested = viaNextcloud
             gifPickerRequested = false
-            afterPlusSheet = { showPhotoPickerFromMenu = true }
+            afterPlusStep { showPhotoPickerFromMenu = true }
         case .voice:
             if MediaAccess.microphone.isDenied {
-                // After the sheet is gone, so the alert has somewhere to show.
-                afterPlusSheet = { deniedMediaAccess = .microphone }
+                afterPlusStep { deniedMediaAccess = .microphone }
                 return
             }
+            composerSheetStep = nil
             switchMode(.audio)
             startRecording(viaNextcloud: viaNextcloud)
         }
@@ -2621,7 +2621,7 @@ struct ChatDetailView: View {
                 startChessFromSheet(nil)
             }
 
-            Button("Back") { composerSheetStep = .options }
+            Button("Cancel") { composerSheetStep = nil }
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 4)
 
@@ -2635,151 +2635,65 @@ struct ChatDetailView: View {
     }
 
     private func startChessFromSheet(_ timeControl: ChessTimeControl?) {
-        showComposerPlusSheet = false
-        composerSheetStep = .options
+        composerSheetStep = nil
         startChessGame(timeControl: timeControl)
     }
 
-    private var composerPlusOptions: some View {
-        VStack(spacing: 12) {
-            Text("Send")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                // Pay first: the Kaspa logo left the input bubble, so this is the way into payment mode.
-                ActionSheetRow(
-                    title: "Send Kaspa",
-                    subtitle: "Send Kaspa to this contact.",
-                    systemImage: "k.circle",
-                    customIcon: Image("KaspaLogo")
-                ) {
-                    // Opens once this sheet is gone (see the sheet's onDismiss).
-                    afterPlusSheet = { openPaymentSheet() }
-                    showComposerPlusSheet = false
-                }
-                // A bot only takes text and Kaspa.
-                if !KaChatBot.isBot(contact.address) {
-                    // Dollars (stablecoins): picks which one (kUSDT today), then Send Kaspa's steps.
-                    ActionSheetRow(
-                        title: "Send Dollars",
-                        subtitle: "Send dollars (kUSDT) to this contact.",
-                        systemImage: "dollarsign.circle"
-                    ) {
-                        composerSheetStep = .dollars
-                    }
-                    // Tip (2026-11-23): what Settings > Chats & Posts > Tipping sets, as on a
-                    // KaPost: a default Kaspa tip goes at once, else the tip screen.
-                    if !isSelfChat {
-                        ActionSheetRow(
-                            title: "Tip",
-                            subtitle: "Tip this contact, as set in Settings > Chats & Posts > Tipping.",
-                            systemImage: "gift"
-                        ) {
-                            afterPlusSheet = { tipFromChat() }
-                            showComposerPlusSheet = false
-                        }
-                    }
-                    // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
-                    // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
-                    // straight on chain when none is.
-                    ActionSheetRow(
-                        title: "Camera",
-                        subtitle: "Take a photo and send it.",
-                        systemImage: "camera"
-                    ) {
-                        chooseMedia(.camera)
-                    }
-                    ActionSheetRow(
-                        title: "Photo",
-                        subtitle: "Pick an image from your library and send it.",
-                        systemImage: "photo"
-                    ) {
-                        chooseMedia(.photo)
-                    }
-                    // Always on chain: a GIF from your library, made to fit the quality you pick.
-                    ActionSheetRow(
-                        title: "GIF",
-                        subtitle: "Send an animated GIF from your library.",
-                        systemImage: "play.rectangle.on.rectangle"
-                    ) {
-                        nextcloudPhotoRequested = false
-                        gifPickerRequested = true
-                        afterPlusSheet = { showPhotoPickerFromMenu = true }
-                        showComposerPlusSheet = false
-                    }
-                    ActionSheetRow(
-                        title: "Voice Message",
-                        subtitle: "Record a voice message and send it.",
-                        systemImage: "mic"
-                    ) {
-                        chooseMedia(.voice)
-                    }
-                    if nextcloudService.isConnected {
-                        ActionSheetRow(
-                            title: "File",
-                            subtitle: "Send any file from your Nextcloud. It shows as a preview.",
-                            systemImage: "doc"
-                        ) {
-                            afterPlusSheet = { showNextcloudPicker = true }
-                            showComposerPlusSheet = false
-                        }
-                    }
-                    ActionSheetRow(
-                        title: "Request Payment",
-                        subtitle: "Ask this contact for an exact amount, with what it's for.",
-                        systemImage: "doc.text"
-                    ) {
-                        afterPlusSheet = { showPaymentRequestSheet = true }
-                        showComposerPlusSheet = false
-                    }
-                    ActionSheetRow(
-                        title: "Play Chess",
-                        subtitle: "Invite this contact to a game on chain.",
-                        systemImage: "checkerboard.rectangle"
-                    ) {
-                        composerSheetStep = .chess
-                    }
-                    // Only where first contact still needs one: an indexer without inbox lookups.
-                    if canSendRequestToCommunicate && !inboxSupported {
-                        // Says what already happened once a request is out, matching the dedicated
-                        // button above the composer - so a second tap reads as a deliberate re-send
-                        // rather than as the first one having done nothing.
-                        ActionSheetRow(
-                            title: hasUnansweredOutgoingHandshake ? "Handshake sent - send again" : "Send Handshake",
-                            subtitle: "Asks to open an encrypted conversation.",
-                            systemImage: "hand.wave"
-                        ) {
-                            showComposerPlusSheet = false
-                            sendHandshake()
-                        }
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
+    /// The + panel's choices.
+    private var plusItems: [FloatingActionMenu.Item] {
+        // Pay first: the Kaspa logo left the input bubble, so this is the way into payment mode.
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Send Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle", image: "KaspaLogo") {
+                openPaymentSheet()
+            },
+        ]
+        // A bot only takes text and Kaspa.
+        guard !KaChatBot.isBot(contact.address) else { return items }
+        // Dollars (stablecoins): picks which one (kUSDT today), then Send Kaspa's steps.
+        items.append(.init(title: "Send Dollars", hint: "Send dollars (kUSDT) to this contact.", icon: "dollarsign") {
+            composerSheetStep = .dollars
+        })
+        // Tip (2026-11-23): what Settings > Chats & Posts > Tipping sets, as on a post: a default
+        // Kaspa tip goes at once, else the tip screen.
+        if !isSelfChat {
+            items.append(.init(title: "Tip", hint: "Tip this contact, as set in Settings > Chats & Posts > Tipping.", icon: "gift") {
+                tipFromChat()
+            })
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Sized to its rows (pay, camera, photo, voice, chess, plus file and a handshake when
-        // they apply), like the group chat's sheet: at .medium the rows overflowed and, centred,
-        // pushed the title off the top until the sheet was dragged to full height.
-        .presentationDetents([.height(composerPlusSheetHeight), .large])
-        .presentationDragIndicator(.visible)
+        // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
+        // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
+        // straight on chain when none is.
+        items.append(.init(title: "Camera", hint: "Take a photo and send it.", icon: "camera") { chooseMedia(.camera) })
+        items.append(.init(title: "Photo", hint: "Pick an image from your library and send it.", icon: "photo") { chooseMedia(.photo) })
+        // Always on chain: a GIF from your library, made to fit the quality you pick.
+        items.append(.init(title: "GIF", hint: "Send an animated GIF from your library.", icon: "play.rectangle.on.rectangle") {
+            nextcloudPhotoRequested = false
+            gifPickerRequested = true
+            showPhotoPickerFromMenu = true
+        })
+        items.append(.init(title: "Voice Message", hint: "Record a voice message and send it.", icon: "mic") { chooseMedia(.voice) })
+        if nextcloudService.isConnected {
+            items.append(.init(title: "File", hint: "Send any file from your Nextcloud. It shows as a preview.", icon: "doc") {
+                showNextcloudPicker = true
+            })
+        }
+        items.append(.init(title: "Request Payment", hint: "Ask this contact for an exact amount, with what it's for.", icon: "doc.text") {
+            showPaymentRequestSheet = true
+        })
+        items.append(.init(title: "Play Chess", hint: "Invite this contact to a game on chain.", icon: "checkerboard.rectangle") {
+            composerSheetStep = .chess
+        })
+        // Only where first contact still needs one: an indexer without inbox lookups.
+        if canSendRequestToCommunicate && !inboxSupported {
+            // Says what already happened once a request is out, matching the dedicated button above
+            // the composer, so a second tap reads as a deliberate re-send.
+            items.append(.init(title: hasUnansweredOutgoingHandshake ? "Handshake sent - send again" : "Send Handshake",
+                               hint: "Asks to open an encrypted conversation.", icon: "hand.wave") {
+                sendHandshake()
+            })
+        }
+        return items
     }
-
-    /// Fits the tiles: Kaspa, dollars, camera, photo, GIF, voice, request, chess, plus file and a handshake when they apply.
-    private var composerPlusSheetHeight: CGFloat {
-        if KaChatBot.isBot(contact.address) { return ActionSheetTileMetrics.sheetHeight(tiles: 1) }
-        var tiles = 8
-        if !isSelfChat { tiles += 1 }
-        if nextcloudService.isConnected { tiles += 1 }
-        if canSendRequestToCommunicate && !inboxSupported { tiles += 1 }
-        return ActionSheetTileMetrics.sheetHeight(tiles: tiles)
-    }
-
 
     private var shouldShowDesktopEmojiButton: Bool {
         !isDeclined
@@ -3978,7 +3892,7 @@ struct ChatDetailView: View {
                 }
                 sendAudio()
             } else {
-                // Recording again after discarding one keeps the route chosen in the "+" sheet.
+                // Recording again after discarding one keeps the route chosen in the "+" panel.
                 startRecording(viaNextcloud: nextcloudVoiceRequested)
             }
         }
@@ -5259,7 +5173,7 @@ struct ChatDetailView: View {
         return (decoded.url, decoded.duration)
     }
 
-    // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" sheet)
+    // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" panel)
 
     /// Human-sortable timestamp for uploaded media filenames (photo_20260811-101502.jpg).
     private static let mediaTimestampFormatter: DateFormatter = {
@@ -5653,7 +5567,7 @@ struct ChatDetailView: View {
             let payloadData = try Data(contentsOf: url)
             let mime = mimeType(for: url)
 
-            // "Record via Nextcloud" (chosen in the "+" sheet): upload an AAC .m4a of
+            // "Record via Nextcloud" (chosen in the "+" panel): upload an AAC .m4a of
             // the recording and send the public share link instead of the on-chain WebM/Opus
             // envelope. The .m4a re-export matters: the recipient's link-preview audio card
             // streams through AVPlayer, which cannot decode WebM/Opus, so uploading the
@@ -5782,7 +5696,7 @@ struct ChatDetailView: View {
 
     // MARK: - Tip
 
-    /// The + sheet's Tip: Tip In (Settings > Chats & Posts > Tipping) picks Kaspa, kUSDT or asking;
+    /// The + panel's Tip: Tip In (Settings > Chats & Posts > Tipping) picks Kaspa, kUSDT or asking;
     /// a Kaspa tip with a default amount goes at once (at most 10 KAS, as on a KaPost), from Tips
     /// From, as an ordinary payment in this chat. kUSDT is the chat's Send Dollars.
     /// A tip waiting for the KAS price in its currency (one wait at a time).

@@ -2593,7 +2593,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// from Chats' top left (owner, 2026-12-02).
     case addressBook
     case profile
-    /// Settings, its own tab since 2026-10-24 (it used to be a sheet behind Profile's gear).
+    /// Settings, behind Profile's gear at the top right (owner, 2026-12-03; its own tab before).
     case settings
     /// Kaspa Hub (back 2026-11-20): the grid of every tab that isn't in the dock. Always in the dock.
     case hub
@@ -2605,7 +2605,8 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     case coldStorage
     /// .kachat names (back 2026-11-21, from KaPay): claim, renew, sell, buy and offers.
     case kachatNames
-    /// KaPosts (back 2026-11-21, from KaPost): the on-chain social feed.
+    /// KaPosts (back 2026-11-21, from KaPost): the on-chain social feed. On the dock since 2026-12-03
+    /// (owner; a Kaspa Hub section before).
     case kaposts
     /// Games (back 2026-11-21, from KaPlay): a card per game; Chess is online 1v1, tournaments
     /// and the bots.
@@ -2690,18 +2691,21 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// The most tabs the dock shows.
     static let maxDockItems = 5
     /// Screens reached from inside a dock tab (owner, 2026-12-02), so neither in the dock nor in
-    /// Kaspa Hub: Portfolio and Cold Storage on Wallet, Contacts on Chats. A link to one
+    /// Kaspa Hub: Portfolio and Cold Storage on Wallet, Contacts on Chats, Settings on Profile. A link to one
     /// (`kachat.app/hub/portfolio`) opens it there (`InsideTabRoute`).
-    static let insideTabs: [AppTab: AppTab] = [.portfolio: .wallet, .coldStorage: .wallet, .addressBook: .chats]
-    /// Where a screen lives: its dock tab, else Kaspa Hub.
-    var home: AppTab { Self.insideTabs[self] ?? .hub }
+    static let insideTabs: [AppTab: AppTab] = [
+        .portfolio: .wallet, .coldStorage: .wallet, .addressBook: .chats, .settings: .profile,
+    ]
+    /// Where a screen lives: its dock tab (itself, when it is one), else Kaspa Hub.
+    var home: AppTab { Self.insideTabs[self] ?? (Self.defaultDock.contains(self) ? self : .hub) }
+    /// What a link's card says above its name (a localization key): where it lives.
+    var homeName: String { home == self ? "K" : home.label }
     /// Always in the dock: Kaspa Hub (the way to everything else) and Profile (owner's call,
     /// 2026-11-21: your KaPosts profile, with Edit Profile and Share Profile).
     static let pinnedToDock: [AppTab] = [.hub, .profile]
-    /// Every new install's dock, in this order (owner's call, 2026-11-21: Kaspa Hub, Wallet, Chats,
-    /// Profile, Settings). New features land in Kaspa Hub, never here; Customize Dock changes it
-    /// (`DockLayout`).
-    static let defaultDock: [AppTab] = [.hub, .wallet, .chats, .profile, .settings]
+    /// The dock, in this order (owner, 2026-12-03: Posts in, Profile far right, Settings behind
+    /// Profile). New features land in Kaspa Hub, never here. Posts switched off leaves it.
+    static let defaultDock: [AppTab] = [.hub, .wallet, .chats, .kaposts, .profile]
 }
 
 /// Block explorer used for "view transaction" links, matching Android's KaspaExplorer enum.

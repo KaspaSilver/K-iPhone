@@ -125,14 +125,14 @@ struct SendAssetChooser: View {
     }
 }
 
-/// A 1:1 chat's Send Dollars (owner's design, 2026-11-20), a step of the chat's + half sheet:
+/// A 1:1 chat's Send Dollars (owner's design, 2026-11-20), the half sheet after the chat's +:
 /// "Which stablecoin are you sending?", each dollar token with its balance. Only kUSDT today; built as
 /// a list so other stablecoins join it later. A pick goes on to `TokenSendView` with the chat as
 /// the recipient. Opening it runs Discover for each one (every address through 20 past the last),
 /// so kUSDT that arrived anywhere since is found on the spot.
 struct DollarTokenChooser: View {
     let onPick: (WalletToken) -> Void
-    let onBack: () -> Void
+    let onCancel: () -> Void
     @ObservedObject private var tokens = TokenWallet.shared
 
     private var dollarTokens: [WalletToken] { tokens.tokens.filter(\.isDollarStable) }
@@ -154,7 +154,7 @@ struct DollarTokenChooser: View {
                 row(token)
             }
 
-            Button("Back", action: onBack)
+            Button("Cancel", action: onCancel)
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 4)
 

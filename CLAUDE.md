@@ -46,11 +46,10 @@ text "open Arcade > Chess"), in all 19 languages (`AppTab.label`). This replaces
 ("Share to KaPost", "Search KaPost", push titles) and code names are unchanged.
 
 **Dock and Kaspa Hub (phase 1, 2026-11-20):** the dock is fixed (owner's call, 2026-11-23: no
-Customize Dock): Kaspa Hub, Wallet, Chats (the `.chats` tab; labeled "KaChat" from 2026-11-21
-to 2026-11-26), Profile, Settings (`AppTab.defaultDock`, `DockLayout`). The
-connection dot is only at the top of Settings and on the dock's Settings icon (`ConnectionHealth`,
-`SettingsDockIcon`: green connected, orange connecting, red after 8 s disconnected), on no other
-screen. **Kaspa Hub is a menu** (owner, 2026-11-26): tapping it
+Customize Dock): Kaspa Hub, Wallet, Chats, Posts, Profile (owner, 2026-12-03: Posts came out of Kaspa Hub, Settings
+went behind Profile's gear; `AppTab.defaultDock`, `DockLayout`). The
+connection dot is only at the top of Settings and on Profile's gear (`ProfileSettingsButton`, `ConnectionHealth`: green connected, orange connecting, red after 8 s disconnected), on no other
+screen. Posts tapped again goes to the top of its feed; from another tab it's as you left it. **Kaspa Hub is a menu** (owner, 2026-11-26): tapping it
 on the dock, from any tab or from a Hub section, never shows a Hub screen. A glass panel rises from
 the dock's left side, like iMessage's + (`KaspaHubMenu`: about the first three dock icons wide, up
 to half the screen tall, every section in a scrollable list with its badge, in the order set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28: hold and drag
@@ -74,11 +73,12 @@ audit 2026-11-27 L17). Signing out resets `HubRouter`. **Choosing the sections**
 2026-11-28): Settings > Appearance > Kaspa Hub (`KaspaHubSettingsView`; nothing changes until its Save, top right, which applies all and closes the screen) switches each section
 on or off (`DockLayout.hidden`, `kachat_hub_hidden_sections`, `visibleHub`). The menu and the
 Hub's dock badge list only those on; with one on, a Kaspa Hub tap opens it, never the menu; with
-none, Kaspa Hub leaves the dock (Wallet, Chats, Profile, Settings), and anything that opens a
-section shows it full screen with a Close button at the bottom (`sectionWithoutHub`, a safe-area strip, so it never covers the section's own toolbar; audit 2026-12-01 L16). Posts off turns the feature off
+none, Kaspa Hub leaves the dock, and anything that opens a
+section shows it full screen with a Close button at the bottom (`sectionWithoutHub`, a safe-area strip, so it never covers the section's own toolbar; audit 2026-12-01 L16). Posts off (its switch is in Settings > Chats & Posts since
+2026-12-03, asked first) takes Posts off the dock and turns the feature off
 (`KaPostsFeature`): no poll, no KaPost key in the push registration, no Posts rows or counts in
-the bell, dock badge or app icon, its links don't open, its settings hide (Settings > Chats), and Profile keeps
-only who you are (no See All Posts, follows, Posts / Replies or compose). The top bar's chatting
+the bell, dock badge or app icon, its links don't open, its settings hide but for the switch (Settings > Chats), and Profile keeps
+only who you are (no follows, or Posts / Replies). The top bar's chatting
 balance at exactly 0 KAS is a "Tap To Fund Your Chatting Address" button instead
 (`FundChattingAddressButton`, owner 2026-11-28): the Buy half sheet with Receive Kaspa too (the Chatting Address QR, to copy it; `buyKaspaFlow(offersReceive:)`), buying with Crypto or Debit Card landing on the
 Chatting Address. A section's link is
@@ -125,7 +125,7 @@ notification taps land there). A row's preview shows its last message's newest e
 rooms from their edit indexes; 2026-11-25). **Everything is one list** (owner,
 2026-12-02, ending a few days of separate pages): chats, groups, public chats and bots by latest activity, and
 the "Chats" title is its filter (`ListFilter`: All, Private Chats, Public Chats, Bots; `TitlePicker`, shared with
-Posts: the action button's own panel under the title, never the system's glass menu, drawn by `TitleMenuOverlay`; tap, or hold and slide, a tab beside it naming what's shown). Search is an icon beside the title that opens the
+Posts: the action button's own panel under the title, never the system's glass menu, drawn by `PanelMenuOverlay`; tap, or hold and slide, a tab beside it naming what's shown). Search is an icon beside the title that opens the
 field (`showsSearch`); the top left icon opens Contacts (`showContacts`: pushed; a chat asked for from it waits for it to close). **Bots** are always there as rows (the last message, or what the bot does), and can be
 pinned, silenced and marked, never deleted. **Pins** are circles above the list in a grid, 4 across and 2 down, at
 most 8 of any kind (`PinnedGrid`, `resolvedPins`, `maxPins`; a ninth is refused with a toast, and one saved past 8
@@ -149,7 +149,7 @@ member rows show Invited or Declined. Creating a group and adding members confir
 every transaction in a progress half sheet (`GroupActionSheets.swift`, fed by `GroupChatService`'s
 `GroupActionReport`: setting up, each invite or "Sending the new group key: 3 of 10", the recovery
 copy, the photo), which can't be swiped away until Done (owner, 2026-11-24). Chats'
-floating + raises New Chat, New Group Chat and Add Room (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
+floating + raises New Chat, New Group Chat and Add Public Chat (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
 half sheet, owner 2026-11-28)
 holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): Kaspa's price chart (owner, 2026-12-02, `WalletPriceCard`,
 opening the full chart; it left Portfolio, whose Value card is now the whole width, both `TrendCard`),
@@ -170,7 +170,7 @@ Pulling Wallet down always scans every address for balances (2026-11-20, `scanAn
 name, follows and bio, then your posts and replies; under the header Edit Profile, Share Profile
 (`ShareProfileSheet`: K's QR screen, `AddressReceiveView`, with your picture and username, and Copy Share Link) and Log Out. Help moved to
 Settings. The old `ProfileView` screen is no longer a tab. **Every notification is behind Profile's
-bell** (top right, `AllNotificationsBell` → `AllNotificationsView`, since 2026-11-21): one list,
+bell** (top left since 2026-12-03, Settings' gear at the top right, `AllNotificationsBell` → `AllNotificationsView`, since 2026-11-21): one list,
 newest first, of KaPosts activity, the wallet's (Kaspa and kUSDT received: always listed, with
 notifications or Address Activity off too, those app-wide switches only deciding the ping, owner
 2026-11-27; but an address whose own notifications are off, or a Cold Storage account with Alerts
@@ -190,19 +190,19 @@ back arrow (owner's calls). Clear All sits top left (asks first) and a row swipe
 `record`); KaPost rows, which the indexer serves again on every load, by id and by a "cleared
 through" time (`KaPostsNotificationCenter.dismiss` / `clearAll(through:)`, `isRemoved`), and the
 list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's User Info over the bell
-itself (`followerInfo`, owner 2026-12-02: nothing closes first; closing it is back to the list, and Open Chat / See All Posts close both, `closeHost`), never the Posts feed. The dock badge on Profile adds both unseen counts up; Settings > Appearance > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
-is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose button. Neither the Wallet tab nor the KaPosts menu
+itself (`followerInfo`, owner 2026-12-02: nothing closes first; closing it is back to the list, and Open Chat / See All Posts close both, `closeHost`), never the Posts feed. The dock badge on Profile adds both unseen counts up; Settings > Appearance > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Profile has no
+floating button and no See All Posts (owner, 2026-12-03: Posts is on the dock). Neither the Wallet tab nor the KaPosts menu
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts
 and Replies on a profile change only with the cycle button, fading as KaPost's feeds do (owner,
 2026-11-24: no sideways swipe). KaPost's three feeds
 (Following, Feed, Popular) are picked by tapping the Posts title (`feedPickerTitle`, `TitlePicker`,
 owner 2026-12-02; a cycle button before), with a tab beside it naming the one you're in, fading between them; no sideways swipe. **Posts has no menu** (owner,
 2026-12-02; the hamburger's card, `KaPostsFeedDrawer`, is deleted): Search is top right, and the
-floating button at the bottom right is an action button (Profile too): New Post, Bookmarks, Drafts and Scheduled,
+floating button at the bottom right is an action button: New Post, Bookmarks, Drafts and Scheduled,
 each opening its own screen (`savedScreen`, `SavedPage`). **The action button** is shared (`FloatingActionMenu`,
 owner 2026-12-02): tap it and a glass panel of choices rises out of it, or hold it, slide to a choice and let go.
-Chats' + (New Chat, New Group Chat, Add Room) and Portfolio's + (add, import, export; no sheet any more) and
-Wallet's (Send, Receive, Request Payment, Swap, Buy) are it too; use it for any new floating button with more than one choice. Muted and Blocked are in Settings > Chats & Posts (`KaPostsModerationList`). Scrolled down, a feed shows
+Chats' + (New Chat, New Group Chat, Add Public Chat) and Portfolio's + (add, import, export; no sheet any more) and
+Wallet's (Send, Receive, Request Payment, Swap, Buy) and Contacts' (add, import, export) are it too; use it for any new floating button with more than one choice. Muted and Blocked are in Settings > Chats & Posts (`KaPostsModerationList`). Scrolled down, a feed shows
 a back-to-top button above the compose button (owner, 2026-11-27, `backToTopButton`, as a chat's
 jump to the newest message): it jumps to the top, again if the lazy feed landed short. "View thread" (as on X, owner 2026-11-25) shows
 only under a post whose poster replied to it themselves, and the Thread section holds only that
@@ -592,10 +592,10 @@ renew, list, buy, offers, reminders: `Views/Ecosystem/KachatMarketView.swift`,
 `KachatNamesLiveViews.swift`, the `.kachat` tab, labeled Usernames, its Hub tile an "@" symbol and its header and title "Usernames" (owner, 2026-11-26; the ".kachat" wordmark, `KachatTabIcon`, is only the dock image now); Your Domains' .kachat card is KaPay's
 `KachatLiveDomainsTab`; the .kachat tab's Your Names row, like For sale, shows only once the account owns a name). Usernames' top left
 is a stats button (owner, 2026-12-01: `KachatFeeStatsView`, `KachatNamesRegistry.feeStats`): what
-usernames have paid miners over the last 7 days, the last 30 days and all time, in KAS and your
-currency. 7 days and all time come from the indexer's `/names/activity/stats` fees. 30 days uses
+usernames have paid miners over the last 24 hours, the last 7 days, the last 30 days and all time, in KAS and your
+currency. 24 hours, 7 days and all time come from the indexer's `/names/activity/stats` fees. 30 days uses
 its `last30d` once served (INDEXER_HANDOFF.md); until then K adds up the registry prices of the
-last 30 days' `/names/activity` events. With no indexer, all three come from the walked events'
+last 30 days' `/names/activity` events. With no indexer, all four come from the walked events'
 prices, and Trestly trading (`TrestlyProvider` for Trestly's site inside K, `TrestlyConnectSheet` →
 `TrestlyBrowserView`; Manage kUSDT's Open Trestly pill, on the Total Balance card beside Bridged by Trestly, opens the site (owner, 2026-12-01), and Send kUSDT's From step has Swap Stablecoins; Wallet's Swap trades kUSDT itself, see "Swap"). Each is a tab that starts in
 Kaspa Hub (Portfolio is inside Wallet since 2026-12-02). The `.kachat` registry is KaPay's with KaChat's own parts merged back in (contact identity
@@ -649,23 +649,23 @@ may feel added without the person's say): no room is joined for anyone, and once
 first launch of that build leaves every room K had added (default, language and indexer rooms,
 switched-off ones) unless its bell was on or it was pinned (`clearAutoAddedRoomsOnceIfNeeded`,
 `kachat_rooms_opt_in_v1_<wallet>`, after `silenceRoomsOnceIfNeeded`). With the filter on Public Chats the empty list says so, with
-Add Room. A room's row (`ChatListView`: Delete leaves any room, drops its pin; one the indexer
-keeps leaves at once, one you made asks first; Mute, Pin, Mark as Read). The +'s Add Room opens
-**Add Room** (`PublicRoomBrowserView` in `Views/Chat/PublicChatRoomViews.swift`): the featured rooms
+Add Public Chat. A room's row (`ChatListView`: Delete leaves any room, drops its pin; one the indexer
+keeps leaves at once, one you made asks first; Mute, Pin, Mark as Read). The +'s Add Public Chat opens
+**Add Public Chat** (`PublicRoomBrowserView` in `Views/Chat/PublicChatRoomViews.swift`): the featured rooms
 and every room the indexer reports, each with Join (Open once joined), Other Languages on its own
 screen, and Create at the top right, which first says how a room nobody indexes works
 (`PublicRoomCreateInfoView`) and then takes its name. A shared room link asks before joining, the
-default rooms too. The + has New Chat, New Group Chat and Add Room
-(2026-12-02; with the filter on Public Chats the + is Add Room itself). There is no gear (Edit Default Public Chats is gone). The default rooms are
+default rooms too. The + has New Chat, New Group Chat and Add Public Chat
+(2026-12-02; with the filter on Public Chats the + is Add Public Chat itself). There is no gear (Edit Default Public Chats is gone). The default rooms are
 #kaspa and #report-bugs. #kachat-bugs is an ordinary indexer room again, under More Rooms (owner,
 2026-11-25: it was retired for #report-bugs that morning, then brought back since the indexer still
 tracks it); `PublicChatService.retiredChannels`, which moves accounts off a retired room and
 redirects its name, is empty. The indexer must track `report-bugs` (INDEXER_HANDOFF.md). **Rooms added on the indexer** (owner, 2026-11-25): every room the app-wide
 indexer's `GET /broadcast-channels` reports (its panel's `broadcast_channels`) is a default room
 too (`PublicChatService.indexerDefaultChannels`, part of `curatedChannels`), with no app update:
-offered in Add Room, never joined for anyone. The machinery rooms
+offered in Add Public Chat, never joined for anyone. The machinery rooms
 (`hiddenIndexerRooms`) and retired names are left out. K asks hourly, and within a minute when
-Add Room opens (`IndexerTrackedRooms.didChange` updates pushes and wording; it joins nothing).
+Add Public Chat opens (`IndexerTrackedRooms.didChange` updates pushes and wording; it joins nothing).
 A room the indexer drops stops being a default and leaves everyone's list (owner, 2026-11-26:
 any room the indexer listed, even one you joined by name or posted in; nobody indexes it, so its
 history and pushes would stop with no explanation), pin included, once it's been off the
@@ -679,7 +679,7 @@ silenced, bell off (owner, 2026-11-24). The 2026-11-25 build silences every acco
 once, the first time its room store opens (`silenceRoomsOnceIfNeeded`,
 `kachat_rooms_silenced_once_v1_<wallet>`), including the #kaspa and #kachat-bugs bells older builds
 turned on; after that the bells are whatever the person picks, kept across updates. Rooms with their bell on add to the title's cycle button and the app icon, not the dock. KaPosts
-starts in Kaspa Hub with its own badge (`AppTabBadge`); both open from links and pushes
+is on the dock since 2026-12-03; both open from links and pushes
 (`KaPostsRoutes` in MainTabView; `.kaPost` and `.publicChatRoom` links open in the app), and the push
 registration sends their real fields again (PUSH_EXTENSIONS.md). The ported code calls the app
 "KaChat" and the feed "KaPosts". Posts and room messages have Report (`ContentReport`, an email to
@@ -1119,7 +1119,11 @@ Companion targets at the repo root: `KaChatNotificationService/` (push decryptio
 
 ### Chat Composer (ChatDetailView / GroupChatDetailView)
 
-The input bubble is the text field only. Everything else is in the "+" sheet:
+The input bubble is the text field only. Everything else is in the "+", which opens the
+action button's panel above it, in 1:1 and groups (owner, 2026-12-03; a half sheet of tiles before): tap, or hold and slide to a
+choice. `panelMenuPress` + `PanelMenuOverlay` with one `PanelMenu` (the title menus' too); the keyboard goes down first and the
+panel follows its button, its rows closing up when there are too many for the screen. What a choice asks next (chess time
+control, which dollars, on chain or Nextcloud) is still a half sheet, with Cancel:
 
 - **1:1 order:** Send Kaspa, Send Dollars, Tip (not in your own chat), Camera, Photo, GIF, Voice Message, File (Nextcloud only), Request
   Payment, Play Chess, and Send Handshake where needed (only where first contact still needs one).
@@ -1130,7 +1134,7 @@ The input bubble is the text field only. Everything else is in the "+" sheet:
   composer as a Tip card until the send button (owner, 2026-11-23: never straight from the +; the
   trash takes it back), then goes from Tips From; with no default, `KaPostTipSheet` asks the amount. It is an ordinary payment in the chat: no post,
   nothing counted.
-- **Send Dollars** (2026-11-20): a step of the + sheet asks "Which stablecoin are you sending?" (`DollarTokenChooser`, every
+- **Send Dollars** (2026-11-20): a half sheet after the + asks "Which stablecoin are you sending?" (`DollarTokenChooser`, every
   `isDollarStable` token: kUSDT today, so other stablecoins join the list later), then `TokenSendView`
   with the chat as the recipient (`init(token:chatRecipient:name:)`): no To step, From with a "To
   <name>" chip, How much, the review and swipe up, like the chat's Send KAS sheet. It sends to the
@@ -1302,7 +1306,7 @@ a choice and let go, or tap one.
 
 Every other long-press menu is a half sheet of square tiles, three to a row: an icon over a short
 title. This covers the message menu (`MessageActionsSheet`). The
-chat composers' **+** sheets (1:1 and group) use the same tiles.
+chat composers' **+** is the action button's panel instead (see Chat Composer).
 - Build them with `ActionSheetRow`s inside `ActionSheetTiles`. The row's `subtitle` becomes the
   VoiceOver hint.
 - Size the sheet with `ActionSheetTileMetrics.sheetHeight(tiles:)`.
@@ -1372,11 +1376,9 @@ on-chain photos and Nextcloud photo links alike; after that they show by themsel
 stays open while K runs (`HeldPhotoReveals`). While the app is open, every contact's profile is looked up again once an hour
 (`ContactsManager.startProfileRescans`).
 
-Switching accounts (owner, 2026-11-24): the glass button at Profile's top left (your picture with a
-switch symbol since 2026-11-26, `ProfileAccountChip`; Share Profile is the pill beside the title,
-`ProfileShareChip`) opens a half sheet of the accounts
-saved on this phone (`AccountSwitcherSheet`, `Views/Shared/AccountSwitcher.swift`; not on the dock,
-owner's call). Tapping one runs
+Switching accounts (owner, 2026-12-03): hold the dock's Profile, from any tab, and a panel of the accounts
+saved on this phone rises over it (`AccountMenu`, `Views/Shared/AccountSwitcher.swift`; the hold is Kaspa Hub's,
+`HubHoldRecognizer`); slide to one and let go, or tap one. It was a button at Profile's top left and a half sheet. Picking one runs
 `WalletManager.switchToSavedAccount`: Log Out, then sign in, the same steps as the sign-in screen;
 an account whose keys aren't on the phone says so instead (`hasKeysOnThisPhone`). Add Another
 Account logs out to the sign-in screen. The switcher and the sign-in screen's Saved Accounts show

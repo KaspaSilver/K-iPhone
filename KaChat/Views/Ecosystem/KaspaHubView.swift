@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Kaspa Hub, back since 2026-11-20 (KaChat is the all-in-one app again). The dock is fixed
-// (owner's call, 2026-11-23: Kaspa Hub, Wallet, KaChat, Profile, Settings, so the connection dot
-// on Settings is always there); every other tab is a tile in the Hub's grid, and opens there.
+// (owner, 2026-12-03: Kaspa Hub, Wallet, Chats, Posts, Profile); every other tab is a section of the
+// Hub's menu, and opens there.
 
 /// What the dock holds and the order of Kaspa Hub's grid, on this device.
 @MainActor
@@ -17,7 +17,8 @@ final class DockLayout: ObservableObject {
     /// Kaspa Hub's grid, in order: every other tab.
     @Published private(set) var hub: [AppTab]
     /// Sections switched off in Settings > Appearance > Kaspa Hub (owner, 2026-11-28): left out
-    /// of the menu. Posts off is the whole feature off (`KaPostsFeature`).
+    /// of the menu. Posts is in it too, from Settings > Chats & Posts: off is the whole feature off
+    /// (`KaPostsFeature`), and it leaves the dock.
     @Published private(set) var hidden: Set<AppTab>
 
     /// The hidden sections, comma-separated raw values (a string, so `@AppStorage` can watch it).
@@ -69,9 +70,15 @@ final class DockLayout: ObservableObject {
         UserDefaults.standard.set(order.map(\.rawValue), forKey: Self.orderKey)
     }
 
-    /// Every section switched off: Kaspa Hub leaves the dock (Wallet, Chats, Profile, Settings).
+    /// Every section switched off: Kaspa Hub leaves the dock. Posts switched off: so does Posts.
     private static func dock(_ dock: [AppTab], hub: [AppTab], hidden: Set<AppTab>) -> [AppTab] {
-        hub.contains(where: { !hidden.contains($0) }) ? dock : dock.filter { $0 != .hub }
+        dock.filter { tab in
+            switch tab {
+            case .hub: return hub.contains { !hidden.contains($0) }
+            case .kaposts: return !hidden.contains(.kaposts)
+            default: return true
+            }
+        }
     }
 
     /// Settings > Appearance > Kaspa Hub's Save: every section's switch at once, so the dock
@@ -252,14 +259,13 @@ struct KaspaHubView: View {
     /// a dock slot (audit 2026-11-21 #28). In the order they were first opened.
     @State private var keptSections: [AppTab] = []
 
-    /// The sections kept alive when left. Each was checked for what it does while on screen:
-    /// KaPost's feed polls only while it shows (`KaPostsDockRouter.kaPostsOnScreen`), and the
+    /// The sections kept alive when left. Each was checked for what it does while on screen: the
     /// chess screens watch the arena through `onScreenPresence`, which counts a hidden section as
     /// gone. The others (Chats, Wallet, Contacts, Settings, Kaspa Websites) still close when left:
     /// an open chat or room marks itself read and polls until its onDisappear, which a hidden
     /// section never gets, and a web page would keep playing.
     private static let keptAlive: Set<AppTab> = [
-        .kaposts, .games, .kachatNames, .explorer,
+        .games, .kachatNames, .explorer,
     ]
 
     /// The section on screen, if it's still one of the Hub's.
@@ -554,7 +560,7 @@ struct KaspaHubLinkCard: View {
             }
             .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(tab.home.label))
+                Text(LocalizedStringKey(tab.homeName))
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.accentColor)
                     .textCase(.uppercase)
@@ -822,9 +828,6 @@ struct KaspaHubSettingsView: View {
     @State private var draftHidden: Set<AppTab>?
     /// The order as dragged here, saved with Save too.
     @State private var draftOrder: [AppTab]?
-    /// Save would turn Posts off with posts still scheduled: how many, asked first (audit
-    /// 2026-12-01-2 M6).
-    @State private var scheduledToCancel: Int?
 
     private var sections: [AppTab] { draftOrder ?? layout.hub }
 
@@ -862,7 +865,7 @@ struct KaspaHubSettingsView: View {
             } header: {
                 Text("Hold and drag to reorder.")
             } footer: {
-                Text("With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop.")
+                Text("With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock.")
             }
         }
         .navigationTitle("Kaspa Hub")
@@ -870,37 +873,11 @@ struct KaspaHubSettingsView: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
-                    // Turning Posts off cancels this account's scheduled posts (their words go to
-                    // Drafts): asked first. Other saved accounts' are cancelled when they next
-                    // sign in (audit 2026-12-01-2 M6).
-                    if let draftHidden, draftHidden.contains(.kaposts), !layout.hidden.contains(.kaposts) {
-                        let count = KaPostsScheduledStore.shared.scheduledCountForCurrentAccount()
-                        if count > 0 {
-                            scheduledToCancel = count
-                            return
-                        }
-                    }
                     save()
                 }
                 .fontWeight(.semibold)
             }
         }
-        .alert("Turn Off Posts?", isPresented: Binding(get: { scheduledToCancel != nil }, set: { if !$0 { scheduledToCancel = nil } })) {
-            Button("Turn Off Posts", role: .destructive) {
-                scheduledToCancel = nil
-                save()
-            }
-            Button("Cancel", role: .cancel) { scheduledToCancel = nil }
-        } message: {
-            Text(verbatim: scheduledToCancelMessage)
-        }
-    }
-
-    private var scheduledToCancelMessage: String {
-        guard let count = scheduledToCancel else { return "" }
-        return count == 1
-            ? AppLocalization.string("1 scheduled post will be cancelled. Its text is kept in Drafts.")
-            : String(format: AppLocalization.string("%d scheduled posts will be cancelled. Their text is kept in Drafts."), locale: AppLocalization.locale, count)
     }
 
     private func save() {

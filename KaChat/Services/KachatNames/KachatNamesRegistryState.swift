@@ -1376,6 +1376,7 @@ extension KachatNames {
         struct NamesStatsJSON: Decodable {
             struct Fees: Decodable {
                 let total: String
+                let last24h: String?
                 let last7d: String?
                 let last30d: String?
             }

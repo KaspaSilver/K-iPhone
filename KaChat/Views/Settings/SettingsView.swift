@@ -6,6 +6,8 @@ import UniformTypeIdentifiers
 import UIKit
 
 struct SettingsView: View {
+    /// Pushed from Profile's gear: on that tab's stack, not one of its own.
+    var embedded = false
     @AppStorage(AppTabBadge.profileBadgeKey) private var showProfileBadge = true
     /// Kaspa Hub's switched-off sections: Posts off hides its settings too.
     @AppStorage(DockLayout.hiddenKey) private var hubHiddenRaw = ""
@@ -63,7 +65,15 @@ struct SettingsView: View {
     @State private var showWelcomeGuideReplay = false
 
     var body: some View {
-        NavigationStack {
+        if embedded {
+            page
+        } else {
+            NavigationStack { page }
+        }
+    }
+
+    private var page: some View {
+        Group {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Settings")
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
@@ -102,7 +112,8 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toast(message: toastMessage, style: toastStyle)
             .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
+                // beside the back arrow's side when pushed
+                ToolbarItem(placement: embedded ? .navigationBarTrailing : .navigationBarLeading) {
                     ConnectionStatusIndicator()
                 }
                 ToolbarItem(placement: .principal) {
@@ -307,7 +318,7 @@ struct SettingsView: View {
             } footer: {
                 Text("What Tip sends, on a post and in a chat.")
             }
-            if postsOn { PostsSettingsSections() }
+            PostsSettingsSections()
         }
         .navigationTitle(chatsPageTitle)
         .navigationBarTitleDisplayMode(.inline)
@@ -2899,9 +2910,33 @@ struct ConnectionStatusIndicator: View {
     }
 }
 
-/// A dock icon with a status dot at its top right, drawn as one full-colour image (a tab bar item
-/// can only be an image): the Settings gear with the connection dot (`ConnectionHealth`), and the
-/// Profile picture with a yellow dot while the account's backup is owed (`AccountBackupStatus`).
+/// Profile's way into Settings (top right): the gear with the connection dot, as it had on the dock
+/// (owner, 2026-12-03). Its own view, so a change of connection redraws only it.
+struct ProfileSettingsButton: View {
+    let action: () -> Void
+    @ObservedObject private var health = ConnectionHealth.shared
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            Image(systemName: AppTab.settings.icon)
+                .overlay(alignment: .topTrailing) {
+                    Circle()
+                        .fill(health.color)
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
+                        .offset(x: 4, y: -3)
+                }
+        }
+        .accessibilityLabel(Text("Settings"))
+    }
+}
+
+/// A dock icon with a dot at its top right, drawn as one full-colour image (a tab bar item can only be an
+/// image): the Profile picture with a yellow dot while the account's backup is owed
+/// (`AccountBackupStatus`).
 /// A symbol is drawn in the tab bar's own colours: the accent when selected, the label colour
 /// otherwise.
 @MainActor
@@ -2952,15 +2987,6 @@ enum DockDotIcon {
         if cache.count > 64 { cache.removeAll() }
         cache[cacheKey] = image
         return image
-    }
-}
-
-/// The dock's Settings icon: the gear with the connection dot, green connected, red not.
-@MainActor
-enum SettingsDockIcon {
-    static func image(dot: UIColor, selected: Bool, dark: Bool) -> UIImage {
-        DockDotIcon.image(DockDotIcon.symbol("gearshape.fill", selected: selected, dark: dark),
-                          dot: dot, dark: dark, key: "settings-\(selected)")
     }
 }
 

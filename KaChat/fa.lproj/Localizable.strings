@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "این تراکنش را از قبل دارد.";
 "Move this transaction here." = "انتقال این تراکنش به اینجا.";
 "Moved to %@." = "به %@ منتقل شد.";
-"Add Chatting Address" = "افزودن نشانی گفتگو";
+"Use My Chatting Address" = "استفاده از آدرس گفتگوی من";
 ". Network fees counted: %lld" = ". کارمزدهای شبکه شمرده‌شده: %lld";
 "No sells yet this year." = "امسال هنوز فروشی نداشته‌اید.";
 "Sells: %lld. Oldest buys first (FIFO)." = "فروش‌ها: %lld. قدیمی‌ترین خریدها اول (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KAS شما در سکه‌های کوچک زیادی پخش است. ابتدا در یک سکه ادغام می‌شوند...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ تا وقتی نام را دارید همراه آن قفل می‌ماند (وثیقه + سپرده ثبت). وقتی نام را آزاد کنید پس می‌گیرید.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ همراه این نام قفل است. وقتی آن را آزاد کنید به شما برمی‌گردد.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "خریدها و فروش‌های نشانی گفتگوی شما و همه کارمزدهای شبکه‌ای که پرداخته است.";
 "Add your chatting address with + to count the network fees it has paid." = "نشانی گفتگوی خود را با + اضافه کنید تا کارمزدهای شبکه‌ای که پرداخته شمرده شوند.";
 "Not enough KAS on your chatting address for this name." = "برای این نام KAS کافی در نشانی گفتگوی شما نیست.";
 "Not enough KAS on your chatting address for this." = "برای این کار KAS کافی در نشانی گفت‌وگوی شما نیست.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "یک نام کاربری مثل @alice بگیرید تا دیگران بدون نشانی طولانی شما پیدایتان کنند و پیام بدهند. آن را از Kaspa Hub > نام‌های کاربری بگیرید.";
 "Share Your Chatting Address" = "نشانی گفتگوی خود را به اشتراک بگذارید";
 "Send it to someone so they can find and message you on K." = "آن را برای کسی بفرستید تا بتواند شما را در K پیدا کند و پیام بدهد.";
-"Add Room" = "افزودن اتاق";
+"Add Public Chat" = "افزودن گفتگوی عمومی";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "اتاق‌هایی که ایندکسر نگه می‌دارد: تاریخچه‌شان ذخیره می‌شود و حتی وقتی K بسته است می‌توانند به شما اعلان بدهند.";
 "Other Languages" = "زبان‌های دیگر";
 "How a Room You Create Works" = "اتاقی که می‌سازید چطور کار می‌کند";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "برای اتاقتان نام بگذارید";
 "No public chats yet" = "هنوز گفتگوی عمومی ندارید";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "اتاق‌هایی را که ایندکسر نگه می‌دارد، مثل #kaspa، اضافه کنید یا اتاق خودتان را بسازید. چیزی بدون انتخاب شما اضافه نمی‌شود.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ حذف شد. هر وقت خواستید از افزودن اتاق دوباره اضافه‌اش کنید.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "اتاق‌هایی که ایندکسر نگه می‌دارد را می‌توان از افزودن اتاق دوباره اضافه کرد. اتاق‌هایی که ساخته‌اید با پیام‌هایشان از این دستگاه حذف می‌شوند.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ حذف شد. هر وقت خواستید از افزودن گفتگوی عمومی دوباره اضافه‌اش کنید.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "اتاق‌هایی که ایندکسر نگه می‌دارد را می‌توان از افزودن گفتگوی عمومی دوباره اضافه کرد. اتاق‌هایی که ساخته‌اید با پیام‌هایشان از این دستگاه حذف می‌شوند.";
 "This room isn't in your Public Chats. Add it?" = "این اتاق در گفتگوهای عمومی شما نیست. اضافه شود؟";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "اتاقی که ایندکسر نگه می‌دارد. شما آن را اضافه کرده‌اید و هر کسی در K می‌تواند در آن پست بگذارد.";
 "K Explorer" = "کاوشگر K";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "انتخاب کنید Kaspa Hub چه چیزهایی را نشان دهد.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "با یک بخش روشن، Kaspa Hub همان را مستقیم باز می‌کند. بدون هیچ بخشی، Kaspa Hub از نوار پایین حذف می‌شود. خاموش کردن پست‌ها کل این قابلیت را خاموش می‌کند: از نمایه حذف می‌شود و اعلان‌هایش متوقف می‌شوند.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "با یک بخش روشن، Kaspa Hub همان را مستقیم باز می‌کند. بدون هیچ بخشی، Kaspa Hub از نوار پایین حذف می‌شود.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "خاموش کردن پست‌ها کل این قابلیت را خاموش می‌کند: از نمایه حذف می‌شود و اعلان‌هایش متوقف می‌شوند.";
 "Tap To Fund Your Chatting Address" = "برای شارژ آدرس گفتگو ضربه بزنید";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "پیشرفته";
 "Donate to K" = "حمایت مالی از K";
+"Last 24 Hours" = "۲۴ ساعت گذشته";

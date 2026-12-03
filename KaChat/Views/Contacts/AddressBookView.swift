@@ -14,10 +14,6 @@ struct AddressBookView: View {
     @ObservedObject private var nextcloud = NextcloudService.shared
     @State private var search = ""
     @State private var showAdd = false
-    @State private var showImportExport = false
-    /// What a row of that sheet opens next, run from its onDismiss: a sheet presented while
-    /// another is still closing can be dropped by iOS.
-    @State private var afterActionsSheet: (() -> Void)?
     @State private var showFileImporter = false
     @State private var showNextcloudImporter = false
     @State private var exportFile: ExportedFile?
@@ -78,15 +74,10 @@ struct AddressBookView: View {
                 }
             }
             // Add and Import / Export live behind one floating + (like Chats'), not in the bar.
-            .overlay(alignment: .bottomTrailing) { actionsButton }
+            .overlay { actionsButton }
             .sheet(isPresented: $showAdd) {
                 AddressBookEntryEditor(address: nil) { _ in }
             }
-            .sheet(isPresented: $showImportExport, onDismiss: {
-                let next = afterActionsSheet
-                afterActionsSheet = nil
-                next?()
-            }) { actionsSheet }
             .sheet(item: $exportFile, onDismiss: removeExportFiles) { file in
                 AddressBookShareSheet(fileURL: file.url)
             }
@@ -110,91 +101,42 @@ struct AddressBookView: View {
 
     // MARK: Add / import / export
 
-    /// The floating glass "+" in the bottom-right corner, opening the actions half sheet - the
-    /// same button Chats uses for New.
+    /// The floating + in the bottom-right corner (`FloatingActionMenu`, owner 2026-12-02; a half sheet
+    /// before): add a contact, or import / export the whole list, with Nextcloud too once connected.
     private var actionsButton: some View {
-        Button {
-            Haptics.impact(.light)
-            showImportExport = true
-        } label: {
-            Image(systemName: "plus")
-                .font(.scaled(size: 22, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(.regularMaterial)
-                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-                )
-        }
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel(Text("Add, import or export"))
+        FloatingActionMenu(
+            label: "Add, import or export",
+            width: 272,
+            items: actionItems
+        )
     }
 
-    /// What the + offers: add an address, or import / export the whole list.
-    private var actionsSheet: some View {
-        VStack(spacing: 12) {
-            Text("Contacts")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "Add Contact",
-                subtitle: "Save a Kaspa address with a name you'll recognize.",
-                systemImage: "plus"
-            ) {
-                afterActionsSheet = { showAdd = true }
-                showImportExport = false
-            }
-            ActionSheetRow(
-                title: "Import File",
-                subtitle: "Add contacts from a contacts export.",
-                systemImage: "square.and.arrow.down"
-            ) {
-                afterActionsSheet = { showFileImporter = true }
-                showImportExport = false
-            }
-            ActionSheetRow(
-                title: "Export File",
-                subtitle: "Save your contacts, with their photos, to a file.",
-                systemImage: "square.and.arrow.up"
-            ) {
-                showImportExport = false
+    private var actionItems: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Add Contact", hint: "Save a Kaspa address with a name you'll recognize.", icon: "plus") {
+                showAdd = true
+            },
+            .init(title: "Import File", hint: "Add contacts from a contacts export.",
+                  icon: "square.and.arrow.down", startsGroup: true) {
+                showFileImporter = true
+            },
+            .init(title: "Export File", hint: "Save your contacts, with their photos, to a file.",
+                  icon: "square.and.arrow.up") {
                 exportToFile()
-            }
-            if nextcloud.isConnected {
-                ActionSheetRow(
-                    title: "Import from Nextcloud",
-                    subtitle: "Pick a contacts export from your Nextcloud.",
-                    systemImage: "icloud.and.arrow.down"
-                ) {
-                    afterActionsSheet = { showNextcloudImporter = true }
-                    showImportExport = false
-                }
-                ActionSheetRow(
-                    title: "Export to Nextcloud",
-                    subtitle: "Save it to the K folder in your Nextcloud, to import on any device.",
-                    systemImage: "icloud.and.arrow.up"
-                ) {
-                    showImportExport = false
-                    exportToNextcloud()
-                }
-            } else {
-                Text("Connect Nextcloud in Settings > Storage to also save it there and import it on another device.")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 4)
-            }
-            Spacer(minLength: 0)
+            },
+        ]
+        if nextcloud.isConnected {
+            items.append(.init(title: "Import from Nextcloud", hint: "Pick a contacts export from your Nextcloud.",
+                               icon: "icloud.and.arrow.down") {
+                showNextcloudImporter = true
+            })
+            items.append(.init(title: "Export to Nextcloud",
+                               hint: "Save it to the K folder in your Nextcloud, to import on any device.",
+                               icon: "icloud.and.arrow.up") {
+                exportToNextcloud()
+            })
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .fittedSheetDetent(estimate: nextcloud.isConnected ? 510 : 390)
-        .presentationDragIndicator(.visible)
+        return items
     }
 
     /// The export as a file in a temporary folder, or nil (with a toast) when there is nothing to

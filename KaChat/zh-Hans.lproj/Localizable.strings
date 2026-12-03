@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "已包含此交易。";
 "Move this transaction here." = "将此交易移到这里。";
 "Moved to %@." = "已移至 %@。";
-"Add Chatting Address" = "添加聊天地址";
+"Use My Chatting Address" = "使用我的聊天地址";
 ". Network fees counted: %lld" = "。已统计网络费用：%lld";
 "No sells yet this year." = "今年还没有卖出。";
 "Sells: %lld. Oldest buys first (FIFO)." = "卖出：%lld 笔。最早的买入优先（FIFO）。";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "你的 KAS 分散在许多小额币中。正在先合并为一枚...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "只要你持有该名称，%@ 就会随名称锁定（保证金 + 注册表押金）。释放名称时会退还给你。";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ 已随此名称锁定。释放名称时会退还给你。";
-"Your chatting address's buys and sells, and every network fee it has paid." = "你的聊天地址的买入、卖出，以及它支付过的每笔网络费用。";
 "Add your chatting address with + to count the network fees it has paid." = "用 + 添加你的聊天地址，即可统计它支付过的网络费用。";
 "Not enough KAS on your chatting address for this name." = "你的聊天地址上的 KAS 不足以注册这个名称。";
 "Not enough KAS on your chatting address for this." = "你的聊天地址上没有足够的 KAS 来完成此操作。";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "注册一个用户名，例如 @alice，别人无需你那串长地址就能找到你并发消息。在 Kaspa Hub > 用户名 中获取。";
 "Share Your Chatting Address" = "分享你的聊天地址";
 "Send it to someone so they can find and message you on K." = "发送给别人，他们就能在 K 上找到你并给你发消息。";
-"Add Room" = "添加房间";
+"Add Public Chat" = "添加公共聊天";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "索引器保存的房间：会保留历史记录，即使 K 关闭也能通知你。";
 "Other Languages" = "其他语言";
 "How a Room You Create Works" = "你创建的房间如何运作";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "给房间命名";
 "No public chats yet" = "还没有公开聊天";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "添加索引器保存的房间（例如 #kaspa），或创建你自己的。不经你选择，不会添加任何内容。";
-"#%@ removed. Add it again anytime from Add Room." = "已移除 #%@。随时可在“添加房间”中重新添加。";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "索引器保存的房间可在“添加房间”中重新添加。你创建的房间会连同消息从此设备删除。";
+"#%@ removed. Add it again anytime from Add Public Chat." = "已移除 #%@。随时可在“添加公共聊天”中重新添加。";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "索引器保存的房间可在“添加公共聊天”中重新添加。你创建的房间会连同消息从此设备删除。";
 "This room isn't in your Public Chats. Add it?" = "此房间不在你的公开聊天中。要添加吗？";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "索引器保存的房间。由你添加，K 上任何人都能在此发言。";
 "K Explorer" = "K 浏览器";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "选择 Kaspa Hub 显示的内容。";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "只开启一个版块时，Kaspa Hub 会直接打开它。一个都不开时，Kaspa Hub 会从底栏消失。关闭“动态”会关闭整个功能：它会从个人资料中消失，相关通知也会停止。";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "只开启一个版块时，Kaspa Hub 会直接打开它。一个都不开时，Kaspa Hub 会从底栏消失。";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "关闭“动态”会关闭整个功能：它会从个人资料中消失，相关通知也会停止。";
 "Tap To Fund Your Chatting Address" = "点按为聊天地址充值";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "高级";
 "Donate to K" = "捐赠给 K";
+"Last 24 Hours" = "过去 24 小时";

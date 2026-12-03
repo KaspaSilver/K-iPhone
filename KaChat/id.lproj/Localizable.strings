@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "Sudah memiliki transaksi ini.";
 "Move this transaction here." = "Pindahkan transaksi ini ke sini.";
 "Moved to %@." = "Dipindahkan ke %@.";
-"Add Chatting Address" = "Tambah Alamat Obrolan";
+"Use My Chatting Address" = "Gunakan Alamat Obrolan Saya";
 ". Network fees counted: %lld" = ". Biaya jaringan dihitung: %lld";
 "No sells yet this year." = "Belum ada penjualan tahun ini.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Penjualan: %lld. Pembelian tertua lebih dulu (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KAS Anda tersebar di banyak koin kecil. Koin-koin itu digabung jadi satu dulu...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ tetap terkunci bersama nama Anda selama Anda memilikinya (jaminan + deposit registri). Anda mendapatkannya kembali saat melepas nama itu.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ terkunci bersama nama ini. Kembali kepada Anda saat Anda melepasnya.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "Pembelian dan penjualan alamat obrolanmu, serta setiap biaya jaringan yang telah dibayarnya.";
 "Add your chatting address with + to count the network fees it has paid." = "Tambahkan alamat obrolanmu dengan + untuk menghitung biaya jaringan yang telah dibayarnya.";
 "Not enough KAS on your chatting address for this name." = "KAS di alamat obrolan Anda tidak cukup untuk nama ini.";
 "Not enough KAS on your chatting address for this." = "KAS di alamat chat Anda tidak cukup untuk ini.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Klaim nama pengguna, seperti @alice, agar orang bisa menemukan dan mengirim pesan kepada Anda tanpa alamat yang panjang. Dapatkan di Kaspa Hub > Nama Pengguna.";
 "Share Your Chatting Address" = "Bagikan Alamat Obrolan Anda";
 "Send it to someone so they can find and message you on K." = "Kirimkan ke seseorang agar mereka bisa menemukan dan mengirim pesan kepada Anda di K.";
-"Add Room" = "Tambah Ruang";
+"Add Public Chat" = "Tambah Obrolan Publik";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Ruang yang disimpan indexer: riwayatnya tersimpan dan bisa memberi notifikasi meski K tertutup.";
 "Other Languages" = "Bahasa Lain";
 "How a Room You Create Works" = "Cara Kerja Ruang yang Anda Buat";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "Beri Nama Ruang Anda";
 "No public chats yet" = "Belum ada obrolan publik";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "Tambahkan ruang yang disimpan indexer, seperti #kaspa, atau buat milik Anda sendiri. Tidak ada yang ditambahkan tanpa pilihan Anda.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ dihapus. Tambahkan lagi kapan saja dari Tambah Ruang.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "Ruang yang disimpan indexer bisa ditambahkan lagi dari Tambah Ruang. Ruang yang Anda buat dihapus dari perangkat ini beserta pesannya.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ dihapus. Tambahkan lagi kapan saja dari Tambah Obrolan Publik.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "Ruang yang disimpan indexer bisa ditambahkan lagi dari Tambah Obrolan Publik. Ruang yang Anda buat dihapus dari perangkat ini beserta pesannya.";
 "This room isn't in your Public Chats. Add it?" = "Ruang ini tidak ada di Obrolan Publik Anda. Tambahkan?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Ruang yang disimpan indexer. Anda yang menambahkannya, dan siapa pun di K bisa memposting di sana.";
 "K Explorer" = "Penjelajah K";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Pilih apa yang ditampilkan Kaspa Hub.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Dengan satu bagian aktif, Kaspa Hub langsung membukanya. Tanpa satu pun, Kaspa Hub hilang dari dock. Mematikan Posts mematikan seluruh fiturnya: hilang dari Profil dan notifikasinya berhenti.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Dengan satu bagian aktif, Kaspa Hub langsung membukanya. Tanpa satu pun, Kaspa Hub hilang dari dock.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Mematikan Posts mematikan seluruh fiturnya: hilang dari Profil dan notifikasinya berhenti.";
 "Tap To Fund Your Chatting Address" = "Ketuk untuk Mengisi Alamat Chat Anda";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "Lanjutan";
 "Donate to K" = "Donasi ke K";
+"Last 24 Hours" = "24 Jam Terakhir";

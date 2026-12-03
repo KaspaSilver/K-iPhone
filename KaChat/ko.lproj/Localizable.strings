@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "이미 이 거래가 있습니다.";
 "Move this transaction here." = "이 거래를 여기로 옮깁니다.";
 "Moved to %@." = "%@(으)로 이동했습니다.";
-"Add Chatting Address" = "채팅 주소 추가";
+"Use My Chatting Address" = "내 채팅 주소 사용";
 ". Network fees counted: %lld" = ". 집계한 네트워크 수수료: %lld";
 "No sells yet this year." = "올해는 아직 매도가 없습니다.";
 "Sells: %lld. Oldest buys first (FIFO)." = "매도: %lld건. 오래된 매수부터(FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KAS가 작은 코인 여러 개에 나뉘어 있습니다. 먼저 하나로 합치는 중...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "이름을 보유하는 동안 %@이(가) 이름과 함께 잠깁니다(보증금 + 레지스트리 예치금). 이름을 놓으면 돌려받습니다.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@이(가) 이 이름과 함께 잠겨 있습니다. 이름을 놓으면 돌아옵니다.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "채팅 주소의 매수·매도와 지불한 모든 네트워크 수수료.";
 "Add your chatting address with + to count the network fees it has paid." = "+로 채팅 주소를 추가하면 지불한 네트워크 수수료를 집계합니다.";
 "Not enough KAS on your chatting address for this name." = "이 이름을 받기에 채팅 주소의 KAS가 부족해요.";
 "Not enough KAS on your chatting address for this." = "채팅 주소에 이 작업을 할 KAS가 부족합니다.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@alice 같은 사용자 이름을 받으면 긴 주소 없이도 사람들이 찾아서 메시지를 보낼 수 있습니다. Kaspa Hub > 사용자 이름에서 받으세요.";
 "Share Your Chatting Address" = "채팅 주소 공유";
 "Send it to someone so they can find and message you on K." = "다른 사람에게 보내면 K에서 나를 찾아 메시지를 보낼 수 있습니다.";
-"Add Room" = "방 추가";
+"Add Public Chat" = "공개 채팅 추가";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "인덱서가 보관하는 방: 기록이 저장되고 K가 닫혀 있어도 알림을 보낼 수 있습니다.";
 "Other Languages" = "다른 언어";
 "How a Room You Create Works" = "직접 만든 방의 작동 방식";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "방 이름 정하기";
 "No public chats yet" = "아직 공개 채팅이 없습니다";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "#kaspa처럼 인덱서가 보관하는 방을 추가하거나 직접 만드세요. 직접 고르지 않으면 아무것도 추가되지 않습니다.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@을(를) 삭제했습니다. 방 추가에서 언제든 다시 추가하세요.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "인덱서가 보관하는 방은 방 추가에서 다시 추가할 수 있습니다. 직접 만든 방은 메시지와 함께 이 기기에서 삭제됩니다.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@을(를) 삭제했습니다. 공개 채팅 추가에서 언제든 다시 추가하세요.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "인덱서가 보관하는 방은 공개 채팅 추가에서 다시 추가할 수 있습니다. 직접 만든 방은 메시지와 함께 이 기기에서 삭제됩니다.";
 "This room isn't in your Public Chats. Add it?" = "이 방은 공개 채팅에 없습니다. 추가할까요?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "인덱서가 보관하는 방입니다. 직접 추가했으며, K의 누구나 글을 올릴 수 있습니다.";
 "K Explorer" = "K 익스플로러";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub에 표시할 항목을 고르세요.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "섹션이 하나만 켜져 있으면 Kaspa Hub가 바로 엽니다. 하나도 없으면 Kaspa Hub가 독에서 사라집니다. 게시물을 끄면 기능 전체가 꺼져 프로필에서 사라지고 알림도 멈춥니다.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "섹션이 하나만 켜져 있으면 Kaspa Hub가 바로 엽니다. 하나도 없으면 Kaspa Hub가 독에서 사라집니다.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "게시물을 끄면 기능 전체가 꺼져 프로필에서 사라지고 알림도 멈춥니다.";
 "Tap To Fund Your Chatting Address" = "눌러서 채팅 주소 충전하기";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "고급";
 "Donate to K" = "K에 기부하기";
+"Last 24 Hours" = "최근 24시간";

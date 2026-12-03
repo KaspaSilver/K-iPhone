@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "העסקה הזו כבר קיימת בו.";
 "Move this transaction here." = "העבירו את העסקה לכאן.";
 "Moved to %@." = "הועבר ל-%@.";
-"Add Chatting Address" = "הוספת כתובת הצ'אט";
+"Use My Chatting Address" = "שימוש בכתובת הצ'אט שלי";
 ". Network fees counted: %lld" = ". עמלות רשת שנספרו: %lld";
 "No sells yet this year." = "עדיין אין מכירות השנה.";
 "Sells: %lld. Oldest buys first (FIFO)." = "מכירות: %lld. הקניות הוותיקות ראשונות (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "ה-KAS שלך מפוזר על הרבה מטבעות קטנים. הם מאוחדים קודם למטבע אחד...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ נשארים נעולים עם השם שלך כל עוד הוא שלך (ערבון + פיקדון המרשם). תקבלו אותם בחזרה כשתשחררו את השם.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ נעולים עם השם הזה. הם יחזרו אליך כשתשחררו אותו.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "הקניות והמכירות של כתובת הצ'אט שלכם, וכל עמלת רשת ששילמה.";
 "Add your chatting address with + to count the network fees it has paid." = "הוסיפו את כתובת הצ'אט עם + כדי לספור את עמלות הרשת ששילמה.";
 "Not enough KAS on your chatting address for this name." = "אין מספיק KAS בכתובת הצ׳אט שלך עבור השם הזה.";
 "Not enough KAS on your chatting address for this." = "אין מספיק KAS בכתובת הצ׳אט שלך לשם כך.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "שריין שם משתמש, כמו @alice, כדי שאנשים ימצאו אותך ויכתבו לך בלי הכתובת הארוכה. השג אחד ב-Kaspa Hub > שמות משתמש.";
 "Share Your Chatting Address" = "שתף את כתובת הצ'אט שלך";
 "Send it to someone so they can find and message you on K." = "שלח אותה למישהו כדי שיוכל למצוא אותך ולכתוב לך ב-K.";
-"Add Room" = "הוספת חדר";
+"Add Public Chat" = "הוספת צ'אט ציבורי";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "חדרים שהאינדקסר שומר: ההיסטוריה שלהם נשמרת והם יכולים להתריע גם כש-K סגור.";
 "Other Languages" = "שפות אחרות";
 "How a Room You Create Works" = "איך עובד חדר שאתה יוצר";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "תן שם לחדר שלך";
 "No public chats yet" = "אין עדיין צ'אטים ציבוריים";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "הוסף חדרים שהאינדקסר שומר, כמו #kaspa, או צור חדר משלך. שום דבר לא נוסף בלי שתבחר בו.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ הוסר. אפשר להוסיף אותו שוב בכל עת מהוספת חדר.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "חדרים שהאינדקסר שומר אפשר להוסיף שוב מהוספת חדר. חדרים שיצרת נמחקים מהמכשיר יחד עם ההודעות שלהם.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ הוסר. אפשר להוסיף אותו שוב בכל עת מהוספת צ'אט ציבורי.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "חדרים שהאינדקסר שומר אפשר להוסיף שוב מהוספת צ'אט ציבורי. חדרים שיצרת נמחקים מהמכשיר יחד עם ההודעות שלהם.";
 "This room isn't in your Public Chats. Add it?" = "החדר הזה לא נמצא בצ'אטים הציבוריים שלך. להוסיף אותו?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "חדר שהאינדקסר שומר. אתה הוספת אותו, וכל אחד ב-K יכול לפרסם בו.";
 "K Explorer" = "הסייר של K";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "בחר מה יוצג ב-Kaspa Hub.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "כשרק מקטע אחד פעיל, Kaspa Hub פותח אותו מיד. בלי אף מקטע, Kaspa Hub יוצא מהסרגל. כיבוי הפוסטים מכבה את כל התכונה: היא יוצאת מהפרופיל וההתראות שלה נעצרות.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "כשרק מקטע אחד פעיל, Kaspa Hub פותח אותו מיד. בלי אף מקטע, Kaspa Hub יוצא מהסרגל.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "כיבוי הפוסטים מכבה את כל התכונה: היא יוצאת מהפרופיל וההתראות שלה נעצרות.";
 "Tap To Fund Your Chatting Address" = "הקש כדי לטעון את כתובת הצ'אט";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "מתקדם";
 "Donate to K" = "תרומה ל-K";
+"Last 24 Hours" = "24 השעות האחרונות";

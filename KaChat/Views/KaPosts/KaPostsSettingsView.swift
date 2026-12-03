@@ -1,33 +1,86 @@
 import SwiftUI
 
-/// Settings > Chats & Posts, the Posts sections: the cool down (the 5-second Undo window every action
-/// waits out, or none), and who's muted or blocked.
+/// Settings > Chats & Posts, the Posts sections: the switch for the whole feature (owner, 2026-12-03: it was
+/// in Kaspa Hub's list until Posts moved to the dock), the cool down (the 5-second Undo window every
+/// action waits out, or none), and who's muted or blocked.
 struct PostsSettingsSections: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @ObservedObject private var moderationStore = KaPostsModerationStore.shared
+    @ObservedObject private var layout = DockLayout.shared
+    /// Posts would be turned off: asked first, with how many scheduled posts that cancels.
+    @State private var turningOff: Int?
+
+    private var isOn: Bool { !layout.hidden.contains(.kaposts) }
 
     var body: some View {
         Section {
-            Toggle("Cool down before post", isOn: Binding(
-                get: { settingsViewModel.settings.kaPostsCooldownEnabled },
-                set: { enabled in
-                    guard enabled != settingsViewModel.settings.kaPostsCooldownEnabled else { return }
-                    settingsViewModel.settings.kaPostsCooldownEnabled = enabled
-                    settingsViewModel.saveSettings()
+            Toggle(isOn: Binding(
+                get: { isOn && turningOff == nil },
+                set: { on in
+                    guard on != isOn else { return }
+                    if on {
+                        set(on: true)
+                    } else {
+                        turningOff = KaPostsScheduledStore.shared.scheduledCountForCurrentAccount()
+                    }
                 }
-            ))
+            )) {
+                Label("Posts", systemImage: AppTab.kaposts.icon)
+            }
+            .alert("Turn Off Posts?", isPresented: Binding(get: { turningOff != nil }, set: { if !$0 { turningOff = nil } })) {
+                Button("Turn Off Posts", role: .destructive) {
+                    turningOff = nil
+                    set(on: false)
+                }
+                Button("Cancel", role: .cancel) { turningOff = nil }
+            } message: {
+                Text(verbatim: turnOffMessage)
+            }
+            if isOn {
+                Toggle("Cool down before post", isOn: Binding(
+                    get: { settingsViewModel.settings.kaPostsCooldownEnabled },
+                    set: { enabled in
+                        guard enabled != settingsViewModel.settings.kaPostsCooldownEnabled else { return }
+                        settingsViewModel.settings.kaPostsCooldownEnabled = enabled
+                        settingsViewModel.saveSettings()
+                    }
+                ))
+            }
         } header: {
             Text("Posts")
         } footer: {
-            Text(settingsViewModel.settings.kaPostsCooldownEnabled
-                 ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
-                 : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
+            if isOn {
+                Text(settingsViewModel.settings.kaPostsCooldownEnabled
+                     ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
+                     : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
+            }
         }
         // From Posts' own menu, which is gone (owner, 2026-12-02).
-        Section {
-            moderationLink(.muted, count: moderationStore.muted.count)
-            moderationLink(.blocked, count: moderationStore.blocked.count)
+        if isOn {
+            Section {
+                moderationLink(.muted, count: moderationStore.muted.count)
+                moderationLink(.blocked, count: moderationStore.blocked.count)
+            }
         }
+    }
+
+    /// The dock is rebuilt with or without Posts, which closes Settings back to Profile.
+    private func set(on: Bool) {
+        var hidden = layout.hidden
+        if on { hidden.remove(.kaposts) } else { hidden.insert(.kaposts) }
+        Haptics.success()
+        layout.setHidden(hidden)
+    }
+
+    /// Turning Posts off cancels this account's scheduled posts (their words go to Drafts). Other saved
+    /// accounts' are cancelled when they next sign in (audit 2026-12-01-2 M6).
+    private var turnOffMessage: String {
+        let what = AppLocalization.string("Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop.")
+        guard let count = turningOff, count > 0 else { return what }
+        let scheduled = count == 1
+            ? AppLocalization.string("1 scheduled post will be cancelled. Its text is kept in Drafts.")
+            : String(format: AppLocalization.string("%d scheduled posts will be cancelled. Their text is kept in Drafts."), locale: AppLocalization.locale, count)
+        return what + " " + scheduled
     }
 
     private func moderationLink(_ kind: KaPostsModerationList.Kind, count: Int) -> some View {

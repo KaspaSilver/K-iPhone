@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "Đã có giao dịch này.";
 "Move this transaction here." = "Chuyển giao dịch này vào đây.";
 "Moved to %@." = "Đã chuyển sang %@.";
-"Add Chatting Address" = "Thêm địa chỉ trò chuyện";
+"Use My Chatting Address" = "Dùng địa chỉ trò chuyện của tôi";
 ". Network fees counted: %lld" = ". Phí mạng đã tính: %lld";
 "No sells yet this year." = "Chưa có lần bán nào trong năm nay.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Lần bán: %lld. Lần mua cũ nhất trước (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "KAS của bạn nằm rải rác trong nhiều đồng nhỏ. Đang gộp chúng thành một trước...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ bị khóa cùng tên của bạn trong khi bạn giữ nó (tiền ký quỹ + tiền gửi sổ đăng ký). Bạn nhận lại khi trả tên.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ đang bị khóa cùng tên này. Số tiền trở lại với bạn khi bạn trả tên.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "Các lần mua, bán của địa chỉ trò chuyện và mọi phí mạng nó đã trả.";
 "Add your chatting address with + to count the network fees it has paid." = "Thêm địa chỉ trò chuyện bằng + để tính các phí mạng nó đã trả.";
 "Not enough KAS on your chatting address for this name." = "Địa chỉ trò chuyện của bạn không đủ KAS cho tên này.";
 "Not enough KAS on your chatting address for this." = "Địa chỉ chat của bạn không đủ KAS để làm việc này.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Đăng ký tên người dùng, như @alice, để mọi người tìm và nhắn cho bạn mà không cần địa chỉ dài. Lấy tại Kaspa Hub > Tên người dùng.";
 "Share Your Chatting Address" = "Chia sẻ địa chỉ trò chuyện";
 "Send it to someone so they can find and message you on K." = "Gửi cho ai đó để họ có thể tìm và nhắn tin cho bạn trên K.";
-"Add Room" = "Thêm phòng";
+"Add Public Chat" = "Thêm trò chuyện công khai";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Các phòng do indexer lưu: lịch sử được giữ lại và có thể thông báo cho bạn kể cả khi K đóng.";
 "Other Languages" = "Ngôn ngữ khác";
 "How a Room You Create Works" = "Phòng bạn tạo hoạt động thế nào";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "Đặt tên phòng";
 "No public chats yet" = "Chưa có trò chuyện công khai";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "Thêm các phòng do indexer lưu, như #kaspa, hoặc tự tạo phòng. Không gì được thêm nếu bạn không chọn.";
-"#%@ removed. Add it again anytime from Add Room." = "Đã xóa #%@. Thêm lại bất cứ lúc nào từ Thêm phòng.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "Các phòng do indexer lưu có thể thêm lại từ Thêm phòng. Phòng bạn tạo sẽ bị xóa khỏi thiết bị này cùng tin nhắn.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "Đã xóa #%@. Thêm lại bất cứ lúc nào từ Thêm trò chuyện công khai.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "Các phòng do indexer lưu có thể thêm lại từ Thêm trò chuyện công khai. Phòng bạn tạo sẽ bị xóa khỏi thiết bị này cùng tin nhắn.";
 "This room isn't in your Public Chats. Add it?" = "Phòng này không có trong Trò chuyện công khai của bạn. Thêm vào?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Một phòng do indexer lưu. Bạn đã thêm phòng này, và bất kỳ ai trên K đều có thể đăng ở đây.";
 "K Explorer" = "Trình khám phá K";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Chọn những gì Kaspa Hub hiển thị.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Khi chỉ bật một mục, Kaspa Hub mở thẳng mục đó. Khi không bật mục nào, Kaspa Hub rời khỏi thanh dock. Tắt Bài đăng là tắt toàn bộ tính năng: nó rời khỏi Hồ sơ và thông báo của nó dừng lại.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Khi chỉ bật một mục, Kaspa Hub mở thẳng mục đó. Khi không bật mục nào, Kaspa Hub rời khỏi thanh dock.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Tắt Bài đăng là tắt toàn bộ tính năng: nó rời khỏi Hồ sơ và thông báo của nó dừng lại.";
 "Tap To Fund Your Chatting Address" = "Chạm để nạp tiền vào Địa chỉ Trò chuyện";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "Nâng cao";
 "Donate to K" = "Ủng hộ K";
+"Last 24 Hours" = "24 giờ qua";

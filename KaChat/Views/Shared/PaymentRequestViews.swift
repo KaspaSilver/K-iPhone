@@ -5,7 +5,7 @@ import UIKit
 
 /// Makes a payment request link: to your chatting or spending address, an exact amount and what
 /// it's for. Copy (or share) the link and send it anywhere; in KaChat it opens Send Kaspa filled
-/// in (`PaymentRequest`, `KaChatInternalLink.paymentRequest`). Made from a 1:1 chat's + sheet
+/// in (`PaymentRequest`, `KaChatInternalLink.paymentRequest`). Made from a 1:1 chat's +
 /// (`recipient`), it is for that person: the button sends it into the chat instead.
 struct CreatePaymentRequestView: View {
     /// The contact it is for (a 1:1 chat): Send Payment Request sends it to them.

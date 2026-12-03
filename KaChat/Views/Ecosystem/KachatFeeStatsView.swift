@@ -2,7 +2,7 @@ import Combine
 import SwiftUI
 
 /// Usernames > the stats button (top left): what usernames have paid the network over the last
-/// 7 days, the last 30 days and all time (`KachatNamesRegistry.feeStats`), in KAS and the app's
+/// 24 hours (owner, 2026-12-02), the last 7 days, the last 30 days and all time (`KachatNamesRegistry.feeStats`), in KAS and the app's
 /// currency. A name's price goes to Kaspa miners as the transaction fee; K takes nothing.
 struct KachatFeeStatsView: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
@@ -16,6 +16,7 @@ struct KachatFeeStatsView: View {
             VStack(spacing: 16) {
                 if let stats {
                     allTimeCard(stats.total)
+                    periodCard("Last 24 Hours", stats.last24h)
                     HStack(spacing: 12) {
                         periodCard("Last 7 Days", stats.last7d)
                         periodCard("Last 30 Days", stats.last30d)

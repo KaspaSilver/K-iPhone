@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "Already has this transaction.";
 "Move this transaction here." = "Move this transaction here.";
 "Moved to %@." = "Moved to %@.";
-"Add Chatting Address" = "Add Chatting Address";
+"Use My Chatting Address" = "Use My Chatting Address";
 ". Network fees counted: %lld" = ". Network fees counted: %lld";
 "No sells yet this year." = "No sells yet this year.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Sells: %lld. Oldest buys first (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "Your KAS is in many small coins. Combining them into one first...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ is locked with this name. It comes back to you when you release it.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "Your chatting address's buys and sells, and every network fee it has paid.";
 "Add your chatting address with + to count the network fees it has paid." = "Add your chatting address with + to count the network fees it has paid.";
 "Not enough KAS on your chatting address for this name." = "Not enough KAS on your chatting address for this name.";
 "Not enough KAS on your chatting address for this." = "Not enough KAS on your chatting address for this.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames.";
 "Share Your Chatting Address" = "Share Your Chatting Address";
 "Send it to someone so they can find and message you on K." = "Send it to someone so they can find and message you on K.";
-"Add Room" = "Add Room";
+"Add Public Chat" = "Add Public Chat";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed.";
 "Other Languages" = "Other Languages";
 "How a Room You Create Works" = "How a Room You Create Works";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "Name Your Room";
 "No public chats yet" = "No public chats yet";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ removed. Add it again anytime from Add Room.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ removed. Add it again anytime from Add Public Chat.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device.";
 "This room isn't in your Public Chats. Add it?" = "This room isn't in your Public Chats. Add it?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "A room the indexer keeps. You added it, and anyone on K can post to it.";
 "K Explorer" = "K Explorer";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Choose what Kaspa Hub shows.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop.";
 "Tap To Fund Your Chatting Address" = "Tap To Fund Your Chatting Address";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "Advanced";
 "Donate to K" = "Donate to K";
+"Last 24 Hours" = "Last 24 Hours";

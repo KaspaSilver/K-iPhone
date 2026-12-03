@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import CryptoKit
 
-// Switching accounts (owner, 2026-11-24): hold the dock's Profile icon and a half sheet lists the
-// accounts saved on this phone; tap one to switch. The sign-in screen shows each account's picture
+// Switching accounts (owner, 2026-12-03): hold the dock's Profile and slide to one of the accounts saved
+// on this phone (`AccountMenu`). The sign-in screen shows each account's picture
 // beside its name. The pictures are each account's own avatar, saved on the phone while that
 // account was signed in (`SavedAccountAvatars`), so neither screen looks up another address.
 
@@ -99,18 +99,78 @@ struct SavedAccountAvatar: View {
     }
 }
 
-/// The half sheet behind a hold on the dock's Profile icon: every account saved on this phone, the
-/// signed-in one checked; tap another to switch to it.
-struct AccountSwitcherSheet: View {
-    @ObservedObject private var walletManager = WalletManager.shared
-    @EnvironmentObject var settingsViewModel: SettingsViewModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var switchingId: String?
-    @State private var keysMissingFor: SavedAccountSummary?
-    @State private var showLogOutConfirm = false
+/// Whether the accounts menu is up, and the finger sliding over it from the dock (`HubMenuState`'s twin).
+@MainActor
+final class AccountMenuState: ObservableObject {
+    static let shared = AccountMenuState()
 
-    /// A row's least height; a long name or larger text makes it taller (audit 2026-12-01 L30).
-    private static let rowMinHeight: CGFloat = 64
+    enum Choice: Hashable {
+        /// A saved account, by its id.
+        case account(String)
+        case addAnother
+    }
+
+    @Published var isPresented = false {
+        didSet { if !isPresented, highlighted != nil { highlighted = nil } }
+    }
+    @Published private(set) var highlighted: Choice?
+    /// What that finger was let go on: the menu acts on it and clears this.
+    @Published var released: Choice?
+    /// The panel's place in the window, and each row's in the panel.
+    var panelFrame: CGRect = .zero
+    var rowFrames: [Choice: CGRect] = [:]
+
+    func slide(to point: CGPoint?) {
+        let under = point.flatMap { choice(at: $0) }
+        guard under != highlighted else { return }
+        if under != nil { Haptics.selection() }
+        highlighted = under
+    }
+
+    /// Let go on a choice: picked. Away from them all the menu closes; on Profile it stays, to be tapped.
+    func release(at point: CGPoint, movedAway: Bool) {
+        let picked = choice(at: point)
+        highlighted = nil
+        if let picked {
+            released = picked
+        } else if movedAway {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isPresented = false }
+        }
+    }
+
+    private func choice(at point: CGPoint) -> Choice? {
+        guard isPresented, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
+        let y = point.y - panelFrame.minY
+        return rowFrames.first { y >= $0.value.minY - 1 && y <= $0.value.maxY + 1 }?.key
+    }
+}
+
+private struct AccountMenuRowFrames: PreferenceKey {
+    static let defaultValue: [AccountMenuState.Choice: CGRect] = [:]
+    static func reduce(value: inout [AccountMenuState.Choice: CGRect], nextValue: () -> [AccountMenuState.Choice: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+private struct AccountMenuHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// Holding the dock's Profile (owner, 2026-12-03; a button on Profile and a half sheet before): the accounts
+/// saved on this phone in a panel over it, the signed-in one checked, and Add Another Account. Slide to
+/// one and let go, or let go on Profile and tap one. Laid over the tabs, dock and all.
+struct AccountMenu: View {
+    @ObservedObject private var menu = AccountMenuState.shared
+    @ObservedObject private var walletManager = WalletManager.shared
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @State private var contentHeight: CGFloat = 0
+    @State private var keysMissing = false
+    @State private var confirmAddAnother = false
+
+    /// From the bottom of the safe area to just above the dock.
+    private static let dockClearance: CGFloat = 72
+    private static let space = "accountMenuPanel"
 
     private var currentAddress: String? { walletManager.currentWallet?.publicAddress }
 
@@ -127,191 +187,161 @@ struct AccountSwitcherSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("Accounts")
-                .font(.headline)
-                .padding(.top, 22)
-            // No scroll view of its own: the fitted sheet measures every row and scrolls once
-            // they're taller than the screen.
-            VStack(spacing: 8) {
-                ForEach(accounts) { account in
-                    row(account)
-                }
+        let shown = menu.isPresented
+        GeometryReader { geo in
+            let area = geo.frame(in: .global)
+            let width = min(geo.size.width * 0.7, 300)
+            let height = min(contentHeight > 0 ? contentHeight : 120, geo.size.height * 0.5)
+            let rest = CGRect(x: area.maxX - 16 - width, y: area.maxY - Self.dockClearance - height, width: width, height: height)
+            ZStack(alignment: .bottomTrailing) {
+                // a tap outside, the dock included, closes it
+                Color.black.opacity(shown ? 0.35 : 0)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { close() }
+                    .allowsHitTesting(shown)
+                    .accessibilityHidden(true)
+                // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
+                panel
+                    .frame(width: width, height: height)
+                    .coordinateSpace(name: Self.space)
+                    .onPreferenceChange(AccountMenuRowFrames.self) { menu.rowFrames = $0 }
+                    .background(
+                        RoundedRectangle(cornerRadius: 24, style: .continuous)
+                            .fill(.regularMaterial)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                            )
+                    )
+                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
+                    .padding(.trailing, 16)
+                    .padding(.bottom, Self.dockClearance)
+                    .scaleEffect(shown ? 1 : 0.4, anchor: .bottomTrailing)
+                    .opacity(shown ? 1 : 0)
+                    .allowsHitTesting(shown)
+                    .accessibilityHidden(!shown)
             }
-            Button {
-                showLogOutConfirm = true
-            } label: {
-                Label("Add Another Account", systemImage: "plus.circle")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: 44)
-            }
-            .buttonStyle(.plain)
-            .foregroundColor(.accentColor)
-            .disabled(switchingId != nil)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+            .onAppear { menu.panelFrame = rest }
+            .onChange(of: rest) { menu.panelFrame = $0 }
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 30)
-        .fittedSheetDetent(estimate: estimatedHeight)
-        .presentationDragIndicator(.visible)
-        .interactiveDismissDisabled(switchingId != nil)
-        .alert("Recovery Phrase Needed", isPresented: Binding(
-            get: { keysMissingFor != nil },
-            set: { if !$0 { keysMissingFor = nil } }
-        )) {
-            Button("OK", role: .cancel) { keysMissingFor = nil }
+        .onChange(of: menu.released) { choice in
+            guard let choice else { return }
+            menu.released = nil
+            pick(choice)
+        }
+        .alert("Recovery Phrase Needed", isPresented: $keysMissing) {
+            Button("OK", role: .cancel) {}
         } message: {
             Text("This account's keys aren't on this phone. Log out, then sign in to it from the accounts screen with its recovery phrase.")
         }
-        .alert("Add Another Account?", isPresented: $showLogOutConfirm) {
-            Button("Log Out") {
-                dismiss()
-                Task { await walletManager.logout() }
-            }
+        .alert("Add Another Account?", isPresented: $confirmAddAnother) {
+            Button("Log Out") { Task { await walletManager.logout() } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("You'll go to the accounts screen to create or import one. This account stays saved on this phone.")
         }
     }
 
-    /// Only the first frame's height, until the sheet has measured itself.
-    private var estimatedHeight: CGFloat {
-        let rows = CGFloat(max(accounts.count, 1))
-        return 22 + 24 + 12 + rows * (Self.rowMinHeight + 8) + 12 + 44 + 30
+    private func close() {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { menu.isPresented = false }
     }
 
-    private func row(_ account: SavedAccountSummary) -> some View {
-        let current = isCurrent(account)
-        return Button {
-            switchTo(account)
-        } label: {
-            HStack(spacing: 12) {
-                SavedAccountAvatar(publicKey: account.publicKey, name: account.displayAlias, size: 42)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: account.displayAlias)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: account.formattedPublicAddress)
-                        .font(.scaled(size: 11, weight: .regular, design: .monospaced))
-                        .foregroundColor(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+    private var panel: some View {
+        ScrollView {
+            VStack(spacing: 2) {
+                ForEach(accounts) { account in
+                    row(.account(account.id)) {
+                        SavedAccountAvatar(publicKey: account.publicKey, name: account.displayAlias, size: 34)
+                        Text(verbatim: account.displayAlias)
+                            .font(.body.weight(.medium))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Spacer(minLength: 4)
+                        if isCurrent(account) {
+                            Image(systemName: "checkmark")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundColor(.accentColor)
+                                .accessibilityLabel(Text("Signed in"))
+                        }
+                    }
                 }
-                Spacer(minLength: 8)
-                if switchingId == account.id {
-                    ProgressView()
-                } else if current {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.title3)
+                Divider()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                row(.addAnother) {
+                    Image(systemName: "plus")
+                        .font(.scaled(size: 16, weight: .semibold))
                         .foregroundColor(.accentColor)
-                        .accessibilityLabel(Text("Signed in"))
+                        .frame(width: 34, height: 34)
+                        .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                    Text("Add Another Account")
+                        .font(.body.weight(.medium))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
                 }
             }
-            .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .frame(minHeight: Self.rowMinHeight)
-            .background(RoundedRectangle(cornerRadius: 14).fill(Color(.secondarySystemBackground)))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(current ? Color.accentColor.opacity(0.7) : .clear, lineWidth: 1.5))
-            .contentShape(Rectangle())
+            .padding(.horizontal, 6)
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: AccountMenuHeight.self, value: geo.size.height)
+            })
         }
-        .buttonStyle(.plain)
-        .disabled(switchingId != nil)
-    }
-
-    private func switchTo(_ account: SavedAccountSummary) {
-        guard switchingId == nil else { return }
-        guard !isCurrent(account) else {
-            dismiss()
-            return
-        }
-        guard walletManager.hasKeysOnThisPhone(account) else {
-            keysMissingFor = account
-            return
-        }
-        Haptics.selection()
-        let go = {
-            switchingId = account.id
-            Task { @MainActor in
-                // dismissed first: the tabs this sheet sits on are rebuilt for the new account
-                dismiss()
-                await walletManager.switchToSavedAccount(account)
-            }
-        }
-        if settingsViewModel.settings.biometricAccountLoginEnabled {
-            DeviceAuth.authenticate(reason: String(format: AppLocalization.string("Unlock to sign in to %@"), account.displayAlias)) {
-                go()
-            } onFailure: {}
-        } else {
-            go()
-        }
-    }
-}
-
-/// The account switcher at Profile's top left (owner, 2026-11-26): your picture with a switch
-/// symbol (it was a chip with your username beside the title); a tap opens `AccountSwitcherSheet`.
-/// VoiceOver reads your username or short address.
-struct ProfileAccountChip: View {
-    @ObservedObject private var walletManager = WalletManager.shared
-    @ObservedObject private var registry = KachatNamesRegistry.shared
-    @EnvironmentObject var settingsViewModel: SettingsViewModel
-    @State private var showSwitcher = false
-
-    private var label: String {
-        guard let address = walletManager.currentWallet?.publicAddress else { return "" }
-        // a long username is cut in the middle, so the chip stays beside the title
-        if let name = UsernameMention.handle(for: address) {
-            guard name.count > 18 else { return name }
-            return "\(name.prefix(9))…\(name.suffix(7))"
-        }
-        // the address, short: "qzvr…l9ug"
-        let body = address.split(separator: ":", maxSplits: 1).last.map(String.init) ?? address
-        guard body.count > 10 else { return body }
-        return "\(body.prefix(4))…\(body.suffix(4))"
-    }
-
-    @ViewBuilder
-    private var glass: some View {
-        if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            Capsule()
-                .fill(.regularMaterial)
-                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+        .onPreferenceChange(AccountMenuHeight.self) { height in
+            if height > 0, abs(height - contentHeight) > 0.5 { contentHeight = height }
         }
     }
 
-    var body: some View {
-        Button {
-            Haptics.selection()
-            showSwitcher = true
+    private func row<Content: View>(_ choice: AccountMenuState.Choice, @ViewBuilder content: () -> Content) -> some View {
+        let content = content()
+        return Button {
+            pick(choice)
         } label: {
-            HStack(spacing: 6) {
-                KNSAvatarView(avatarURLString: nil, fallbackText: label, size: 26,
-                              contactAddress: walletManager.currentWallet?.publicAddress)
-                Image(systemName: "arrow.triangle.2.circlepath")
-                    .font(.footnote.weight(.bold))
-                    .foregroundColor(.accentColor)
-            }
-            .padding(.leading, 4)
-            .padding(.trailing, 10)
-            .padding(.vertical, 4)
-            .background(glass)
-            .contentShape(Capsule())
-            .fixedSize()
+            HStack(spacing: 12) { content }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(Color.accentColor.opacity(menu.highlighted == choice ? 0.22 : 0))
+                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: label))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityHint(Text("Switch Account"))
-        .sheet(isPresented: $showSwitcher) {
-            AccountSwitcherSheet()
-                .environmentObject(settingsViewModel)
+        .background(GeometryReader { geo in
+            Color.clear.preference(key: AccountMenuRowFrames.self, value: [choice: geo.frame(in: .named(Self.space))])
+        })
+    }
+
+    private func pick(_ choice: AccountMenuState.Choice) {
+        Haptics.impact(.light)
+        close()
+        switch choice {
+        case .addAnother:
+            confirmAddAnother = true
+        case .account(let id):
+            guard let account = walletManager.savedAccounts.first(where: { $0.id == id }), !isCurrent(account) else { return }
+            guard walletManager.hasKeysOnThisPhone(account) else {
+                keysMissing = true
+                return
+            }
+            let go = { _ = Task { @MainActor in await walletManager.switchToSavedAccount(account) } }
+            if settingsViewModel.settings.biometricAccountLoginEnabled {
+                DeviceAuth.authenticate(reason: String(format: AppLocalization.string("Unlock to sign in to %@"), account.displayAlias)) {
+                    go()
+                } onFailure: {}
+            } else {
+                go()
+            }
         }
     }
 }
 
-/// Share Profile beside Profile's title (owner, 2026-11-26), in the same glass as the switcher.
+/// Share Profile beside Profile's title (owner, 2026-11-26).
 struct ProfileShareChip: View {
     let action: () -> Void
 

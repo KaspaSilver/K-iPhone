@@ -84,7 +84,7 @@ struct ChatListView: View {
     private var publicChats: PublicChatService { PublicChatService.shared }
     @State private var selectedPublicRoom: String?
     /// A room you made, waiting on its delete confirmation (one the indexer keeps leaves at once:
-    /// it can be added again from Add Room).
+    /// it can be added again from Add Public Chat).
     @State private var roomToLeave: String?
 
     @State private var searchText = ""
@@ -111,10 +111,10 @@ struct ChatListView: View {
     /// The pin or row being held, lifted with its menu. Held, not observed: only its overlay follows it.
     @State private var chatHold = ChatHold()
     /// The title's filter menu.
-    @State private var titleMenu = TitleMenu()
+    @State private var titleMenu = PanelMenu()
     @State private var showMessageRequests = false
     @State private var selectedContactStartInPaymentMode = false
-    /// The screen picked from the bottom-right +: New Chat, New Group Chat or Add Room.
+    /// The screen picked from the bottom-right +: New Chat, New Group Chat or Add Public Chat.
     @State private var createOpen: CreateOpen?
     /// From a profile link: the person whose User Info is up.
     @State private var linkedProfileContact: Contact?
@@ -217,7 +217,7 @@ struct ChatListView: View {
                 }
             }
             .overlay { ChatHoldOverlay(hold: chatHold) }
-            .overlay { TitleMenuOverlay(menu: titleMenu) }
+            .overlay { PanelMenuOverlay(menu: titleMenu) }
             .navigationTitle("Chats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -234,7 +234,7 @@ struct ChatListView: View {
                     }
                 }
                 // No gear for Public Chats any more (owner, 2026-11-26): nothing is added by
-                // default, so there's nothing to switch off. Rooms come from Add Room (the +).
+                // default, so there's nothing to switch off. Rooms come from Add Public Chat (the +).
                 ToolbarItem(placement: .principal) {
                     balanceToolbarView
                 }
@@ -700,8 +700,8 @@ struct ChatListView: View {
         }
     }
 
-    /// The floating + in the bottom-right corner: New Chat, New Group Chat and Add Room rise out of it
-    /// (`FloatingActionMenu`, owner 2026-12-02). With only the public chats showing it's Add Room.
+    /// The floating + in the bottom-right corner: New Chat, New Group Chat and Add Public Chat rise out of it
+    /// (`FloatingActionMenu`, owner 2026-12-02). With only the public chats showing it's Add Public Chat.
     private var newButton: some View {
         FloatingActionMenu(
             label: "New",
@@ -712,7 +712,7 @@ struct ChatListView: View {
                 .init(title: "New Group Chat", hint: "Start a group with the people you choose.", icon: "person.3") {
                     createOpen = .group
                 },
-                .init(title: "Add Room", hint: "Join a public chat, or create your own.", icon: "number") {
+                .init(title: "Add Public Chat", hint: "Join a public chat, or create your own.", icon: "number") {
                     createOpen = .publicRoom
                 },
             ],
@@ -749,7 +749,7 @@ struct ChatListView: View {
                     onCancel: { createOpen = nil }
                 )
             case .publicRoom:
-                // Add Room (owner, 2026-11-26): every room the indexer keeps with Join, Other
+                // Add Public Chat (owner, 2026-11-26): every room the indexer keeps with Join, Other
                 // Languages, and Create
                 PublicRoomBrowserView(
                     onOpenRoom: { name in
@@ -900,7 +900,7 @@ struct ChatListView: View {
         .listRowBackground(Color.clear)
     }
 
-    /// A room the indexer keeps leaves at once (Add Room brings it back, history and all). A room
+    /// A room the indexer keeps leaves at once (Add Public Chat brings it back, history and all). A room
     /// you made asks first: its messages on this device go.
     private func deleteRoom(_ name: String) {
         if PublicChatService.isIndexerTracked(name) {
@@ -908,7 +908,7 @@ struct ChatListView: View {
             dropRoomPin(name)
             roomSummaries.recompute()
             if selectedPublicRoom == name { selectedPublicRoom = nil }
-            showToast(String(format: AppLocalization.string("#%@ removed. Add it again anytime from Add Room."),
+            showToast(String(format: AppLocalization.string("#%@ removed. Add it again anytime from Add Public Chat."),
                              locale: AppLocalization.locale, name))
         } else {
             roomToLeave = name
@@ -959,7 +959,7 @@ struct ChatListView: View {
 
 
     /// The Public Chats page with no rooms (how it starts since 2026-11-26), laid out as
-    /// Contacts' empty page: what goes here, and Add Room.
+    /// Contacts' empty page: what goes here, and Add Public Chat.
     private var emptyRoomsView: some View {
         VStack(spacing: 14) {
             Image(systemName: "number")
@@ -974,7 +974,7 @@ struct ChatListView: View {
             Button {
                 createOpen = .publicRoom
             } label: {
-                Label("Add Room", systemImage: "plus")
+                Label("Add Public Chat", systemImage: "plus")
             }
             .buttonStyle(.borderedProminent)
         }
@@ -1680,7 +1680,7 @@ struct ChatListView: View {
                         .padding(.top, 120)
                         .allowsHitTesting(false)
                 case .publicChats:
-                    // tappable, for its Add Room
+                    // tappable, for its Add Public Chat
                     emptyRoomsView
                 case .bots:
                     Text("Bots run on mainnet only.")
@@ -2253,7 +2253,7 @@ struct ChatListView: View {
             lines.append(AppLocalization.string("This permanently deletes every message in each selected chat from this device. This cannot be undone."))
         }
         if !selectedRoomNames.isEmpty {
-            lines.append(AppLocalization.string("Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device."))
+            lines.append(AppLocalization.string("Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device."))
         }
         return lines.joined(separator: "\n\n")
     }
@@ -3217,6 +3217,7 @@ private struct ChatHoldOverlay: View {
         let y = fitsBelow ? below : max(8, circle.minY - gap - panelSize.height)
         let anchor = UnitPoint(x: (from - x) / Self.width, y: fitsBelow ? 0 : 1)
         let open = hold.isOpen
+        let rest = CGRect(x: area.minX + x, y: area.minY + y, width: Self.width, height: panelSize.height)
         return ZStack(alignment: .topLeading) {
             Color.black.opacity(open ? 0.35 : 0)
                 .ignoresSafeArea()
@@ -3248,16 +3249,13 @@ private struct ChatHoldOverlay: View {
                 .scaleEffect(open ? 1 : 0.3, anchor: anchor)
                 .opacity(open ? 1 : 0)
                 .offset(x: x, y: y)
-                .onAppear { note(x: x, y: y, in: area) }
-                .onChange(of: y) { note(x: x, y: $0, in: area) }
-                .onChange(of: panelSize) { _ in note(x: x, y: y, in: area) }
+                .onAppear { hold.panelFrame = rest }
+                // from the change itself: what the closure captured is the last pass's
+                .onChange(of: rest) { hold.panelFrame = $0 }
         }
         .frame(width: area.width, height: area.height, alignment: .topLeading)
     }
 
-    private func note(x: CGFloat, y: CGFloat, in area: CGRect) {
-        hold.panelFrame = CGRect(x: area.minX + x, y: area.minY + y, width: Self.width, height: panelSize.height)
-    }
 }
 
 /// A pin's circle in a UIKit view, for the touches: it sinks while pressed, taps, and a hold lifts it

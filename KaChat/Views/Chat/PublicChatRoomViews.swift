@@ -39,7 +39,7 @@ struct PublicChatChannelDestination: ViewModifier {
     }
 }
 
-/// Add Room (owner, 2026-11-26): the Public Chats page's + and its empty page's Add Room. Public
+/// Add Public Chat (owner, 2026-11-26): the Public Chats page's + and its empty page's Add Public Chat. Public
 /// Chats starts empty, so this is how a room gets there: every room the indexer keeps (the
 /// featured rooms, then whatever the indexer reports, so the list grows with it), each with Join;
 /// the language rooms behind Other Languages; and Create at the top right, which first says how a
@@ -79,7 +79,7 @@ struct PublicRoomBrowserView: View {
                     }
                 }
             }
-            .navigationTitle("Add Room")
+            .navigationTitle("Add Public Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

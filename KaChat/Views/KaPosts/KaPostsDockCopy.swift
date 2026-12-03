@@ -9,7 +9,7 @@ final class KaPostsDockRouter: ObservableObject {
     /// The dock slot showing; Kaspa Hub's open section is `HubRouter.openSection`.
     @Published var selectedTab: AppTab = .chats
 
-    /// Whether KaPosts is on screen: its dock slot, or open in Kaspa Hub.
+    /// Whether KaPosts is on screen.
     private(set) lazy var kaPostsOnScreen: AnyPublisher<Bool, Never> =
         $selectedTab.combineLatest(HubRouter.shared.$openSection)
             .map { tab, section in tab == .kaposts || (tab == .hub && section == .kaposts) }
@@ -44,7 +44,6 @@ extension Notification.Name {
 struct KaPostsDockCopy: View {
     @ObservedObject private var router = KaPostsDockRouter.shared
     @ObservedObject private var layout = DockLayout.shared
-    @ObservedObject private var connection = ConnectionHealth.shared
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @ObservedObject private var notifCenter = KaPostsNotificationCenter.shared
     @ObservedObject private var globalNotifCenter = GlobalNotificationCenter.shared
@@ -132,17 +131,20 @@ struct KaPostsDockCopy: View {
             Image(systemName: tab.icon)
                 .symbolVariant(.fill)
                 .font(.system(size: 22, weight: .medium))
-                // Settings carries the connection dot, Profile the backup dot, as on the real dock
+                // Profile carries the backup dot, as on the real dock
                 .overlay(alignment: .topTrailing) {
-                    if tab == .settings || (tab == .profile && backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress)) {
-                        Circle()
-                            .fill(tab == .settings ? connection.color : Color.yellow)
-                            .frame(width: 9, height: 9)
-                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
-                            .offset(x: 4, y: -3)
+                    if tab == .profile, backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress) {
+                        dot(.yellow).offset(x: 4, y: -3)
                     }
                 }
         }
+    }
+
+    private func dot(_ color: Color) -> some View {
+        Circle()
+            .fill(color)
+            .frame(width: 9, height: 9)
+            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
     }
 
     /// The real dock's badges (`AppTabBadge`); an empty label is its dot.

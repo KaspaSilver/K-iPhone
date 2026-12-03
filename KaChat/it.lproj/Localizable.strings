@@ -1606,7 +1606,7 @@
 "Already has this transaction." = "Contiene già questa transazione.";
 "Move this transaction here." = "Sposta qui questa transazione.";
 "Moved to %@." = "Spostata in %@.";
-"Add Chatting Address" = "Aggiungi indirizzo chat";
+"Use My Chatting Address" = "Usa il mio indirizzo di chat";
 ". Network fees counted: %lld" = ". Commissioni di rete contate: %lld";
 "No sells yet this year." = "Ancora nessuna vendita quest'anno.";
 "Sells: %lld. Oldest buys first (FIFO)." = "Vendite: %lld. Prima gli acquisti più vecchi (FIFO).";
@@ -1810,7 +1810,6 @@
 "Your KAS is in many small coins. Combining them into one first..." = "I tuoi KAS sono in tante piccole monete. Prima vengono unite in una...";
 "%@ stays locked with your name while you hold it (bond + registry deposit). You get it back when you release the name." = "%@ restano bloccati con il tuo nome finché lo possiedi (cauzione + deposito del registro). Li riavrai quando rilasci il nome.";
 "%@ is locked with this name. It comes back to you when you release it." = "%@ sono bloccati con questo nome. Ti tornano quando lo rilasci.";
-"Your chatting address's buys and sells, and every network fee it has paid." = "Acquisti e vendite del tuo indirizzo chat, e ogni commissione di rete che ha pagato.";
 "Add your chatting address with + to count the network fees it has paid." = "Aggiungi il tuo indirizzo chat con + per contare le commissioni di rete che ha pagato.";
 "Not enough KAS on your chatting address for this name." = "Non ci sono abbastanza KAS sul tuo indirizzo di chat per questo nome.";
 "Not enough KAS on your chatting address for this." = "Non ci sono abbastanza KAS sul tuo indirizzo chat per questo.";
@@ -3275,7 +3274,7 @@
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Prenota un nome utente, come @alice, così le persone ti trovano e ti scrivono senza il tuo indirizzo lungo. Ottienilo in Kaspa Hub > Nomi utente.";
 "Share Your Chatting Address" = "Condividi il tuo indirizzo di chat";
 "Send it to someone so they can find and message you on K." = "Invialo a qualcuno così potrà trovarti e scriverti su K.";
-"Add Room" = "Aggiungi stanza";
+"Add Public Chat" = "Aggiungi chat pubblica";
 "Rooms the indexer keeps: their history is saved and they can notify you even when K is closed." = "Stanze conservate dall'indicizzatore: la cronologia viene salvata e possono avvisarti anche a K chiuso.";
 "Other Languages" = "Altre lingue";
 "How a Room You Create Works" = "Come funziona una stanza che crei";
@@ -3287,8 +3286,8 @@
 "Name Your Room" = "Dai un nome alla stanza";
 "No public chats yet" = "Ancora nessuna chat pubblica";
 "Add rooms the indexer keeps, like #kaspa, or create your own. Nothing is added unless you choose it." = "Aggiungi le stanze conservate dall'indicizzatore, come #kaspa, o creane una tua. Non viene aggiunto nulla senza la tua scelta.";
-"#%@ removed. Add it again anytime from Add Room." = "#%@ rimossa. Aggiungila di nuovo quando vuoi da Aggiungi stanza.";
-"Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device." = "Le stanze conservate dall'indicizzatore si possono aggiungere di nuovo da Aggiungi stanza. Le stanze che hai creato vengono eliminate da questo dispositivo con i loro messaggi.";
+"#%@ removed. Add it again anytime from Add Public Chat." = "#%@ rimossa. Aggiungila di nuovo quando vuoi da Aggiungi chat pubblica.";
+"Rooms the indexer keeps can be added again from Add Public Chat. Rooms you made are deleted with their messages on this device." = "Le stanze conservate dall'indicizzatore si possono aggiungere di nuovo da Aggiungi chat pubblica. Le stanze che hai creato vengono eliminate da questo dispositivo con i loro messaggi.";
 "This room isn't in your Public Chats. Add it?" = "Questa stanza non è nelle tue chat pubbliche. Aggiungerla?";
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Una stanza conservata dall'indicizzatore. L'hai aggiunta tu, e chiunque su K può scriverci.";
 "K Explorer" = "Explorer di K";
@@ -3452,7 +3451,8 @@
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Scegli cosa mostra Kaspa Hub.";
-"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock. Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Con una sola sezione attiva, Kaspa Hub la apre subito. Senza nessuna, Kaspa Hub esce dal dock. Disattivare i Post disattiva tutta la funzione: esce dal Profilo e le sue notifiche si fermano.";
+"With one section on, Kaspa Hub opens it straight away. With none, Kaspa Hub leaves the dock." = "Con una sola sezione attiva, Kaspa Hub la apre subito. Senza nessuna, Kaspa Hub esce dal dock.";
+"Turning Posts off turns the whole feature off: it leaves Profile, and its notifications stop." = "Disattivare i Post disattiva tutta la funzione: esce dal Profilo e le sue notifiche si fermano.";
 "Tap To Fund Your Chatting Address" = "Tocca per ricaricare il tuo indirizzo chat";
 
 /* Wallet: Receive's Chatting / Fresh Address sheet (2026-11-28) */
@@ -3757,3 +3757,4 @@
 /* Settings > Advanced */
 "Advanced Settings" = "Avanzate";
 "Donate to K" = "Fai una donazione a K";
+"Last 24 Hours" = "Ultime 24 ore";
