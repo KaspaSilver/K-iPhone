@@ -399,11 +399,8 @@ struct AllNotificationsBadge {
 /// follows, tips...) and the wallet's (Kaspa and kUSDT received), newest first, no switch between
 /// them. A sheet from Profile's bell: no back arrow and no settings gear; swipe down or Done closes it.
 struct AllNotificationsView: View {
-    /// A follower's User Info, opened by whoever shows the bell (`KaPostsNotificationsView`).
-    var onOpenProfile: ((String) -> Void)? = nil
-
     var body: some View {
-        KaPostsNotificationsView(onOpenProfile: onOpenProfile)
+        KaPostsNotificationsView()
             // seeing the list is seeing them, both kinds
             .onAppear {
                 KaPostsNotificationCenter.shared.markAllSeen()

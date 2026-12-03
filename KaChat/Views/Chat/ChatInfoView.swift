@@ -6,6 +6,9 @@ struct ChatInfoView: View {
     /// The one screen for anyone's profile: a 1:1 chat header, a group roster row and a public
     /// chat sender all open this, with the same title and the same rows.
     @Binding var contact: Contact
+    /// Up over another sheet (the bell): closes that one, and this with it, when a row leaves for
+    /// another tab. nil: this screen closes itself.
+    var closeHost: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     /// Revealed values for the Aliases section's rows (nil while hidden behind dots).
@@ -249,10 +252,13 @@ struct ChatInfoView: View {
                             dismiss()
                         }
                     }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") {
-                            // stays open when the save was refused, so the alert can say why
-                            if saveChanges() { dismiss() }
+                    // only with something to save (owner, 2026-12-02)
+                    if hasChanges {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Save") {
+                                // stays open when the save was refused, so the alert can say why
+                                if saveChanges() { dismiss() }
+                            }
                         }
                     }
                 }
@@ -720,10 +726,15 @@ struct ChatInfoView: View {
     /// Their KaPost profile (posts and replies); yours is the Profile tab.
     private func openKaPostsProfile() {
         let address = contact.address
-        dismiss()
+        leave()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             KaPostsDeepLink.openProfile(address: address)
         }
+    }
+
+    /// Closes for another tab: the sheet under this one too, if there is one.
+    private func leave() {
+        if let closeHost { closeHost() } else { dismiss() }
     }
 
     private func loadFollowCounts() async {
@@ -813,7 +824,7 @@ struct ChatInfoView: View {
         if contactsManager.getContact(byAddress: address) == nil {
             _ = try? contactsManager.addContact(address: address)
         }
-        dismiss()
+        leave()
         // After the sheet's dismissal settles, so the router is not pushing underneath a
         // disappearing presentation.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
@@ -841,6 +852,7 @@ struct ChatInfoView: View {
         let alreadyKept = existing.map { $0.notificationModeOverride == mode } ?? (mode == nil)
         if alreadyKept {
             if contact.notificationModeOverride != mode { contact.notificationModeOverride = mode }
+            shownNotificationMode = mode
             return
         }
         var stored = existing ?? contact
@@ -851,6 +863,9 @@ struct ChatInfoView: View {
             notificationModeOverride = previous
             if contact.notificationModeOverride != previous { contact.notificationModeOverride = previous }
             notificationRefusal = refusal
+        } else {
+            // kept already: nothing left for Save
+            shownNotificationMode = mode
         }
     }
 
@@ -876,14 +891,23 @@ struct ChatInfoView: View {
         }
     }
 
+    private var nameChanged: Bool {
+        editedAlias.trimmingCharacters(in: .whitespaces) != shownAlias.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Something for Save to write: the name, as the Notifications choice is kept when it's picked
+    /// (`applyNotificationMode`). Save shows only then.
+    private var hasChanges: Bool {
+        nameChanged || notificationModeOverride != shownNotificationMode
+    }
+
     /// Writes what changed, and only that: nothing changed, nothing is written, so Save on
     /// someone who isn't a contact (a room member) just closes (audit 2026-12-01 M6). False when
     /// the write was refused; `saveRefusal` then says why.
     private func saveChanges() -> Bool {
         let trimmedAlias = editedAlias.trimmingCharacters(in: .whitespaces)
-        let nameChanged = trimmedAlias != shownAlias.trimmingCharacters(in: .whitespaces)
-        let modeChanged = notificationModeOverride != shownNotificationMode
-        guard nameChanged || modeChanged else { return true }
+        let nameChanged = self.nameChanged
+        guard hasChanges else { return true }
 
         var updatedContact = contact
         updatedContact.alias = trimmedAlias.isEmpty

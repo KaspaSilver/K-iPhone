@@ -124,8 +124,9 @@ notification taps land there). A row's preview shows its last message's newest e
 rooms from their edit indexes; 2026-11-25). **The KaChat bots have their own page**
 (owner, 2026-12-02, `ListPage.bots`, `ChatListView.botsPageContent`), the third stop of the title's
 cycle button after Private Chats and Public Chats: every bot is always there as a row (its last
-message, or what it does when nothing was said yet). They can't be deleted or pinned, and the page
-has no Select and no +: swipe left is Silence, right the read state. A bot's chat opened from a
+message, or what it does when nothing was said yet). They can't be deleted, and the page
+has no +: swipe left is Silence and Pin, right the read state, and Select does all of these to several (`botSelectionButtons`). A pinned bot is a circle above
+the rows on this page (`botCircles`, pins "b:<address>"), held for its read state, Unpin and Silence. A bot's chat opened from a
 notification goes back to this page. The circle row holds only what's pinned, and isn't there with
 nothing pinned. **Pin** (a chat's or
 group's swipe, or Pin to Top Row in a circle's half sheet) moves it out of the list into that circle row (pins
@@ -180,8 +181,8 @@ back arrow (owner's calls). Clear All sits top left (asks first) and a row swipe
 (`GlobalNotificationCenter.remove` / `clearAll`, `globalNotifCenter.removed.<wallet>`, refused by
 `record`); KaPost rows, which the indexer serves again on every load, by id and by a "cleared
 through" time (`KaPostsNotificationCenter.dismiss` / `clearAll(through:)`, `isRemoved`), and the
-list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's User Info over Profile
-(`AllNotificationsView(onOpenProfile:)`, `followerInfo`, owner 2026-12-02; their Posts profile before), never the Posts feed. The dock badge on Profile adds both unseen counts up; Settings > Customization > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
+list stops paging once it reaches what Clear All hid. A "followed you" row opens that person's User Info over the bell
+itself (`followerInfo`, owner 2026-12-02: nothing closes first; closing it is back to the list, and Open Chat / See All Posts close both, `closeHost`), never the Posts feed. The dock badge on Profile adds both unseen counts up; Settings > Customization > Show Profile Badge turns its number off (owner, 2026-11-28, `AppTabBadge.profileBadgeShown`; the bell and the app icon still count). Beside the avatar
 is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose button. Neither the Wallet tab nor the KaPosts menu
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts
 and Replies on a profile change only with the cycle button, fading as KaPost's feeds do (owner,
@@ -232,7 +233,7 @@ the top-right QR button opens their Chatting Address (tap anywhere to copy) with
 (`KNSAvatarFullscreenView`, `KNSBannerFullscreenView`).
 **User Info** (`ChatInfoView`, owner 2026-11-26) opens with Profile's header: banner, avatar,
 See All Posts (their KaPost profile, posts and replies, also when Posts wasn't running: `presentPendingProfile`; yours opens the Profile tab), the name
-(still typed in place with the pencil and kept by Save, with or without a contact), Following and
+(still typed in place with the pencil and kept by Save, with or without a contact; Save shows only once it changed, owner 2026-12-02), Following and
 Followers (tap for the lists, `KaPostsFollowListView`; follows go through
 `KaPostsView.toggleFollow`), the bio, then Add as Contact (Edit Contact once saved) and Share.
 The old Add to Contacts row and the big Share Profile button are gone. The address is three rows

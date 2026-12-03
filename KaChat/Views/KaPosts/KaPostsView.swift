@@ -366,10 +366,6 @@ struct KaPostsView: View {
     @State private var showLogOutConfirm = false
     /// Profile's bell: the Notifications screen.
     @State private var showAllNotifications = false
-    /// A "followed you" row tapped in the bell: their User Info over Profile (owner, 2026-12-02).
-    @State private var followerInfo: PosterProfileTarget?
-    /// That screen's contact once it edits it; nobody is added just by looking.
-    @State private var followerContact: Contact?
     /// Poster being tipped via the quick-tip sheet (amount + direct send).
     @State private var tipTarget: TipTarget?
     /// A Posts profile's Tip (owner, 2026-12-01): a tip to the person, from their profile, and
@@ -5164,23 +5160,7 @@ struct KaPostsView: View {
             }
             // a sheet, so it has no back arrow (owner's call, 2026-11-21)
             .sheet(isPresented: $showAllNotifications) {
-                // the bell closes first (`KaPostsNotificationsView.open`), then User Info comes up
-                AllNotificationsView { address in
-                    followerContact = nil
-                    followerInfo = PosterProfileTarget(address: address)
-                }
-            }
-            .sheet(item: $followerInfo) { target in
-                ChatInfoView(
-                    contact: Binding(
-                        get: {
-                            if let shown = followerContact, shown.address == target.address { return shown }
-                            return ContactsManager.shared.getContact(byAddress: target.address)
-                                ?? Contact(address: target.address, isAutoAdded: true)
-                        },
-                        set: { followerContact = $0 }
-                    )
-                )
+                AllNotificationsView()
             }
             .onAppear {
                 if NotificationsRoute.pending {
@@ -12154,9 +12134,15 @@ struct KaPostsFollowListView: View {
 /// Shown only behind Profile's bell (`AllNotificationsView`): the wallet's notifications mixed in
 /// by time, as a sheet with a large title and Done - no gear, no back arrow, no KaPosts status bar.
 struct KaPostsNotificationsView: View {
-    /// Opens a follower's User Info right where the bell is (Profile), over it (owner, 2026-12-02;
-    /// their Posts profile until then). nil: the Posts tab opens their profile.
-    var onOpenProfile: ((String) -> Void)? = nil
+    /// A follower's User Info, up over the bell (owner, 2026-12-02): nothing closes first, and
+    /// closing it is back to the list.
+    @State private var followerInfo: FollowerInfo?
+    /// That screen's contact once it edits it; nobody is added just by looking.
+    @State private var followerContact: Contact?
+    private struct FollowerInfo: Identifiable {
+        let address: String
+        var id: String { address }
+    }
     @ObservedObject private var walletCenter = GlobalNotificationCenter.shared
     @Environment(\.dismiss) private var dismiss
     /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own,
@@ -12419,6 +12405,20 @@ struct KaPostsNotificationsView: View {
             }
             // The open-conversation rule for KaPosts: while this stream is on screen,
             // AppDelegate.willPresent suppresses kaposts banners (local and push alike).
+            .sheet(item: $followerInfo) { target in
+                ChatInfoView(
+                    contact: Binding(
+                        get: {
+                            if let shown = followerContact, shown.address == target.address { return shown }
+                            return ContactsManager.shared.getContact(byAddress: target.address)
+                                ?? Contact(address: target.address, isAutoAdded: true)
+                        },
+                        set: { followerContact = $0 }
+                    ),
+                    // Open Chat and See All Posts leave for another tab: the bell goes with it
+                    closeHost: { dismiss() }
+                )
+            }
             .onAppear { KaPostsNotificationService.shared.isNotificationsScreenVisible = true }
             .onDisappear { KaPostsNotificationService.shared.isNotificationsScreenVisible = false }
             // the indexer's back: the real list, not the saved one
@@ -12432,6 +12432,12 @@ struct KaPostsNotificationsView: View {
     /// itself, or your post for a like, repost or tip), on the Feed tab. A follow has no post,
     /// so it opens the follower's User Info.
     private func open(_ item: Item) {
+        if item.targetTxId == nil, !item.actorAddress.isEmpty,
+           item.actorAddress.lowercased() != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            followerContact = nil
+            followerInfo = FollowerInfo(address: item.actorAddress)
+            return
+        }
         // the sheet closes first, then the post or profile opens on the KaPosts tab
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { route(item) }
@@ -12442,12 +12448,7 @@ struct KaPostsNotificationsView: View {
             KaPostsDeepLink.pendingPostTxId = target
             NotificationCenter.default.post(name: .openKaPost, object: nil, userInfo: [:])
         } else if !item.actorAddress.isEmpty {
-            if let onOpenProfile,
-               item.actorAddress.lowercased() != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
-                onOpenProfile(item.actorAddress)
-            } else {
-                KaPostsDeepLink.openProfile(address: item.actorAddress)
-            }
+            KaPostsDeepLink.openProfile(address: item.actorAddress)
         }
     }
 
