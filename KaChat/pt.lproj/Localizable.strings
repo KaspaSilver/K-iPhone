@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "Move para a linha acima das suas conversas.";
 "Moves it back into your chats list." = "Volta para a sua lista de conversas.";
 "Pinned to the top row" = "Fixado na linha de cima";
+"You can pin up to 8. Unpin one first." = "Você pode fixar até 8. Desafixe um primeiro.";
 
 /* Send steps */
 "Who are you sending to?" = "Para quem você está enviando?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Gorjetas do seu Chatting Address contam na publicação e você aparece entre quem deu gorjeta. De outro endereço uma gorjeta é privada: o autor recebe e vê no chat de vocês, mas ela não conta na publicação nem cita você. Uma gorjeta em um chat também sai daqui.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Muda para o próximo feed";
+"Choose what to show" = "Escolha o que mostrar";
+"Join a public chat, or create your own." = "Entre em um chat público ou crie o seu.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "Não existe um convite do Discord chamado %@. Use o código de convite de um servidor, como discord.gg/abc123: contas do Discord não podem ser buscadas pelo nome de usuário.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "No momento não é possível acessar os nós gRPC, então o K está usando um nó público via wss.";
 "Search public chats" = "Pesquisar chats públicos";
 "Search bots" = "Pesquisar bots";
-"Switches between your chats, public chats and bots" = "Alterna entre seus chats, os chats públicos e os bots";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Um link que abre este cartão no K.";

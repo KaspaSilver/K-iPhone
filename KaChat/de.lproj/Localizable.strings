@@ -759,6 +759,7 @@
 "Moves it into the row above your chats." = "Verschiebt ihn in die Reihe über deinen Chats.";
 "Moves it back into your chats list." = "Verschiebt ihn zurück in deine Chatliste.";
 "Pinned to the top row" = "In die obere Reihe angeheftet";
+"You can pin up to 8. Unpin one first." = "Du kannst bis zu 8 anheften. Löse zuerst eine.";
 
 /* Send steps */
 "Who are you sending to?" = "An wen sendest du?";
@@ -2804,7 +2805,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Trinkgeld von deiner Chatting Address zählt beim Beitrag, und du stehst in der Liste der Trinkgeldgeber. Von einer anderen Adresse ist ein Trinkgeld privat: Der Autor erhält es und sieht es in eurem Chat, aber es zählt nicht beim Beitrag und nennt dich nicht. Ein Trinkgeld in einem Chat kommt auch von hier.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Wechselt zum nächsten Feed";
+"Choose what to show" = "Auswählen, was angezeigt wird";
+"Join a public chat, or create your own." = "Tritt einem öffentlichen Chat bei oder erstelle deinen eigenen.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "Es gibt keine Discord-Einladung namens %@. Nutze den Einladungscode eines Servers, etwa discord.gg/abc123: Discord-Konten lassen sich nicht über den Benutzernamen finden.";
@@ -3110,7 +3112,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "gRPC-Nodes sind gerade nicht erreichbar, daher nutzt K einen öffentlichen Node über wss.";
 "Search public chats" = "Öffentliche Chats durchsuchen";
 "Search bots" = "Bots durchsuchen";
-"Switches between your chats, public chats and bots" = "Wechselt zwischen deinen Chats, öffentlichen Chats und Bots";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Ein Link, der diese Karte in K öffnet.";

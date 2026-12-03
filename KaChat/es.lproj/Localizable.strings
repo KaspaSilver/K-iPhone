@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "Lo mueve a la fila sobre tus chats.";
 "Moves it back into your chats list." = "Lo devuelve a tu lista de chats.";
 "Pinned to the top row" = "Fijado en la fila superior";
+"You can pin up to 8. Unpin one first." = "Puedes fijar hasta 8. Desfija uno primero.";
 
 /* Send steps */
 "Who are you sending to?" = "¿A quién se lo envías?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Las propinas desde tu Chatting Address cuentan en la publicación y apareces como quien dio propina. Desde otra dirección una propina es privada: el autor la recibe y la ve en vuestro chat, pero no cuenta en la publicación ni te nombra. Una propina en un chat también sale de aquí.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Cambia al siguiente feed";
+"Choose what to show" = "Elige qué mostrar";
+"Join a public chat, or create your own." = "Únete a un chat público o crea el tuyo.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "No hay ninguna invitación de Discord llamada %@. Usa el código de invitación de un servidor, como discord.gg/abc123: las cuentas de Discord no se pueden buscar por nombre de usuario.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Ahora mismo no se puede acceder a los nodos gRPC, así que K está usando un nodo público por wss.";
 "Search public chats" = "Buscar chats públicos";
 "Search bots" = "Buscar bots";
-"Switches between your chats, public chats and bots" = "Cambia entre tus chats, los chats públicos y los bots";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Un enlace que abre esta tarjeta en K.";

@@ -39,8 +39,8 @@ struct PortfolioTransactionsView<Header: View>: View {
     @State private var showCreateFirst = false
     @State private var firstPortfolioName = ""
     @State private var showAddAddressSheet = false
-    /// The floating +'s half sheet: every way to add to, import into or export this portfolio.
-    @State private var showActions = false
+    /// Bumped to raise the floating +'s choices from here (after creating the first portfolio).
+    @State private var actionsRequest = 0
     @State private var showCsvImporter = false
     /// Set for "Add Chatting Address": the address sheet imports this one straight away.
     @State private var addAddressPreset: String?
@@ -138,7 +138,6 @@ struct PortfolioTransactionsView<Header: View>: View {
         .sheet(item: $editingTransaction) { tx in
             PortfolioTransactionEditor(viewModel: viewModel, existing: tx)
         }
-        .sheet(isPresented: $showActions) { actionsSheet }
         .sheet(isPresented: $showCreateFirst) { createFirstPortfolioSheet }
         .sheet(item: $movingTransaction) { tx in moveSheet(tx) }
         .sheet(isPresented: $showAddAddressSheet) {
@@ -446,32 +445,63 @@ struct PortfolioTransactionsView<Header: View>: View {
         .accessibilityLabel("Delete selected")
     }
 
-    /// The floating glass + in the bottom-right corner (the same button as the Wallet tab's send
-    /// arrow), opening the actions sheet.
+    /// The floating + in the bottom-right corner: every way to add to, import into or export this
+    /// portfolio rises out of it (`FloatingActionMenu`, owner 2026-12-02; a full sheet before).
     private var actionsButton: some View {
-        Button {
-            Haptics.impact(.light)
-            if portfolioManager.portfolios.isEmpty {
+        FloatingActionMenu(
+            label: "Add, import or export",
+            width: 272,
+            items: actionItems,
+            openRequest: actionsRequest,
+            interceptTap: {
+                // no portfolio yet: name one first, then the choices open on it
+                guard portfolioManager.portfolios.isEmpty else { return false }
                 firstPortfolioName = PortfolioManager.defaultName(1)
                 showCreateFirst = true
-            } else {
-                showActions = true
+                return true
             }
-        } label: {
-            Image(systemName: "plus")
-                .font(.scaled(size: 22, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(.regularMaterial)
-                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-                )
+        )
+    }
+
+    private var actionItems: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Add Transaction", hint: "Record a buy or a sell by hand.", icon: "pencil") {
+                showAddSheet = true
+            },
+            .init(title: "Add Kaspa Address", hint: "Track an address's balance as part of this portfolio.", icon: "arrow.left.arrow.right") {
+                addAddressPreset = nil
+                showAddAddressSheet = true
+            },
+        ]
+        // One tap for the address the wallet itself spends from: its buys and sells, and every
+        // network fee it paid for the Fees Spent card.
+        if let chattingAddress = WalletManager.shared.currentWallet?.publicAddress {
+            items.append(.init(title: "Add Chatting Address",
+                               hint: "Your chatting address's buys and sells, and every network fee it has paid.",
+                               icon: "bubble.left.and.bubble.right") {
+                addAddressPreset = chattingAddress
+                showAddAddressSheet = true
+            })
         }
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel("Add, import or export")
+        items.append(.init(title: "Import CSV", hint: "Read transactions in from a file.",
+                           icon: "square.and.arrow.down", startsGroup: true) {
+            showCsvImporter = true
+        })
+        items.append(.init(title: "Export CSV", hint: "Write this portfolio's transactions out to a file.",
+                           icon: "square.and.arrow.up") {
+            exportCsv()
+        })
+        if nextcloud.isConnected {
+            items.append(.init(title: "Import from Nextcloud", hint: "Pick a CSV file from your Nextcloud.",
+                               icon: "icloud.and.arrow.down") {
+                showNextcloudImporter = true
+            })
+            items.append(.init(title: "Export to Nextcloud", hint: "Save the CSV to the K folder in your Nextcloud.",
+                               icon: "icloud.and.arrow.up") {
+                exportToNextcloud()
+            })
+        }
+        return items
     }
 
     /// Hold a transaction: move it to another portfolio. The row itself sits on top so it's clear
@@ -532,99 +562,7 @@ struct PortfolioTransactionsView<Header: View>: View {
         .presentationDragIndicator(.visible)
     }
 
-    /// The floating +'s half sheet: adding to this portfolio, then importing and exporting it. A
-    /// sheet rather than a popup menu so each row can say what it does - "Add Kaspa Address"
-    /// reads as a contact until you learn otherwise.
-    private var actionsSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Portfolio")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 20)
-                    .padding(.bottom, 4)
-
-                actionsSectionTitle("Add")
-                ActionSheetRow(
-                    title: "Add Transaction",
-                    subtitle: "Record a buy or a sell by hand.",
-                    systemImage: "pencil"
-                ) {
-                    openFromActions { showAddSheet = true }
-                }
-                ActionSheetRow(
-                    title: "Add Kaspa Address",
-                    subtitle: "Track an address's balance as part of this portfolio.",
-                    systemImage: "arrow.left.arrow.right"
-                ) {
-                    addAddressPreset = nil
-                    openFromActions { showAddAddressSheet = true }
-                }
-                // One tap for the address the wallet itself spends from: its buys and sells, and
-                // every network fee it paid for the Fees Spent card.
-                if let chattingAddress = WalletManager.shared.currentWallet?.publicAddress {
-                    ActionSheetRow(
-                        title: "Add Chatting Address",
-                        subtitle: "Your chatting address's buys and sells, and every network fee it has paid.",
-                        systemImage: "bubble.left.and.bubble.right"
-                    ) {
-                        addAddressPreset = chattingAddress
-                        openFromActions { showAddAddressSheet = true }
-                    }
-                }
-
-                actionsSectionTitle("Import & Export")
-                    .padding(.top, 8)
-                ActionSheetRow(
-                    title: "Import CSV",
-                    subtitle: "Read transactions in from a file.",
-                    systemImage: "square.and.arrow.down"
-                ) {
-                    openFromActions { showCsvImporter = true }
-                }
-                ActionSheetRow(
-                    title: "Export CSV",
-                    subtitle: "Write this portfolio's transactions out to a file.",
-                    systemImage: "square.and.arrow.up"
-                ) {
-                    showActions = false
-                    exportCsv()
-                }
-                if nextcloud.isConnected {
-                    ActionSheetRow(
-                        title: "Import from Nextcloud",
-                        subtitle: "Pick a CSV file from your Nextcloud.",
-                        systemImage: "icloud.and.arrow.down"
-                    ) {
-                        openFromActions { showNextcloudImporter = true }
-                    }
-                    ActionSheetRow(
-                        title: "Export to Nextcloud",
-                        subtitle: "Save the CSV to the K folder in your Nextcloud.",
-                        systemImage: "icloud.and.arrow.up"
-                    ) {
-                        showActions = false
-                        exportToNextcloud()
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 24)
-        }
-        // Full height from the start: every option shows without dragging the sheet up.
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-    }
-
-    private func actionsSectionTitle(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.caption.weight(.semibold))
-            .foregroundColor(.secondary)
-            .textCase(.uppercase)
-            .padding(.leading, 4)
-    }
-
-    /// No portfolio yet: name one, then the + sheet opens on it.
+    /// No portfolio yet: name one, then the +'s choices open on it.
     private var createFirstPortfolioSheet: some View {
         let trimmed = firstPortfolioName.trimmingCharacters(in: .whitespacesAndNewlines)
         return NavigationStack {
@@ -649,7 +587,7 @@ struct PortfolioTransactionsView<Header: View>: View {
                         }
                         Haptics.success()
                         showCreateFirst = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showActions = true }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { actionsRequest += 1 }
                     }
                     .fontWeight(.semibold)
                     .disabled(trimmed.isEmpty)
@@ -657,12 +595,6 @@ struct PortfolioTransactionsView<Header: View>: View {
             }
         }
         .fittedSheetDetents(220, scrolls: false)
-    }
-
-    /// Closes the actions sheet, then presents what a row opens - one sheet at a time.
-    private func openFromActions(_ present: @escaping () -> Void) {
-        showActions = false
-        DispatchQueue.main.async { present() }
     }
 
     /// The Portfolio tab's own formatting (`PortfolioFormat.currency`), so a row reads the same

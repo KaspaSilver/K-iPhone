@@ -18,6 +18,7 @@ struct KaPostsSettingsView: View {
     @ObservedObject private var priceService = KasPriceModel.shared
     /// Tips From on the row below, once its page has changed it.
     @ObservedObject private var tipSourceStore = KaPostsTipSourceStore.shared
+    @ObservedObject private var moderationStore = KaPostsModerationStore.shared
     @State private var defaultTipText = ""
     @State private var instantTipEnabled = false
     /// The tip amount is being typed: a checkmark beside it locks it in, then it's read-only
@@ -107,6 +108,20 @@ struct KaPostsSettingsView: View {
         }
     }
 
+    private func moderationLink(_ kind: KaPostsModerationList.Kind, count: Int) -> some View {
+        NavigationLink {
+            KaPostsModerationList(kind: kind)
+        } label: {
+            HStack {
+                Label(LocalizedStringKey(kind.title), systemImage: kind.icon)
+                Spacer()
+                Text(verbatim: "\(count)")
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+            }
+        }
+    }
+
     private var form: some View {
             Form {
                 if part == .kaPost {
@@ -121,6 +136,12 @@ struct KaPostsSettingsView: View {
                     Text(cooldownEnabled
                          ? "Posts, comments, likes, reposts, votes, edits and deletes wait 5 seconds, with an Undo, before they go on chain."
                          : "Posts, comments, likes, reposts, votes, edits and deletes go on chain at once, with no Undo.")
+                }
+
+                // From Posts' own menu, which is gone (owner, 2026-12-02).
+                Section {
+                    moderationLink(.muted, count: moderationStore.muted.count)
+                    moderationLink(.blocked, count: moderationStore.blocked.count)
                 }
                 }
 
@@ -453,6 +474,77 @@ private struct TipSourcePage: View {
             .padding(.vertical, 16)
         }
         .navigationTitle("Tips From")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The accounts muted or blocked in Posts, each with its way back (Settings > Posts).
+struct KaPostsModerationList: View {
+    enum Kind {
+        case muted, blocked
+
+        var title: String { self == .muted ? "Muted" : "Blocked" }
+        var icon: String { self == .muted ? "speaker.slash" : "hand.raised" }
+        var emptyTitle: String { self == .muted ? "No muted accounts" : "No blocked accounts" }
+        var emptyText: String {
+            self == .muted
+                ? "Accounts you mute disappear from your feeds but can still interact with you."
+                : "Blocked accounts are removed everywhere and can't interact with you."
+        }
+        var actionLabel: String { self == .muted ? "Unmute" : "Unblock" }
+    }
+
+    let kind: Kind
+    @ObservedObject private var moderationStore = KaPostsModerationStore.shared
+    /// Names and pictures as they land.
+    @ObservedObject private var identityTicker = IdentityChangeTicker.shared
+
+    var body: some View {
+        let addresses = (kind == .muted ? moderationStore.muted : moderationStore.blocked).sorted()
+        Group {
+            if addresses.isEmpty {
+                VStack(spacing: 14) {
+                    Image(systemName: kind.icon)
+                        .font(.scaled(size: 44))
+                        .foregroundColor(.secondary)
+                    Text(LocalizedStringKey(kind.emptyTitle))
+                        .font(.headline)
+                    Text(LocalizedStringKey(kind.emptyText))
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                List {
+                    ForEach(addresses, id: \.self) { address in
+                        let name = ContactsManager.shared.displayName(for: address)
+                        HStack(spacing: 12) {
+                            KNSAvatarView(avatarURLString: nil, fallbackText: name, size: 40, contactAddress: address)
+                            Text(verbatim: name)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Spacer()
+                            Button(LocalizedStringKey(kind.actionLabel)) {
+                                Haptics.impact(.light)
+                                if kind == .muted {
+                                    moderationStore.unmute(address)
+                                } else {
+                                    moderationStore.unblock(address)
+                                }
+                            }
+                            .font(.caption.weight(.bold))
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                }
+                .listStyle(.plain)
+            }
+        }
+        // a Posts list, so any author's picture may be looked up here too
+        .environment(\.avatarLooksUpAnyone, true)
+        .navigationTitle(LocalizedStringKey(kind.title))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "将它移到聊天列表上方的一行。";
 "Moves it back into your chats list." = "将它移回聊天列表。";
 "Pinned to the top row" = "已固定到顶部一行";
+"You can pin up to 8. Unpin one first." = "最多可置顶 8 个。请先取消一个。";
 
 /* Send steps */
 "Who are you sending to?" = "你要发送给谁？";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "从你的 Chatting Address 打赏会计入帖子，你也会出现在打赏者名单中。从其他地址打赏是私密的：作者会收到，并在你们的聊天中看到，但不会计入帖子，也不会显示你的名字。聊天中的打赏也从这里发送。";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "切换到下一个动态";
+"Choose what to show" = "选择显示内容";
+"Join a public chat, or create your own." = "加入公共聊天，或创建你自己的。";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "没有名为 %@ 的 Discord 邀请。请使用服务器的邀请码，例如 discord.gg/abc123：Discord 账户无法按用户名查找。";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "当前无法连接 gRPC 节点，因此 K 正在通过 wss 使用公共节点。";
 "Search public chats" = "搜索公共聊天";
 "Search bots" = "搜索机器人";
-"Switches between your chats, public chats and bots" = "在你的聊天、公共聊天和机器人之间切换";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "在 K 中打开此卡片的链接。";

@@ -121,18 +121,18 @@ while one of your usernames has expired and is in grace (`AppTabBadge`, owner 20
 share the chat list with 1:1 chats, by latest activity (`ChatListView`, since 2026-11-04; group
 notification taps land there). A row's preview shows its last message's newest edit (1:1 from
 `ChatService.previewEditsByTxId`, read for every chat's last message as the list loads; groups and
-rooms from their edit indexes; 2026-11-25). **The KaChat bots have their own page**
-(owner, 2026-12-02, `ListPage.bots`, `ChatListView.botsPageContent`), the third stop of the title's
-cycle button after Private Chats and Public Chats: every bot is always there as a row (its last
-message, or what it does when nothing was said yet). They can't be deleted, and the page
-has no +: swipe left is Silence and Pin, right the read state, and Select does all of these to several (`botSelectionButtons`). A pinned bot is a circle above
-the rows on this page (`botCircles`, pins "b:<address>"), held for its read state, Unpin and Silence. A bot's chat opened from a
-notification goes back to this page. The circle row holds only what's pinned, and isn't there with
-nothing pinned. **Pin** (a chat's or
-group's swipe, or Pin to Top Row in a circle's half sheet) moves it out of the list into that circle row (pins
-"c:<address>" in `kachat_chat_circle_pins_<wallet>`; groups in
-`kachat_group_pins_<wallet>`; public rooms, since 2026-11-23, in `kachat_room_pins_<wallet>`, held for
-Mark as Read, Unpin, Mute and Delete); while searching, pinned ones show in the results instead. Settings > Chats > Who Can Message You?
+rooms from their edit indexes; 2026-11-25). **Everything is one list** (owner,
+2026-12-02, ending a few days of separate pages): chats, groups, public chats and bots by latest activity, and
+the "Chats" title is its filter (`ListFilter`: All, Private Chats, Public Chats, Bots; `TitlePicker`, shared with
+Posts: a menu over the title, a tab beside it naming what's shown). Search is an icon top left that opens the
+field (`showsSearch`). **Bots** are always there as rows (the last message, or what the bot does), and can be
+pinned, silenced and marked, never deleted. **Pins** are circles above the list in a grid, 4 across and 2 down, at
+most 8 of any kind (`PinnedGrid`, `resolvedPins`, `maxPins`; a ninth is refused with a toast, and one saved past 8
+by an older build stays in the list); the filter applies to them too, and a circle holds for its half sheet.
+Select (`selectionButtons`) marks read / unread, silences, pins and deletes any mix, leaving out of Delete the bots
+and your own chat. Opening something the filter hides (a notification) puts the filter back on All, as does Chats
+tapped again on the dock. Pins are saved as "c:<address>" and "b:<address>" in `kachat_chat_circle_pins_<wallet>`,
+groups in `kachat_group_pins_<wallet>`, public chats in `kachat_room_pins_<wallet>`; while searching, pinned ones show in the results instead. Settings > Chats > Who Can Message You?
 (`WhoCanMessage`, 2026-11-23): Anyone, or Only Users with a Username, which hides 1:1 Message
 Requests from senders with no .kachat name (`isHiddenRequest`; not deleted) and keeps the push
 extension silent for them (`chat_who_can_message` in the App Group, checked against
@@ -147,7 +147,7 @@ member rows show Invited or Declined. Creating a group and adding members confir
 every transaction in a progress half sheet (`GroupActionSheets.swift`, fed by `GroupChatService`'s
 `GroupActionReport`: setting up, each invite or "Sending the new group key: 3 of 10", the recovery
 copy, the photo), which can't be swiped away until Done (owner, 2026-11-24). Chats'
-floating + opens a half sheet: New Chat or New Group Chat. Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
+floating + raises New Chat, New Group Chat and Add Room (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
 half sheet, owner 2026-11-28)
 holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): the balance list (owner,
 2026-11-28: a row per asset, Kaspa and kUSDT with their logos and totals; the Chatting / Spending breakdown is on Manage Addresses' Total Balance card; Kaspa opens Manage
@@ -187,8 +187,14 @@ is See All Posts (opens the KaPosts tab), and Profile has KaPosts' compose butto
 lists notifications any more; a push naming no post opens the bell (`NotificationsRoute`). Posts
 and Replies on a profile change only with the cycle button, fading as KaPost's feeds do (owner,
 2026-11-24: no sideways swipe). KaPost's three feeds
-(Following, Feed, Popular) are one see-through button beside the title (`feedCycleButton`, owner,
-2026-11-23): each tap fades to the next; no tabs and no sideways swipe. Scrolled down, a feed shows
+(Following, Feed, Popular) are picked by tapping the Posts title (`feedPickerTitle`, `TitlePicker`,
+owner 2026-12-02; a cycle button before), with a tab beside it naming the one you're in, fading between them; no sideways swipe. **Posts has no menu** (owner,
+2026-12-02; the hamburger's card, `KaPostsFeedDrawer`, is deleted): Search is top right, and the
+floating button at the bottom right is an action button (Profile too): New Post, Bookmarks, Drafts and Scheduled,
+each opening its own screen (`savedScreen`, `SavedPage`). **The action button** is shared (`FloatingActionMenu`,
+owner 2026-12-02): tap it and a glass panel of choices rises out of it, or hold it, slide to a choice and let go.
+Chats' + (New Chat, New Group Chat, Add Room) and Portfolio's + (add, import, export; no sheet any more) are it
+too; use it for any new floating button with more than one choice. Muted and Blocked are in Settings > Posts (`KaPostsModerationList`). Scrolled down, a feed shows
 a back-to-top button above the compose button (owner, 2026-11-27, `backToTopButton`, as a chat's
 jump to the newest message): it jumps to the top, again if the lazy feed landed short. "View thread" (as on X, owner 2026-11-25) shows
 only under a post whose poster replied to it themselves, and the Thread section holds only that
@@ -625,25 +631,21 @@ long-press menu (`PostTranslationService`, served by the message indexer). Rows 
 language on the main thread: `canOfferWithoutWaiting` answers from the cache or detects off it and
 bumps `detectionRevision` (a row input), so a fast fling doesn't stutter; a non-Latin script needs 2
 letters, Latin 4 (so "大家好" offers Translate, 2026-11-28). Scrolling a room by hand cancels its
-settle-at-the-newest (`OnUserScroll`). Public rooms are the Chats
-tab's second page of three (owner, 2026-11-25; Bots is the third): the cycle button beside the Chats title (`ListPage`,
-`pageCycleButton`, or the dock's Chats tapped again, which first closes an open chat,
-`.chatsTabReselected`, 2026-11-26) switches Private Chats (chats, groups, Message Requests; the pill read "Chats" until 2026-11-26) and Public Chats (the
-rooms by latest activity, pinned rooms as circles above them). The button's red count is the
-unread of the public chats (rooms with their bell on) and the bots, on any page; the dock's Chats badge counts only
-chats, groups and bots (owner, 2026-11-25). **Public Chats starts empty** (owner, 2026-11-26: nothing
+settle-at-the-newest (`OnUserScroll`). Public rooms are in the Chats
+list with everything else, or alone with the filter on Public Chats (see "Everything is one list"). The dock's Chats
+badge counts chats, groups and bots, not rooms (owner, 2026-11-25). **Public Chats starts empty** (owner, 2026-11-26: nothing
 may feel added without the person's say): no room is joined for anyone, and once per account the
 first launch of that build leaves every room K had added (default, language and indexer rooms,
 switched-off ones) unless its bell was on or it was pinned (`clearAutoAddedRoomsOnceIfNeeded`,
-`kachat_rooms_opt_in_v1_<wallet>`, after `silenceRoomsOnceIfNeeded`). The empty page says so, with
-Add Room. On the rooms page (`ChatListView`: Delete leaves any room, drops its pin; one the indexer
-keeps leaves at once, one you made asks first; Mute, Pin, Mark as Read) the + and Add Room open
+`kachat_rooms_opt_in_v1_<wallet>`, after `silenceRoomsOnceIfNeeded`). With the filter on Public Chats the empty list says so, with
+Add Room. A room's row (`ChatListView`: Delete leaves any room, drops its pin; one the indexer
+keeps leaves at once, one you made asks first; Mute, Pin, Mark as Read). The +'s Add Room opens
 **Add Room** (`PublicRoomBrowserView` in `Views/Chat/PublicChatRoomViews.swift`): the featured rooms
 and every room the indexer reports, each with Join (Open once joined), Other Languages on its own
 screen, and Create at the top right, which first says how a room nobody indexes works
 (`PublicRoomCreateInfoView`) and then takes its name. A shared room link asks before joining, the
-default rooms too. The Chats page's + sheet has only New Chat and New Group Chat (owner,
-2026-11-25). There is no gear (Edit Default Public Chats is gone), and Select works on both pages. A room link or push switches to the rooms page. The default rooms are
+default rooms too. The + has New Chat, New Group Chat and Add Room
+(2026-12-02; with the filter on Public Chats the + is Add Room itself). There is no gear (Edit Default Public Chats is gone). The default rooms are
 #kaspa and #report-bugs. #kachat-bugs is an ordinary indexer room again, under More Rooms (owner,
 2026-11-25: it was retired for #report-bugs that morning, then brought back since the indexer still
 tracks it); `PublicChatService.retiredChannels`, which moves accounts off a retired room and
@@ -1279,7 +1281,7 @@ chat composers' **+** sheets (1:1 and group) use the same tiles.
 ### List titles and search
 
 Contacts and Chats draw their title and search field themselves (`PinnedListHeader`,
-`Views/Shared/ActionSheet.swift`) above the list, so neither scrolls away; Settings uses it for its
+`Views/Shared/ActionSheet.swift`) above the list, so neither scrolls away (Chats' field only once its search icon is tapped); Settings uses it for its
 title alone. Not `.searchable` or a
 large title: the large title collapsed into the bar on a scroll, where the balance took its place,
 so the title could go missing. The bar stays `.inline` with a principal item, so it doesn't show

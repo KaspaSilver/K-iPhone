@@ -11,7 +11,7 @@ struct KaChatBot: Identifiable, Equatable {
     /// The bot's mainnet address. Bots run on mainnet only.
     let address: String
 
-    /// Every bot, in the order Chats' Bots page shows the ones never written to.
+    /// Every bot, in the order Chats shows the ones never written to.
     static let all: [KaChatBot] = [
         KaChatBot(
             id: "block-rewards",
@@ -50,8 +50,8 @@ struct KaChatBot: Identifiable, Equatable {
         return all.first { $0.address.lowercased() == key }
     }
 
-    /// True for a bot's address. Bot chats never sit in the chat list: every bot is always on
-    /// Chats' own Bots page, and can't be deleted (owner, 2026-12-02).
+    /// True for a bot's address. A bot is its own row in Chats, always there: it can be pinned but
+    /// not deleted (owner, 2026-12-02).
     static func isBot(_ address: String) -> Bool {
         addresses.contains(address.lowercased())
     }
@@ -63,7 +63,7 @@ struct KaChatBot: Identifiable, Equatable {
         return nil
     }
 
-    /// The bots the Bots page shows: the ones that can be messaged on this network.
+    /// The bots Chats shows: the ones that can be messaged on this network.
     static var available: [KaChatBot] { all.filter { $0.unavailableReason == nil } }
 
     /// Opens (or starts) the 1:1 chat with this bot, the way the Address Book does, and returns

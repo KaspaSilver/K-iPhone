@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "Chuyển nó lên hàng phía trên các cuộc trò chuyện.";
 "Moves it back into your chats list." = "Đưa nó trở lại danh sách trò chuyện.";
 "Pinned to the top row" = "Đã ghim lên hàng trên cùng";
+"You can pin up to 8. Unpin one first." = "Bạn có thể ghim tối đa 8. Hãy bỏ ghim một mục trước.";
 
 /* Send steps */
 "Who are you sending to?" = "Bạn gửi cho ai?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tiền tip từ Chatting Address được tính trên bài đăng và bạn có tên trong danh sách người tip. Từ địa chỉ khác, tiền tip là riêng tư: tác giả nhận và thấy trong cuộc trò chuyện, nhưng không tính trên bài đăng và không nêu tên bạn. Tiền tip trong cuộc trò chuyện cũng được gửi từ đây.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Chuyển sang bảng tin tiếp theo";
+"Choose what to show" = "Chọn nội dung hiển thị";
+"Join a public chat, or create your own." = "Tham gia trò chuyện công khai hoặc tự tạo.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "Không có lời mời Discord nào tên %@. Hãy dùng mã mời của một máy chủ, như discord.gg/abc123: không thể tra tài khoản Discord theo tên người dùng.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Hiện không thể kết nối tới các node gRPC, nên K đang dùng một node công khai qua wss.";
 "Search public chats" = "Tìm trò chuyện công khai";
 "Search bots" = "Tìm bot";
-"Switches between your chats, public chats and bots" = "Chuyển giữa cuộc trò chuyện của bạn, trò chuyện công khai và bot";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Liên kết mở thẻ này trong K.";

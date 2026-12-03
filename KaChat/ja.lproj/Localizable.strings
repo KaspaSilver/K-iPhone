@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "チャットの上の列に移動します。";
 "Moves it back into your chats list." = "チャット一覧に戻します。";
 "Pinned to the top row" = "上の列に固定しました";
+"You can pin up to 8. Unpin one first." = "ピン留めは8件までです。先に1件外してください。";
 
 /* Send steps */
 "Who are you sending to?" = "誰に送りますか？";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Addressからのチップは投稿にカウントされ、チップを送った人として表示されます。別のアドレスからのチップは非公開です。投稿者は受け取り、チャットで確認できますが、投稿にはカウントされず、あなたの名前も出ません。チャットでのチップもここから送られます。";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "次のフィードに切り替えます";
+"Choose what to show" = "表示する内容を選択";
+"Join a public chat, or create your own." = "パブリックチャットに参加するか、自分で作成します。";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "%@ という Discord の招待はありません。discord.gg/abc123 のようなサーバーの招待コードを使ってください。Discord のアカウントはユーザー名では検索できません。";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "現在 gRPC ノードに接続できないため、K は wss 経由で公開ノードを使用しています。";
 "Search public chats" = "パブリックチャットを検索";
 "Search bots" = "ボットを検索";
-"Switches between your chats, public chats and bots" = "チャット、パブリックチャット、ボットを切り替えます";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "このカードを K で開くリンク。";

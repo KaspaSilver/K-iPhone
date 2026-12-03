@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "इसे आपकी चैट के ऊपर की पंक्ति में ले जाता है।";
 "Moves it back into your chats list." = "इसे वापस आपकी चैट सूची में ले जाता है।";
 "Pinned to the top row" = "ऊपरी पंक्ति में पिन किया गया";
+"You can pin up to 8. Unpin one first." = "आप 8 तक पिन कर सकते हैं। पहले एक को अनपिन करें।";
 
 /* Send steps */
 "Who are you sending to?" = "आप किसे भेज रहे हैं?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address से दी गई टिप पोस्ट पर गिनी जाती है, और आप टिप देने वालों में दिखते हैं। दूसरे पते से टिप निजी है: लेखक को मिलती है और आपकी चैट में दिखती है, पर पोस्ट पर नहीं गिनी जाती और आपका नाम नहीं आता। चैट में दी गई टिप भी यहीं से जाती है।";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "अगली फ़ीड पर जाता है";
+"Choose what to show" = "चुनें कि क्या दिखाना है";
+"Join a public chat, or create your own." = "किसी सार्वजनिक चैट में शामिल हों, या अपनी बनाएं।";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "%@ नाम का कोई Discord आमंत्रण नहीं है। किसी सर्वर का आमंत्रण कोड इस्तेमाल करें, जैसे discord.gg/abc123: Discord खाते यूज़रनेम से नहीं खोजे जा सकते।";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "अभी gRPC नोड तक नहीं पहुँचा जा सकता, इसलिए K wss पर एक सार्वजनिक नोड का उपयोग कर रहा है।";
 "Search public chats" = "सार्वजनिक चैट खोजें";
 "Search bots" = "बॉट खोजें";
-"Switches between your chats, public chats and bots" = "आपकी चैट, सार्वजनिक चैट और बॉट के बीच बदलता है";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "एक लिंक जो इस कार्ड को K में खोलता है।";

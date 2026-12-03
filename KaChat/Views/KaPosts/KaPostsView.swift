@@ -175,6 +175,14 @@ struct KaPostsView: View {
             case .popular: return "Popular"
             }
         }
+
+        var icon: String {
+            switch self {
+            case .following: return "person.2"
+            case .feed: return "newspaper"
+            case .popular: return "flame"
+            }
+        }
     }
 
     /// In-memory only - a post is PLAIN TEXT, nothing else. No links (rendered inert), no photos.
@@ -520,39 +528,31 @@ struct KaPostsView: View {
         let id: UUID
     }
 
-    /// The feed's hamburger menu entries, each opened full screen from the feed.
-    /// No Profile and no Settings: your profile is the dock's Profile tab, and KaPost's settings
-    /// are in the dock's Settings > KaPost (owner's calls, 2026-11-21). No Notifications either:
-    /// every notification is behind Profile's bell (2026-11-21).
-    enum SideMenuItem: String, CaseIterable, Identifiable {
-        case search = "Search"
-        case drafts = "Drafts"
+    /// Full screen from the feed: Search (its button, top right), and Bookmarks, Drafts or Scheduled
+    /// (the action button, `SavedPage`). Your profile and the settings have their own dock tabs, and
+    /// notifications are behind Profile's bell (owner's calls, 2026-11-21).
+    enum SideMenuItem: String, Identifiable {
+        case search, saved
+        var id: String { rawValue }
+    }
+
+    /// The action button's screens besides New Post.
+    enum SavedPage: String, CaseIterable {
         case bookmarks = "Bookmarks"
-        case muted = "Muted"
-        case blocked = "Blocked"
+        case drafts = "Drafts"
         case scheduled = "Scheduled"
 
-        var id: String { rawValue }
         var icon: String {
             switch self {
-            case .search: return "magnifyingglass"
-            case .drafts: return "square.and.pencil"
             case .bookmarks: return "bookmark"
-            case .muted: return "speaker.slash"
-            case .blocked: return "hand.raised"
+            case .drafts: return "square.and.pencil"
             case .scheduled: return "clock"
             }
         }
-
-        /// What the feed's hamburger menu lists, in order.
-        static let feedMenu: [SideMenuItem] = [.search, .drafts, .bookmarks, .muted, .blocked, .scheduled]
     }
 
     @State private var menuSheet: SideMenuItem?
-    /// The hamburger's slide-out card (`KaPostsFeedDrawer`).
-    @State private var showFeedDrawer = false
-    /// The row picked in the card, opened once the card has gone.
-    @State private var pendingDrawerItem: SideMenuItem?
+    @State private var savedPage: SavedPage = .bookmarks
     /// The draft currently open in the composer, presented from the drafts sheet.
     @State private var editingDraft: KaPostSavedDraft?
     /// The post a reopened draft was replying to or quoting, once resolved from its stored id.
@@ -670,14 +670,8 @@ struct KaPostsView: View {
         .fullScreenCover(item: $menuSheet) { item in
             Group {
                 switch item {
-                case .drafts:
-                    draftsSheet
-                case .bookmarks:
-                    bookmarksSheet
-                case .muted:
-                    moderationSheet(kind: .muted)
-                case .blocked:
-                    moderationSheet(kind: .blocked)
+                case .saved:
+                    savedScreen
                 case .search:
                     KaPostsSearchView(
                         onOpenPost: { txId in
@@ -692,8 +686,6 @@ struct KaPostsView: View {
                             kaPostsPresent { profileTarget = PosterProfileTarget(address: address, pubkey: pubkey) }
                         }
                     )
-                case .scheduled:
-                    scheduledSheet
                 }
             }
             // Quote from a Bookmarks / my-Profile cell: presented from INSIDE this sheet,
@@ -709,18 +701,6 @@ struct KaPostsView: View {
                 tipSheet(target)
             }
             .kaPostsSlideCover { menuSheet = nil }
-        }
-        .fullScreenCover(isPresented: $showFeedDrawer, onDismiss: {
-            // The card's cover has to be gone before the next cover can come up from here.
-            guard let item = pendingDrawerItem else { return }
-            pendingDrawerItem = nil
-            kaPostsPresent { menuSheet = item }
-        }) {
-            KaPostsFeedDrawer(
-                items: SideMenuItem.feedMenu,
-                onSelect: { pendingDrawerItem = $0 },
-                onClose: { kaPostsDismiss { showFeedDrawer = false } }
-            )
         }
         // A tab tapped on the dock copy over one of these screens (`KaPostsDockCopy`).
         .onReceive(NotificationCenter.default.publisher(for: .kaPostsCloseCovers)) { _ in
@@ -743,15 +723,13 @@ struct KaPostsView: View {
         // chat with the same transition as going from chat to profile"). So when one of KaPost's
         // screens is up, UIKit closes the whole stack first, without animation, and the state
         // below follows it.
-        let anyCoverOpen = showFeedDrawer || menuSheet != nil || profileTarget != nil
+        let anyCoverOpen = menuSheet != nil || profileTarget != nil
             || engagementTarget != nil || threadEngagementTarget != nil
             || detailTarget != nil || profileDetailTarget != nil
         if anyCoverOpen { Self.dismissPresentedStackWithoutAnimation() }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            pendingDrawerItem = nil
-            showFeedDrawer = false
             menuSheet = nil
             profileTarget = nil
             engagementTarget = nil
@@ -956,7 +934,7 @@ struct KaPostsView: View {
             }
             if KaPostsDeepLink.pendingOpenScheduled {
                 KaPostsDeepLink.pendingOpenScheduled = false
-                kaPostsPresent { menuSheet = .scheduled }
+                openSaved(.scheduled)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { notification in
@@ -973,7 +951,7 @@ struct KaPostsView: View {
                 Task { await openSharedPost(txId: pending) }
             } else if KaPostsDeepLink.pendingOpenScheduled {
                 KaPostsDeepLink.pendingOpenScheduled = false
-                kaPostsPresent { menuSheet = .scheduled }
+                openSaved(.scheduled)
             } else {
                 presentPendingComposeLink()
             }
@@ -1086,43 +1064,64 @@ struct KaPostsView: View {
             // stretched it down through the chrome below. Above the scroll view, nothing but
             // the feed moves. The hamburger sits before it.
             HStack(spacing: 12) {
-                feedMenuButton
-                Text("Posts")
-                    .font(.largeTitle.weight(.bold))
-                Spacer(minLength: 8)
-                // one button for the three feeds (owner's call, 2026-11-23: it replaced the
-                // Following / Feed / Popular tabs): each tap slides to the next
-                feedCycleButton
+                feedPickerTitle
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 10)
             Divider()
         }
-    }
-
-    /// The hamburger beside the title. It slides out a card over nearly the whole screen with
-    /// Search, Drafts, Bookmarks, Muted, Blocked and Scheduled. (Unseen notifications are the
-    /// Notifications tab's badge in the dock.)
-    private var feedMenuButton: some View {
-        Button {
-            Haptics.impact(.light)
-            kaPostsPresent(withPicture: true) { showFeedDrawer = true }
-        } label: {
-            Image(systemName: "line.3.horizontal")
-                .font(.scaled(size: 22, weight: .semibold))
-                .foregroundColor(.primary)
-                .frame(width: 40, height: 40)
-                .contentShape(Rectangle())
+        // Search top right (owner, 2026-12-02: no menu up here). Bookmarks, Drafts and Scheduled are in
+        // the action button (`createPostButton`), Muted and Blocked in Settings > Posts.
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    Haptics.impact(.light)
+                    kaPostsPresent { menuSheet = .search }
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                }
+                .accessibilityLabel(Text("Search"))
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Menu")
     }
 
-    /// The feed you're on, as a button: each tap fades to the next (Following, Feed, Popular, and
-    /// round again), see-through with the accent as its border (owner's call, 2026-11-23).
-    private var feedCycleButton: some View {
-        CycleCapsuleButton(options: FeedTab.allCases, selection: $selectedFeed, title: { $0.title },
-                           hint: "Switches to the next feed")
+    private func openSaved(_ page: SavedPage) {
+        savedPage = page
+        kaPostsPresent { menuSheet = .saved }
+    }
+
+    /// Bookmarks, Drafts or Scheduled, whichever the action button opened, under its own title.
+    private var savedScreen: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                Text(LocalizedStringKey(savedPage.rawValue))
+                    .font(.largeTitle.weight(.bold))
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 10)
+                Divider()
+                Group {
+                    switch savedPage {
+                    case .bookmarks: bookmarksPage
+                    case .drafts: draftsPage
+                    case .scheduled: scheduledPage
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .navigationTitle(LocalizedStringKey(savedPage.rawValue))
+            .navigationBarTitleDisplayMode(.inline)
+            .kaPostsStatusChrome()
+        }
+    }
+
+    /// The title is the way to the other feeds (owner, 2026-12-02; a cycle button beside it before):
+    /// tap it and pick Following, Feed or Popular. The tab beside it says which one you're in.
+    private var feedPickerTitle: some View {
+        TitlePicker(title: "Posts", options: FeedTab.allCases, selection: $selectedFeed,
+                    name: { $0.title }, icon: { $0.icon })
     }
 
     // MARK: - Feed content
@@ -1917,33 +1916,29 @@ struct KaPostsView: View {
         }
     }
 
-    // MARK: - Create post (mirrors ChatListView.createChatButton)
+    // MARK: - The action button
 
+    /// New Post, Bookmarks, Drafts and Scheduled (owner, 2026-12-02).
     private var createPostButton: some View {
-        Button {
-            Haptics.impact(.light)
-            // Zero-balance gate: a confirmed 0 KAS chatting balance can't fund a post
-            // transaction, so offer the funding card instead of a composer that would
-            // dead-end at submit. Unknown/still-loading balances open the composer normally.
-            if walletManager.hasConfirmedZeroChattingBalance {
-                showComposeFundingSheet = true
-            } else {
-                newPostComposer = NewPostComposerItem()
-            }
-        } label: {
-            Image(systemName: "square.and.pencil")
-                .font(.scaled(size: 22, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(.regularMaterial)
-                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-                )
+        FloatingActionMenu(
+            icon: "square.and.pencil",
+            label: "New Post",
+            items: [.init(title: "New Post", icon: "plus") { composeNewPost() }]
+                + SavedPage.allCases.map { page in
+                    .init(title: page.rawValue, icon: page.icon) { openSaved(page) }
+                }
+        )
+    }
+
+    private func composeNewPost() {
+        // Zero-balance gate: a confirmed 0 KAS chatting balance can't fund a post
+        // transaction, so offer the funding card instead of a composer that would
+        // dead-end at submit. Unknown/still-loading balances open the composer normally.
+        if walletManager.hasConfirmedZeroChattingBalance {
+            showComposeFundingSheet = true
+        } else {
+            newPostComposer = NewPostComposerItem()
         }
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
     }
 
     /// Fetches the selected feed from the K indexer and maps it into the UI model. Identity
@@ -6035,74 +6030,6 @@ struct KaPostsView: View {
 
     // MARK: - Muted / Blocked (side menu)
 
-    enum ModerationKind {
-        case muted
-        case blocked
-
-        var title: String { self == .muted ? "Muted" : "Blocked" }
-        var emptyIcon: String { self == .muted ? "speaker.slash" : "hand.raised" }
-        var emptyText: String {
-            self == .muted
-                ? "Accounts you mute disappear from your feeds but can still interact with you."
-                : "Blocked accounts are removed everywhere and can't interact with you."
-        }
-        var actionLabel: String { self == .muted ? "Unmute" : "Unblock" }
-    }
-
-    private func moderationSheet(kind: ModerationKind) -> some View {
-        let addresses = (kind == .muted ? moderationStore.muted : moderationStore.blocked).sorted()
-        return NavigationStack {
-            Group {
-                if addresses.isEmpty {
-                    VStack(spacing: 14) {
-                        Image(systemName: kind.emptyIcon)
-                            .font(.scaled(size: 44))
-                            .foregroundColor(.secondary)
-                        Text(kind == .muted ? "No muted accounts" : "No blocked accounts")
-                            .font(.headline)
-                        Text(LocalizedStringKey(kind.emptyText))
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 40)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List {
-                        ForEach(addresses, id: \.self) { address in
-                            HStack(spacing: 12) {
-                                KNSAvatarView(
-                                    avatarURLString: nil,
-                                    fallbackText: posterDisplayName(address),
-                                    size: 40,
-                                    contactAddress: address
-                                )
-                                Text(posterDisplayName(address))
-                                    .font(.subheadline.weight(.semibold))
-                                    .lineLimit(1)
-                                Spacer()
-                                Button(LocalizedStringKey(kind.actionLabel)) {
-                                    Haptics.impact(.light)
-                                    if kind == .muted {
-                                        moderationStore.unmute(address)
-                                    } else {
-                                        moderationStore.unblock(address)
-                                    }
-                                }
-                                .font(.caption.weight(.bold))
-                                .buttonStyle(.bordered)
-                            }
-                        }
-                    }
-                    .listStyle(.plain)
-                }
-            }
-            .navigationTitle(LocalizedStringKey(kind.title))
-            .navigationBarTitleDisplayMode(.inline)
-            .kaPostsStatusChrome()
-        }
-    }
-
     // MARK: - Bookmarks (side menu)
 
     /// Saved drafts, newest first. Tapping one reopens it in the composer; swiping deletes it.
@@ -6311,8 +6238,8 @@ struct KaPostsView: View {
         }
     }
 
-    private var scheduledSheet: some View {
-        NavigationStack {
+    private var scheduledPage: some View {
+        Group {
             KaPostsObserving(scheduledStore) {
             Group {
                 if scheduledStore.entries.isEmpty {
@@ -6409,9 +6336,6 @@ struct KaPostsView: View {
                 }
             }
             }
-            .navigationTitle("Scheduled")
-            .navigationBarTitleDisplayMode(.inline)
-            .kaPostsStatusChrome()
             .fullScreenCover(item: $editingScheduledEntry) { entry in
                 KaPostComposerView(
                     onPost: { _ in },
@@ -6473,8 +6397,8 @@ struct KaPostsView: View {
         }
     }
 
-    private var draftsSheet: some View {
-        NavigationStack {
+    private var draftsPage: some View {
+        Group {
             KaPostsObserving(draftStore) {
             Group {
                 if draftStore.drafts.isEmpty {
@@ -6523,9 +6447,6 @@ struct KaPostsView: View {
                 }
             }
             }
-            .navigationTitle("Drafts")
-            .navigationBarTitleDisplayMode(.inline)
-            .kaPostsStatusChrome()
             // Presented from this sheet's own stack, like the profile's thread sheet - a
             // top-level presenter cannot open while this one is on screen.
             .fullScreenCover(item: $editingDraft) { draft in
@@ -6535,9 +6456,9 @@ struct KaPostsView: View {
         }
     }
 
-    private var bookmarksSheet: some View {
+    private var bookmarksPage: some View {
         let bookmarkedPosts = self.bookmarkedPosts
-        return NavigationStack {
+        return Group {
             Group {
                 if bookmarkedPosts.isEmpty && isLoadingBookmarks {
                     ProgressView()
@@ -6601,9 +6522,6 @@ struct KaPostsView: View {
                 }
             }
             .task { await loadMissingBookmarks() }
-            .navigationTitle("Bookmarks")
-            .navigationBarTitleDisplayMode(.inline)
-            .kaPostsStatusChrome()
             // The feed's toast layer sits behind this cover, Undo included.
             .overlay(alignment: .bottom) { toastOverlay }
         }

@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "ينقلها إلى الصف فوق محادثاتك.";
 "Moves it back into your chats list." = "يعيدها إلى قائمة محادثاتك.";
 "Pinned to the top row" = "مثبّتة في الصف العلوي";
+"You can pin up to 8. Unpin one first." = "يمكنك تثبيت 8 كحد أقصى. ألغِ تثبيت واحدة أولًا.";
 
 /* Send steps */
 "Who are you sending to?" = "إلى من ترسل؟";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "الإكراميات من Chatting Address تُحسب على المنشور، وتظهر بين من قدّموا إكراميات. الإكرامية من عنوان آخر خاصة: يستلمها الكاتب ويراها في محادثتكما، لكنها لا تُحسب على المنشور ولا تذكر اسمك. والإكرامية في الدردشة تُرسل من هنا أيضًا.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "ينتقل إلى الموجز التالي";
+"Choose what to show" = "اختر ما تريد عرضه";
+"Join a public chat, or create your own." = "انضم إلى محادثة عامة أو أنشئ محادثتك.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "لا توجد دعوة Discord باسم %@. استخدم رمز دعوة لخادم، مثل discord.gg/abc123: لا يمكن البحث عن حسابات Discord باسم المستخدم.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "تعذّر الوصول إلى عقد gRPC الآن، لذا يستخدم K عقدة عامة عبر wss.";
 "Search public chats" = "البحث في المحادثات العامة";
 "Search bots" = "البحث في البوتات";
-"Switches between your chats, public chats and bots" = "يبدّل بين محادثاتك والمحادثات العامة والبوتات";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "رابط يفتح هذه البطاقة في K.";

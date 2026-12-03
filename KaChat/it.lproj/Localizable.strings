@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "Lo sposta nella riga sopra le tue chat.";
 "Moves it back into your chats list." = "Lo riporta nell'elenco delle chat.";
 "Pinned to the top row" = "Fissato nella riga in alto";
+"You can pin up to 8. Unpin one first." = "Puoi fissarne fino a 8. Prima rimuovine uno.";
 
 /* Send steps */
 "Who are you sending to?" = "A chi stai inviando?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Le mance dal tuo Chatting Address contano sul post e compari tra chi ha lasciato mance. Da un altro indirizzo una mancia è privata: l'autore la riceve e la vede nella vostra chat, ma non conta sul post e non ti nomina. Anche una mancia in una chat parte da qui.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Passa al feed successivo";
+"Choose what to show" = "Scegli cosa mostrare";
+"Join a public chat, or create your own." = "Unisciti a una chat pubblica o creane una tua.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "Non esiste un invito Discord chiamato %@. Usa il codice invito di un server, come discord.gg/abc123: gli account Discord non si possono cercare per nome utente.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "Al momento i nodi gRPC non sono raggiungibili, quindi K usa un nodo pubblico tramite wss.";
 "Search public chats" = "Cerca chat pubbliche";
 "Search bots" = "Cerca bot";
-"Switches between your chats, public chats and bots" = "Passa tra le tue chat, le chat pubbliche e i bot";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Un link che apre questa scheda in K.";

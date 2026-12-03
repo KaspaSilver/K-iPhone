@@ -219,7 +219,6 @@
 		TRSTBF96D14850519233B14F /* TokenGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTF39FAE3B81E73982BEF8 /* TokenGuideView.swift */; };
 		TRSTBB65F64C8D27858EEF36 /* kusdt-wallet.js.txt in Resources */ = {isa = PBXBuildFile; fileRef = TRSTF2DAAE2617D5C8CCE81B /* kusdt-wallet.js.txt */; };
 		KPSTB62B6BA64F3F4C8866EC /* KaPostsDockCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTFEF2C55E85C025092A5C /* KaPostsDockCopy.swift */; };
-		KPSTB05129F86EA73DB3BC51 /* KaPostsFeedDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF8B668E17862FAC77A96 /* KaPostsFeedDrawer.swift */; };
 		KPSTB72BDAD0A332924CAADB /* KaPostsSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF7CED3C2EC37D16B1885 /* KaPostsSearchView.swift */; };
 		KPSTB296BB91B40809636E13 /* KaPostsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF3E1EDD9B8461789C47E /* KaPostsSettingsView.swift */; };
 		KPSTB4273DB8E1AC3AB9B4CB /* KaPostsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF10358A30A1688EF87D5 /* KaPostsView.swift */; };
@@ -572,7 +571,6 @@
 		TRSTF39FAE3B81E73982BEF8 /* TokenGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenGuideView.swift; sourceTree = "<group>"; };
 		TRSTF2DAAE2617D5C8CCE81B /* kusdt-wallet.js.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = kusdt-wallet.js.txt; sourceTree = "<group>"; };
 		KPSTFEF2C55E85C025092A5C /* KaPostsDockCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsDockCopy.swift; sourceTree = "<group>"; };
-		KPSTF8B668E17862FAC77A96 /* KaPostsFeedDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsFeedDrawer.swift; sourceTree = "<group>"; };
 		KPSTF7CED3C2EC37D16B1885 /* KaPostsSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsSearchView.swift; sourceTree = "<group>"; };
 		KPSTF3E1EDD9B8461789C47E /* KaPostsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsSettingsView.swift; sourceTree = "<group>"; };
 		KPSTF10358A30A1688EF87D5 /* KaPostsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsView.swift; sourceTree = "<group>"; };
@@ -1173,7 +1171,6 @@
 				KPSTF10358A30A1688EF87D5 /* KaPostsView.swift */,
 				KPSTF3E1EDD9B8461789C47E /* KaPostsSettingsView.swift */,
 				KPSTF7CED3C2EC37D16B1885 /* KaPostsSearchView.swift */,
-				KPSTF8B668E17862FAC77A96 /* KaPostsFeedDrawer.swift */,
 				KPSTFEF2C55E85C025092A5C /* KaPostsDockCopy.swift */,
 			);
 			path = KaPosts;
@@ -1561,7 +1558,6 @@
 				KPSTB4273DB8E1AC3AB9B4CB /* KaPostsView.swift in Sources */,
 				KPSTB296BB91B40809636E13 /* KaPostsSettingsView.swift in Sources */,
 				KPSTB72BDAD0A332924CAADB /* KaPostsSearchView.swift in Sources */,
-				KPSTB05129F86EA73DB3BC51 /* KaPostsFeedDrawer.swift in Sources */,
 				KPSTB62B6BA64F3F4C8866EC /* KaPostsDockCopy.swift in Sources */,
 				TRSTBF96D14850519233B14F /* TokenGuideView.swift in Sources */,
 				TRSTB3E82952E5005BC87DA0 /* TrestlyApprovalSheet.swift in Sources */,

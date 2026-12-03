@@ -1121,8 +1121,11 @@ struct PinnedListHeader: View {
     var search: Binding<String>? = nil
     var prompt: LocalizedStringKey = ""
     var showsSearch = true
-    /// Beside the title (Chats' Chats / Public Chats cycle button).
-    var accessory: AnyView? = nil
+    /// In place of the title (Chats' filter, `TitlePicker`).
+    var titleView: AnyView? = nil
+    /// Set where the search field is opened by a button (Chats' search icon): it takes the keyboard
+    /// as it appears, and Cancel, always there, closes it.
+    var onCancelSearch: (() -> Void)? = nil
 
     @FocusState private var searchFocused: Bool
 
@@ -1134,25 +1137,29 @@ struct PinnedListHeader: View {
     private var titleAndSearch: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                Text(title)
-                    .font(.largeTitle.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if let accessory {
-                    accessory
+                if let titleView {
+                    titleView
                     Spacer(minLength: 0)
+                } else {
+                    Text(title)
+                        .font(.largeTitle.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
             if showsSearch, let search {
                 HStack(spacing: 10) {
                     searchField(search)
-                    if searchFocused {
+                    if searchFocused || onCancelSearch != nil {
                         Button("Cancel") {
                             search.wrappedValue = ""
                             searchFocused = false
+                            onCancelSearch?()
                         }
                     }
                 }
+                .onAppear { if onCancelSearch != nil { searchFocused = true } }
+                .transition(.opacity)
             }
         }
         .padding(.horizontal, 16)
@@ -1182,6 +1189,366 @@ struct PinnedListHeader: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .background(Capsule().fill(Color(.tertiarySystemFill)))
+    }
+}
+
+// MARK: - Title picker
+
+/// A screen's title that is also its filter (owner, 2026-12-02): tap it for a menu of what to show,
+/// and the tab beside it names the one you're in. Posts' feeds and the Chats list use it; it
+/// replaced their cycle buttons, which made you tap through the ones in between.
+///
+/// The menu lies clear over the title rather than having it as its label: a menu's label is held in
+/// a UIKit button that kept its old width while the tab's changed, cutting the title's first letter.
+struct TitlePicker<Option: Hashable>: View {
+    let title: LocalizedStringKey
+    let options: [Option]
+    @Binding var selection: Option
+    /// An option's name, a localization key.
+    let name: (Option) -> String
+    let icon: (Option) -> String
+
+    var body: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.largeTitle.weight(.bold))
+                    .foregroundColor(.primary)
+                Image(systemName: "chevron.down")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(.secondary)
+            }
+            .fixedSize()
+            Text(LocalizedStringKey(name(selection)))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.accentColor)
+                .minimumScaleFactor(0.75)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+        }
+        .lineLimit(1)
+        .accessibilityHidden(true)
+        .overlay {
+            Menu {
+                Picker(selection: Binding(
+                    get: { selection },
+                    set: { option in
+                        guard option != selection else { return }
+                        Haptics.selection()
+                        withAnimation(.easeInOut(duration: 0.25)) { selection = option }
+                    }
+                )) {
+                    ForEach(options, id: \.self) { option in
+                        Label {
+                            Text(LocalizedStringKey(name(option)))
+                        } icon: {
+                            menuIcon(icon(option))
+                        }
+                        .tag(option)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.inline)
+            } label: {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(Text(title))
+            .accessibilityValue(Text(LocalizedStringKey(name(selection))))
+            .accessibilityHint(Text("Choose what to show"))
+        }
+    }
+
+    /// A menu's icons take the system's blue whatever the tint, so the colour is in the image.
+    private func menuIcon(_ name: String) -> Image {
+        guard let image = UIImage(systemName: name) else { return Image(systemName: name) }
+        return Image(uiImage: image.withTintColor(UIColor(named: "AccentColor") ?? .systemTeal, renderingMode: .alwaysOriginal))
+    }
+}
+
+// MARK: - Floating action menu
+
+/// A floating button at the bottom right whose tap raises its choices out of it in a glass panel, as
+/// Kaspa Hub's menu rises from the dock (owner, 2026-12-02): Posts' and Profile's pencil, the + in
+/// Chats and in Portfolio. Tap it and then a choice, or hold it, slide to a choice and let go (it
+/// lights up under the finger). It keeps its own open state, so opening it redraws nothing behind. Lay it
+/// over the whole screen (an overlay): it draws the dimmed backdrop too.
+struct FloatingActionMenu: View {
+    struct Item: Identifiable {
+        /// Localization keys; the hint is VoiceOver's.
+        let title: String
+        var hint: String = ""
+        let icon: String
+        /// A line above it, setting it apart from the ones before.
+        var startsGroup = false
+        let action: () -> Void
+        var id: String { title }
+    }
+
+    var icon = "plus"
+    /// The button's name for VoiceOver, a localization key.
+    let label: String
+    var width: CGFloat = 220
+    let items: [Item]
+    /// Changed by the screen to open the panel itself.
+    var openRequest = 0
+    /// Run first on a tap that would open it: true when the screen handled the tap another way.
+    var interceptTap: () -> Bool = { false }
+
+    @State private var isOpen = false
+    /// The choice under a sliding finger.
+    @State private var highlighted: String?
+    /// The press has become hold-and-slide: it opened the panel, and letting go picks.
+    @State private var sliding = false
+    /// The panel was closed when the press began sliding.
+    @State private var openedByPress = false
+    /// This press was the screen's own (`interceptTap`): nothing more happens with it.
+    @State private var pressHandled = false
+    @State private var holdTask: Task<Void, Never>?
+    /// Back to false by itself however the press ends, a cancelled one included.
+    @GestureState private var pressing = false
+    @State private var containerSize: CGSize = .zero
+    @State private var panelSize: CGSize = .zero
+    /// Each row's place in the panel, measured inside its scaling so opening doesn't skew it.
+    @State private var rowFrames: [String: CGRect] = [:]
+    @Environment(\.hubSectionHidden) private var hubHidden
+
+    private static let panelTrailing: CGFloat = 20
+    private static let panelBottom: CGFloat = 84
+    private static let space = "floatingActionMenu"
+    private static let panelSpace = "floatingActionPanel"
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            // a tap outside closes it
+            Color.black.opacity(isOpen ? 0.35 : 0)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { setOpen(false) }
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(true)
+
+            // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
+            panel
+                .padding(.trailing, Self.panelTrailing)
+                .padding(.bottom, Self.panelBottom)
+                .scaleEffect(isOpen ? 1 : 0.4, anchor: .bottomTrailing)
+                .opacity(isOpen ? 1 : 0)
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
+
+            button
+                .padding(.trailing, 20)
+                .padding(.bottom, 16)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { containerSize = geo.size }
+                .onChange(of: geo.size) { containerSize = $0 }
+        })
+        .coordinateSpace(name: Self.space)
+        .onDisappear {
+            holdTask?.cancel()
+            holdTask = nil
+            isOpen = false
+            highlighted = nil
+            sliding = false
+        }
+        .onChange(of: hubHidden) { hidden in if hidden { isOpen = false } }
+        .onChange(of: openRequest) { _ in setOpen(true) }
+        .onChange(of: pressing) { down in
+            guard !down else { return }
+            // after the gesture's own end; a cancelled press only gets here
+            DispatchQueue.main.async {
+                holdTask?.cancel()
+                holdTask = nil
+                highlighted = nil
+                sliding = false
+                pressHandled = false
+            }
+        }
+    }
+
+    private var button: some View {
+        Image(systemName: isOpen ? "xmark" : icon)
+            .font(.scaled(size: 22, weight: .semibold))
+            .foregroundColor(.accentColor)
+            .frame(width: 56, height: 56)
+            .background(
+                Circle()
+                    .fill(.regularMaterial)
+                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
+            )
+            .contentShape(Circle())
+            .scaleEffect(pressing ? 0.93 : 1)
+            .animation(.easeOut(duration: 0.12), value: pressing)
+            .gesture(press)
+            .accessibilityElement()
+            .accessibilityLabel(Text(LocalizedStringKey(isOpen ? "Close" : label)))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { tapped() }
+    }
+
+    /// One gesture for both: let go quickly and it's a tap; held a moment, or moved, the panel opens
+    /// under the finger and letting go over a choice picks it.
+    private var press: some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .updating($pressing) { _, state, _ in state = true }
+            .onChanged { value in
+                if holdTask == nil {
+                    holdTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 220_000_000)
+                        guard !Task.isCancelled else { return }
+                        beginSliding()
+                    }
+                }
+                if !sliding, hypot(value.translation.width, value.translation.height) > 10 { beginSliding() }
+                guard sliding else { return }
+                let under = item(at: value.location)
+                if under?.id != highlighted {
+                    if under != nil { Haptics.selection() }
+                    highlighted = under?.id
+                }
+            }
+            .onEnded { value in
+                holdTask?.cancel()
+                holdTask = nil
+                defer {
+                    highlighted = nil
+                    sliding = false
+                    pressHandled = false
+                }
+                guard !pressHandled else { return }
+                guard sliding else { tapped(); return }
+                if let item = item(at: value.location) {
+                    pick(item)
+                } else if !openedByPress || hypot(value.translation.width, value.translation.height) > 40 {
+                    // let go away from every choice, or a slow press on the X: closed
+                    setOpen(false)
+                }
+                // opened by this press and let go on the button itself: it stays, to be tapped
+            }
+    }
+
+    private func beginSliding() {
+        guard !sliding, !pressHandled else { return }
+        openedByPress = !isOpen
+        if !isOpen {
+            Haptics.impact(.light)
+            if interceptTap() {
+                pressHandled = true
+                return
+            }
+            setOpen(true)
+        }
+        sliding = true
+    }
+
+    private func tapped() {
+        Haptics.impact(.light)
+        if !isOpen, interceptTap() { return }
+        setOpen(!isOpen)
+    }
+
+    /// The choice at a point of the screen, the panel being where it rests when open. A little wide
+    /// of the panel counts too, so a thumb sliding up its edge doesn't miss.
+    private func item(at point: CGPoint) -> Item? {
+        let x = point.x - (containerSize.width - Self.panelTrailing - panelSize.width)
+        let y = point.y - (containerSize.height - Self.panelBottom - panelSize.height)
+        guard x > -24, x < panelSize.width + Self.panelTrailing else { return nil }
+        return items.first { item in
+            guard let frame = rowFrames[item.id] else { return false }
+            return y >= frame.minY - 1 && y <= frame.maxY + 1
+        }
+    }
+
+    private func pick(_ item: Item) {
+        Haptics.impact(.light)
+        // Closed first, quickly: Posts' screens slide in over a picture of this one, which must not
+        // have the panel in it.
+        withAnimation(.easeOut(duration: 0.12)) { isOpen = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { item.action() }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(items) { item in
+                if item.startsGroup {
+                    Divider()
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                }
+                row(item)
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 6)
+        .frame(width: width)
+        .coordinateSpace(name: Self.panelSpace)
+        .onPreferenceChange(FloatingActionRowFrames.self) { rowFrames = $0 }
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { panelSize = geo.size }
+                .onChange(of: geo.size) { panelSize = $0 }
+        })
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                )
+                .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
+        )
+    }
+
+    private func row(_ item: Item) -> some View {
+        Button {
+            pick(item)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: item.icon)
+                    .font(.scaled(size: 16, weight: .semibold))
+                    .foregroundColor(.accentColor)
+                    .frame(width: 34, height: 34)
+                    .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                Text(LocalizedStringKey(item.title))
+                    .font(.body.weight(.medium))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.accentColor.opacity(highlighted == item.id ? 0.22 : 0))
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(GeometryReader { geo in
+            Color.clear.preference(key: FloatingActionRowFrames.self,
+                                   value: [item.id: geo.frame(in: .named(Self.panelSpace))])
+        })
+        .accessibilityHint(item.hint.isEmpty ? Text(verbatim: "") : Text(LocalizedStringKey(item.hint)))
+    }
+
+    private func setOpen(_ open: Bool) {
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = open }
+    }
+}
+
+private struct FloatingActionRowFrames: PreferenceKey {
+    static let defaultValue: [String: CGRect] = [:]
+    static func reduce(value: inout [String: CGRect], nextValue: () -> [String: CGRect]) {
+        value.merge(nextValue()) { _, new in new }
     }
 }
 

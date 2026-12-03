@@ -758,6 +758,7 @@
 "Moves it into the row above your chats." = "מעביר אותו לשורה שמעל הצ'אטים שלך.";
 "Moves it back into your chats list." = "מחזיר אותו לרשימת הצ'אטים שלך.";
 "Pinned to the top row" = "הוצמד לשורה העליונה";
+"You can pin up to 8. Unpin one first." = "אפשר לנעוץ עד 8. בטל נעיצה של אחד קודם.";
 
 /* Send steps */
 "Who are you sending to?" = "למי אתה שולח?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "טיפים מה-Chatting Address נספרים בפוסט, ואתה מופיע ברשימת נותני הטיפים. טיפ מכתובת אחרת הוא פרטי: הכותב מקבל אותו ורואה אותו בצ'אט שלכם, אבל הוא לא נספר בפוסט ולא מזכיר את שמך. גם טיפ בצ'אט נשלח מכאן.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "עובר לפיד הבא";
+"Choose what to show" = "בחר מה להציג";
+"Join a public chat, or create your own." = "הצטרף לצ'אט ציבורי או צור אחד משלך.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "אין הזמנת Discord בשם %@. השתמשו בקוד הזמנה של שרת, כמו discord.gg/abc123: אי אפשר לחפש חשבונות Discord לפי שם משתמש.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "לא ניתן להגיע לצמתי gRPC כרגע, ולכן K משתמשת בצומת ציבורי דרך wss.";
 "Search public chats" = "חפש צ'אטים ציבוריים";
 "Search bots" = "חפש בוטים";
-"Switches between your chats, public chats and bots" = "עובר בין הצ'אטים שלך, צ'אטים ציבוריים ובוטים";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "קישור שפותח את הכרטיס הזה ב-K.";

@@ -10,57 +10,66 @@ struct ChatListView: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    /// One row of the list: chats, groups and public rooms share it, by latest activity (rooms
-    /// moved in from their own tab on 2026-11-21).
+    /// One row of the list: chats, groups, public rooms and bots share it, by latest activity
+    /// (one list again since 2026-12-02, filtered by the title).
     private enum ChatListEntry: Identifiable {
         case chat(Conversation)
         case group(GroupChat)
         case room(PublicChatRoomSummary)
+        case bot(BotEntry)
 
         var id: String {
             switch self {
             case .chat(let conversation): return ChatListView.entryID(conversation)
             case .group(let group): return ChatListView.entryID(group)
             case .room(let room): return "r:\(room.channelName)"
+            case .bot(let entry): return ChatListView.botPinId(entry.bot)
             }
         }
     }
 
-    /// What the + sheet is showing: the choice, or the screen it led to.
-    private enum CreateStep { case menu, chat, group, publicRoom }
-    /// What the + opened, carried by the sheet itself: the Public Chats page's + always shows New
-    /// Public Chat. A flag beside a separate step once showed New Chat / New Group Chat there (a
-    /// stale step, or the last close's reset landing after a quick reopen, 2026-11-26).
-    private struct CreateOpen: Identifiable {
-        let id = UUID()
-        let publicRoom: Bool
+    /// What the + opened, carried by the sheet itself (a flag beside a separate step once showed the
+    /// wrong one, 2026-11-26).
+    private enum CreateOpen: String, Identifiable {
+        case chat, group, publicRoom
+        var id: String { rawValue }
     }
 
-    /// The list's three pages, switched by the cycle button beside the title (owner, 2026-11-25):
-    /// your chats and groups, the public rooms, or the bots (their own page since 2026-12-02).
-    private enum ListPage: Hashable, CaseIterable {
-        case chats, publicChats, bots
+    /// What the list shows, picked from the title (owner, 2026-12-02: one screen with everything, and
+    /// the title as its filter; Private Chats, Public Chats and Bots were pages before).
+    private enum ListFilter: Hashable, CaseIterable {
+        case all, chats, publicChats, bots
         var title: String {
             switch self {
+            case .all: return "All"
             case .chats: return "Private Chats"
             case .publicChats: return "Public Chats"
             case .bots: return "Bots"
             }
         }
+        var icon: String {
+            switch self {
+            case .all: return "tray.full"
+            case .chats: return "bubble.left.and.bubble.right"
+            case .publicChats: return "number"
+            case .bots: return "cpu"
+            }
+        }
         var searchPrompt: LocalizedStringKey {
             switch self {
-            case .chats: return "Search chats"
+            case .all, .chats: return "Search chats"
             case .publicChats: return "Search public chats"
             case .bots: return "Search bots"
             }
         }
-        /// The page a tap on the cycle button goes to.
-        var next: ListPage {
-            let all = Self.allCases
-            return all[((all.firstIndex(of: self) ?? 0) + 1) % all.count]
-        }
+        /// Chats and groups, and Message Requests above them.
+        var showsChats: Bool { self == .all || self == .chats }
+        var showsRooms: Bool { self == .all || self == .publicChats }
+        var showsBots: Bool { self == .all || self == .bots }
     }
-    @State private var listPage: ListPage = .chats
+    @State private var listFilter: ListFilter = .all
+    /// The search field is open (the icon at the top left).
+    @State private var showsSearch = false
 
     /// The public rooms (Public Chats live in this list since 2026-11-21), as their summaries:
     /// last message, time and unread count, published only when one changes (audit #29). The
@@ -99,10 +108,8 @@ struct ChatListView: View {
     @State private var botActionTarget: BotEntry?
     @State private var showMessageRequests = false
     @State private var selectedContactStartInPaymentMode = false
-    /// The bottom-right +: New Chat or New Group Chat, then that screen, all in one sheet.
+    /// The screen picked from the bottom-right +: New Chat, New Group Chat or Add Room.
     @State private var createOpen: CreateOpen?
-    @State private var createStep: CreateStep = .menu
-    @State private var createDetent: PresentationDetent = Self.createMenuHeight
     /// From a profile link: the person whose User Info is up.
     @State private var linkedProfileContact: Contact?
     /// What is pinned into the circle rows, newest pin first, saved per wallet: chats
@@ -190,14 +197,38 @@ struct ChatListView: View {
         // time" once the third `.alert` (bulk delete) was added.
         let withToolbar = VStack(spacing: 0) {
             PinnedListHeader(title: "Chats", search: $searchText,
-                             prompt: listPage.searchPrompt,
-                             accessory: AnyView(pageCycleButton))
+                             prompt: listFilter.searchPrompt,
+                             showsSearch: showsSearch,
+                             titleView: AnyView(filterTitle),
+                             onCancelSearch: { closeSearch() })
             chatListContent
                 .scrollDismissesKeyboard(.immediately)
         }
+            .overlay {
+                // Nothing to add to the bots.
+                if editMode != .active, listFilter != .bots {
+                    newButton
+                }
+            }
             .navigationTitle("Chats")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Search (owner, 2026-12-02: an icon instead of a bar that was always there)
+                ToolbarItem(placement: .navigationBarLeading) {
+                    if editMode != .active {
+                        Button {
+                            Haptics.impact(.light)
+                            if showsSearch {
+                                closeSearch()
+                            } else {
+                                withAnimation(.easeInOut(duration: 0.2)) { showsSearch = true }
+                            }
+                        } label: {
+                            Image(systemName: "magnifyingglass")
+                        }
+                        .accessibilityLabel(Text("Search"))
+                    }
+                }
                 // No gear for Public Chats any more (owner, 2026-11-26): nothing is added by
                 // default, so there's nothing to switch off. Rooms come from Add Room (the +).
                 ToolbarItem(placement: .principal) {
@@ -206,7 +237,7 @@ struct ChatListView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     if editMode == .active {
                         Button(isEverythingSelected ? "Deselect All" : "Select All") {
-                            selectedEntryIDs = isEverythingSelected ? [] : Set(selectableIDs)
+                            selectedEntryIDs = isEverythingSelected ? [] : Set(allEntries.map(\.id))
                         }
                     }
                 }
@@ -248,14 +279,13 @@ struct ChatListView: View {
                 isPresented: $showBulkDeleteConfirmation
             ) {
                 Button("Delete", role: .destructive) {
-                    if listPage == .publicChats {
-                        deleteRooms(selectedRoomNames)
-                    } else {
-                        let contacts = selectedChats.map { $0.contact }
-                        let groups = selectedGroups
-                        if !contacts.isEmpty { deleteConversations(contacts) }
-                        if !groups.isEmpty { deleteGroups(groups) }
-                    }
+                    // read before any of them goes: each delete changes what's selected
+                    let contacts = selectedChats.map { $0.contact }
+                    let groups = selectedGroups
+                    let rooms = selectedRoomNames
+                    if !contacts.isEmpty { deleteConversations(contacts) }
+                    if !groups.isEmpty { deleteGroups(groups) }
+                    if !rooms.isEmpty { deleteRooms(rooms) }
                     selectedEntryIDs = []
                     editMode = .inactive
                 }
@@ -309,11 +339,14 @@ struct ChatListView: View {
         let withGroupRouting = withGroupAlerts
             .onChange(of: selectedContact?.address) { address in
                 if address != nil { selectedGroup = nil }
-                // A bot's chat opened from anywhere (its notification) goes back to its page.
-                if let address, KaChatBot.isBot(address), listPage != .bots { listPage = .bots }
+                // Opened from outside (a notification) with the filter hiding it: back to everything.
+                if let address, !(KaChatBot.isBot(address) ? listFilter.showsBots : listFilter.showsChats) {
+                    listFilter = .all
+                }
             }
             .onChange(of: selectedGroup?.id) { id in
                 if id != nil { selectedContact = nil }
+                if id != nil, !listFilter.showsChats { listFilter = .all }
             }
             .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { notification in
                 handleOpenGroupNotification(notification)
@@ -362,16 +395,8 @@ struct ChatListView: View {
 
     @ViewBuilder
     private var chatListContent: some View {
-        // The chats and groups, or the public rooms, with what's pinned as circles above them
-        // (`ChatCirclesStrip`); the bots are a list of their own. One ZStack, so what's attached
-        // below belongs to all the pages.
-        ZStack {
-            if listPage == .bots {
-                botsPageContent
-            } else {
-                chatsTabContent
-            }
-        }
+        // Everything in one list, with what's pinned as circles above it (`PinnedGrid`).
+        chatsTabContent
         .onAppear {
             // Cold start from a profile link.
             if chatService.pendingProfileAddress != nil { openPendingProfile() }
@@ -393,9 +418,9 @@ struct ChatListView: View {
         // room handed over by a tapped notification or a room link opens here.
         .onAppear {
             publicChats.ensureDefaultChannelsJoined()
-            // back on the Rooms page (from a room, another tab): its rows checked against the
+            // back on the list (from a room, another tab): its rooms checked against the
             // indexer, so a deleted message leaves a preview too
-            if listPage == .publicChats { publicChats.checkListedRoomsAgainstIndexer() }
+            if listFilter.showsRooms { publicChats.checkListedRoomsAgainstIndexer() }
             if let pending = publicChats.pendingPublicChatNavigation {
                 publicChats.pendingPublicChatNavigation = nil
                 DispatchQueue.main.async { openRoomFromHandoff(pending) }
@@ -415,8 +440,7 @@ struct ChatListView: View {
             rowDayStamp = ConversationRowContent.todayStamp()
         }
         // Chats tapped again on the dock (owner, 2026-11-26): an open chat, group or room closes
-        // back to the list; on the list, it goes to the next page (Private Chats, Public Chats, Bots)
-        // as the button beside the title does.
+        // back to the list; on the list, the filter goes back to All.
         .onReceive(NotificationCenter.default.publisher(for: .chatsTabReselected)) { _ in
             if selectedContact != nil || selectedGroup != nil || selectedPublicRoom != nil {
                 selectedContact = nil
@@ -426,16 +450,14 @@ struct ChatListView: View {
             }
             editMode = .inactive
             selectedEntryIDs = []
-            withAnimation(.easeInOut(duration: 0.25)) {
-                listPage = listPage.next
-            }
+            guard listFilter != .all else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { listFilter = .all }
         }
-        // Select is the chats page's: any page change (a room handoff included) ends it, or the
-        // rooms page kept Select mode with no Cancel (audit 2026-11-25 C10).
-        .onChange(of: listPage) { page in
+        // Any change of filter (a room handoff included) ends Select.
+        .onChange(of: listFilter) { filter in
             if editMode == .active { editMode = .inactive }
             if !selectedEntryIDs.isEmpty { selectedEntryIDs = [] }
-            if page == .publicChats { publicChats.checkListedRoomsAgainstIndexer() }
+            if filter.showsRooms { publicChats.checkListedRoomsAgainstIndexer() }
         }
         .onChange(of: roomSummaries.pendingRoom) { newValue in
             guard let channel = newValue, publicChats.pendingPublicChatNavigation == channel else { return }
@@ -450,13 +472,7 @@ struct ChatListView: View {
                 selectionActionBar
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            // Nothing to add on the bots page.
-            if editMode != .active, listPage != .bots {
-                newButton
-            }
-        }
-        .sheet(item: $createOpen, onDismiss: resetCreateSheet) { open in
+        .sheet(item: $createOpen) { open in
             createSheet(open)
                 .environmentObject(walletManager)
         }
@@ -666,44 +682,34 @@ struct ChatListView: View {
         }
     }
 
-    /// The floating glass "+" in the bottom-right corner, opening the New sheet.
+    /// The floating + in the bottom-right corner: New Chat, New Group Chat and Add Room rise out of it
+    /// (`FloatingActionMenu`, owner 2026-12-02). With only the public chats showing it's Add Room.
     private var newButton: some View {
-        Button {
-            Haptics.impact(.light)
-            if listPage == .publicChats {
-                // the Public Chats page's + is Add Room (`PublicRoomBrowserView`)
-                createDetent = .large
-                createOpen = CreateOpen(publicRoom: true)
-            } else {
-                createStep = .menu
-                createDetent = Self.createMenuHeight
-                createOpen = CreateOpen(publicRoom: false)
+        FloatingActionMenu(
+            label: "New",
+            items: [
+                .init(title: "New Chat", hint: "Message someone by their address or name.", icon: "bubble.left") {
+                    createOpen = .chat
+                },
+                .init(title: "New Group Chat", hint: "Start a group with the people you choose.", icon: "person.3") {
+                    createOpen = .group
+                },
+                .init(title: "Add Room", hint: "Join a public chat, or create your own.", icon: "number") {
+                    createOpen = .publicRoom
+                },
+            ],
+            interceptTap: {
+                guard listFilter == .publicChats else { return false }
+                createOpen = .publicRoom
+                return true
             }
-        } label: {
-            Image(systemName: "plus")
-                .font(.scaled(size: 22, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 56, height: 56)
-                .background(
-                    Circle()
-                        .fill(.regularMaterial)
-                        .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-                )
-        }
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel(Text("New"))
+        )
     }
 
-    /// New Chat or New Group Chat, and then that screen at full height; on the Public Chats page,
-    /// New Public Chat alone.
-    @ViewBuilder
+    /// The screen picked from the +, full height.
     private func createSheet(_ open: CreateOpen) -> some View {
         Group {
-            switch open.publicRoom ? .publicRoom : createStep {
-            case .menu:
-                createMenu
+            switch open {
             case .chat:
                 AddContactView(
                     startInGroupMode: false,
@@ -713,7 +719,7 @@ struct ChatListView: View {
                         selectedContact = contact
                         createOpen = nil
                     },
-                    onCancel: resetCreateSheet
+                    onCancel: { createOpen = nil }
                 )
             case .group:
                 AddContactView(
@@ -722,7 +728,7 @@ struct ChatListView: View {
                         createOpen = nil
                         selectedGroup = group
                     },
-                    onCancel: resetCreateSheet
+                    onCancel: { createOpen = nil }
                 )
             case .publicRoom:
                 // Add Room (owner, 2026-11-26): every room the indexer keeps with Join, Other
@@ -736,45 +742,9 @@ struct ChatListView: View {
                 )
             }
         }
-        .presentationDetents(open.publicRoom ? [.large] : [Self.createMenuHeight, .large], selection: $createDetent)
+        .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
-
-    private var createMenu: some View {
-        VStack(spacing: 12) {
-            Text("New")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "New Chat",
-                subtitle: "Message someone by their address or name.",
-                systemImage: "bubble.left"
-            ) {
-                createDetent = .large
-                createStep = .chat
-            }
-            ActionSheetRow(
-                title: "New Group Chat",
-                subtitle: "Start a group with the people you choose.",
-                systemImage: "person.3"
-            ) {
-                createDetent = .large
-                createStep = .group
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private func resetCreateSheet() {
-        createStep = .menu
-        createDetent = Self.createMenuHeight
-    }
-
-    private static let createMenuHeight: PresentationDetent = .height(250)
 
     // MARK: - Public rooms
 
@@ -790,7 +760,7 @@ struct ChatListView: View {
     /// and joined by the time it lands here.
     private func openRoomFromHandoff(_ rawName: String) {
         guard let normalized = KaChatInternalLink.normalizeAndValidateChannel(rawName) else { return }
-        listPage = .publicChats
+        if !listFilter.showsRooms { listFilter = .all }
         guard publicChats.channels.contains(where: { $0.channelName == normalized }) else {
             KaChatLinkRouter.askToJoinRoom(normalized)
             return
@@ -800,22 +770,14 @@ struct ChatListView: View {
 
     /// The rooms in the list (a default room switched off by an older build is left
     /// out), filtered by the search. Pinned rooms are circles instead, except while searching.
-    private var displayedRooms: [PublicChatRoomSummary] {
+    private func displayedRooms(_ pins: Pins) -> [PublicChatRoomSummary] {
         let rooms = roomSummaries.rooms
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
-            let pinned = Set(roomPins)
+            let pinned = Set(pins.rooms.map(\.channelName))
             return pinned.isEmpty ? rooms : rooms.filter { !pinned.contains($0.channelName) }
         }
         return rooms.filter { $0.channelName.range(of: query, options: .caseInsensitive) != nil }
-    }
-
-    /// The pinned rooms, in pin order (newest pin first). Empty while searching: the results list
-    /// them with the rest. A room switched off or left finds nothing and shows nowhere.
-    private var pinnedRoomSummaries: [PublicChatRoomSummary] {
-        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !roomPins.isEmpty else { return [] }
-        let byName = Dictionary(roomSummaries.rooms.map { ($0.channelName, $0) }, uniquingKeysWith: { a, _ in a })
-        return roomPins.compactMap { byName[$0] }
     }
 
     private var roomPinsKey: String? {
@@ -833,6 +795,7 @@ struct ChatListView: View {
             roomPins.remove(at: index)
             showToast(AppLocalization.string("Unpinned"))
         } else {
+            guard canAddPin() else { return }
             roomPins.insert(name, at: 0)
             showToast(AppLocalization.string("Pinned to the top row"))
         }
@@ -1044,8 +1007,7 @@ struct ChatListView: View {
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
             Button {
-                createDetent = .large
-                createOpen = CreateOpen(publicRoom: true)
+                createOpen = .publicRoom
             } label: {
                 Label("Add Room", systemImage: "plus")
             }
@@ -1054,34 +1016,15 @@ struct ChatListView: View {
         .padding(32)
     }
 
-    /// Private Chats, Public Chats or Bots, beside the title; a tap fades to the next page. Its red
-    /// count is the unread of the public chats (rooms with their bell on) and the bots, on any
-    /// page; the dock's Chats badge counts the chats, groups and bots (owner, 2026-11-25).
-    private var pageCycleButton: some View {
-        let roomUnread = roomSummaries.rooms.filter(\.channel.notifyEnabled).reduce(0) { $0 + $1.unreadCount }
-        let unread = roomUnread + botEntries.reduce(0) { $0 + max(0, $1.conversation?.unreadCount ?? 0) }
-        return CycleCapsuleButton(options: ListPage.allCases, selection: Binding(
-            get: { listPage },
-            set: { page in
-                editMode = .inactive
-                selectedEntryIDs = []
-                listPage = page
-            }
-        ), title: { $0.title }, hint: "Switches between your chats, public chats and bots")
-        .overlay(alignment: .topTrailing) {
-            if unread > 0 {
-                Text(verbatim: AppTabBadge.label(unread))
-                    .font(.caption2.weight(.bold))
-                    .monospacedDigit()
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 5)
-                    .frame(minWidth: 18, minHeight: 18)
-                    .background(Capsule().fill(Color.red))
-                    .offset(x: 6, y: -7)
-                    .allowsHitTesting(false)
-            }
-        }
-        .padding(.top, 4)
+    /// The title, which picks what the list shows.
+    private var filterTitle: some View {
+        TitlePicker(title: "Chats", options: ListFilter.allCases, selection: $listFilter,
+                    name: { $0.title }, icon: { $0.icon })
+    }
+
+    private func closeSearch() {
+        searchText = ""
+        withAnimation(.easeInOut(duration: 0.2)) { showsSearch = false }
     }
 
     private var emptyStateView: some View {
@@ -1123,18 +1066,9 @@ struct ChatListView: View {
         .background(Color(UIColor.systemBackground))
     }
 
-    /// Everything Select All picks on the page shown.
-    private var selectableIDs: [String] {
-        listPage == .bots ? listedBots.map { Self.botPinId($0.bot) } : allEntries.map(\.id)
-    }
-
     private var isEverythingSelected: Bool {
-        let total = selectableIDs.count
+        let total = allEntries.count
         return total > 0 && selectedEntryIDs.count >= total
-    }
-
-    private var selectionCount: Int {
-        selectedEntryIDs.count
     }
 
     private var selectedChats: [Conversation] {
@@ -1157,64 +1091,79 @@ struct ChatListView: View {
         "r:\(channelName)"
     }
 
-    /// The rooms picked in Select mode on the Public Chats page, by name.
+    private var selectedBots: [BotEntry] {
+        botEntries.filter { selectedEntryIDs.contains(Self.botPinId($0.bot)) }
+    }
+
+    /// The rooms picked in Select mode, by name.
     private var selectedRoomNames: [String] {
         selectedEntryIDs.compactMap { $0.hasPrefix("r:") ? String($0.dropFirst(2)) : nil }.sorted()
     }
 
-    /// The chats and groups matching the search, most recent message first. Pinned ones are in the
-    /// circles row, not the list, except while searching.
-    private var allEntries: [ChatListEntry] {
-        if listPage == .publicChats {
-            // rooms nobody has written in keep their order (see below)
-            return displayedRooms.enumerated()
-                .sorted { $0.element.activity != $1.element.activity ? $0.element.activity > $1.element.activity : $0.offset < $1.offset }
-                .map { ChatListEntry.room($0.element) }
-        }
-        let pinnedChats = searchText.isEmpty ? pinnedChatConversations : [:]
+    /// Everything the filter and the search let through, latest activity first. Pinned ones are in
+    /// the circles row, not the list, except while searching.
+    private var allEntries: [ChatListEntry] { entries(pins: visiblePins) }
+
+    private func entries(pins: Pins) -> [ChatListEntry] {
+        let showsChats = listFilter.showsChats
+        let chats = showsChats ? filteredConversationsCache : []
+        let pinnedChats = showsChats ? pins.chats : [:]
         let groupMessages = groupChatService.groupMessages
-        let groups = displayedGroups
+        let groups = showsChats ? displayedGroups(pins) : []
         let groupDates = groups.map { groupMessages[$0.id]?.last?.timestamp ?? $0.createdAt }
+        let rooms = listFilter.showsRooms ? displayedRooms(pins) : []
+        let bots = listFilter.showsBots ? listedBots(pins) : []
+        let botDates = bots.map { $0.conversation?.lastMessage?.timestamp ?? Date.distantPast }
         // Worked out again only when what it's built from changed (audit 2026-11-27 C4): every
         // ChatService publish while a chat is open re-ran this merge and sort under it. An
         // unchanged chat list is the same array, so comparing it is a pointer check.
-        let key = EntriesKey(search: searchText, chats: filteredConversationsCache,
-                             pinnedChatIds: Set(pinnedChats.keys), groups: groups, groupDates: groupDates)
+        let key = EntriesKey(filter: listFilter, search: searchText, chats: chats,
+                             pinnedChatIds: Set(pinnedChats.keys), groups: groups, groupDates: groupDates,
+                             roomNames: rooms.map(\.channelName), roomDates: rooms.map(\.activity),
+                             botIds: bots.map(\.id), botDates: botDates)
         // Only the order is memoized, as places in today's arrays (release audit C3): an equal
         // key has the same chats and groups in the same places, but `Conversation ==` reads the
         // tail only, so a held copy could show a long voice note's stale status.
         if entriesMemo.key != key {
-            var dated: [(at: Date, slot: EntrySlot)] = filteredConversationsCache.enumerated()
+            var dated: [(at: Date, slot: EntrySlot)] = chats.enumerated()
                 .filter { pinnedChats.isEmpty || pinnedChats[Self.chatPinId($0.element.contact.address)] == nil }
                 .map { ($0.element.lastMessage?.timestamp ?? Date.distantPast, EntrySlot.chat($0.offset)) }
             dated += groupDates.enumerated().map { ($0.element, EntrySlot.group($0.offset)) }
-            // ties (rooms nobody has written in) keep their order: `sorted` isn't stable, and they'd
-            // swap places from one redraw to the next
+            dated += key.roomDates.enumerated().map { ($0.element, EntrySlot.room($0.offset)) }
+            dated += botDates.enumerated().map { ($0.element, EntrySlot.bot($0.offset)) }
+            // ties (rooms nobody has written in, bots never written to) keep their order: `sorted`
+            // isn't stable, and they'd swap places from one redraw to the next
             entriesMemo.order = dated.enumerated()
                 .sorted { $0.element.at != $1.element.at ? $0.element.at > $1.element.at : $0.offset < $1.offset }
                 .map(\.element.slot)
             entriesMemo.key = key
         }
-        let chats = filteredConversationsCache
         return entriesMemo.order.compactMap { slot in
             switch slot {
             case .chat(let index): return index < chats.count ? .chat(chats[index]) : nil
             case .group(let index): return index < groups.count ? .group(groups[index]) : nil
+            case .room(let index): return index < rooms.count ? .room(rooms[index]) : nil
+            case .bot(let index): return index < bots.count ? .bot(bots[index]) : nil
             }
         }
     }
 
-    /// What the chats page's entries are built from (`allEntries`).
+    /// What the list's entries are built from (`allEntries`).
     private struct EntriesKey: Equatable {
+        let filter: ListFilter
         let search: String
         let chats: [Conversation]
         let pinnedChatIds: Set<String>
         let groups: [GroupChat]
         let groupDates: [Date]
+        let roomNames: [String]
+        let roomDates: [Date]
+        let botIds: [String]
+        let botDates: [Date]
     }
-    /// Where an entry sits in `filteredConversationsCache` or the displayed groups.
-    private enum EntrySlot { case chat(Int), group(Int) }
-    /// The last chats-page order, held by reference so filling it redraws nothing.
+    /// Where an entry sits in its own array.
+    private enum EntrySlot { case chat(Int), group(Int), room(Int), bot(Int) }
+    /// The last order, held by reference so filling it redraws nothing.
     private final class EntriesMemo {
         var key: EntriesKey?
         var order: [EntrySlot] = []
@@ -1222,8 +1171,8 @@ struct ChatListView: View {
 
     // MARK: - Bots
 
-    /// Every bot, always, with its chat when there is one. Bot chats are only on this page, never
-    /// in the chat list.
+    /// Every bot, always, with its chat when there is one. A bot is its own row, never one of the
+    /// chats: it can be pinned, silenced and marked, but not deleted (owner, 2026-12-02).
     private var botEntries: [BotEntry] {
         let chats = Dictionary(
             chatService.conversations
@@ -1257,74 +1206,11 @@ struct ChatListView: View {
     }
 
     /// A bot's id in the circle pins.
-    private static func botPinId(_ bot: KaChatBot) -> String { "b:\(bot.address.lowercased())" }
-
-    /// The bots pinned up out of the list, in pin order. None while searching: the results list
-    /// them with the rest, as on the other pages.
-    private var pinnedBots: [BotEntry] {
-        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        let byId = Dictionary(botEntries.map { (Self.botPinId($0.bot), $0) }, uniquingKeysWith: { first, _ in first })
-        return circlePins.compactMap { byId[$0] }
-    }
+    fileprivate static func botPinId(_ bot: KaChatBot) -> String { "b:\(bot.address.lowercased())" }
 
     /// The bots in the list itself: the ones not pinned up, or every match while searching.
-    private var listedBots: [BotEntry] {
-        let pinnedIds = Set(pinnedBots.map(\.id))
-        return displayedBots.filter { !pinnedIds.contains($0.id) }
-    }
-
-    /// The Bots page (owner, 2026-12-02): every bot as a row, or as a circle above them once
-    /// pinned. They're always there: never Delete. Swipe left to silence or pin, right for the read
-    /// state; a circle holds for the same, and Select does it to several.
-    private var botsPageContent: some View {
-        let pinned = pinnedBots
-        let rows = listedBots
-        return List(selection: $selectedEntryIDs) {
-            if !pinned.isEmpty {
-                botCircles(pinned)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-            }
-            ForEach(rows) { entry in
-                botRow(entry)
-            }
-        }
-        .listStyle(.plain)
-        .overlay(alignment: .center) {
-            if KaChatBot.available.isEmpty {
-                Text("Bots run on mainnet only.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-            }
-        }
-        .transition(.opacity)
-    }
-
-    private func botCircles(_ entries: [BotEntry]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(entries) { entry in
-                    PinnedCircleButton(
-                        name: entry.bot.name,
-                        unreadCount: entry.conversation?.unreadCount ?? 0,
-                        showsPin: true,
-                        isSelecting: editMode == .active,
-                        // the hold's touch-up still fires the circle's Button
-                        onTap: {
-                            guard botActionTarget == nil else { return }
-                            openBot(entry.bot)
-                        },
-                        onLongPress: { botActionTarget = entry }
-                    ) {
-                        BotAvatar(systemImage: entry.bot.systemImage, size: 60)
-                    }
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-        }
+    private func listedBots(_ pins: Pins) -> [BotEntry] {
+        displayedBots.filter { pins.bots[Self.botPinId($0.bot)] == nil }
     }
 
     /// A pinned bot's half sheet: read state, Unpin and Silence. Never Delete.
@@ -1455,6 +1341,7 @@ struct ChatListView: View {
             circlePins.remove(at: index)
             showToast(AppLocalization.string("Unpinned"))
         } else {
+            guard canAddPin() else { return }
             circlePins.insert(id, at: 0)
             showToast(AppLocalization.string("Pinned to the top row"))
         }
@@ -1464,17 +1351,67 @@ struct ChatListView: View {
     /// A chat's id in the row's pins.
     private static func chatPinId(_ address: String) -> String { "c:\(address.lowercased())" }
 
-    /// The chats pinned up into the row, by pin id. A deleted chat's pin finds nothing and shows
-    /// nothing.
-    private var pinnedChatConversations: [String: Conversation] {
-        let ids = Set(circlePins.filter { $0.hasPrefix("c:") })
-        guard !ids.isEmpty else { return [:] }
-        var result: [String: Conversation] = [:]
-        for conversation in chatService.conversations where !contactsManager.isAddressDeleted(conversation.contact.address) {
-            let id = Self.chatPinId(conversation.contact.address)
-            if ids.contains(id) { result[id] = conversation }
+    /// At most this many pins, 4 across and 2 down (owner, 2026-12-02; a row that scrolled before).
+    private static let maxPins = 8
+
+    /// What's pinned, in order: groups, public chats, then chats and bots in pin order. Only the
+    /// first `maxPins`: one saved past that (by an older build) stays in the list. A pin whose chat,
+    /// group or room is gone finds nothing and takes no place.
+    private struct Pins {
+        var groups: [GroupChat] = []
+        var rooms: [PublicChatRoomSummary] = []
+        var chats: [String: Conversation] = [:]
+        var bots: [String: BotEntry] = [:]
+        /// The chats' and bots' pin ids, in order.
+        var threadIds: [String] = []
+        var count: Int { groups.count + rooms.count + threadIds.count }
+        var isEmpty: Bool { count == 0 }
+    }
+
+    private func resolvedPins() -> Pins {
+        var pins = Pins()
+        if !groupPins.isEmpty {
+            let byId = Dictionary(groupChatService.groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            pins.groups = Array(groupPins.compactMap { byId[$0] }.prefix(Self.maxPins))
         }
-        return result
+        if !roomPins.isEmpty, pins.count < Self.maxPins {
+            let byName = Dictionary(roomSummaries.rooms.map { ($0.channelName, $0) }, uniquingKeysWith: { a, _ in a })
+            pins.rooms = Array(roomPins.compactMap { byName[$0] }.prefix(Self.maxPins - pins.count))
+        }
+        guard !circlePins.isEmpty, pins.count < Self.maxPins else { return pins }
+        let chatIds = Set(circlePins.filter { $0.hasPrefix("c:") })
+        var chats: [String: Conversation] = [:]
+        if !chatIds.isEmpty {
+            for conversation in chatService.conversations where !contactsManager.isAddressDeleted(conversation.contact.address) {
+                let id = Self.chatPinId(conversation.contact.address)
+                if chatIds.contains(id) { chats[id] = conversation }
+            }
+        }
+        let bots = circlePins.contains { $0.hasPrefix("b:") }
+            ? Dictionary(botEntries.map { (Self.botPinId($0.bot), $0) }, uniquingKeysWith: { a, _ in a })
+            : [:]
+        for id in circlePins where pins.count < Self.maxPins {
+            if let chat = chats[id] {
+                pins.chats[id] = chat
+                pins.threadIds.append(id)
+            } else if let bot = bots[id] {
+                pins.bots[id] = bot
+                pins.threadIds.append(id)
+            }
+        }
+        return pins
+    }
+
+    /// The pins up above the list: none while searching, when the results list them with the rest.
+    private var visiblePins: Pins {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? resolvedPins() : Pins()
+    }
+
+    /// False, with a word about it, when there's no room for another pin.
+    private func canAddPin() -> Bool {
+        guard resolvedPins().count >= Self.maxPins else { return true }
+        showToast(AppLocalization.string("You can pin up to 8. Unpin one first."), style: .error)
+        return false
     }
 
     /// A pinned chat's name in the row: as its list row names it.
@@ -1484,15 +1421,66 @@ struct ChatListView: View {
             : contactsManager.displayName(for: conversation.contact)
     }
 
+    /// The pins the filter lets through, as circles. An open is guarded on the hold's half sheet:
+    /// the hold's touch-up still fires the circle's Button, and opened the chat behind the sheet.
+    private func pinnedCircles(_ pins: Pins) -> [PinnedCircle] {
+        var circles: [PinnedCircle] = []
+        if listFilter.showsChats {
+            circles += pins.groups.map { group in
+                PinnedCircle(
+                    id: "g:\(group.id)", name: group.name, unread: groupChatService.unreadCount(for: group),
+                    avatar: .group(group),
+                    onTap: { if groupActionTarget == nil { selectedGroup = group } },
+                    onHold: { groupActionTarget = group }
+                )
+            }
+        }
+        if listFilter.showsRooms {
+            circles += pins.rooms.map { room in
+                PinnedCircle(
+                    id: Self.roomEntryID(room.channelName), name: "#\(room.displayName)", unread: room.unreadCount,
+                    avatar: .room,
+                    onTap: {
+                        guard roomActionTarget == nil else { return }
+                        Haptics.impact(.light)
+                        openRoom(room.channelName)
+                    },
+                    onHold: { roomActionTarget = room }
+                )
+            }
+        }
+        for id in pins.threadIds {
+            if let chat = pins.chats[id], listFilter.showsChats {
+                circles.append(PinnedCircle(
+                    id: id, name: circleName(for: chat), unread: chat.unreadCount,
+                    avatar: .contact(chat.contact.address),
+                    onTap: {
+                        guard conversationActionTarget == nil else { return }
+                        selectedContactStartInPaymentMode = false
+                        selectedContact = chat.contact
+                    },
+                    // a pinned chat holds to the chat row's own half sheet (with Unpin)
+                    onHold: { conversationActionTarget = chat }
+                ))
+            } else if let entry = pins.bots[id], listFilter.showsBots {
+                circles.append(PinnedCircle(
+                    id: id, name: entry.bot.name, unread: entry.conversation?.unreadCount ?? 0,
+                    avatar: .bot(entry.bot.systemImage),
+                    onTap: { if botActionTarget == nil { openBot(entry.bot) } },
+                    onHold: { botActionTarget = entry }
+                ))
+            }
+        }
+        return circles
+    }
+
     private var chatsTabContent: some View {
         // Pinned chats and groups live in the circles row, not the list - except while searching,
         // when the results are the whole match, pinned or not.
-        // each page has its own circles: pinned chats and groups, or pinned rooms
-        let onChats = listPage == .chats
-        let pinnedChats = searchText.isEmpty && onChats ? pinnedChatConversations : [:]
-        let pinnedGroups = onChats ? pinnedGroupChats : []
-        let pinnedRooms = onChats ? [] : pinnedRoomSummaries
-        let entries = allEntries
+        let onChats = listFilter.showsChats
+        let pins = visiblePins
+        let circles = pinnedCircles(pins)
+        let entries = entries(pins: pins)
         let totalCount = entries.count
         let displayed: [ChatListEntry]
         if searchText.isEmpty {
@@ -1507,37 +1495,10 @@ struct ChatListView: View {
             ? chatService.messageRequestCount + groupChatService.pendingGroupInvites.count
             : 0
         return List(selection: $selectedEntryIDs) {
-            // What you pinned, as circles under the search bar - swipe sideways for all of them.
-            // Tap opens, hold opens their half sheet. No row with nothing pinned.
-            if !pinnedChats.isEmpty || !pinnedGroups.isEmpty || !pinnedRooms.isEmpty {
-                ChatCirclesStrip(
-                    pins: onChats ? circlePins : [],
-                    pinnedChats: pinnedChats,
-                    pinnedGroups: pinnedGroups,
-                    groupUnreadCount: { groupChatService.unreadCount(for: $0) },
-                    onOpenGroup: { group in
-                        guard groupActionTarget == nil else { return }
-                        selectedGroup = group
-                    },
-                    onLongPressGroup: { groupActionTarget = $0 },
-                    pinnedRooms: pinnedRooms,
-                    onOpenRoom: { room in
-                        guard roomActionTarget == nil else { return }
-                        Haptics.impact(.light)
-                        openRoom(room.channelName)
-                    },
-                    onLongPressRoom: { roomActionTarget = $0 },
-                    chatName: circleName(for:),
-                    // The open is guarded on the hold's half sheet: the hold's touch-up still fires
-                    // the circle's Button (simultaneousGesture), and opened the chat behind it.
-                    onOpenChat: { conversation in
-                        guard conversationActionTarget == nil else { return }
-                        selectedContactStartInPaymentMode = false
-                        selectedContact = conversation.contact
-                    },
-                    // A pinned chat holds to the chat row's own half sheet (with Unpin).
-                    onLongPressChat: { conversationActionTarget = $0 }
-                )
+            // What you pinned, as circles above the list, 4 across and 2 down at most. Tap opens, hold
+            // opens their half sheet. Nothing there with nothing pinned.
+            if !circles.isEmpty {
+                PinnedGrid(items: circles)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
@@ -1561,6 +1522,7 @@ struct ChatListView: View {
                         case .chat(let conversation): chatRow(conversation)
                         case .group(let group): groupRow(group)
                         case .room(let room): roomRow(room)
+                        case .bot(let entry): botRow(entry)
                         }
                     }
                     .onAppear {
@@ -1584,23 +1546,28 @@ struct ChatListView: View {
         }
         .listStyle(.plain)
         .overlay(alignment: .center) {
-            // Only when there are no chats at all.
-            if displayed.isEmpty && searchText.isEmpty && pinnedChats.isEmpty && pinnedGroups.isEmpty && pinnedRooms.isEmpty {
-                // Chats: below the Message Requests row, and not tappable (nothing to tap). Public
-                // Chats: centred, and tappable for its Add Room.
-                if onChats {
+            // Only when there's nothing at all to show.
+            if displayed.isEmpty && searchText.isEmpty && circles.isEmpty {
+                switch listFilter {
+                case .all, .chats:
+                    // below the Message Requests row, and not tappable (nothing to tap)
                     emptyStateView
                         .padding(.top, 120)
                         .allowsHitTesting(false)
-                } else {
+                case .publicChats:
+                    // tappable, for its Add Room
                     emptyRoomsView
+                case .bots:
+                    Text("Bots run on mainnet only.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
                 }
             }
         }
-        // Each page is its own list, faded in (audit 2026-11-27 C5): as one list with different
+        // Each filter is its own list, faded in (audit 2026-11-27 C5): as one list with different
         // row ids, the page switch's animation moved every chat row out and every room row in
         // as one batch update.
-        .id(listPage)
+        .id(listFilter)
         .transition(.opacity)
     }
 
@@ -1677,21 +1644,13 @@ struct ChatListView: View {
 
     // MARK: - Groups in the list
 
-    /// The pinned groups, in pin order (newest pin first). Empty while searching: the results
-    /// list them with the rest.
-    private var pinnedGroupChats: [GroupChat] {
-        guard searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        let byId = Dictionary(groupChatService.groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        return groupPins.compactMap { byId[$0] }
-    }
-
     /// The unpinned groups. While searching, every group matching the group name, a member's
     /// alias or address, or message content, pinned or not.
-    private var displayedGroups: [GroupChat] {
+    private func displayedGroups(_ pins: Pins) -> [GroupChat] {
         let groupMessages = groupChatService.groupMessages
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else {
-            let pinnedIds = Set(groupPins)
+            let pinnedIds = Set(pins.groups.map(\.id))
             return groupChatService.groups.filter { !pinnedIds.contains($0.id) }
         }
         return groupChatService.groups.filter { group in
@@ -1751,6 +1710,7 @@ struct ChatListView: View {
             groupPins.remove(at: index)
             showToast(AppLocalization.string("Unpinned"))
         } else {
+            guard canAddPin() else { return }
             groupPins.insert(groupId, at: 0)
             showToast(AppLocalization.string("Pinned to the top row"))
         }
@@ -1963,114 +1923,66 @@ struct ChatListView: View {
     private var selectionActionBar: some View {
         VStack(spacing: 0) {
             Divider()
-            switch listPage {
-            case .publicChats: roomSelectionButtons
-            case .bots: botSelectionButtons
-            case .chats: chatSelectionButtons
-            }
+            selectionButtons
         }
         .background(.bar)
     }
 
-    /// Select mode on the Bots page: mark read, mark unread, silence and pin. Never Delete. A bot
-    /// nobody has written to has only its pin.
-    private var botSelectionButtons: some View {
-        let picked = botEntries.filter { selectedEntryIDs.contains(Self.botPinId($0.bot)) }
-        let chats = picked.compactMap(\.conversation)
-        let written = chats.filter { $0.lastMessage != nil }
-        let allSilent = !chats.isEmpty && chats.allSatisfy { $0.contact.notificationModeOverride == .off }
-        let allPinned = !picked.isEmpty && picked.allSatisfy { circlePins.contains(Self.botPinId($0.bot)) }
-        return HStack(spacing: 12) {
-            Button {
-                Task { await chatService.markConversationsAsRead(written) }
-                editMode = .inactive
-            } label: {
-                Image(systemName: "envelope.open")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityLabel(Text("Mark as Read"))
-            .disabled(written.isEmpty)
+    /// Select mode, whatever mix is picked: mark read, mark unread, silence, pin (all of them done
+    /// already: undone) and delete. Delete leaves out the bots and your own chat, which always stay.
+    private var selectionButtons: some View {
+        let bots = selectedBots
+        let groups = selectedGroups
+        let names = Set(selectedRoomNames)
+        let rooms = roomSummaries.rooms.filter { names.contains($0.channelName) }
+        // the chats with something to silence, and of them the ones with something to mark
+        let threads = selectedChats + bots.compactMap(\.conversation)
+        let written = threads.filter { $0.lastMessage != nil }
+        let canMark = !written.isEmpty || !groups.isEmpty || !rooms.isEmpty
+        let canSilence = !threads.isEmpty || !groups.isEmpty || !rooms.isEmpty
+        let allSilent = canSilence
+            && threads.allSatisfy { $0.contact.notificationModeOverride == .off }
+            && groups.allSatisfy { groupChatService.silentNotifications(for: $0.id) }
+            && rooms.allSatisfy { !$0.channel.notifyEnabled }
+        let pins = selectedChats.filter { !isOwnChat($0.contact) }.map { Self.chatPinId($0.contact.address) }
+            + bots.map { Self.botPinId($0.bot) }
+        let canPin = !pins.isEmpty || !groups.isEmpty || !rooms.isEmpty
+        let allPinned = canPin
+            && pins.allSatisfy { circlePins.contains($0) }
+            && groups.allSatisfy { groupPins.contains($0.id) }
+            && rooms.allSatisfy { roomPins.contains($0.channelName) }
 
-            Button {
-                chatService.markConversationsAsUnread(written)
-                editMode = .inactive
-            } label: {
-                Image(systemName: "envelope.badge")
-                    .frame(maxWidth: .infinity)
+        return HStack(spacing: 10) {
+            selectionButton("envelope.open", label: "Mark as Read", enabled: canMark) {
+                if !written.isEmpty { Task { await chatService.markConversationsAsRead(written) } }
+                groupChatService.markGroupsAsRead(groups)
+                for room in rooms { publicChats.markChannelRead(room.channelName) }
+                if !rooms.isEmpty { roomSummaries.recompute() }
             }
-            .accessibilityLabel(Text("Mark as Unread"))
-            .disabled(written.isEmpty)
-
-            Button {
-                // all silenced: bring them back; otherwise silence the ones that aren't
-                for chat in chats where (chat.contact.notificationModeOverride == .off) == allSilent {
-                    setSilent(!allSilent, for: chat.contact)
+            selectionButton("envelope.badge", label: "Mark as Unread", enabled: canMark) {
+                if !written.isEmpty { chatService.markConversationsAsUnread(written) }
+                groupChatService.markGroupsAsUnread(groups)
+                for room in rooms { publicChats.markChannelUnread(room.channelName) }
+                if !rooms.isEmpty { roomSummaries.recompute() }
+            }
+            selectionButton(allSilent ? "bell" : "bell.slash", label: allSilent ? "Unsilence" : "Silence", enabled: canSilence) {
+                let silent = !allSilent
+                for thread in threads where (thread.contact.notificationModeOverride == .off) != silent {
+                    setSilent(silent, for: thread.contact)
                 }
-                editMode = .inactive
-            } label: {
-                Image(systemName: allSilent ? "bell" : "bell.slash")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityLabel(Text(LocalizedStringKey(allSilent ? "Unsilence" : "Silence")))
-            .disabled(chats.isEmpty)
-
-            Button {
-                for entry in picked where circlePins.contains(Self.botPinId(entry.bot)) == allPinned {
-                    toggleCirclePin(Self.botPinId(entry.bot))
+                for group in groups where groupChatService.silentNotifications(for: group.id) != silent {
+                    groupChatService.setSilentNotifications(silent, for: group.id)
                 }
-                editMode = .inactive
-            } label: {
-                Image(systemName: allPinned ? "pin.slash" : "pin")
-                    .frame(maxWidth: .infinity)
+                for room in rooms where room.channel.notifyEnabled == silent {
+                    publicChats.setNotifyEnabled(!silent, forChannel: room.channelName)
+                }
+                if !rooms.isEmpty { roomSummaries.recompute() }
             }
-            .accessibilityLabel(Text(LocalizedStringKey(allPinned ? "Unpin" : "Pin")))
-            .disabled(picked.isEmpty)
-        }
-        .font(.scaled(size: 18))
-        .buttonStyle(.bordered)
-        .padding(.horizontal)
-        .padding(.vertical, 10)
-    }
-
-    /// Select mode on the Public Chats page: mark read, mark unread, pin or unpin (to the circles
-    /// above the rooms, on this page only), and delete.
-    private var roomSelectionButtons: some View {
-        let names = selectedRoomNames
-        let allPinned = !names.isEmpty && names.allSatisfy { roomPins.contains($0) }
-        return HStack(spacing: 12) {
-            Button {
-                for name in names { publicChats.markChannelRead(name) }
-                roomSummaries.recompute()
-                editMode = .inactive
-            } label: {
-                Image(systemName: "envelope.open")
-                    .frame(maxWidth: .infinity)
+            selectionButton(allPinned ? "pin.slash" : "pin", label: allPinned ? "Unpin" : "Pin", enabled: canPin) {
+                for id in pins where circlePins.contains(id) == allPinned { toggleCirclePin(id) }
+                for group in groups where groupPins.contains(group.id) == allPinned { toggleGroupPin(group.id) }
+                for room in rooms where roomPins.contains(room.channelName) == allPinned { toggleRoomPin(room.channelName) }
             }
-            .accessibilityLabel(Text("Mark as Read"))
-            .disabled(names.isEmpty)
-
-            Button {
-                for name in names { publicChats.markChannelUnread(name) }
-                roomSummaries.recompute()
-                editMode = .inactive
-            } label: {
-                Image(systemName: "envelope.badge")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityLabel(Text("Mark as Unread"))
-            .disabled(names.isEmpty)
-
-            Button {
-                // all pinned: unpin them; otherwise pin the ones that aren't
-                for name in names where roomPins.contains(name) == allPinned { toggleRoomPin(name) }
-                editMode = .inactive
-            } label: {
-                Image(systemName: allPinned ? "pin.slash" : "pin")
-                    .frame(maxWidth: .infinity)
-            }
-            .accessibilityLabel(Text(allPinned ? "Unpin" : "Pin"))
-            .disabled(names.isEmpty)
-
             Button(role: .destructive) {
                 showBulkDeleteConfirmation = true
             } label: {
@@ -2079,7 +1991,7 @@ struct ChatListView: View {
                     .frame(maxWidth: .infinity)
             }
             .accessibilityLabel(Text("Delete"))
-            .disabled(names.isEmpty)
+            .disabled(deletableThreadCount + names.count == 0)
         }
         .font(.scaled(size: 18))
         .buttonStyle(.bordered)
@@ -2087,43 +1999,21 @@ struct ChatListView: View {
         .padding(.vertical, 10)
     }
 
-    private var chatSelectionButtons: some View {
-            HStack(spacing: 12) {
-                Button {
-                    let chats = selectedChats
-                    if !chats.isEmpty { Task { await chatService.markConversationsAsRead(chats) } }
-                    groupChatService.markGroupsAsRead(selectedGroups)
-                    editMode = .inactive
-                } label: {
-                    Image(systemName: "envelope.open")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(selectionCount == 0)
+    private func selectionButton(_ icon: String, label: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            editMode = .inactive
+        } label: {
+            Image(systemName: icon)
+                .frame(maxWidth: .infinity)
+        }
+        .accessibilityLabel(Text(LocalizedStringKey(label)))
+        .disabled(!enabled)
+    }
 
-                Button {
-                    let chats = selectedChats
-                    if !chats.isEmpty { chatService.markConversationsAsUnread(chats) }
-                    groupChatService.markGroupsAsUnread(selectedGroups)
-                    editMode = .inactive
-                } label: {
-                    Image(systemName: "envelope.badge")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(selectionCount == 0)
-
-                Button(role: .destructive) {
-                    showBulkDeleteConfirmation = true
-                } label: {
-                    Image(systemName: "trash")
-                        .foregroundColor(.red)
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(selectionCount == 0)
-            }
-            .font(.scaled(size: 18))
-            .buttonStyle(.bordered)
-            .padding(.horizontal)
-            .padding(.vertical, 10)
+    /// The chats and groups picked that Delete would take: not your own chat (bots aren't chats here).
+    private var deletableThreadCount: Int {
+        selectedChats.filter { !isOwnChat($0.contact) }.count + selectedGroups.count
     }
 
     private var balanceToolbarView: some View {
@@ -2206,7 +2096,7 @@ struct ChatListView: View {
 
     private func filteredConversations() -> [Conversation] {
         let settings = settingsViewModel.settings
-        // Bot chats are on the Bots page, never in the chat list.
+        // A bot is its own row (`botEntries`), not one of the chats.
         let sourceConversations = chatService.conversations.filter { !KaChatBot.isBot($0.contact.address) }
 
         if searchText.isEmpty {
@@ -2258,27 +2148,32 @@ struct ChatListView: View {
     /// nested inside string interpolation there was making the compiler unable to type-check the
     /// `.alert` expression in reasonable time.
     private var bulkDeleteAlertTitle: String {
-        if listPage == .publicChats {
-            let rooms = selectedRoomNames.count
+        let rooms = selectedRoomNames.count
+        let threads = deletableThreadCount
+        if threads == 0 {
             return rooms == 1
                 ? AppLocalization.string("Delete 1 Public Chat?")
                 : String(format: AppLocalization.string("Delete %lld Public Chats?"), rooms)
         }
-        let chats = selectedEntryIDs.count
         // One key per form, not an English "s" glued on (audit 2026-11-24 #34).
+        let chats = threads + rooms
         return chats == 1
             ? AppLocalization.string("Delete 1 Chat?")
             : String(format: AppLocalization.string("Delete %lld Chats?"), chats)
     }
 
     private var bulkDeleteAlertMessage: String {
-        if listPage == .publicChats {
-            return AppLocalization.string("Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device.")
+        var lines: [String] = []
+        if deletableThreadCount > 0 {
+            lines.append(AppLocalization.string("This permanently deletes every message in each selected chat from this device. This cannot be undone."))
         }
-        return AppLocalization.string("This permanently deletes every message in each selected chat from this device. This cannot be undone.")
+        if !selectedRoomNames.isEmpty {
+            lines.append(AppLocalization.string("Rooms the indexer keeps can be added again from Add Room. Rooms you made are deleted with their messages on this device."))
+        }
+        return lines.joined(separator: "\n\n")
     }
 
-    /// Select mode's Delete on the Public Chats page, already confirmed: every room is left
+    /// Select mode's Delete for the public chats picked, already confirmed: every room is left
     /// and its cached messages go.
     private func deleteRooms(_ names: [String]) {
         for name in names {
@@ -3005,7 +2900,7 @@ struct ChatsTabUnreadBadge: View {
     }
 }
 
-/// One bot on the Bots page, with its chat when there is one.
+/// One bot in the list, with its chat when there is one.
 struct BotEntry: Identifiable {
     let bot: KaChatBot
     let conversation: Conversation?
@@ -3030,7 +2925,7 @@ private struct BotAvatar: View {
     }
 }
 
-/// A bot nobody has written to yet, on the Bots page: its name and what it does.
+/// A bot nobody has written to yet: its name and what it does.
 private struct BotIntroRow: View {
     let bot: KaChatBot
     let isSilenced: Bool
@@ -3058,104 +2953,85 @@ private struct BotIntroRow: View {
     }
 }
 
-/// The row of circles above the list, under the search bar: the chats, groups and rooms you pinned
-/// there (Pin to Top Row). Swipe sideways for all of them. In pin order, with a red count of
-/// unread messages. Tap opens; hold opens the half sheet (its row's actions, with Unpin). The bots
-/// left it for their own page on 2026-12-02, with a row of their own there (`botCircles`).
-private struct ChatCirclesStrip: View {
+/// One pin above the list: a chat, group, public chat or bot.
+private struct PinnedCircle: Identifiable {
+    enum Avatar {
+        case group(GroupChat)
+        case room
+        case contact(String)
+        case bot(String)
+    }
+
+    let id: String
+    let name: String
+    let unread: Int
+    let avatar: Avatar
+    let onTap: () -> Void
+    let onHold: () -> Void
+}
+
+/// The pins above the list, 4 across (owner, 2026-12-02: 8 at most, two rows, nothing to scroll). Not
+/// a lazy grid: inside the list one measured too short and cut the names off.
+private struct PinnedGrid: View {
+    private static let columns = 4
+    let items: [PinnedCircle]
     @Environment(\.editMode) private var editMode
-    let pins: [String]
-    /// The chats pinned into the row, by pin id ("c:<address>"). Empty while searching: the
-    /// search results list them instead.
-    let pinnedChats: [String: Conversation]
-    /// The groups pinned into the row. Empty while searching, like the chats.
-    let pinnedGroups: [GroupChat]
-    let groupUnreadCount: (GroupChat) -> Int
-    let onOpenGroup: (GroupChat) -> Void
-    /// Hold a pinned group: its half sheet.
-    let onLongPressGroup: (GroupChat) -> Void
-    /// The public rooms pinned into the row. Empty while searching, like the chats.
-    let pinnedRooms: [PublicChatRoomSummary]
-    let onOpenRoom: (PublicChatRoomSummary) -> Void
-    /// Hold a pinned room: its half sheet.
-    let onLongPressRoom: (PublicChatRoomSummary) -> Void
-    let chatName: (Conversation) -> String
-    let onOpenChat: (Conversation) -> Void
-    /// Hold a pinned chat: its chat row's half sheet.
-    let onLongPressChat: (Conversation) -> Void
 
     private var isSelecting: Bool { editMode?.wrappedValue == .active }
 
-    private var chats: [(id: String, conversation: Conversation)] {
-        pins.compactMap { id in pinnedChats[id].map { (id: id, conversation: $0) } }
-    }
-
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            // A plain HStack: it measures every circle, so the row is as tall as its tallest.
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(pinnedGroups) { group in
-                    PinnedCircleButton(
-                        name: group.name,
-                        unreadCount: groupUnreadCount(group),
-                        showsPin: true,
-                        isSelecting: isSelecting,
-                        onTap: { onOpenGroup(group) },
-                        onLongPress: { onLongPressGroup(group) }
-                    ) {
-                        GroupAvatar(group: group, size: 60)
+        VStack(spacing: 8) {
+            ForEach(Array(stride(from: 0, to: items.count, by: Self.columns)), id: \.self) { start in
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(0..<Self.columns, id: \.self) { column in
+                        let index = start + column
+                        if index < items.count {
+                            cell(items[index])
+                                .frame(maxWidth: .infinity)
+                                .id(items[index].id)
+                        } else {
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 1)
+                        }
                     }
-                }
-                ForEach(pinnedRooms) { room in
-                    PinnedCircleButton(
-                        name: "#\(room.displayName)",
-                        unreadCount: room.unreadCount,
-                        showsPin: true,
-                        isSelecting: isSelecting,
-                        onTap: { onOpenRoom(room) },
-                        onLongPress: { onLongPressRoom(room) }
-                    ) {
-                        Circle()
-                            .fill(Color.accentColor.opacity(0.2))
-                            .overlay(
-                                Text(verbatim: "#")
-                                    .font(.scaled(size: 28, weight: .bold, design: .rounded))
-                                    .foregroundColor(.accentColor)
-                            )
-                    }
-                }
-                ForEach(chats, id: \.id) { item in
-                    circle(item.conversation)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
-    private func circle(_ conversation: Conversation) -> some View {
-        let name = chatName(conversation)
-        return PinnedCircleButton(
-            name: name,
-            unreadCount: conversation.unreadCount,
+    private func cell(_ item: PinnedCircle) -> some View {
+        PinnedCircleButton(
+            name: item.name,
+            unreadCount: item.unread,
             showsPin: true,
             isSelecting: isSelecting,
-            onTap: { onOpenChat(conversation) },
-            onLongPress: { onLongPressChat(conversation) }
+            onTap: item.onTap,
+            onLongPress: item.onHold
         ) {
-            KNSAvatarView(
-                avatarURLString: nil,
-                fallbackText: name,
-                size: 60,
-                contactAddress: conversation.contact.address
-            )
+            switch item.avatar {
+            case .group(let group):
+                GroupAvatar(group: group, size: 60)
+            case .room:
+                Circle()
+                    .fill(Color.accentColor.opacity(0.2))
+                    .overlay(
+                        Text(verbatim: "#")
+                            .font(.scaled(size: 28, weight: .bold, design: .rounded))
+                            .foregroundColor(.accentColor)
+                    )
+            case .contact(let address):
+                KNSAvatarView(avatarURLString: nil, fallbackText: item.name, size: 60, contactAddress: address)
+            case .bot(let symbol):
+                BotAvatar(systemImage: symbol, size: 60)
+            }
         }
     }
 }
 
-/// One circle in the row above the chat list: the avatar, the whole name
-/// under it, a red unread count and, when pinned, a pin. Tap opens; hold opens its half sheet.
+/// One circle above the chat list: the avatar, the name under it, a red unread count and, when pinned, a pin. Tap opens; hold opens its half sheet.
 /// Dimmed and inert while the list is in Select mode.
 struct PinnedCircleButton<Avatar: View>: View {
     let name: String
@@ -3192,16 +3068,14 @@ struct PinnedCircleButton<Avatar: View>: View {
                                 .offset(x: -2, y: 2)
                         }
                     }
-                // The whole name: a long one carries on underneath (up to three lines) rather than
-                // being cut off. Every name reserves the three lines, so the row has one known
-                // height: sized from the names, the lazy row inside the list measured too short
-                // and the chat list cut the second and third lines off.
+                // Two lines, always reserved, so both rows of pins have one known height (sized from
+                // the names, the row inside the list measured too short and cut them off).
                 Text(verbatim: name)
                     .font(.caption2)
                     .foregroundColor(.primary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(3, reservesSpace: true)
-                    .frame(width: 68, alignment: .top)
+                    .lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .top)
             }
         }
         .buttonStyle(.plain)

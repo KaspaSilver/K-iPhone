@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "آن را به ردیف بالای گفتگوهایتان می‌برد.";
 "Moves it back into your chats list." = "آن را به فهرست گفتگوهایتان برمی‌گرداند.";
 "Pinned to the top row" = "در ردیف بالا سنجاق شد";
+"You can pin up to 8. Unpin one first." = "حداکثر ۸ مورد را می‌توانید سنجاق کنید. ابتدا یکی را بردارید.";
 
 /* Send steps */
 "Who are you sending to?" = "برای چه کسی می‌فرستید؟";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "انعام‌ها از Chatting Address روی پست شمرده می‌شوند و نام شما در فهرست انعام‌دهندگان می‌آید. انعام از آدرس دیگر خصوصی است: نویسنده آن را دریافت می‌کند و در گفتگوی شما می‌بیند، اما روی پست شمرده نمی‌شود و نامی از شما نمی‌برد. انعام در گفتگو هم از همین‌جا فرستاده می‌شود.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "به فید بعدی می‌رود";
+"Choose what to show" = "انتخاب کنید چه چیزی نمایش داده شود";
+"Join a public chat, or create your own." = "به یک گفتگوی عمومی بپیوندید یا خودتان بسازید.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "دعوت‌نامهٔ Discord با نام %@ وجود ندارد. از کد دعوت یک سرور استفاده کنید، مثل discord.gg/abc123: حساب‌های Discord را نمی‌شود با نام کاربری پیدا کرد.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "در حال حاضر دسترسی به نودهای gRPC ممکن نیست، بنابراین K از یک نود عمومی از طریق wss استفاده می‌کند.";
 "Search public chats" = "جستجوی گفتگوهای عمومی";
 "Search bots" = "جستجوی ربات‌ها";
-"Switches between your chats, public chats and bots" = "بین گفتگوهای شما، گفتگوهای عمومی و ربات‌ها جابه‌جا می‌شود";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "پیوندی که این کارت را در K باز می‌کند.";

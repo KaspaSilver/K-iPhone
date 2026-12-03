@@ -760,6 +760,7 @@
 "Moves it into the row above your chats." = "Sohbetlerinin üstündeki sıraya taşır.";
 "Moves it back into your chats list." = "Sohbet listene geri taşır.";
 "Pinned to the top row" = "Üst sıraya sabitlendi";
+"You can pin up to 8. Unpin one first." = "En fazla 8 tane sabitleyebilirsin. Önce birini kaldır.";
 
 /* Send steps */
 "Who are you sending to?" = "Kime gönderiyorsun?";
@@ -2801,7 +2802,8 @@
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address'inizden bahşişler gönderide sayılır ve bahşiş verenler arasında görünürsünüz. Başka bir adresten bahşiş gizlidir: yazar alır ve sohbetinizde görür, ama gönderide sayılmaz ve adınızı vermez. Sohbetteki bahşiş de buradan gönderilir.";
 
 /* KaPost feed button (2026-11-23) */
-"Switches to the next feed" = "Sonraki akışa geçer";
+"Choose what to show" = "Neyin gösterileceğini seç";
+"Join a public chat, or create your own." = "Herkese açık bir sohbete katıl veya kendininkini oluştur.";
 
 /* Discord invite not found (2026-11-23) */
 "There's no Discord invite called %@. Use a server's invite code, like discord.gg/abc123: Discord accounts can't be looked up by username." = "%@ adında bir Discord daveti yok. Bir sunucunun davet kodunu kullan, örneğin discord.gg/abc123: Discord hesapları kullanıcı adıyla aranamaz.";
@@ -3107,7 +3109,6 @@
 "gRPC nodes can't be reached right now, so K is using a public node over wss." = "gRPC düğümlerine şu anda ulaşılamıyor, bu yüzden K wss üzerinden herkese açık bir düğüm kullanıyor.";
 "Search public chats" = "Herkese açık sohbetlerde ara";
 "Search bots" = "Botlarda ara";
-"Switches between your chats, public chats and bots" = "Sohbetlerin, herkese açık sohbetler ve botlar arasında geçiş yapar";
 
 /* Kaspa Hub card links (2026-11-25) */
 "A link that opens this card in K." = "Bu kartı K'de açan bir bağlantı.";
