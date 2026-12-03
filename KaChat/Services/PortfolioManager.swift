@@ -124,7 +124,7 @@ final class PortfolioManager: ObservableObject {
     /// current list; anything else is ignored rather than partially applied.
     func reorderPortfolios(_ orderedIds: [UUID]) {
         guard Set(orderedIds) == Set(portfolios.map(\.id)), orderedIds.count == portfolios.count else { return }
-        let byId = Dictionary(uniqueKeysWithValues: portfolios.map { ($0.id, $0) })
+        let byId = Dictionary(portfolios.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         portfolios = Self.normalizingSortOrder(orderedIds.compactMap { byId[$0] })
         persist()
     }

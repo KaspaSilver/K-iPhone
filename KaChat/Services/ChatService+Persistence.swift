@@ -76,7 +76,8 @@ extension ChatService {
         guard conversations.isEmpty else { return }
         let cached = ChatListSnapshotStore.load(walletAddress: walletAddress)
         guard !cached.isEmpty else { return }
-        conversations = cached
+        // a list an older build saved with someone in it twice
+        conversations = Self.oneChatPerAddress(cached)
         dropOtherNetworkConversations()
         loadPreviewEdits()
     }
@@ -292,7 +293,8 @@ extension ChatService {
         // it stands *right now* (not the stale pre-gap snapshot) before assigning - this second
         // pass is cheap (dedupe/sort of already-small, already-deduped in-memory arrays, not a
         // disk read), so doing it unconditionally here doesn't reintroduce the original freeze.
-        let latestByAddress = Dictionary(uniqueKeysWithValues: conversations.map { ($0.contact.address, $0) })
+        let live = Self.oneChatPerAddress(conversations)
+        let latestByAddress = Dictionary(live.map { ($0.contact.address, $0) }, uniquingKeysWith: { first, _ in first })
         let reconciled: [Conversation] = merged.map { conv in
             guard let latest = latestByAddress[conv.contact.address] else { return conv }
             let combinedMessages = Self.dedupeMessages(latest.messages + conv.messages)
@@ -309,11 +311,11 @@ extension ChatService {
             )
         }
         let reconciledAddresses = Set(reconciled.map { $0.contact.address })
-        let liveOnly = conversations.filter { !reconciledAddresses.contains($0.contact.address) }
+        let liveOnly = live.filter { !reconciledAddresses.contains($0.contact.address) }
 
         // Decorate-sort-undecorate: lastMessage walks the conversation's whole message array,
         // and evaluating it inside the comparator re-ran that walk O(n log n) times per sort.
-        conversations = (reconciled + liveOnly)
+        conversations = Self.oneChatPerAddress(reconciled + liveOnly)
             .map { (key: $0.lastMessage?.timestamp ?? .distantPast, value: $0) }
             .sorted { $0.key < $1.key }
             .map(\.value)
@@ -321,6 +323,27 @@ extension ChatService {
         loadPreviewEdits()
         rebuildPendingOutgoingQueue()
         cleanupSuppressedPaymentMessages()
+    }
+
+    /// One chat per person, whatever brought a second: their messages together, the larger unread count, in the
+    /// first one's place. Untouched when nobody is in it twice, which is always, but for lists saved wrong.
+    nonisolated static func oneChatPerAddress(_ list: [Conversation]) -> [Conversation] {
+        var places: [String: Int] = [:]
+        var result: [Conversation] = []
+        result.reserveCapacity(list.count)
+        for conversation in list {
+            let address = conversation.contact.address.lowercased()
+            guard let at = places[address] else {
+                places[address] = result.count
+                result.append(conversation)
+                continue
+            }
+            let kept = result[at]
+            result[at] = Conversation(id: kept.id, contact: kept.contact,
+                                      messages: dedupeMessages(kept.messages + conversation.messages),
+                                      unreadCount: max(kept.unreadCount, conversation.unreadCount))
+        }
+        return result.count == list.count ? list : result
     }
 
     /// The heavy per-conversation sort/dedupe/trim/merge work behind `_loadMessagesFromStoreIfNeeded`

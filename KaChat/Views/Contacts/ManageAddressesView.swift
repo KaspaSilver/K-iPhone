@@ -3028,7 +3028,7 @@ private struct AddressVisibilityChainList: View {
     /// (`spendingAddresses(inRange:)` - single seed decrypt for the whole page). Unrevealed
     /// rows render unchecked.
     private func rebuildPage() {
-        let byIndex = Dictionary(uniqueKeysWithValues: entries.map { ($0.index, $0) })
+        let byIndex = Dictionary(entries.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
         let start = (quantum ? WalletManager.quantumIndexBase : 0) + page * pageSize
         let range = start..<(start + pageSize)
         let derived = walletManager.spendingAddresses(inRange: range)

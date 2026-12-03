@@ -945,7 +945,12 @@ extension ChatService {
     }
 
     func getConversation(for contact: Contact) -> Conversation? {
-        return conversations.first { $0.contact.id == contact.id }
+        // By address too: a `Contact` made for someone met in a room has an id of its own until it's saved, and
+        // looking only at the id gave one person a second chat. Saved, that list stopped K at every launch
+        // (TestFlight, 2026-12-03).
+        if let same = conversations.first(where: { $0.contact.id == contact.id }) { return same }
+        let address = contact.address.lowercased()
+        return conversations.first { $0.contact.address.lowercased() == address }
     }
 
     /// Your chat with yourself - notes to self, and where messages from unknown senders land -

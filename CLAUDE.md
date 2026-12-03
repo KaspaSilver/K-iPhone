@@ -547,6 +547,10 @@ an address to my list if I explicitly added one"):
   a failed one backs off.
 - Rooms: hidden senders are left out in the fetch, messages go in before a page's edits (`editsWaitingForTarget`).
 - Portfolio and the Wallet card show "—" without a price, never $0.00 or a loss, and no percentage from nothing.
+- **One chat per address** (TestFlight launch crash, 2026-12-03): chats are found by address as well as contact id
+  (`getConversation`; a `Contact` made for someone who isn't saved has an id of its own), and a saved list with someone in it
+  twice is merged (`oneChatPerAddress`). Never build a lookup from saved or fetched lists with `Dictionary(uniqueKeysWithValues:)`:
+  one duplicate stops K, at every launch when it's saved. Use `uniquingKeysWith`.
 
 **Rules from the third 2026-12-01 audit (fixed 2026-12-01, AUDIT_2026-12-01-3.md):**
 - A send's change slot is claimed through `claimFreshChangeSlot(owner:)`, the owner captured

@@ -2983,7 +2983,7 @@ private struct ColdStorageAddressVisibilityView: View {
     /// loaded entries; anything beyond derives its address fresh (underived = unchecked).
     private var pageEntries: [ColdStorageAddressEntry] {
         // The kpub's chain only: quantum entries sit at 1,000,000+ and have their own section.
-        let byIndex = Dictionary(uniqueKeysWithValues: entries.filter { !$0.isQuantum }.map { ($0.index, $0) })
+        let byIndex = Dictionary(entries.filter { !$0.isQuantum }.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
         let start = page * pageSize
         return (start..<(start + pageSize)).compactMap { index in
             if let existing = byIndex[index] { return existing }

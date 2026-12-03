@@ -487,7 +487,7 @@ final class TokenWallet: ObservableObject {
     /// Addresses: the Chatting Address always, then each regular address holding the token
     /// unless it's hidden, and any address without it that's checked on, in address order.
     func listedHoldings(of token: WalletToken) -> [TokenHolding] {
-        let held = Dictionary(uniqueKeysWithValues: holdings(of: token).map { ($0.id, $0) })
+        let held = Dictionary(holdings(of: token).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let hidden = hiddenHoldingIDs(of: token)
         let shown = shownEmptyIndices(of: token)
         var out: [TokenHolding] = []

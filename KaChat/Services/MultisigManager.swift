@@ -176,7 +176,7 @@ final class MultisigManager: ObservableObject {
         wallets = load([MultisigWallet].self, key: Self.walletsKey) ?? []
         spends = load([MultisigSpend].self, key: Self.spendsKey) ?? []
         let known = load([String: UInt64].self, key: Self.balancesKey) ?? [:]
-        balances = Dictionary(uniqueKeysWithValues: known.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } })
+        balances = Dictionary(known.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } }, uniquingKeysWith: { first, _ in first })
         AddressActivityNotifier.shared.coldStorageAccountsChanged()
     }
 
