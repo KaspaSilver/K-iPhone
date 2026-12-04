@@ -633,8 +633,6 @@
 "Paid to your spending address" = "משולם לכתובת ההוצאה שלך";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "בקשו מאיש הקשר הזה סכום מדויק, עם מטרתו.";
-"Send Payment Request" = "שליחת בקשת תשלום";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "השיגו שם משתמש";
 "What Tip sends, on a post and in a chat." = "מה טיפ שולח, בפוסט ובצ'אט.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "תנו טיפ לאיש הקשר הזה, לפי מה שנקבע בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "טיפ שולח kUSDT לכתובת הצ'אט שלהם. טיפים ב־kUSDT לא נספרים בפוסט.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "בחרו מה טיפ שולח בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "הטיפ לא נשלח: הטיפ הקטן ביותר שהרשת מקבלת הוא %@. שנו את טיפ ברירת המחדל בהגדרות > צ'אטים ופוסטים > מתן טיפים.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "טיפים מה-Chatting Address נספרים בפוסט, ואתה מופיע ברשימת נותני הטיפים. טיפ מכתובת אחרת הוא פרטי: הכותב מקבל אותו ורואה אותו בצ'אט שלכם, אבל הוא לא נספר בפוסט ולא מזכיר את שמך. גם טיפ בצ'אט נשלח מכאן.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "טיפים מה-Chatting Address נספרים בפוסט, ואתה מופיע ברשימת נותני הטיפים. טיפ מכתובת אחרת הוא פרטי: הכותב מקבל אותו ורואה אותו בצ'אט שלכם, אבל הוא לא נספר בפוסט ולא מזכיר את שמך.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "בחר מה להציג";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "הגיבו להודעה שלך";
 "Reacted to their message" = "הגיבו להודעה שלהם";
 "You reacted to a message" = "הגבת להודעה";
-"Send Tip" = "שלח טיפ";
 "Stop Recording" = "עצור הקלטה";
 "Send Voice Message" = "שלח הודעה קולית";
 "Delete 1 Chat?" = "למחוק צ'אט אחד?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "סרקו כתובת KCC-3 ממסך הכתובת של KasSigner.";
 "Stop Watching" = "הפסקת מעקב";
 "Removes this quantum address from the account. Scan it again to add it back." = "מסיר את הכתובת הקוונטית הזו מהחשבון. סרקו אותה שוב כדי להוסיף אותה בחזרה.";
-"Quantum-Resistant Address" = "כתובת עמידה לקוונטים";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "ב-KasSigner, פתחו את כתובת ה-KCC-3 הרצויה וסרקו את קוד ה-QR שלה. המפתח שלה נשאר במכשיר עד שהכתובת מוציאה כספים.";
 "Address Number on KasSigner" = "מספר הכתובת ב-KasSigner";
 "Add Quantum Address" = "הוספת כתובת קוונטית";
 "The address number must be a whole number." = "מספר הכתובת חייב להיות מספר שלם.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "נדרש KasSigner בגרסה 1.1 ומעלה, שחותם על כתובות עמידות לקוונטים (KCC-3).";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner לא החזיר את סקריפט המפתח של הכתובת העמידה לקוונטים הזו, ולכן היא לא תשודר. ודאו שהמכשיר מריץ KasSigner בגרסה 1.1 ומעלה ומחזיק את הכתובת הזו.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "העסקה החתומה מוסיפה תנאי חוזה שהשליחה הזו לא ביקשה, ולכן היא לא תשודר.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "צ'אטים קבוצתיים";
 "Search group chats" = "חפש צ'אטים קבוצתיים";
 "No group chats yet" = "אין עדיין צ'אטים קבוצתיים";
+"Scan the KCC-3 address QR on your KasSigner" = "סרקו את קוד ה-QR של כתובת KCC-3 ב-KasSigner שלכם";
+"Name This Address" = "תנו שם לכתובת הזו";
+"history.kind.message" = "הודעת K";
+"history.kind.post" = "פוסט";
+"history.kind.publicChat" = "צ'אט ציבורי";
+"history.kind.kusdt" = "העברת kUSDT";
+"history.kind.swap" = "החלפה";
+"history.kind.chess" = "מהלך שחמט";
+"history.kind.arcade" = "ניקוד ארקייד";
+"history.kind.mining" = "תגמול כרייה";
+"Gift Kaspa" = "מתנת Kaspa";
+"Kaspa Gift" = "מתנת Kaspa";
+"Kaspa gift" = "מתנת Kaspa";
+"Sent you a Kaspa gift" = "נשלחה אליך מתנת Kaspa";
+"A gift needs at least %@." = "מתנה צריכה לפחות %@.";
+"You're giving" = "המתנה שלך";
+"On its way…" = "בדרך…";
+"Not opened. It's coming back to you." = "לא נפתחה. היא חוזרת אליך.";
+"Not opened yet. Yours again on %@." = "עדיין לא נפתחה. שוב שלך ב-%@.";
+"Opened" = "נפתחה";
+"This gift isn't there any more. It may have been opened or gone back." = "המתנה הזו כבר לא כאן. ייתכן שנפתחה או חזרה.";
+"Sign in again to do this." = "היכנסו שוב כדי לעשות זאת.";
+"Your gift came back" = "המתנה שלך חזרה";
+"How long do they have to open it?" = "כמה זמן יש לפתוח אותה?";
+"Choose a Date" = "בחירת תאריך";
+"Gift Link" = "קישור מתנה";
+"The first to open it gets it." = "הראשון שפותח מקבל.";
+"Nobody opened your gift link, so %@ is yours again." = "אף אחד לא פתח את קישור המתנה, ולכן %@ שוב שלך.";
+"Opening…" = "פותח…";
+"Take It Back" = "לקחת בחזרה";
+"It's yours again." = "זה שוב שלך.";
+"This gift is still on its way. Give it a moment." = "המתנה עדיין בדרך. רק רגע.";
+"This is your own gift link. Nobody has opened it yet." = "זה קישור המתנה שלך. אף אחד עדיין לא פתח אותו.";
+"Someone sent you a Kaspa gift." = "נשלחה אליך מתנת Kaspa.";
+"It's yours. It's on your Chatting Address." = "זה שלך. זה בכתובת הצ'אט שלך.";
+"This gift has already been opened." = "המתנה הזאת כבר נפתחה.";
+"This gift wasn't opened in time, so it went back." = "המתנה לא נפתחה בזמן, ולכן חזרה.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "מתנת Kaspa מחכה לך. כדי לפתוח אותה יש ליצור חשבון או להתחבר.";
+"Kaspa Gifts" = "מתנות Kaspa";
+"Receive Kaspa Gift" = "קבלת מתנת Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "אפשר לסרוק ב-K דרך פעולות > קבלה > קבלת מתנת Kaspa, או לשלוח את הקישור: הוא עובד גם בלי K. הראשון שפותח מקבל את ה-Kaspa.";
+"No Gifts Yet" = "אין עדיין מתנות";
+"Give one with Send. It shows here until it's opened, or yours again." = "אפשר לתת מתנה דרך שלח. היא מופיעה כאן גם אחרי שנפתחה או חזרה אליך.";
+"Waiting to Be Opened" = "ממתינות לפתיחה";
+"Take This Gift Back?" = "לקחת את המתנה בחזרה?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "הקישור וקוד ה-QR יפסיקו לעבוד, וה-Kaspa יעבור לכתובת הצ'אט שלך.";
+"Scan the gift's QR code, or paste its link" = "יש לסרוק את קוד ה-QR של המתנה או להדביק את הקישור";
+"This isn't a Kaspa gift." = "זו לא מתנת Kaspa.";
+"Yours again" = "שוב שלך";
+"Your Gift Is Ready" = "המתנה שלך מוכנה";
+"Not opened by %@, it's yours again." = "אם לא תיפתח עד %@, היא שוב שלך.";
+"You'll find it again in Wallet > Kaspa Gifts." = "אפשר למצוא אותה שוב ב-ארנק > מתנות Kaspa.";
+"Whoever Opens It First" = "הראשון שיפתח";
+"A QR code or link anyone can open. Yours again if they don't." = "קוד QR או קישור שכל אחד יכול לפתוח. אם לא ייפתח, שוב שלך.";
+"%@ Wait" = "המתנה של %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "אפשר לקבוע כלל לחלק מה-Kaspa שלך. רשת Kaspa עצמה שומרת עליו, ולכן אף אחד לא יכול לעקוף אותו. אפילו לא מי שקבע אותו.";
+"Waiting Period" = "תקופת המתנה";
+"A send waits before it leaves, so you have time to cancel it." = "שליחה ממתינה לפני שהיא יוצאת, כך שיש זמן לבטל.";
+"Covenants" = "Covenants";
+"On Hold" = "בהמתנה";
+"Your Waiting Periods" = "תקופות ההמתנה שלך";
+"Set Up a Waiting Period" = "הגדרת תקופת המתנה";
+"Cancel This Send?" = "לבטל את השליחה?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ יחזור לכלל „%2$@” ולעולם לא יגיע אל %3$@.";
+"Cancel the Send" = "ביטול השליחה";
+"Let It Go Ahead" = "שתמשיך";
+"That Didn't Work" = "זה לא עבד";
+"Time to Change Your Mind" = "זמן להתחרט";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "אפשר לשים חלק מה-Kaspa בתקופת המתנה: 10 דקות, יום, עד שבוע.";
+"Every send from it waits that long first. Nothing can skip the wait." = "כל שליחה משם ממתינה קודם את הזמן הזה. שום דבר לא יכול לדלג עליו.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "כתובת שגויה, או שזה לא היה ממך? אפשר לבטל לפני שזה יוצא וה-Kaspa חוזר.";
+"When the wait is over, K sends it on the next time it's open." = "כשההמתנה נגמרת, K שולחת בפעם הבאה שהיא פתוחה.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "זה מגן מטעויות וממי שמשתמש בטלפון שלך. זה לא יכול להגן ממי שיש לו את 12 או 24 המילים שלך.";
+"Add Kaspa" = "הוספת Kaspa";
+"Take Out" = "הוצאה";
+"Its wait is over. K is sending it." = "ההמתנה נגמרה. K שולחת.";
+"Leaves in %@" = "יוצא בעוד %@";
+"Sent to %@" = "נשלח אל %@";
+"Cancelled, was for %@" = "בוטל, היה עבור %@";
+"Catch a wrong address or amount." = "כדי לתפוס כתובת או סכום שגויים.";
+"Time to look again." = "זמן להסתכל שוב.";
+"Sleep on it." = "לישון על זה.";
+"A good fit for savings." = "מתאים לחיסכון.";
+"For Kaspa you rarely move." = "ל-Kaspa שזז לעיתים רחוקות.";
+"For Kaspa you plan to leave alone." = "ל-Kaspa שלא מתכננים לגעת בו.";
+"How long should every send wait?" = "כמה זמן כל שליחה צריכה להמתין?";
+"Leaves %@" = "יוצא %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "התחרטת? אפשר לבטל לפני כן ב-ארנק > Covenants. אחר כך K שולחת כשהיא פתוחה, ומזכירה לך.";
+"Send at least %@." = "יש לשלוח לפחות %@.";
+"Leave at least %@, or send everything." = "יש להשאיר לפחות %@, או לשלוח הכול.";
+"This is more than this rule holds." = "זה יותר ממה שיש בכלל הזה.";
+"One send can carry %@ from here. Send the rest after it." = "שליחה אחת יכולה לקחת מכאן %@. את השאר אפשר לשלוח אחריה.";
+"It has already left, or come back." = "זה כבר יצא, או חזר.";
+"Your send left" = "השליחה שלך יצאה";
+"%1$@ is on its way to %2$@." = "%1$@ בדרך אל %2$@.";
+"Your send can leave now" = "השליחה שלך יכולה לצאת";
+"Open K for a moment and %1$@ goes to %2$@." = "פותחים את K לרגע ו-%1$@ הולך אל %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ בהמתנה עבור %2$@, וזה לא התחיל בטלפון הזה. זה לא ממך? אפשר לבטל ב-ארנק > Covenants.";
+"A send was started" = "התחילה שליחה";
+"Add at least %@." = "יש להוסיף לפחות %@.";
+"Putting It on Hold" = "מעבירים להמתנה";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "קודם זה ממתין %@. עד שזה יוצא אפשר לבטל ב-ארנק > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "מאז אפשר לשלוח רק מ-Covenants, ותמיד אחרי המתנה. זה נכון גם לגביך.";
+
+"Couldn't reach the network. Try again in a moment." = "לא ניתן להגיע לרשת. נסו שוב בעוד רגע.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "‏K לא הצליחה לפתוח חלק מהנתונים שלה במכשיר הזה. הודעות חדשות לא יישמרו עד שזה יצליח. הפעלה מחדש של האפליקציה בדרך כלל פותרת את זה. אם זה חוזר, ייצאו את נתוני האבחון מההגדרות ופנו לתמיכה.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "זה מפתח multisig. לא ניתן יהיה להוציא Kaspa שנשלח לחשבון שנוצר איתו. ב-KasSigner בחרו kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "זה חייב להיות הקוד מ-kpub as QR ב-KasSigner שלכם, לא kpub Multisig QR.";

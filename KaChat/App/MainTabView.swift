@@ -13,15 +13,8 @@ struct MainTabView: View {
     }
 
     private static func storeFailureMessage(from note: Notification) -> String {
-        let store = note.userInfo?["store"] as? String ?? "store"
         let detail = note.userInfo?["message"] as? String ?? ""
-        let what: String
-        switch store {
-        case "MessageStore": what = "your message history"
-        case "GroupStore": what = "your group chats"
-        default: what = "local data"
-        }
-        return "K couldn't open \(what) on this device. Messages will not be saved until it can. Restarting the app usually fixes this; if it keeps happening, export diagnostics from Settings and contact support.\n\n\(detail)"
+        return AppLocalization.string("K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support.") + "\n\n\(detail)"
     }
     /// Debounces the off-chat-tab discovery pause/resume so rapid tab-flipping can't thrash it.
     @State private var tabWorkTask: Task<Void, Never>?
@@ -144,6 +137,8 @@ struct MainTabView: View {
             chatService.startPolling()
             // kUSDT is checked while the app is open, so a token that arrives is announced
             TokenWallet.shared.startPolling()
+            // people's pictures, for their messages' notifications
+            SenderPictureSync.shared.start()
             // Posts notifications for the account just signed in: a fresh launch or a launch
             // after Log Out never started them, since `start()` refuses while signed out (audit
             // 2026-12-01 M7). It refuses Posts off and no indexer itself, and does nothing when
@@ -225,13 +220,15 @@ struct MainTabView: View {
         .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
         .modifier(PaymentRequestSheetPresenter())
+        // A gift link, from anywhere: a new account's waits for its Welcome Guide.
+        .modifier(KaspaGiftLinkPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in
             PendingTabRoute.pending = nil
             closePostsScreens()
             show(.kachatNames)
         }
-        // a Kaspa Hub card's link (`kachat.app/hub/<slug>`): that section, wherever it lives
+        // a Kaspa Hub card's link (`.../hub/<slug>`): that section, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openHubSection)) { _ in
             guard let tab = PendingTabRoute.pending else { return }
             PendingTabRoute.pending = nil

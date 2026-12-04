@@ -610,16 +610,15 @@ struct ChattingAddressManageView: View {
         if info?.isOutgoing == true {
             info!.amountSompi = moved ? changeTotal : toOthers
         }
+        let row = AddressHistoryKind(kind: tx.kind, isOutgoing: info?.isOutgoing, isMoved: moved, tint: info?.isOutgoing == true ? .red : .green)
         return HStack(spacing: 12) {
-            Image(systemName: info?.isOutgoing == true ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
-                .font(.title2)
-                .foregroundColor(info == nil ? .secondary : (info!.isOutgoing ? .red : .green))
+            row.icon
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(info == nil ? "Transaction" : (info!.isOutgoing ? (moved ? "Moved" : "Sent") : "Received"))
+                Text(row.title)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundColor(info == nil ? .secondary : (info!.isOutgoing ? .red : .green))
+                    .foregroundColor(row.color)
                 ForEach(Array(change.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: moved
                          ? String(format: AppLocalization.string("To %@"), line.label)
@@ -648,6 +647,9 @@ struct ChattingAddressManageView: View {
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundColor(info.isOutgoing ? .red : .green)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                 }
                 // The network fee this transaction paid (inputs minus outputs).
                 if let fee = tx.feeText() {
@@ -960,6 +962,14 @@ struct WithdrawKaspaView: View {
     /// Someone's payment request (a tapped or pasted link): its address is locked in, its amount
     /// and memo filled in. A request pasted into the recipient field does the same.
     var paymentRequest: PaymentRequest? = nil
+    /// Gift Kaspa (Wallet's Send, owner 2026-12-04): no one to name. It opens on the amount, with how long there is to
+    /// open it, the Kaspa goes to a contract address made for the link (`gift`), and it ends on its QR code.
+    var isGift = false
+    /// Covenants: what's sent leaves from this rule, which puts it on hold first. There is no From to pick, and the
+    /// fee is the network's.
+    var rule: Int? = nil
+    /// The pre-filled recipient can't be changed (Kaspa put under a rule).
+    var recipientIsFixed = false
     /// Opened from one address's history (its Send button): the Kaspa leaves from that address
     /// and the From section offers no other.
     var lockedSource: SendSource? = nil
@@ -974,9 +984,19 @@ struct WithdrawKaspaView: View {
     /// land. A site's request is answered "may have been sent" (4002) with the txid, and Swap's
     /// deposit is marked sent, so neither invites paying again (audit 2026-11-27 M1, M3).
     var onOutcomeUnknown: ((String) -> Void)? = nil
+    /// Right before it leaves.
+    var onWillSend: (() -> Void)? = nil
     /// A site's send ended "may have been sent" (4002): this sheet sends nothing more. A second
     /// transaction's id would never reach the page (audit 2026-12-01 L6).
     @State private var siteSendSettled = false
+
+    /// The gift's link and address, made again whenever its day changes.
+    @State private var gift: KaspaGiftDraft?
+    /// The send a rule put on hold: what the last screen says about it.
+    @State private var ruleHold: WaitingPeriodManager.Hold?
+    /// How long they have to open it, or the day picked instead.
+    @State private var giftLifetime: TimeInterval? = KaspaGift.usualLifetime
+    @State private var giftDay = Date().addingTimeInterval(14 * 86_400)
 
     /// The request this send pays, if any (`paymentRequest`, or one pasted in).
     @State private var activeRequest: PaymentRequest?
@@ -1055,7 +1075,7 @@ struct WithdrawKaspaView: View {
 
     /// The actual address to use (resolved from a KNS domain, or the direct input).
     private var effectiveAddress: String {
-        resolvedAddress ?? addressInput
+        gift?.address ?? resolvedAddress ?? addressInput
     }
 
     private var amountSompi: UInt64? {
@@ -1066,6 +1086,7 @@ struct WithdrawKaspaView: View {
     /// True once we have a usable recipient — either a resolved KNS domain or a directly
     /// valid Kaspa address (mirrors AddContactView.canAdd's precedence).
     private var hasValidRecipient: Bool {
+        if isGift { return gift != nil }
         if resolvedAddress != nil { return true }
         return isValidAddress && !isResolvingKNS
     }
@@ -1073,7 +1094,7 @@ struct WithdrawKaspaView: View {
     /// The swipe waits for the amount and the fee it shows to be the ones that will be sent: not
     /// while Max or the fee is being worked out again, and not when the fee couldn't be.
     private var canSend: Bool {
-        hasValidRecipient && amountSompi != nil && !isSending
+        hasValidRecipient && amountSompi != nil && !isSending && giftProblem == nil
             && !isEstimatingMax && !isEstimatingFee && feeError == nil && totalFeeSompi != nil
     }
 
@@ -1105,24 +1126,27 @@ struct WithdrawKaspaView: View {
     /// The three steps of a send: who it goes to, how much (on the app's own keypad, so no
     /// keyboard stays up), and a review where only the fee and coin control can change before
     /// swiping up to send.
-    private enum Step: Int { case recipient, from, amount, review, fee }
+    private enum Step: Int { case recipient, expiry, from, amount, review, fee, link }
 
     /// The step a send opens on: Compound UTXOs straight to the review (its recipient and amount
     /// are set), a payment request or a pre-filled recipient to From (or the amount, when From
     /// is fixed).
     private var initialStep: Step {
         if isCompoundMode || siteHost != nil { return .review }
+        if isGift { return .amount }
         if paymentRequest != nil || prefillAddress != nil { return afterRecipient }
         return .recipient
     }
 
     /// The step after To: From, unless the send's From is fixed (an address's own Send).
-    private var afterRecipient: Step { lockedSource == nil ? .from : .amount }
+    private var afterRecipient: Step { lockedSource == nil && rule == nil ? .from : .amount }
 
     private var currentStep: Step { step ?? initialStep }
 
     private var screenTitle: String {
-        isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil ? "Payment Request" : "Send Kaspa")
+        if isGift { return "Gift Kaspa" }
+        if recipientIsFixed { return "Add Kaspa" }
+        return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil ? "Payment Request" : "Send Kaspa")
     }
 
     /// Where Back goes from a step; nil for the first one. A payment request opened from a link
@@ -1130,12 +1154,15 @@ struct WithdrawKaspaView: View {
     private func backStep(from step: Step) -> Step? {
         switch step {
         case .recipient: return nil
-        case .from: return paymentRequest != nil ? nil : .recipient
+        case .expiry: return .amount
+        case .from: return isGift ? .amount : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
         case .amount:
-            if lockedSource == nil { return .from }
+            if isGift { return nil }
+            if lockedSource == nil, rule == nil { return .from }
             return (isCompoundMode || paymentRequest != nil) ? nil : .recipient
         case .review: return (isCompoundMode || siteHost != nil) ? nil : .amount
         case .fee: return .review
+        case .link: return nil
         }
     }
 
@@ -1150,7 +1177,9 @@ struct WithdrawKaspaView: View {
             fiatAmountState.reset()
             usedMax = false
         }
-        stepForward = next.rawValue > currentStep.rawValue
+        // a gift's From and its calendar are opened from the amount, and go back to it
+        stepForward = isGift && (next == .from || next == .expiry) ? true
+            : isGift && (currentStep == .from || currentStep == .expiry) ? false : next.rawValue > currentStep.rawValue
         // The leaving step re-renders with the new direction before it animates out.
         DispatchQueue.main.async {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = next }
@@ -1169,7 +1198,17 @@ struct WithdrawKaspaView: View {
     }
 
     private var canContinueFromAmount: Bool {
-        hasValidRecipient && amountSompi != nil && !exceedsBalance && !isEstimatingMax
+        hasValidRecipient && amountSompi != nil && !exceedsBalance && !isEstimatingMax && giftProblem == nil
+            && (rule == nil || feeError == nil)
+    }
+
+    /// Too little to be given as a gift, or put under a rule.
+    private var giftProblem: String? {
+        if recipientIsFixed, let amountSompi, amountSompi < WaitingPeriod.minimumDepositSompi {
+            return String(format: AppLocalization.string("Add at least %@."), WaitingPeriodText.amount(WaitingPeriod.minimumDepositSompi))
+        }
+        guard isGift, let amountSompi, amountSompi < KaspaGift.minimumSompi else { return nil }
+        return String(format: AppLocalization.string("A gift needs at least %@."), "\(KaspaUnit.plain(KaspaGift.minimumSompi)) \(KaspaUnit.symbol)")
     }
 
     var body: some View {
@@ -1178,6 +1217,8 @@ struct WithdrawKaspaView: View {
                 switch currentStep {
                 case .recipient:
                     recipientStep.transition(stepTransition)
+                case .expiry:
+                    expiryStep.transition(stepTransition)
                 case .from:
                     fromStep.transition(stepTransition)
                 case .amount:
@@ -1186,6 +1227,8 @@ struct WithdrawKaspaView: View {
                     reviewStep.transition(stepTransition)
                 case .fee:
                     feeStep.transition(stepTransition)
+                case .link:
+                    giftLinkStep.transition(stepTransition)
                 }
             }
             .ignoresKeyboardWhileSliding(stepSlide)
@@ -1200,6 +1243,12 @@ struct WithdrawKaspaView: View {
             // the From address's balance: the amount's Available and its check
             .task(id: source) {
                 sourceBalanceSompi = nil
+                if let rule {
+                    await WaitingPeriodManager.shared.refresh()
+                    guard !Task.isCancelled else { return }
+                    sourceBalanceSompi = WaitingPeriodManager.shared.balances[rule]
+                    return
+                }
                 guard let address = source.address else { return }
                 // A failed read says nothing about the balance: left unknown, not shown as 0.
                 let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
@@ -1237,6 +1286,22 @@ struct WithdrawKaspaView: View {
                 isEstimatingFee = true
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 guard !Task.isCancelled else { return }
+                if let rule {
+                    do {
+                        let quote = try await WaitingPeriodManager.shared.quote(rule, amount: amountSompi, to: effectiveAddress)
+                        guard !Task.isCancelled else { return }
+                        normalFeeSompi = quote.fee
+                        builtFeeSompi = quote.fee
+                        feeError = nil
+                    } catch {
+                        guard !Task.isCancelled else { return }
+                        normalFeeSompi = nil
+                        builtFeeSompi = nil
+                        feeError = UserFacingError.message(for: error)
+                    }
+                    isEstimatingFee = false
+                    return
+                }
                 let index = source.spendingIndex
                 let recipient = effectiveAddress
                 let coins = manualUtxos
@@ -1280,6 +1345,7 @@ struct WithdrawKaspaView: View {
                 if let lockedSource, source != lockedSource {
                     source = lockedSource
                 }
+                if isGift, gift == nil { makeGift() }
                 if isCompoundMode {
                     addressInput = fromAddress
                     isValidAddress = true
@@ -1334,15 +1400,21 @@ struct WithdrawKaspaView: View {
                        onBack: backStep(from: .amount).map { back in { go(to: back) } },
                        onCancel: { dismiss() }, continueTitle: "Review",
                        canContinue: canContinueFromAmount) {
+            // its time counts from now, not from when this opened
+            if isGift, !makeGift() { return }
             go(to: .review)
         } content: {
             VStack(spacing: 0) {
-                VStack(spacing: 8) {
-                    recipientChip
-                    fromChip
+                if isGift {
+                    giftSetup
+                } else {
+                    VStack(spacing: 8) {
+                        recipientChip
+                        fromChip
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
 
                 if let activeRequest {
                     // A request's amount is fixed: no keypad, the request itself instead.
@@ -1367,7 +1439,7 @@ struct WithdrawKaspaView: View {
                         isEstimatingMax: isEstimatingMax,
                         maxEnabled: hasValidRecipient,
                         footnote: amountFootnote,
-                        footnoteIsError: exceedsBalance || errorMessage != nil,
+                        footnoteIsError: exceedsBalance || errorMessage != nil || giftProblem != nil || (rule != nil && feeError != nil),
                         onMax: setMaxAmount,
                         onKeyTyped: {
                             usedMax = false
@@ -1384,6 +1456,8 @@ struct WithdrawKaspaView: View {
     private var amountFootnote: String? {
         if let errorMessage { return errorMessage }
         if exceedsBalance { return AppLocalization.string("This is more than the address you're sending from holds.") }
+        if let giftProblem { return giftProblem }
+        if rule != nil, amountSompi != nil, let feeError { return feeError }
         if usedMax && maxCapped { return maxCappedNote }
         guard let sourceBalanceSompi else { return nil }
         return KaspaUnit.label(String(format: AppLocalization.string("Available: %@ KAS"), locale: AppLocalization.locale, formatKasTrimmed(sourceBalanceSompi)))
@@ -1399,6 +1473,136 @@ struct WithdrawKaspaView: View {
         }
         return String(format: AppLocalization.string("Max is what one transaction can carry: its largest %d coins. Compound UTXOs combines the rest."),
                       locale: AppLocalization.locale, limit)
+    }
+
+    // MARK: A gift's setup, its calendar and its QR code
+
+    /// Over the keypad: where the Kaspa leaves from (a tap changes it) and how long there is to open the gift.
+    private var giftSetup: some View {
+        VStack(spacing: 12) {
+            Button {
+                Haptics.impact(.light)
+                go(to: .from)
+            } label: {
+                HStack(spacing: 8) {
+                    Text("From").foregroundColor(.secondary)
+                    Text(verbatim: sourceTitle).fontWeight(.semibold).foregroundColor(.primary).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundColor(.accentColor)
+                }
+                .font(.subheadline)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background(sendKaspaGlass(cornerRadius: 18))
+            }
+            .buttonStyle(.plain)
+            VStack(spacing: 8) {
+                Text("How long do they have to open it?")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(KaspaGift.lifetimes, id: \.self) { lifetime in
+                            lifetimePill(KaspaGiftText.length(lifetime), isPicked: giftLifetime == lifetime) {
+                                giftLifetime = lifetime
+                                makeGift()
+                            }
+                        }
+                        lifetimePill(giftLifetime == nil ? KaspaGiftText.shortDay(gift?.link.expiresAt ?? UInt64(giftExpiry.timeIntervalSince1970) * 1000)
+                                     : AppLocalization.string("Choose a Date"), isPicked: giftLifetime == nil) { go(to: .expiry) }
+                    }
+                    .padding(.horizontal, 20)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func lifetimePill(_ title: String, isPicked: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            withAnimation(.easeInOut(duration: 0.2)) { action() }
+        } label: {
+            Text(verbatim: title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(isPicked ? .black : .primary)
+                .lineLimit(1)
+                .padding(.vertical, 9)
+                .padding(.horizontal, 14)
+                .background(Capsule().fill(isPicked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial)))
+                .overlay(Capsule().stroke(Color.accentColor.opacity(isPicked ? 0 : 0.35), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isPicked ? .isSelected : [])
+    }
+
+    private var expiryStep: some View {
+        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
+                       onBack: { go(to: .amount) }, onCancel: { dismiss() }, canContinue: true) {
+            giftLifetime = nil
+            makeGift()
+            go(to: .amount)
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    SendStepQuestion(text: "How long do they have to open it?")
+                    DatePicker("Choose a Date", selection: $giftDay,
+                               in: Date().addingTimeInterval(3600)...Date().addingTimeInterval(KaspaGift.longest))
+                        .datePickerStyle(.graphical)
+                        .labelsHidden()
+                        .environment(\.locale, AppLocalization.locale)
+                        .padding(10)
+                        .background(sendKaspaGlass(cornerRadius: 16))
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+        }
+    }
+
+    private var giftExpiry: Date {
+        giftLifetime.map { Date().addingTimeInterval($0) } ?? max(giftDay, Date().addingTimeInterval(3600))
+    }
+
+    /// What it all was for: the code to scan beside you, and the link for anyone else.
+    private var giftLinkStep: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Your Gift Is Ready"))
+            ScrollView {
+                VStack(spacing: 18) {
+                    if let gift {
+                        VStack(spacing: 4) {
+                            if let amountSompi {
+                                Text(verbatim: "\(formatKasTrimmed(amountSompi)) \(KaspaUnit.symbol)")
+                                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                                    .monospacedDigit()
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.5)
+                            }
+                            Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(gift.link.expiresAt)))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        KaspaGiftQR(link: gift.link)
+                        Text("You'll find it again in Wallet > Kaspa Gifts.")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+            }
+        }
+        .qrScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            SendContinueButton(title: "Done", isEnabled: true) {
+                dismiss()
+                onComplete?()
+            }
+        }
     }
 
     // MARK: Step 2 - From
@@ -1473,7 +1677,7 @@ struct WithdrawKaspaView: View {
 
     /// The recipient's name: the domain it resolved from, else its Address Book name.
     private var recipientName: String? {
-        resolvedDomain ?? AddressBookManager.shared.entry(for: effectiveAddress)?.customName
+        return resolvedDomain ?? AddressBookManager.shared.entry(for: effectiveAddress)?.customName
             ?? (effectiveAddress == prefillAddress ? prefillName : nil)
     }
 
@@ -1488,9 +1692,11 @@ struct WithdrawKaspaView: View {
             isBusy: isSending,
             isEnabled: canSend,
             amountSompi: amountSompi,
-            recipient: isCompoundMode ? nil : (resolvedDomain ?? effectiveAddress),
+            recipient: isCompoundMode || isGift ? nil : (resolvedDomain ?? effectiveAddress),
             sent: sentTransaction,
             failureMessage: errorMessage,
+            labels: rule == nil ? .send : .hold,
+            outcome: ruleHold.map { AnyView(WaitingPeriodOutcome(hold: $0)) },
             onDone: {
                 sentTransaction = nil
                 dismiss()
@@ -1508,11 +1714,17 @@ struct WithdrawKaspaView: View {
                         reviewRow("To") {
                             Text("This address (consolidating)")
                         }
+                    } else if isGift {
+                        reviewRow("To") {
+                            Text("Whoever Opens It First").fontWeight(.semibold)
+                        }
                     } else {
                         SendReviewParty(label: "To", address: effectiveAddress, name: recipientName, isRecipient: true)
                     }
                     Divider()
-                    if let address = isCompoundMode ? fromAddress : source.address {
+                    if let rule {
+                        reviewRow("From") { Text(verbatim: WaitingPeriodText.title(rule)).fontWeight(.semibold) }
+                    } else if let address = isCompoundMode ? fromAddress : source.address {
                         SendReviewParty(label: "From", address: address, fallbackName: sourceTitle)
                     } else {
                         reviewRow("From") {
@@ -1540,8 +1752,26 @@ struct WithdrawKaspaView: View {
                     requestSummary(activeRequest)
                 }
 
+                if let gift {
+                    Label {
+                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(gift.link.expiresAt)))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "gift.fill").foregroundColor(.accentColor)
+                    }
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if let rule {
+                    ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule)))
+                } else if recipientIsFixed {
+                    ruleNote(AppLocalization.string("From then on it can only be sent from Covenants, and always waits first. That goes for you too."))
+                }
+
                 // The only things that can still change: the fee and the coins it spends.
-                SendFeeControls(
+                if rule == nil { SendFeeControls(
                     feeTier: $feeTier,
                     isEditingFee: $isEditingFee,
                     customFeeText: $customFeeText,
@@ -1554,7 +1784,7 @@ struct WithdrawKaspaView: View {
                     coinControlSummary: coinControlSummary(manualUtxos),
                     onCoinControl: { showCoinControl = true },
                     onEditFee: openFeeEditor
-                )
+                ) }
 
                 if coinsLeftBehind > 0 {
                     Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
@@ -1601,6 +1831,17 @@ struct WithdrawKaspaView: View {
         }
     }
 
+    private func ruleNote(_ text: String) -> some View {
+        Label {
+            Text(verbatim: text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "hourglass").foregroundColor(.accentColor)
+        }
+        .font(.footnote)
+        .foregroundColor(.secondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func openFeeEditor() {
         guard let totalFeeSompi else { return }
         feeDraft = formatKasTrimmed(totalFeeSompi)
@@ -1610,7 +1851,7 @@ struct WithdrawKaspaView: View {
     /// The amount being sent, big, with its value in your currency under it.
     private var reviewAmount: some View {
         VStack(spacing: 6) {
-            Text(isCompoundMode ? "Consolidating" : "You're sending")
+            Text(isCompoundMode ? "Consolidating" : gift != nil ? "You're giving" : "You're sending")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
             if let amountSompi {
@@ -1645,6 +1886,7 @@ struct WithdrawKaspaView: View {
 
     private var sourceTitle: String {
         if isCompoundMode { return AppLocalization.string("This address") }
+        if let rule { return WaitingPeriodText.title(rule) }
         switch source {
         case .chatting: return AppLocalization.string("Chatting Address")
         case .spending(_, _, let label): return label
@@ -1672,8 +1914,13 @@ struct WithdrawKaspaView: View {
 
         // A payment request pasted in fills in everything it carries: only when the paste is the
         // link and nothing else, never one found inside some longer text.
-        if !isCompoundMode, let match = KaChatInternalLink.match(in: trimmed), match.coversWholeMessage,
+        if !isCompoundMode, !isGift, let match = KaChatInternalLink.match(in: trimmed), match.coversWholeMessage,
            case .paymentRequest(let request) = match.link {
+            // a send on hold only pays an address: nothing of the request goes with it
+            if rule != nil {
+                addressInput = request.address
+                return
+            }
             apply(request)
             if currentStep == .recipient { go(to: afterRecipient) }
             return
@@ -1788,6 +2035,20 @@ struct WithdrawKaspaView: View {
         let coins = manualUtxos
         let request = UUID()
         maxRequest = request
+        if let rule {
+            Task {
+                do {
+                    let most = try await WaitingPeriodManager.shared.quote(rule, amount: nil, to: recipient)
+                    guard maxRequest == request else { return }
+                    amountInput = fiatAmountState.setMaxSompi(most.amount, priceInCurrency: priceModel.currentPriceUsd)
+                } catch {
+                    guard maxRequest == request else { return }
+                    errorMessage = UserFacingError.message(for: error)
+                }
+                isEstimatingMax = false
+            }
+            return
+        }
         Task {
             do {
                 func maxSend(extra: UInt64) async throws -> (amountSompi: UInt64, cappedAtInputLimit: Bool) {
@@ -1813,7 +2074,11 @@ struct WithdrawKaspaView: View {
                 await MainActor.run {
                     // a newer Max (another speed tapped meanwhile) decides the amount
                     guard maxRequest == request else { return }
-                    amountInput = fiatAmountState.setMaxSompi(result.amountSompi, priceInCurrency: priceModel.currentPriceUsd)
+                    // a gift leaves enough behind for the note that brings it back from the words
+                    let reserve = KaspaGift.messageReserveSompi.addingSaturated(1_000_000)
+                    let kept = isGift && source == .chatting && !result.cappedAtInputLimit
+                        && result.amountSompi >= reserve.addingSaturated(KaspaGift.minimumSompi) ? reserve : 0
+                    amountInput = fiatAmountState.setMaxSompi(result.amountSompi > kept ? result.amountSompi - kept : 0, priceInCurrency: priceModel.currentPriceUsd)
                     maxCapped = result.cappedAtInputLimit
                     isEstimatingMax = false
                 }
@@ -1844,9 +2109,24 @@ struct WithdrawKaspaView: View {
         customExtraFeeSompi = totalSompi > normalFeeSompi ? totalSompi - normalFeeSompi : 0
     }
 
+    /// The link and its address, for the time picked.
+    @discardableResult
+    private func makeGift() -> Bool {
+        guard let draft = KaspaGiftDraft(until: giftExpiry) else {
+            Haptics.error()
+            errorMessage = AppLocalization.string("Sign in again to do this.")
+            return false
+        }
+        errorMessage = nil
+        gift = draft
+        return true
+    }
+
     private func send() {
         // one send at a time: a second swipe or activation must never build a second transaction
         guard let amountSompi, !isSending else { return }
+        // a gift only ever goes to the address made for it
+        guard !isGift || gift != nil else { return }
         // a site's payment that may already have gone out is never sent a second time from here
         guard !siteSendSettled else { return }
         // the source is acted on by index: refuse if that index isn't the address shown (an
@@ -1864,6 +2144,25 @@ struct WithdrawKaspaView: View {
         let expectedFee = totalFeeSompi
         let request = activeRequest
         let spendingIndex = source.spendingIndex
+        if let rule {
+            let name = recipientName
+            Task {
+                do {
+                    try await SendFailureSimulation.failIfEnabled()
+                    let hold = try await WaitingPeriodManager.shared.start(rule, amount: amountSompi, to: recipient, name: name, expectedFee: expectedFee)
+                    ruleHold = hold
+                    isSending = false
+                    sentTransaction = SentTransaction(txId: hold.txId, amountSompi: amountSompi, recipient: name ?? recipient)
+                } catch {
+                    isSending = false
+                    errorMessage = error is SendOutcomeUnknownError ? SendOutcomeUnknownError.message : UserFacingError.message(for: error)
+                    if error is SendFeeChangedError { feeRefresh += 1 }
+                }
+            }
+            return
+        }
+        if let gift { KaspaGiftManager.shared.willSend(gift, amountSompi: amountSompi) }
+        onWillSend?()
         Task {
             do {
                 try await SendFailureSimulation.failIfEnabled()
@@ -1897,6 +2196,12 @@ struct WithdrawKaspaView: View {
                 await MainActor.run {
                     isSending = false
                     onSent?(txId)
+                    if let gift {
+                        KaspaGiftManager.shared.didSend(gift, txId: txId)
+                        // straight to its QR code and link, no Sent in between
+                        go(to: .link)
+                        return
+                    }
                     sentTransaction = SentTransaction(
                         txId: txId,
                         amountSompi: amountSompi,
@@ -1915,6 +2220,8 @@ struct WithdrawKaspaView: View {
                         errorMessage = SendOutcomeUnknownError.message
                         if siteHost != nil { siteSendSettled = true }
                         onOutcomeUnknown?(unknown.txId)
+                        // its address says whether it went; the message follows if it did
+                        if let gift { KaspaGiftManager.shared.didLose(gift) }
                     } else {
                         errorMessage = UserFacingError.message(for: error)
                     }

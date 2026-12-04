@@ -4,7 +4,15 @@ import AVFoundation
 /// A view that scans QR codes using the device camera
 struct QRScannerView: View {
     @Environment(\.dismiss) private var dismiss
+    var title: LocalizedStringKey = "Scan QR Code"
+    var hint: LocalizedStringKey = "Point camera at a QR code"
+    /// A screen's first step rather than a sheet of its own: it stays up after a scan, with Paste beside Cancel.
+    var isStep = false
+    /// Why a code won't do: shown over the camera, which goes on looking. Nil takes it.
+    var refusal: (String) -> String? = { _ in nil }
     let onScan: (String) -> Void
+
+    @State private var refused: String?
 
     @State private var isAuthorized = false
     @State private var showPermissionDenied = false
@@ -13,7 +21,7 @@ struct QRScannerView: View {
         NavigationStack {
             ZStack {
                 if isAuthorized {
-                    QRScannerRepresentable(onScan: handleScan)
+                    QRScannerRepresentable(onScan: take)
                         .ignoresSafeArea()
 
                     // Scanning overlay
@@ -28,13 +36,23 @@ struct QRScannerView: View {
 
                         Spacer()
 
-                        Text("Point camera at a QR code")
-                            .font(.headline)
-                            .foregroundColor(.white)
-                            .padding()
-                            .background(.ultraThinMaterial)
-                            .cornerRadius(8)
-                            .padding(.bottom, 50)
+                        VStack(spacing: 8) {
+                            Text(hint)
+                                .font(.headline)
+                                .foregroundColor(.white)
+                            if let refused {
+                                Text(verbatim: refused)
+                                    .font(.subheadline)
+                                    .foregroundColor(.orange)
+                            }
+                        }
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding()
+                        .background(.ultraThinMaterial)
+                        .cornerRadius(8)
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 50)
                     }
                 } else if showPermissionDenied {
                     VStack(spacing: 20) {
@@ -58,18 +76,31 @@ struct QRScannerView: View {
                             }
                         }
                         .buttonStyle(.borderedProminent)
+
+                        // Paste works without the camera
+                        if let refused {
+                            Text(verbatim: refused)
+                                .font(.subheadline)
+                                .foregroundColor(.orange)
+                                .multilineTextAlignment(.center)
+                        }
                     }
                     .padding()
                 } else {
                     ProgressView("Requesting camera access...")
                 }
             }
-            .navigationTitle("Scan QR Code")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") {
                         dismiss()
+                    }
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if isStep {
+                        Button("Paste") { _ = take(UIPasteboard.general.string ?? "") }
                     }
                 }
             }
@@ -100,20 +131,27 @@ struct QRScannerView: View {
         }
     }
 
-    private func handleScan(_ code: String) {
+    /// False when the code won't do and the camera should go on.
+    private func take(_ code: String) -> Bool {
+        if let why = refusal(code) {
+            if refused != why { Haptics.error() }
+            refused = why
+            return false
+        }
         // Provide haptic feedback
         let generator = UINotificationFeedbackGenerator()
         generator.notificationOccurred(.success)
 
         onScan(code)
-        dismiss()
+        if !isStep { dismiss() }
+        return true
     }
 }
 
 // MARK: - UIKit Scanner Wrapper
 
 private struct QRScannerRepresentable: UIViewControllerRepresentable {
-    let onScan: (String) -> Void
+    let onScan: (String) -> Bool
 
     func makeUIViewController(context: Context) -> QRScannerViewController {
         let controller = QRScannerViewController()
@@ -125,7 +163,7 @@ private struct QRScannerRepresentable: UIViewControllerRepresentable {
 }
 
 private class QRScannerViewController: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
-    var onScan: ((String) -> Void)?
+    var onScan: ((String) -> Bool)?
 
     private var captureSession: AVCaptureSession?
     private var previewLayer: AVCaptureVideoPreviewLayer?
@@ -210,8 +248,7 @@ private class QRScannerViewController: UIViewController, AVCaptureMetadataOutput
         }
 
         hasScanned = true
-        stopScanning()
-        onScan?(code)
+        if onScan?(code) == false { hasScanned = false } else { stopScanning() }
     }
 }
 

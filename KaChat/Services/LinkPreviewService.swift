@@ -14,9 +14,9 @@ import UIKit
 ///
 /// | Target         | Custom scheme                  | Universal link                                    |
 /// |----------------|--------------------------------|---------------------------------------------------|
-/// | Profile          | `kachat://profile/<address>`   | `https://kachat.app/u/<address>`                  |
-/// | KaPost post      | `kachat://kapost/<txid>` (or `kaposts://kapost/<txid>`) | `https://kachat.app/post/<txid>` |
-/// | Payment request  | `kachat://pay/<address>?amount=<KAS>&memo=<text>[&chat=1]&by=<address>&sig=<hex>` | `https://kachat.app/pay/<address>?…` |
+/// | Profile          | `kachat://profile/<address>`   | `https://share.kdigitalfreedom.app/u/<address>`                  |
+/// | KaPost post      | `kachat://kapost/<txid>` (or `kaposts://kapost/<txid>`) | `https://share.kdigitalfreedom.app/post/<txid>` |
+/// | Payment request  | `kachat://pay/<address>?amount=<KAS>&memo=<text>[&chat=1]&by=<address>&sig=<hex>` | `https://share.kdigitalfreedom.app/pay/<address>?…` |
 ///
 /// `<address>` is a full Kaspa address; in the universal form a mainnet address may drop its
 /// `kaspa:` prefix (the app writes it without, so the link reads cleanly), and a missing
@@ -39,18 +39,23 @@ enum KaChatInternalLink: Equatable {
     /// (`PaymentRequest`).
     case paymentRequest(PaymentRequest)
     /// A Kaspa Hub card (Explorer, KaPlay, Portfolio...): opens that section, wherever it lives
-    /// (2026-11-25: a hold on a Hub card copies it). `https://kachat.app/hub/<AppTab.linkSlug>`.
+    /// (2026-11-25: a hold on a Hub card copies it). `https://share.kdigitalfreedom.app/hub/<AppTab.linkSlug>`.
     case hubSection(AppTab)
+    /// A Kaspa Gift anyone with the link can open: `https://share.kdigitalfreedom.app/gift/open#<code>`.
+    case gift(KaspaGiftLink)
 
-    /// The universal-link host - the only host the app ever writes into a share. With KaChat
-    /// installed iOS opens these links in the app; without it, kachat.app shows the profile or
+    /// The universal-link host - the only host the app ever writes into a share (owner, 2026-12-04;
+    /// `kachat.app` before). With K installed iOS opens these links in the app; without it, the site shows the profile or
     /// request with the download buttons, and unfurls a preview in every chat app
     /// (see KACHAT_APP_LINKS.md).
-    static let universalLinkHost = "kachat.app"
+    static let universalLinkHost = "share.kdigitalfreedom.app"
+
+    /// Read and opened as ours: `kachat.app` too, for every link shared before and the other apps' until they move.
+    static let linkHosts: Set<String> = [universalLinkHost, "kachat.app"]
 
     /// The one profile link every share button hands out - your own (Profile, beside the title)
     /// and anyone else's (User Info > Share) - so the two can never drift apart:
-    /// `https://kachat.app/u/<address without kaspa:>`, lowercased and trimmed.
+    /// `https://share.kdigitalfreedom.app/u/<address without kaspa:>`, lowercased and trimmed.
     static func profileShareURL(for address: String) -> URL? {
         let normalized = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalized.isEmpty else { return nil }
@@ -72,17 +77,19 @@ enum KaChatInternalLink: Equatable {
             return "https://\(Self.universalLinkHost)/broadcast/\(channel)"
         case .hubSection(let tab):
             return "https://\(Self.universalLinkHost)/hub/\(tab.linkSlug ?? "")"
+        case .gift(let link):
+            return link.url?.absoluteString ?? ""
         }
     }
 
-    /// The link a hold on a Kaspa Hub card copies: `https://kachat.app/hub/<slug>`. Nil for a tab
+    /// The link a hold on a Kaspa Hub card copies: `https://share.kdigitalfreedom.app/hub/<slug>`. Nil for a tab
     /// that isn't a Hub card (the dock's).
     static func hubSectionShareURL(for tab: AppTab) -> URL? {
         guard tab.linkSlug != nil else { return nil }
         return URL(string: KaChatInternalLink.hubSection(tab).universalLinkString)
     }
 
-    /// What sharing a public chat room copies - one human line and the kachat.app
+    /// What sharing a public chat room copies - one human line and the https
     /// link. Only the https form goes out: it previews everywhere and opens the app when it
     /// is installed, and a bare `kachat://` line previews nowhere. Single definition so the
     /// room screen's Share button and the list row's share menu can't drift apart.
@@ -117,6 +124,7 @@ enum KaChatInternalLink: Equatable {
             case "kapost": return kaPostLink(rawTxId: payload)
             case "broadcast": return publicChatLink(rawChannel: payload)
             case "hub": return AppTab(linkSlug: payload).map { .hubSection($0) }
+            case "gift": return url.fragment.flatMap { KaspaGiftLink(code: $0) }.map { .gift($0) }
             default: return nil
             }
         case "kapay", "kachatwallet":
@@ -141,13 +149,14 @@ enum KaChatInternalLink: Equatable {
         case "http", "https":
             var host = url.host?.lowercased() ?? ""
             if host.hasPrefix("www.") { host.removeFirst(4) }
-            guard host == universalLinkHost, parts.count == 2 else { return nil }
+            guard linkHosts.contains(host), parts.count == 2 else { return nil }
             switch parts[0].lowercased() {
             case "u": return profileLink(rawAddress: parts[1])
             case "pay": return PaymentRequest(rawAddress: parts[1], url: url).map { .paymentRequest($0) }
             case "post": return kaPostLink(rawTxId: parts[1])
             case "broadcast": return publicChatLink(rawChannel: parts[1])
             case "hub": return AppTab(linkSlug: parts[1]).map { .hubSection($0) }
+            case "gift": return url.fragment.flatMap { KaspaGiftLink(code: $0) }.map { .gift($0) }
             default: return nil
             }
         default:
@@ -252,7 +261,7 @@ enum KaChatInternalLink: Equatable {
     /// universal form is matched here too so it is claimed as INTERNAL before the generic
     /// preview path can fetch it over the network.
     private static let pattern =
-        #"(?:kachat://(?:profile|pay|kapost|broadcast|hub)/|kapay://(?:profile|pay)/|kaposts://(?:kapost|broadcast)/|https?://(?:www\.)?kachat\.app/(?:u|pay|post|broadcast|hub)/)[^\s<>"']+"#
+        #"(?:kachat://(?:profile|pay|kapost|broadcast|hub|gift)/|kapay://(?:profile|pay)/|kaposts://(?:kapost|broadcast)/|https?://(?:(?:www\.)?kachat\.app|share\.kdigitalfreedom\.app)/(?:u|pay|post|broadcast|hub|gift)/)[^\s<>"']+"#
 
     private static let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
 
@@ -284,7 +293,7 @@ enum KaChatInternalLink: Equatable {
         // Cheap bail-out before paying for the regex: neither form can appear without one of
         // these two literals, and the overwhelming majority of messages contain neither.
         let lowered = text.lowercased()
-        guard lowered.contains("kachat://") || lowered.contains("kapay://") || lowered.contains("kaposts://") || lowered.contains(universalLinkHost) else { return nil }
+        guard lowered.contains("kachat://") || lowered.contains("kapay://") || lowered.contains("kaposts://") || linkHosts.contains(where: { lowered.contains($0) }) else { return nil }
         guard let regex else { return nil }
         let ns = text as NSString
         let full = NSRange(location: 0, length: ns.length)
@@ -312,7 +321,7 @@ enum KaChatInternalLink: Equatable {
 /// exact amount and what it's for. Made from Profile's send / receive button > Request Payment; pasting one anywhere in
 /// KaChat, or tapping one, opens Send Kaspa with it filled in.
 ///
-/// `https://kachat.app/pay/<address>?amount=<KAS>&memo=<text>&chat=1` (or `kachat://pay/...`):
+/// `https://share.kdigitalfreedom.app/pay/<address>?amount=<KAS>&memo=<text>&chat=1` (or `kachat://pay/...`):
 /// - the address without `kaspa:` on mainnet (like profile links), with `kaspatest:` on testnet;
 /// - `amount` in KAS, at most 8 decimals, "." as the separator;
 /// - `memo` optional, at most `memoLimit` characters;
@@ -475,7 +484,9 @@ struct PaymentRequest: Equatable, Identifiable {
     }
 
     static func cleanMemo(_ memo: String) -> String {
-        let scalars = memo.unicodeScalars.filter { scalar in
+        // Unicode's own line breaks too: a memo made of them pushed what's under it off the screen
+        let oneLine = memo.replacingOccurrences(of: "\u{2028}", with: " ").replacingOccurrences(of: "\u{2029}", with: " ")
+        let scalars = oneLine.unicodeScalars.filter { scalar in
             let category = scalar.properties.generalCategory
             if category == .control || category == .format { return false }
             switch scalar.value {
@@ -646,7 +657,7 @@ enum KaPostLinkPreviewPolicy {
         "coindesk.com", "cointelegraph.com", "decrypt.co", "theblock.co",
         "coingecko.com", "coinmarketcap.com",
         // Kaspa and KaChat
-        "kaspa.org", "kas.fyi", "kaspa.stream", "kachat.app",
+        "kaspa.org", "kas.fyi", "kaspa.stream", "kachat.app", "kdigitalfreedom.app",
     ]
 
     // Every endpoint a preview fetches is on `allowedDomains` itself, so there is no list of
@@ -1502,17 +1513,18 @@ actor LinkPreviewService {
     }
 
     private func parse(html: String, url: URL) -> LinkPreviewData? {
-        let title = metaContent(property: "og:title", in: html) ?? titleTag(in: html)
-        let description = metaContent(property: "og:description", in: html) ?? metaContent(name: "description", in: html)
+        let page = PageHead(html)
+        let title = page.meta["og:title"] ?? page.title
+        let description = page.meta["og:description"] ?? page.meta["description"]
         // Entities decoded BEFORE the URL is used: an HTML attribute writes `&` as `&amp;`, and a
         // signed CDN link (Instagram's cdninstagram `...&oh=...&oe=...`) left as `&amp;oh=` loses
         // its signature - the CDN answered 403 to every Instagram preview image (checked
         // 2026-10-22: raw 403, decoded 200). Desktop always decoded it, so it showed the picture.
-        let imageURLString = metaContent(property: "og:image", in: html)
+        let imageURLString = page.meta["og:image"]
             .map { resolveURLString($0.htmlEntityDecoded, relativeTo: url) }
             // https only: a file:, data: or plain http: image never loads
             .flatMap { URL(string: $0)?.scheme?.lowercased() == "https" ? $0 : nil }
-        let siteName = metaContent(property: "og:site_name", in: html) ?? url.host
+        let siteName = page.meta["og:site_name"] ?? url.host
 
         guard title != nil || description != nil || imageURLString != nil else {
             AppLog.log("[LinkPreview] no og: tags found in %d chars of HTML for %@", html.count, LinkPreviewService.logLabel(url))
@@ -1528,45 +1540,112 @@ actor LinkPreviewService {
         )
     }
 
-    /// Matches `<meta property="og:title" content="...">` in either attribute order, single or
-    /// double quotes - real-world OG tags aren't consistent about ordering/quoting.
-    private func metaContent(property: String, in html: String) -> String? {
-        metaContent(attribute: "property", value: property, in: html)
-    }
+    /// What a page says about itself: its `<meta>` tags and title, read in one pass. The patterns used before took time
+    /// growing with the square of the page, so a page made for it stopped every preview (audit 2026-12-04 M12).
+    struct PageHead {
+        /// By `property` or `name`, in lower case: the first of each.
+        private(set) var meta: [String: String] = [:]
+        private(set) var title: String?
 
-    private func metaContent(name: String, in html: String) -> String? {
-        metaContent(attribute: "name", value: name, in: html)
-    }
+        private static let maxTag = 8_192
+        private static let maxTags = 400
 
-    private func metaContent(attribute: String, value: String, in html: String) -> String? {
-        let escapedValue = NSRegularExpression.escapedPattern(for: value)
-        let patterns = [
-            #"<meta[^>]+\#(attribute)=["']\#(escapedValue)["'][^>]+content=["']([^"']*)["']"#,
-            #"<meta[^>]+content=["']([^"']*)["'][^>]+\#(attribute)=["']\#(escapedValue)["']"#
-        ]
-        for pattern in patterns {
-            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { continue }
-            let range = NSRange(html.startIndex..<html.endIndex, in: html)
-            if let match = regex.firstMatch(in: html, options: [], range: range),
-               let contentRange = Range(match.range(at: 1), in: html) {
-                let raw = String(html[contentRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-                return raw.isEmpty ? nil : raw
+        init(_ html: String) {
+            let bytes = Array(html.utf8)
+            let metaName = Array("meta".utf8)
+            let titleName = Array("title".utf8)
+            let bodyName = Array("body".utf8)
+            var at = 0
+            var tags = 0
+            while at < bytes.count, tags < Self.maxTags {
+                guard bytes[at] == UInt8(ascii: "<") else {
+                    at += 1
+                    continue
+                }
+                if Self.hasName(metaName, bytes, at + 1) {
+                    tags += 1
+                    at = readMeta(bytes, from: at + 5)
+                } else if title == nil, Self.hasName(titleName, bytes, at + 1) {
+                    tags += 1
+                    at = readTitle(bytes, from: at + 6)
+                } else if title != nil, !meta.isEmpty, Self.hasName(bodyName, bytes, at + 1) {
+                    break
+                } else {
+                    at += 1
+                }
             }
         }
-        return nil
-    }
 
-    private func titleTag(in html: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: "<title[^>]*>([^<]*)</title>", options: .caseInsensitive) else {
-            return nil
+        private static func hasName(_ name: [UInt8], _ bytes: [UInt8], _ start: Int) -> Bool {
+            guard start + name.count < bytes.count else { return false }
+            for (offset, byte) in name.enumerated() where bytes[start + offset] | 0x20 != byte { return false }
+            return isSpace(bytes[start + name.count]) || bytes[start + name.count] == UInt8(ascii: ">")
         }
-        let range = NSRange(html.startIndex..<html.endIndex, in: html)
-        guard let match = regex.firstMatch(in: html, options: [], range: range),
-              let contentRange = Range(match.range(at: 1), in: html) else {
-            return nil
+
+        private static func isSpace(_ byte: UInt8) -> Bool { byte == 32 || (9...13).contains(byte) }
+
+        private static func text(_ bytes: ArraySlice<UInt8>) -> String {
+            String(decoding: bytes, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let raw = String(html[contentRange]).trimmingCharacters(in: .whitespacesAndNewlines)
-        return raw.isEmpty ? nil : raw
+
+        /// Its attributes, up to its `>`; where reading goes on.
+        private mutating func readMeta(_ bytes: [UInt8], from start: Int) -> Int {
+            let end = min(bytes.count, start + Self.maxTag)
+            var at = start
+            var key: String?
+            var content: String?
+            while at < end, bytes[at] != UInt8(ascii: ">") {
+                if Self.isSpace(bytes[at]) || bytes[at] == UInt8(ascii: "/") {
+                    at += 1
+                    continue
+                }
+                let nameStart = at
+                while at < end, !Self.isSpace(bytes[at]), bytes[at] != UInt8(ascii: "="), bytes[at] != UInt8(ascii: ">") { at += 1 }
+                let name = Self.text(bytes[nameStart..<at]).lowercased()
+                while at < end, Self.isSpace(bytes[at]) { at += 1 }
+                guard at < end, bytes[at] == UInt8(ascii: "=") else {
+                    if at == nameStart { at += 1 }
+                    continue
+                }
+                at += 1
+                while at < end, Self.isSpace(bytes[at]) { at += 1 }
+                guard at < end else { break }
+                let quote = bytes[at]
+                let valueStart: Int
+                let valueEnd: Int
+                if quote == UInt8(ascii: "\"") || quote == UInt8(ascii: "'") {
+                    at += 1
+                    valueStart = at
+                    while at < end, bytes[at] != quote { at += 1 }
+                    valueEnd = at
+                    if at < end { at += 1 }
+                } else {
+                    valueStart = at
+                    while at < end, !Self.isSpace(bytes[at]), bytes[at] != UInt8(ascii: ">") { at += 1 }
+                    valueEnd = at
+                }
+                switch name {
+                case "property", "name": key = key ?? Self.text(bytes[valueStart..<valueEnd]).lowercased()
+                case "content": content = content ?? Self.text(bytes[valueStart..<valueEnd])
+                default: break
+                }
+            }
+            if let key, let content, !key.isEmpty, !content.isEmpty, meta[key] == nil { meta[key] = content }
+            return at
+        }
+
+        private mutating func readTitle(_ bytes: [UInt8], from start: Int) -> Int {
+            let end = min(bytes.count, start + Self.maxTag)
+            var at = start
+            while at < end, bytes[at] != UInt8(ascii: ">") { at += 1 }
+            guard at < end else { return at }
+            let textStart = at + 1
+            at = textStart
+            while at < end, bytes[at] != UInt8(ascii: "<") { at += 1 }
+            let found = Self.text(bytes[min(textStart, at)..<at])
+            if !found.isEmpty { title = found }
+            return at
+        }
     }
 
     private func resolveURLString(_ raw: String, relativeTo base: URL) -> String {
@@ -1799,7 +1878,7 @@ enum ImageDownsampler {
 // MARK: - Kaspa Hub card links
 
 extension AppTab {
-    /// A Hub card's name in its link (`https://kachat.app/hub/<slug>`). Fixed words, never the
+    /// A Hub card's name in its link (`https://share.kdigitalfreedom.app/hub/<slug>`). Fixed words, never the
     /// enum's raw value, so renaming a case can't break links already shared. Nil for the dock's
     /// tabs, which aren't Hub cards.
     var linkSlug: String? {

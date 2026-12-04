@@ -27,7 +27,7 @@ struct MultisigWalletCard: View {
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Image(systemName: "person.2.badge.key.fill")
+                    Image(systemName: SystemSymbol.name("person.2.badge.key.fill", else: "person.2.fill"))
                         .font(.subheadline)
                         .foregroundColor(.accentColor)
                     if isRenaming {
@@ -64,7 +64,7 @@ struct MultisigWalletCard: View {
                 }
 
                 HStack(spacing: 0) {
-                    AddressCardActionButton(title: "Keys", systemImage: "key.horizontal", action: onShowDescriptor)
+                    AddressCardActionButton(title: "Keys", systemImage: SystemSymbol.name("key.horizontal", else: "key"), action: onShowDescriptor)
                     if isRenaming {
                         AddressCardActionButton(title: "Done", systemImage: "checkmark") { nameFocused = false }
                     } else {
@@ -200,7 +200,8 @@ private struct MultisigCopyButton: View {
 
     var body: some View {
         MultisigButton(title: copied == text ? "Copied" : title, icon: copied == text ? "checkmark" : "doc.on.doc", isProminent: isProminent) {
-            UIPasteboard.general.string = text
+            // half an hour to paste it: it shows every address to whatever reads the clipboard later
+            UIPasteboard.general.setItems([["public.utf8-plain-text": text]], options: [.expirationDate: Date().addingTimeInterval(1_800)])
             Haptics.success()
             copied = text
             onCopy()
@@ -245,6 +246,7 @@ struct MultisigSetupView: View {
     @State private var wanted: Wanted = .wallet
     @State private var scanning = false
     @State private var problem: String?
+    @State private var asksStartOver = false
     /// A bare kpub was read: KasSigner's two look the same, so which screen it came from is asked.
     @State private var unconfirmed: ReadKey?
     @State private var name = ""
@@ -284,6 +286,11 @@ struct MultisigSetupView: View {
             )
         }
         .panelNotice("Couldn't Use That", $problem)
+        .panelQuestion("Start Over?", note: "You already have a wallet waiting for keys. Starting a new one removes the keys collected for it.",
+                       isPresented: $asksStartOver, choices: [
+                           .init(title: "Start Over", icon: "trash", isDestructive: true) { startSeveral() },
+                           .init(title: "Keep Them", icon: "xmark"),
+                       ])
         .panelQuestion(
             "Is This the Multisig Key?",
             note: "KasSigner has two keys that look the same. It must come from Seeds, Export, Watch-Only, kpub Multisig QR. The other one, kpub as QR, would make a wallet nobody can ever spend from.",
@@ -316,6 +323,15 @@ struct MultisigSetupView: View {
         go(first)
     }
 
+    private func startSeveral() {
+        manager.draft = nil
+        required = 2
+        total = 3
+        mine = nil
+        others = []
+        start(.several, at: .policy)
+    }
+
     // MARK: Which way
 
     private var start: some View {
@@ -335,12 +351,8 @@ struct MultisigSetupView: View {
             ActionSheetRow(title: "One KasSigner, Several Seeds", subtitle: "They're all yours, on one device. You make the wallet there and K scans it.",
                            systemImage: "square.stack.3d.up.fill") { start(.device, at: .device) }
             ActionSheetRow(title: "Several KasSigners", subtitle: "Yours, or other people's too. You collect every key here, then give everyone the finished wallet.",
-                           systemImage: "person.2.badge.key.fill") {
-                required = 2
-                total = 3
-                mine = nil
-                others = []
-                start(.several, at: .policy)
+                           systemImage: SystemSymbol.name("person.2.badge.key.fill", else: "person.2.fill")) {
+                if manager.draft != nil { asksStartOver = true } else { startSeveral() }
             }
             ActionSheetRow(title: "Someone Else Is Making It", subtitle: "You give them your key. They send back the finished wallet.",
                            systemImage: "tray.and.arrow.down.fill") {
@@ -440,7 +452,7 @@ struct MultisigSetupView: View {
         SendStepScreen(title: Text("Several KasSigners"), onBack: { go(.start) }, onCancel: { dismiss() }, canContinue: true) {
             // fewer keys than already added: the last ones go
             others = Array(others.prefix(total - 1))
-            saveDraft()
+            if !keys.isEmpty { saveDraft() }
             go(.keys)
         } content: {
             ScrollView {
@@ -512,6 +524,9 @@ struct MultisigSetupView: View {
         SendStepScreen(title: Text("Several KasSigners"), onBack: { go(.policy) }, onCancel: { dismiss() }, canContinue: mine != nil && keys.count == total) {
             do {
                 _ = try MultisigGroup(required: required, kpubs: keys)
+                // these keys, and no wallet read in between (audit 2026-12-04 H3)
+                imported = nil
+                isAllMine = false
                 ownKpub = mine
                 go(.check)
             } catch {
@@ -606,7 +621,7 @@ struct MultisigSetupView: View {
     // MARK: Whose key is whose
 
     private var yours: some View {
-        SendStepScreen(title: Text("Add Multisig"), onBack: group == nil ? { go(firstStep) } : nil, onCancel: { dismiss() }, canContinue: true) {
+        SendStepScreen(title: Text("Add Multisig"), onBack: group == nil ? { backToFirst() } : nil, onCancel: { dismiss() }, canContinue: true) {
             go(.check)
         } content: {
             ScrollView {
@@ -665,6 +680,14 @@ struct MultisigSetupView: View {
         .buttonStyle(.plain)
     }
 
+    /// What was read is left behind: the next wallet is the next one read, or made.
+    private func backToFirst() {
+        imported = nil
+        ownKpub = nil
+        isAllMine = route == .device
+        go(firstStep)
+    }
+
     private var firstStep: Step {
         switch route {
         case .device: return .device
@@ -681,14 +704,15 @@ struct MultisigSetupView: View {
         let position = isAllMine ? nil : group.flatMap { group in ownKpub.flatMap { group.position(of: $0) } }
         let place = MultisigPlace(cosigner: UInt32(position ?? 0), chain: MultisigPlace.receive, index: 0)
         let address = group.flatMap { try? $0.address(at: place) }
-        let onBack: (() -> Void)? = route == .device || route == .several ? { go(firstStep) } : { go(.yours) }
+        let onBack: (() -> Void)? = route == .device || route == .several ? { backToFirst() } : { go(.yours) }
         return SendStepScreen(title: Text("Check the Address"), onBack: onBack, onCancel: { dismiss() },
                               continueTitle: "The Addresses Match", canContinue: address != nil) {
             guard let group else { return }
             Haptics.success()
             let wallet = manager.add(group, label: name, ownPosition: position, isAllMine: isAllMine)
             if let own = ownKpub { manager.rememberOwnKey(own) }
-            if route == .several { manager.draft = nil }
+            // only the wallet made from them: the keys collected outlast one added in between
+            if route == .several, imported == nil { manager.draft = nil }
             onAdded(wallet)
             go(.done)
         } content: {
@@ -756,11 +780,11 @@ struct MultisigSetupView: View {
                         }
                         part("How to Send", "Start in K, sign on KasSigner.") {
                             MultisigSteps(steps: isAllMine ? [
-                                "Tap Send on the wallet and make the transaction.",
+                                "Tap Send on the address holding the Kaspa and make the transaction.",
                                 "Scan its code with your KasSigner, sign, and scan the code it shows back.",
                                 "Pick the next seed on it and do that again, until K has enough signatures.",
                             ] : [
-                                "Tap Send on the wallet and make the transaction.",
+                                "Tap Send on the address holding the Kaspa and make the transaction.",
                                 "Scan its code with a KasSigner, sign, and scan the code it shows back.",
                                 "For a signer somewhere else, copy the transaction and paste it in your chat. They sign it in their K and send it back.",
                             ])
@@ -801,7 +825,12 @@ struct MultisigSetupView: View {
     private func take(_ read: Result<MultisigImport, MultisigGroup.GroupError>, isPasted: Bool) {
         switch read {
         case .success(.group(let group)):
+            guard wanted == .wallet else {
+                fail(AppLocalization.string("That's a whole wallet, not one key. To add it, go back and choose It's Already Made."))
+                return
+            }
             imported = group
+            isAllMine = route == .device
             ownKpub = manager.ownKey(in: group)
             lacksOwnKey = route == .join && sharedKey != nil && ownKpub == nil
             Haptics.success()
@@ -904,7 +933,7 @@ struct MultisigKeysView: View {
                 saveNames()
                 manager.update(walletId) {
                     $0.isAllMine = on
-                    if on { $0.ownPosition = nil }
+                    if on { $0.setOwn(nil) }
                 }
             }))
             .font(.subheadline.weight(.semibold))
@@ -926,7 +955,7 @@ struct MultisigKeysView: View {
                         Button {
                             Haptics.selection()
                             saveNames()
-                            manager.update(walletId) { $0.ownPosition = $0.ownPosition == position ? nil : position }
+                            manager.update(walletId) { $0.setOwn($0.ownPosition == position ? nil : position) }
                         } label: {
                             Text(wallet.ownPosition == position ? "Yours" : "Set as Yours")
                                 .font(.caption.weight(.semibold))
@@ -954,45 +983,62 @@ struct MultisigKeysView: View {
 
 // MARK: - The wallet
 
+/// Laid out as any Cold Storage account (owner, 2026-12-03): the total, then a card for each address with its
+/// own Copy, Send, Receive, Rename and history. The + adds one, and has what only a multisig needs.
 struct MultisigWalletView: View {
     let walletId: UUID
     @ObservedObject private var manager = MultisigManager.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.hubSectionHidden) private var hubHidden
 
     private struct Shown: Identifiable {
         let place: MultisigPlace
         let address: String
-        let sompi: UInt64
+        /// Nil until the coins have been read: "--", never 0.
+        let sompi: UInt64?
         var id: String { address }
+    }
+    private struct SendTarget: Identifiable {
+        let id = UUID()
+        /// None: from every address.
+        let place: MultisigPlace?
     }
 
     @State private var shown: [Shown] = []
-    @State private var receiving: MultisigPlace?
-    @State private var isPreparingReceive = false
-    @State private var showsSend = false
+    /// Whether an empty address was ever used; missing while not known.
+    @State private var usedByAddress: [String: Bool] = [:]
+    @State private var receiving: Shown?
+    @State private var sendTarget: SendTarget?
     @State private var showsKeys = false
+    @State private var showsVisibility = false
     @State private var signing: MultisigSpend?
     @State private var scanning = false
     @State private var problem: String?
     @State private var toast: String?
+    @State private var toastToken = UUID()
+    @State private var activityReload: Task<Void, Never>?
 
-    private var sompi: UInt64? { manager.balances[walletId] }
+    private func isUsed(_ item: Shown) -> Bool { (item.sompi ?? 0) > 0 || usedByAddress[item.address] == true }
+
+    /// Cold Storage's order: unused first, newest first, then the used ones by number.
+    private var sorted: [Shown] {
+        shown.sorted { a, b in
+            let aUsed = isUsed(a), bUsed = isUsed(b)
+            if aUsed != bUsed { return !aUsed }
+            let left = (a.place.cosigner, a.place.chain, a.place.index), right = (b.place.cosigner, b.place.chain, b.place.index)
+            return aUsed ? left < right : left > right
+        }
+    }
 
     var body: some View {
         List {
             if let wallet = manager.wallet(walletId) {
                 Group {
-                    if let sompi {
+                    if let sompi = manager.balances[walletId] {
                         KaspaAddressBalanceCard(label: AppLocalization.string("Total Balance"), sompi: sompi)
                     } else {
                         AddressBalanceCard(label: AppLocalization.string("Total Balance"), amount: "-- \(KaspaUnit.symbol)", detail: nil)
                     }
-                    HStack(spacing: 12) {
-                        actionButton("Send", icon: "arrow.up", enabled: (sompi ?? 0) > 0) { showsSend = true }
-                        actionButton("Receive", icon: "arrow.down", enabled: !isPreparingReceive) { receive() }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
@@ -1010,47 +1056,58 @@ struct MultisigWalletView: View {
                     }
                 }
 
-                if wallet.isAllMine != true {
-                    header("From Another Signer")
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Did someone send you a transaction to sign? Copy their message, then paste it here.")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        HStack(spacing: 12) {
-                            MultisigButton(title: "Paste Transaction", icon: "doc.on.clipboard") { take(MultisigText.kspt(in: UIPasteboard.general.string ?? "")) }
-                            MultisigButton(title: "Scan", icon: "qrcode.viewfinder") { scanning = true }
+                ForEach(sorted) { item in
+                    card(item, wallet: wallet)
+                        .padding(.vertical, 6)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                            Button {
+                                Haptics.impact(.medium)
+                                hide(item)
+                            } label: {
+                                Label("Hide", systemImage: "eye.slash.fill")
+                            }
+                            .tint(.orange)
                         }
-                    }
-                    .cardRow()
                 }
-
-                header("Addresses")
-                ForEach(shown) { row($0, wallet: wallet).cardRow() }
             }
         }
         .listStyle(.plain)
         .refreshable { await load(deep: true) }
+        // room to scroll the last card out from under the floating button
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: 72) }
+        .overlay { addButton }
         .navigationTitle(manager.wallet(walletId)?.label ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button { showsKeys = true } label: { Image(systemName: "key.horizontal") }
+            ToolbarItemGroup(placement: .navigationBarTrailing) {
+                Button {
+                    Haptics.impact(.light)
+                    showsKeys = true
+                } label: { Image(systemName: SystemSymbol.name("key.horizontal", else: "key")) }
                     .accessibilityLabel(Text("Keys"))
+                Button {
+                    Haptics.impact(.light)
+                    showsVisibility = true
+                } label: { Image(systemName: "checklist") }
+                    .accessibilityLabel(Text("Address Visibility"))
             }
         }
         .toast(message: toast)
-        .task { await load() }
+        .onScreenPresence(appear: { Task { await load() } }, disappear: {})
+        .onReceive(NotificationCenter.default.publisher(for: .ownAddressActivity)) { _ in reloadAfterActivity() }
+        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { _ in reloadAfterActivity() }
         .onChange(of: manager.wallet(walletId)) { wallet in
-            if wallet == nil { dismiss() } else { Task { await show() } }
+            if wallet == nil { dismiss() } else { Task { await show(); await checkUsed() } }
         }
-        .sheet(item: Binding(get: { receiving.map(ReceiveTarget.init) }, set: { receiving = $0?.place })) { target in
-            MultisigReceiveView(walletId: walletId, place: target.place)
-        }
-        .sheet(isPresented: $showsSend) {
-            MultisigSendView(walletId: walletId) { signing = $0 }
+        .sheet(item: $receiving) { MultisigReceiveView(walletId: walletId, place: $0.place) }
+        .sheet(item: $sendTarget) { target in
+            MultisigSendView(walletId: walletId, place: target.place) { signing = $0 }
         }
         .sheet(isPresented: $showsKeys) { MultisigKeysView(walletId: walletId) }
+        .sheet(isPresented: $showsVisibility) { MultisigVisibilityView(walletId: walletId) }
         .sheet(item: $signing, onDismiss: { Task { await load() } }) { MultisigSignView(spendId: $0.id, walletId: walletId) }
         .sheet(isPresented: $scanning) {
             MultiFrameQRScannerView(isComplete: { KsptCodec.looksLikeKspt($0) }) { data in
@@ -1058,11 +1115,6 @@ struct MultisigWalletView: View {
             }
         }
         .panelNotice("Couldn't Use That", $problem)
-    }
-
-    private struct ReceiveTarget: Identifiable {
-        let place: MultisigPlace
-        var id: MultisigPlace { place }
     }
 
     private func header(_ title: LocalizedStringKey) -> some View {
@@ -1074,90 +1126,140 @@ struct MultisigWalletView: View {
             .listRowSeparator(.hidden)
     }
 
-    private func actionButton(_ title: LocalizedStringKey, icon: String, enabled: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.impact(.light)
-            action()
-        } label: {
-            Label(title, systemImage: icon)
-                .font(.headline)
-                .foregroundColor(.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .background(Capsule().fill(Color.accentColor))
+    private var addButton: some View {
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "New Address", hint: "Adds this wallet's next receive address.", icon: "plus", showsHint: true) { addAddress() },
+        ]
+        if manager.wallet(walletId)?.isAllMine != true {
+            items += [
+                .init(title: "Paste Transaction", hint: "Another signer sent you one to sign. Copy their message first.",
+                      icon: "doc.on.clipboard", startsGroup: true, showsHint: true) {
+                    take(MultisigText.kspt(in: UIPasteboard.general.string ?? ""))
+                },
+                .init(title: "Scan Transaction", hint: "Read it from another signer's phone.", icon: "qrcode.viewfinder", showsHint: true) { scanning = true },
+            ]
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
+        // an amount no single address holds
+        if shown.filter({ ($0.sompi ?? 0) > 0 }).count > 1 {
+            items.append(.init(title: "Send from All Addresses", hint: "When no single address holds enough.", icon: "arrow.up", startsGroup: true, showsHint: true) {
+                sendTarget = SendTarget(place: nil)
+            })
+        }
+        return FloatingActionMenu(label: "New Address", width: 312, items: items)
     }
 
-    private func row(_ item: Shown, wallet: MultisigWallet) -> some View {
-        Button {
-            Haptics.impact(.light)
-            if item.place.chain == MultisigPlace.receive { receiving = item.place } else { copy(item.address) }
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: name(of: item.place, in: wallet)).font(.subheadline.weight(.semibold))
-                    Text(verbatim: "\(item.address.prefix(14))…\(item.address.suffix(8))")
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
+    private func card(_ item: Shown, wallet: MultisigWallet) -> some View {
+        let used = isUsed(item)
+        let name = wallet.name(of: item.place)
+        return ManagedAddressCard(
+            name: name,
+            amount: ManagedAddressCardAmount.kas(item.sompi),
+            canSend: (item.sompi ?? 0) > 0,
+            used: used ? .used : (usedByAddress[item.address] == false ? .unused : .checking),
+            ownsUsername: false,
+            // no tag: its keys are hidden on chain until it spends, but every signer has them in the descriptor
+            quantum: nil,
+            nameAccessory: { EmptyView() },
+            detail: { if let sompi = item.sompi { KaspaFiatText(sompi: sompi) } },
+            onCopy: {
+                UIPasteboard.general.string = item.address
+                Haptics.success()
+                showToast(item.address.addressCopiedToastText)
+            },
+            onSend: { sendTarget = SendTarget(place: item.place) },
+            onReceive: { receiving = item },
+            rename: InlineRename(current: wallet.addressNames?[item.place.key] ?? "", placeholder: wallet.defaultName(of: item.place)) { text in
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                manager.update(walletId, watchChanged: false) { wallet in
+                    var names = wallet.addressNames ?? [:]
+                    names[item.place.key] = trimmed.isEmpty ? nil : trimmed
+                    wallet.addressNames = names.isEmpty ? nil : names
                 }
-                Spacer(minLength: 8)
-                Text(verbatim: ManagedAddressCardAmount.kas(item.sompi))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(item.sompi > 0 ? .primary : .secondary)
-                    .monospacedDigit()
-            }
-            .padding(14)
-            .background(glassBackground(cornerRadius: 16))
-            .contentShape(Rectangle())
+            },
+            more: .hide { hide(item) }
+        ) {
+            ColdStorageAddressTransactionHistoryView(
+                entry: ColdStorageAddressEntry(index: Int(item.place.index), address: item.address, balanceSompi: item.sompi ?? 0,
+                                               balanceKnown: item.sompi != nil, everUsed: used, label: name),
+                multisigWallet: walletId
+            )
         }
-        .buttonStyle(.plain)
     }
 
-    private func name(of place: MultisigPlace, in wallet: MultisigWallet) -> String {
-        let label = String(format: AppLocalization.string(place.chain == MultisigPlace.receive ? "Address #%lld" : "Change #%lld"),
-                           locale: AppLocalization.locale, Int64(place.index))
-        return place.cosigner == wallet.branch ? label : "\(wallet.cosignerName(Int(place.cosigner))) · \(label)"
+    private func addAddress() {
+        Task {
+            guard await manager.isReadyToAdd(walletId) else {
+                problem = MultisigManager.Failure.unreadable.localizedDescription
+                return
+            }
+            addNextAddress()
+        }
     }
 
-    private func copy(_ address: String) {
-        UIPasteboard.general.string = address
+    private func addNextAddress() {
+        guard let place = manager.addAddress(to: walletId), let wallet = manager.wallet(walletId) else {
+            problem = AppLocalization.string("Use one of these addresses first. K, here and for the other signers, looks 20 addresses past the last one used, so Kaspa sent further ahead might not be found.")
+            return
+        }
         Haptics.success()
-        toast = address.addressCopiedToastText
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { toast = nil }
+        showToast(String(format: AppLocalization.string("%@ is ready."), wallet.name(of: place)))
     }
 
-    /// The addresses handed out here, and any other that holds Kaspa.
+    private func hide(_ item: Shown) {
+        guard let sompi = item.sompi, sompi == 0 else {
+            showToast(AppLocalization.string(item.sompi == nil ? "This address can't be hidden." : "An address holding Kaspa stays on the list."))
+            return
+        }
+        manager.update(walletId, watchChanged: false) { $0.setHidden(true, item.place) }
+        Haptics.success()
+        showToast(AppLocalization.string("Address hidden. Re-enable it in Address Visibility."))
+    }
+
+    private func showToast(_ message: String) {
+        let token = UUID()
+        toastToken = token
+        withAnimation(.easeOut(duration: 0.2)) { toast = message }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            if toastToken == token { withAnimation(.easeIn(duration: 0.2)) { toast = nil } }
+        }
+    }
+
+    /// The own branch's addresses on the list, and any other that holds Kaspa, hidden or not.
     private func show() async {
         guard let wallet = manager.wallet(walletId) else { return }
+        let known = manager.coins[walletId] != nil
         let held = (manager.coins[walletId] ?? []).reduce(into: [MultisigPlace: UInt64]()) { $0[$1.place, default: 0] = ($0[$1.place] ?? 0).addingSaturated($1.utxo.amount) }
-        let own = (0...wallet.lastReceive).map { MultisigPlace(cosigner: wallet.branch, chain: MultisigPlace.receive, index: $0) }
+        let own = (0...wallet.lastReceive).map { MultisigPlace(cosigner: wallet.branch, chain: MultisigPlace.receive, index: $0) }.filter { !wallet.isHidden($0) }
         let places = Set(own).union(held.keys)
         let group = wallet.group
         shown = await Task.detached(priority: .userInitiated) {
-            places.compactMap { place in (try? group.address(at: place)).map { Shown(place: place, address: $0, sompi: held[place] ?? 0) } }
-                .sorted { a, b in
-                    if (a.sompi > 0) != (b.sompi > 0) { return a.sompi > 0 }
-                    if a.place.cosigner != b.place.cosigner { return a.place.cosigner < b.place.cosigner }
-                    if a.place.chain != b.place.chain { return a.place.chain < b.place.chain }
-                    return a.place.index > b.place.index
-                }
+            places.compactMap { place in (try? group.address(at: place)).map { Shown(place: place, address: $0, sompi: known ? held[place] ?? 0 : nil) } }
         }.value
+    }
+
+    /// One at a time, as Cold Storage asks. A failed one stays Checking until the next load.
+    private func checkUsed() async {
+        for item in shown where item.sompi == 0 && usedByAddress[item.address] != true {
+            guard let used = await ChatService.shared.spendingAddressUsedState(item.address) else { continue }
+            if usedByAddress[item.address] != used { usedByAddress[item.address] = used }
+        }
     }
 
     private func load(deep: Bool = false) async {
         await show()
         await manager.refresh(walletId, deep: deep)
         await show()
+        await checkUsed()
     }
 
-    private func receive() {
-        isPreparingReceive = true
-        Task {
-            receiving = await manager.freshReceivePlace(for: walletId)
-            isPreparingReceive = false
+    /// Coins moved on one of the phone's own addresses: once, two seconds after the last such change.
+    private func reloadAfterActivity() {
+        guard !hubHidden else { return }
+        activityReload?.cancel()
+        activityReload = Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            await load()
         }
     }
 
@@ -1174,6 +1276,102 @@ struct MultisigWalletView: View {
                 Haptics.error()
                 problem = UserFacingError.message(for: error)
             }
+        }
+    }
+}
+
+/// Which receive addresses are on the list, as Cold Storage's Address Visibility. It ends where the other
+/// signers' K stops looking.
+private struct MultisigVisibilityView: View {
+    let walletId: UUID
+    @ObservedObject private var manager = MultisigManager.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [(place: MultisigPlace, address: String)] = []
+    @State private var usedByAddress: [String: Bool] = [:]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let wallet = manager.wallet(walletId) {
+                    ForEach(rows, id: \.address) { row($0.place, $0.address, wallet: wallet) }
+                    Text("Addresses past these come up once some of these have been used.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .listRowSeparator(.hidden)
+                }
+            }
+            .listStyle(.plain)
+            .navigationTitle("Address Visibility")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.fontWeight(.semibold)
+                }
+            }
+            .task {
+                guard let wallet = manager.wallet(walletId) else { return }
+                let last = max(wallet.lastReachable, wallet.lastReceive)
+                rows = await Task.detached(priority: .userInitiated) {
+                    (0...last).compactMap { index in
+                        let place = MultisigPlace(cosigner: wallet.branch, chain: MultisigPlace.receive, index: index)
+                        return (try? wallet.group.address(at: place)).map { (place, $0) }
+                    }
+                }.value
+            }
+        }
+    }
+
+    private func row(_ place: MultisigPlace, _ address: String, wallet: MultisigWallet) -> some View {
+        let sompi = manager.balance(at: place, in: walletId)
+        let isOn = sompi > 0 || (place.index <= wallet.lastReceive && !wallet.isHidden(place))
+        return HStack(spacing: 10) {
+            Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                .font(.scaled(size: 20))
+                .foregroundColor(isOn ? .accentColor : .secondary)
+                .opacity(sompi > 0 ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(verbatim: "#\(place.index)")
+                        .font(.subheadline.weight(.bold))
+                        .monospacedDigit()
+                    if let name = wallet.addressNames?[place.key] {
+                        Text(verbatim: name)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Text(verbatim: "\(address.prefix(16))…\(address.suffix(6))")
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 6)
+            Group {
+                if sompi > 0 {
+                    Text(verbatim: "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)").fontWeight(.semibold).foregroundColor(.accentColor)
+                } else if let used = usedByAddress[address] {
+                    Text(used ? "Used" : "Unused").fontWeight(.semibold).foregroundColor(used ? .orange : .secondary)
+                } else {
+                    Text(verbatim: "…").foregroundColor(.secondary)
+                }
+            }
+            .font(.caption2)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            // one holding Kaspa, or not known not to, stays on the list
+            guard sompi == 0, !isOn || manager.coins[walletId] != nil else { return }
+            Haptics.selection()
+            manager.update(walletId) { wallet in
+                if isOn { wallet.setHidden(true, place) } else { wallet.reveal(place.index) }
+            }
+        }
+        .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        .listRowSeparatorTint(Color.secondary.opacity(0.2))
+        .task(id: address) {
+            guard sompi == 0, usedByAddress[address] == nil else { return }
+            if let used = await ChatService.shared.spendingAddressUsedState(address) { usedByAddress[address] = used }
         }
     }
 }
@@ -1234,7 +1432,7 @@ private struct MultisigReceiveView: View {
                 AddressReceiveView(
                     title: AppLocalization.string("Receive Kaspa"),
                     address: address,
-                    addressLabel: "\(wallet.label) · \(String(format: AppLocalization.string("Address #%lld"), locale: AppLocalization.locale, Int64(place.index)))",
+                    addressLabel: "\(wallet.label) · \(wallet.name(of: place))",
                     privacyNote: ReceiveNote(kind: .info, text: String(
                         format: AppLocalization.string("A multisig address: %lld of its %lld KasSigners have to sign to spend from it."),
                         locale: AppLocalization.locale, Int64(wallet.group.required), Int64(wallet.group.total))),
@@ -1253,6 +1451,8 @@ private struct MultisigReceiveView: View {
 /// To, Amount, Review, as every send; Continue makes the request the KasSigners sign.
 private struct MultisigSendView: View {
     let walletId: UUID
+    /// The address it goes from; none for every one.
+    let place: MultisigPlace?
     let onBuilt: (MultisigSpend) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -1290,8 +1490,11 @@ private struct MultisigSendView: View {
         return KaspaAddress.isValidOnActiveNetwork(typed) ? typed : nil
     }
     private var sompi: UInt64? { KaspaUnit.sompi(fromUserText: amountText).flatMap { $0 > 0 ? $0 : nil } }
-    private var available: UInt64 { manager.balances[walletId] ?? 0 }
-    private var label: String { manager.wallet(walletId)?.label ?? "" }
+    private var available: UInt64 { place.map { manager.balance(at: $0, in: walletId) } ?? manager.balances[walletId] ?? 0 }
+    private var label: String {
+        guard let wallet = manager.wallet(walletId) else { return "" }
+        return place.map { "\(wallet.label) · \(wallet.name(of: $0))" } ?? wallet.label
+    }
 
     var body: some View {
         NavigationStack {
@@ -1418,7 +1621,7 @@ private struct MultisigSendView: View {
         maxFailed = false
         Task {
             do {
-                let most = try await manager.maxAmount(walletId, to: address, rate: rate * tier.multiplier)
+                let most = try await manager.maxAmount(walletId, from: place, to: address, rate: rate * tier.multiplier)
                 amountText = fiat.setMaxSompi(most, priceInCurrency: portfolio.currentPriceUsd)
                 usedMax = true
             } catch {
@@ -1441,11 +1644,11 @@ private struct MultisigSendView: View {
             do {
                 var amount = sompi
                 if usedMax {
-                    amount = try await manager.maxAmount(walletId, to: address, rate: speed)
+                    amount = try await manager.maxAmount(walletId, from: place, to: address, rate: speed)
                     guard !Task.isCancelled else { return }
                     amountText = fiat.setMaxSompi(amount, priceInCurrency: portfolio.currentPriceUsd)
                 }
-                let made = try await manager.build(walletId, to: address, amount: amount, rate: speed)
+                let made = try await manager.build(walletId, from: place, to: address, amount: amount, rate: speed)
                 guard !Task.isCancelled else { return }
                 builtName = name
                 built = made
@@ -1510,7 +1713,10 @@ private struct MultisigSummary: View {
                 HStack(alignment: .firstTextBaseline) {
                     Text("From").foregroundColor(.secondary)
                     Spacer(minLength: 12)
-                    Text(verbatim: walletLabel).fontWeight(.semibold)
+                    Text(verbatim: walletLabel)
+                        .fontWeight(.semibold)
+                        .multilineTextAlignment(.trailing)
+                        .fixedSize(horizontal: false, vertical: true)
                     MultisigPolicyTag(group: transaction.group)
                 }
                 if transaction.change > 0 {
@@ -1653,7 +1859,7 @@ struct MultisigSignView: View {
                     if !isAllMine {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("Signers Somewhere Else").font(.headline)
-                            Text("Copy the transaction and paste it in your chat or group. They copy your message, open this wallet in their K, tap Paste Transaction and sign. Then they copy it again and send it back, and you paste it here.")
+                            Text("Copy the transaction and paste it in your chat or group. They copy your message, open this wallet in their K, tap +, Paste Transaction, and sign. Then they copy it again and send it back, and you paste it here.")
                                 .font(.footnote)
                                 .foregroundColor(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -1665,7 +1871,7 @@ struct MultisigSignView: View {
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    MultisigSummary(transaction: transaction, walletLabel: manager.wallet(walletId)?.label ?? "", recipientName: spend.recipientName)
+                    MultisigSummary(transaction: transaction, walletLabel: manager.sourceName(of: transaction, in: walletId), recipientName: spend.recipientName)
                     Text("You can leave this screen: the transaction waits in the wallet until it has every signature.")
                         .font(.caption)
                         .foregroundColor(.secondary)
@@ -1725,7 +1931,7 @@ struct MultisigSignView: View {
                     .padding(.vertical, 8)
                     .background(Capsule().fill(Color.green.opacity(0.12)))
                     .padding(.top, 8)
-                MultisigSummary(transaction: transaction, walletLabel: manager.wallet(walletId)?.label ?? "", recipientName: spend.recipientName)
+                MultisigSummary(transaction: transaction, walletLabel: manager.sourceName(of: transaction, in: walletId), recipientName: spend.recipientName)
                 Text("Nothing can change now: this is the transaction the KasSigners signed.")
                     .font(.footnote)
                     .foregroundColor(.secondary)

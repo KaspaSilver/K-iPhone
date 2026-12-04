@@ -1,0 +1,42 @@
+// K: Waiting Period (Wallet > Covenants).
+//
+// Kaspa under this rule can't be sent straight to anyone. `spend` puts some of it on hold, in OnHold
+// (waiting_period_hold.sil), for the address picked. Whatever isn't sent goes to `next`: the same rule with the next
+// key, which nobody has seen yet. There is no other way out, whoever has the key.
+//
+// The rules are a chain made beforehand, each naming the one after it, so a key that a spend has shown (or that a
+// quantum computer works out from it) can't send anything anywhere but into a hold its owner can cancel.
+//
+// `holdHead` and `holdTail` are OnHold's script around who it's for. Its other values are already in them: the hash of
+// the key that cancels, and `next`, where a cancelled send goes.
+
+pragma silverscript ^0.1.0;
+
+contract WaitingPeriod(pubkey owner, byte[37] next, byte[] holdHead, byte[] holdTail) {
+    // the most a spend may leave to the miners, in sompi: without it whoever has the key could burn it all
+    int constant MAX_FEE = 10000000;
+    int constant MAX_COINS = 8;
+
+    entry spend(byte[32] recipient, sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+
+        // on hold for someone, or all of it to the next rule
+        byte[] hold = holdHead + byte[](recipient) + holdTail;
+        byte[] first = tx.outputs[0].scriptPubKey;
+        require(first == byte[](new ScriptPubKeyP2SHFromRedeemScript(hold)) || first == byte[](next));
+
+        int kept = tx.outputs[0].value;
+        require(tx.outputs.length <= 2);
+        if (tx.outputs.length == 2) {
+            require(tx.outputs[1].scriptPubKey == byte[](next));
+            kept = kept + tx.outputs[1].value;
+        }
+
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(kept >= total - MAX_FEE);
+    }
+}

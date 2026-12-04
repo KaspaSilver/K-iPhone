@@ -99,7 +99,12 @@ class NotificationService: UNNotificationServiceExtension {
     /// Per push: true when a contact's own notification mode chose Sound, which wins over the
     /// global Play sound switch as it always has for 1:1 chats. A class, so the delivering
     /// closure can read it without holding the extension.
-    private final class SoundChoice { var contactChoseSound = false }
+    private final class SoundChoice {
+        var contactChoseSound = false
+        /// Who sent the message this push announces, once known: its banner shows their picture
+        /// (`MessageNotification`). `isInPlace`: a group's or a room's, titled with the place.
+        var sender: (address: String, isInPlace: Bool)?
+    }
     private let soundChoice = SoundChoice()
 
     /// Mirror of the main app's Verbose API Logging toggle (Settings > Advanced > Diagnostics), written to
@@ -136,9 +141,15 @@ class NotificationService: UNNotificationServiceExtension {
         // in one place, so no kind of push (room, KaPost, name event, a request, the timeout's
         // unprocessed copy) can ring past them (audit 2026-11-24 notifications).
         let soundChoice = self.soundChoice
+        let account = getWalletAddress()
         let contentHandler: (UNNotificationContent) -> Void = { content in
             let settled = Self.applyingDeviceSettings(content, contactChoseSound: soundChoice.contactChoseSound)
-            deliver(Self.withoutBidiControls(settled))
+            let shown = Self.withoutBidiControls(settled)
+            guard let sender = soundChoice.sender else { deliver(shown); return }
+            deliver(MessageNotification.dressed(
+                shown, sender: sender.address, isInPlace: sender.isInPlace,
+                picture: SenderPictures.data(for: sender.address, account: account)
+            ))
         }
         self.contentHandler = contentHandler
         bestAttemptContent = (request.content.mutableCopy() as? UNMutableNotificationContent)
@@ -151,6 +162,7 @@ class NotificationService: UNNotificationServiceExtension {
         readOffChain = false
         pushSeenBefore = false
         soundChoice.contactChoseSound = false
+        soundChoice.sender = nil
 
         guard let content = bestAttemptContent else {
             contentHandler(request.content)
@@ -213,6 +225,11 @@ class NotificationService: UNNotificationServiceExtension {
             // silenced on a new download it's the only way a mention reaches a closed app
             // (audit 2026-11-24 notifications). Push Notifications and Play sound still apply.
             let room = String(request.content.threadIdentifier.dropFirst("broadcast:".count))
+            if let sender = userInfo["sender"] as? String, isHiddenInRoom(sender, room) {
+                silence(content)
+                contentHandler(content)
+                return
+            }
             if !isRoomBellOn(room), !Self.isTrue(userInfo["mention"]) {
                 silence(content)
                 contentHandler(content)
@@ -230,6 +247,13 @@ class NotificationService: UNNotificationServiceExtension {
                 return
             }
             content.body = publicChatPreviewText(for: content.body)
+            // Who wrote it, when the push says (`sender`: every room push once the indexer sends it,
+            // INDEXER_HANDOFF.md 2026-12-03; the ones that @ you already): named as K names them,
+            // with their picture.
+            if let sender = userInfo["sender"] as? String, Self.addressNetwork(sender) != nil {
+                if let name = knownName(of: sender) { content.subtitle = name }
+                soundChoice.sender = (sender, true)
+            }
             // The icon's number from the count K keeps with this extension (as a chat message's),
             // not the server's: a number K doesn't know about stayed on the icon after the room
             // was read in the app (2026-11-26).
@@ -391,6 +415,7 @@ class NotificationService: UNNotificationServiceExtension {
         let sharedContact = getSharedContact(address: senderAddress)
         let senderName = sharedContact?.alias ?? formatAddress(senderAddress)
         content.title = senderName
+        soundChoice.sender = (senderAddress, false)
 
         // Set thread identifier for grouping
         content.threadIdentifier = senderAddress
@@ -589,6 +614,11 @@ class NotificationService: UNNotificationServiceExtension {
         if key.count == 66 { key = String(key.dropFirst(2)) }
         let hrp = getWalletAddress().flatMap { Self.addressNetwork($0) } ?? "kaspa"
         guard let address = Self.kaspaAddress(xOnlyPublicKeyHex: key, hrp: hrp) else { return nil }
+        return knownName(of: address)
+    }
+
+    /// What K calls this address: a contact's name, else the .kachat name it has seen.
+    private func knownName(of address: String) -> String? {
         if let alias = getSharedContact(address: address)?.alias, !alias.isEmpty { return alias }
         let names = UserDefaults(suiteName: appGroupIdentifier)?.dictionary(forKey: "shared_identity_names") as? [String: String]
         if let name = names?[address.lowercased()], !name.isEmpty { return name }
@@ -685,6 +715,7 @@ class NotificationService: UNNotificationServiceExtension {
         }
         content.title = kaPostsActorName(userInfo["actor_pubkey"] as? String) ?? formatAddress(address)
         content.subtitle = ""
+        soundChoice.sender = (address, false)
         // "tipped your post: 0.2 KAS" -> "0.2"
         let amount = request.content.body.components(separatedBy: ": ").last?
             .components(separatedBy: " ").first
@@ -1100,6 +1131,7 @@ class NotificationService: UNNotificationServiceExtension {
                 ?? formatAddress(match.senderAddress)
             content.title = match.groupName
             content.subtitle = senderName
+            soundChoice.sender = (match.senderAddress, true)
             // "@kaspa:qq…" mentions (the group wire format) read as names (2026-11-24)
             content.body = mentionsAsNames(displayBody)
             content.threadIdentifier = "group:\(match.groupId)"
@@ -1292,6 +1324,7 @@ class NotificationService: UNNotificationServiceExtension {
         content.title = localizedPushString("Group chat", comment: "Fallback title for an undecryptable group push")
         if let senderAddress, !senderAddress.isEmpty {
             content.subtitle = getSharedContact(address: senderAddress)?.alias ?? formatAddress(senderAddress)
+            soundChoice.sender = (senderAddress, true)
         }
         let bodyKey = messageType == "group_control" ? "Group update" : "New group message"
         content.body = localizedPushString(bodyKey, comment: "Fallback body for an undecryptable group push")
@@ -1679,6 +1712,17 @@ class NotificationService: UNNotificationServiceExtension {
         return rooms.contains(room.lowercased())
     }
 
+    /// Someone this account blocked, or hid in this room (`PublicChatService.syncHiddenSendersForExtension`).
+    private func isHiddenInRoom(_ sender: String, _ rawRoom: String) -> Bool {
+        guard let wallet = getWalletAddress()?.lowercased(),
+              let all = UserDefaults(suiteName: appGroupIdentifier)?.dictionary(forKey: "shared_room_hidden_v1") as? [String: [String]],
+              let hidden = all[wallet], !hidden.isEmpty else { return false }
+        var room = rawRoom.trimmingCharacters(in: .whitespacesAndNewlines)
+        while room.hasPrefix("#") { room.removeFirst() }
+        let address = sender.lowercased()
+        return hidden.contains("|\(address)") || hidden.contains("\(room.lowercased())|\(address)")
+    }
+
     /// Mirrors `SharedDataManager.syncGroupsForExtension`'s `groupMentionsOnlyNotifications` sync.
     /// Groups the user silenced outright. Read the same way as mentions-only.
     private func isSilentEnabled(groupId: String) -> Bool {
@@ -1871,10 +1915,14 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     /// A message holding a payment request link: the chat shows it as a card, so the banner says
-    /// what it is instead of printing the link. Both of `KaChatInternalLink`'s forms.
+    /// what it is instead of printing the link. `KaChatInternalLink`'s forms.
     private func paymentRequestPreviewText(for text: String) -> String? {
+        // a gift link's text is what opens it: never in a banner
+        if text.contains("/gift/open#") {
+            return "🎁 " + localizedPushString("Sent you a Kaspa gift", comment: "Push body for a Kaspa gift; the title is who sent it")
+        }
         let lowered = text.lowercased()
-        guard lowered.contains("kachat://pay/") || lowered.contains("kachat.app/pay/"),
+        guard lowered.contains("kachat://pay/") || lowered.contains("kachat.app/pay/") || lowered.contains("share.kdigitalfreedom.app/pay/"),
               lowered.contains("amount=") else { return nil }
         return localizedPushString("Requested for payment", comment: "Push body for a message holding a payment request link")
     }
@@ -2070,7 +2118,8 @@ class NotificationService: UNNotificationServiceExtension {
         guard trimmed.first == "{", let data = trimmed.data(using: .utf8),
               let parsed = try? JSONDecoder().decode(PushPoolEnvelope.self, from: data) else { return nil }
         switch parsed.type {
-        case "addr_pool", "addr_pool_request", "payment_notice", "token_payment_notice":
+        // a gift's note to oneself (`KaspaGiftNote`): from anyone else it's a forgery, and never shown either way
+        case "addr_pool", "addr_pool_request", "payment_notice", "token_payment_notice", "kaspa_gift_link":
             return parsed
         default:
             return nil

@@ -66,6 +66,8 @@ final class ChatService: ObservableObject {
     @Published var replyingTo: ChatMessage?
     /// The message whose text the composer is editing (the user's own) - see `sendEdit`.
     @Published var editingMessage: ChatMessage?
+    private(set) var replyingIn: String?
+    private(set) var editingIn: String?
     /// This wallet's reactions, keyed by the txId of the message they target - loaded once per
     /// conversation (see `loadReactions(for:)`) and kept live afterward by `sendReaction`/the
     /// incoming-reaction interception in `addMessageToConversation` applying updates directly,
@@ -640,8 +642,19 @@ final class ChatService: ObservableObject {
         }
     }
 
-    func startReplyTo(_ message: ChatMessage) {
+    /// `address`: the chat it was started in. Only that chat's composer shows it and sends it (audit 2026-12-04 H1).
+    func startReplyTo(_ message: ChatMessage, in address: String) {
+        replyingIn = address
         replyingTo = message
+    }
+
+    func reply(in address: String) -> ChatMessage? { replyingIn == address ? replyingTo : nil }
+
+    /// For the message being sent: the next one is no reply, however soon it follows.
+    func takeReply(in address: String) -> ChatMessage? {
+        guard let reply = reply(in: address) else { return nil }
+        replyingTo = nil
+        return reply
     }
 
     func cancelReply() {
@@ -650,10 +663,16 @@ final class ChatService: ObservableObject {
 
     // MARK: - Edit
 
-    func startEditing(_ message: ChatMessage) {
+    /// As a reply: the edit stays with the chat it was started in (audit 2026-12-04 H2).
+    func startEditing(_ message: ChatMessage, in address: String) {
         replyingTo = nil
+        // one left unfinished in another chat: its text isn't a message to send there
+        if editingMessage != nil, let other = editingIn, other != address { clearDraft(for: other) }
+        editingIn = address
         editingMessage = message
     }
+
+    func editing(in address: String) -> ChatMessage? { editingIn == address ? editingMessage : nil }
 
     func cancelEditing() {
         editingMessage = nil
@@ -894,6 +913,8 @@ final class ChatService: ObservableObject {
         subscriptionBalanceRefreshTask = nil
         let wasSuppressingSnapshotPersistence = suppressChatListSnapshotPersistence
         suppressChatListSnapshotPersistence = true
+        replyingTo = nil
+        editingMessage = nil
         conversations = []
         suppressChatListSnapshotPersistence = wasSuppressingSnapshotPersistence
         lastSubscribedAddressCount = 0

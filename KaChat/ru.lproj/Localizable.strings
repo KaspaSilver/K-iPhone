@@ -635,8 +635,6 @@
 "Paid to your spending address" = "Оплата на ваш адрес для расходов";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "Попросите у этого контакта точную сумму с назначением.";
-"Send Payment Request" = "Отправить запрос на оплату";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Получить имя пользователя";
 "What Tip sends, on a post and in a chat." = "Что отправляет «Чаевые» — в посте и в чате.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Отправить чаевые этому контакту, как задано в Настройки > Чаты и посты > Чаевые.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "«Чаевые» отправляет kUSDT на адрес для чата получателя. Чаевые в kUSDT не учитываются в посте.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Выберите, что отправляет «Чаевые», в Настройки > Чаты и посты > Чаевые.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Чаевые не отправлены: сеть принимает чаевые не меньше %@. Измените чаевые по умолчанию в Настройки > Чаты и посты > Чаевые.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Чаевые с вашего Chatting Address засчитываются посту, и вы в списке давших чаевые. С другого адреса чаевые приватны: автор их получит и увидит в вашем чате, но они не засчитываются посту и не называют вас. Чаевые в чате тоже отправляются отсюда.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Чаевые с вашего Chatting Address засчитываются посту, и вы в списке давших чаевые. С другого адреса чаевые приватны: автор их получит и увидит в вашем чате, но они не засчитываются посту и не называют вас.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "Выберите, что показывать";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "Отреагировал(а) на ваше сообщение";
 "Reacted to their message" = "Отреагировал(а) на своё сообщение";
 "You reacted to a message" = "Вы отреагировали на сообщение";
-"Send Tip" = "Отправить чаевые";
 "Stop Recording" = "Остановить запись";
 "Send Voice Message" = "Отправить голосовое сообщение";
 "Delete 1 Chat?" = "Удалить 1 чат?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "Отсканируйте адрес KCC-3 с экрана адреса KasSigner.";
 "Stop Watching" = "Перестать отслеживать";
 "Removes this quantum address from the account. Scan it again to add it back." = "Удаляет этот квантовый адрес из аккаунта. Отсканируйте его снова, чтобы вернуть.";
-"Quantum-Resistant Address" = "Квантово-устойчивый адрес";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "Откройте на KasSigner нужный адрес KCC-3 и отсканируйте его QR-код. Его ключ остаётся на устройстве, пока с адреса не будет трата.";
 "Address Number on KasSigner" = "Номер адреса на KasSigner";
 "Add Quantum Address" = "Добавить квантовый адрес";
 "The address number must be a whole number." = "Номер адреса должен быть целым числом.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "Нужен KasSigner v1.1 или новее, который подписывает квантово-устойчивые (KCC-3) адреса.";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner не вернул скрипт ключа для этого квантово-устойчивого адреса, поэтому транзакция не будет отправлена в сеть. Проверьте, что на устройстве KasSigner v1.1 или новее и на нём есть этот адрес.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "Подписанная транзакция добавляет условия ковенанта, которые эта отправка не запрашивала, поэтому она не будет отправлена в сеть.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "Групповые чаты";
 "Search group chats" = "Поиск групповых чатов";
 "No group chats yet" = "Групповых чатов пока нет";
+"Scan the KCC-3 address QR on your KasSigner" = "Отсканируйте QR-код адреса KCC-3 на вашем KasSigner";
+"Name This Address" = "Назовите этот адрес";
+"history.kind.message" = "Сообщение K";
+"history.kind.post" = "Публикация";
+"history.kind.publicChat" = "Публичный чат";
+"history.kind.kusdt" = "Перевод kUSDT";
+"history.kind.swap" = "Обмен";
+"history.kind.chess" = "Ход в шахматах";
+"history.kind.arcade" = "Счёт в Arcade";
+"history.kind.mining" = "Награда за майнинг";
+"Gift Kaspa" = "Подарить Kaspa";
+"Kaspa Gift" = "Подарок Kaspa";
+"Kaspa gift" = "Подарок Kaspa";
+"Sent you a Kaspa gift" = "Вам прислали подарок Kaspa";
+"A gift needs at least %@." = "В подарке должно быть не меньше %@.";
+"You're giving" = "Вы дарите";
+"On its way…" = "В пути…";
+"Not opened. It's coming back to you." = "Не открыт. Возвращается к вам.";
+"Not opened yet. Yours again on %@." = "Ещё не открыт. Снова ваш %@.";
+"Opened" = "Открыт";
+"This gift isn't there any more. It may have been opened or gone back." = "Этого подарка больше нет. Возможно, его открыли или он вернулся.";
+"Sign in again to do this." = "Для этого войдите снова.";
+"Your gift came back" = "Ваш подарок вернулся";
+"How long do they have to open it?" = "Сколько времени есть, чтобы открыть?";
+"Choose a Date" = "Выбрать дату";
+"Gift Link" = "Ссылка на подарок";
+"The first to open it gets it." = "Подарок получит тот, кто откроет первым.";
+"Nobody opened your gift link, so %@ is yours again." = "Никто не открыл вашу ссылку на подарок, и %@ снова ваши.";
+"Opening…" = "Открываем…";
+"Take It Back" = "Забрать обратно";
+"It's yours again." = "Он снова ваш.";
+"This gift is still on its way. Give it a moment." = "Этот подарок ещё в пути. Подождите немного.";
+"This is your own gift link. Nobody has opened it yet." = "Это ваша ссылка на подарок. Её ещё никто не открыл.";
+"Someone sent you a Kaspa gift." = "Вам отправили подарок в Kaspa.";
+"It's yours. It's on your Chatting Address." = "Он ваш. Он на вашем адресе для чатов.";
+"This gift has already been opened." = "Этот подарок уже открыт.";
+"This gift wasn't opened in time, so it went back." = "Этот подарок не открыли вовремя, и он вернулся.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Вас ждёт подарок в Kaspa. Создайте аккаунт или войдите, чтобы открыть его.";
+"Kaspa Gifts" = "Подарки Kaspa";
+"Receive Kaspa Gift" = "Получить подарок Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Отсканируйте его в K: Операции > Получить > Получить подарок Kaspa. Или отправьте ссылку: она работает и без K. Kaspa получит тот, кто откроет первым.";
+"No Gifts Yet" = "Подарков пока нет";
+"Give one with Send. It shows here until it's opened, or yours again." = "Подарите через Отправить. Подарок останется здесь и после того, как его откроют или он вернётся.";
+"Waiting to Be Opened" = "Ждут открытия";
+"Take This Gift Back?" = "Забрать подарок обратно?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "Ссылка и QR-код перестанут работать, а Kaspa вернутся на ваш адрес для чатов.";
+"Scan the gift's QR code, or paste its link" = "Отсканируйте QR-код подарка или вставьте ссылку";
+"This isn't a Kaspa gift." = "Это не подарок Kaspa.";
+"Yours again" = "Снова ваш";
+"Your Gift Is Ready" = "Ваш подарок готов";
+"Not opened by %@, it's yours again." = "Если его не откроют до %@, он снова ваш.";
+"You'll find it again in Wallet > Kaspa Gifts." = "Он останется в разделе Кошелёк > Подарки Kaspa.";
+"Whoever Opens It First" = "Кто откроет первым";
+"A QR code or link anyone can open. Yours again if they don't." = "QR-код или ссылка, которую может открыть любой. Иначе подарок снова ваш.";
+"%@ Wait" = "Ожидание: %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Задайте правило для части своих Kaspa. Его соблюдает сама сеть Kaspa, и обойти его не может никто. Даже вы.";
+"Waiting Period" = "Период ожидания";
+"A send waits before it leaves, so you have time to cancel it." = "Перевод ждёт, прежде чем уйти, и его можно успеть отменить.";
+"Covenants" = "Covenants";
+"On Hold" = "Ожидают";
+"Your Waiting Periods" = "Ваши периоды ожидания";
+"Set Up a Waiting Period" = "Настроить период ожидания";
+"Cancel This Send?" = "Отменить этот перевод?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ вернутся под правило «%2$@» и не дойдут до %3$@.";
+"Cancel the Send" = "Отменить перевод";
+"Let It Go Ahead" = "Пусть идёт";
+"That Didn't Work" = "Не получилось";
+"Time to Change Your Mind" = "Время передумать";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Положите часть Kaspa под период ожидания: 10 минут, день, до недели.";
+"Every send from it waits that long first. Nothing can skip the wait." = "Каждый перевод оттуда сначала ждёт это время. Пропустить ожидание нельзя.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "Не тот адрес, или это были не вы? Отмените, пока он не ушёл, и Kaspa вернутся.";
+"When the wait is over, K sends it on the next time it's open." = "Когда ожидание закончится, K отправит перевод при следующем открытии.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "Это защищает от ошибок и от того, кто возьмёт ваш телефон. От того, у кого есть ваши 12 или 24 слова, это не защитит.";
+"Add Kaspa" = "Добавить Kaspa";
+"Take Out" = "Забрать";
+"Its wait is over. K is sending it." = "Ожидание закончилось. K отправляет перевод.";
+"Leaves in %@" = "Уйдёт через %@";
+"Sent to %@" = "Отправлено: %@";
+"Cancelled, was for %@" = "Отменено, было для %@";
+"Catch a wrong address or amount." = "Заметить неверный адрес или сумму.";
+"Time to look again." = "Время проверить ещё раз.";
+"Sleep on it." = "Утро вечера мудренее.";
+"A good fit for savings." = "Подходит для сбережений.";
+"For Kaspa you rarely move." = "Для Kaspa, которые вы редко трогаете.";
+"For Kaspa you plan to leave alone." = "Для Kaspa, которые вы не собираетесь трогать.";
+"How long should every send wait?" = "Сколько должен ждать каждый перевод?";
+"Leaves %@" = "Уйдёт: %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Передумали? Отмените его до этого в разделе Кошелёк > Covenants. После этого K отправит его, когда будет открыт, и напомнит вам.";
+"Send at least %@." = "Отправьте не меньше %@.";
+"Leave at least %@, or send everything." = "Оставьте не меньше %@ или отправьте всё.";
+"This is more than this rule holds." = "Это больше, чем лежит под этим правилом.";
+"One send can carry %@ from here. Send the rest after it." = "Один перевод может взять отсюда %@. Остальное отправьте следом.";
+"It has already left, or come back." = "Он уже ушёл или вернулся.";
+"Your send left" = "Ваш перевод ушёл";
+"%1$@ is on its way to %2$@." = "%1$@ на пути к %2$@.";
+"Your send can leave now" = "Ваш перевод может уйти";
+"Open K for a moment and %1$@ goes to %2$@." = "Откройте K на минуту, и %1$@ уйдут к %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ ожидают отправки для %2$@, и начато это не на этом телефоне. Не вы? Отмените в разделе Кошелёк > Covenants.";
+"A send was started" = "Начат перевод";
+"Add at least %@." = "Добавьте не меньше %@.";
+"Putting It on Hold" = "Ставим на ожидание";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Сначала он ждёт: %@. Пока он не ушёл, его можно отменить в разделе Кошелёк > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "После этого отправить их можно только через «Covenants», и всегда с ожиданием. Это касается и вас.";
+
+"Couldn't reach the network. Try again in a moment." = "Не удалось связаться с сетью. Попробуйте ещё раз чуть позже.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K не смог открыть часть своих данных на этом устройстве. Пока это не удастся, новые сообщения не сохраняются. Обычно помогает перезапуск приложения. Если это повторяется, экспортируйте диагностику в Настройках и обратитесь в поддержку.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Это ключ multisig. Kaspa, отправленные на созданный с ним счёт, нельзя будет потратить. На KasSigner выберите kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Нужен код из kpub as QR на вашем KasSigner, а не из kpub Multisig QR.";

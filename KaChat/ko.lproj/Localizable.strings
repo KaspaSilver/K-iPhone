@@ -635,8 +635,6 @@
 "Paid to your spending address" = "내 지출 주소로 결제";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "이 연락처에 용도와 함께 정확한 금액을 요청합니다.";
-"Send Payment Request" = "결제 요청 보내기";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "사용자 이름 받기";
 "What Tip sends, on a post and in a chat." = "팁으로 보낼 것 (게시물과 채팅에서).";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "설정 > 채팅 및 게시물 > 팁에서 정한 대로 이 연락처에 팁을 보냅니다.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "팁은 상대의 채팅 주소로 kUSDT를 보냅니다. kUSDT 팁은 게시물에 집계되지 않습니다.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "팁으로 보낼 것을 설정 > 채팅 및 게시물 > 팁에서 정하세요.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "팁을 보내지 못했습니다: 네트워크가 받는 가장 작은 팁은 %@입니다. 설정 > 채팅 및 게시물 > 팁에서 기본 팁을 바꾸세요.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address에서 보낸 팁은 게시물에 집계되고 팁을 보낸 사람으로 표시됩니다. 다른 주소에서 보낸 팁은 비공개입니다. 작성자는 받고 채팅에서 볼 수 있지만, 게시물에 집계되지 않고 이름도 나오지 않습니다. 채팅에서 보내는 팁도 여기서 나갑니다.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Chatting Address에서 보낸 팁은 게시물에 집계되고 팁을 보낸 사람으로 표시됩니다. 다른 주소에서 보낸 팁은 비공개입니다. 작성자는 받고 채팅에서 볼 수 있지만, 게시물에 집계되지 않고 이름도 나오지 않습니다.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "표시할 항목 선택";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "내 메시지에 반응함";
 "Reacted to their message" = "자신의 메시지에 반응함";
 "You reacted to a message" = "메시지에 반응했습니다";
-"Send Tip" = "팁 보내기";
 "Stop Recording" = "녹음 중지";
 "Send Voice Message" = "음성 메시지 보내기";
 "Delete 1 Chat?" = "채팅 1개를 삭제할까요?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "KasSigner의 주소 화면에서 KCC-3 주소를 스캔하세요.";
 "Stop Watching" = "감시 중지";
 "Removes this quantum address from the account. Scan it again to add it back." = "이 양자 주소를 계정에서 제거합니다. 다시 추가하려면 다시 스캔하세요.";
-"Quantum-Resistant Address" = "양자 내성 주소";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "KasSigner에서 원하는 KCC-3 주소를 열고 QR 코드를 스캔하세요. 이 주소에서 지출하기 전까지 키는 기기에 남아 있습니다.";
 "Address Number on KasSigner" = "KasSigner의 주소 번호";
 "Add Quantum Address" = "양자 주소 추가";
 "The address number must be a whole number." = "주소 번호는 정수여야 합니다.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "양자 내성(KCC-3) 주소에 서명하는 KasSigner v1.1 이상이 필요합니다.";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner가 이 양자 내성 주소의 키 스크립트를 반환하지 않아 브로드캐스트하지 않습니다. 기기에서 KasSigner v1.1 이상이 실행 중이고 이 주소를 보유하고 있는지 확인하세요.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "서명된 트랜잭션에 이번 전송이 요청하지 않은 코버넌트 조건이 추가되어 브로드캐스트하지 않습니다.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "그룹 채팅";
 "Search group chats" = "그룹 채팅 검색";
 "No group chats yet" = "아직 그룹 채팅이 없습니다";
+"Scan the KCC-3 address QR on your KasSigner" = "KasSigner에 표시된 KCC-3 주소 QR을 스캔하세요";
+"Name This Address" = "이 주소의 이름 지정";
+"history.kind.message" = "K 메시지";
+"history.kind.post" = "게시물";
+"history.kind.publicChat" = "공개 채팅";
+"history.kind.kusdt" = "kUSDT 전송";
+"history.kind.swap" = "스왑";
+"history.kind.chess" = "체스 수";
+"history.kind.arcade" = "아케이드 점수";
+"history.kind.mining" = "채굴 보상";
+"Gift Kaspa" = "Kaspa 선물하기";
+"Kaspa Gift" = "Kaspa 선물";
+"Kaspa gift" = "Kaspa 선물";
+"Sent you a Kaspa gift" = "Kaspa 선물을 보냈습니다";
+"A gift needs at least %@." = "선물은 최소 %@ 이상이어야 합니다.";
+"You're giving" = "선물할 금액";
+"On its way…" = "보내는 중…";
+"Not opened. It's coming back to you." = "열지 않았습니다. 돌아오는 중입니다.";
+"Not opened yet. Yours again on %@." = "아직 열지 않았습니다. %@에 다시 내 것이 됩니다.";
+"Opened" = "열었음";
+"This gift isn't there any more. It may have been opened or gone back." = "이 선물은 더 이상 없습니다. 열렸거나 돌아갔을 수 있습니다.";
+"Sign in again to do this." = "다시 로그인한 후 시도하세요.";
+"Your gift came back" = "선물이 돌아왔습니다";
+"How long do they have to open it?" = "언제까지 열 수 있게 할까요?";
+"Choose a Date" = "날짜 선택";
+"Gift Link" = "선물 링크";
+"The first to open it gets it." = "먼저 여는 사람이 받습니다.";
+"Nobody opened your gift link, so %@ is yours again." = "아무도 선물 링크를 열지 않아 %@이(가) 다시 내 것이 되었습니다.";
+"Opening…" = "여는 중…";
+"Take It Back" = "되돌려 받기";
+"It's yours again." = "다시 내 것입니다.";
+"This gift is still on its way. Give it a moment." = "이 선물은 아직 오는 중입니다. 잠시만 기다려 주세요.";
+"This is your own gift link. Nobody has opened it yet." = "내가 만든 선물 링크입니다. 아직 아무도 열지 않았습니다.";
+"Someone sent you a Kaspa gift." = "누군가 Kaspa 선물을 보냈습니다.";
+"It's yours. It's on your Chatting Address." = "이제 내 것입니다. 채팅 주소에 있습니다.";
+"This gift has already been opened." = "이미 열린 선물입니다.";
+"This gift wasn't opened in time, so it went back." = "제때 열리지 않아 선물이 돌아갔습니다.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Kaspa 선물이 기다리고 있습니다. 열려면 계정을 만들거나 로그인하세요.";
+"Kaspa Gifts" = "Kaspa 선물";
+"Receive Kaspa Gift" = "Kaspa 선물 받기";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K에서 거래 > 받기 > Kaspa 선물 받기(으)로 스캔하거나 링크를 보내세요. K가 없어도 됩니다. 먼저 여는 사람이 Kaspa를 받습니다.";
+"No Gifts Yet" = "아직 선물이 없습니다";
+"Give one with Send. It shows here until it's opened, or yours again." = "보내기에서 선물하세요. 열리거나 다시 내 것이 된 뒤에도 여기에 표시됩니다.";
+"Waiting to Be Opened" = "열리기를 기다리는 중";
+"Take This Gift Back?" = "이 선물을 되돌려 받을까요?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "링크와 QR 코드가 더 이상 작동하지 않으며 Kaspa는 내 채팅 주소로 갑니다.";
+"Scan the gift's QR code, or paste its link" = "선물의 QR 코드를 스캔하거나 링크를 붙여넣으세요";
+"This isn't a Kaspa gift." = "Kaspa 선물이 아닙니다.";
+"Yours again" = "다시 내 것";
+"Your Gift Is Ready" = "선물이 준비되었습니다";
+"Not opened by %@, it's yours again." = "%@까지 열리지 않으면 다시 내 것이 됩니다.";
+"You'll find it again in Wallet > Kaspa Gifts." = "지갑 > Kaspa 선물에서 다시 찾을 수 있습니다.";
+"Whoever Opens It First" = "먼저 여는 사람";
+"A QR code or link anyone can open. Yours again if they don't." = "누구나 열 수 있는 QR 코드나 링크. 열지 않으면 다시 내 것입니다.";
+"%@ Wait" = "%@ 대기";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspa 일부에 규칙을 정하세요. Kaspa 네트워크가 직접 지키므로 누구도 피할 수 없습니다. 나 자신도요.";
+"Waiting Period" = "대기 시간";
+"A send waits before it leaves, so you have time to cancel it." = "송금이 나가기 전에 기다리므로 취소할 시간이 있습니다.";
+"Covenants" = "Covenants";
+"On Hold" = "대기 중";
+"Your Waiting Periods" = "내 대기 시간";
+"Set Up a Waiting Period" = "대기 시간 설정";
+"Cancel This Send?" = "이 송금을 취소할까요?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@이(가) “%2$@” 규칙으로 돌아가고 %3$@에게 가지 않습니다.";
+"Cancel the Send" = "송금 취소";
+"Let It Go Ahead" = "그대로 보내기";
+"That Didn't Work" = "실패했습니다";
+"Time to Change Your Mind" = "마음을 바꿀 시간";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Kaspa 일부를 대기 시간에 넣으세요. 10분, 하루, 최대 일주일.";
+"Every send from it waits that long first. Nothing can skip the wait." = "거기서 나가는 모든 송금은 먼저 그만큼 기다립니다. 건너뛸 방법은 없습니다.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "주소가 틀렸거나 내가 한 게 아닌가요? 나가기 전에 취소하면 Kaspa가 돌아옵니다.";
+"When the wait is over, K sends it on the next time it's open." = "대기가 끝나면 다음에 K가 열려 있을 때 보냅니다.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "실수와 내 휴대폰을 쓰는 사람으로부터 보호합니다. 내 12개 또는 24개 단어를 가진 사람으로부터는 보호할 수 없습니다.";
+"Add Kaspa" = "Kaspa 추가";
+"Take Out" = "꺼내기";
+"Its wait is over. K is sending it." = "대기가 끝났습니다. K가 보내는 중입니다.";
+"Leaves in %@" = "%@ 후 나감";
+"Sent to %@" = "%@에게 보냄";
+"Cancelled, was for %@" = "취소됨, 받는 사람 %@";
+"Catch a wrong address or amount." = "잘못된 주소나 금액을 발견할 시간.";
+"Time to look again." = "다시 확인할 시간.";
+"Sleep on it." = "하룻밤 생각해 보기.";
+"A good fit for savings." = "저축에 알맞습니다.";
+"For Kaspa you rarely move." = "거의 옮기지 않는 Kaspa에.";
+"For Kaspa you plan to leave alone." = "그대로 둘 Kaspa에.";
+"How long should every send wait?" = "송금마다 얼마나 기다릴까요?";
+"Leaves %@" = "%@에 나감";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "마음이 바뀌었나요? 그 전에 지갑 > Covenants에서 취소하세요. 그 뒤에는 K가 열려 있을 때 보내고 알려 드립니다.";
+"Send at least %@." = "최소 %@ 이상 보내세요.";
+"Leave at least %@, or send everything." = "최소 %@을(를) 남기거나 모두 보내세요.";
+"This is more than this rule holds." = "이 규칙에 있는 것보다 많습니다.";
+"One send can carry %@ from here. Send the rest after it." = "한 번에 여기서 %@까지 보낼 수 있습니다. 나머지는 그다음에 보내세요.";
+"It has already left, or come back." = "이미 나갔거나 돌아왔습니다.";
+"Your send left" = "송금이 나갔습니다";
+"%1$@ is on its way to %2$@." = "%1$@이(가) %2$@에게 가는 중입니다.";
+"Your send can leave now" = "이제 송금이 나갈 수 있습니다";
+"Open K for a moment and %1$@ goes to %2$@." = "K를 잠깐 열면 %1$@이(가) %2$@에게 갑니다.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@이(가) %2$@에게 가려고 대기 중이며, 이 휴대폰에서 시작한 것이 아닙니다. 내가 아닌가요? 지갑 > Covenants에서 취소하세요.";
+"A send was started" = "송금이 시작되었습니다";
+"Add at least %@." = "최소 %@ 이상 추가하세요.";
+"Putting It on Hold" = "대기에 넣는 중";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "먼저 %@ 기다립니다. 나가기 전까지 지갑 > Covenants에서 취소할 수 있습니다.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "그때부터는 Covenants에서만 보낼 수 있고 항상 먼저 기다립니다. 나에게도 마찬가지입니다.";
+
+"Couldn't reach the network. Try again in a moment." = "네트워크에 연결할 수 없습니다. 잠시 후 다시 시도하세요.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K가 이 기기에서 일부 데이터를 열지 못했습니다. 열릴 때까지 새 메시지가 저장되지 않습니다. 보통 앱을 다시 시작하면 해결됩니다. 계속되면 설정에서 진단 정보를 내보내고 지원팀에 문의하세요.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "멀티시그 키입니다. 이 키로 만든 계정으로 보낸 Kaspa는 사용할 수 없습니다. KasSigner에서 kpub as QR을 선택하세요.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner의 kpub as QR 코드여야 하며, kpub Multisig QR 코드가 아닙니다.";

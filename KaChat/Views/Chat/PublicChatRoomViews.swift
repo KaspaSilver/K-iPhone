@@ -275,7 +275,7 @@ private struct PublicRoomNameView: View {
     }
 }
 
-/// A public chat room's link (`kachat.app/broadcast/<room>`) drawn in a post and its composer
+/// A public chat room's link (`.../broadcast/<room>`) drawn in a post and its composer
 /// (owner, 2026-12-02), in the same card style as `KaspaHubLinkCard`: the room's name and Join, or
 /// Open once it's in your Public Chats. A room not in your list is asked about before it's added
 /// (`KaChatLinkRouter`). Holding it opens a half sheet of tiles (Copy Link, Open). Chats draw the

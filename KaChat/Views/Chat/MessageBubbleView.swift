@@ -590,7 +590,7 @@ struct MessageBubbleView: View {
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundColor(.accentColor)
-            Text(reply.replyToPreview)
+            Text(reply.shownPreview)
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .lineLimit(2)
@@ -1161,6 +1161,7 @@ struct KaChatInternalLinkCardView: View {
         case .kaPost: return "text.bubble"
         case .publicChatRoom: return "number"
         case .hubSection(let tab): return tab.icon
+        case .gift: return "gift.fill"
         }
     }
 
@@ -1171,6 +1172,7 @@ struct KaChatInternalLinkCardView: View {
         case .kaPost: return AppLocalization.string("Post")
         case .publicChatRoom: return AppLocalization.string("Public Chat Room")
         case .hubSection(let tab): return AppLocalization.string(tab.homeName)
+        case .gift: return AppLocalization.string("Gift Link")
         }
     }
 
@@ -1190,6 +1192,8 @@ struct KaChatInternalLinkCardView: View {
             return "#\(channel)"
         case .hubSection(let tab):
             return AppLocalization.string(tab.label)
+        case .gift:
+            return AppLocalization.string("Kaspa Gift")
         }
     }
 
@@ -1220,6 +1224,8 @@ struct KaChatInternalLinkCardView: View {
                 : "Tap to join this public chat room.")
         case .hubSection(let tab):
             return AppLocalization.string(tab.hubBlurb) + "\n" + AppLocalization.string("Tap to open it in K.")
+        case .gift:
+            return AppLocalization.string("The first to open it gets it.")
         }
     }
 

@@ -635,8 +635,6 @@
 "Paid to your spending address" = "Paid to your spending address";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "Ask this contact for an exact amount, with what it's for.";
-"Send Payment Request" = "Send Payment Request";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Get a username";
 "What Tip sends, on a post and in a chat." = "What Tip sends, on a post and in a chat.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Tip this contact, as set in Settings > Chats & Posts > Tipping.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Set what Tip sends in Settings > Chats & Posts > Tipping.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "Choose what to show";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "Reacted to your message";
 "Reacted to their message" = "Reacted to their message";
 "You reacted to a message" = "You reacted to a message";
-"Send Tip" = "Send Tip";
 "Stop Recording" = "Stop Recording";
 "Send Voice Message" = "Send Voice Message";
 "Delete 1 Chat?" = "Delete 1 Chat?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "Scan a KCC-3 address from KasSigner's address screen.";
 "Stop Watching" = "Stop Watching";
 "Removes this quantum address from the account. Scan it again to add it back." = "Removes this quantum address from the account. Scan it again to add it back.";
-"Quantum-Resistant Address" = "Quantum-Resistant Address";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends.";
 "Address Number on KasSigner" = "Address Number on KasSigner";
 "Add Quantum Address" = "Add Quantum Address";
 "The address number must be a whole number." = "The address number must be a whole number.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses.";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "Group Chats";
 "Search group chats" = "Search group chats";
 "No group chats yet" = "No group chats yet";
+"Scan the KCC-3 address QR on your KasSigner" = "Scan the KCC-3 address QR on your KasSigner";
+"Name This Address" = "Name This Address";
+"history.kind.message" = "K Message";
+"history.kind.post" = "Post";
+"history.kind.publicChat" = "Public Chat";
+"history.kind.kusdt" = "kUSDT Transfer";
+"history.kind.swap" = "Swap";
+"history.kind.chess" = "Chess Move";
+"history.kind.arcade" = "Arcade Score";
+"history.kind.mining" = "Mining Reward";
+"Gift Kaspa" = "Gift Kaspa";
+"Kaspa Gift" = "Kaspa Gift";
+"Kaspa gift" = "Kaspa gift";
+"Sent you a Kaspa gift" = "Sent you a Kaspa gift";
+"A gift needs at least %@." = "A gift needs at least %@.";
+"You're giving" = "You're giving";
+"On its way…" = "On its way…";
+"Not opened. It's coming back to you." = "Not opened. It's coming back to you.";
+"Not opened yet. Yours again on %@." = "Not opened yet. Yours again on %@.";
+"Opened" = "Opened";
+"This gift isn't there any more. It may have been opened or gone back." = "This gift isn't there any more. It may have been opened or gone back.";
+"Sign in again to do this." = "Sign in again to do this.";
+"Your gift came back" = "Your gift came back";
+"How long do they have to open it?" = "How long do they have to open it?";
+"Choose a Date" = "Choose a Date";
+"Gift Link" = "Gift Link";
+"The first to open it gets it." = "The first to open it gets it.";
+"Nobody opened your gift link, so %@ is yours again." = "Nobody opened your gift link, so %@ is yours again.";
+"Opening…" = "Opening…";
+"Take It Back" = "Take It Back";
+"It's yours again." = "It's yours again.";
+"This gift is still on its way. Give it a moment." = "This gift is still on its way. Give it a moment.";
+"This is your own gift link. Nobody has opened it yet." = "This is your own gift link. Nobody has opened it yet.";
+"Someone sent you a Kaspa gift." = "Someone sent you a Kaspa gift.";
+"It's yours. It's on your Chatting Address." = "It's yours. It's on your Chatting Address.";
+"This gift has already been opened." = "This gift has already been opened.";
+"This gift wasn't opened in time, so it went back." = "This gift wasn't opened in time, so it went back.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "A Kaspa gift is waiting for you. Create an account or sign in to open it.";
+"Kaspa Gifts" = "Kaspa Gifts";
+"Receive Kaspa Gift" = "Receive Kaspa Gift";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.";
+"No Gifts Yet" = "No Gifts Yet";
+"Give one with Send. It shows here until it's opened, or yours again." = "Give one with Send. It shows here until it's opened, or yours again.";
+"Waiting to Be Opened" = "Waiting to Be Opened";
+"Take This Gift Back?" = "Take This Gift Back?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "Its link and QR code stop working, and the Kaspa goes to your Chatting Address.";
+"Scan the gift's QR code, or paste its link" = "Scan the gift's QR code, or paste its link";
+"This isn't a Kaspa gift." = "This isn't a Kaspa gift.";
+"Yours again" = "Yours again";
+"Your Gift Is Ready" = "Your Gift Is Ready";
+"Not opened by %@, it's yours again." = "Not opened by %@, it's yours again.";
+"You'll find it again in Wallet > Kaspa Gifts." = "You'll find it again in Wallet > Kaspa Gifts.";
+"Whoever Opens It First" = "Whoever Opens It First";
+"A QR code or link anyone can open. Yours again if they don't." = "A QR code or link anyone can open. Yours again if they don't.";
+"%@ Wait" = "%@ Wait";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.";
+"Waiting Period" = "Waiting Period";
+"A send waits before it leaves, so you have time to cancel it." = "A send waits before it leaves, so you have time to cancel it.";
+"Covenants" = "Covenants";
+"On Hold" = "On Hold";
+"Your Waiting Periods" = "Your Waiting Periods";
+"Set Up a Waiting Period" = "Set Up a Waiting Period";
+"Cancel This Send?" = "Cancel This Send?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ goes back under your %2$@ and never reaches %3$@.";
+"Cancel the Send" = "Cancel the Send";
+"Let It Go Ahead" = "Let It Go Ahead";
+"That Didn't Work" = "That Didn't Work";
+"Time to Change Your Mind" = "Time to Change Your Mind";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Put some Kaspa under a waiting period: 10 minutes, a day, up to a week.";
+"Every send from it waits that long first. Nothing can skip the wait." = "Every send from it waits that long first. Nothing can skip the wait.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back.";
+"When the wait is over, K sends it on the next time it's open." = "When the wait is over, K sends it on the next time it's open.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words.";
+"Add Kaspa" = "Add Kaspa";
+"Take Out" = "Take Out";
+"Its wait is over. K is sending it." = "Its wait is over. K is sending it.";
+"Leaves in %@" = "Leaves in %@";
+"Sent to %@" = "Sent to %@";
+"Cancelled, was for %@" = "Cancelled, was for %@";
+"Catch a wrong address or amount." = "Catch a wrong address or amount.";
+"Time to look again." = "Time to look again.";
+"Sleep on it." = "Sleep on it.";
+"A good fit for savings." = "A good fit for savings.";
+"For Kaspa you rarely move." = "For Kaspa you rarely move.";
+"For Kaspa you plan to leave alone." = "For Kaspa you plan to leave alone.";
+"How long should every send wait?" = "How long should every send wait?";
+"Leaves %@" = "Leaves %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you.";
+"Send at least %@." = "Send at least %@.";
+"Leave at least %@, or send everything." = "Leave at least %@, or send everything.";
+"This is more than this rule holds." = "This is more than this rule holds.";
+"One send can carry %@ from here. Send the rest after it." = "One send can carry %@ from here. Send the rest after it.";
+"It has already left, or come back." = "It has already left, or come back.";
+"Your send left" = "Your send left";
+"%1$@ is on its way to %2$@." = "%1$@ is on its way to %2$@.";
+"Your send can leave now" = "Your send can leave now";
+"Open K for a moment and %1$@ goes to %2$@." = "Open K for a moment and %1$@ goes to %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants.";
+"A send was started" = "A send was started";
+"Add at least %@." = "Add at least %@.";
+"Putting It on Hold" = "Putting It on Hold";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "From then on it can only be sent from Covenants, and always waits first. That goes for you too.";
+
+"Couldn't reach the network. Try again in a moment." = "Couldn't reach the network. Try again in a moment.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR.";

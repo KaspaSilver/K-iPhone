@@ -1332,6 +1332,8 @@ struct SwipeUpLabels {
     var failedFallback = "The send didn't go out."
 
     static let send = SwipeUpLabels()
+    /// A covenant's send: it waits first.
+    static let hold = SwipeUpLabels(working: "Putting It on Hold", done: "On Hold", recipientWord: "for")
     static let buy = SwipeUpLabels(
         release: "Release to Buy",
         working: "Buying",

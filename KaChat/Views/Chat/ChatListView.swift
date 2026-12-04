@@ -2687,7 +2687,11 @@ struct ConversationRowContent: View, Equatable {
         // single render - including the render triggered by returning from a chat, which made
         // that transition visibly freeze for chats with large last messages.
         // The language is in the key: the labels below are translated (audit 2026-11-24 #33).
-        let key = "\(AppLocalization.locale.identifier)|\(content.utf8.count)|\(content.prefix(24))" as NSString
+        // The whole text, as `LinkSafePreview`: a length and the first letters showed one message's preview, and one
+        // payment request's amount, for another (audit 2026-12-04 M8). Media is told apart by its two ends and its length.
+        let size = content.utf8.count
+        let what = size <= 4_096 ? content : "\(size)|\(content.prefix(1_024))|\(content.suffix(1_024))"
+        let key = "\(AppLocalization.locale.identifier)|\(what)" as NSString
         if let cached = Self.previewCache.object(forKey: key) {
             return cached as String
         }
@@ -2696,6 +2700,12 @@ struct ConversationRowContent: View, Equatable {
         // Unwrap a reply envelope first, so a reply's own text (or its attachment, below) is
         // what's previewed rather than the raw `{"type":"reply",...}` JSON.
         let unwrapped = MessageReplyCodec.unwrappedText(content)
+
+        // before any link's text can show: a gift link's is what opens it
+        if let gift = KaspaGiftLink.preview(of: unwrapped) {
+            Self.previewCache.setObject(gift as NSString, forKey: key)
+            return gift
+        }
 
         // A message that is nothing but a link back into KaChat previews as what it OPENS
         // rather than as a raw `kachat://…` URL - matching the rich card the bubble itself
@@ -2710,6 +2720,8 @@ struct ConversationRowContent: View, Equatable {
                 result = AppLocalization.string("Shared a KaPost")
             case .publicChatRoom(let channel):
                 result = String(format: AppLocalization.string("Public chat room #%@"), channel)
+            case .gift:
+                result = AppLocalization.string("Kaspa gift")
             case .hubSection(let tab):
                 result = tab.home == .hub
                     ? String(format: AppLocalization.string("Kaspa Hub: %@"), AppLocalization.string(tab.label))

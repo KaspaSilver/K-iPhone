@@ -146,7 +146,7 @@ struct PhotoQualitySheet: View {
         switch tier {
         case .high: return "photo.fill"
         case .medium: return "photo"
-        case .low: return "photo.badge.arrow.down"
+        case .low: return SystemSymbol.name("photo.badge.arrow.down", else: "photo.on.rectangle")
         }
     }
 

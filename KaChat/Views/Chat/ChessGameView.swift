@@ -574,6 +574,8 @@ struct ChessGameView: View {
         case .contextual: break
         }
         let unwrapped = MessageReplyCodec.unwrappedText(message.content)
+        // a gift link is what opens the gift: never shown in a list
+        if let gift = KaspaGiftLink.preview(of: unwrapped) { return gift }
         let trimmed = unwrapped.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.hasPrefix("{"), trimmed.hasSuffix("}"),
               let data = unwrapped.data(using: .utf8),

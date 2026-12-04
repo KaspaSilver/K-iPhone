@@ -46,7 +46,7 @@ struct PostsSettingsSections: View {
     }
 }
 
-/// Settings > Chats & Posts > Tipping: what Tip sends, on a post and in a 1:1 chat's + - Tip In, and the
+/// Settings > Chats & Posts > Tipping: what Tip sends, on a post and a profile - Tip In, and the
 /// default tip a tap on "Tip" sends at once, with no amount screen in between. The tip is set in KAS
 /// or, with the unit tapped, in the app's currency (USD unless changed in Settings): then each
 /// tip sends that much worth of KAS at the price of the moment.
@@ -445,7 +445,7 @@ private struct TipSourcePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too.")
+                Text("Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

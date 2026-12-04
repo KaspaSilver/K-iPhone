@@ -1,4 +1,5 @@
 import Foundation
+import Intents
 import CryptoKit
 import P256K
 import UIKit
@@ -434,7 +435,11 @@ final class WalletManager: ObservableObject {
         // Nobody has seen these words yet: the backup banner stays until they're backed up.
         // Marked inside the import, before the keys are saved, so an app killed mid-create
         // can't leave an account that is never owed its backup.
-        return try await importWallet(from: sp, alias: alias, owesBackup: true)
+        let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true)
+        // new words: no gift or waiting period of theirs to look for
+        UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(wallet.publicAddress))
+        UserDefaults.standard.set(true, forKey: WaitingPeriodManager.lookedKey(wallet.publicAddress))
+        return wallet
     }
 
     /// A new account from the sign-in screen, under the next free name. The Welcome Guide is armed
@@ -649,6 +654,7 @@ final class WalletManager: ObservableObject {
         updateSavedAccounts(from: wallet)
         currentWallet = nil
         cachedPrivateKey = nil
+        Self.resetCovenants()
         // signed in means the keys were here: Log Out goes to the sign-in screen, never to a
         // recovery screen left from before
         walletNeedingKeyRecovery = nil
@@ -893,6 +899,8 @@ final class WalletManager: ObservableObject {
             ?? currentWallet.flatMap({ Self.isSameAccount($0.publicAddress, address) ? $0.publicKey : nil }) {
             SavedAccountAvatars.shared.remove(publicKey: publicKey)
         }
+        // who it wrote to, as iOS's share sheet suggests them; the other accounts' come back as they write
+        INInteraction.deleteAll { _ in }
         let previous = previousChattingAddresses(ofAccount: address)
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.
@@ -912,6 +920,7 @@ final class WalletManager: ObservableObject {
             ArcadeProgress.shared.removeAll(forAddress: owned)
             for variant in Self.accountAddressVariants(owned) {
                 ChatListSnapshotStore.clear(walletAddress: variant)
+                SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)
                 DeletedMessageLog.forget(wallet: variant)
                 TokenWallet.shared.forgetLocalData(account: variant)
@@ -941,6 +950,9 @@ final class WalletManager: ObservableObject {
                 // lowercased address.
                 ColdStorageManager.shared.removeAllData(forWalletAddress: variant)
                 MultisigManager.shared.removeAllData(forWalletAddress: variant)
+                // not kept in memory to be written back (audit 2026-12-04 M23)
+                Self.resetCovenants()
+                WaitingPeriodManager.removeAllData(forWalletAddress: variant)
                 PortfolioLedgerStore.clearAllLocalData(walletAddress: variant.lowercased())
                 // Scheduled KaPosts: their signed transactions and text, and their reminders.
                 KaPostsScheduledStore.shared.removeAll(forWallet: variant)
@@ -964,6 +976,10 @@ final class WalletManager: ObservableObject {
                     "kachat_tn10_faucet_claimed_\(lowered)",
                     // token payment bubbles (`ChatService.tokenBubblesKey`)
                     ChatService.tokenBubblesKey(wallet: variant),
+                    KaspaGiftManager.givenKey(variant),
+                    KaspaGiftManager.overKey(variant),
+                    KaspaGiftManager.openedKey(variant),
+                    KaspaGiftManager.lookedKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last
                     // notification already surfaced (`KaPostsNotificationService.lastSeenKey`)
                     "kachat_kaposts_watch_\(lowered)",
@@ -1390,6 +1406,12 @@ final class WalletManager: ObservableObject {
         UserDefaults.standard.set(data, forKey: savedAccountsKey)
     }
 
+    private static func resetCovenants() {
+        CovenantKeys.reset()
+        WaitingPeriodManager.shared.reset()
+        KaspaGiftManager.shared.reset()
+    }
+
     /// Delivered banners (decrypted message text), pending requests and the badge, when the
     /// signed-in account leaves: Log Out and Delete Account.
     ///
@@ -1401,9 +1423,10 @@ final class WalletManager: ObservableObject {
     static func clearNotificationsForSignedOutAccount() {
         let center = UNUserNotificationCenter.current()
         center.removeAllDeliveredNotifications()
-        let keptPrefix = "kachat-reminder-"
+        // and a send on hold, which still leaves only once K is open (audit 2026-12-04 M2)
+        let keptPrefixes = ["kachat-reminder-", WaitingPeriodManager.reminderPrefix]
         center.getPendingNotificationRequests { requests in
-            let ids = requests.map(\.identifier).filter { !$0.hasPrefix(keptPrefix) }
+            let ids = requests.map(\.identifier).filter { id in !keptPrefixes.contains { id.hasPrefix($0) } }
             guard !ids.isEmpty else { return }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
         }

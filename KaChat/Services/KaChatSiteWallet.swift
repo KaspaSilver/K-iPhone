@@ -76,6 +76,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
     /// A sheet is on screen (a send's Sent screen stays up after its answer): no new request
     /// until it's closed, so one sheet never replaces another.
     var sheetOpen = false
+    private var lastWasSend = false
 
     private var answer: ((Result<Any?, SiteError>) -> Void)?
     /// Signed in from K's own "Sign in to Kasshi" sheet (`preConnect`): the site's first
@@ -366,6 +367,11 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
 
     /// Shows the sheet and waits for it. One at a time; a decline holds the site off for 3 s.
     private func ask(_ kind: Request.Kind, host: String) async throws -> Any? {
+        // the sheet just answered is still sliding away: a site that connects and then asks for a signature isn't busy
+        // (audit 2026-12-04 L24). Not after a send, whose sheet stays up on purpose.
+        if !lastWasSend {
+            for _ in 0..<20 where sheetOpen && pending == nil && answer == nil { try? await Task.sleep(nanoseconds: 100_000_000) }
+        }
         guard pending == nil, answer == nil, !sheetOpen else {
             throw SiteError(code: Code.busy, message: "A request from this site is already waiting in K.")
         }
@@ -374,6 +380,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
         }
         let result: Result<Any?, SiteError> = await withCheckedContinuation { continuation in
             answer = { continuation.resume(returning: $0) }
+            if case .send = kind { lastWasSend = true } else { lastWasSend = false }
             pending = Request(host: host, kind: kind)
         }
         switch result {

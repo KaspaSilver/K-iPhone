@@ -30,7 +30,7 @@ enum ExplorerChartMetric: String, CaseIterable, Hashable {
         case .price: return "KaspaLogo"
         case .blockReward: return "hammer.fill"
         case .marketCap: return "chart.bar.fill"
-        case .networkFees: return "gauge.with.dots.needle.33percent"
+        case .networkFees: return SystemSymbol.name("gauge.with.dots.needle.33percent", else: "gauge")
         }
     }
 

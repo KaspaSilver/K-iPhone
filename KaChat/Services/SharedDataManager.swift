@@ -620,6 +620,7 @@ final class SharedDataManager {
                 .appendingPathComponent(SharedOutboundShare.ImageAttachment.rootDirectoryName, isDirectory: true)
             try? FileManager.default.removeItem(at: outboundShareDirectory)
         }
+        if let pictures = SenderPictures.root { try? FileManager.default.removeItem(at: pictures) }
         AppLog.log("[SharedData] Cleared all shared data")
     }
 

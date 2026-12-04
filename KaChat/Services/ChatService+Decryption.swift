@@ -641,8 +641,11 @@ struct KaspaFullTxInput: Codable {
     let signatureScript: String?
     let sequence: FlexibleUInt64?
     let sigOpCount: FlexibleUInt8?
+    /// The covenant of the coin it spends (kUSDT's, its pool's), when there is one.
+    var covenantId: String? = nil
 
     enum CodingKeys: String, CodingKey {
+        case covenantId = "covenant_id"
         case transactionId = "transaction_id"
         case index
         case previousOutpointHash = "previous_outpoint_hash"

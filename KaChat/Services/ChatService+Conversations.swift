@@ -307,6 +307,10 @@ extension ChatService {
         // Runs on app-active and wallet load: a KNS commit left without its reveal (from before
         // KNS left K) gets finished, which returns its coins (audit 2026-11-24 #4).
         Task { @MainActor in await KNSRevealRecovery.resumeIfNeeded() }
+        // Kaspa Gifts nobody opened come back, and one whose message is owed gets it.
+        Task { @MainActor in await KaspaGiftManager.shared.run() }
+        // Covenants: sends on hold whose time is over leave.
+        Task { @MainActor in await WaitingPeriodManager.shared.run() }
         AppLog.log("[ChatService] Foreground contact sweep started (%.0fs beat, cap %d)",
                    ForegroundBeat.interval, foregroundSweepMaxContacts)
         foregroundSweepTask = Task { @MainActor [weak self] in
@@ -1398,9 +1402,14 @@ extension ChatService {
         }
     }
 
-    func sendMessage(to contact: Contact, content: String, messageType: ChatMessage.MessageType = .contextual, feeOverride: UInt64? = nil) async throws {
+    /// `replyTo`: what the composer is replying to; every other send (a notification's Reply, Siri, a share) has none. `owner`:
+    /// the account it was sent from, where something slow came first.
+    func sendMessage(to contact: Contact, content: String, messageType: ChatMessage.MessageType = .contextual, feeOverride: UInt64? = nil,
+                     replyTo reply: ChatMessage? = nil, owner: String? = nil) async throws {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // an upload or a photo being made smaller can outlast the account that sent it
+        try refuseOtherAccount(owner)
         // Writing to someone is consent: their chat is accepted, and a block on them lifts.
         acceptChat(contact.address)
         guard let wallet = WalletManager.shared.currentWallet else {
@@ -1412,7 +1421,7 @@ extension ChatService {
 
         // If replying, wrap the content in the shared reply envelope (matches the group send) so the quote survives even if the original message is later pruned.
         let payload: String
-        if let reply = replyingTo {
+        if let reply {
             let preview = MessageReplyCodec.previewText(for: reply.content)
             payload = MessageReplyCodec.encode(
                 replyToId: reply.txId,
@@ -1473,7 +1482,6 @@ extension ChatService {
                 ownerAddress: wallet.publicAddress
             )
         }
-        replyingTo = nil
 
         // Successful send: refresh the Share Extension's recents and donate an
         // INSendMessageIntent so iOS can surface this conversation as a share-sheet
@@ -1524,7 +1532,9 @@ extension ChatService {
         to contact: Contact,
         audioData: Data,
         fileName: String = "audio.webm",
-        mimeType: String = "audio/webm"
+        mimeType: String = "audio/webm",
+        replyTo reply: ChatMessage? = nil,
+        owner: String? = nil
     ) async throws {
         guard !audioData.isEmpty else {
             throw KasiaError.networkError("Audio file is empty")
@@ -1546,7 +1556,7 @@ extension ChatService {
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
 
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner)
     }
 
     /// A long on-chain voice note (MESSAGING.md, "Long voice notes (multi-part)"): each of
@@ -1565,9 +1575,16 @@ extension ChatService {
     func sendVoiceNoteParts(
         to contact: Contact,
         parts: [Data],
-        mimeType: String = "audio/webm"
+        mimeType: String = "audio/webm",
+        owner: String? = nil
     ) async throws {
-        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType)
+        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType, owner: owner)
+    }
+
+    /// Nothing one account was sending goes out from another.
+    func refuseOtherAccount(_ owner: String?) throws {
+        guard let owner, WalletManager.shared.currentWallet?.publicAddress != owner else { return }
+        throw KasiaError.walletNotFound
     }
 
     /// The parts of one long voice note or one multi-part photo (`mediaPart` tag, chunks of the
@@ -1576,8 +1593,10 @@ extension ChatService {
     func sendMediaParts(
         to contact: Contact,
         parts: [Data],
-        mimeType: String
+        mimeType: String,
+        owner: String? = nil
     ) async throws {
+        try refuseOtherAccount(owner)
         guard parts.count >= 2, parts.count <= VoicePartTag.maxParts, !parts.contains(where: \.isEmpty) else {
             throw KasiaError.networkError("Audio file is empty")
         }
@@ -1648,7 +1667,6 @@ extension ChatService {
             pending.append((pendingTxId, message.id, content))
         }
         saveMessages()
-        replyingTo = nil
 
         for (offset, part) in pending.enumerated() {
             do {
@@ -1748,7 +1766,9 @@ extension ChatService {
         to contact: Contact,
         imageData: Data,
         fileName: String = "photo.jpg",
-        mimeType: String = "image/jpeg"
+        mimeType: String = "image/jpeg",
+        replyTo reply: ChatMessage? = nil,
+        owner: String? = nil
     ) async throws {
         guard !imageData.isEmpty else {
             throw KasiaError.networkError("Image is empty")
@@ -1757,7 +1777,7 @@ extension ChatService {
         // multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: false)
         if chunks.count > 1 {
-            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType)
+            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType, owner: owner)
             return
         }
 
@@ -1775,7 +1795,7 @@ extension ChatService {
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
 
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner)
     }
 
     /// `asPart`: one part of a long voice note or photo, so an error fails it rather than
@@ -4143,7 +4163,7 @@ extension ChatService {
         let alias = outgoingAlias(for: contact.address)
         // Account for the reply envelope's extra bytes, matching the wrapping `sendMessage` does.
         let estimatedContent: String
-        if wrapReply, let reply = replyingTo {
+        if wrapReply, let reply = reply(in: contact.address) {
             let preview = MessageReplyCodec.previewText(for: reply.content)
             estimatedContent = MessageReplyCodec.encode(
                 replyToId: reply.txId,

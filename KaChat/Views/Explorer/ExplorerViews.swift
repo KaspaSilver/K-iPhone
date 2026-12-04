@@ -605,7 +605,7 @@ struct ExplorerView: View {
                                  value: ExplorerFormat.grouped(UInt64(max(0, stats.mempoolSize))),
                                  detail: "transactions waiting")
                 Button { open(.chart(.networkFees)) } label: {
-                    ExplorerStatTile(icon: "gauge.with.dots.needle.33percent", color: .accentColor, title: "Network Fee",
+                    ExplorerStatTile(icon: SystemSymbol.name("gauge.with.dots.needle.33percent", else: "gauge"), color: .accentColor, title: "Network Fee",
                                      value: feeTileValue(stats),
                                      detail: feeTileDetail,
                                      showsChevron: true)
@@ -751,7 +751,7 @@ struct ExplorerLoader<Value, Content: View>: View {
                 content(value)
             } else if let failure {
                 VStack(spacing: 14) {
-                    Image(systemName: "exclamationmark.magnifyingglass")
+                    Image(systemName: SystemSymbol.name("exclamationmark.magnifyingglass", else: "magnifyingglass"))
                         .font(.system(size: 38))
                         .foregroundColor(.accentColor)
                     Text(failure)

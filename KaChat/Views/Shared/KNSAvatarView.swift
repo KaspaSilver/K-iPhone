@@ -744,6 +744,17 @@ private actor KNSProfileImageCache {
         manifestURL = imageDirectoryURL.appendingPathComponent("manifest_v1.json")
     }
 
+    /// The picture as it's on this phone, with what tells it apart from an earlier one; nothing is
+    /// downloaded or checked. `unless`: the version already had, answered without decoding.
+    func pictureOnDisk(for descriptor: KNSProfileImageDescriptor, unless known: String?) async -> (version: String, image: UIImage?)? {
+        await loadManifestIfNeeded()
+        guard let entry = manifest[descriptor.cacheIdentity] else { return nil }
+        let version = "\(descriptor.cacheIdentity)|\(Int(entry.updatedAt.timeIntervalSince1970))"
+        if version == known { return (version, nil) }
+        guard let image = await decodeFromDisk(fileName: entry.fileName, maxPixelSize: Self.mediumThumbnailMaxPixelSize) else { return nil }
+        return (version, image)
+    }
+
     /// `maxPixelSize` selects a decode variant, not a different file: the bytes on disk are
     /// always the original, and each variant is memory-cached under its own key.
     func image(for descriptor: KNSProfileImageDescriptor, maxPixelSize: Int? = nil) async -> UIImage? {
@@ -1338,6 +1349,171 @@ final class DockAvatar: ObservableObject {
             source.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
         }
         return rendered.withRenderingMode(.alwaysOriginal)
+    }
+}
+
+/// Keeps `SenderPictures` (the App Group, for the notification extension) as the app shows people: the photo you
+/// gave them, else the avatar they set, else the one carried in the chat backup. Contacts, group members and
+/// everyone whose .kachat name K has seen. Only what this phone already holds: nothing is looked up or downloaded.
+@MainActor
+final class SenderPictureSync {
+    static let shared = SenderPictureSync()
+
+    private var cancellable: AnyCancellable?
+    private var running: Task<Void, Never>?
+    private var againAfter = false
+    /// What each written picture was, by file name, for the account in `account`. A photo you gave someone is
+    /// written again once per run.
+    private var versions: [String: String] = [:]
+    private var account: String?
+    private static let maxPeople = 1_000
+
+    private enum Source {
+        case image(UIImage, version: String)
+        case remote(KNSProfileImageDescriptor)
+        /// Known to have none: an old picture goes.
+        case noPicture
+    }
+
+    /// From then on: some seconds after anything that can change a picture, and when K leaves the screen.
+    func start() {
+        guard cancellable == nil else { return }
+        cancellable = Publishers.MergeMany(
+            Just(()).eraseToAnyPublisher(),
+            WalletManager.shared.$currentWallet.map { _ in () }.eraseToAnyPublisher(),
+            IdentityChangeTicker.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            ContactsManager.shared.$contacts.map { _ in () }.eraseToAnyPublisher(),
+            GroupChatService.shared.$groups.map { _ in () }.eraseToAnyPublisher()
+        )
+        .debounce(for: .seconds(5), scheduler: DispatchQueue.main)
+        .sink { [weak self] _ in self?.syncNow() }
+    }
+
+    /// One person's picture for a banner K posts itself: as the app shows it now, else as last written.
+    func picture(of address: String) async -> Data? {
+        switch source(for: address) {
+        case .image(let image, _):
+            return SenderPictures.prepared(image)
+        case .remote(let descriptor):
+            if let found = await KNSProfileImageCache.shared.pictureOnDisk(for: descriptor, unless: nil)?.image {
+                return SenderPictures.prepared(found)
+            }
+        case .noPicture, nil:
+            break
+        }
+        return SenderPictures.data(for: address, account: WalletManager.shared.currentWallet?.publicAddress)
+    }
+
+    func syncNow() {
+        guard running == nil else { againAfter = true; return }
+        running = Task { [weak self] in
+            await self?.sync()
+            guard let self else { return }
+            self.running = nil
+            if self.againAfter {
+                self.againAfter = false
+                self.syncNow()
+            }
+        }
+    }
+
+    private func sync() async {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress, !wallet.isEmpty,
+              let folder = SenderPictures.folder(account: wallet) else { return }
+        let index = folder.appendingPathComponent("index.json")
+        if account != wallet {
+            account = wallet
+            versions = (try? Data(contentsOf: index)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+            // whose photo changed while another run wrote them isn't known from here
+            versions = versions.mapValues { $0.hasPrefix("own:") ? "own:before" : $0 }
+        }
+        let before = versions
+        var people: [String] = []
+        var seen: Set<String> = [wallet.lowercased()]
+        let known = ContactsManager.shared.contacts.map(\.address)
+            + GroupChatService.shared.groups.flatMap { $0.members.map(\.address) }
+            + KachatNamesRegistry.shared.knownIdentityNames(limit: 500).keys
+        for address in known where people.count < Self.maxPeople && seen.insert(address.lowercased()).inserted {
+            people.append(address)
+        }
+        for address in people {
+            guard account == wallet, WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
+            let name = SenderPictures.fileName(address)
+            let url = folder.appendingPathComponent(name)
+            switch source(for: address) {
+            case nil:
+                // a photo you gave them, taken off again
+                if versions[name]?.hasPrefix("own:") == true {
+                    versions[name] = nil
+                    try? FileManager.default.removeItem(at: url)
+                }
+            case .noPicture:
+                // only what was written from one that's gone
+                if versions.removeValue(forKey: name) != nil || FileManager.default.fileExists(atPath: url.path) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            case .image(let image, let version):
+                guard versions[name] != version else { continue }
+                if await Self.write(image, to: url) { versions[name] = version }
+            case .remote(let descriptor):
+                guard let found = await KNSProfileImageCache.shared.pictureOnDisk(for: descriptor, unless: versions[name]),
+                      let image = found.image else { continue }
+                if await Self.write(image, to: url) { versions[name] = found.version }
+            }
+        }
+        guard account == wallet else { return }
+        // people no longer in chats, groups or names
+        if people.count < Self.maxPeople {
+            let kept = Set(people.map(SenderPictures.fileName)).union(["index.json"])
+            for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !kept.contains(name) {
+                versions[name] = nil
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            }
+        }
+        guard versions != before, let data = try? JSONEncoder().encode(versions) else { return }
+        try? data.write(to: index, options: .atomic)
+    }
+
+    /// Delete Account: its pictures go, and are written again if it comes back.
+    func forget(wallet: String) {
+        if account?.lowercased() == wallet.lowercased() {
+            account = nil
+            versions = [:]
+        }
+        if let folder = SenderPictures.folder(account: wallet) { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    /// nil: not known yet, so what was written stays.
+    private func source(for address: String) -> Source? {
+        if let photo = AddressBookManager.shared.photo(for: address) {
+            return .image(photo, version: "own:\(AddressBookManager.shared.photoVersion)")
+        }
+        if let bot = KaChatBot.bot(for: address) {
+            return .image(SenderPictures.symbol(bot.systemImage), version: "own:bot:\(bot.systemImage)")
+        }
+        let identity = KachatNamesRegistry.shared.cachedIdentityWithoutLookup(for: address)
+        // no address passed: the answer already saved, never a lookup
+        let avatar = KachatSocialImageResolver.shared.profile(for: identity?.profile?.avatar, address: nil)?.avatar
+        if let descriptor = KNSProfileImageDescriptor.from(raw: avatar) { return .remote(descriptor) }
+        if let base64 = ContactsManager.shared.getContact(byAddress: address)?.backupPhoto, !base64.isEmpty {
+            guard let data = Data(base64Encoded: base64), let image = UIImage(data: data) else { return nil }
+            return .image(image, version: "own:backup:\(data.count)")
+        }
+        guard let identity, identity.profile?.avatar?.isEmpty ?? true else { return nil }
+        return .noPicture
+    }
+
+    private nonisolated static func write(_ image: UIImage, to url: URL) async -> Bool {
+        guard let data = SenderPictures.prepared(image) else { return false }
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            // read with the phone locked, as a message comes in
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            return true
+        } catch {
+            AppLog.log("[SenderPictures] write failed: %@", error.localizedDescription)
+            return false
+        }
     }
 }
 

@@ -635,8 +635,6 @@
 "Paid to your spending address" = "あなたの支出アドレスに支払われます";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "この連絡先に、用途を添えて金額を指定した支払いを依頼します。";
-"Send Payment Request" = "支払いリクエストを送信";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "ユーザー名を入手";
 "What Tip sends, on a post and in a chat." = "チップで送るもの（投稿とチャット）。";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "設定 > チャットと投稿 > チップ の設定どおりにこの連絡先にチップを送ります。";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "チップは相手のチャットアドレスに kUSDT を送ります。kUSDT のチップは投稿には数えられません。";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "チップで送るものは 設定 > チャットと投稿 > チップ で選べます。";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "チップを送れませんでした: ネットワークが受け付ける最小のチップは %@ です。設定 > チャットと投稿 > チップ でデフォルトのチップを変更してください。";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Addressからのチップは投稿にカウントされ、チップを送った人として表示されます。別のアドレスからのチップは非公開です。投稿者は受け取り、チャットで確認できますが、投稿にはカウントされず、あなたの名前も出ません。チャットでのチップもここから送られます。";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Chatting Addressからのチップは投稿にカウントされ、チップを送った人として表示されます。別のアドレスからのチップは非公開です。投稿者は受け取り、チャットで確認できますが、投稿にはカウントされず、あなたの名前も出ません。";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "表示する内容を選択";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "あなたのメッセージにリアクションしました";
 "Reacted to their message" = "自分のメッセージにリアクションしました";
 "You reacted to a message" = "メッセージにリアクションしました";
-"Send Tip" = "チップを送る";
 "Stop Recording" = "録音を停止";
 "Send Voice Message" = "ボイスメッセージを送信";
 "Delete 1 Chat?" = "チャットを1件削除しますか？";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "KasSigner のアドレス画面から KCC-3 アドレスをスキャンしてください。";
 "Stop Watching" = "ウォッチを停止";
 "Removes this quantum address from the account. Scan it again to add it back." = "この量子アドレスをアカウントから削除します。もう一度スキャンすると追加し直せます。";
-"Quantum-Resistant Address" = "耐量子アドレス";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "KasSigner で使いたい KCC-3 アドレスを開き、その QR コードをスキャンしてください。このアドレスから送金するまで、鍵はデバイスに残ります。";
 "Address Number on KasSigner" = "KasSigner のアドレス番号";
 "Add Quantum Address" = "量子アドレスを追加";
 "The address number must be a whole number." = "アドレス番号は整数で入力してください。";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "耐量子（KCC-3）アドレスに署名できる KasSigner v1.1 以降が必要です。";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner がこの耐量子アドレスの鍵スクリプトを返さなかったため、ブロードキャストしません。デバイスで KasSigner v1.1 以降が動作し、このアドレスを保持しているか確認してください。";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "署名済みトランザクションに、この送金が求めていないコベナント条件が追加されているため、ブロードキャストしません。";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "グループチャット";
 "Search group chats" = "グループチャットを検索";
 "No group chats yet" = "グループチャットはまだありません";
+"Scan the KCC-3 address QR on your KasSigner" = "KasSignerに表示されたKCC-3アドレスのQRをスキャンしてください";
+"Name This Address" = "このアドレスに名前を付ける";
+"history.kind.message" = "Kメッセージ";
+"history.kind.post" = "投稿";
+"history.kind.publicChat" = "パブリックチャット";
+"history.kind.kusdt" = "kUSDT送金";
+"history.kind.swap" = "スワップ";
+"history.kind.chess" = "チェスの手";
+"history.kind.arcade" = "アーケードスコア";
+"history.kind.mining" = "マイニング報酬";
+"Gift Kaspa" = "Kaspaを贈る";
+"Kaspa Gift" = "Kaspaギフト";
+"Kaspa gift" = "Kaspaギフト";
+"Sent you a Kaspa gift" = "Kaspaギフトを贈りました";
+"A gift needs at least %@." = "ギフトは%@以上必要です。";
+"You're giving" = "贈る額";
+"On its way…" = "送信中…";
+"Not opened. It's coming back to you." = "開けられませんでした。あなたのもとに戻ります。";
+"Not opened yet. Yours again on %@." = "まだ開けられていません。%@にあなたのもとに戻ります。";
+"Opened" = "開封済み";
+"This gift isn't there any more. It may have been opened or gone back." = "このギフトはもうありません。開けられたか、戻った可能性があります。";
+"Sign in again to do this." = "もう一度サインインしてください。";
+"Your gift came back" = "ギフトが戻りました";
+"How long do they have to open it?" = "いつまで開けられるようにしますか？";
+"Choose a Date" = "日付を選ぶ";
+"Gift Link" = "ギフトリンク";
+"The first to open it gets it." = "最初に開けた人のものになります。";
+"Nobody opened your gift link, so %@ is yours again." = "ギフトリンクは誰にも開けられなかったため、%@はあなたのもとに戻りました。";
+"Opening…" = "開けています…";
+"Take It Back" = "取り戻す";
+"It's yours again." = "あなたのもとに戻りました。";
+"This gift is still on its way. Give it a moment." = "このギフトはまだ届く途中です。少しお待ちください。";
+"This is your own gift link. Nobody has opened it yet." = "これはあなたのギフトリンクです。まだ誰も開けていません。";
+"Someone sent you a Kaspa gift." = "Kaspaのギフトが届いています。";
+"It's yours. It's on your Chatting Address." = "あなたのものです。チャットアドレスに入りました。";
+"This gift has already been opened." = "このギフトはすでに開けられています。";
+"This gift wasn't opened in time, so it went back." = "このギフトは期限内に開けられなかったため、戻りました。";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Kaspaのギフトが待っています。開けるにはアカウントを作成するか、サインインしてください。";
+"Kaspa Gifts" = "Kaspaギフト";
+"Receive Kaspa Gift" = "Kaspaギフトを受け取る";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Kの取引 > 受け取る > Kaspaギフトを受け取るでスキャンするか、リンクを送ってください。Kがなくても使えます。最初に開けた人がKaspaを受け取ります。";
+"No Gifts Yet" = "ギフトはまだありません";
+"Give one with Send. It shows here until it's opened, or yours again." = "送信で贈れます。開けられた後や戻った後もここに残ります。";
+"Waiting to Be Opened" = "開けられるのを待っています";
+"Take This Gift Back?" = "このギフトを取り戻しますか？";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "リンクとQRコードは使えなくなり、Kaspaはチャットアドレスに戻ります。";
+"Scan the gift's QR code, or paste its link" = "ギフトのQRコードをスキャンするか、リンクを貼り付けてください";
+"This isn't a Kaspa gift." = "これはKaspaギフトではありません。";
+"Yours again" = "戻りました";
+"Your Gift Is Ready" = "ギフトの準備ができました";
+"Not opened by %@, it's yours again." = "%@までに開けられなければ、あなたのもとに戻ります。";
+"You'll find it again in Wallet > Kaspa Gifts." = "ウォレット > Kaspaギフトでまた確認できます。";
+"Whoever Opens It First" = "最初に開けた人";
+"A QR code or link anyone can open. Yours again if they don't." = "誰でも開けられるQRコードとリンク。開けられなければ戻ります。";
+"%@ Wait" = "%@の待機";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspaの一部にルールを設定できます。守るのはKaspaのネットワーク自体なので、誰もすり抜けられません。あなた自身も。";
+"Waiting Period" = "待機期間";
+"A send waits before it leaves, so you have time to cancel it." = "送金は出ていく前に待つので、キャンセルする時間があります。";
+"Covenants" = "Covenants";
+"On Hold" = "待機中";
+"Your Waiting Periods" = "あなたの待機期間";
+"Set Up a Waiting Period" = "待機期間を設定";
+"Cancel This Send?" = "この送金をキャンセルしますか？";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@は「%2$@」のルールに戻り、%3$@には届きません。";
+"Cancel the Send" = "送金をキャンセル";
+"Let It Go Ahead" = "そのまま進める";
+"That Didn't Work" = "うまくいきませんでした";
+"Time to Change Your Mind" = "考え直す時間";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Kaspaの一部を待機期間に入れます。10分、1日、最長1週間。";
+"Every send from it waits that long first. Nothing can skip the wait." = "そこからの送金は必ずその時間だけ待ちます。待機を飛ばすことはできません。";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "アドレスを間違えた、または自分ではない？出ていく前にキャンセルすればKaspaは戻ります。";
+"When the wait is over, K sends it on the next time it's open." = "待機が終わると、次にKを開いたときに送られます。";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "間違いや、あなたの電話を使う他人から守ります。12語または24語を知っている人からは守れません。";
+"Add Kaspa" = "Kaspaを追加";
+"Take Out" = "取り出す";
+"Its wait is over. K is sending it." = "待機が終わりました。Kが送っています。";
+"Leaves in %@" = "あと%@で出ます";
+"Sent to %@" = "%@に送金済み";
+"Cancelled, was for %@" = "キャンセル済み（宛先 %@）";
+"Catch a wrong address or amount." = "アドレスや金額の間違いに気づくために。";
+"Time to look again." = "もう一度見直す時間。";
+"Sleep on it." = "一晩考える。";
+"A good fit for savings." = "貯蓄に向いています。";
+"For Kaspa you rarely move." = "めったに動かさないKaspaに。";
+"For Kaspa you plan to leave alone." = "しばらく触らないKaspaに。";
+"How long should every send wait?" = "送金をどのくらい待たせますか？";
+"Leaves %@" = "%@に出ます";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "考えが変わりましたか？その前にウォレット > Covenantsでキャンセルできます。その後はKが開いているときに送り、お知らせします。";
+"Send at least %@." = "%@以上を送ってください。";
+"Leave at least %@, or send everything." = "%@以上を残すか、全額を送ってください。";
+"This is more than this rule holds." = "このルールの残高を超えています。";
+"One send can carry %@ from here. Send the rest after it." = "1回の送金でここから%@まで送れます。残りはその後に送ってください。";
+"It has already left, or come back." = "すでに出たか、戻っています。";
+"Your send left" = "送金が出ました";
+"%1$@ is on its way to %2$@." = "%1$@が%2$@に向かっています。";
+"Your send can leave now" = "送金できるようになりました";
+"Open K for a moment and %1$@ goes to %2$@." = "Kを少し開くと、%1$@が%2$@に送られます。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@が%2$@宛てに待機中ですが、この電話で始めたものではありません。心当たりがなければウォレット > Covenantsでキャンセルしてください。";
+"A send was started" = "送金が始まりました";
+"Add at least %@." = "%@以上を追加してください。";
+"Putting It on Hold" = "待機に入れています";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "まず%@待ちます。出ていくまではウォレット > Covenantsでキャンセルできます。";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "以後はCovenantsからしか送れず、必ず先に待ちます。あなた自身も同じです。";
+
+"Couldn't reach the network. Try again in a moment." = "ネットワークに接続できませんでした。しばらくしてからもう一度お試しください。";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K はこのデバイス上のデータの一部を開けませんでした。開けるようになるまで新しいメッセージは保存されません。通常はアプリを再起動すると直ります。続く場合は、設定から診断情報を書き出してサポートにお問い合わせください。";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "これはマルチシグ用の鍵です。この鍵で作ったアカウントに送った Kaspa は使えなくなります。KasSigner で kpub as QR を選んでください。";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner の kpub as QR のコードを使ってください。kpub Multisig QR ではありません。";

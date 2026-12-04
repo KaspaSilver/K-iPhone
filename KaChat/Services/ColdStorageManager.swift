@@ -144,6 +144,8 @@ struct ColdStorageAddressEntry: Identifiable {
 
 enum ColdStorageError: LocalizedError {
     case invalidKpub
+    /// A key K knows as a multisig one: the unit signs for it only in its multisig wallet.
+    case multisigKpub
     case notQuantumAddress
     case alreadyAdded
     /// The address is already watched by another Cold Storage account (its name).
@@ -153,6 +155,8 @@ enum ColdStorageError: LocalizedError {
         switch self {
         case .invalidKpub:
             return AppLocalization.string("That doesn't look like a valid Kaspa extended public key (kpub).")
+        case .multisigKpub:
+            return AppLocalization.string("That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR.")
         case .notQuantumAddress:
             return AppLocalization.string("That isn't a quantum-resistant address. Scan the KCC-3 address KasSigner shows.")
         case .alreadyAdded:
@@ -315,6 +319,7 @@ final class ColdStorageManager: ObservableObject {
               (try? key.receiveAddress(at: 0, network: AppSettings.load().networkType)) != nil else {
             return .failure(.invalidKpub)
         }
+        guard !MultisigManager.shared.knows(trimmedKpub) else { return .failure(.multisigKpub) }
 
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedLabel = trimmedLabel.isEmpty ? String(format: AppLocalization.string("Cold Storage %lld"), accounts.count + 1) : trimmedLabel
@@ -355,7 +360,24 @@ final class ColdStorageManager: ObservableObject {
     /// Adds a KasSigner KCC-3 address scanned (or pasted) from the unit's address screen. Only a
     /// pay-to-script-hash address of this network reads: the text can't say what is behind the
     /// hash, so the unit is the one that checks it holds the key, when it signs.
-    func addQuantumAddress(_ text: String, unitIndex: UInt32?, chain: ColdQuantumAddress.Chain = .receive, to account: ColdStorageAccount) -> Result<ColdQuantumAddress, ColdStorageError> {
+    func addQuantumAddress(_ text: String, label: String, to account: ColdStorageAccount) -> Result<ColdQuantumAddress, ColdStorageError> {
+        let address: String
+        switch checkQuantumAddress(text, for: account) {
+        case .success(let checked): address = checked
+        case .failure(let error): return .failure(error)
+        }
+        guard let idx = accounts.firstIndex(where: { $0.id == account.id }) else { return .failure(.notQuantumAddress) }
+        // its number and chain on the unit are optional: Edit Address Number
+        let entry = ColdQuantumAddress(address: address, unitIndex: nil, chain: .receive)
+        accounts[idx].quantumAddresses.append(entry)
+        saveAccounts()
+        if let index = currentQuantumIndex(of: address, in: accounts[idx]) { setAddressLabel(accountId: account.id, index: index, label: label) }
+        AddressActivityNotifier.shared.coldStorageAccountsChanged()
+        return .success(entry)
+    }
+
+    /// The address in a scanned or pasted text, when it's one this account can add.
+    func checkQuantumAddress(_ text: String, for account: ColdStorageAccount) -> Result<String, ColdStorageError> {
         var raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         // a QR may carry a payment URI ("kaspa:...?amount=")
         if let query = raw.firstIndex(of: "?") { raw = String(raw[..<query]) }
@@ -372,11 +394,9 @@ final class ColdStorageManager: ObservableObject {
         if let other = accounts.first(where: { $0.id != account.id && $0.quantumAddresses.contains { $0.address == address } }) {
             return .failure(.inOtherAccount(other.label))
         }
-        let entry = ColdQuantumAddress(address: address, unitIndex: unitIndex, chain: chain)
-        accounts[idx].quantumAddresses.append(entry)
-        saveAccounts()
-        AddressActivityNotifier.shared.coldStorageAccountsChanged()
-        return .success(entry)
+        // a multisig wallet's address is a script too, but the unit can't sign for it here
+        if let wallet = MultisigManager.shared.wallet(watching: address) { return .failure(.inOtherAccount(wallet.label)) }
+        return .success(address)
     }
 
     /// Stops watching a quantum address (its coins stay where they are on chain).
@@ -927,6 +947,14 @@ final class ColdStorageManager: ObservableObject {
     private func saveUtxoLabels(_ labels: [String: String], address: String) {
         guard let data = try? JSONEncoder().encode(labels) else { return }
         UserDefaults.standard.set(data, forKey: utxoLabelsKey(for: address))
+    }
+
+    /// A multisig wallet's, once it's removed.
+    func forgetUtxoLabels(ofAddresses addresses: [String]) {
+        for address in addresses {
+            UserDefaults.standard.removeObject(forKey: utxoLabelsKey(for: address))
+            UserDefaults.standard.removeObject(forKey: WalletManager.spendingUtxoLabelsKey(for: address))
+        }
     }
 
     private func utxoLabelsKey(for address: String) -> String {

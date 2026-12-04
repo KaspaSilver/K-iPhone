@@ -1,0 +1,805 @@
+import Combine
+import Foundation
+import P256K
+import UIKit
+import UserNotifications
+
+/// This account's waiting periods (Wallet > Covenants): what each holds, and the sends on hold. Each is a chain of
+/// addresses, one for every spend, and its Kaspa moves along it (`WaitingPeriod`). Everything comes back from the words:
+/// the addresses are worked out from them, and a send's own transaction says who it's for.
+@MainActor
+final class WaitingPeriodManager: ObservableObject {
+    static let shared = WaitingPeriodManager()
+
+    /// A send, from the moment it's put on hold, and for good after that.
+    struct Hold: Codable, Equatable, Identifiable {
+        enum End: String, Codable { case sent, cancelled }
+
+        /// The transaction that put it on hold; the Kaspa is its first output.
+        let txId: String
+        let wait: Int
+        /// The rule it was started from.
+        let index: Int
+        /// Where it waits.
+        let address: String
+        let to: String
+        /// What they were called when it was started.
+        var name: String?
+        var sompi: UInt64
+        let startedAt: Date
+        /// When the network counts its wait from, once it's in a block.
+        var score: UInt64?
+        var end: End?
+        var endTxId: String?
+        var endedAt: Date?
+        /// The network gave no answer: it may not be there.
+        var isUnsure = false
+        /// Cancelled or let through from here, until the chain says which one it was.
+        var pending: End?
+        var pendingAt: Date?
+        /// The rule's coins it used: given back if it never lands.
+        var spent: [String]?
+        var id: String { txId }
+
+        /// What became of it, as far as is known.
+        var outcome: End? { end ?? pending }
+
+        /// By the clock: what's shown. The network's own count decides.
+        var leavesAt: Date { startedAt.addingTimeInterval(TimeInterval(wait)) }
+    }
+
+    /// The waits set up here, or found with Kaspa under them.
+    @Published private(set) var waits: [Int] = []
+    /// What each holds, on hold left out; nil until read.
+    @Published private(set) var balances: [Int: UInt64] = [:]
+    @Published private(set) var holds: [Hold] = []
+    /// Being cancelled or pushed through.
+    @Published private(set) var busy: Set<String> = []
+
+    private var account: String?
+    /// Worked out once, off the main thread: a chain is a thousand addresses.
+    private var chains: [Int: [WaitingPeriod]] = [:]
+    private var chainTasks: [Int: Task<[WaitingPeriod], Never>] = [:]
+    /// The first rule of each wait whose key hasn't been shown: where Kaspa is added.
+    private var current: [String: Int] = [:]
+    /// The rules' coins as last seen ("txid:index" and the rule they're under), and those spent from here: one gone any
+    /// other way was spent by someone else with the words.
+    private var seenCoins: [String: String] = [:]
+    private var spentHere: Set<String> = []
+    /// When coins were moved on from here: still listed minutes later, they weren't.
+    private var movedAt: [String: Date] = [:]
+    /// Coins spent by someone else, kept until the spend is found ("wait:index:txid:n", since when), and rules still to be
+    /// read ("wait:index"). A thief's send must never go unseen because one read was early or failed (audit 2026-12-04 H4).
+    private var lookUp: [String: Date] = [:]
+    private var followedAt: [Int: Date] = [:]
+    private var reminded: Set<String> = []
+    private var runningFor: String?
+    private var loop: Task<Void, Never>?
+
+    static func waitsKey(_ wallet: String) -> String { "kachat_waiting_waits_\(wallet.lowercased())" }
+    static func holdsKey(_ wallet: String) -> String { "kachat_waiting_holds_\(wallet.lowercased())" }
+    static func lookedKey(_ wallet: String) -> String { "kachat_waiting_looked_v2_\(wallet.lowercased())" }
+    static func coinsKey(_ wallet: String) -> String { "kachat_waiting_coins_\(wallet.lowercased())" }
+    static func currentKey(_ wallet: String) -> String { "kachat_waiting_current_\(wallet.lowercased())" }
+    static func lookUpKey(_ wallet: String) -> String { "kachat_waiting_lookup_\(wallet.lowercased())" }
+
+    /// The account left, or was deleted: nothing of it stays to be written back.
+    func reset() {
+        account = nil
+        loop?.cancel()
+        loop = nil
+        clear()
+    }
+
+    private func clear() {
+        chainTasks.values.forEach { $0.cancel() }
+        chains = [:]
+        chainTasks = [:]
+        balances = [:]
+        busy = []
+        spentHere = []
+        movedAt = [:]
+        followedAt = [:]
+        reminded = []
+        waits = []
+        holds = []
+        seenCoins = [:]
+        lookUp = [:]
+        current = [:]
+    }
+
+    /// This account's own, read again after a switch.
+    func load() {
+        let current = WalletManager.shared.currentWallet?.publicAddress
+        guard current != account else { return }
+        clear()
+        account = current
+        let defaults = UserDefaults.standard
+        waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.choices.contains($0) }.sorted() ?? []
+        holds = current.flatMap { defaults.data(forKey: Self.holdsKey($0)) }.flatMap { try? JSONDecoder().decode([Hold].self, from: $0) } ?? []
+        seenCoins = current.flatMap { defaults.dictionary(forKey: Self.coinsKey($0)) as? [String: String] } ?? [:]
+        self.current = current.flatMap { defaults.dictionary(forKey: Self.currentKey($0)) as? [String: Int] } ?? [:]
+        lookUp = current.flatMap { defaults.dictionary(forKey: Self.lookUpKey($0)) as? [String: Date] } ?? [:]
+        spentHere = Set(holds.filter { $0.end == nil }.flatMap { $0.spent ?? [] })
+    }
+
+    /// One wait's rules; empty without the words.
+    private func chain(_ wait: Int) async -> [WaitingPeriod] {
+        load()
+        if let known = chains[wait] { return known }
+        guard let owner = account, let root = CovenantKeys.root(), WaitingPeriod.choices.contains(wait) else { return [] }
+        let task = chainTasks[wait] ?? Task.detached(priority: .userInitiated) { WaitingPeriod.chain(root: root, wait: wait) }
+        chainTasks[wait] = task
+        let made = await task.value
+        guard owner == account, !made.isEmpty else { return [] }
+        chains[wait] = made
+        chainTasks[wait] = nil
+        return made
+    }
+
+    private func currentIndex(_ wait: Int) -> Int { min(current["\(wait)"] ?? 0, WaitingPeriod.chainLength - 1) }
+
+    private func advance(_ wait: Int, to index: Int) {
+        guard index > currentIndex(wait) else { return }
+        current["\(wait)"] = index
+        save()
+    }
+
+    enum Deposit: Equatable {
+        case address(String)
+        case signedOut
+        /// How far along the rule is couldn't be found out: no address is better than one whose key has been shown.
+        case unreachable
+    }
+
+    /// Where Kaspa goes under the rule now: an address whose key nobody has seen.
+    func depositAddress(_ wait: Int) async -> Deposit {
+        load()
+        guard let owner = account else { return .signedOut }
+        // how far along it is: just after the words were typed in, or with another phone using it too
+        for _ in 0..<60 where runningFor == owner { try? await Task.sleep(nanoseconds: 250_000_000) }
+        followedAt[wait] = nil
+        await run()
+        let rules = await chain(wait)
+        guard owner == account, !rules.isEmpty else { return .signedOut }
+        // one this phone doesn't follow yet: another phone may have
+        if !Self.isFake, !waits.contains(wait), await !discover(wait, adds: false) { return .unreachable }
+        guard owner == account, let address = rules[currentIndex(wait)].address else { return .signedOut }
+        return .address(address)
+    }
+
+    private func save() {
+        guard let account else { return }
+        let defaults = UserDefaults.standard
+        defaults.set(waits, forKey: Self.waitsKey(account))
+        if let data = try? JSONEncoder().encode(holds) { defaults.set(data, forKey: Self.holdsKey(account)) }
+        defaults.set(seenCoins, forKey: Self.coinsKey(account))
+        defaults.set(current, forKey: Self.currentKey(account))
+        defaults.set(lookUp, forKey: Self.lookUpKey(account))
+    }
+
+    static func removeAllData(forWalletAddress address: String) {
+        if let data = UserDefaults.standard.data(forKey: holdsKey(address)), let holds = try? JSONDecoder().decode([Hold].self, from: data) {
+            let ids = holds.map { reminderId($0.txId) }
+            UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+        }
+        for key in [waitsKey(address), holdsKey(address), lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address)] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
+
+    /// The ones still waiting, the next to leave first.
+    var waiting: [Hold] { holds.filter { $0.outcome == nil }.sorted { $0.leavesAt < $1.leavesAt } }
+    var past: [Hold] { holds.filter { $0.outcome != nil }.sorted { ($0.endedAt ?? $0.startedAt) > ($1.endedAt ?? $1.startedAt) } }
+
+    /// Everything under a rule, on hold or not.
+    var totalSompi: UInt64 {
+        balances.values.reduce(UInt64(0)) { $0.addingSaturated($1) }.addingSaturated(waiting.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })
+    }
+
+    func add(wait: Int) {
+        load()
+        guard WaitingPeriod.choices.contains(wait), !waits.contains(wait) else { return }
+        waits = (waits + [wait]).sorted()
+        save()
+    }
+
+    /// Off the list; only with nothing under it.
+    func remove(wait: Int) {
+        guard (balances[wait] ?? 1) == 0, !holds.contains(where: { $0.wait == wait && $0.end == nil }), !lookUp.keys.contains(where: { $0.hasPrefix("\(wait):") }) else { return }
+        waits.removeAll { $0 == wait }
+        save()
+    }
+
+    // MARK: Starting a send
+
+    enum Failure: LocalizedError {
+        case signedOut
+        case gone
+
+        var errorDescription: String? {
+            switch self {
+            case .signedOut: return AppLocalization.string("Sign in again to do this.")
+            case .gone: return AppLocalization.string("It has already left, or come back.")
+            }
+        }
+    }
+
+    /// Spent from here, as far as is known.
+    private func isSpentHere(_ name: String) -> Bool {
+        guard spentHere.contains(name) else { return false }
+        return movedAt[name].map { Date().timeIntervalSince($0) < 180 } ?? true
+    }
+
+    private static func name(_ coin: UTXO) -> String { "\(coin.outpoint.transactionId.lowercased()):\(coin.outpoint.index)" }
+
+    #if DEBUG
+    /// Debug builds launched with `KACHAT_FAKE_WAITING=1`: 100 KAS that isn't there under every rule, to see the screens.
+    /// Nothing is sent to the network.
+    static let isFake = ProcessInfo.processInfo.environment["KACHAT_FAKE_WAITING"] == "1"
+    #else
+    static let isFake = false
+    #endif
+
+    /// The rule to spend from and its coins, without those just spent or the specks anyone can send there. Kaspa is under
+    /// one rule at a time but for a moment after a spend; then the one holding the most.
+    private func source(_ wait: Int) async throws -> (rule: WaitingPeriod, coins: [UTXO], isAll: Bool)? {
+        let rules = await chain(wait)
+        guard !rules.isEmpty else { throw Failure.signedOut }
+        if Self.isFake {
+            let rule = rules[currentIndex(wait)]
+            return (rule, [UTXO(address: rule.address ?? "", outpoint: .init(transactionId: String(repeating: "ab", count: 32), index: 0), amount: 10_000_000_000,
+                                scriptPublicKey: rule.lockingScript, blockDaaScore: 1, isCoinbase: false)], true)
+        }
+        var byAddress: [String: WaitingPeriod] = [:]
+        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address] = rule } }
+        let coins = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses(Array(byAddress.keys)))
+            .filter { $0.amount >= 1_000_000 && $0.covenantId == nil && !isSpentHere(Self.name($0)) }
+        let groups = Dictionary(grouping: coins) { $0.address.lowercased() }
+        let most = groups.max { a, b in a.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } < b.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
+        return most.flatMap { group in byAddress[group.key].map { ($0, group.value, groups.count == 1) } }
+    }
+
+    /// The transaction a send would be, and what it pays the network. `amount` nil is everything one send can carry.
+    func quote(_ wait: Int, amount: UInt64?, to address: String) async throws -> (amount: UInt64, fee: UInt64) {
+        load()
+        guard let root = CovenantKeys.root() else { throw Failure.signedOut }
+        guard let source = try await source(wait) else { throw WaitingPeriod.Failure.notEnough }
+        let transaction = try source.rule.start(amount: amount, to: address, coins: source.coins, root: root)
+        return (transaction.outputs[0].value, Self.fee(of: transaction, coins: source.coins))
+    }
+
+    private static func fee(of transaction: KaspaRpcTransaction, coins: [UTXO]) -> UInt64 {
+        let spent = Set(transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" })
+        let total = coins.filter { spent.contains(name($0)) }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let paid = transaction.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+        return total > paid ? total - paid : 0
+    }
+
+    /// Puts it on hold. Saved before it goes: whatever happens next, K knows where the Kaspa is.
+    func start(_ wait: Int, amount: UInt64, to address: String, name: String?, expectedFee: UInt64?) async throws -> Hold {
+        load()
+        guard let root = CovenantKeys.root(), let owner = account else { throw Failure.signedOut }
+        guard let source = try await source(wait) else { throw WaitingPeriod.Failure.notEnough }
+        let rule = source.rule
+        let coins = source.coins
+        guard owner == account, let holdAddress = rule.holdAddress(for: address) else { throw Failure.signedOut }
+        let transaction = try rule.start(amount: amount, to: address, coins: coins, root: root)
+        // what the Review showed, or the Review again
+        if let expectedFee, Self.fee(of: transaction, coins: coins) > expectedFee { throw SendFeeChangedError(feeSompi: Self.fee(of: transaction, coins: coins)) }
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
+        // unsure until the node has answered: K closed in between can't tell
+        var hold = Hold(txId: txId, wait: wait, index: rule.index, address: holdAddress, to: address.lowercased(), name: name, sompi: transaction.outputs[0].value, startedAt: Date(),
+                        isUnsure: !Self.isFake, spent: spent)
+        holds.removeAll { $0.txId == txId }
+        holds.append(hold)
+        spentHere.formUnion(spent)
+        if !Self.isFake { save() }
+        if Self.isFake { return hold }
+        // its key is about to be seen: nothing goes there any more, whatever becomes of this
+        advance(wait, to: rule.index + 1)
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+        } catch let unknown as SendOutcomeUnknownError {
+            throw unknown
+        } catch {
+            guard ChatService.shared.acceptedTransactionId(from: error) != nil else {
+                if owner == account {
+                    holds.removeAll { $0.txId == txId }
+                    spentHere.subtract(spent)
+                    save()
+                }
+                throw error
+            }
+        }
+        guard owner == account else { return hold }
+        hold.isUnsure = false
+        update(txId) { $0.isUnsure = false }
+        if let held = balances[wait] {
+            let left = Self.fee(of: transaction, coins: coins).addingSaturated(hold.sompi)
+            balances[wait] = held > left ? held - left : 0
+        }
+        remind(about: hold)
+        startLoop()
+        return hold
+    }
+
+    private func update(_ txId: String, _ change: (inout Hold) -> Void) {
+        guard let at = holds.firstIndex(where: { $0.txId == txId }) else { return }
+        var hold = holds[at]
+        change(&hold)
+        guard hold != holds[at] else { return }
+        holds[at] = hold
+        save()
+    }
+
+    // MARK: Cancelling, and letting one through
+
+    private func coin(of hold: Hold) async throws -> UTXO? {
+        try await NodePoolService.shared.getUtxosByAddresses([hold.address])
+            .first { $0.outpoint.transactionId.lowercased() == hold.txId && $0.outpoint.index == 0 }
+    }
+
+    private func rule(of hold: Hold) async -> WaitingPeriod? {
+        let rules = await chain(hold.wait)
+        return rules.indices.contains(hold.index) ? rules[hold.index] : nil
+    }
+
+    func cancel(_ hold: Hold) async throws {
+        load()
+        guard let root = CovenantKeys.root(), let owner = account, let rule = await rule(of: hold) else { throw Failure.signedOut }
+        guard busy.insert(hold.txId).inserted else { return }
+        defer { busy.remove(hold.txId) }
+        guard let coin = try await coin(of: hold), owner == account else {
+            await refresh()
+            throw Failure.gone
+        }
+        let txId = try await submit(try rule.cancel(coin, for: hold.to, root: root))
+        guard owner == account else { return }
+        close(hold.txId, .cancelled, txId)
+        if let held = balances[hold.wait] { balances[hold.wait] = held.addingSaturated(hold.sompi) }
+    }
+
+    private func submit(_ transaction: KaspaRpcTransaction) async throws -> String {
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+        } catch {
+            guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
+        }
+        return txId
+    }
+
+    /// Taken by one node: over as far as this phone knows. The chain has the last word: another phone may have let it
+    /// through at the same moment, or the node may drop it (audit 2026-12-04 H5).
+    private func close(_ txId: String, _ end: Hold.End, _ endTxId: String) {
+        update(txId) {
+            $0.pending = end
+            $0.pendingAt = Date()
+            $0.endTxId = endTxId
+            $0.isUnsure = false
+        }
+        forgetReminder(txId)
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+    }
+
+    /// What its accepted spend says.
+    private func finish(_ txId: String, _ end: Hold.End, _ endTxId: String, at date: Date) {
+        update(txId) {
+            $0.end = end
+            $0.endTxId = endTxId
+            $0.endedAt = date
+            $0.pending = nil
+            $0.pendingAt = nil
+            $0.isUnsure = false
+            $0.spent = nil
+        }
+        forgetReminder(txId)
+        if end == .sent, Date().timeIntervalSince(date) < 24 * 60 * 60, let hold = holds.first(where: { $0.txId == txId }) {
+            GlobalNotificationCenter.shared.record(
+                id: "waiting-sent-\(txId)", source: .wallet, title: AppLocalization.string("Your send left"),
+                body: String(format: AppLocalization.string("%1$@ is on its way to %2$@."), "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold)),
+                timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: nil
+            )
+        }
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+    }
+
+    /// It never landed: its coins are under the rule again.
+    private func drop(_ hold: Hold) {
+        holds.removeAll { $0.txId == hold.txId }
+        spentHere.subtract(hold.spent ?? [])
+        forgetReminder(hold.txId)
+        save()
+    }
+
+    private func forgetReminder(_ txId: String) {
+        reminded.remove(txId)
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [Self.reminderId(txId)])
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.reminderId(txId)])
+    }
+
+    /// The ones whose wait is over by the network's count.
+    private func letThrough() async {
+        guard let owner = account else { return }
+        let due = waiting.filter { $0.leavesAt.timeIntervalSinceNow < 60 }
+        guard !due.isEmpty, let score = await NodePoolService.shared.currentVirtualDaaScore() else { return }
+        for hold in due {
+            guard let rule = await rule(of: hold), owner == account, !busy.contains(hold.txId) else { continue }
+            guard let coin = try? await coin(of: hold), owner == account else { continue }
+            guard coin.blockDaaScore > 0, score > coin.blockDaaScore + rule.waitScore + 5 else { continue }
+            guard busy.insert(hold.txId).inserted else { continue }
+            defer { busy.remove(hold.txId) }
+            do {
+                let txId = try await submit(try rule.send(coin, to: hold.to))
+                guard owner == account else { return }
+                close(hold.txId, .sent, txId)
+            } catch {
+                AppLog.log("[Rules] letting one through: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    static func title(of hold: Hold) -> String {
+        if let name = hold.name, !name.isEmpty { return name }
+        if let own = WalletManager.shared.ownAddressLabel(for: hold.to) { return own }
+        if let contact = ContactsManager.shared.getContact(byAddress: hold.to) { return ContactsManager.shared.displayName(for: contact) }
+        return "\(hold.to.prefix(12))...\(hold.to.suffix(6))"
+    }
+
+    // MARK: Reading
+
+    /// What the network says: what each rule holds, and what became of each send.
+    func refresh() async {
+        load()
+        if Self.isFake {
+            balances = Dictionary(uniqueKeysWithValues: waits.map { ($0, 10_000_000_000) })
+            return
+        }
+        guard let owner = account, !waits.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        // every rule up to the current one, and a few past it: another phone may have gone on
+        var ruleAt: [String: WaitingPeriod] = [:]
+        var nearest: Set<String> = []
+        for wait in waits {
+            let rules = await chain(wait)
+            guard owner == account, !rules.isEmpty else { return }
+            for rule in rules.prefix(currentIndex(wait) + 6) {
+                guard let address = rule.address else { continue }
+                ruleAt[address] = rule
+                if rule.index >= currentIndex(wait), rule.index < currentIndex(wait) + 2 { nearest.insert(address) }
+            }
+        }
+        let open = holds.filter { $0.end == nil }
+        let holdAddresses = Set(open.map(\.address))
+        var asked = Set(ruleAt.keys).union(holdAddresses)
+        guard !asked.isEmpty else { return }
+        let all: [UTXO]
+        if let found = try? await NodePoolService.shared.getUtxosByAddresses(Array(asked), allowRestFallback: false) {
+            all = found
+        } else {
+            // the REST API takes one request an address: only what matters now
+            asked = nearest.union(holdAddresses)
+            guard owner == account, let found = try? await NodePoolService.shared.getUtxosByAddresses(Array(asked)) else { return }
+            all = found
+        }
+        guard owner == account else { return }
+        let askedPlaces = Set(ruleAt.filter { asked.contains($0.key) }.map { "\($0.value.wait):\($0.value.index)" })
+        var held: [Int: UInt64] = [:]
+        var coins: [String: String] = [:]
+        var stale: [(rule: WaitingPeriod, coins: [UTXO])] = []
+        for (address, found) in Dictionary(grouping: all.filter({ $0.covenantId == nil })) { $0.address.lowercased() } {
+            guard let rule = ruleAt[address] else { continue }
+            for coin in found { coins[Self.name(coin)] = "\(rule.wait):\(rule.index)" }
+            let real = found.filter { $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
+            guard !real.isEmpty else { continue }
+            held[rule.wait] = real.reduce(held[rule.wait] ?? 0) { $0.addingSaturated($1.amount) }
+            if rule.index > currentIndex(rule.wait) { advance(rule.wait, to: rule.index) }
+            stale.append((rule, real))
+        }
+        for wait in waits where held[wait] == nil { held[wait] = 0 }
+        if held != balances { balances = held }
+        // gone, and not by a spend from here: looked up until the spend is found
+        for (name, place) in seenCoins where coins[name] == nil && askedPlaces.contains(place) && !spentHere.contains(name) {
+            note("\(place):\(name)")
+        }
+        let seen = coins.merging(seenCoins.filter { !askedPlaces.contains($0.value) }) { now, _ in now }
+        if seen != seenCoins || lookUp.count > 0 {
+            seenCoins = seen
+            save()
+        }
+        for hold in open {
+            if let coin = all.first(where: { $0.outpoint.transactionId.lowercased() == hold.txId && $0.outpoint.index == 0 }) {
+                update(hold.txId) {
+                    $0.score = coin.blockDaaScore
+                    $0.sompi = coin.amount
+                    $0.isUnsure = false
+                    // still there two minutes after it was cancelled or let through: it wasn't
+                    if let at = $0.pendingAt, Date().timeIntervalSince(at) > 120 {
+                        $0.pending = nil
+                        $0.pendingAt = nil
+                        $0.endTxId = nil
+                    }
+                }
+            } else if hold.pending != nil || Date().timeIntervalSince(hold.startedAt) > 60 {
+                // ten minutes on, with every coin it used still under the rule: it never went
+                let used = hold.spent ?? []
+                if hold.score == nil, hold.pending == nil, !used.isEmpty, Date().timeIntervalSince(hold.startedAt) > 600, used.allSatisfy({ coins[$0] != nil }) {
+                    drop(hold)
+                } else {
+                    await settle(hold)
+                }
+            }
+            guard owner == account else { return }
+        }
+        // spent by another phone, or by someone else who has the words: what it started shows here too, and whatever came
+        // after it
+        await lookUpSpent(coins)
+        guard owner == account else { return }
+        // nothing where Kaspa should be: another phone may be further along than the few rules looked at
+        for wait in waits where held[wait] == 0 && Date().timeIntervalSince(followedAt[wait] ?? .distantPast) > 600 {
+            followedAt[wait] = Date()
+            await follow(wait, from: currentIndex(wait), coins: coins)
+            guard owner == account else { return }
+        }
+        for (rule, coins) in stale where rule.index < currentIndex(rule.wait) { await moveOn(rule, coins) }
+    }
+
+    private func note(_ key: String) { if lookUp[key] == nil { lookUp[key] = Date() } }
+
+    private func lookUpSpent(_ coins: [String: String]) async {
+        let owner = account
+        var namesAt: [[Int]: [(key: String, name: String)]] = [:]
+        for key in lookUp.keys {
+            let parts = key.split(separator: ":").map(String.init)
+            guard parts.count >= 2, let wait = Int(parts[0]), let index = Int(parts[1]) else {
+                lookUp[key] = nil
+                continue
+            }
+            let name = parts.count == 4 ? "\(parts[2]):\(parts[3])" : ""
+            // back on the node: the one asked before was behind
+            if !name.isEmpty, coins[name] != nil { lookUp[key] = nil } else { namesAt[[wait, index], default: []].append((key, name)) }
+        }
+        for (place, entries) in namesAt {
+            let found = await read(wait: place[0], index: place[1], isNews: true)
+            guard owner == account else { return }
+            guard let found else { continue }
+            var isNew = false
+            for entry in entries {
+                if entry.name.isEmpty || found.spent.contains(entry.name) {
+                    lookUp[entry.key] = nil
+                    isNew = true
+                } else if Date().timeIntervalSince(lookUp[entry.key] ?? Date()) > 24 * 60 * 60 {
+                    // read well for a day, and no spend: the coin was never really there
+                    lookUp[entry.key] = nil
+                }
+            }
+            if isNew, !found.spent.isEmpty { await follow(place[0], from: place[1] + 1, coins: coins) }
+            guard owner == account else { return }
+            save()
+        }
+    }
+
+    /// Along the chain for as long as each rule has been spent from. Something received and not spent that the node doesn't
+    /// have was spent a moment ago: looked up again.
+    private func follow(_ wait: Int, from start: Int, coins: [String: String]) async {
+        let owner = account
+        for index in start..<max(start, WaitingPeriod.chainLength) {
+            let found = await read(wait: wait, index: index, isNews: true)
+            guard owner == account else { return }
+            guard let found else {
+                if index > start { note("\(wait):\(index)") }
+                return
+            }
+            for name in found.received.subtracting(found.spent).subtracting(spentHere) where coins[name] == nil { note("\(wait):\(index):\(name)") }
+            if found.spent.isEmpty { return }
+        }
+    }
+
+    /// Kaspa on an address whose key has been shown (more coins than one send could take, a cancelled send that came back
+    /// after another had gone, something added late) goes along to the next, with no wait.
+    private func moveOn(_ rule: WaitingPeriod, _ coins: [UTXO]) async {
+        guard let owner = account, let root = CovenantKeys.root() else { return }
+        let free = ChatService.shared.unreservedUtxos(coins)
+        // not for less than it costs to keep
+        guard free.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= 2 * WaitingPeriod.minimumSompi,
+              let transaction = try? rule.move(free, root: root) else { return }
+        let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
+        do {
+            spentHere.formUnion(spent)
+            for name in spent { movedAt[name] = Date() }
+            _ = try await submit(transaction)
+            AppLog.log("[Rules] moved %d coins on from rule %d", spent.count, rule.index)
+        } catch {
+            if owner == account, !(error is SendOutcomeUnknownError) { spentHere.subtract(spent) }
+            AppLog.log("[Rules] moving on: %@", error.localizedDescription)
+        }
+    }
+
+    /// Its Kaspa isn't there any more: where it went.
+    private func settle(_ hold: Hold) async {
+        let owner = account
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: hold.address, pageSize: 50, maxTransactions: 1_000)
+        guard owner == account, history.complete else { return }
+        let spend = history.transactions.first { tx in
+            tx.isAccepted != false && (tx.inputs ?? []).contains { $0.previousOutpointHash?.lowercased() == hold.txId && $0.previousOutpointIndex == "0" }
+        }
+        if let spend {
+            let went = spend.outputs.first?.scriptPublicKeyAddress?.lowercased()
+            finish(hold.txId, went == hold.to ? .sent : .cancelled, spend.transactionId.lowercased(),
+                   at: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date())
+        } else if history.transactions.count < 1_000, !history.transactions.contains(where: { $0.transactionId.lowercased() == hold.txId }),
+                  Date().timeIntervalSince(hold.startedAt) > 30 * 60 {
+            // it never got there
+            drop(hold)
+        }
+    }
+
+    /// One rule's history: the coins it received and the ones spent from it. The sends it started that this phone didn't are
+    /// put on the list. Nil when it couldn't be read.
+    private func read(wait: Int, index: Int, isNews: Bool) async -> (received: Set<String>, spent: Set<String>)? {
+        guard let owner = account else { return nil }
+        let rules = await chain(wait)
+        guard rules.indices.contains(index), let address = rules[index].address else { return nil }
+        let rule = rules[index]
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 2_000)
+        guard owner == account, history.complete else { return nil }
+        var received: Set<String> = []
+        var spent: Set<String> = []
+        for tx in history.transactions where tx.isAccepted != false {
+            for output in tx.outputs where output.scriptPublicKeyAddress?.lowercased() == address {
+                received.insert("\(tx.transactionId.lowercased()):\(output.index)")
+            }
+            let used = (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }
+            guard !used.isEmpty else { continue }
+            for input in used { if let hash = input.previousOutpointHash?.lowercased(), let at = input.previousOutpointIndex { spent.insert("\(hash):\(at)") } }
+            guard !holds.contains(where: { $0.txId == tx.transactionId.lowercased() }),
+                  let payload = tx.payload.flatMap({ Data(hexString: $0) }).flatMap({ String(data: $0, encoding: .utf8) }),
+                  payload.hasPrefix(WaitingPeriod.payloadPrefix) else { continue }
+            let to = String(payload.dropFirst(WaitingPeriod.payloadPrefix.count)).lowercased()
+            // the payload only says who; the script has to agree
+            guard let output = tx.outputs.first, let holdAddress = rule.holdAddress(for: to),
+                  output.scriptPublicKeyAddress?.lowercased() == holdAddress else { continue }
+            let at = tx.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+            let hold = Hold(txId: tx.transactionId.lowercased(), wait: wait, index: index, address: holdAddress, to: to, sompi: output.amount, startedAt: at)
+            holds.append(hold)
+            save()
+            if hold.leavesAt > Date() {
+                remind(about: hold)
+                if isNews { warn(about: hold) }
+            }
+        }
+        if !spent.isEmpty { advance(wait, to: index + 1) }
+        return (received, spent)
+    }
+
+    /// Once per account on this phone: which waits were ever used, how far along each is, and the sends they started.
+    private func discover() async {
+        guard let owner = account else { return }
+        for wait in WaitingPeriod.choices {
+            guard await discover(wait, adds: true), owner == account else { return }
+        }
+        UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
+    }
+
+    /// False when it couldn't be read to the end.
+    private func discover(_ wait: Int, adds: Bool) async -> Bool {
+        guard let owner = account else { return false }
+        let rules = await chain(wait)
+        guard owner == account, !rules.isEmpty else { return false }
+        var from = 0
+        // a hundred at a time, on while the last of them still show something
+        while from < rules.count {
+            let window = Array(rules[from..<min(from + 100, rules.count)])
+            var indexOf: [String: Int] = [:]
+            for rule in window { if let address = rule.address { indexOf[address] = rule.index } }
+            guard let active = await AddressActivityService.lastActivity(for: Array(indexOf.keys)), owner == account else { return false }
+            let used = active.keys.compactMap { indexOf[$0.lowercased()] }.sorted()
+            for index in used {
+                guard await read(wait: wait, index: index, isNews: false) != nil, owner == account else { return false }
+                advance(wait, to: index)
+            }
+            if !used.isEmpty, !waits.contains(wait), adds || holds.contains(where: { $0.wait == wait && $0.end == nil }) {
+                waits = (waits + [wait]).sorted()
+                save()
+            }
+            guard let last = used.last, last >= from + window.count - 20 else { break }
+            from += window.count
+        }
+        return true
+    }
+
+    /// On opening K, coming back to it, and while it's open.
+    func run() async {
+        load()
+        if Self.isFake {
+            waits = [600, 86_400]
+            return await refresh()
+        }
+        // one left running for the account before never holds this one up
+        guard let owner = account, runningFor != owner else { return }
+        runningFor = owner
+        defer { if runningFor == owner { runningFor = nil } }
+        if !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)) { await discover() }
+        guard owner == account, !waits.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        await refresh()
+        await letThrough()
+        guard owner == account else { return }
+        remindAll()
+        startLoop()
+    }
+
+    /// With anything under a rule, the network is asked on the shared beat while K is open, every minute or so.
+    private func startLoop() {
+        guard loop == nil, !waits.isEmpty else { return }
+        loop = Task { [weak self] in
+            while !Task.isCancelled {
+                await ForegroundBeat.sleepUntilNextBeat(offset: 3)
+                guard let self, self.account == WalletManager.shared.currentWallet?.publicAddress, self.account != nil else { break }
+                guard UIApplication.shared.applicationState == .active else { continue }
+                let isSoon = !self.lookUp.isEmpty || self.holds.contains { $0.pending != nil } || self.waiting.contains { $0.leavesAt.timeIntervalSinceNow < 90 || Date().timeIntervalSince($0.startedAt) < 180 }
+                if !isSoon, Int(Date().timeIntervalSince1970 / 60) % 2 == 1 { continue }
+                await self.run()
+            }
+            if !Task.isCancelled { self?.loop = nil }
+        }
+    }
+
+    /// The next moment K could let one through, for a wake-up in the background.
+    var nextLeavesAt: Date? {
+        load()
+        return waiting.first?.leavesAt
+    }
+
+    // MARK: Telling
+
+    static let threadId = "money-rules"
+    /// Kept by Log Out: the send still leaves only once K is open (`WalletManager.clearNotificationsForSignedOutAccount`).
+    nonisolated static let reminderPrefix = "waiting-period-"
+    private static func reminderId(_ txId: String) -> String { reminderPrefix + txId }
+
+    /// Every send on hold has its reminder, whatever was switched on or off since it was started. `again`: as K goes to the
+    /// background, where nothing can put one right any more.
+    func remindAll(again: Bool = false) {
+        guard !Self.isFake else { return }
+        load()
+        if again { reminded = [] }
+        let open = waiting.filter { !$0.isUnsure }
+        guard AppSettings.load().notificationsEnabled else {
+            for hold in open { forgetReminder(hold.txId) }
+            return
+        }
+        for hold in open where !reminded.contains(hold.txId) && hold.leavesAt.addingTimeInterval(60) > Date() { remind(about: hold) }
+    }
+
+    /// The network lets it through, but something has to ask it to: K, when it's open. This says when to open it.
+    private func remind(about hold: Hold) {
+        guard AppSettings.load().notificationsEnabled else { return }
+        reminded.insert(hold.txId)
+        let content = UNMutableNotificationContent()
+        content.title = AppLocalization.string("Your send can leave now")
+        // it may come while another account is signed in
+        if WalletManager.shared.savedAccounts.count > 1, let name = WalletManager.shared.currentWallet?.alias { content.subtitle = name }
+        content.body = String(format: AppLocalization.string("Open K for a moment and %1$@ goes to %2$@."), "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
+        content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
+        content.threadIdentifier = Self.threadId
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, hold.leavesAt.timeIntervalSinceNow + 60), repeats: false)
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.reminderId(hold.txId), content: content, trigger: trigger))
+    }
+
+    /// A send nobody started here: there's time to stop it.
+    private func warn(about hold: Hold) {
+        let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants."),
+                          "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
+        GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: AppLocalization.string("A send was started"), body: body,
+                                               timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: nil)
+        guard AppSettings.load().notificationsEnabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = AppLocalization.string("A send was started")
+        content.body = body
+        content.sound = AppSettings.load().incomingNotificationSoundEnabled ? .default : nil
+        content.threadIdentifier = Self.threadId
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "waiting-foreign-\(hold.txId)", content: content, trigger: nil))
+    }
+}

@@ -99,7 +99,7 @@ struct ColdStorageListView: View {
                     Haptics.impact(.light)
                     multisigSetup = MultisigSetupTarget()
                 } label: {
-                    Label("Multisig Wallet", systemImage: "person.2.badge.key.fill")
+                    Label("Multisig Wallet", systemImage: SystemSymbol.name("person.2.badge.key.fill", else: "person.2.fill"))
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -252,6 +252,12 @@ struct ColdStorageListView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
+                // the two kpubs look the same, and an account made with the multisig one can't be spent from
+                Text("It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR.")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 20)
             .padding(.bottom, 4)
@@ -786,9 +792,8 @@ struct ColdStorageDetailView: View {
             reloadAfterActivity()
         }
         .sheet(isPresented: $showAddQuantum) {
-            ColdQuantumAddressAddSheet(account: currentAccount) { added in
+            ColdQuantumAddressAddSheet(account: currentAccount) {
                 showToast(AppLocalization.string("Quantum-resistant address added."))
-                _ = added
                 Task { await loadEntries() }
             }
         }
@@ -2399,9 +2404,12 @@ struct CoinControlView: View {
 /// whichever block explorer is selected in Settings > Advanced > Kaspa Explorer.
 struct ColdStorageAddressTransactionHistoryView: View {
     let entry: ColdStorageAddressEntry
+    /// Set for a multisig wallet's address: no public key to show, and its coins are merged by a send.
+    let multisigWallet: UUID?
 
-    init(entry: ColdStorageAddressEntry) {
+    init(entry: ColdStorageAddressEntry, multisigWallet: UUID? = nil) {
         self.entry = entry
+        self.multisigWallet = multisigWallet
         // the last list read for this address, drawn at once while a fresh read runs
         _transactions = State(initialValue: AddressHistoryMemory.transactions(for: entry.address) ?? [])
     }
@@ -2451,6 +2459,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
     /// Compound on a quantum address moves its coins to another quantum address of the account
     /// (the merge puts its key on chain), so it's offered only when the account has another.
     private var canCompound: Bool {
+        if multisigWallet != nil { return false }
         guard entry.isQuantum else { return true }
         return (ColdStorageManager.shared.quantumAddressRecord(entry.address)?.account.quantumAddresses.count ?? 0) > 1
     }
@@ -2463,7 +2472,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
 
     private var optionItems: [FloatingActionMenu.Item] {
         // no View Private Key: a cold address's key stays on the signer
-        [AddressOptions.publicKey { showPublicKeySheet = true }]
+        (multisigWallet == nil ? [AddressOptions.publicKey { showPublicKeySheet = true }] : [])
             + AddressOptions.explorer(settingsViewModel.settings.kaspaExplorer.addressURL(for: entry.address))
     }
 
@@ -2536,7 +2545,8 @@ struct ColdStorageAddressTransactionHistoryView: View {
         .onScreenPresence(appear: {
             Task {
                 utxoLabels = ColdStorageManager.shared.loadUtxoLabels(address: entry.address)
-                accountAddresses = await ColdStorageManager.shared.accountAddresses(containing: entry.address)
+                accountAddresses = if let multisigWallet { await MultisigManager.shared.ownAddresses(of: multisigWallet) }
+                    else { await ColdStorageManager.shared.accountAddresses(containing: entry.address) }
                 await loadTransactions()
                 await loadUtxos()
             }
@@ -2601,6 +2611,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
             TransactionActionsSheet(
                 transaction: tx,
                 address: entry.address,
+                row: .init(shown(tx).info, moved: shown(tx).moved),
                 onOpenExplorer: { openInExplorer(tx) },
                 onAddToPortfolio: { pendingPortfolioCandidate = $0 }
             )
@@ -2714,8 +2725,8 @@ struct ColdStorageAddressTransactionHistoryView: View {
         .padding(.vertical, 4)
     }
 
-    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
-        var info = tx.direction(for: entry.address)
+    private func shown(_ tx: KaspaFullTransactionResponse) -> (info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool) {
+        var info: (isOutgoing: Bool, amountSompi: UInt64)? = tx.direction(for: entry.address)
         // What left the account, not every output to others: change to another of the account's
         // addresses (a quantum send's change goes to a fresh quantum address) is its own, and a
         // swap also spends a pool's coins. All of it to the account's own addresses is Moved.
@@ -2739,18 +2750,21 @@ struct ColdStorageAddressTransactionHistoryView: View {
                 info = (true, ownChange)
             }
         }
+        return (info, moved)
+    }
+
+    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
+        let (info, moved) = shown(tx)
         let tint: Color = info == nil || moved ? .secondary : (info!.isOutgoing ? .red : .green)
+        let row = AddressHistoryKind(kind: tx.kind, isOutgoing: info?.isOutgoing, isMoved: moved, tint: tint)
         return HStack(spacing: 12) {
-            Image(systemName: moved ? "arrow.left.arrow.right.circle.fill"
-                  : (info?.isOutgoing == true ? "arrow.up.circle.fill" : "arrow.down.circle.fill"))
-                .font(.title2)
-                .foregroundColor(tint)
+            row.icon
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(info == nil ? "Transaction" : (moved ? "Moved" : (info!.isOutgoing ? "Sent" : "Received")))
+                Text(row.title)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundColor(tint)
+                    .foregroundColor(row.color)
                 Text(tx.transactionId)
                     .font(.system(.caption2, design: .monospaced))
                     .foregroundColor(.secondary)
@@ -2769,6 +2783,9 @@ struct ColdStorageAddressTransactionHistoryView: View {
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundColor(tint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                 }
                 // The network fee this transaction paid (inputs minus outputs). Every
                 // transaction has one, whoever sent it; on a received one it is what the
@@ -3209,92 +3226,84 @@ private struct ColdStorageKpubQRView: View {
 }
 
 
-/// Adds one of a KasSigner's quantum-resistant (KCC-3) addresses to a Cold Storage account: scanned
-/// from the unit's address screen or pasted, with the address's number on the unit when known.
+/// Adds one of a KasSigner's quantum-resistant (KCC-3) addresses to a Cold Storage account: the camera at
+/// once, then its name (owner, 2026-12-03; a form before). Its number on the unit is in the card's ⋮.
 /// The unit never hands over a kpub for these (it would show the keys the addresses hide), so
 /// K watches each address it is given and the unit supplies the key's script when it signs.
 private struct ColdQuantumAddressAddSheet: View {
     let account: ColdStorageAccount
-    let onAdded: (ColdQuantumAddress) -> Void
+    let onAdded: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var addressText = ""
-    @State private var numberText = ""
-    @State private var chain: ColdQuantumAddress.Chain = .receive
-    @State private var showScanner = false
+    @State private var address: String?
+    @State private var name = ""
     @State private var errorText: String?
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    HStack {
-                        TextField(AppLocalization.string("kaspa:pq..."), text: $addressText, axis: .vertical)
-                            .font(.system(.footnote, design: .monospaced))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                        Button {
-                            showScanner = true
-                        } label: {
-                            Image(systemName: "qrcode.viewfinder")
-                                .font(.title3)
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundColor(.accentColor)
-                        .accessibilityLabel(Text("Scan QR"))
+        ZStack {
+            if let address {
+                naming(address).transition(.move(edge: .trailing))
+            } else {
+                QRScannerView(
+                    title: "Add Quantum Address", hint: "Scan the KCC-3 address QR on your KasSigner", isStep: true,
+                    refusal: { text in
+                        guard case .failure(let error) = ColdStorageManager.shared.checkQuantumAddress(text, for: account) else { return nil }
+                        return UserFacingError.message(for: error)
+                    },
+                    onScan: { text in
+                        guard case .success(let checked) = ColdStorageManager.shared.checkQuantumAddress(text, for: account) else { return }
+                        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { address = checked }
                     }
-                    Button("Paste") {
-                        if let text = UIPasteboard.general.string { addressText = text }
-                    }
-                } header: {
-                    Text("Quantum-Resistant Address")
-                } footer: {
-                    Text("On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends.")
-                }
-                ColdQuantumNumberFields(numberText: $numberText, chain: $chain)
-                if let errorText {
-                    Section {
-                        Text(errorText)
+                )
+                .transition(.move(edge: .leading))
+            }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+    }
+
+    private func naming(_ address: String) -> some View {
+        SendStepScreen(title: Text("Add Quantum Address"), onBack: {
+            nameFocused = false
+            errorText = nil
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { self.address = nil }
+        }, onCancel: { dismiss() }, continueTitle: "Add", canContinue: true) {
+            add(address)
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SendStepQuestion(text: "Name This Address")
+                    TextField(ColdQuantumAddress.defaultLabel(chain: .receive, unitIndex: nil), text: $name)
+                        .focused($nameFocused)
+                        .submitLabel(.done)
+                        .onSubmit { add(address) }
+                        .padding(14)
+                        .background(glassBackground(cornerRadius: 16))
+                    SendReviewAddress(address: address)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(glassBackground(cornerRadius: 16))
+                    if let errorText {
+                        Text(verbatim: errorText)
                             .foregroundColor(.red)
                             .font(.footnote)
                     }
                 }
+                .padding(20)
             }
-            .navigationTitle(Text("Add Quantum Address"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { add() }
-                        .fontWeight(.semibold)
-                        .disabled(addressText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-            .sheet(isPresented: $showScanner) {
-                QRScannerView { code in
-                    addressText = code
-                    showScanner = false
-                }
-            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { nameFocused = true } }
     }
 
-    private func add() {
-        let number: UInt32?
-        switch ColdQuantumNumberFields.parse(numberText) {
-        case .success(let value): number = value
-        case .failure(let message):
-            errorText = message.text
-            return
-        }
-        switch ColdStorageManager.shared.addQuantumAddress(addressText, unitIndex: number, chain: chain, to: account) {
-        case .success(let added):
+    private func add(_ address: String) {
+        switch ColdStorageManager.shared.addQuantumAddress(address, label: name, to: account) {
+        case .success:
             Haptics.success()
-            onAdded(added)
+            onAdded()
             dismiss()
         case .failure(let error):
+            Haptics.error()
             errorText = UserFacingError.message(for: error)
         }
     }

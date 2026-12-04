@@ -635,8 +635,6 @@
 "Paid to your spending address" = "付到你的支出地址";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "向此联系人请求确切金额，并注明用途。";
-"Send Payment Request" = "发送付款请求";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "获取用户名";
 "What Tip sends, on a post and in a chat." = "打赏发送什么（在帖子和聊天中）。";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "按 设置 > 聊天与帖子 > 打赏 中的设定打赏此联系人。";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "打赏会把 kUSDT 发送到对方的聊天地址。kUSDT 打赏不计入帖子。";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "在 设置 > 聊天与帖子 > 打赏 中选择打赏发送什么。";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "打赏未发送：网络接受的最小打赏是 %@。请在 设置 > 聊天与帖子 > 打赏 中更改默认打赏。";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "从你的 Chatting Address 打赏会计入帖子，你也会出现在打赏者名单中。从其他地址打赏是私密的：作者会收到，并在你们的聊天中看到，但不会计入帖子，也不会显示你的名字。聊天中的打赏也从这里发送。";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "从你的 Chatting Address 打赏会计入帖子，你也会出现在打赏者名单中。从其他地址打赏是私密的：作者会收到，并在你们的聊天中看到，但不会计入帖子，也不会显示你的名字。";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "选择显示内容";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "回应了你的消息";
 "Reacted to their message" = "回应了自己的消息";
 "You reacted to a message" = "你回应了一条消息";
-"Send Tip" = "发送打赏";
 "Stop Recording" = "停止录音";
 "Send Voice Message" = "发送语音消息";
 "Delete 1 Chat?" = "删除 1 个聊天？";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "从 KasSigner 的地址界面扫描一个 KCC-3 地址。";
 "Stop Watching" = "停止监视";
 "Removes this quantum address from the account. Scan it again to add it back." = "从账户中移除这个量子地址。再次扫描即可重新添加。";
-"Quantum-Resistant Address" = "抗量子地址";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "在 KasSigner 上打开你要的 KCC-3 地址并扫描其二维码。在该地址花费之前，其密钥一直留在设备上。";
 "Address Number on KasSigner" = "KasSigner 上的地址编号";
 "Add Quantum Address" = "添加量子地址";
 "The address number must be a whole number." = "地址编号必须是整数。";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "需要 KasSigner v1.1 或更高版本，它可以签署抗量子（KCC-3）地址。";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner 没有返回这个抗量子地址的密钥脚本，因此不会广播。请检查设备运行的是 KasSigner v1.1 或更高版本，并且持有这个地址。";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "签名后的交易添加了这次发送从未要求的契约条款，因此不会广播。";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "群聊";
 "Search group chats" = "搜索群聊";
 "No group chats yet" = "还没有群聊";
+"Scan the KCC-3 address QR on your KasSigner" = "扫描 KasSigner 上的 KCC-3 地址二维码";
+"Name This Address" = "为此地址命名";
+"history.kind.message" = "K 消息";
+"history.kind.post" = "帖子";
+"history.kind.publicChat" = "公共聊天";
+"history.kind.kusdt" = "kUSDT 转账";
+"history.kind.swap" = "兑换";
+"history.kind.chess" = "国际象棋走棋";
+"history.kind.arcade" = "街机得分";
+"history.kind.mining" = "挖矿奖励";
+"Gift Kaspa" = "赠送 Kaspa";
+"Kaspa Gift" = "Kaspa 礼物";
+"Kaspa gift" = "Kaspa 礼物";
+"Sent you a Kaspa gift" = "送了你一份 Kaspa 礼物";
+"A gift needs at least %@." = "礼物至少需要 %@。";
+"You're giving" = "你要赠送";
+"On its way…" = "正在送达…";
+"Not opened. It's coming back to you." = "未打开，正在退回给你。";
+"Not opened yet. Yours again on %@." = "尚未打开。%@ 重新归你。";
+"Opened" = "已打开";
+"This gift isn't there any more. It may have been opened or gone back." = "这份礼物已不在了，可能已被打开或退回。";
+"Sign in again to do this." = "请重新登录后再操作。";
+"Your gift came back" = "你的礼物退回来了";
+"How long do they have to open it?" = "对方有多长时间打开？";
+"Choose a Date" = "选择日期";
+"Gift Link" = "礼物链接";
+"The first to open it gets it." = "谁先打开就归谁。";
+"Nobody opened your gift link, so %@ is yours again." = "没有人打开你的礼物链接，%@ 重新归你。";
+"Opening…" = "正在打开…";
+"Take It Back" = "收回";
+"It's yours again." = "它重新归你了。";
+"This gift is still on its way. Give it a moment." = "这份礼物还在路上，请稍等。";
+"This is your own gift link. Nobody has opened it yet." = "这是你自己的礼物链接，还没有人打开。";
+"Someone sent you a Kaspa gift." = "有人送了你一份 Kaspa 礼物。";
+"It's yours. It's on your Chatting Address." = "它是你的了，就在你的聊天地址里。";
+"This gift has already been opened." = "这份礼物已经被打开了。";
+"This gift wasn't opened in time, so it went back." = "这份礼物没有及时打开，已经退回。";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "有一份 Kaspa 礼物在等你。创建账户或登录即可打开。";
+"Kaspa Gifts" = "Kaspa 礼物";
+"Receive Kaspa Gift" = "领取 Kaspa 礼物";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "在 K 中用 交易 > 接收 > 领取 Kaspa 礼物 扫描，或发送链接：没有 K 也能用。谁先打开谁就得到 Kaspa。";
+"No Gifts Yet" = "还没有礼物";
+"Give one with Send. It shows here until it's opened, or yours again." = "用 发送 送一份。打开后或重新归你后，它仍会显示在这里。";
+"Waiting to Be Opened" = "等待打开";
+"Take This Gift Back?" = "收回这份礼物？";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "它的链接和二维码将失效，Kaspa 会回到你的聊天地址。";
+"Scan the gift's QR code, or paste its link" = "扫描礼物的二维码，或粘贴链接";
+"This isn't a Kaspa gift." = "这不是 Kaspa 礼物。";
+"Yours again" = "重新归你";
+"Your Gift Is Ready" = "你的礼物已准备好";
+"Not opened by %@, it's yours again." = "如果在 %@ 前没有打开，它就重新归你。";
+"You'll find it again in Wallet > Kaspa Gifts." = "你可以在 钱包 > Kaspa 礼物 中再次找到它。";
+"Whoever Opens It First" = "最先打开的人";
+"A QR code or link anyone can open. Yours again if they don't." = "任何人都能打开的二维码或链接。没人打开就重新归你。";
+"%@ Wait" = "等待%@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "为你的一部分 Kaspa 设定规则。由 Kaspa 网络自己执行，谁也绕不过去，包括你自己。";
+"Waiting Period" = "等待期";
+"A send waits before it leaves, so you have time to cancel it." = "转账发出前会先等待，让你有时间取消。";
+"Covenants" = "Covenants";
+"On Hold" = "等待中";
+"Your Waiting Periods" = "你的等待期";
+"Set Up a Waiting Period" = "设置等待期";
+"Cancel This Send?" = "取消这笔转账？";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ 会回到“%2$@”规则下，不会到达 %3$@。";
+"Cancel the Send" = "取消转账";
+"Let It Go Ahead" = "让它继续";
+"That Didn't Work" = "没有成功";
+"Time to Change Your Mind" = "留出改变主意的时间";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "把一部分 Kaspa 放进等待期：10 分钟、一天，最长一周。";
+"Every send from it waits that long first. Nothing can skip the wait." = "从那里发出的每笔转账都要先等这么久，谁也跳不过。";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "地址错了，或者不是你操作的？在发出前取消，Kaspa 就会回来。";
+"When the wait is over, K sends it on the next time it's open." = "等待结束后，K 会在下次打开时把它发出。";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "它能防止失误，也能防止别人使用你的手机。但防不了拿到你 12 或 24 个单词的人。";
+"Add Kaspa" = "添加 Kaspa";
+"Take Out" = "取出";
+"Its wait is over. K is sending it." = "等待已结束，K 正在发送。";
+"Leaves in %@" = "%@后发出";
+"Sent to %@" = "已发送给 %@";
+"Cancelled, was for %@" = "已取消，原本给 %@";
+"Catch a wrong address or amount." = "发现填错的地址或金额。";
+"Time to look again." = "再检查一遍的时间。";
+"Sleep on it." = "睡一觉再决定。";
+"A good fit for savings." = "适合储蓄。";
+"For Kaspa you rarely move." = "适合你很少动用的 Kaspa。";
+"For Kaspa you plan to leave alone." = "适合你打算放着不动的 Kaspa。";
+"How long should every send wait?" = "每笔转账要等多久？";
+"Leaves %@" = "%@ 发出";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "改变主意了？在那之前到 钱包 > Covenants 取消。之后 K 会在打开时把它发出，并提醒你。";
+"Send at least %@." = "至少发送 %@。";
+"Leave at least %@, or send everything." = "至少留下 %@，或全部发送。";
+"This is more than this rule holds." = "超过了这条规则下的金额。";
+"One send can carry %@ from here. Send the rest after it." = "一笔转账最多能从这里带走 %@。剩下的之后再发。";
+"It has already left, or come back." = "它已经发出，或已经回来。";
+"Your send left" = "你的转账已发出";
+"%1$@ is on its way to %2$@." = "%1$@ 正在发往 %2$@。";
+"Your send can leave now" = "你的转账现在可以发出";
+"Open K for a moment and %1$@ goes to %2$@." = "打开 K 片刻，%1$@ 就会发给 %2$@。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ 正等待发给 %2$@，而且不是在这部手机上发起的。不是你？到 钱包 > Covenants 取消。";
+"A send was started" = "有一笔转账已发起";
+"Add at least %@." = "至少添加 %@。";
+"Putting It on Hold" = "正在放入等待";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "它会先等%@。发出前你可以在 钱包 > Covenants 取消。";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "从那以后只能通过Covenants发送，而且总要先等待。对你也一样。";
+
+"Couldn't reach the network. Try again in a moment." = "无法连接到网络。请稍后再试。";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K 无法打开此设备上的部分数据。在恢复之前，新消息不会保存。通常重启应用即可解决。如果问题持续出现，请在“设置”中导出诊断信息并联系支持团队。";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "这是多签密钥。发送到用它创建的账户的 Kaspa 将无法花费。请在 KasSigner 上选择 kpub as QR。";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "必须是 KasSigner 上 kpub as QR 的二维码，而不是 kpub Multisig QR。";

@@ -14,6 +14,8 @@ struct MultisigPlace: Codable, Hashable {
 
     static let receive: UInt32 = 0
     static let change: UInt32 = 1
+    /// What its name and hiding are saved under.
+    var key: String { "\(cosigner)/\(chain)/\(index)" }
 }
 
 /// M of N cosigner keys (`m/45'/111111'/0'`). The keys are kept in cosigner order: their base58 texts
@@ -279,12 +281,28 @@ enum MultisigText {
 
     static func kspt(in raw: String) -> Data? {
         let lines = raw.split(whereSeparator: \.isNewline).filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
-        // whole first (broken over lines), then any single word of it
-        for candidate in [String(lines.joined().filter { !$0.isWhitespace })] + lines.joined(separator: " ").split(whereSeparator: \.isWhitespace).map(String.init) {
-            // hex is also valid base64, so it's tried first
-            if let data = Data(hexString: candidate) ?? Data(base64Encoded: candidate), KsptCodec.looksLikeKspt(data) { return data }
+        // hex is also valid base64, so it's tried first
+        func code(_ text: String) -> Data? { (Data(hexString: text) ?? Data(base64Encoded: text)).flatMap { KsptCodec.looksLikeKspt($0) ? $0 : nil } }
+        if let whole = code(String(lines.joined().filter { !$0.isWhitespace })) { return whole }
+        // broken over lines with words around it: from each line it could start on, as many as make it whole
+        let cleaned = lines.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.prefix(400)
+        for start in cleaned.indices where cleaned[start].utf8.count >= 8 {
+            var joined = ""
+            var best: Data?
+            for line in cleaned[start...] {
+                guard line.utf8.allSatisfy(isCodeByte) else { break }
+                joined += line
+                if let data = code(joined) { best = data }
+            }
+            if let best { return best }
         }
+        // a single word of a sentence
+        for word in lines.joined(separator: " ").split(whereSeparator: \.isWhitespace) { if let data = code(String(word)) { return data } }
         return nil
+    }
+
+    private static func isCodeByte(_ byte: UInt8) -> Bool {
+        (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || byte == 43 || byte == 47 || byte == 61
     }
 
     private static let keyPattern = try! NSRegularExpression(pattern: "(\\[[0-9a-fA-F]{8}/[0-9'/]+\\])?kpub[1-9A-HJ-NP-Za-km-z]{100,120}")

@@ -1245,6 +1245,57 @@ struct KasiaTransactionBuilder {
         )
     }
 
+    /// Spends everything on one of K's own contract addresses to one output, the fee out of it: each input is
+    /// signed, then the contract's dispatch tag, then its script. `sigOps` is what the script holds, not what runs.
+    static func buildContractSpend(coins: [UTXO], redeem: Data, lockingScript: Data, tag: Data, sigOps: UInt8,
+                                   lockTime: UInt64, to address: String, privateKey: Data) throws -> KaspaRpcTransaction {
+        guard let target = KaspaAddress.scriptPublicKey(from: address) else { throw KasiaError.invalidAddress }
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        return try buildContractSpend(coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Data(), tag: tag, sigOps: sigOps,
+                                      lockTime: lockTime, sequence: 0, payload: Data(), privateKey: privateKey) { fee in
+            total > fee ? [(total - fee, target)] : nil
+        }
+    }
+
+    /// Spends coins of one contract. Each signature script is `arguments` (already pushed), the signature unless
+    /// `privateKey` is nil, `tag`, then the script itself. `outputs` is asked with the network fee, and answers nil
+    /// when there isn't enough for it.
+    static func buildContractSpend(coins: [UTXO], redeem: Data, lockingScript: Data, arguments: Data, tag: Data, sigOps: UInt8,
+                                   lockTime: UInt64, sequence: UInt64, payload: Data, privateKey: Data?,
+                                   outputs: (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
+        guard !coins.isEmpty else { throw KasiaError.networkError("No coins to spend") }
+        // any length: the network took the 520-byte limit on one piece of a script away with covenants
+        let tail = Data([UInt8(tag.count)]) + tag + KachatNames.Codec.pushData(redeem)
+        func transaction(_ outputs: [(value: UInt64, script: Data)], scripts: [Data]) -> KaspaRpcTransaction {
+            KaspaRpcTransaction(
+                version: 0,
+                inputs: zip(coins, scripts).map { coin, script in
+                    KaspaRpcTransactionInput(previousOutpoint: coin.outpoint, signatureScript: script, sequence: sequence, sigOpCount: sigOps)
+                },
+                outputs: outputs.map { KaspaRpcTransactionOutput(value: $0.value, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: $0.script)) },
+                lockTime: lockTime, subnetworkId: standardSubnetworkId, gas: 0, payload: payload
+            )
+        }
+        let tooSmall = KasiaError.networkError("Amount is too small to cover the network fee")
+        guard let free = outputs(0) else { throw tooSmall }
+        let sized = transaction(free, scripts: coins.map { _ in arguments + (privateKey == nil ? Data() : Data(repeating: 0, count: 66)) + tail })
+        let fee = KaspaFeePolicy.minimumStandardFee(
+            computeMass: computeComputeMass(version: 0, inputs: sized.inputs, outputs: sized.outputs, payload: payload),
+            estimatedTransactionBytes: estimateTransactionByteCount(version: 0, inputs: sized.inputs, outputs: sized.outputs, payload: payload)
+        )
+        guard let paid = outputs(fee), fitsStorageMass(inputAmounts: coins.map(\.amount), outputAmounts: paid.map(\.value)) else { throw tooSmall }
+        guard let privateKey else { return transaction(paid, scripts: coins.map { _ in arguments + tail }) }
+        let unsigned = transaction(paid, scripts: coins.map { _ in Data() })
+        let key = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKey)
+        let scripts = try coins.enumerated().map { index, coin -> Data in
+            var sighash = [UInt8](try computeSighash(transaction: unsigned, inputIndex: index, utxoScriptPubKey: lockingScript, utxoAmount: coin.amount))
+            let signature = try key.signature(message: &sighash, auxiliaryRand: nil)
+            for at in sighash.indices { sighash[at] = 0 }
+            return arguments + Data([0x41]) + Data(signature.bytes) + Data([0x01]) + tail
+        }
+        return transaction(paid, scripts: scripts)
+    }
+
     private static func signKNSRevealTransaction(
         _ transaction: KaspaRpcTransaction,
         privateKey: Data,

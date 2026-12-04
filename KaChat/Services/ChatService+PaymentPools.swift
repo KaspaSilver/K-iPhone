@@ -650,6 +650,7 @@ extension ChatService {
             body: String(format: AppLocalization.string("Sent you %@"), what),
             threadIdentifier: contactAddress,
             categoryIdentifier: AppDelegate.messageCategoryId,
+            sender: contactAddress,
             sound: settings.shouldPlayIncomingNotificationSound(for: contact)
         )
     }

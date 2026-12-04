@@ -3115,6 +3115,15 @@ extension ChatService {
             return
         }
 
+        // A gift's note to oneself is never a bubble. One of ours, given from another phone or before the words
+        // were typed in here, can then come back from here.
+        if let note = KaspaGiftNote.parse(message.content) {
+            if contactAddress == WalletManager.shared.currentWallet?.publicAddress {
+                KaspaGiftManager.shared.noteOwn(note, at: message.timestamp)
+            }
+            return
+        }
+
         // KaChat has no calls: another client's call messages (call_invite, call_request,
         // call_response, call_end) are dropped here, before they can become a bubble, an unread
         // or a notification.
@@ -3504,6 +3513,7 @@ extension ChatService {
                     body: isTip ? String(format: KaspaUnit.label(AppLocalization.string("Received a tip: %@ KAS")), amount.amountText) : body,
                     threadIdentifier: contact.address,
                     categoryIdentifier: AppDelegate.messageCategoryId,
+                    sender: contact.address,
                     sound: sound
                 )
             }
@@ -3515,6 +3525,7 @@ extension ChatService {
             body: body,
             threadIdentifier: contact.address,
             categoryIdentifier: AppDelegate.messageCategoryId,
+            sender: contact.address,
             sound: sound
         )
     }
@@ -3523,6 +3534,9 @@ extension ChatService {
         // Unwrap a reply envelope first, so a reply's own text (or its attachment, below) is
         // what's notified rather than the raw `{"type":"reply",...}` JSON.
         let unwrapped = MessageReplyCodec.unwrappedText(content)
+
+        // Wording matches the NSE's chessPreviewText, as the rest.
+        if let gift = KaspaGiftLink.preview(of: unwrapped, sentYou: true) { return gift }
 
         // A payment request link is a card in the chat, never a link to read out. Wording matches
         // the NSE's paymentRequestPreviewText.

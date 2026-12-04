@@ -282,6 +282,20 @@ struct ReactionsSheetTarget: Identifiable {
 
 /// So the transaction menu can be presented with `.sheet(item:)`. A txid is already the identity
 /// of a transaction, and the property is computed, so it stays out of the Codable synthesis.
+/// A symbol older iOS versions may not have, with one they do: a missing one is drawn as nothing.
+enum SystemSymbol {
+    /// Asked from anywhere, as rows are drawn.
+    private static let known = NSCache<NSString, NSNumber>()
+
+    static func name(_ symbol: String, else older: String) -> String {
+        let key = symbol as NSString
+        if let exists = known.object(forKey: key) { return exists.boolValue ? symbol : older }
+        let exists = UIImage(systemName: symbol) != nil
+        known.setObject(NSNumber(value: exists), forKey: key)
+        return exists ? symbol : older
+    }
+}
+
 extension KaspaFullTransactionResponse: Identifiable {
     var id: String { transactionId }
 }
@@ -295,7 +309,20 @@ struct TransactionActionsSheet: View {
     /// The address the history was viewed under, which is what decides whether this reads as
     /// money in or money out.
     let address: String
+    /// What its row says: the candidate, or that it only moved between the wallet's own addresses. Left out, it's read from
+    /// the transaction alone.
+    var row: Row = .unread
     let onOpenExplorer: () -> Void
+
+    enum Row {
+        case unread
+        case moved
+        case amount(isOutgoing: Bool, sompi: UInt64)
+
+        init(_ info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool) {
+            self = moved ? .moved : info.map { .amount(isOutgoing: $0.isOutgoing, sompi: $0.amountSompi) } ?? .unread
+        }
+    }
     /// Nil candidate means the transaction has no side involving `address` we can price, so
     /// there is nothing to record and the option is not offered.
     var onAddToPortfolio: ((PortfolioCandidateTransaction) -> Void)? = nil
@@ -303,7 +330,12 @@ struct TransactionActionsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var candidate: PortfolioCandidateTransaction? {
-        PortfolioCandidateTransaction(transaction: transaction, address: address)
+        switch row {
+        case .unread: return PortfolioCandidateTransaction(transaction: transaction, address: address)
+        case .moved: return nil
+        case .amount(let isOutgoing, let sompi):
+            return PortfolioCandidateTransaction(transaction: transaction, address: address, isOutgoing: isOutgoing, amountSompi: sompi)
+        }
     }
 
     var body: some View {
@@ -387,6 +419,13 @@ struct LinkActionsSheet: View {
 
     var body: some View {
         VStack(spacing: 12) {
+            // where it goes, whole: a long link's middle is cut out below
+            if let host = url.host {
+                Text(verbatim: host)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(url.absoluteString)
                 .font(.footnote.weight(.medium))
                 .foregroundColor(.secondary)

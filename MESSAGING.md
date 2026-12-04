@@ -707,6 +707,96 @@ iOS: `ChatService+PaymentPools.swift` (`sendSpendingPaymentNotice`, `handlePayme
 `sendPaymentInternal`, `PaymentPoolCodec` (Models.swift), the notification extension's
 `isSilentPoolEnvelope`.
 
+## Kaspa Gifts (`kaspa_gift_link`)
+
+Since 2026-12-04 Wallet's Send has **Gift Kaspa**: Kaspa behind a link, shown as a QR code too. The first to open it gets
+it, with K or not yet; not opened by the day the giver picked, it's the giver's again. The network holds both rules; no
+indexer or server has a part in it. Gifts are by link only (owner, 2026-12-03): none is sent in a chat, though its link can be.
+
+1. **The contract** is `contracts/kaspa_gift.sil` (SilverScript, `silverc` 0.1.0). Its values are two x-only
+   keys, the link's one-time one ("recipient" below) and the giver's chatting address's, and `expiresAt`, a UTC time in milliseconds. The redeem script, with the values in place
+   (`expiresAt` as six little-endian bytes, so it must be in 2^40 to 2^47):
+
+   ```
+   76042426ad45876375768201419d757620 <recipient key> ac6975516776045e85493e876375768201419d7506 <expiresAt>
+   76050088526a74a269b07620 <sender key> ac697551676a6868
+   ```
+
+   With the recipient `11`x32, the sender `22`x32 and `expiresAt` 1800000000000 it is the script in
+   `KaspaGiftSelfTest`. The gift's address is the ordinary P2SH address of that script. The giver pays it with a plain
+   transfer, from any address of theirs, that carries no payload.
+
+2. **Spending it** (transaction version 0, sequence 0, sig op count 2 on every input): the signature script is
+   `41 <64-byte Schnorr signature> 01`, then `04 <tag>`, then the redeem script pushed (`4c 80 ...`). The network fee
+   comes out of the gift.
+   - Opening: tag `2426ad45`, signed by the link's one-time key, lock time 0, any time.
+   - Taking back: tag `5e85493e`, signed by the giver's chatting key, lock time `expiresAt`, taken once the network's
+     median time is past it.
+   `scripts/kaspa_gift_check` runs both, and what must fail, through Kaspa's own script engine.
+
+3. **The link.** With `root` as in "Covenants: Waiting Period" (from the seed, so nothing on chain leads to it), `secret` = HKDF-SHA256(`root`, no salt,
+   info `gift:<expiresAt in decimal>`, 16 bytes) and the one-time private key = HKDF-SHA256(`secret`, no salt,
+   info `kachat-gift-claim-v1`, 32 bytes). The link is `https://share.kdigitalfreedom.app/gift/open#<code>`, `<code>` the URL-safe base64,
+   without `=`, of 55 bytes: `01` (mainnet) or `02` (testnet), `secret`, the giver's x-only key, `expiresAt` as six
+   little-endian bytes. The QR code holds the same link. Whoever has it opens the gift to their own address, and so can the
+   giver, which takes it back early. Lists, quotes and banners never show a gift link's text.
+
+   `expiresAt` is always a whole hour (UTC) plus 0, 1, 2 or 3 milliseconds, rounded up from the time picked, so the **seed alone finds a gift**: K works out
+   every address one could have (from 2026-12-04 to a year ahead, four an hour) and asks a node which still hold Kaspa, once per account and phone. Never
+   change the hour or the four.
+
+   **The note to oneself** also brings a gift back on another phone, or after the seed is typed in, with those that are over: ordinary encrypted content
+   from the chatting address to itself, sent once the Chatting Address can pay for it and never shown:
+
+   ```json
+   {"type":"kaspa_gift_link","address":"kaspa:p...","amountSompi":500000000,"expiresAt":1797000000000,"txId":"a1b2..."}
+   ```
+
+   Only `expiresAt` is used: the link is made again from it and the seed, and its address must be the one named. A client
+   that doesn't know the type should drop it, never show the JSON.
+
+4. **What became of it:** coins on the address, waiting. None, and a transaction that spent it: opened or taken back,
+   by the tag in that input's signature script. None and no such transaction: on its way. Two people can open one at the same moment: whose it is, the
+   accepted transaction's output says.
+
+5. **Coming back.** The giver's app takes an expired gift back by itself when it's open. It knows its gifts from what it
+   saved before paying and from those notes.
+
+## Covenants: Waiting Period
+
+Since 2026-12-04, Wallet > Covenants > Waiting Period: Kaspa that can't be sent straight away. A send is put on hold for as long as
+the rule says (10 minutes, 1 hour, 12 hours, 1 day, 3 days or 1 week), can be cancelled until it leaves, and then goes to the one address
+it was started for. The network holds all of it, whoever has the key; no indexer or server has a part in it. It stays quantum resistant after a
+spend: no address is used again once its key has been shown.
+
+1. **The contracts** are `contracts/waiting_period.sil` (the rule) and `contracts/waiting_period_hold.sil` (a send on hold), `silverc` 0.1.0.
+   `WaitingPeriod.swift` has both scripts; `scripts/waiting_period_check/compile.py` makes them again with silverc.
+   - The rules of one wait are a **chain of 1,000**, each naming the script of the one after it (`next`), made from the last one back. Kaspa is under the first
+     whose key hasn't been shown. A spend shows its key, and what isn't sent can only go to `next`. After the last, `next` is 37 zero bytes: only everything can be sent from it.
+   - Keys come from the **seed**, not from the chatting key, which is on chain: `root` = HKDF-SHA256(64-byte BIP39 seed, no salt, info `kachat-covenants-v1`, 32 bytes);
+     rule `i` of a wait of `w` seconds is owned by HKDF-SHA256(`root`, info `waiting:<w>:<i>:spend`, 32 bytes) and its sends are cancelled by `waiting:<w>:<i>:cancel`.
+   - The wait is the age of the coin in DAA score, ten a second: `86400` seconds is `864000`.
+   - In a hold, who it's for is the BLAKE2b-256 of their script public key with its version (`0000` and the script), and the cancelling key is only its BLAKE2b-256.
+
+2. **Spending** (transaction version 0, sig op count 1 on every input; arguments first, then `04 <tag>`, then the script pushed):
+   - *Start* (the rule): the recipient hash, the signature, tag `bbdd094a`. At most 8 coins, and K takes all of them up to that. Output 0 is the hold; output 1, if any, is
+     `next`. Payload: `kmr:1:hold:<recipient address>`, which is how a restored wallet knows who a send is for.
+   - *Move* (the rule): the same with output 0 being `next` and nothing on hold, with no wait. K does it for Kaspa found on a rule whose key has been shown.
+   - *Send* (the hold): tag `151a4c95`, no signature, the input's sequence at least the wait, one input, one output: the recipient. Anyone can do it.
+   - *Cancel* (the hold): the cancelling key, its signature, tag `7668511c`, one input, one output: `next`. At any time until it has left.
+   - None may pay the network more than 0.1 KAS, so a stolen key can't burn it.
+
+3. **What becomes of it.** Something has to ask the network to let a send through once its wait is over: K does when it's open (and when iOS gives it
+   a moment in the background), and reminds the person. Everything comes back from the seed: the chains are worked out, the ones ever used are found by asking
+   which addresses were active, and their histories hold each start and its payload.
+   Sent and cancelled are final only from the accepted spend, never from a node taking the transaction. A coin that goes without this phone spending it is looked
+   up until its spend is found, then the chain is followed: whoever started it, the person hears of it while it can still be cancelled.
+
+4. **What it isn't:** protection from someone with the seed. They can start and cancel sends too. Someone with only a key a spend has shown (a quantum computer)
+   can start a hold of their own from what's left on that address, which the owner can cancel, and nothing more.
+
+`scripts/waiting_period_check` runs K's transactions, and 63 attempts of its own signed with the right keys, through Kaspa's own script engine.
+
 ## Token Payments in a Chat (`token_payment_notice`)
 
 Since 2026-11-20 a 1:1 chat can send dollars (iOS: the + sheet's **Send Dollars**, which asks

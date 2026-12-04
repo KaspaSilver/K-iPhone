@@ -1031,6 +1031,29 @@ final class PublicChatService: ObservableObject {
     func refreshChannels() {
         channels = store.joinedChannels()
         syncRoomBellsForExtension()
+        syncHiddenSendersForExtension()
+    }
+
+    /// The App Group key the push extension reads: per account, "room|address" for everyone hidden in a room and
+    /// "|address" for everyone blocked. A message that @'s you rings whatever the room's bell, so the extension checks who
+    /// wrote it (audit 2026-12-04 M13).
+    nonisolated static let sharedHiddenSendersKey = "shared_room_hidden_v1"
+
+    private func syncHiddenSendersForExtension() {
+        guard store.isReady, let wallet = walletAddress?.lowercased(),
+              let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let hidden = store.hiddenSendersByChannel()
+        let list = (hidden.global.map { "|\($0.lowercased())" } + hidden.perChannel.flatMap { room, people in people.map { "\(room)|\($0.lowercased())" } }).sorted()
+        var all = defaults.dictionary(forKey: Self.sharedHiddenSendersKey) as? [String: [String]] ?? [:]
+        guard (all[wallet] ?? []) != list else { return }
+        all[wallet] = list
+        defaults.set(all, forKey: Self.sharedHiddenSendersKey)
+    }
+
+    func isHidden(_ sender: String, inRoom rawRoom: String) -> Bool {
+        let hidden = store.hiddenSendersByChannel()
+        let room = PublicChatChannelName.normalize(rawRoom)
+        return hidden.global.contains(sender) || hidden.perChannel[room]?.contains(sender) == true
     }
 
     /// The App Group key the push extension reads: per account, the rooms whose push may show.
@@ -1060,6 +1083,8 @@ final class PublicChatService: ObservableObject {
               var all = defaults.dictionary(forKey: sharedRoomBellsKey) as? [String: [String]],
               all.removeValue(forKey: wallet.lowercased()) != nil else { return }
         defaults.set(all, forKey: sharedRoomBellsKey)
+        var hidden = defaults.dictionary(forKey: sharedHiddenSendersKey) as? [String: [String]] ?? [:]
+        if hidden.removeValue(forKey: wallet.lowercased()) != nil { defaults.set(hidden, forKey: sharedHiddenSendersKey) }
     }
 
     /// Every default room is in Public Chats from the start: joined (a store row, so it is
@@ -1359,6 +1384,7 @@ final class PublicChatService: ObservableObject {
             subtitle: KaPostsMarkdown.strippingBidiControls(sender),
             body: KaPostsMarkdown.strippingBidiControls(MessageReplyCodec.previewText(for: content)),
             threadIdentifier: "broadcast:\(channel)",
+            sender: senderAddress,
             sound: settings.incomingNotificationSoundEnabled
         )
     }
@@ -1411,10 +1437,11 @@ final class PublicChatService: ObservableObject {
               let room = KaChatInternalLink.normalizeAndValidateChannel(String(thread.dropFirst("broadcast:".count))),
               !Self.serviceChannels.contains(room), !Self.hiddenIndexerRooms.contains(room),
               !channels.contains(where: { $0.channelName == room }) else { return }
+        if let sender = content.userInfo["sender"] as? String, isHidden(sender, inRoom: room) { return }
         let txId = ((content.userInfo["tx_id"] as? String) ?? identifier).lowercased()
         guard Self.isTxIdShaped(txId), !content.body.isEmpty else { return }
         GlobalNotificationCenter.shared.recordMention(
-            sender: KaPostsMarkdown.strippingBidiControls(content.subtitle),
+            sender: KaPostsMarkdown.strippingBidiControls(MessageNotification.senderName(of: content)),
             place: "#\(room)",
             preview: KaPostsMarkdown.strippingBidiControls(content.body),
             txId: txId, blockTime: Int64(Date().timeIntervalSince1970 * 1000), target: "room:\(room)"
@@ -1455,6 +1482,7 @@ final class PublicChatService: ObservableObject {
 
     func hideSender(_ address: String, inChannel channel: String) {
         store.hideSender(address, inChannel: channel)
+        syncHiddenSendersForExtension()
         syncHiddenSendersToPushIfNeeded(channel: channel)
         for channel in messagesByChannel.keys {
             loadMessages(for: channel)
@@ -1464,6 +1492,7 @@ final class PublicChatService: ObservableObject {
 
     func unhideSender(_ address: String, inChannel channel: String) {
         store.unhideSender(address, inChannel: channel)
+        syncHiddenSendersForExtension()
         syncHiddenSendersToPushIfNeeded(channel: channel)
         for channel in messagesByChannel.keys {
             loadMessages(for: channel)
@@ -1489,6 +1518,7 @@ final class PublicChatService: ObservableObject {
     /// service stops sending them.
     func setBlockedSenders(_ addresses: Set<String>) {
         PublicChatStore.blockedSenders = addresses
+        syncHiddenSendersForExtension()
         for channel in messagesByChannel.keys {
             loadMessages(for: channel)
         }
@@ -1890,8 +1920,11 @@ final class PublicChatService: ObservableObject {
         var insertedCount = await insertRoomMessages(rows).count
         guard isCurrentWallet(generation) else { return }
         let editsHere = Set(incomingEdits.map(\.editTxId))
-        if insertedCount > 0, let waiting = editsWaitingForTarget[channel] {
-            incomingEdits += waiting.filter { !editsHere.contains($0.editTxId) }
+        // Tried again only when a message came in; else they go on waiting, with this page's own (audit 2026-12-04 L21).
+        var stillWaiting = (editsWaitingForTarget[channel] ?? []).filter { !editsHere.contains($0.editTxId) }
+        if insertedCount > 0 {
+            incomingEdits += stillWaiting
+            stillWaiting = []
         }
         if !incomingReactions.isEmpty || !incomingEdits.isEmpty {
             let storeReady = store.isReady
@@ -1905,7 +1938,7 @@ final class PublicChatService: ObservableObject {
             // Edits only once they land: one met before its target message (history pages come
             // newest first) has to be tried again when the target arrives.
             for editTxId in result.appliedEditTxIds { markApplied(editTxId, channel: channel) }
-            let unmatched = incomingEdits.filter { !result.appliedEditTxIds.contains($0.editTxId) }
+            let unmatched = stillWaiting + incomingEdits.filter { !result.appliedEditTxIds.contains($0.editTxId) }
             editsWaitingForTarget[channel] = unmatched.isEmpty ? nil : Array(unmatched.suffix(500))
             if result.reactionsChanged { loadReactions(for: channel) }
             if !result.appliedEditTxIds.isEmpty { loadEdits(for: channel) }

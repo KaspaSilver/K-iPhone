@@ -635,8 +635,6 @@
 "Paid to your spending address" = "আপনার স্পেন্ডিং ঠিকানায় দেওয়া হবে";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "এই কন্টাক্টের কাছে কীসের জন্য তা সহ একটি নির্দিষ্ট পরিমাণ চান।";
-"Send Payment Request" = "পেমেন্ট অনুরোধ পাঠান";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "ব্যবহারকারীর নাম নিন";
 "What Tip sends, on a post and in a chat." = "টিপ কী পাঠায়, পোস্টে ও চ্যাটে।";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "এই কন্টাক্টকে টিপ দিন, সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে যেমন সেট করা আছে।";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "টিপ তাঁদের চ্যাট ঠিকানায় kUSDT পাঠায়। kUSDT টিপ পোস্টে গোনা হয় না।";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "টিপ কী পাঠাবে তা সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে বেছে নিন।";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "টিপ পাঠানো যায়নি: নেটওয়ার্ক সবচেয়ে ছোট যে টিপ নেয় তা %@। সেটিংস > চ্যাট ও পোস্ট > টিপ দেওয়া-তে আপনার ডিফল্ট টিপ বদলান।";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address থেকে দেওয়া টিপ পোস্টে গোনা হয়, আর আপনি টিপদাতাদের তালিকায় থাকেন। অন্য ঠিকানা থেকে টিপ ব্যক্তিগত: লেখক পান এবং আপনাদের চ্যাটে দেখেন, কিন্তু পোস্টে গোনা হয় না এবং আপনার নাম আসে না। চ্যাটে দেওয়া টিপও এখান থেকেই যায়।";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Chatting Address থেকে দেওয়া টিপ পোস্টে গোনা হয়, আর আপনি টিপদাতাদের তালিকায় থাকেন। অন্য ঠিকানা থেকে টিপ ব্যক্তিগত: লেখক পান এবং আপনাদের চ্যাটে দেখেন, কিন্তু পোস্টে গোনা হয় না এবং আপনার নাম আসে না।";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "কী দেখাবে তা বেছে নিন";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "আপনার বার্তায় প্রতিক্রিয়া জানিয়েছেন";
 "Reacted to their message" = "নিজের বার্তায় প্রতিক্রিয়া জানিয়েছেন";
 "You reacted to a message" = "আপনি একটি বার্তায় প্রতিক্রিয়া জানিয়েছেন";
-"Send Tip" = "টিপ পাঠান";
 "Stop Recording" = "রেকর্ডিং বন্ধ করুন";
 "Send Voice Message" = "ভয়েস মেসেজ পাঠান";
 "Delete 1 Chat?" = "১টি চ্যাট মুছবেন?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "KasSigner-এর ঠিকানা স্ক্রিন থেকে একটি KCC-3 ঠিকানা স্ক্যান করুন।";
 "Stop Watching" = "ওয়াচ করা বন্ধ করুন";
 "Removes this quantum address from the account. Scan it again to add it back." = "এই কোয়ান্টাম ঠিকানাটি অ্যাকাউন্ট থেকে সরায়। আবার যোগ করতে এটি আবার স্ক্যান করুন।";
-"Quantum-Resistant Address" = "কোয়ান্টাম-প্রতিরোধী ঠিকানা";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "KasSigner-এ আপনার পছন্দের KCC-3 ঠিকানাটি খুলুন এবং এর QR কোড স্ক্যান করুন। ঠিকানা থেকে খরচ না হওয়া পর্যন্ত এর চাবি ডিভাইসেই থাকে।";
 "Address Number on KasSigner" = "KasSigner-এ ঠিকানা নম্বর";
 "Add Quantum Address" = "কোয়ান্টাম ঠিকানা যোগ করুন";
 "The address number must be a whole number." = "ঠিকানা নম্বর অবশ্যই একটি পূর্ণসংখ্যা হতে হবে।";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "KasSigner v1.1 বা পরবর্তী সংস্করণ প্রয়োজন, যা কোয়ান্টাম-প্রতিরোধী (KCC-3) ঠিকানা সাইন করে।";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner এই কোয়ান্টাম-প্রতিরোধী ঠিকানার চাবির স্ক্রিপ্ট ফেরত দেয়নি, তাই এটি ব্রডকাস্ট করা হবে না। ডিভাইসে KasSigner v1.1 বা পরবর্তী সংস্করণ চলছে এবং এতে এই ঠিকানাটি আছে কিনা দেখুন।";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "সাইন করা লেনদেনে এমন কভেন্যান্ট শর্ত যোগ হয়েছে যা এই পাঠানো চায়নি, তাই এটি ব্রডকাস্ট করা হবে না।";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "গ্রুপ চ্যাট";
 "Search group chats" = "গ্রুপ চ্যাট খুঁজুন";
 "No group chats yet" = "এখনো কোনো গ্রুপ চ্যাট নেই";
+"Scan the KCC-3 address QR on your KasSigner" = "আপনার KasSigner-এ KCC-3 ঠিকানার QR স্ক্যান করুন";
+"Name This Address" = "এই ঠিকানার নাম দিন";
+"history.kind.message" = "K বার্তা";
+"history.kind.post" = "পোস্ট";
+"history.kind.publicChat" = "পাবলিক চ্যাট";
+"history.kind.kusdt" = "kUSDT স্থানান্তর";
+"history.kind.swap" = "সোয়াপ";
+"history.kind.chess" = "দাবার চাল";
+"history.kind.arcade" = "আর্কেড স্কোর";
+"history.kind.mining" = "মাইনিং পুরস্কার";
+"Gift Kaspa" = "Kaspa উপহার দিন";
+"Kaspa Gift" = "Kaspa উপহার";
+"Kaspa gift" = "Kaspa উপহার";
+"Sent you a Kaspa gift" = "আপনাকে একটি Kaspa উপহার পাঠিয়েছে";
+"A gift needs at least %@." = "উপহারে অন্তত %@ থাকতে হবে।";
+"You're giving" = "আপনি দিচ্ছেন";
+"On its way…" = "পথে আছে…";
+"Not opened. It's coming back to you." = "খোলা হয়নি। আপনার কাছে ফিরে আসছে।";
+"Not opened yet. Yours again on %@." = "এখনও খোলা হয়নি। %@ তারিখে আবার আপনার।";
+"Opened" = "খোলা হয়েছে";
+"This gift isn't there any more. It may have been opened or gone back." = "এই উপহার আর নেই। হয়তো খোলা হয়েছে বা ফিরে গেছে।";
+"Sign in again to do this." = "এটি করতে আবার সাইন ইন করুন।";
+"Your gift came back" = "আপনার উপহার ফিরে এসেছে";
+"How long do they have to open it?" = "খোলার জন্য কত সময় থাকবে?";
+"Choose a Date" = "তারিখ বেছে নিন";
+"Gift Link" = "উপহারের লিংক";
+"The first to open it gets it." = "যে আগে খুলবে, সে পাবে।";
+"Nobody opened your gift link, so %@ is yours again." = "আপনার উপহারের লিংক কেউ খোলেনি, তাই %@ আবার আপনার।";
+"Opening…" = "খোলা হচ্ছে…";
+"Take It Back" = "ফিরিয়ে নিন";
+"It's yours again." = "এটি আবার আপনার।";
+"This gift is still on its way. Give it a moment." = "এই উপহার এখনও পথে। একটু অপেক্ষা করুন।";
+"This is your own gift link. Nobody has opened it yet." = "এটি আপনার নিজের উপহারের লিংক। এখনও কেউ খোলেনি।";
+"Someone sent you a Kaspa gift." = "কেউ আপনাকে একটি Kaspa উপহার পাঠিয়েছে।";
+"It's yours. It's on your Chatting Address." = "এটি আপনার। এটি আপনার চ্যাটিং ঠিকানায় আছে।";
+"This gift has already been opened." = "এই উপহার আগেই খোলা হয়েছে।";
+"This gift wasn't opened in time, so it went back." = "এই উপহার সময়মতো খোলা হয়নি, তাই ফিরে গেছে।";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "একটি Kaspa উপহার আপনার অপেক্ষায়। খুলতে অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।";
+"Kaspa Gifts" = "Kaspa উপহার";
+"Receive Kaspa Gift" = "Kaspa উপহার নিন";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K-তে লেনদেন > গ্রহণ করুন > Kaspa উপহার নিন দিয়ে এটি স্ক্যান করুন, অথবা লিংক পাঠান: K ছাড়াও চলে। যে আগে খুলবে সে Kaspa পাবে।";
+"No Gifts Yet" = "এখনও কোনো উপহার নেই";
+"Give one with Send. It shows here until it's opened, or yours again." = "পাঠান দিয়ে একটি দিন। খোলা হলে বা আবার আপনার হলেও এটি এখানে থাকে।";
+"Waiting to Be Opened" = "খোলার অপেক্ষায়";
+"Take This Gift Back?" = "এই উপহার ফিরিয়ে নেবেন?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "এর লিংক ও QR কোড আর কাজ করবে না, আর Kaspa আপনার চ্যাটিং ঠিকানায় যাবে।";
+"Scan the gift's QR code, or paste its link" = "উপহারের QR কোড স্ক্যান করুন, অথবা লিংক পেস্ট করুন";
+"This isn't a Kaspa gift." = "এটি Kaspa উপহার নয়।";
+"Yours again" = "আবার আপনার";
+"Your Gift Is Ready" = "আপনার উপহার তৈরি";
+"Not opened by %@, it's yours again." = "%@ এর মধ্যে না খুললে এটি আবার আপনার।";
+"You'll find it again in Wallet > Kaspa Gifts." = "ওয়ালেট > Kaspa উপহার এ এটি আবার পাবেন।";
+"Whoever Opens It First" = "যে আগে খুলবে";
+"A QR code or link anyone can open. Yours again if they don't." = "QR কোড বা লিংক যা যে কেউ খুলতে পারে। না খুললে আবার আপনার।";
+"%@ Wait" = "%@ অপেক্ষা";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "আপনার কিছু Kaspa-র জন্য নিয়ম দিন। Kaspa নেটওয়ার্ক নিজেই তা মানায়, তাই কেউ এড়াতে পারে না। আপনিও না।";
+"Waiting Period" = "অপেক্ষার সময়";
+"A send waits before it leaves, so you have time to cancel it." = "পাঠানোর আগে এটি অপেক্ষা করে, যাতে বাতিল করার সময় পান।";
+"Covenants" = "Covenants";
+"On Hold" = "অপেক্ষায়";
+"Your Waiting Periods" = "আপনার অপেক্ষার সময়গুলো";
+"Set Up a Waiting Period" = "অপেক্ষার সময় ঠিক করুন";
+"Cancel This Send?" = "এই পাঠানো বাতিল করবেন?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ আবার “%2$@” নিয়মে ফিরবে এবং %3$@ এর কাছে পৌঁছাবে না।";
+"Cancel the Send" = "পাঠানো বাতিল করুন";
+"Let It Go Ahead" = "যেতে দিন";
+"That Didn't Work" = "এটি হয়নি";
+"Time to Change Your Mind" = "মত বদলানোর সময়";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "কিছু Kaspa অপেক্ষার সময়ে রাখুন: ১০ মিনিট, এক দিন, এক সপ্তাহ পর্যন্ত।";
+"Every send from it waits that long first. Nothing can skip the wait." = "সেখান থেকে প্রতিটি পাঠানো আগে ততক্ষণ অপেক্ষা করে। কিছুই তা এড়াতে পারে না।";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "ভুল ঠিকানা, নাকি আপনি ছিলেন না? যাওয়ার আগে বাতিল করুন, Kaspa ফিরে আসবে।";
+"When the wait is over, K sends it on the next time it's open." = "অপেক্ষা শেষ হলে, পরের বার খোলা হলেই K এটি পাঠায়।";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "এটি ভুল থেকে এবং আপনার ফোন ব্যবহারকারী কারও থেকে রক্ষা করে। যার কাছে আপনার ১২ বা ২৪টি শব্দ আছে, তার থেকে রক্ষা করতে পারে না।";
+"Add Kaspa" = "Kaspa যোগ করুন";
+"Take Out" = "তুলুন";
+"Its wait is over. K is sending it." = "অপেক্ষা শেষ। K এটি পাঠাচ্ছে।";
+"Leaves in %@" = "%@ পরে যাবে";
+"Sent to %@" = "%@ কে পাঠানো হয়েছে";
+"Cancelled, was for %@" = "বাতিল, %@ এর জন্য ছিল";
+"Catch a wrong address or amount." = "ভুল ঠিকানা বা পরিমাণ ধরতে।";
+"Time to look again." = "আবার দেখার সময়।";
+"Sleep on it." = "এক রাত ভাবুন।";
+"A good fit for savings." = "সঞ্চয়ের জন্য ভালো।";
+"For Kaspa you rarely move." = "যে Kaspa আপনি কমই সরান।";
+"For Kaspa you plan to leave alone." = "যে Kaspa আপনি রেখে দিতে চান।";
+"How long should every send wait?" = "প্রতিটি পাঠানো কতক্ষণ অপেক্ষা করবে?";
+"Leaves %@" = "যাবে %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "মত বদলেছেন? তার আগে ওয়ালেট > Covenants এ বাতিল করুন। এরপর K খোলা থাকলে এটি পাঠায়, আর আপনাকে মনে করায়।";
+"Send at least %@." = "অন্তত %@ পাঠান।";
+"Leave at least %@, or send everything." = "অন্তত %@ রাখুন, অথবা সব পাঠান।";
+"This is more than this rule holds." = "এই নিয়মে যা আছে তার চেয়ে এটি বেশি।";
+"One send can carry %@ from here. Send the rest after it." = "একবারে এখান থেকে %@ যেতে পারে। বাকিটা এরপর পাঠান।";
+"It has already left, or come back." = "এটি চলে গেছে, বা ফিরে এসেছে।";
+"Your send left" = "আপনার পাঠানো চলে গেছে";
+"%1$@ is on its way to %2$@." = "%1$@ যাচ্ছে %2$@ এর কাছে।";
+"Your send can leave now" = "আপনার পাঠানো এখন যেতে পারে";
+"Open K for a moment and %1$@ goes to %2$@." = "K একটু খুলুন, %1$@ যাবে %2$@ এর কাছে।";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ অপেক্ষায় আছে %2$@ এর জন্য, আর এটি এই ফোনে শুরু হয়নি। আপনি নন? ওয়ালেট > Covenants এ বাতিল করুন।";
+"A send was started" = "একটি পাঠানো শুরু হয়েছে";
+"Add at least %@." = "অন্তত %@ যোগ করুন।";
+"Putting It on Hold" = "অপেক্ষায় রাখা হচ্ছে";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "এটি আগে %@ অপেক্ষা করে। যাওয়ার আগ পর্যন্ত ওয়ালেট > Covenants এ বাতিল করতে পারবেন।";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "এরপর এটি শুধু Covenants থেকে পাঠানো যায়, আর সবসময় আগে অপেক্ষা করে। আপনার জন্যও।";
+
+"Couldn't reach the network. Try again in a moment." = "নেটওয়ার্কে পৌঁছানো যায়নি। একটু পরে আবার চেষ্টা করুন।";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K এই ডিভাইসে তার কিছু ডেটা খুলতে পারেনি। না পারা পর্যন্ত নতুন বার্তা সংরক্ষিত হবে না। অ্যাপ পুনরায় চালু করলে সাধারণত ঠিক হয়ে যায়। বারবার হলে সেটিংস থেকে ডায়াগনস্টিকস এক্সপোর্ট করে সাপোর্টে যোগাযোগ করুন।";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "এটি একটি multisig কী। এটি দিয়ে তৈরি অ্যাকাউন্টে পাঠানো Kaspa খরচ করা যাবে না। KasSigner-এ kpub as QR বেছে নিন।";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "কোডটি আপনার KasSigner-এর kpub as QR থেকে হতে হবে, kpub Multisig QR থেকে নয়।";

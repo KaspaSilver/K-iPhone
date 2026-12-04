@@ -3,7 +3,7 @@ import UIKit
 
 /// The Wallet tab: everything this account holds and what you can do with it. Kaspa's price chart up
 /// top, then Assets (its screen lists Kaspa, opening Manage Addresses, and kUSDT, opening Manage kUSDT); then
-/// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across. Send, Receive,
+/// Portfolio, Cold Storage, Your Usernames, Buy/Sell History, Kaspa Gifts and Covenants as squares, three across. Send, Receive,
 /// Request Payment, Swap and Buy rise out of the Transact pill at the bottom center.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
@@ -28,6 +28,10 @@ struct WalletView: View {
     @State private var showPortfolio = false
     /// The Cold Storage row, tapped: its accounts, pushed.
     @State private var showColdStorage = false
+    /// The Gifts square, tapped: every gift given, pushed.
+    @State private var showGifts = false
+    /// The Covenants square, tapped: the rules, pushed.
+    @State private var showRules = false
     /// A token a notification named: Manage kUSDT (`TokenManageView`), pushed.
     @State private var openToken: WalletToken?
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
@@ -96,6 +100,14 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showColdStorage) {
                 ColdStorageListView()
             }
+            .navigationDestination(isPresented: $showGifts) {
+                KaspaGiftsView()
+            }
+            .navigationDestination(isPresented: $showRules) {
+                MoneyRulesView()
+            }
+            // a notification about a send on hold (`MoneyRulesRoute`)
+            .onReceive(NotificationCenter.default.publisher(for: .openMoneyRules)) { _ in takeRulesRoute() }
             .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
                 if let openToken { TokenManageView(token: openToken) }
             }
@@ -121,6 +133,7 @@ struct WalletView: View {
             .onAppear {
                 takeTokenRoute()
                 takeInsideRoute()
+                takeRulesRoute()
                 priceModel.refreshIfStale()
                 // Decided before the tap, so Receive opens on a code rather than a spinner.
                 Task { await warmReceiveAddress() }
@@ -216,7 +229,9 @@ struct WalletView: View {
             guard let id = TokenRoute.pending else { return }
             TokenRoute.pending = nil
             // whatever else was pushed here makes room (audit 2026-12-03 L9)
-            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart
+            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart || showGifts || showRules
+            showGifts = false
+            showRules = false
             showAssets = false
             showPortfolio = false
             showColdStorage = false
@@ -230,6 +245,26 @@ struct WalletView: View {
         }
     }
 
+    private func takeRulesRoute() {
+        guard MoneyRulesRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard MoneyRulesRoute.pending else { return }
+            MoneyRulesRoute.pending = false
+            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart || showGifts || openToken != nil
+            showAssets = false
+            showPriceChart = false
+            showPortfolio = false
+            showColdStorage = false
+            showGifts = false
+            openToken = nil
+            guard !wasPushed else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showRules = true }
+                return
+            }
+            showRules = true
+        }
+    }
+
     /// Portfolio or Cold Storage from a link, the same way; whatever else was pushed here makes room.
     private func takeInsideRoute() {
         guard let asked = InsideTabRoute.pending, asked.home == .wallet else { return }
@@ -239,6 +274,8 @@ struct WalletView: View {
             showAssets = false
             showPriceChart = false
             openToken = nil
+            showGifts = false
+            showRules = false
             showPortfolio = tab == .portfolio
             showColdStorage = tab == .coldStorage
         }
@@ -271,27 +308,28 @@ struct WalletView: View {
         ReceiveSwitcherSheet()
     }
 
-    /// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across (owner,
-    /// 2026-12-02; full-width rows before). Portfolio and Cold Storage left Kaspa Hub for here.
+    /// Portfolio, Cold Storage, Your Usernames, Buy/Sell History, Kaspa Gifts and Covenants as squares, three across (owner,
+    /// 2026-12-03, so that all of Wallet fits the screen; two across before). Portfolio and Cold Storage left Kaspa Hub
+    /// for here.
     private var squares: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                square("Portfolio", systemImage: AppTab.portfolio.icon, detail: AnyView(WalletPortfolioValueText())) {
-                    showPortfolio = true
-                }
-                square("Cold Storage", systemImage: AppTab.coldStorage.icon, detail: AnyView(ColdStorageCountText())) {
-                    showColdStorage = true
-                }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+            square("Portfolio", systemImage: AppTab.portfolio.icon, detail: AnyView(WalletPortfolioValueText())) {
+                showPortfolio = true
             }
-            .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
-                YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-                square("Buy/Sell History", systemImage: "clock.arrow.circlepath", detail: AnyView(SwapHistoryCountText())) {
-                    swapCover = .history
-                }
+            square("Cold Storage", systemImage: AppTab.coldStorage.icon, detail: AnyView(ColdStorageCountText())) {
+                showColdStorage = true
             }
-            .fixedSize(horizontal: false, vertical: true)
+            // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
+            YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
+            square("Buy/Sell History", systemImage: "clock.arrow.circlepath", detail: AnyView(SwapHistoryCountText())) {
+                swapCover = .history
+            }
+            square("Kaspa Gifts", systemImage: "gift", detail: AnyView(KaspaGiftsWaitingText())) {
+                showGifts = true
+            }
+            square("Covenants", systemImage: "hourglass", detail: AnyView(MoneyRulesText())) {
+                showRules = true
+            }
         }
     }
 
@@ -605,30 +643,30 @@ struct WalletSquare: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(size: 19, weight: .semibold))
+                    .font(.scaled(size: 15, weight: .semibold))
                     .foregroundColor(.accentColor)
-                    .frame(width: 44, height: 44)
+                    .frame(width: 34, height: 34)
                     .background(Circle().fill(Color.accentColor.opacity(0.18)))
                 Spacer(minLength: 0)
                 if let badge { badge }
             }
-            Spacer(minLength: 14)
+            Spacer(minLength: 8)
             Text(title)
-                .font(.headline)
+                .font(.subheadline.weight(.semibold))
                 .foregroundColor(.primary)
                 .lineLimit(2)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.7)
                 .multilineTextAlignment(.leading)
             // its line is kept with nothing to say, so the names stay level
             ZStack(alignment: .leading) {
                 Text(verbatim: " ").accessibilityHidden(true)
-                detail.minimumScaleFactor(0.7)
+                detail.minimumScaleFactor(0.6)
             }
-            .font(.subheadline)
+            .font(.caption)
             .lineLimit(1)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 144, maxHeight: .infinity, alignment: .leading)
+        .padding(11)
+        .frame(maxWidth: .infinity, minHeight: 116, maxHeight: .infinity, alignment: .leading)
         .background(walletCard())
         .contentShape(Rectangle())
     }
@@ -685,6 +723,8 @@ private struct ReceiveSwitcherSheet: View {
     @State private var freshAddress: String?
     @State private var resolving = true
     @State private var revealed = false
+    /// Receive Kaspa Gift, tapped: the camera takes the sheet over.
+    @State private var receivesGift = false
 
     /// How long the fresh address is on screen before it counts as handed out.
     private static let revealAfterNanoseconds: UInt64 = 1_000_000_000
@@ -692,6 +732,16 @@ private struct ReceiveSwitcherSheet: View {
     private var offersFresh: Bool { keysAvailable != false }
 
     var body: some View {
+        ZStack {
+            if receivesGift {
+                KaspaGiftReceiveView().transition(.move(edge: .trailing))
+            } else {
+                addresses.transition(.move(edge: .leading))
+            }
+        }
+    }
+
+    private var addresses: some View {
         VStack(spacing: 0) {
             SendStepHeader(titleText: Text("Receive"))
             // two buttons, Fresh Address on the left (owner, 2026-12-01), as Send's From step
@@ -720,16 +770,30 @@ private struct ReceiveSwitcherSheet: View {
         .animation(.easeInOut(duration: 0.2), value: page)
         .background(QRScreenStyle.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            Button { dismiss() } label: {
-                Text("Done")
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .background(Capsule().fill(.regularMaterial))
-                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+            VStack(spacing: 10) {
+                Button {
+                    Haptics.impact(.light)
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { receivesGift = true }
+                } label: {
+                    Label("Receive Kaspa Gift", systemImage: "gift.fill")
+                        .font(.headline)
+                        .foregroundColor(.accentColor)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                }
+                .buttonStyle(.plain)
+                Button { dismiss() } label: {
+                    Text("Done")
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 56)
+                        .background(Capsule().fill(.regularMaterial))
+                        .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)
             .background(QRScreenStyle.background.ignoresSafeArea())

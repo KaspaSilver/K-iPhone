@@ -635,8 +635,6 @@
 "Paid to your spending address" = "يُدفع إلى عنوان الإنفاق الخاص بك";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "اطلب من جهة الاتصال هذه مبلغًا محددًا، مع ما هو مقابله.";
-"Send Payment Request" = "إرسال طلب الدفع";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "احصل على اسم مستخدم";
 "What Tip sends, on a post and in a chat." = "ما ترسله الإكرامية، على المنشور وفي الدردشة.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "قدّم إكرامية لجهة الاتصال هذه، كما هو محدد في الإعدادات > المحادثات والمنشورات > الإكراميات.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "ترسل الإكرامية kUSDT إلى عنوان الدردشة الخاص بهم. إكراميات kUSDT لا تُحتسب على المنشور.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "اختر ما ترسله الإكرامية من الإعدادات > المحادثات والمنشورات > الإكراميات.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "لم تُرسل الإكرامية: أصغر إكرامية تقبلها الشبكة هي %@. غيّر إكراميتك الافتراضية في الإعدادات > المحادثات والمنشورات > الإكراميات.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "الإكراميات من Chatting Address تُحسب على المنشور، وتظهر بين من قدّموا إكراميات. الإكرامية من عنوان آخر خاصة: يستلمها الكاتب ويراها في محادثتكما، لكنها لا تُحسب على المنشور ولا تذكر اسمك. والإكرامية في الدردشة تُرسل من هنا أيضًا.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "الإكراميات من Chatting Address تُحسب على المنشور، وتظهر بين من قدّموا إكراميات. الإكرامية من عنوان آخر خاصة: يستلمها الكاتب ويراها في محادثتكما، لكنها لا تُحسب على المنشور ولا تذكر اسمك.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "اختر ما تريد عرضه";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "تفاعل مع رسالتك";
 "Reacted to their message" = "تفاعل مع رسالته";
 "You reacted to a message" = "تفاعلت مع رسالة";
-"Send Tip" = "إرسال إكرامية";
 "Stop Recording" = "إيقاف التسجيل";
 "Send Voice Message" = "إرسال رسالة صوتية";
 "Delete 1 Chat?" = "حذف دردشة واحدة؟";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "امسح عنوان KCC-3 من شاشة العناوين في KasSigner.";
 "Stop Watching" = "إيقاف المراقبة";
 "Removes this quantum address from the account. Scan it again to add it back." = "يزيل هذا العنوان الكمّي من الحساب. امسحه مرة أخرى لإعادة إضافته.";
-"Quantum-Resistant Address" = "عنوان مقاوم للحوسبة الكمّية";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "على KasSigner، افتح عنوان KCC-3 الذي تريده وامسح رمز QR الخاص به. يبقى مفتاحه على الجهاز حتى يُنفَق من العنوان.";
 "Address Number on KasSigner" = "رقم العنوان على KasSigner";
 "Add Quantum Address" = "إضافة عنوان كمّي";
 "The address number must be a whole number." = "يجب أن يكون رقم العنوان عددًا صحيحًا.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "يتطلب KasSigner الإصدار 1.1 أو أحدث، الذي يوقّع العناوين المقاومة للحوسبة الكمّية (KCC-3).";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "لم يُرجع KasSigner سكربت المفتاح لهذا العنوان المقاوم للحوسبة الكمّية، لذا لن تُبث المعاملة. تأكد أن الجهاز يعمل بـ KasSigner الإصدار 1.1 أو أحدث وأنه يحمل هذا العنوان.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "المعاملة الموقّعة تضيف شروط عقد لم يطلبها هذا الإرسال، لذا لن تُبث.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "الدردشات الجماعية";
 "Search group chats" = "البحث في الدردشات الجماعية";
 "No group chats yet" = "لا توجد دردشات جماعية بعد";
+"Scan the KCC-3 address QR on your KasSigner" = "امسح رمز QR لعنوان KCC-3 على جهاز KasSigner";
+"Name This Address" = "سمِّ هذا العنوان";
+"history.kind.message" = "رسالة K";
+"history.kind.post" = "منشور";
+"history.kind.publicChat" = "محادثة عامة";
+"history.kind.kusdt" = "تحويل kUSDT";
+"history.kind.swap" = "مبادلة";
+"history.kind.chess" = "نقلة شطرنج";
+"history.kind.arcade" = "نتيجة الأركيد";
+"history.kind.mining" = "مكافأة تعدين";
+"Gift Kaspa" = "إهداء Kaspa";
+"Kaspa Gift" = "هدية Kaspa";
+"Kaspa gift" = "هدية Kaspa";
+"Sent you a Kaspa gift" = "أرسل إليك هدية Kaspa";
+"A gift needs at least %@." = "تحتاج الهدية إلى %@ على الأقل.";
+"You're giving" = "أنت تُهدي";
+"On its way…" = "في الطريق…";
+"Not opened. It's coming back to you." = "لم تُفتح. إنها عائدة إليك.";
+"Not opened yet. Yours again on %@." = "لم تُفتح بعد. تعود لك في %@.";
+"Opened" = "فُتحت";
+"This gift isn't there any more. It may have been opened or gone back." = "لم تعد هذه الهدية موجودة. ربما فُتحت أو عادت.";
+"Sign in again to do this." = "سجّل الدخول مجدداً للقيام بذلك.";
+"Your gift came back" = "عادت هديتك";
+"How long do they have to open it?" = "كم من الوقت لفتحها؟";
+"Choose a Date" = "اختر تاريخاً";
+"Gift Link" = "رابط الهدية";
+"The first to open it gets it." = "من يفتحها أولاً يحصل عليها.";
+"Nobody opened your gift link, so %@ is yours again." = "لم يفتح أحد رابط هديتك، لذا عادت %@ لك.";
+"Opening…" = "جارٍ الفتح…";
+"Take It Back" = "استرجاعها";
+"It's yours again." = "عادت لك.";
+"This gift is still on its way. Give it a moment." = "هذه الهدية لا تزال في الطريق. انتظر لحظة.";
+"This is your own gift link. Nobody has opened it yet." = "هذا رابط هديتك أنت. لم يفتحه أحد بعد.";
+"Someone sent you a Kaspa gift." = "أرسل لك أحدهم هدية Kaspa.";
+"It's yours. It's on your Chatting Address." = "إنها لك. وهي في عنوان المحادثة الخاص بك.";
+"This gift has already been opened." = "فُتحت هذه الهدية بالفعل.";
+"This gift wasn't opened in time, so it went back." = "لم تُفتح هذه الهدية في الوقت المحدد، فعادت.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "هدية Kaspa بانتظارك. أنشئ حساباً أو سجّل الدخول لفتحها.";
+"Kaspa Gifts" = "هدايا Kaspa";
+"Receive Kaspa Gift" = "استلام هدية Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "امسحها في K عبر معاملات > استلام > استلام هدية Kaspa، أو أرسل الرابط: يعمل دون K أيضاً. من يفتحها أولاً يحصل على Kaspa.";
+"No Gifts Yet" = "لا توجد هدايا بعد";
+"Give one with Send. It shows here until it's opened, or yours again." = "قدّم هدية عبر إرسال. تظهر هنا حتى بعد فتحها أو عودتها إليك.";
+"Waiting to Be Opened" = "بانتظار الفتح";
+"Take This Gift Back?" = "استرجاع هذه الهدية؟";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "سيتوقف رابطها ورمز QR عن العمل، وتذهب Kaspa إلى عنوان المحادثة الخاص بك.";
+"Scan the gift's QR code, or paste its link" = "امسح رمز QR للهدية أو الصق رابطها";
+"This isn't a Kaspa gift." = "هذه ليست هدية Kaspa.";
+"Yours again" = "عادت لك";
+"Your Gift Is Ready" = "هديتك جاهزة";
+"Not opened by %@, it's yours again." = "إذا لم تُفتح حتى %@، تعود لك.";
+"You'll find it again in Wallet > Kaspa Gifts." = "ستجدها مرة أخرى في المحفظة > هدايا Kaspa.";
+"Whoever Opens It First" = "من يفتحها أولاً";
+"A QR code or link anyone can open. Yours again if they don't." = "رمز QR أو رابط يمكن لأي شخص فتحه. وإلا تعود لك.";
+"%@ Wait" = "انتظار %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "ضع قاعدة لجزء من Kaspa لديك. شبكة Kaspa نفسها تطبقها، فلا يستطيع أحد الالتفاف عليها. ولا حتى أنت.";
+"Waiting Period" = "فترة انتظار";
+"A send waits before it leaves, so you have time to cancel it." = "ينتظر الإرسال قبل أن يخرج، ليكون لديك وقت لإلغائه.";
+"Covenants" = "Covenants";
+"On Hold" = "قيد الانتظار";
+"Your Waiting Periods" = "فترات الانتظار لديك";
+"Set Up a Waiting Period" = "إعداد فترة انتظار";
+"Cancel This Send?" = "إلغاء هذا الإرسال؟";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "تعود %1$@ إلى قاعدة «%2$@» ولا تصل أبداً إلى %3$@.";
+"Cancel the Send" = "إلغاء الإرسال";
+"Let It Go Ahead" = "دعه يكمل";
+"That Didn't Work" = "لم ينجح ذلك";
+"Time to Change Your Mind" = "وقت لتغيير رأيك";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "ضع بعض Kaspa في فترة انتظار: 10 دقائق، يوم، حتى أسبوع.";
+"Every send from it waits that long first. Nothing can skip the wait." = "كل إرسال منها ينتظر هذه المدة أولاً. لا شيء يتخطى الانتظار.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "عنوان خاطئ، أو لم تكن أنت؟ ألغِه قبل خروجه وتعود Kaspa.";
+"When the wait is over, K sends it on the next time it's open." = "عند انتهاء الانتظار، يرسله K في المرة التالية التي يكون فيها مفتوحاً.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "يحميك من الأخطاء وممن يستخدم هاتفك. لا يمكنه حمايتك ممن لديه كلماتك الـ12 أو الـ24.";
+"Add Kaspa" = "إضافة Kaspa";
+"Take Out" = "سحب";
+"Its wait is over. K is sending it." = "انتهى الانتظار. يرسله K الآن.";
+"Leaves in %@" = "يخرج خلال %@";
+"Sent to %@" = "أُرسل إلى %@";
+"Cancelled, was for %@" = "أُلغي، كان لـ %@";
+"Catch a wrong address or amount." = "لاكتشاف عنوان أو مبلغ خاطئ.";
+"Time to look again." = "وقت للنظر مرة أخرى.";
+"Sleep on it." = "فكّر فيها ليلة.";
+"A good fit for savings." = "مناسب للمدخرات.";
+"For Kaspa you rarely move." = "لـ Kaspa نادراً ما تحركها.";
+"For Kaspa you plan to leave alone." = "لـ Kaspa تنوي تركها.";
+"How long should every send wait?" = "كم ينبغي أن ينتظر كل إرسال؟";
+"Leaves %@" = "يخرج %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "غيّرت رأيك؟ ألغِه قبل ذلك في المحفظة > Covenants. بعد ذلك يرسله K عندما يكون مفتوحاً، ويذكّرك.";
+"Send at least %@." = "أرسل %@ على الأقل.";
+"Leave at least %@, or send everything." = "اترك %@ على الأقل، أو أرسل الكل.";
+"This is more than this rule holds." = "هذا أكثر مما في هذه القاعدة.";
+"One send can carry %@ from here. Send the rest after it." = "يمكن لإرسال واحد أن يحمل %@ من هنا. أرسل الباقي بعده.";
+"It has already left, or come back." = "لقد خرج بالفعل، أو عاد.";
+"Your send left" = "خرج إرسالك";
+"%1$@ is on its way to %2$@." = "%1$@ في الطريق إلى %2$@.";
+"Your send can leave now" = "يمكن لإرسالك الخروج الآن";
+"Open K for a moment and %1$@ goes to %2$@." = "افتح K للحظة وتذهب %1$@ إلى %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ قيد الانتظار لـ %2$@، ولم يبدأ ذلك على هذا الهاتف. لست أنت؟ ألغِه في المحفظة > Covenants.";
+"A send was started" = "بدأ إرسال";
+"Add at least %@." = "أضف %@ على الأقل.";
+"Putting It on Hold" = "وضعه قيد الانتظار";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "ينتظر %@ أولاً. حتى يخرج يمكنك إلغاؤه في المحفظة > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "من ذلك الحين لا يُرسل إلا من Covenants، وينتظر دائماً أولاً. وهذا ينطبق عليك أيضاً.";
+
+"Couldn't reach the network. Try again in a moment." = "تعذّر الوصول إلى الشبكة. حاول مرة أخرى بعد قليل.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "تعذّر على K فتح بعض بياناته على هذا الجهاز. لن تُحفظ الرسائل الجديدة حتى يتمكن من ذلك. إعادة تشغيل التطبيق تحل المشكلة عادةً. إذا استمرت، فصدّر التشخيصات من الإعدادات وتواصل مع الدعم.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "هذا مفتاح multisig. لا يمكن إنفاق الكاسبا المرسلة إلى حساب أُنشئ به. على KasSigner، اختر kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "يجب أن يكون الرمز من kpub as QR على جهاز KasSigner، وليس kpub Multisig QR.";

@@ -1,14 +1,20 @@
-# kachat.app links - the link site handoff
+# Share links (share.kdigitalfreedom.app)
 
-Every link the apps hand out is `https://kachat.app/...`:
+> **The live site is the `links/` folder of the private repo `KaChat-Home-Website`** (Cloudflare Pages, published on every push to `main`), and it answers on
+> `share.kdigitalfreedom.app` and `kachat.app` alike. K makes `share.kdigitalfreedom.app` links since 2026-12-04 (owner) and opens both
+> (`KaChatInternalLink.universalLinkHost`, `linkHosts`, two `applinks:` entries). A new kind of link needs its page and its path in the
+> `apple-app-site-association` there. The server described below (`web_site/server/`) is the older one, no longer what's live.
+
+Every link K hands out is `https://share.kdigitalfreedom.app/...`:
 
 | Link | Written by | Opens in the app as |
 |---|---|---|
-| `https://kachat.app/post/<txid>` | KaPosts share sheet (iOS, Android, desktop) | the post's thread. In KaChat (tapped in a chat, or opened from outside) it goes straight to the post in KaPost (`kaposts://kapost/<txid>`), or to the install page without KaPost |
-| `https://kachat.app/broadcast/<room>` | broadcast room invite | the room |
-| `https://kachat.app/u/<address>` | the share button beside the Profile title, and Share in User Info | that person's User Info screen (name, avatar, profile, Open Chat) |
-| `https://kachat.app/pay/<address>?amount=<KAS>&memo=<text>[&chat=1]&by=<address>&sig=<hex>` | Chats > + > Request Payment (Copy / Share) | Send Kaspa with the address (locked), amount and memo filled in, and who asked |
-| `https://kachat.app/hub/<card>` | a hold on a Kaspa Hub card > Copy Link (`contacts`, `portfolio`, `cold-storage`, `usernames`, `kapost`, `kaplay`, `websites`, `explorer`: `AppTab.linkSlug`) | that card, opened in Kaspa Hub. Chats and KaPost draw it as a card (`KaspaHubLinkCard` in KaPost) |
+| `https://share.kdigitalfreedom.app/post/<txid>` | KaPosts share sheet (iOS, Android, desktop) | the post's thread. In KaChat (tapped in a chat, or opened from outside) it goes straight to the post in KaPost (`kaposts://kapost/<txid>`), or to the install page without KaPost |
+| `https://share.kdigitalfreedom.app/broadcast/<room>` | broadcast room invite | the room |
+| `https://share.kdigitalfreedom.app/u/<address>` | the share button beside the Profile title, and Share in User Info | that person's User Info screen (name, avatar, profile, Open Chat) |
+| `https://share.kdigitalfreedom.app/pay/<address>?amount=<KAS>&memo=<text>[&chat=1]&by=<address>&sig=<hex>` | Wallet > Transact > Request Payment (Copy / Share) | Send Kaspa with the address (locked), amount and memo filled in, and who asked |
+| `https://share.kdigitalfreedom.app/hub/<card>` | a hold on a Kaspa Hub card > Copy Link (`contacts`, `portfolio`, `cold-storage`, `usernames`, `kapost`, `kaplay`, `websites`, `explorer`: `AppTab.linkSlug`) | that card, opened in Kaspa Hub. Chats and KaPost draw it as a card (`KaspaHubLinkCard` in KaPost) |
+| `https://share.kdigitalfreedom.app/gift/open#<code>` | Wallet > Send > Gift Kaspa, as a QR code and Copy Link | the gift, with Open (`KaspaGiftLinkView`); a new account's waits for its Welcome Guide. `<code>` opens the gift and is after the `#`, which browsers never send: the site can't see it, and only passes it to `kachat://gift/open#<code>` in the person's own browser (MESSAGING.md, "Kaspa Gifts") |
 
 One link, three behaviours:
 
@@ -94,13 +100,15 @@ Environment (`server/.env`):
   for the rest). Each account's answer is cached 24 h (1 min when it couldn't be reached) and a
   lookup never holds a page more than 7 s. The name is `<label>.kachat`, else the shortened
   address. No avatar shows the app's empty-avatar glyph.
-- `GET /.well-known/apple-app-site-association` - `applinks` for `/post/*`, `/broadcast/*`, `/u/*`, `/pay/*` and `/hub/*`
+- `GET /gift/open` - someone without K: what it is, get K, create an account, come back and tap Open My Gift. No Safari app
+  banner (it would open K without the code).
+- `GET /.well-known/apple-app-site-association` - `applinks` for `/post/*`, `/broadcast/*`, `/u/*`, `/pay/*`, `/hub/*` and `/gift/*`
   for every `IOS_APP_IDS` entry. Served as `application/json`, no redirect - exactly what Apple
   requires. The iOS app carries `applinks:kachat.app` only (the old `kachat.duckdns.org` links
   were dropped 2026-10-28).
 - `GET /.well-known/assetlinks.json` - the Android equivalent, from `ANDROID_PACKAGE` and
   `ANDROID_SHA256`. The Android app must declare an `autoVerify` intent filter for
-  `https://kachat.app/post/*`, `/broadcast/*`, `/u/*`, `/pay/*` and `/hub/*` (and keep the `kachat://` scheme filter).
+  `https://kachat.app/post/*`, `/broadcast/*`, `/u/*`, `/pay/*`, `/hub/*` and `/gift/*` (and keep the `kachat://` scheme filter).
 - `GET /download` - 302 to the App Store on iPhone/iPad, Google Play on Android, `DESKTOP_URL`
   elsewhere. Use it anywhere a single "Get KaChat" link is wanted.
 - `GET /`, `/eula.html`, `/og-default.png` - the static site. The preview image for invites
@@ -122,8 +130,8 @@ opens Safari). Facebook's and X's crawlers cache aggressively: use their "sharin
 
 ## Apps
 
-- **iOS** (done in this repo): writes `https://kachat.app/...` in every share, opens
-  `kachat.app` links, entitlement `applinks:kachat.app`.
+- **iOS** (done in this repo): writes `https://share.kdigitalfreedom.app/...` in every share, opens
+  those and `kachat.app` links, entitlements `applinks:` for both.
 - **Android / desktop**: write the same `https://kachat.app/post/<txid>`,
   `/broadcast/<room>` and `/u/<address>` links in their share texts (the `kachat://` scheme form is no longer
   included in share text on iOS - it previews nowhere), accept `kachat.app` links on the way

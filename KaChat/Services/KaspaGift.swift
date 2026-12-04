@@ -1,0 +1,639 @@
+import Combine
+import CryptoKit
+import Foundation
+import P256K
+import UIKit
+
+// Kaspa Gift (owner, 2026-12-04): Kaspa set aside behind a link, shown as a QR code too. The first to open it gets
+// it, in K already or not yet; not opened by the day the giver picked, it goes back to them. The network holds both
+// rules (contracts/kaspa_gift.sil) and nothing else has a part in it: no indexer, no server. MESSAGING.md, "Kaspa Gifts".
+
+/// The contract: its script, its address, and the two ways to spend it.
+struct KaspaGift: Equatable {
+    /// X-only keys: the link's one-time one, and the giver's chatting address.
+    let recipient: Data
+    let sender: Data
+    /// Milliseconds since 1970: from then on the sender can take it back.
+    let expiresAt: UInt64
+
+    /// How long someone has to open one: what's offered, a week unless another is picked, and the most.
+    static let lifetimes: [TimeInterval] = [3600, 86_400, 3 * 86_400, 7 * 86_400, 30 * 86_400]
+    static let usualLifetime: TimeInterval = 7 * 86_400
+    static let longest: TimeInterval = 365 * 86_400
+    /// Enough to be worth opening after the network fee.
+    static let minimumSompi: UInt64 = 20_000_000
+    /// What Max leaves on the Chatting Address for the note that brings a gift back from the words, as one coin a
+    /// transaction can carry.
+    static let messageReserveSompi: UInt64 = 20_000_000
+
+    enum Entry {
+        /// Whoever has the link opens it, any time.
+        case open
+        /// The giver takes it back, once it has expired.
+        case takeBack
+
+        /// silverc's dispatch tags: the first four bytes the script looks at.
+        fileprivate var tag: Data { Data(self == .open ? [0x24, 0x26, 0xad, 0x45] : [0x5e, 0x85, 0x49, 0x3e]) }
+    }
+
+    /// Nil for a time the script can't hold in six bytes.
+    init?(recipient: Data, sender: Data, expiresAt: UInt64) {
+        guard recipient.count == 32, sender.count == 32, recipient != sender, expiresAt >= 1 << 40, expiresAt < 1 << 47 else { return nil }
+        self.recipient = recipient
+        self.sender = sender
+        self.expiresAt = expiresAt
+    }
+
+    /// The chatting address of whoever gave it.
+    var senderAddress: String { KaspaAddress(hrp: KachatNamesService.addressPrefix, type: .pubKey, payload: sender).address }
+
+    /// What silverc makes of contracts/kaspa_gift.sil, with these three values in it (checked by `KaspaGiftSelfTest`).
+    var redeem: Data {
+        var script = Data([0x76, 0x04]) + Entry.open.tag + Data([0x87, 0x63, 0x75, 0x76, 0x82, 0x01, 0x41, 0x9d, 0x75, 0x76, 0x20])
+        script += recipient
+        script += Data([0xac, 0x69, 0x75, 0x51, 0x67, 0x76, 0x04]) + Entry.takeBack.tag + Data([0x87, 0x63, 0x75, 0x76, 0x82, 0x01, 0x41, 0x9d, 0x75, 0x06])
+        script += (0..<6).map { UInt8(truncatingIfNeeded: expiresAt >> (8 * $0)) }
+        script += Data([0x76, 0x05, 0x00, 0x88, 0x52, 0x6a, 0x74, 0xa2, 0x69, 0xb0, 0x76, 0x20])
+        script += sender
+        script += Data([0xac, 0x69, 0x75, 0x51, 0x67, 0x6a, 0x68, 0x68])
+        return script
+    }
+
+    var lockingScript: Data { KachatNames.Codec.p2shScript(redeem) }
+    var address: String? { KachatNamesService.p2shAddress(script: lockingScript) }
+
+    /// Which way a transaction spent the gift at `address`: its signature script is the signature, then the tag.
+    static func entry(of transaction: KaspaFullTransactionResponse, at address: String) -> Entry? {
+        for input in transaction.inputs ?? [] where input.previousOutpointAddress?.lowercased() == address {
+            let tag = (input.signatureScript ?? "").lowercased().dropFirst(132)
+            if tag.hasPrefix("04" + Entry.open.tag.hexString) { return .open }
+            if tag.hasPrefix("04" + Entry.takeBack.tag.hexString) { return .takeBack }
+        }
+        return nil
+    }
+
+    /// Everything on the gift's address, to one of the spender's own.
+    func spend(_ entry: Entry, coins: [UTXO], to address: String, privateKey: Data) throws -> KaspaRpcTransaction {
+        try KasiaTransactionBuilder.buildContractSpend(
+            coins: coins, redeem: redeem, lockingScript: lockingScript, tag: entry.tag, sigOps: 2,
+            // the script asks for a lock time of at least `expiresAt`; the network takes it once its own clock is past it
+            lockTime: entry == .takeBack ? expiresAt : 0, to: address, privateKey: privateKey
+        )
+    }
+}
+
+/// What opens a gift: a one-time key made for the link stands in the contract where a person's would, and the link
+/// carries what makes it. It's after the `#`, which a browser never sends, so the site can't see it.
+/// Whoever has the link can open the gift, once.
+struct KaspaGiftLink: Equatable, Identifiable {
+    let secret: Data
+    let sender: Data
+    let expiresAt: UInt64
+    let claimKey: Data
+    let gift: KaspaGift
+
+    var id: Data { secret }
+
+    init?(secret: Data, sender: Data, expiresAt: UInt64) {
+        guard secret.count == 16 else { return nil }
+        let key = CovenantKeys.derive(secret, "kachat-gift-claim-v1", 32)
+        guard let claim = try? P256K.Schnorr.PrivateKey(dataRepresentation: key),
+              let gift = KaspaGift(recipient: Data(claim.xonly.bytes), sender: sender, expiresAt: expiresAt) else { return nil }
+        self.secret = secret
+        self.sender = sender
+        self.expiresAt = expiresAt
+        self.claimKey = key
+        self.gift = gift
+    }
+
+    /// One's own: worked out from the words, so they bring every link back, and nothing on chain leads to it. `sender` is
+    /// the chatting address's key, which takes it back.
+    init?(root: Data, sender: Data, expiresAt: UInt64) {
+        self.init(secret: CovenantKeys.derive(root, "gift:\(expiresAt)", 16), sender: sender, expiresAt: expiresAt)
+    }
+
+    // MARK: The link: version (the network), secret, sender, expiry, in URL-safe base64
+
+    private static var version: UInt8 { KachatNamesService.addressPrefix == "kaspa" ? 1 : 2 }
+
+    var url: URL? {
+        let bytes = Data([Self.version]) + secret + sender + Data((0..<6).map { UInt8(truncatingIfNeeded: expiresAt >> (8 * $0)) })
+        let code = bytes.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        return URL(string: "https://\(KaChatInternalLink.universalLinkHost)/gift/open#\(code)")
+    }
+
+    /// What's after the `#`.
+    init?(code: String) {
+        var text = code.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while text.count % 4 != 0 { text += "=" }
+        guard code.count < 100, let bytes = Data(base64Encoded: text).map({ [UInt8]($0) }), bytes.count == 55, bytes[0] == Self.version else { return nil }
+        let expiresAt = (0..<6).reduce(UInt64(0)) { $0 | UInt64(bytes[49 + $1]) << (8 * UInt64($1)) }
+        self.init(secret: Data(bytes[1..<17]), sender: Data(bytes[17..<49]), expiresAt: expiresAt)
+    }
+
+    /// Whether a text has one in it: its secret is never shown in a list, a quote or a banner.
+    static func isIn(_ text: String) -> Bool { text.contains("/gift/open#") }
+
+    /// The line those show instead.
+    static func preview(of text: String, sentYou: Bool = false) -> String? {
+        guard isIn(text) else { return nil }
+        return "🎁 " + AppLocalization.string(sentYou ? "Sent you a Kaspa gift" : "Kaspa gift")
+    }
+}
+
+/// The note to oneself that brings a gift back on another phone, or after the words are typed in: sent to one's own
+/// address, never shown.
+struct KaspaGiftNote: Codable, Equatable {
+    static let kind = "kaspa_gift_link"
+    var type: String = Self.kind
+    let address: String
+    let amountSompi: UInt64
+    let expiresAt: UInt64
+    let txId: String
+
+    /// Every message asks: most text is ruled out by its first character.
+    static func parse(_ text: String) -> KaspaGiftNote? {
+        guard text.utf8.first == UInt8(ascii: "{"), text.utf8.count < 600, text.contains("\"kaspa_gift_link\""),
+              let note = try? JSONDecoder().decode(Self.self, from: Data(text.utf8)), note.type == kind else { return nil }
+        return note
+    }
+
+    var text: String? { (try? JSONEncoder().encode(self)).flatMap { String(data: $0, encoding: .utf8) } }
+}
+
+/// A gift on its way to a send: its link and the address it goes to.
+struct KaspaGiftDraft {
+    let link: KaspaGiftLink
+    let address: String
+
+    @MainActor
+    init?(until expiry: Date) {
+        guard let root = CovenantKeys.root(), let sender = KaspaGiftManager.ownKey,
+              let expires = KaspaGiftManager.shared.freeExpiry(from: expiry),
+              let link = KaspaGiftLink(root: root, sender: sender, expiresAt: expires), let address = link.gift.address else { return nil }
+        self.link = link
+        self.address = address
+    }
+}
+
+/// The days a gift can end on, so the words alone find one (audit 2026-12-04 M1): a whole hour, and one of four
+/// milliseconds in it, so gifts for the same hour have addresses of their own. Never changed.
+enum KaspaGiftSlots {
+    static let hour: UInt64 = 3_600_000
+    static let perHour: UInt64 = 4
+    /// The first hour a gift could end in: 2026-12-04, 00:00 UTC.
+    static let first: UInt64 = 1_796_342_400_000
+
+    /// Every address one's own links could have, with the day each ends on.
+    static func addresses(root: Data, sender: Data, from start: UInt64, to end: UInt64) -> [String: UInt64] {
+        var found: [String: UInt64] = [:]
+        var at = start
+        while at <= end, !Task.isCancelled {
+            for slot in 0..<perHour {
+                if let address = KaspaGiftLink(root: root, sender: sender, expiresAt: at + slot)?.gift.address { found[address] = at + slot }
+            }
+            at += hour
+        }
+        return found
+    }
+}
+
+@MainActor
+final class KaspaGiftManager: ObservableObject {
+    static let shared = KaspaGiftManager()
+
+    enum State: Equatable {
+        /// Not looked at yet, or the network couldn't be asked.
+        case unknown
+        /// The Kaspa isn't on its address (yet).
+        case empty
+        case waiting(UInt64)
+        /// What was in it, when known.
+        case opened(UInt64?)
+        case returned(UInt64?)
+
+        var isOver: Bool {
+            switch self {
+            case .opened, .returned: return true
+            case .unknown, .empty, .waiting: return false
+            }
+        }
+    }
+
+    /// A gift this person gave, kept from before its Kaspa moves, and for good after that: Wallet's Gifts lists them.
+    struct Given: Codable, Equatable, Identifiable {
+        let address: String
+        let expiresAt: UInt64
+        var amountSompi: UInt64
+        var txId: String?
+        var createdAt = Date()
+        /// The note that brings it back from the words is on chain.
+        var isNoted = false
+        var checks = 0
+        /// The send gave no answer: it may be there.
+        var isUnsure = false
+        var id: String { address }
+    }
+
+    /// Remembered: screens ask as they're drawn.
+    private var links: [UInt64: KaspaGiftLink] = [:]
+    private var linksOwner: String?
+
+    /// The chatting address's key, as the scripts have it.
+    static var ownKey: Data? {
+        WalletManager.shared.currentWallet.flatMap { KaspaAddress(address: $0.publicAddress.lowercased()) }
+            .flatMap { $0.type == .pubKey && $0.payload.count == 32 ? $0.payload : nil }
+    }
+
+    func ownLink(expiresAt: UInt64) -> KaspaGiftLink? {
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        if owner != linksOwner {
+            links = [:]
+            linksOwner = owner
+        }
+        if let known = links[expiresAt] { return known }
+        guard let root = CovenantKeys.root(), let sender = Self.ownKey else { return nil }
+        var made = KaspaGiftLink(root: root, sender: sender, expiresAt: expiresAt)
+        // one given by a test build before 2026-12-04, when links came from the chatting key
+        if let item = given.first(where: { $0.expiresAt == expiresAt }), item.address != made?.gift.address, let key = WalletManager.shared.getPrivateKey() {
+            let old = KaspaGiftLink(secret: CovenantKeys.derive(key, "kachat-gift-link-v1:\(expiresAt)", 16), sender: sender, expiresAt: expiresAt)
+            if old?.gift.address == item.address { made = old }
+        }
+        links[expiresAt] = made
+        return made
+    }
+
+    /// What Wallet's Gifts lists, the newest first: not one whose Kaspa never left.
+    var sent: [Given] {
+        given.filter { item in
+            if item.txId != nil || item.isUnsure { return true }
+            if case .waiting = state(of: item.address) { return true }
+            return false
+        }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    /// Still on their addresses, waiting to be opened or to come back.
+    var lockedSompi: UInt64 {
+        sent.reduce(0) { sum, item in
+            switch state(of: item.address) {
+            case .waiting(let sompi): return sum.addingSaturated(sompi)
+            case .unknown, .empty: return sum.addingSaturated(item.amountSompi)
+            case .opened, .returned: return sum
+            }
+        }
+    }
+
+    @Published private(set) var states: [String: State] = [:]
+    /// Addresses being opened or taken back.
+    @Published private(set) var busy: Set<String> = []
+
+    private var account: String?
+    @Published private(set) var given: [Given] = []
+    /// What became of gifts that are over, by address: "opened:500000000" or "returned:500000000".
+    private var over: [String: String] = [:]
+    /// What this phone has just sent, until the chain shows it: the coins stay listed a few seconds, and someone
+    /// opening one at the very moment it goes back settles who got it.
+    private var justSent: [String: (state: State, at: Date)] = [:]
+    private var runningFor: String?
+    /// Opened by this account, on this phone: whose a spent link was, when it's tapped again.
+    private(set) var openedHere: Set<String> = []
+
+    static func givenKey(_ wallet: String) -> String { "kachat_gifts_given_\(wallet.lowercased())" }
+    static func openedKey(_ wallet: String) -> String { "kachat_gifts_opened_\(wallet.lowercased())" }
+    static func overKey(_ wallet: String) -> String { "kachat_gifts_over_\(wallet.lowercased())" }
+    static func lookedKey(_ wallet: String) -> String { "kachat_gifts_looked_\(wallet.lowercased())" }
+
+    /// The account left, or was deleted: nothing of it stays to be written back.
+    func reset() {
+        account = nil
+        links = [:]
+        linksOwner = nil
+        states = [:]
+        busy = []
+        justSent = [:]
+        given = []
+        openedHere = []
+        over = [:]
+    }
+
+    /// The first free slot at or after a moment.
+    func freeExpiry(from date: Date) -> UInt64? {
+        load()
+        let hour = KaspaGiftSlots.hour
+        var at = (UInt64(max(0, date.timeIntervalSince1970) * 1000) + hour - 1) / hour * hour
+        let taken = Set(given.map(\.expiresAt))
+        for _ in 0..<200 {
+            // any of them: another phone may be giving one for the same hour
+            if let free = (0..<KaspaGiftSlots.perHour).map({ at + $0 }).filter({ !taken.contains($0) }).randomElement() { return free }
+            at += hour
+        }
+        return nil
+    }
+
+    /// Once per account on this phone: gifts still waiting that only the words know of. Notes bring them back too, with the
+    /// ones that are over, but a note needs Kaspa on the Chatting Address.
+    private func discover() async {
+        guard let owner = account, !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)),
+              let root = CovenantKeys.root(), let sender = Self.ownKey else { return }
+        let end = UInt64(Date().addingTimeInterval(KaspaGift.longest + 2 * 86_400).timeIntervalSince1970 * 1000)
+        let all = await Task.detached(priority: .utility) { KaspaGiftSlots.addresses(root: root, sender: sender, from: KaspaGiftSlots.first, to: end) }.value
+        let addresses = Array(all.keys)
+        for start in stride(from: 0, to: addresses.count, by: 1_000) {
+            guard owner == account,
+                  let coins = try? await NodePoolService.shared.getUtxosByAddresses(Array(addresses[start..<min(start + 1_000, addresses.count)]), allowRestFallback: false),
+                  owner == account else { return }
+            for (address, found) in Dictionary(grouping: coins.filter({ $0.covenantId == nil && $0.amount >= 1_000_000 }), by: { $0.address.lowercased() }) {
+                guard let expiresAt = all[address], let coin = found.max(by: { $0.amount < $1.amount }), !given.contains(where: { $0.address == address }) else { continue }
+                given.append(Given(address: address, expiresAt: expiresAt, amountSompi: found.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
+                                   txId: coin.outpoint.transactionId.lowercased()))
+                save()
+            }
+        }
+        UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
+    }
+
+    /// This account's own, read again after a switch.
+    func load() {
+        let current = WalletManager.shared.currentWallet?.publicAddress
+        guard current != account else { return }
+        account = current
+        states = [:]
+        busy = []
+        justSent = [:]
+        given = current.flatMap { UserDefaults.standard.data(forKey: Self.givenKey($0)) }.flatMap { try? JSONDecoder().decode([Given].self, from: $0) } ?? []
+        openedHere = Set(current.flatMap { UserDefaults.standard.stringArray(forKey: Self.openedKey($0)) } ?? [])
+        over = current.flatMap { UserDefaults.standard.dictionary(forKey: Self.overKey($0)) as? [String: String] } ?? [:]
+    }
+
+    private func save() {
+        guard let account else { return }
+        if let data = try? JSONEncoder().encode(given) { UserDefaults.standard.set(data, forKey: Self.givenKey(account)) }
+        UserDefaults.standard.set(over, forKey: Self.overKey(account))
+    }
+
+    private func recentlySent(_ address: String) -> State? {
+        justSent[address].flatMap { Date().timeIntervalSince($0.at) < 90 ? $0.state : nil }
+    }
+
+    private func settle(_ address: String, _ state: State) {
+        states[address] = state
+        switch state {
+        case .opened(let sompi): over[address] = "opened:\(sompi ?? 0)"
+        case .returned(let sompi): over[address] = "returned:\(sompi ?? 0)"
+        case .unknown, .empty, .waiting: return
+        }
+        save()
+    }
+
+    private func update(_ address: String, _ change: (inout Given) -> Void) {
+        guard let at = given.firstIndex(where: { $0.address == address }) else { return }
+        change(&given[at])
+        save()
+    }
+
+    // MARK: Giving
+
+    /// Right before the Kaspa leaves: whatever happens next, K knows where it went.
+    func willSend(_ draft: KaspaGiftDraft, amountSompi: UInt64) {
+        load()
+        given.removeAll { $0.address == draft.address }
+        given.append(Given(address: draft.address, expiresAt: draft.link.expiresAt, amountSompi: amountSompi))
+        save()
+    }
+
+    /// It's on its way: the note goes after it.
+    func didSend(_ draft: KaspaGiftDraft, txId: String) {
+        load()
+        update(draft.address) { $0.txId = txId.lowercased() }
+        lookSoon()
+    }
+
+    /// A send whose answer was lost: its address says whether it went.
+    func didLose(_ draft: KaspaGiftDraft) {
+        load()
+        update(draft.address) { $0.isUnsure = true }
+        lookSoon()
+    }
+
+    /// Once, to one's own address. It waits for Kaspa on the Chatting Address: the gift doesn't need it to be opened.
+    private func sendNote(_ address: String) async {
+        guard let owner = account, let item = given.first(where: { $0.address == address }), !item.isNoted, let txId = item.txId,
+              let text = KaspaGiftNote(address: item.address, amountSompi: item.amountSompi, expiresAt: item.expiresAt, txId: txId).text else { return }
+        let own = ContactsManager.shared.getContact(byAddress: owner) ?? Contact(address: owner)
+        do {
+            _ = try await ChatService.shared.enqueueOutgoingTxOperation {
+                try await ChatService.shared.sendEnvelopeInternal(to: own, payload: text, owner: owner)
+            }
+            guard owner == account else { return }
+            update(address) { $0.isNoted = true }
+        } catch {
+            AppLog.log("[Gift] its note didn't go: %@", error.localizedDescription)
+        }
+    }
+
+    /// One of ours read back on another phone, or after typing the words in: it can come back from here too.
+    func noteOwn(_ note: KaspaGiftNote, at date: Date) {
+        load()
+        guard account != nil, !given.contains(where: { $0.address == note.address }),
+              ownLink(expiresAt: note.expiresAt)?.gift.address == note.address else { return }
+        given.append(Given(address: note.address, expiresAt: note.expiresAt, amountSompi: note.amountSompi, txId: note.txId, createdAt: date, isNoted: true))
+        save()
+    }
+
+    // MARK: What became of one
+
+    func state(of address: String) -> State {
+        if let known = over[address] {
+            let parts = known.split(separator: ":")
+            let sompi = parts.count > 1 ? UInt64(parts[1]).flatMap { $0 > 0 ? $0 : nil } : nil
+            return parts.first == "opened" ? .opened(sompi) : .returned(sompi)
+        }
+        return states[address] ?? .unknown
+    }
+
+    /// Asks the network.
+    @discardableResult
+    func refresh(_ gift: KaspaGift) async -> State {
+        load()
+        guard let address = gift.address, let owner = account else { return .unknown }
+        let known = state(of: address)
+        guard over[address] == nil else { return known }
+        guard let coins = try? await Self.coins(at: address), owner == account else { return known }
+        if let sent = recentlySent(address), !coins.isEmpty { return sent }
+        if !coins.isEmpty {
+            let sompi = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            states[address] = .waiting(sompi)
+            return .waiting(sompi)
+        }
+        // nothing there: not landed yet, or already spent, by one of the two
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 1_000)
+        guard owner == account, history.complete else { return known }
+        let spends = history.transactions.filter { tx in tx.isAccepted != false && (tx.inputs ?? []).contains { $0.previousOutpointAddress?.lowercased() == address } }
+        // the one that took the most: specks can be sent to its address, and opened, after it
+        func taken(_ tx: KaspaFullTransactionResponse) -> UInt64 {
+            (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }.reduce(UInt64(0)) { $0.addingSaturated($1.previousOutpointAmount ?? 0) }
+        }
+        if let spend = spends.max(by: { taken($0) < taken($1) }), let entry = KaspaGift.entry(of: spend, at: address) {
+            let sompi = taken(spend)
+            // one's own link opened by oneself is a gift taken back early
+            let wentHome = entry == .takeBack || spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == gift.senderAddress }
+            // two people can open one at the same moment: whose it is, the chain says (audit 2026-12-04 M7)
+            let isOurs = !wentHome && spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == owner.lowercased() }
+            if isOurs != openedHere.contains(address) {
+                if isOurs { openedHere.insert(address) } else { openedHere.remove(address) }
+                UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(owner))
+            }
+            if entry == .takeBack, given.contains(where: { $0.address == address }) {
+                let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+                if Date().timeIntervalSince1970 * 1000 - at < 86_400_000 {
+                    GlobalNotificationCenter.shared.record(
+                        id: "gift-back-\(address)", source: .wallet,
+                        title: AppLocalization.string("Your gift came back"),
+                        body: String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."), "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
+                        timestamp: Int64(at), targetId: nil
+                    )
+                }
+            }
+            settle(address, wentHome ? .returned(sompi) : .opened(sompi))
+        } else if recentlySent(address) == nil, known == .unknown {
+            states[address] = .empty
+        }
+        return state(of: address)
+    }
+
+    /// What's on a gift's address, without specks anyone can send there to get in the way; the largest first, as
+    /// many as one transaction carries easily.
+    private static func coins(at address: String) async throws -> [UTXO] {
+        Array(try await NodePoolService.shared.getUtxosByAddresses([address])
+            .filter { $0.amount >= 1_000_000 && $0.covenantId == nil }
+            .sorted { $0.amount > $1.amount }
+            .prefix(20))
+    }
+
+    // MARK: Opening, and taking back
+
+    enum Failure: LocalizedError {
+        case gone
+        case signedOut
+
+        var errorDescription: String? {
+            switch self {
+            case .gone: return AppLocalization.string("This gift isn't there any more. It may have been opened or gone back.")
+            case .signedOut: return AppLocalization.string("Sign in again to do this.")
+            }
+        }
+    }
+
+    /// Its Kaspa to the Chatting Address, with the link's key. The network fee comes out of it, so an empty wallet can
+    /// open one. For the one who made it, that's taking it back before its day.
+    func open(_ link: KaspaGiftLink) async throws { try await spend(link.gift, .open, key: link.claimKey) }
+
+    private func spend(_ gift: KaspaGift, _ entry: KaspaGift.Entry, key linkKey: Data? = nil) async throws {
+        load()
+        guard let address = gift.address, let owner = account, let key = linkKey ?? WalletManager.shared.getPrivateKey() else { throw Failure.signedOut }
+        guard busy.insert(address).inserted else { return }
+        defer { busy.remove(address) }
+        let coins = try await Self.coins(at: address)
+        guard owner == account else { throw Failure.signedOut }
+        guard !coins.isEmpty else {
+            await refresh(gift)
+            throw Failure.gone
+        }
+        let transaction = try gift.spend(entry, coins: coins, to: owner, privateKey: key)
+        // known before the network says so: never "Received Kaspa" of its own
+        AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+        } catch {
+            // an answer that was lost is thrown too: the gift's address says what happened, and a second try spends
+            // the same coins
+            guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
+        }
+        guard owner == account else { return }
+        let sompi = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let state: State = entry == .open && gift.senderAddress != owner ? .opened(sompi) : .returned(sompi)
+        justSent[address] = (state, Date())
+        if case .opened = state {
+            openedHere.insert(address)
+            UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(owner))
+        }
+        states[address] = state
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+        // what the chain says of it, once it's there
+        Task {
+            try? await Task.sleep(nanoseconds: 95_000_000_000)
+            guard owner == self.account else { return }
+            await self.refresh(gift)
+        }
+    }
+
+    /// On opening K and coming back to it: notes still owed, sends whose outcome was lost, what became of the ones out
+    /// there, and gifts nobody opened, which come home by themselves.
+    func run() async {
+        load()
+        guard let owner = account, runningFor != owner else { return }
+        runningFor = owner
+        defer { if runningFor == owner { runningFor = nil } }
+        await discover()
+        guard owner == account else { return }
+        for item in given {
+            guard owner == account else { return }
+            guard over[item.address] == nil, let gift = ownLink(expiresAt: item.expiresAt)?.gift, gift.address == item.address else { continue }
+            if item.txId == nil { await findLost(item) }
+            await sendNote(item.address)
+            guard owner == account, given.contains(where: { $0.address == item.address }) else { continue }
+            let state = await refresh(gift)
+            if isExpired(item.expiresAt), case .waiting = state, recentlySent(item.address) == nil { await takeBack(gift) }
+        }
+    }
+
+    /// The moments after a send: the payment's own change can pay for the note only once it's in a block.
+    private func lookSoon() {
+        Task {
+            for wait in [3, 12, 30, 60, 120] as [UInt64] {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                await run()
+            }
+        }
+    }
+
+    /// The network's own clock runs a little behind.
+    func isExpired(_ expiresAt: UInt64) -> Bool {
+        Date().timeIntervalSince1970 * 1000 > Double(expiresAt) + 180_000
+    }
+
+    /// A send with no answer, or K closed in the middle of it: kept if the Kaspa is there, dropped a day later if not.
+    private func findLost(_ item: Given) async {
+        guard let coins = try? await Self.coins(at: item.address) else { return }
+        if let coin = coins.first {
+            update(item.address) {
+                $0.txId = coin.outpoint.transactionId.lowercased()
+                $0.amountSompi = coins.reduce(0) { $0.addingSaturated($1.amount) }
+            }
+        } else if Date().timeIntervalSince(item.createdAt) > 24 * 60 * 60 {
+            update(item.address) { $0.checks += 1 }
+            // two looks: one lagging node isn't the last word on someone's Kaspa
+            if item.checks >= 1 {
+                given.removeAll { $0.address == item.address }
+                save()
+            }
+        }
+    }
+
+    private func takeBack(_ gift: KaspaGift) async {
+        do {
+            try await spend(gift, .takeBack)
+        } catch {
+            AppLog.log("[Gift] taking one back: %@", error.localizedDescription)
+        }
+    }
+}
+
+/// A gift link tapped anywhere: kept until K is ready to show it (a new account's first minutes included), in memory
+/// only, since it opens the gift.
+@MainActor
+final class KaspaGiftLinkRouter: ObservableObject {
+    static let shared = KaspaGiftLinkRouter()
+    @Published var pending: KaspaGiftLink?
+    private init() {}
+}

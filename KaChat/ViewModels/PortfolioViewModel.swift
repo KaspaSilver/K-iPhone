@@ -1487,7 +1487,8 @@ final class PortfolioViewModel: ObservableObject {
         let normalizedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
         var existingTxIds = Set(
             transactions
-                .filter { $0.sourceAddress == normalizedAddress }
+                // this portfolio's: another one holding it already doesn't keep it out of here (audit 2026-12-04 M20)
+                .filter { $0.portfolioId == activePortfolioId && $0.sourceAddress == normalizedAddress }
                 .compactMap { $0.sourceTxId }
         )
         // A swap added from Buy/Sell History is in the portfolio under its swap key, not its

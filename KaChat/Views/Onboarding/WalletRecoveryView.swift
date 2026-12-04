@@ -20,7 +20,7 @@ struct WalletRecoveryView: View {
         NavigationStack {
             VStack(spacing: 24) {
                 Spacer()
-                Image(systemName: "key.slash")
+                Image(systemName: SystemSymbol.name("key.slash", else: "key"))
                     .font(.scaled(size: 52, weight: .semibold))
                     .foregroundColor(.accentColor)
                 VStack(spacing: 10) {

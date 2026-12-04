@@ -32,10 +32,15 @@ struct PortfolioCandidateTransaction: Identifiable, Equatable {
     /// move, or a shape `direction(for:)` cannot read.
     init?(transaction: KaspaFullTransactionResponse, address: String) {
         guard let info = transaction.direction(for: address) else { return nil }
+        self.init(transaction: transaction, address: address, isOutgoing: info.isOutgoing, amountSompi: info.amountSompi)
+    }
+
+    /// The amount and direction its history row shows: change to the wallet's other addresses left out.
+    init(transaction: KaspaFullTransactionResponse, address: String, isOutgoing: Bool, amountSompi: UInt64) {
         txId = transaction.transactionId
         self.address = address
-        amountKas = Double(info.amountSompi) / 100_000_000.0
-        isOutgoing = info.isOutgoing
+        amountKas = Double(amountSompi) / 100_000_000.0
+        self.isOutgoing = isOutgoing
         // A transaction with no block time yet is still in the mempool; "now" is the honest
         // stand-in and the date is editable anyway.
         timestamp = transaction.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()

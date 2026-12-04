@@ -635,8 +635,6 @@
 "Paid to your spending address" = "به آدرس هزینه شما پرداخت می‌شود";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "از این مخاطب مبلغی دقیق را با دلیلش درخواست کنید.";
-"Send Payment Request" = "ارسال درخواست پرداخت";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "دریافت نام کاربری";
 "What Tip sends, on a post and in a chat." = "آنچه انعام می‌فرستد، روی پست و در گفتگو.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "به این مخاطب انعام بدهید، طبق آنچه در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی تنظیم شده است.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "انعام، kUSDT را به آدرس گفتگوی او می‌فرستد. انعام‌های kUSDT روی پست شمرده نمی‌شوند.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "آنچه انعام می‌فرستد را در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی انتخاب کنید.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "انعام ارسال نشد: کوچک‌ترین انعامی که شبکه می‌پذیرد %@ است. انعام پیش‌فرض خود را در تنظیمات > گفتگوها و پست‌ها > انعام‌دهی تغییر دهید.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "انعام‌ها از Chatting Address روی پست شمرده می‌شوند و نام شما در فهرست انعام‌دهندگان می‌آید. انعام از آدرس دیگر خصوصی است: نویسنده آن را دریافت می‌کند و در گفتگوی شما می‌بیند، اما روی پست شمرده نمی‌شود و نامی از شما نمی‌برد. انعام در گفتگو هم از همین‌جا فرستاده می‌شود.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "انعام‌ها از Chatting Address روی پست شمرده می‌شوند و نام شما در فهرست انعام‌دهندگان می‌آید. انعام از آدرس دیگر خصوصی است: نویسنده آن را دریافت می‌کند و در گفتگوی شما می‌بیند، اما روی پست شمرده نمی‌شود و نامی از شما نمی‌برد.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "انتخاب کنید چه چیزی نمایش داده شود";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "به پیام شما واکنش نشان داد";
 "Reacted to their message" = "به پیام خودش واکنش نشان داد";
 "You reacted to a message" = "به یک پیام واکنش نشان دادید";
-"Send Tip" = "ارسال انعام";
 "Stop Recording" = "توقف ضبط";
 "Send Voice Message" = "ارسال پیام صوتی";
 "Delete 1 Chat?" = "۱ گفتگو حذف شود؟";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "یک آدرس KCC-3 را از صفحهٔ آدرس KasSigner اسکن کنید.";
 "Stop Watching" = "توقف نظارت";
 "Removes this quantum address from the account. Scan it again to add it back." = "این آدرس کوانتومی را از حساب حذف می‌کند. برای افزودن دوباره، آن را دوباره اسکن کنید.";
-"Quantum-Resistant Address" = "آدرس مقاوم در برابر کوانتوم";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "در KasSigner، آدرس KCC-3 مورد نظرتان را باز کنید و کد QR آن را اسکن کنید. کلیدش تا وقتی از این آدرس خرج نشود روی دستگاه می‌ماند.";
 "Address Number on KasSigner" = "شمارهٔ آدرس در KasSigner";
 "Add Quantum Address" = "افزودن آدرس کوانتومی";
 "The address number must be a whole number." = "شمارهٔ آدرس باید یک عدد صحیح باشد.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "به KasSigner نسخهٔ 1.1 یا جدیدتر نیاز دارد که آدرس‌های مقاوم در برابر کوانتوم (KCC-3) را امضا می‌کند.";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner اسکریپت کلید این آدرس مقاوم در برابر کوانتوم را برنگرداند، پس منتشر نمی‌شود. بررسی کنید دستگاه KasSigner نسخهٔ 1.1 یا جدیدتر را اجرا می‌کند و این آدرس را دارد.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "تراکنش امضاشده شرایط قراردادی اضافه می‌کند که این ارسال هرگز نخواسته بود، پس منتشر نمی‌شود.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "گفتگوهای گروهی";
 "Search group chats" = "جستجوی گفتگوهای گروهی";
 "No group chats yet" = "هنوز گفتگوی گروهی نیست";
+"Scan the KCC-3 address QR on your KasSigner" = "کد QR آدرس KCC-3 را روی KasSigner خود اسکن کنید";
+"Name This Address" = "برای این آدرس نام بگذارید";
+"history.kind.message" = "پیام K";
+"history.kind.post" = "پست";
+"history.kind.publicChat" = "گفتگوی عمومی";
+"history.kind.kusdt" = "انتقال kUSDT";
+"history.kind.swap" = "تبادل";
+"history.kind.chess" = "حرکت شطرنج";
+"history.kind.arcade" = "امتیاز آرکید";
+"history.kind.mining" = "پاداش استخراج";
+"Gift Kaspa" = "هدیه دادن Kaspa";
+"Kaspa Gift" = "هدیه Kaspa";
+"Kaspa gift" = "هدیه Kaspa";
+"Sent you a Kaspa gift" = "برای شما یک هدیه Kaspa فرستاد";
+"A gift needs at least %@." = "هدیه باید دست‌کم %@ باشد.";
+"You're giving" = "هدیه می‌دهید";
+"On its way…" = "در راه…";
+"Not opened. It's coming back to you." = "باز نشد. در حال بازگشت به شماست.";
+"Not opened yet. Yours again on %@." = "هنوز باز نشده. %@ دوباره مال شماست.";
+"Opened" = "باز شد";
+"This gift isn't there any more. It may have been opened or gone back." = "این هدیه دیگر اینجا نیست. شاید باز شده یا برگشته باشد.";
+"Sign in again to do this." = "برای این کار دوباره وارد شوید.";
+"Your gift came back" = "هدیه شما برگشت";
+"How long do they have to open it?" = "چقدر فرصت دارد بازش کند؟";
+"Choose a Date" = "انتخاب تاریخ";
+"Gift Link" = "لینک هدیه";
+"The first to open it gets it." = "هر کس زودتر باز کند، مال اوست.";
+"Nobody opened your gift link, so %@ is yours again." = "کسی لینک هدیه شما را باز نکرد، پس %@ دوباره مال شماست.";
+"Opening…" = "در حال باز کردن…";
+"Take It Back" = "پس گرفتن";
+"It's yours again." = "دوباره مال شماست.";
+"This gift is still on its way. Give it a moment." = "این هدیه هنوز در راه است. کمی صبر کنید.";
+"This is your own gift link. Nobody has opened it yet." = "این لینک هدیه خود شماست. هنوز کسی آن را باز نکرده است.";
+"Someone sent you a Kaspa gift." = "کسی برای شما یک هدیه Kaspa فرستاده است.";
+"It's yours. It's on your Chatting Address." = "مال شماست. در آدرس گفتگوی شماست.";
+"This gift has already been opened." = "این هدیه قبلاً باز شده است.";
+"This gift wasn't opened in time, so it went back." = "این هدیه به‌موقع باز نشد و برگشت.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "یک هدیه Kaspa منتظر شماست. برای باز کردنش حساب بسازید یا وارد شوید.";
+"Kaspa Gifts" = "هدیه‌های Kaspa";
+"Receive Kaspa Gift" = "دریافت هدیه Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "در K از تراکنش > دریافت > دریافت هدیه Kaspa اسکن کنید، یا لینک را بفرستید: بدون K هم کار می‌کند. هر کس زودتر باز کند Kaspa را می‌گیرد.";
+"No Gifts Yet" = "هنوز هدیه‌ای نیست";
+"Give one with Send. It shows here until it's opened, or yours again." = "از ارسال یکی بدهید. پس از باز شدن یا برگشتن به شما هم اینجا می‌ماند.";
+"Waiting to Be Opened" = "در انتظار باز شدن";
+"Take This Gift Back?" = "این هدیه را پس می‌گیرید؟";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "لینک و کد QR آن از کار می‌افتد و Kaspa به آدرس گفتگوی شما می‌رود.";
+"Scan the gift's QR code, or paste its link" = "کد QR هدیه را اسکن کنید یا لینک آن را بچسبانید";
+"This isn't a Kaspa gift." = "این هدیه Kaspa نیست.";
+"Yours again" = "دوباره مال شما";
+"Your Gift Is Ready" = "هدیه شما آماده است";
+"Not opened by %@, it's yours again." = "اگر تا %@ باز نشود، دوباره مال شماست.";
+"You'll find it again in Wallet > Kaspa Gifts." = "آن را دوباره در کیف پول > هدیه‌های Kaspa پیدا می‌کنید.";
+"Whoever Opens It First" = "هر کس زودتر باز کند";
+"A QR code or link anyone can open. Yours again if they don't." = "کد QR یا لینکی که هر کسی می‌تواند باز کند. اگر باز نشود، دوباره مال شماست.";
+"%@ Wait" = "انتظار %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "برای بخشی از Kaspa خود قانونی بگذارید. خود شبکه Kaspa آن را نگه می‌دارد و کسی نمی‌تواند دورش بزند. حتی شما.";
+"Waiting Period" = "دوره انتظار";
+"A send waits before it leaves, so you have time to cancel it." = "ارسال پیش از رفتن صبر می‌کند تا فرصت لغو داشته باشید.";
+"Covenants" = "Covenants";
+"On Hold" = "در انتظار";
+"Your Waiting Periods" = "دوره‌های انتظار شما";
+"Set Up a Waiting Period" = "تنظیم دوره انتظار";
+"Cancel This Send?" = "این ارسال لغو شود؟";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ به قانون «%2$@» برمی‌گردد و هرگز به %3$@ نمی‌رسد.";
+"Cancel the Send" = "لغو ارسال";
+"Let It Go Ahead" = "بگذار برود";
+"That Didn't Work" = "انجام نشد";
+"Time to Change Your Mind" = "فرصتی برای تغییر نظر";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "مقداری Kaspa را در دوره انتظار بگذارید: ۱۰ دقیقه، یک روز، تا یک هفته.";
+"Every send from it waits that long first. Nothing can skip the wait." = "هر ارسال از آن اول همین‌قدر صبر می‌کند. هیچ چیز نمی‌تواند از آن بگذرد.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "آدرس اشتباه، یا شما نبودید؟ پیش از رفتن لغو کنید تا Kaspa برگردد.";
+"When the wait is over, K sends it on the next time it's open." = "وقتی انتظار تمام شد، K دفعه بعد که باز باشد آن را می‌فرستد.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "از اشتباه و از کسی که گوشی شما را به دست بگیرد محافظت می‌کند. از کسی که ۱۲ یا ۲۴ کلمه شما را دارد نمی‌تواند محافظت کند.";
+"Add Kaspa" = "افزودن Kaspa";
+"Take Out" = "برداشت";
+"Its wait is over. K is sending it." = "انتظار تمام شد. K در حال ارسال است.";
+"Leaves in %@" = "%@ دیگر می‌رود";
+"Sent to %@" = "به %@ ارسال شد";
+"Cancelled, was for %@" = "لغو شد، برای %@ بود";
+"Catch a wrong address or amount." = "برای دیدن آدرس یا مبلغ اشتباه.";
+"Time to look again." = "فرصتی برای نگاه دوباره.";
+"Sleep on it." = "یک شب فکر کنید.";
+"A good fit for savings." = "مناسب پس‌انداز.";
+"For Kaspa you rarely move." = "برای Kaspa که کم جابه‌جا می‌کنید.";
+"For Kaspa you plan to leave alone." = "برای Kaspa که نمی‌خواهید دست بزنید.";
+"How long should every send wait?" = "هر ارسال چقدر صبر کند؟";
+"Leaves %@" = "%@ می‌رود";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "نظرتان عوض شد؟ پیش از آن در کیف پول > Covenants لغوش کنید. بعد از آن، K وقتی باز باشد آن را می‌فرستد و یادآوری می‌کند.";
+"Send at least %@." = "دست‌کم %@ بفرستید.";
+"Leave at least %@, or send everything." = "دست‌کم %@ بگذارید، یا همه را بفرستید.";
+"This is more than this rule holds." = "این بیشتر از موجودی این قانون است.";
+"One send can carry %@ from here. Send the rest after it." = "یک ارسال می‌تواند %@ از اینجا ببرد. بقیه را بعد از آن بفرستید.";
+"It has already left, or come back." = "قبلاً رفته، یا برگشته است.";
+"Your send left" = "ارسال شما رفت";
+"%1$@ is on its way to %2$@." = "%1$@ در راه %2$@ است.";
+"Your send can leave now" = "ارسال شما حالا می‌تواند برود";
+"Open K for a moment and %1$@ goes to %2$@." = "K را لحظه‌ای باز کنید تا %1$@ به %2$@ برود.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ برای %2$@ در انتظار است و روی این گوشی شروع نشده. شما نبودید؟ در کیف پول > Covenants لغوش کنید.";
+"A send was started" = "یک ارسال شروع شد";
+"Add at least %@." = "دست‌کم %@ اضافه کنید.";
+"Putting It on Hold" = "در حال گذاشتن در انتظار";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "اول %@ صبر می‌کند. تا وقتی نرفته می‌توانید در کیف پول > Covenants لغوش کنید.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "از آن پس فقط از Covenants ارسال می‌شود و همیشه اول صبر می‌کند. برای شما هم.";
+
+"Couldn't reach the network. Try again in a moment." = "اتصال به شبکه ممکن نشد. کمی بعد دوباره تلاش کنید.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "‏K نتوانست بخشی از داده‌هایش را روی این دستگاه باز کند. تا آن زمان پیام‌های جدید ذخیره نمی‌شوند. راه‌اندازی دوباره برنامه معمولاً مشکل را حل می‌کند. اگر ادامه داشت، گزارش عیب‌یابی را از تنظیمات خروجی بگیرید و با پشتیبانی تماس بگیرید.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "این یک کلید multisig است. کسپایی که به حساب ساخته‌شده با آن فرستاده شود قابل خرج نیست. در KasSigner گزینه kpub as QR را انتخاب کنید.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "باید کد kpub as QR روی KasSigner شما باشد، نه kpub Multisig QR.";

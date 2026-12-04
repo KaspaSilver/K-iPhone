@@ -444,7 +444,7 @@ struct WelcomeGuideView: View {
     // MARK: - Share step
 
     /// The chatting address to share: its QR, the address, Share (Messages, Mail...) and Copy
-    /// Share Link, as Profile's Share Profile has them (the same kachat.app link).
+    /// Share Link, as Profile's Share Profile has them (the same link).
     private var shareAddressStep: some View {
         let shareURL = KaChatInternalLink.profileShareURL(for: chattingAddress)
         return scaffold(

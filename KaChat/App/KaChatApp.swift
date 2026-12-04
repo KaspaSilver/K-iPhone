@@ -41,6 +41,8 @@ struct KaChatApp: App {
         PendingNetworkSwitch.applyAtLaunch()
         #if DEBUG
         MultisigSelfTest.runIfAsked()
+        KaspaGiftSelfTest.runIfAsked()
+        WaitingPeriodSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
         Task.detached(priority: .utility) {
@@ -79,7 +81,7 @@ struct KaChatApp: App {
                     handleIncomingURL(url)
                 }
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                    // Universal links (https://kachat.app/u/<address>) - same router.
+                    // Universal links (https://share.kdigitalfreedom.app/u/<address>) - same router.
                     if let url = activity.webpageURL {
                         handleIncomingURL(url)
                     }
@@ -114,12 +116,14 @@ struct KaChatApp: App {
             ContactsManager.shared.stopProfileRescans()
             // KaPosts' in-app activity poller runs only while the app is active.
             KaPostsNotificationService.shared.stop()
-            // Schedule background fetch when app goes to background
-            if settingsViewModel.settings.backgroundFetchEnabled {
+            // A send on hold: a wake-up for when it can leave, and its reminder as the settings are now.
+            if WalletManager.shared.currentWallet != nil {
+                WaitingPeriodManager.shared.remindAll(again: true)
                 BackgroundTaskManager.shared.scheduleBackgroundFetch()
             }
             // Sync contacts to shared container for notification extension
             SharedDataManager.syncContactsForExtension()
+            SenderPictureSync.shared.syncNow()
             SharedDataManager.syncWalletAddressForExtension()
             SharedDataManager.syncNotificationSettingsForExtension()
             let pushMode = settingsViewModel.settings.notificationMode == .remotePush
@@ -301,7 +305,7 @@ struct KaChatApp: App {
             return
         }
         // Every in-app target link - profiles and payment requests, in both their
-        // `kachat://` and `https://kachat.app/...` forms - is parsed and validated in
+        // `kachat://` and `https://share.kdigitalfreedom.app/...` forms - is parsed and validated in
         // ONE place (`KaChatInternalLink.parse`) and routed through ONE place
         // (`KaChatLinkRouter.open`), shared with the in-chat preview cards so a tapped card and
         // a tapped system link can never diverge.
@@ -866,6 +870,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             // can still send for it until the registration update lands. Except a push that @'s
             // you (`mention: true`, INDEXER_HANDOFF.md 2026-11-24): the indexer sends those
             // whatever the bell, as the extension shows them (audit 2026-11-24 notifications).
+            // someone blocked, or hidden in this room: not by @'ing you either (audit 2026-12-04 M13)
+            if let sender = userInfo["sender"] as? String, PublicChatService.shared.isHidden(sender, inRoom: channel) { return [] }
             guard let room = KaChatInternalLink.normalizeAndValidateChannel(channel),
                   PublicChatService.shared.wantsRoomPush(channel: room)
                     || (isTrue(userInfo["mention"])
@@ -882,7 +888,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             // A long voice note's later parts: listed, no banner or sound.
             if RoomVoicePushBursts.isLaterPart(
                 threadId: threadId,
-                sender: notification.request.content.subtitle,
+                sender: MessageNotification.senderName(of: notification.request.content),
                 body: body,
                 identifier: notification.request.identifier
             ) {
@@ -1148,6 +1154,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
+        // A send on hold that can leave, or one nobody started here: Wallet > Covenants.
+        if threadIdentifier == WaitingPeriodManager.threadId {
+            MoneyRulesRoute.pending = true
+            // covers the cold start, where the posts have no observer yet
+            PendingTabRoute.pending = .wallet
+            NotificationCenter.default.post(name: .openProfile, object: nil)
+            NotificationCenter.default.post(name: .openMoneyRules, object: nil)
+            completionHandler()
+            return
+        }
+
         // A .kachat name event (an offer, a sale, a renewal reminder: the push's `name_event` or
         // a local reminder on thread "kachat-names"): the .kachat section, wherever it lives.
         // `PendingTabRoute` covers the cold start.
@@ -1312,6 +1329,11 @@ enum TokenRoute {
 
 /// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
 /// the tab opens it once it shows.
+enum MoneyRulesRoute {
+    /// Covenants asked for before Wallet was there to open it.
+    static var pending = false
+}
+
 enum InsideTabRoute {
     static var pending: AppTab?
 }
@@ -1416,7 +1438,7 @@ enum OwnAddressRoute {
 /// the in-chat preview cards (`KaChatInternalLinkCardView`), so a link opens the same screen
 /// whichever way the user reached it - and never bounces out to Safari for an in-app target.
 enum KaChatLinkRouter {
-    /// Any URL a user taps inside the app: a KaChat link (kachat.app or the kachat:// scheme) goes straight to its profile or payment request; everything else leaves the
+    /// Any URL a user taps inside the app: one of K's links (`KaChatInternalLink`) goes straight to its profile or payment request; everything else leaves the
     /// app as usual. The one call every "Open" button should make.
     @MainActor
     static func openAnywhere(_ url: URL, fromChat: Bool = false) {
@@ -1437,7 +1459,9 @@ enum KaChatLinkRouter {
     /// link every scheme and one tap would run it.
     static func isSafeExternalLink(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
-        return scheme == "http" || scheme == "https" || scheme == "mailto"
+        // "https://share.kdigitalfreedom.app:...@evil.com" goes to evil.com: no honest link names a user
+        if scheme == "http" || scheme == "https" { return url.user == nil && url.password == nil }
+        return scheme == "mailto"
     }
 
     @MainActor
@@ -1458,6 +1482,8 @@ enum KaChatLinkRouter {
             // Pending first, so a cold start (no MainTabView yet) opens it once the tabs mount.
             PendingTabRoute.pending = tab
             NotificationCenter.default.post(name: .openHubSection, object: nil)
+        case .gift(let link):
+            KaspaGiftLinkRouter.shared.pending = link
         }
     }
 
@@ -1665,6 +1691,8 @@ extension Notification.Name {
     static let openChat = Notification.Name("openChat")
     /// A wallet receipt was tapped: the Wallet tab.
     static let openProfile = Notification.Name("openProfile")
+    /// Wallet > Covenants (`MoneyRulesRoute`), after Wallet itself is asked for.
+    static let openMoneyRules = Notification.Name("openMoneyRules")
     /// A "Received" notification for one of your addresses was tapped: `OwnAddressRoute.pending`.
     static let openOwnAddress = Notification.Name("openOwnAddress")
     /// A token's Manage screen (a "Received kUSDT" notification): `TokenRoute.pending` names it.
@@ -1766,7 +1794,7 @@ enum InAppBanner {
     }
 
     /// Posts the banner now, once per txid, only while the app is active, and not when the
-    /// message's push is already showing.
+    /// message's push is already showing. `sender`: whose picture it shows, as its push does.
     static func post(
         txId: String,
         title: String,
@@ -1774,6 +1802,7 @@ enum InAppBanner {
         body: String,
         threadIdentifier: String,
         categoryIdentifier: String? = nil,
+        sender: String? = nil,
         sound: Bool
     ) {
         guard UIApplication.shared.applicationState == .active, !txId.isEmpty else { return }
@@ -1794,8 +1823,17 @@ enum InAppBanner {
                     || (note.request.content.userInfo["tx_id"] as? String)?.lowercased() == lowered
             }
             guard !alreadyShown else { return }
-            center.add(UNNotificationRequest(identifier: txId, content: content, trigger: nil)) { error in
-                if let error {
+            Task { @MainActor in
+                var shown: UNNotificationContent = content
+                if let sender {
+                    shown = MessageNotification.dressed(
+                        content, sender: sender, isInPlace: !content.subtitle.isEmpty,
+                        picture: await SenderPictureSync.shared.picture(of: sender)
+                    )
+                }
+                do {
+                    try await center.add(UNNotificationRequest(identifier: txId, content: shown, trigger: nil))
+                } catch {
                     AppLog.log("[InAppBanner] Failed: %@", error.localizedDescription)
                 }
             }

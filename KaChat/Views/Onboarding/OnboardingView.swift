@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct OnboardingView: View {
+    @ObservedObject private var giftLinks = KaspaGiftLinkRouter.shared
     @EnvironmentObject var walletManager: WalletManager
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @State private var showCreateWallet = false
@@ -69,6 +70,19 @@ struct OnboardingView: View {
                     }
                     .ignoresSafeArea()
                 )
+            }
+            // someone new who came from a gift link: it's still there, and what to do for it
+            .safeAreaInset(edge: .top) {
+                if giftLinks.pending != nil {
+                    Label("A Kaspa gift is waiting for you. Create an account or sign in to open it.", systemImage: "gift.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.accentColor.opacity(0.14)))
+                        .padding(.horizontal, 20)
+                }
             }
             // App-wide settings (Security, Appearance/Language/Currency, Connection,
             // Diagnostics) - reachable with NO account active. Account-tier settings stay in
@@ -480,7 +494,7 @@ private struct AccountKeysNeededSheet: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            Image(systemName: "key.slash")
+            Image(systemName: SystemSymbol.name("key.slash", else: "key"))
                 .font(.scaled(size: 44, weight: .semibold))
                 .foregroundColor(.accentColor)
                 .padding(.top, 28)

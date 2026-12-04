@@ -1385,6 +1385,14 @@ final class KachatNamesRegistry: ObservableObject {
         return identities[key]?.identity.label
     }
 
+    /// The same for the whole identity: nil when this address was never looked up.
+    func cachedIdentityWithoutLookup(for address: String) -> KachatNames.Identity? {
+        guard KachatNamesService.profilesEnabled else { return nil }
+        let key = address.lowercased()
+        guard NetworkType.isOnActiveNetwork(key) else { return nil }
+        return identities[key]?.identity
+    }
+
     /// Files a fetched identity in the cache; true when it changed (the caller then calls
     /// `identitiesChanged`, once per batch rather than per address). An unchanged answer only
     /// stamps the entry fresh.

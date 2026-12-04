@@ -756,7 +756,7 @@ struct PublicChatChannelView: View {
         guard let original = publicChatService.message(id: reply.replyToId, inChannel: channelName) else {
             return PublicChatReplyQuoteDisplay(
                 senderName: nil,
-                preview: KaPostsMarkdown.strippingBidiControls(reply.replyToPreview)
+                preview: KaPostsMarkdown.strippingBidiControls(reply.shownPreview)
             )
         }
         let edit = publicChatService.edits(forChannel: channelName)[original.id]

@@ -3755,7 +3755,7 @@ private struct ConnectionNodeRow: View {
                 // DPI check failed
                 if record.profile.peerInfoOk == false {
                     HStack(spacing: 2) {
-                        Image(systemName: "network.slash")
+                        Image(systemName: SystemSymbol.name("network.slash", else: "wifi.slash"))
                             .font(.caption2)
                         Text("DPI")
                             .font(.caption2)
@@ -3890,7 +3890,7 @@ private struct AllNodesRow: View {
 
             // DPI check failed
             if record.profile.peerInfoOk == false {
-                Image(systemName: "network.slash")
+                Image(systemName: SystemSymbol.name("network.slash", else: "wifi.slash"))
                     .font(.caption2)
                     .foregroundColor(.red)
             }

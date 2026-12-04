@@ -55,7 +55,7 @@ enum PortfolioAddressImporter {
 
     /// Caps the REST fetch (and, indirectly, the number of unique days a single import can need
     /// prices for).
-    private static let maxTransactions = 500
+    private static let maxTransactions = 10_000
     /// Spacing between per-day historical-price fallback requests — CoinGecko's free public API
     /// rate-limits aggressively; only the backfill's fallback path pays this, since the main
     /// pricing path is now a single batched range call.
@@ -243,6 +243,8 @@ enum PortfolioAddressImporter {
             onProgress(String(format: AppLocalization.string("Fetching transactions… (%lld)"), locale: AppLocalization.locale, Int64(all.count)))
             if page.count < pageSize { break }
             offset += pageSize
+            // more than this much history: what's here goes in, and it isn't called all of it
+            if all.count >= maxTransactions { return HistoryFetchResult(transactions: all, complete: false) }
         }
 
         return HistoryFetchResult(transactions: all, complete: true)
@@ -269,7 +271,7 @@ enum PortfolioAddressImporter {
         onProgress(AppLocalization.string("Fetching transactions…"))
         let history = await fetchTransactionsResumable(
             address: trimmed,
-            pageSize: 50,
+            pageSize: 200,
             maxTransactions: maxTransactions,
             onProgress: onProgress
         )
@@ -304,7 +306,9 @@ enum PortfolioAddressImporter {
             // and it's already excluded from re-import if its txId is in existingTxIds.
             guard !existingTxIds.contains(tx.transactionId),
                   let blockTime = tx.blockTime,
-                  let direction = tx.direction(for: trimmed) else { continue }
+                  let direction = tx.direction(for: trimmed),
+                  // more Kaspa than there is: a server's nonsense, not a ledger row
+                  direction.amountSompi <= 3_000_000_000_000_000_000 else { continue }
             let timestamp = Date(timeIntervalSince1970: Double(blockTime) / 1000)
             candidates.append(
                 Candidate(txId: tx.transactionId, isOutgoing: direction.isOutgoing, amountSompi: direction.amountSompi, timestamp: timestamp, day: utcDay(for: timestamp))
@@ -376,10 +380,11 @@ enum PortfolioAddressImporter {
         var spent: UInt64 = 0
         for input in inputs {
             guard let amount = input.previousOutpointAmount else { return nil }
-            spent += amount
+            spent = spent.addingSaturated(amount)
         }
-        let paidOut = tx.outputs.reduce(UInt64(0)) { $0 + $1.amount }
-        guard spent > paidOut else { return nil }
+        let paidOut = tx.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        // no fee is anywhere near this: a sum that ran over, or nonsense
+        guard spent > paidOut, spent - paidOut <= 3_000_000_000_000_000_000 else { return nil }
         return spent - paidOut
     }
 }

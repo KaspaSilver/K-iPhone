@@ -996,7 +996,8 @@ final class PushNotificationManager: ObservableObject {
     private func collectHiddenPublicChatSenders() -> [String: [String]] {
         let hidden = PublicChatService.shared.hiddenSendersByChannel()
         var result: [String: [String]] = [:]
-        for channel in collectWatchedPublicChatChannels() {
+        // every room with someone hidden, not only those whose bell is on: a message that @'s you is pushed whatever the bell
+        for channel in Set(collectWatchedPublicChatChannels()).union(hidden.perChannel.keys) {
             let combined = hidden.global.union(hidden.perChannel[channel] ?? [])
             if !combined.isEmpty {
                 result[channel] = combined.sorted()

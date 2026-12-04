@@ -635,8 +635,6 @@
 "Paid to your spending address" = "Harcama adresinize ödenir";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "Bu kişiden ne için olduğuyla birlikte tam bir tutar isteyin.";
-"Send Payment Request" = "Ödeme İsteği Gönder";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Kullanıcı adı al";
 "What Tip sends, on a post and in a chat." = "Bahşişin gönderide ve sohbette ne gönderdiği.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Bu kişiye Ayarlar > Sohbetler ve Gönderiler > Bahşiş verme'deki ayara göre bahşiş verin.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Bahşiş, kUSDT'yi alıcının sohbet adresine gönderir. kUSDT bahşişleri gönderide sayılmaz.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Bahşişin ne göndereceğini Ayarlar > Sohbetler ve Gönderiler > Bahşiş verme'den seçin.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Bahşiş gönderilmedi: ağın kabul ettiği en küçük bahşiş %@. Varsayılan bahşişinizi Ayarlar > Sohbetler ve Gönderiler > Bahşiş verme'de değiştirin.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Chatting Address'inizden bahşişler gönderide sayılır ve bahşiş verenler arasında görünürsünüz. Başka bir adresten bahşiş gizlidir: yazar alır ve sohbetinizde görür, ama gönderide sayılmaz ve adınızı vermez. Sohbetteki bahşiş de buradan gönderilir.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Chatting Address'inizden bahşişler gönderide sayılır ve bahşiş verenler arasında görünürsünüz. Başka bir adresten bahşiş gizlidir: yazar alır ve sohbetinizde görür, ama gönderide sayılmaz ve adınızı vermez.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "Neyin gösterileceğini seç";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "Mesajına tepki verdi";
 "Reacted to their message" = "Kendi mesajına tepki verdi";
 "You reacted to a message" = "Bir mesaja tepki verdin";
-"Send Tip" = "Bahşiş Gönder";
 "Stop Recording" = "Kaydı Durdur";
 "Send Voice Message" = "Sesli Mesaj Gönder";
 "Delete 1 Chat?" = "1 sohbet silinsin mi?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "KasSigner'ın adres ekranından bir KCC-3 adresi tara.";
 "Stop Watching" = "İzlemeyi Durdur";
 "Removes this quantum address from the account. Scan it again to add it back." = "Bu kuantum adresini hesaptan kaldırır. Geri eklemek için tekrar tara.";
-"Quantum-Resistant Address" = "Kuantuma Dayanıklı Adres";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "KasSigner'da istediğin KCC-3 adresini aç ve QR kodunu tara. Bu adresten harcama yapılana kadar anahtarı cihazda kalır.";
 "Address Number on KasSigner" = "KasSigner'daki Adres Numarası";
 "Add Quantum Address" = "Kuantum Adresi Ekle";
 "The address number must be a whole number." = "Adres numarası bir tam sayı olmalı.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "Kuantuma dayanıklı (KCC-3) adresleri imzalayan KasSigner v1.1 veya üstü gerekir.";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner bu kuantuma dayanıklı adresin anahtar betiğini döndürmedi, bu yüzden yayınlanmayacak. Cihazda KasSigner v1.1 veya üstünün çalıştığını ve bu adresin cihazda olduğunu kontrol et.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "İmzalanan işlem, bu gönderimin hiç istemediği covenant koşulları ekliyor, bu yüzden yayınlanmayacak.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "Grup Sohbetleri";
 "Search group chats" = "Grup sohbetlerinde ara";
 "No group chats yet" = "Henüz grup sohbeti yok";
+"Scan the KCC-3 address QR on your KasSigner" = "KasSigner'ındaki KCC-3 adresinin QR kodunu tara";
+"Name This Address" = "Bu Adrese Ad Ver";
+"history.kind.message" = "K Mesajı";
+"history.kind.post" = "Gönderi";
+"history.kind.publicChat" = "Herkese Açık Sohbet";
+"history.kind.kusdt" = "kUSDT Transferi";
+"history.kind.swap" = "Takas";
+"history.kind.chess" = "Satranç Hamlesi";
+"history.kind.arcade" = "Arcade Skoru";
+"history.kind.mining" = "Madencilik Ödülü";
+"Gift Kaspa" = "Kaspa Hediye Et";
+"Kaspa Gift" = "Kaspa Hediyesi";
+"Kaspa gift" = "Kaspa hediyesi";
+"Sent you a Kaspa gift" = "Sana bir Kaspa hediyesi gönderdi";
+"A gift needs at least %@." = "Bir hediye en az %@ olmalı.";
+"You're giving" = "Hediye ediyorsun";
+"On its way…" = "Yolda…";
+"Not opened. It's coming back to you." = "Açılmadı. Sana geri dönüyor.";
+"Not opened yet. Yours again on %@." = "Henüz açılmadı. %@ tarihinde yeniden senin.";
+"Opened" = "Açıldı";
+"This gift isn't there any more. It may have been opened or gone back." = "Bu hediye artık burada değil. Açılmış veya geri dönmüş olabilir.";
+"Sign in again to do this." = "Bunu yapmak için yeniden giriş yap.";
+"Your gift came back" = "Hediyen geri döndü";
+"How long do they have to open it?" = "Açmak için ne kadar süresi olsun?";
+"Choose a Date" = "Tarih Seç";
+"Gift Link" = "Hediye Bağlantısı";
+"The first to open it gets it." = "İlk açan alır.";
+"Nobody opened your gift link, so %@ is yours again." = "Hediye bağlantını kimse açmadı, %@ yeniden senin.";
+"Opening…" = "Açılıyor…";
+"Take It Back" = "Geri Al";
+"It's yours again." = "Yeniden senin.";
+"This gift is still on its way. Give it a moment." = "Bu hediye hâlâ yolda. Biraz bekle.";
+"This is your own gift link. Nobody has opened it yet." = "Bu senin hediye bağlantın. Henüz kimse açmadı.";
+"Someone sent you a Kaspa gift." = "Biri sana Kaspa hediyesi gönderdi.";
+"It's yours. It's on your Chatting Address." = "Artık senin. Sohbet adresinde.";
+"This gift has already been opened." = "Bu hediye zaten açılmış.";
+"This gift wasn't opened in time, so it went back." = "Bu hediye zamanında açılmadı, geri döndü.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Seni bir Kaspa hediyesi bekliyor. Açmak için hesap oluştur ya da giriş yap.";
+"Kaspa Gifts" = "Kaspa Hediyeleri";
+"Receive Kaspa Gift" = "Kaspa Hediyesi Al";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "K'de İşlem > Al > Kaspa Hediyesi Al ile tarat ya da bağlantıyı gönder: K olmadan da çalışır. Kaspa'yı ilk açan alır.";
+"No Gifts Yet" = "Henüz Hediye Yok";
+"Give one with Send. It shows here until it's opened, or yours again." = "Gonder ile bir tane ver. Açılsa da yeniden senin olsa da burada görünür.";
+"Waiting to Be Opened" = "Açılmayı Bekleyen";
+"Take This Gift Back?" = "Bu Hediye Geri Alınsın mı?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "Bağlantısı ve QR kodu çalışmaz olur, Kaspa sohbet adresine gider.";
+"Scan the gift's QR code, or paste its link" = "Hediyenin QR kodunu tarat ya da bağlantısını yapıştır";
+"This isn't a Kaspa gift." = "Bu bir Kaspa hediyesi değil.";
+"Yours again" = "Yeniden senin";
+"Your Gift Is Ready" = "Hediyen Hazır";
+"Not opened by %@, it's yours again." = "%@ tarihine kadar açılmazsa yeniden senin olur.";
+"You'll find it again in Wallet > Kaspa Gifts." = "Cüzdan > Kaspa Hediyeleri içinde yeniden bulabilirsin.";
+"Whoever Opens It First" = "İlk Açan";
+"A QR code or link anyone can open. Yours again if they don't." = "Herkesin açabileceği bir QR kodu ya da bağlantı. Açılmazsa yeniden senin.";
+"%@ Wait" = "%@ Bekleme";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspa'nın bir kısmı için kural koy. Kuralı Kaspa ağı uygular, kimse etrafından dolaşamaz. Sen bile.";
+"Waiting Period" = "Bekleme Süresi";
+"A send waits before it leaves, so you have time to cancel it." = "Gönderim çıkmadan önce bekler, iptal etmeye vaktin olur.";
+"Covenants" = "Covenants";
+"On Hold" = "Beklemede";
+"Your Waiting Periods" = "Bekleme Sürelerin";
+"Set Up a Waiting Period" = "Bekleme Süresi Kur";
+"Cancel This Send?" = "Bu Gönderim İptal Edilsin mi?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@, “%2$@” kuralına geri döner ve %3$@ almaz.";
+"Cancel the Send" = "Gönderimi İptal Et";
+"Let It Go Ahead" = "Devam Etsin";
+"That Didn't Work" = "Bu İşe Yaramadı";
+"Time to Change Your Mind" = "Fikrini Değiştirecek Zaman";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Biraz Kaspa'yı bekleme süresine koy: 10 dakika, bir gün, en çok bir hafta.";
+"Every send from it waits that long first. Nothing can skip the wait." = "Oradan her gönderim önce bu kadar bekler. Hiçbir şey beklemeyi atlayamaz.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "Yanlış adres mi, yoksa sen değil miydin? Çıkmadan iptal et, Kaspa geri gelir.";
+"When the wait is over, K sends it on the next time it's open." = "Bekleme bitince K bir sonraki açılışında gönderir.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "Hatalara ve telefonunu kullanan birine karşı korur. 12 ya da 24 kelimen elinde olan birine karşı koruyamaz.";
+"Add Kaspa" = "Kaspa Ekle";
+"Take Out" = "Çıkar";
+"Its wait is over. K is sending it." = "Bekleme bitti. K gönderiyor.";
+"Leaves in %@" = "%@ içinde çıkacak";
+"Sent to %@" = "Gönderildi: %@";
+"Cancelled, was for %@" = "İptal edildi, alıcı: %@";
+"Catch a wrong address or amount." = "Yanlış adresi ya da tutarı yakala.";
+"Time to look again." = "Yeniden bakmaya zaman.";
+"Sleep on it." = "Üstüne bir uyu.";
+"A good fit for savings." = "Birikim için uygun.";
+"For Kaspa you rarely move." = "Nadiren oynattığın Kaspa için.";
+"For Kaspa you plan to leave alone." = "Dokunmayı düşünmediğin Kaspa için.";
+"How long should every send wait?" = "Her gönderim ne kadar beklesin?";
+"Leaves %@" = "Çıkış: %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Fikrini mi değiştirdin? Ondan önce Cüzdan > Covenants içinde iptal et. Sonrasında K açıkken gönderir ve sana hatırlatır.";
+"Send at least %@." = "En az %@ gönder.";
+"Leave at least %@, or send everything." = "En az %@ bırak ya da hepsini gönder.";
+"This is more than this rule holds." = "Bu, bu kuraldakinden fazla.";
+"One send can carry %@ from here. Send the rest after it." = "Bir gönderim buradan %@ taşıyabilir. Kalanı ondan sonra gönder.";
+"It has already left, or come back." = "Çoktan çıktı ya da geri geldi.";
+"Your send left" = "Gönderimin çıktı";
+"%1$@ is on its way to %2$@." = "%1$@ yolda, alıcı: %2$@.";
+"Your send can leave now" = "Gönderimin artık çıkabilir";
+"Open K for a moment and %1$@ goes to %2$@." = "K'yi bir an aç, %1$@ çıksın. Alıcı: %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ beklemede, alıcı: %2$@. Bu telefonda başlatılmadı. Sen değil misin? Cüzdan > Covenants içinde iptal et.";
+"A send was started" = "Bir gönderim başlatıldı";
+"Add at least %@." = "En az %@ ekle.";
+"Putting It on Hold" = "Beklemeye Alınıyor";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Önce %@ bekler. Çıkana kadar Cüzdan > Covenants içinde iptal edebilirsin.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "O andan sonra yalnızca Covenants içinden gönderilir ve hep önce bekler. Bu senin için de geçerli.";
+
+"Couldn't reach the network. Try again in a moment." = "Ağa ulaşılamadı. Biraz sonra tekrar dene.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K bu cihazdaki verilerinin bir kısmını açamadı. Açabilene kadar yeni mesajlar kaydedilmeyecek. Uygulamayı yeniden başlatmak genellikle sorunu çözer. Devam ederse Ayarlar'dan tanılama verilerini dışa aktar ve destekle iletişime geç.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Bu bir multisig anahtarı. Bununla oluşturulan bir hesaba gönderilen Kaspa harcanamaz. KasSigner'da kpub as QR'ı seç.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner'ındaki kpub as QR kodu olmalı, kpub Multisig QR değil.";

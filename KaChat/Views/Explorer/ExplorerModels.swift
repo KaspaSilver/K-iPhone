@@ -736,3 +736,65 @@ extension UInt64 {
         return overflow ? .max : sum
     }
 }
+
+// MARK: - In your own addresses' histories
+
+extension KaspaFullTransactionResponse {
+    /// What it is in K, told as the Explorer's lists tell it (its payload's first bytes and its covenants).
+    var kind: ExplorerTxKind {
+        ExplorerAPI.classify(payloadHex: payload, subnetwork: subnetworkId,
+                             covenants: (inputs ?? []).compactMap(\.covenantId) + outputs.compactMap(\.covenantId),
+                             network: AppSettings.activeNetwork).0
+    }
+}
+
+/// What a row of an address's history is (owner, 2026-12-03: by what it was, as the Explorer names them;
+/// everything that only paid its fee read "Transaction" before). A payment is Sent, Received or Moved; a
+/// message, a post, a swap and the rest go by their kind, with its icon.
+struct AddressHistoryKind {
+    let kind: ExplorerTxKind
+    /// Nil: nothing left the address but the fee.
+    let isOutgoing: Bool?
+    let isMoved: Bool
+    /// The color of what came in, went out or moved.
+    let tint: Color
+
+    private var isPlain: Bool { kind == .payment || kind == .other }
+
+    var title: LocalizedStringKey {
+        switch kind {
+        case .kachatMessage, .paymentNotice: return "history.kind.message"
+        case .handshake: return "Handshake"
+        case .kapost: return "history.kind.post"
+        case .publicChat: return "history.kind.publicChat"
+        case .kachatName: return "Username"
+        case .kusdtTransfer: return "history.kind.kusdt"
+        case .kusdtSwap: return "history.kind.swap"
+        case .chessMove: return "history.kind.chess"
+        case .arcadeStamp: return "history.kind.arcade"
+        case .coinbase: return "history.kind.mining"
+        case .payment, .other:
+            guard let isOutgoing else { return kind == .payment ? "Moved" : "Transaction" }
+            return isMoved ? "Moved" : (isOutgoing ? "Sent" : "Received")
+        }
+    }
+
+    var color: Color { isOutgoing == nil ? (isPlain ? .secondary : .accentColor) : tint }
+
+    @ViewBuilder
+    var icon: some View {
+        if isPlain {
+            let moved = isMoved || (isOutgoing == nil && kind == .payment)
+            Image(systemName: moved ? "arrow.left.arrow.right.circle.fill"
+                  : (isOutgoing == true ? "arrow.up.circle.fill" : "arrow.down.circle.fill"))
+                .font(.title2)
+                .foregroundColor(color)
+        } else {
+            Image(systemName: kind.icon)
+                .font(.scaled(size: 11, weight: .bold))
+                .foregroundColor(Color(.secondarySystemGroupedBackground))
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(color))
+        }
+    }
+}

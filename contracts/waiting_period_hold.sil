@@ -1,0 +1,28 @@
+// K: what Waiting Period (waiting_period.sil) puts a send in until its time is over.
+//
+// After `wait` (the age of the coin, in DAA score: ten a second) it can go to whoever it was started for, and nowhere
+// else. That needs no signature, so anyone can push it through. Until then, and after, the owner can call it back, to
+// the rule after the one it came from (`home`). The key for that is only known by its hash until it's used.
+
+pragma silverscript ^0.1.0;
+
+contract OnHold(byte[32] recipient, byte[32] cancelKey, byte[37] home, int wait) {
+    int constant MAX_FEE = 10000000;
+
+    entry send() {
+        require(this.ageDaa >= wait);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(blake2b(tx.outputs[0].scriptPubKey) == recipient);
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+
+    entry cancel(pubkey key, sig keySig) {
+        require(blake2b(byte[](key)) == cancelKey);
+        require(checkSig(keySig, key));
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](home));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+}

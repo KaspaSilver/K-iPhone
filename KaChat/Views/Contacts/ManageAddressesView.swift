@@ -2378,6 +2378,7 @@ struct SpendingAddressTransactionHistoryView: View {
             TransactionActionsSheet(
                 transaction: tx,
                 address: entry.address,
+                row: .init(shown(tx).info, moved: shown(tx).moved),
                 onOpenExplorer: { openInExplorer(tx) },
                 onAddToPortfolio: { pendingPortfolioCandidate = $0 }
             )
@@ -2527,8 +2528,8 @@ struct SpendingAddressTransactionHistoryView: View {
         return result
     }
 
-    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
-        var info = tx.direction(for: entry.address)
+    private func shown(_ tx: KaspaFullTransactionResponse) -> (info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool, breakdown: OutgoingBreakdown?) {
+        var info: (isOutgoing: Bool, amountSompi: UInt64)? = tx.direction(for: entry.address)
         // An outgoing row counts what went to other people as Sent, and each of this wallet's
         // other addresses that got change on its own line; all of it to our own addresses is
         // Moved.
@@ -2549,16 +2550,20 @@ struct SpendingAddressTransactionHistoryView: View {
         if let breakdown, info != nil {
             info!.amountSompi = moved ? breakdown.changeTotal : breakdown.toOthers
         }
+        return (info, moved, breakdown)
+    }
+
+    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
+        let (info, moved, breakdown) = shown(tx)
+        let row = AddressHistoryKind(kind: tx.kind, isOutgoing: info?.isOutgoing, isMoved: moved, tint: info?.isOutgoing == true ? .red : .green)
         return HStack(spacing: 12) {
-            Image(systemName: info?.isOutgoing == true ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
-                .font(.title2)
-                .foregroundColor(info == nil ? .secondary : (info!.isOutgoing ? .red : .green))
+            row.icon
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(info == nil ? "Transaction" : (info!.isOutgoing ? (moved ? "Moved" : "Sent") : "Received"))
+                Text(row.title)
                     .font(.caption)
                     .fontWeight(.semibold)
-                    .foregroundColor(info == nil ? .secondary : (info!.isOutgoing ? .red : .green))
+                    .foregroundColor(row.color)
                 if let breakdown, !breakdown.change.isEmpty {
                     ForEach(Array(breakdown.change.enumerated()), id: \.offset) { _, change in
                         Text(verbatim: moved
@@ -2589,6 +2594,9 @@ struct SpendingAddressTransactionHistoryView: View {
                         .font(.subheadline)
                         .fontWeight(.semibold)
                         .foregroundColor(info.isOutgoing ? .red : .green)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                 }
                 // The network fee this transaction paid (inputs minus outputs). Every
                 // transaction has one, whoever sent it; on a received one it is what the

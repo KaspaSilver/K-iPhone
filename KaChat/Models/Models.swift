@@ -933,6 +933,9 @@ struct MessageReplyContent: Codable, Equatable {
     let replyToSender: String
     let replyToPreview: String
     let text: String
+
+    /// An app that doesn't know gifts quotes a gift's link whole, and its code opens the gift.
+    var shownPreview: String { KaspaGiftLink.preview(of: replyToPreview) ?? replyToPreview }
 }
 
 enum MessageReplyCodec {
@@ -1010,6 +1013,7 @@ enum MessageReplyCodec {
             // same way the NSE's `reactionPreviewText` does for push bodies.
             return "Reacted \(reaction.emoji)"
         }
+        if let gift = KaspaGiftLink.preview(of: unwrapped) { return gift }
         if VoiceMessageSniff.isVoiceMessage(unwrapped) {
             return "🎤 Audio message"
         }
@@ -2623,8 +2627,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .chats: return "bubble.left.and.bubble.right"
         case .wallet:
             // Matches KaPay's Wallet tab.
-            if #available(iOS 17, *) { return "wallet.bifold" }
-            return "wallet.pass"
+            return SystemSymbol.name("wallet.bifold", else: "wallet.pass")
         case .addressBook: return "person.text.rectangle"
         case .profile: return "person.crop.circle"
         case .settings: return "gearshape"
@@ -2666,7 +2669,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     static let maxDockItems = 5
     /// Screens reached from inside a dock tab (owner, 2026-12-02), so neither in the dock nor in
     /// Kaspa Hub: Portfolio and Cold Storage on Wallet, Contacts on Chats, Settings on Profile. A link to one
-    /// (`kachat.app/hub/portfolio`) opens it there (`InsideTabRoute`).
+    /// (`.../hub/portfolio`) opens it there (`InsideTabRoute`).
     static let insideTabs: [AppTab: AppTab] = [
         .portfolio: .wallet, .coldStorage: .wallet, .addressBook: .chats, .settings: .profile,
     ]

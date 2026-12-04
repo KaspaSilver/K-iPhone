@@ -134,6 +134,11 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
   and the watch-only one to 1,000, and cut a list that's still too long instead of refusing it. K's own
   caps come off once that's live.
 
+- **2026-12-03 - Who sent a public chat message, in every room push.** K's notifications now show the sender's picture and name. Room pushes
+  carry `sender` (the sender's address) only when they @ someone (`broadcast_push`'s `mention_sender`, push.rs), so an ordinary room message
+  still shows K's icon and a short address. Please send `sender` in every room push, APNs and the FCM data mirror both; `mention: true` stays
+  for mentions alone. Nothing else changes, and older apps ignore it. In the indexer repo: docs/ROOM_PUSH_SENDER.md.
+
 ## Done
 
 - **2026-10-22 - Chess leaderboard periods (This month / All time).** KaChat 77d6038,

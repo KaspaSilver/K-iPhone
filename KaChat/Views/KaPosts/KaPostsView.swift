@@ -6988,10 +6988,10 @@ private struct KaPostCellView: View {
         /// A payment request link in the post: drawn as a card (`KaPostPaymentRequestCard`)
         /// under the text, and left out of the text itself.
         let paymentLink: (request: PaymentRequest, matchedText: String)?
-        /// A Kaspa Hub card's link (`kachat.app/hub/<slug>`): drawn as a card (`KaspaHubLinkCard`)
+        /// A Kaspa Hub card's link (`.../hub/<slug>`): drawn as a card (`KaspaHubLinkCard`)
         /// under the text, and left out of the text itself.
         let hubLink: (tab: AppTab, matchedText: String)?
-        /// A public chat room's link (`kachat.app/broadcast/<room>`): drawn as a card
+        /// A public chat room's link (`.../broadcast/<room>`): drawn as a card
         /// (`PublicRoomLinkCard`) under the text, and left out of the text itself.
         let roomLink: (channel: String, matchedText: String)?
         /// A KaPlay bot challenge link: drawn as a card (`KaPostBotChallengeCard`) under the
@@ -7467,7 +7467,7 @@ private struct KaPostCellView: View {
                         )) { wrapper in
                             LinkActionsSheet(
                                 url: wrapper.url,
-                                // A kachat.app link inside a post opens that post here, in-app.
+                                // One of K's links inside a post opens that post here, in-app.
                                 onOpen: { KaChatLinkRouter.openAnywhere(wrapper.url) },
                                 onCopy: {
                                     UIPasteboard.general.string = wrapper.url.absoluteString
@@ -8219,14 +8219,14 @@ private struct KaPostCellView: View {
         .padding(.top, 2)
     }
 
-    /// The kachat.app link, and nothing else. It used to come with a quoted snippet of the post
+    /// The post's link, and nothing else. It used to come with a quoted snippet of the post
     /// in front, which made "copy" hand over a paragraph rather than a link. The link is the
     /// whole story anyway: it unfurls a preview of the post in every chat app, opens KaChat when
     /// it is installed, and shows the post with download buttons when it is not
     /// (KACHAT_APP_LINKS.md). Shared as a URL so the share sheet treats it as one.
     private func shareURL(remoteId: String) -> URL {
         URL(string: KaChatInternalLink.kaPost(txId: remoteId).universalLinkString)
-            ?? URL(string: "https://kachat.app")!
+            ?? URL(string: "https://\(KaChatInternalLink.universalLinkHost)")!
     }
 
     private func engagementButton(icon: String, count: Int, tint: Color, action: @escaping () -> Void) -> some View {
@@ -8800,9 +8800,6 @@ struct KaPostTipFlow: View {
     var tip: KaPostTip? = nil
     var initialError: String? = nil
     var onTipped: (() -> Void)? = nil
-    /// A chat's Tip: kUSDT goes through the chat's own Send Dollars (its bubble and notice) rather
-    /// than a plain send, so picking it closes this and calls this instead.
-    var onPickKusdt: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var walletManager = WalletManager.shared
@@ -8810,13 +8807,12 @@ struct KaPostTipFlow: View {
     @State private var choice: KaPostsTipAsset?
 
     init(address: String, displayName: String, tip: KaPostTip?, initialError: String?,
-         asset: KaPostsTipAsset?, onTipped: (() -> Void)?, onPickKusdt: (() -> Void)? = nil) {
+         asset: KaPostsTipAsset?, onTipped: (() -> Void)?) {
         self.address = address
         self.displayName = displayName
         self.tip = tip
         self.initialError = initialError
         self.onTipped = onTipped
-        self.onPickKusdt = onPickKusdt
         _choice = State(initialValue: asset)
     }
 
@@ -8892,11 +8888,6 @@ struct KaPostTipFlow: View {
 
     private func pick(_ next: KaPostsTipAsset) {
         Haptics.impact(.light)
-        if next == .kusdt, let onPickKusdt {
-            dismiss()
-            onPickKusdt()
-            return
-        }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = next }
     }
 

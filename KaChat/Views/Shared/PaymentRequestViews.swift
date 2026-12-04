@@ -5,12 +5,8 @@ import UIKit
 
 /// Makes a payment request link: to your chatting or spending address, an exact amount and what
 /// it's for. Copy (or share) the link and send it anywhere; in KaChat it opens Send Kaspa filled
-/// in (`PaymentRequest`, `KaChatInternalLink.paymentRequest`). Made from a 1:1 chat's +
-/// (`recipient`), it is for that person: the button sends it into the chat instead.
+/// in (`PaymentRequest`, `KaChatInternalLink.paymentRequest`).
 struct CreatePaymentRequestView: View {
-    /// The contact it is for (a 1:1 chat): Send Payment Request sends it to them.
-    var recipient: Contact? = nil
-
     enum Destination: Hashable {
         /// A brand-new spending address, never revealed, used or handed out.
         case fresh
@@ -206,16 +202,12 @@ struct CreatePaymentRequestView: View {
 
     private var reviewStep: some View {
         SendStepScreen(title: Text("Review"), onBack: { go(to: .amount) }, onCancel: { dismiss() },
-                       continueTitle: recipient != nil ? "Send Payment Request" : (copied ? "Copied" : "Copy Payment Request"),
+                       continueTitle: copied ? "Copied" : "Copy Payment Request",
                        canContinue: canMake && !isWorking,
-                       secondaryTitle: recipient == nil ? "Show Request As QR" : nil,
+                       secondaryTitle: "Show Request As QR",
                        secondaryIcon: "qrcode",
-                       onSecondary: recipient == nil ? showQR : nil) {
-            if let recipient {
-                send(to: recipient)
-            } else {
-                copy()
-            }
+                       onSecondary: showQR) {
+            copy()
         } content: {
             ScrollView {
                 VStack(spacing: 18) {
@@ -279,18 +271,16 @@ struct CreatePaymentRequestView: View {
                             .multilineTextAlignment(.center)
                     }
 
-                    if recipient == nil {
-                        Button(action: share) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(.accentColor)
-                                .padding(.horizontal, 18)
-                                .padding(.vertical, 10)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!canMake || isWorking)
+                    Button(action: share) {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.accentColor)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Capsule().fill(Color.accentColor.opacity(0.15)))
                     }
+                    .buttonStyle(.plain)
+                    .disabled(!canMake || isWorking)
 
                     Text("Anyone who opens it in K gets Send Kaspa with this filled in, and sees it was made by your chatting address (signed with its key).")
                         .font(.footnote)
@@ -338,24 +328,6 @@ struct CreatePaymentRequestView: View {
 
     /// Sends the request into the chat as a message: it shows there as a Payment Request card,
     /// which they tap to pay.
-    private func send(to contact: Contact) {
-        // two taps in one frame would each reserve a fresh address
-        guard !isWorking else { return }
-        isWorking = true
-        errorMessage = nil
-        Task {
-            guard let request = await makeRequest() else { isWorking = false; return }
-            do {
-                try await ChatService.shared.sendMessage(to: contact, content: request.shareURLString, feeOverride: nil)
-                Haptics.success()
-                dismiss()
-            } catch {
-                isWorking = false
-                errorMessage = UserFacingError.message(for: error)
-            }
-        }
-    }
-
     private func copy() {
         // two taps in one frame would each reserve a fresh address
         guard !isWorking else { return }
@@ -396,7 +368,7 @@ struct CreatePaymentRequestView: View {
     }
 }
 
-/// A payment request as a QR: its kachat.app link, so an iPhone's camera opens KaChat on Send,
+/// A payment request as a QR: its https link, so an iPhone's camera opens KaChat on Send,
 /// filled in. (Until 2026-11-21 a request to a spending address held a `kapay://pay/` link for
 /// KaPay; KaPay is retired and KaChat pays every request itself, and still opens those links.)
 private struct PaymentRequestQRSheet: View {
@@ -515,6 +487,13 @@ struct PaymentRequestSummary: View {
                 .textCase(.uppercase)
             Text(verbatim: "\(request.amountText) \(KaspaUnit.symbol)")
                 .font(.headline)
+            // above the memo, which is whatever its maker typed
+            if request.creator == nil {
+                Label("Not signed: who made this request can't be confirmed.", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !request.memo.isEmpty {
                 Text(verbatim: request.memo)
                     .font(.subheadline)
@@ -539,10 +518,6 @@ struct PaymentRequestSummary: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
-            } else {
-                Label("Not signed: who made this request can't be confirmed.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundColor(.orange)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -862,10 +837,21 @@ struct KaPostPaymentRequestCard: View {
 struct PaymentRequestSheetPresenter: ViewModifier {
     @ObservedObject private var router = PaymentRequestRouter.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @State private var shown: PaymentRequest?
+
+    /// After a post, profile or search over the tabs has closed: it would sit on top of it (audit 2026-12-04 M11).
+    private func take() {
+        guard let request = router.pending else { return }
+        router.pending = nil
+        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { shown = request }
+    }
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $router.pending) { request in
+            .onAppear { take() }
+            .onChange(of: router.pending) { _ in take() }
+            .sheet(item: $shown) { request in
                 if request.isOwn {
                     OwnPaymentRequestView(request: request)
                         .environmentObject(settingsViewModel)

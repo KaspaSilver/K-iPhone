@@ -732,10 +732,10 @@ struct GroupChatDetailView: View {
                     // Clear the compose bar (now hosted in the ScrollView's bottom safeAreaInset, so
                     // this button's ZStack extends down behind it): ~76pt for the composer, plus an
                     // allowance when the reply banner + mention row are stacked above it too.
-                    .padding(.bottom, 76 + (groupChatService.replyingTo != nil ? 60 : 0))
+                    .padding(.bottom, 76 + (groupChatService.reply(in: group.id) != nil ? 60 : 0))
                     .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     .animation(.easeInOut(duration: 0.2), value: isBottomAnchorVisible)
-                    .animation(.easeInOut(duration: 0.2), value: groupChatService.replyingTo != nil)
+                    .animation(.easeInOut(duration: 0.2), value: groupChatService.reply(in: group.id) != nil)
                 }
                 }
             }
@@ -1061,11 +1061,11 @@ struct GroupChatDetailView: View {
                     .foregroundColor(.red)
                     .padding(.horizontal)
             }
-            if let editing = groupChatService.editingMessage {
+            if let editing = groupChatService.editing(in: group.id) {
                 editBanner(for: editing)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
-            } else if let reply = groupChatService.replyingTo {
+            } else if let reply = groupChatService.reply(in: group.id) {
                 replyBanner(for: reply)
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
@@ -2029,7 +2029,7 @@ struct GroupChatDetailView: View {
         errorMessage = nil
         // Editing: the composer's text replaces the message being edited - one edit
         // transaction, no new bubble.
-        if let editing = groupChatService.editingMessage {
+        if let editing = groupChatService.editing(in: group.id) {
             feeOverrideSompi = nil
             feeEstimateSompi = nil
             Task {
@@ -2044,9 +2044,10 @@ struct GroupChatDetailView: View {
         let feeOverride = feeOverrideSompi
         feeOverrideSompi = nil
         feeEstimateSompi = nil
+        let reply = groupChatService.takeReply(in: group.id)
         Task {
             do {
-                try await groupChatService.sendGroupMessage(text, to: group.id, feeOverride: feeOverride)
+                try await groupChatService.sendGroupMessage(text, to: group.id, feeOverride: feeOverride, replyTo: reply)
             } catch {
                 errorMessage = UserFacingError.message(for: error)
             }
@@ -2096,6 +2097,9 @@ struct GroupChatDetailView: View {
         guard let pendingPhotoImage, !isSendingPhoto, nextcloudStaged?.isUploading != true else { return }
         isSendingPhoto = true
         errorMessage = nil
+        // whose it is: making it smaller can outlast the account (audit 2026-12-04 M9)
+        let owner = walletManager.currentWallet?.publicAddress
+        let reply = groupChatService.takeReply(in: group.id)
         Task {
             // "Via Nextcloud": the upload ran while the photo or video waited in the composer
             // (`startNextcloudUpload`), and send stays disabled until it finishes. The share link
@@ -2109,7 +2113,7 @@ struct GroupChatDetailView: View {
                     return
                 case .ready(let shareURL):
                     do {
-                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id)
+                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner)
                         await MainActor.run {
                             self.clearPendingPhoto()
                             self.isSendingPhoto = false
@@ -2159,7 +2163,9 @@ struct GroupChatDetailView: View {
                     imageData,
                     to: group.id,
                     fileName: gifData != nil ? "animation.gif" : "photo.jpg",
-                    mimeType: gifData != nil ? "image/gif" : "image/jpeg"
+                    mimeType: gifData != nil ? "image/gif" : "image/jpeg",
+                    replyTo: reply,
+                    owner: owner
                 )
                 await MainActor.run {
                     self.clearPendingPhoto()
@@ -2181,14 +2187,16 @@ struct GroupChatDetailView: View {
         guard let recording = recorder.takeRecording() else { return }
         nextcloudVoiceRequested = false
         feeEstimateSompi = nil
+        let owner = walletManager.currentWallet?.publicAddress
+        let reply = groupChatService.takeReply(in: group.id)
         Task {
             switch recording {
             case .onChain(let parts):
                 do {
                     if parts.count > 1 {
-                        try await groupChatService.sendGroupVoiceNoteParts(parts, to: group.id, mimeType: "audio/webm")
+                        try await groupChatService.sendGroupVoiceNoteParts(parts, to: group.id, mimeType: "audio/webm", owner: owner)
                     } else if let only = parts.first {
-                        try await groupChatService.sendGroupAudio(only, to: group.id, fileName: "voice.webm", mimeType: "audio/webm")
+                        try await groupChatService.sendGroupAudio(only, to: group.id, fileName: "voice.webm", mimeType: "audio/webm", replyTo: reply, owner: owner)
                     }
                 } catch {
                     await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
@@ -2223,12 +2231,12 @@ struct GroupChatDetailView: View {
                         }
                     }
                     if let shareURL {
-                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id)
+                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner)
                         return
                     }
                     // No share link: the on-chain fallback (payload-capped, so a long recording
                     // arrives cut short - the same trade-off as 1:1's fallback).
-                    try await groupChatService.sendGroupAudio(fallback, to: group.id, fileName: "voice.webm", mimeType: "audio/webm")
+                    try await groupChatService.sendGroupAudio(fallback, to: group.id, fileName: "voice.webm", mimeType: "audio/webm", replyTo: reply, owner: owner)
                 } catch {
                     await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
                 }
@@ -3312,7 +3320,7 @@ private struct GroupMessageBubbleRow: View {
                 .font(.caption2)
                 .fontWeight(.semibold)
                 .foregroundColor(.accentColor)
-            Text(GroupMentionCodec.decodeForDisplay(reply.replyToPreview, members: group.members, resolveDisplayName: resolveDisplayName(for:)))
+            Text(GroupMentionCodec.decodeForDisplay(reply.shownPreview, members: group.members, resolveDisplayName: resolveDisplayName(for:)))
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .lineLimit(2)

@@ -451,12 +451,12 @@ private struct OnScreenPresence: ViewModifier {
 extension Notification.Name {
     /// Opens a .kachat name's screen (from a notification or a link; KaPay's).
     static let openKachatName = Notification.Name("openKachatName")
-    /// Opens a Kaspa Hub card's section (a `kachat.app/hub/<slug>` link); the tab is
+    /// Opens a Kaspa Hub card's section (a `.../hub/<slug>` link); the tab is
     /// `PendingTabRoute.pending`, which also covers a cold start.
     static let openHubSection = Notification.Name("openHubSection")
 }
 
-/// A Kaspa Hub card's link (`kachat.app/hub/<slug>`) drawn in a KaPost and its composer, in
+/// A Kaspa Hub card's link (`.../hub/<slug>`) drawn in a KaPost and its composer, in
 /// KaPost's own card style (as `KaPostPaymentRequestCard`): the card's icon, "Kaspa Hub", its name
 /// and what it holds, and Open, which opens that section in K. Holding it opens a half sheet of
 /// tiles (Copy Link, Open), as every long-press menu in the app. Chats draw the same link as their

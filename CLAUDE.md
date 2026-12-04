@@ -84,7 +84,7 @@ it could from 2026-11-28): there is no switch, and anyone who had it off has it 
 balance at exactly 0 KAS is a "Tap To Fund Your Chatting Address" button instead
 (`FundChattingAddressButton`, owner 2026-11-28): the Buy half sheet with Receive Kaspa too (the Chatting Address QR, to copy it; `buyKaspaFlow(offersReceive:)`), buying with Crypto or Debit Card landing on the
 Chatting Address. A section's link is
-`https://kachat.app/hub/<slug>` (`AppTab.linkSlug`, fixed words: contacts, portfolio,
+`https://share.kdigitalfreedom.app/hub/<slug>` (`AppTab.linkSlug`, fixed words: contacts, portfolio,
 cold-storage, usernames, kapost, kaplay, websites, explorer, kasshi; also `kachat://hub/<slug>`), which opens
 that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **A public room's link** is a card in posts and their composer too (owner,
 2026-12-02, `PublicRoomLinkCard`: Join, or Open once it's in your list); a room's Share this room
@@ -111,7 +111,7 @@ remembered per account and site, `kachat_site_connections_<wallet>`); `signMessa
 `WithdrawKaspaView` on its Review (`siteHost`, `onSent`: address, amount and From fixed). One
 sheet at a time, 3 s after a decline; a sheet closed without an answer is a 4001. Chats draw it as
 their internal link card with the card's own icon, KaPost as `KaspaHubLinkCard` (posts and the
-composer). The site serves `/hub/<slug>` and lists `/hub/*` for the app (web_site/server, redeploy). A section opened from the Hub stays alive, hidden, when you leave it
+composer). The site serves `/hub/<slug>` and lists `/hub/*` for the app (KACHAT_APP_LINKS.md). A section opened from the Hub stays alive, hidden, when you leave it
 (audit 2026-11-21 #28): KaPost, KaPlay, .kachat, the Explorer and Cold Storage come back exactly
 as left (Chats, Wallet, Contacts, Settings and Websites still close). Hidden sections pause their
 polling through the `hubSectionHidden` environment value and `onScreenPresence(appear:disappear:)`,
@@ -160,7 +160,7 @@ Kaspa and kUSDT logos together and what everything is worth), opening Assets (`W
 Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), Backup Hygiene when due, and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
 (`YourDomainsCard`, labeled Your Usernames since 2026-11-23: the account's .kachat names, opening
 `KachatLiveDomainsTab`, whose empty state says No usernames yet and Claim a Username) and Buy/Sell
-History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, all four squares, two across (`WalletSquare`; rows before) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
+History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, and Kaspa Gifts and Covenants last, as squares, three across so all of Wallet fits one screen (owner, 2026-12-03; `WalletSquare`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
 every portfolio is worth beside it). Neither is a Kaspa Hub section any more, nor is Contacts, which opens from Chats' top left (`AppTab.insideTabs`,
 `AppTab.home`); their `hub/…` links open them there (`InsideTabRoute`).
 Send, Receive, Request Payment, Swap and Buy (see "Swap") rise out of Transact, a wide pill at the bottom center (owner, 2026-12-02: `actionsMenu`, a
@@ -297,6 +297,13 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   30 min), and every app banner (chats, groups, rooms, KaPost, Received KAS) first checks
   `InAppBanner.pushArrived`. That covers the push you tapped to open K, which has left
   Notification Center.
+- **A message's notification shows who sent it** (owner, 2026-12-03, as Discord): their picture, K's icon small in its corner; K's person glyph for someone without
+  one, a bot's symbol. 1:1 messages and payments, groups and public chats (there the sender's name is the title, the place under it), pushes and
+  K's own banners alike. Nothing else (Posts, wallet, usernames, Message Requests). `MessageNotification.dressed` (Utilities, also in the notification extension)
+  builds it from an `INSendMessageIntent`, never donated. It needs the Communication Notifications capability on the App ID and `NSUserActivityTypes` in Info.plist.
+  The extension can't look anyone up: `SenderPictureSync` (KNSAvatarView.swift) keeps small copies in the App Group, a folder per account (`SenderPictures`), from
+  what the phone already holds. Read a room's or group's sender with `MessageNotification.senderName(of:)`, not `subtitle`. Room pushes other than mentions
+  carry no `sender` until the indexer sends it (INDEXER_HANDOFF.md 2026-12-03), so they keep K's icon; `simctl push` doesn't run the extension.
 - Only something that just happened rings (owner, 2026-11-25): every banner K posts itself checks
   the age of what it announces. Chats, groups, rooms and dollar notices: 3 minutes
   (`InAppBanner.isRecent`); KaPost: 10 minutes; Received KAS from the catch-up: 3 minutes by
@@ -362,7 +369,7 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   - Swipe left to hide. An address holding Kaspa never hides.
   - Top right: Address Visibility only. The account's own actions (kpub, rename, alerts, remove)
     are on its card on the list (owner, 2026-11-27).
-  - The floating + asks Regular Address or Quantum-Protected Address (scanned from the unit), in the action button's panel.
+  - The floating + asks Regular Address or Quantum-Protected Address (scanned from the unit), in the action button's panel: the camera opens at once, a wrong code says why over it, then its name; its number on the unit is in the card's ⋮, owner 2026-12-03 (`QRScannerView(isStep:refusal:)`).
   - Pulling down runs Discover Addresses, with the count under the Total Balance.
   - An address's page shows the full address on its card and has no Send / Receive bar.
 - **KasSigner multisig** (owner, 2026-12-03, mainnet only): a Cold Storage wallet that spends only with M of its N KasSigners
@@ -383,6 +390,10 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
     sends change to a fresh address of its own branch. Cosigners are numbered from 0, as on the unit.
   - Signing: one KasSigner after another scans the code, and K reads each reply; the next code carries the signatures so far. A spend waits in the
     wallet until it's sent or deleted; one a cosigner has sent reads Already sent (`MultisigManager.gone`), never deleted by itself. Its strings are English until the owner settles the design.
+  - **Its screen is a Cold Storage account's** (owner, 2026-12-03, `MultisigWalletView`): Total Balance, then each address on `ManagedAddressCard` with
+    Copy, Send (from that address alone), Receive, Rename, Hide and history (`ColdStorageAddressTransactionHistoryView(multisigWallet:)`), and Address Visibility.
+    The + adds the next receive address (never more than 20 unused in a row: no signer's K looks further) and has Paste / Scan Transaction and Send from All
+    Addresses. Change and other signers' addresses show while they hold Kaspa. Names and hiding are by `MultisigPlace.key`. No quantum tag: every signer has the keys in the descriptor.
   - **One KasSigner holding several seeds works** (owner, 2026-12-03): it signs with the seed in use, so you sign, pick the next seed and scan again.
     The wallet is made on the unit (Create Multisig, Use Loaded Seed for each key) and K scans its descriptor. `MultisigWallet.isAllMine` (Keys: All the Keys Are Mine) hides everything about other signers.
   - **Other people copy and paste** (owner, 2026-12-03: no chat integration; the cards, Send in Chat, the signers' chat and whose turn it is, built the
@@ -523,6 +534,19 @@ an address to my list if I explicitly added one"):
 - A one-time cleanup per account (`kachat_spending_autoCleanupV1_<wallet>`) hid the empty, used
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
+
+**Rules from the 2026-12-04 audit (fixed 2026-12-04, AUDIT_2026-12-04.md):**
+- A reply and an edit belong to the chat they were started in: `startReplyTo(_:in:)`, `reply(in:)`, `takeReply(in:)`, `editing(in:)`, groups by their id.
+  A send carries a reply only when its composer passes `replyTo:`; never read `replyingTo` in a send. Anything slow before a send passes `owner:`.
+- Waiting Period: cancelled and sent are `pending` until the accepted spend says which (`settle`), and a coin this phone didn't spend stays in `lookUp`
+  until its spend is found, then `follow` walks the chain. Never clear either for a failed read. No address is handed out for a wait that couldn't be read.
+- A gift ends on a whole hour plus 0 to 3 ms (`KaspaGiftSlots`), so the words alone find it. Never change those.
+- `WaitingPeriodManager` and `KaspaGiftManager` are `reset()` on Log Out and Delete Account; a send on hold keeps its reminder through both Log Out and a switch.
+  `BackgroundTaskManager` wakes K for a hold's end and nothing else.
+- Multisig: `setOwn` changes whose key is yours (each branch has its own count); `imported` is cleared wherever the keys step makes the wallet.
+- A history row's Add to Portfolio takes the row's own amount (`TransactionActionsSheet.row`), never the transaction read alone.
+- Who is hidden in a room is in the App Group (`shared_room_hidden_v1`), and checked on every path that shows a message @'ing you.
+- A symbol newer than iOS 16 goes through `SystemSymbol.name(_:else:)`. Web pages are read by `PageHead`, in one pass; no patterns over a page.
 
 **Rules from the 2026-12-03 audit (fixed 2026-12-03, AUDIT_2026-12-03.md):**
 - A chat is swapped for another in place (`ChatDetailView`, `.openChat`): what waits in the composer (tip, photo, edit,
@@ -1180,15 +1204,9 @@ panel follows its button, its rows closing up when there are too many for the sc
 panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMenu.Item.next`). What another choice asks next
 (which dollars, on chain or Nextcloud) is still a half sheet, with Cancel:
 
-- **1:1 order:** Send Kaspa, Send Dollars, Tip (not in your own chat), Camera, Photo, GIF, Voice Message, File (Nextcloud only), Request
-  Payment, Play Chess, and Send Handshake where needed (only where first contact still needs one).
-- **Tip** (2026-11-23): the same as a KaPost's Tip, set in Settings > Chats & Posts > Tipping
-  (`KaPostsSettingsView`; Posts' own section of that page keeps the cool
-  down): Tip In picks Kaspa, kUSDT (the chat's Send Dollars) or asking (`KaPostTipFlow`); a Kaspa
-  tip with a default amount (`KaPostsSettingsView.instantTip`, at most 10 KAS) waits in the
-  composer as a Tip card until the send button (owner, 2026-11-23: never straight from the +; the
-  trash takes it back), then goes from Tips From; with no default, `KaPostTipSheet` asks the amount. It is an ordinary payment in the chat: no post,
-  nothing counted.
+- **1:1 order:** Send Kaspa, Send Dollars, Camera, Photo, GIF, Voice Message, File (Nextcloud only), Play Chess, and Send Handshake where needed (only where first contact still needs one).
+- **No Tip and no Request Payment there** (owner, 2026-12-04: redundant). Tips are on posts and profiles, set in Settings > Chats & Posts > Tipping; a payment request is made in Wallet >
+  Transact and its link pasted in a chat.
 - **Send Dollars** (2026-11-20): a half sheet after the + asks "Which stablecoin are you sending?" (`DollarTokenChooser`, every
   `isDollarStable` token: kUSDT today, so other stablecoins join the list later), then `TokenSendView`
   with the chat as the recipient (`init(token:chatRecipient:name:)`): no To step, From with a "To
@@ -1547,14 +1565,14 @@ Where the steps start:
 Every payment request is paid here, on Send Kaspa with it filled in, wherever it was tapped,
 pasted or scanned (since 2026-11-21: KaPay is retired, so `KaPayHandoff` is gone;
 `KaChatLinkRouter.openPaymentRequest`). Your own request shows itself. A request's QR holds its
-kachat.app link; `kapay://pay/...` links older apps made still open here.
+https link; `kapay://pay/...` links older apps made still open here.
 
 Every send has a **From** step: Chatting Address (the default) or Choose an Address
 (`OwnAddressList`: every address of the account, each marked Used or Unused), so it is always
 plain which address the Kaspa leaves. Request Payment (`CreatePaymentRequestView`) is steps
 too: "Where do you want to be paid?" (Fresh Address, or Choose an Address with `OwnAddressList`
 on the screen), "How much?" on the keypad, then a review with the memo; its bottom button is Copy
-Payment Request (Share sits under the memo), or Send Payment Request when it was opened from a chat. There is no "primary spending
+Payment Request (Share sits under the memo). There is no "primary spending
 address" in the UI and no Chats Payment Privacy (removed 2026-10-13: no fresh-address offers to
 contacts; payments go to the contact's chatting address; other clients' `addr_pool` envelopes are
 swallowed). A 1:1 chat payment From a spending address is a plain transfer plus a `payment_notice`
@@ -1576,7 +1594,8 @@ each keystroke is saved, an empty name goes back to the default, and the keyboar
 it. The same on Manage kUSDT, Cold Storage's address cards and its account cards. The history page puts the
 full address on its card and has no Send / Receive (kept only when a notification opened it,
 `showsSendReceive`). A transaction there offers Add to Portfolio, as Cold Storage's does (owner,
-2026-11-30). History opens on the last list read for that address while K runs
+2026-11-30). Every address's history (Chatting Address, Manage Addresses, Cold Storage, multisig) says what each transaction was, with its icon, as the
+Explorer tells it (owner, 2026-12-03: `AddressHistoryKind`, `tx.kind`): K Message, Post, Swap…; a payment is Sent, Received or Moved. History opens on the last list read for that address while K runs
 (`AddressHistoryMemory`, also Cold Storage's), else the newest 25 first, then up to 200; a history
 page's retry takes a fresh connection (`fetchFullTransactionsResult`: a quietly dead pooled
 connection held every try, and only a force close brought history back).
@@ -1601,6 +1620,34 @@ to it (`KaspaRpcTransaction.pays(to:)`): a Max send leaves no empty quantum addr
 | `SwipeUpToSendScrollView` | Wallet's Send Kaspa and a spending address's Send (as in KaChat Wallet): swipe the bottom bar up about a third of the way and the whole screen rises into a full-screen BlockDAG (`BlockDAGAnimationView`) while sending, then Sent with the transaction, or Failed with the error and Try Again. Draws its own header (`SendStepHeader`; with `onBack`, Back and Cancel - the Review step). Debug builds launched with `KACHAT_FAIL_SEND=1` fail every send (`SendFailureSimulation`). Also the chat's Send KAS sheet. `dismissSystemKeyboard()` puts any keyboard away |
 
 Change these pieces rather than one screen, so the screens stay matched.
+
+- **Gift Kaspa** (owner, 2026-12-04; link only since 2026-12-03's "strictly just be link based": nothing in a chat's + or as a chat card): K's first hot-wallet covenant.
+  Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on the amount with From (a tap changes it) and how long there is to open it (an hour to a year, a week to start
+  with) on one screen, then the Review, then straight to its QR code with Copy Link under it (`KaspaGiftQR`), no Sent screen. Someone with K scans it with Receive's **Receive Kaspa
+  Gift** (`KaspaGiftReceiveView`, Paste too); anyone else opens the link, which says how to get K. The first to open it gets it, on their Chatting Address. Not opened in time, it
+  comes back the next time K is open. **No indexer may have a part in it** (owner).
+  Wallet's **Kaspa Gifts** square (`KaspaGiftsView`) keeps every gift given for good: what's still waiting in all, each one's state, its QR code again, Take It Back.
+  At its bottom, Send (Gift Kaspa) on the left and Receive (the camera) on the right (owner, 2026-12-04).
+  `KaspaGift` (the script, byte for byte what silverc makes of `contracts/kaspa_gift.sil`), `KaspaGiftLink` (a one-time key made from the words; its code is after the `#`, so
+  the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
+  from the words, finds sends whose answer was lost and takes expired ones back), Views/Contacts/KaspaGiftViews.swift, MESSAGING.md "Kaspa Gifts". What's shown is only what the node says.
+  A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
+  **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
+
+- **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Wallet square holding rules for your Kaspa that the network itself keeps, a row for each kind
+  (`MoneyRulesView`, Views/Contacts/MoneyRulesViews.swift). The first is **Waiting Period** (`WaitingPeriodsView`): every send from it waits 10 minutes to a week and can be cancelled
+  until it leaves. **No indexer may have a part in it**, as with gifts.
+  `WaitingPeriod` (the scripts, byte for byte what silverc makes of `contracts/waiting_period*.sil`, and its three transactions), `WaitingPeriodManager` (what each rule holds, sends on
+  hold, `run()` on every activation, on the beat and in the background task: it lets through the ones whose wait is over by the node's DAA score). Adding Kaspa is Send Kaspa to
+  the rule's address (`WithdrawKaspaView(recipientIsFixed:)`); sending from it is Send Kaspa with `rule:` (no From, no fee to pick, ends "On Hold"). Take Out is a send to your own
+  Chatting Address, waiting like any other. **Quantum resistant after every send** (owner, 2026-12-04): a wait is a chain of 1,000 addresses, each naming the next, and what isn't sent, or
+  comes back from a cancel, can only go to the next, whose key nobody has seen; `moveOn` takes along whatever is left on one already used. Never put Kaspa on a rule below the current one
+  (`depositAddress`). Keys are `CovenantKeys.root()`'s, from the words: never from the chatting key, which is on chain (gift links too). Everything comes back from the words, so
+  `WaitingPeriod.choices` (add, never change or drop), `chainLength` and the key names can never change.
+  K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens the rules: `MoneyRulesRoute`). A send found that this phone didn't start
+  warns. It can't protect from someone with the seed, and its screen says so.
+  **Check any change to the scripts or their spends** with `WaitingPeriodSelfTest` and `scripts/waiting_period_check` (Kaspa's own script engine; it signs as a thief with the key).
+  Debug builds launched with `KACHAT_FAKE_WAITING=1` show 100 KAS that isn't there under two rules and send nothing.
 
 ### Swap
 
@@ -1789,7 +1836,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 | `GROUP_MESSAGES_INDEXER.md` | Server handoff: the batched group-message read (`POST /group-messages/by-blinded-group-ids`) and the `since` reads (`/group-messages/since`, `/group-control/since`) the app polls for live group traffic while open; both fall back to the older paths (per-member GETs, the block stream) on an indexer without them |
 | `ARCADE.md` | KaPlay's arcade (Snake, 2048): the `#kplay-arcade` stamp, SplitMix64 and both games' exact rules with test vectors (the indexer replays every stamp), the `/arcade/leaderboard` endpoint and `kachatarcade://` challenges |
 | `ONLINE_CHESS.md` | Online Chess (5.1): public 1v1 and 8-player knockout tournaments in Arcade > Chess, every move a transaction in the `chess-arena` room, no referee (deterministic rules in `ChessTournamentEngine`), chain-time clocks with allowances; leaderboard handoff for the indexer. The feature is back in the app since 2026-11-21 (phases 3 and 4); this is its server contract |
-| `KACHAT_APP_LINKS.md` | The kachat.app link site (`web_site/server/`): every shared link is `https://kachat.app/...` - Open Graph previews everywhere, Universal/App Links into the app, post-only page with download buttons without it |
+| `KACHAT_APP_LINKS.md` | Share links: every shared link is `https://share.kdigitalfreedom.app/...` since 2026-12-04 (owner; `kachat.app` before, still opened). The live site is the `links/` folder of the `KaChat-Home-Website` repo, not `web_site/server/`. Previews everywhere, Universal/App Links into the app, download buttons without it |
 | `STATS_INDEXER.md` | Server handoff: `GET /stats`, the per-category transaction counts (messages, payments, groups, public chats, KaPosts, chess...) behind KaChat Stats. The iPhone screen left 2026-10-24, came back 2026-11-21 and left again 2026-11-25 for the Explorer's K Activity card, which will read this endpoint; home.kachat.app reads it too |
 | `STATS_WINDOWS_FIX.md` | The short server ask: 24h/7d windows for the six chat-side `/stats` categories (messages, handshakes, payments, groups, self-stash), which today send `total` only. Hand this over on its own; `STATS_INDEXER.md` is the contract behind it |
 | `KACHAT_NAMES.md` | Design of `.kachat` names on Kaspa covenants: gap registry (uniqueness), commit-wait-register, name UTXO with trustless list/buy, offers, address-keyed profiles, indexer + app work, phased plan |

@@ -635,8 +635,6 @@
 "Paid to your spending address" = "Trả vào địa chỉ chi tiêu của bạn";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "Yêu cầu người này một số tiền chính xác, kèm mục đích.";
-"Send Payment Request" = "Gửi yêu cầu thanh toán";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Nhận tên người dùng";
 "What Tip sends, on a post and in a chat." = "Thứ mà Tip gửi, trên bài đăng và trong cuộc trò chuyện.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Tip cho liên hệ này, theo thiết lập trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip gửi kUSDT đến địa chỉ trò chuyện của họ. Tiền tip bằng kUSDT không được tính trên bài đăng.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Chọn thứ mà Tip gửi trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Không gửi được tiền tip: mạng chỉ nhận tiền tip từ %@ trở lên. Hãy đổi tiền tip mặc định trong Cài đặt > Trò chuyện & Bài viết > Tip.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Tiền tip từ Chatting Address được tính trên bài đăng và bạn có tên trong danh sách người tip. Từ địa chỉ khác, tiền tip là riêng tư: tác giả nhận và thấy trong cuộc trò chuyện, nhưng không tính trên bài đăng và không nêu tên bạn. Tiền tip trong cuộc trò chuyện cũng được gửi từ đây.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Tiền tip từ Chatting Address được tính trên bài đăng và bạn có tên trong danh sách người tip. Từ địa chỉ khác, tiền tip là riêng tư: tác giả nhận và thấy trong cuộc trò chuyện, nhưng không tính trên bài đăng và không nêu tên bạn.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "Chọn nội dung hiển thị";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "Đã bày tỏ cảm xúc với tin nhắn của bạn";
 "Reacted to their message" = "Đã bày tỏ cảm xúc với tin nhắn của họ";
 "You reacted to a message" = "Bạn đã bày tỏ cảm xúc với một tin nhắn";
-"Send Tip" = "Gửi tiền tip";
 "Stop Recording" = "Dừng ghi âm";
 "Send Voice Message" = "Gửi tin nhắn thoại";
 "Delete 1 Chat?" = "Xóa 1 cuộc trò chuyện?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "Quét một địa chỉ KCC-3 từ màn hình địa chỉ của KasSigner.";
 "Stop Watching" = "Ngừng theo dõi";
 "Removes this quantum address from the account. Scan it again to add it back." = "Xóa địa chỉ lượng tử này khỏi tài khoản. Quét lại để thêm lại.";
-"Quantum-Resistant Address" = "Địa chỉ chống lượng tử";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "Trên KasSigner, mở địa chỉ KCC-3 bạn muốn và quét mã QR của nó. Khóa của nó ở lại trên thiết bị cho đến khi địa chỉ chi tiêu.";
 "Address Number on KasSigner" = "Số địa chỉ trên KasSigner";
 "Add Quantum Address" = "Thêm địa chỉ lượng tử";
 "The address number must be a whole number." = "Số địa chỉ phải là số nguyên.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "Cần KasSigner v1.1 trở lên, phiên bản ký được địa chỉ chống lượng tử (KCC-3).";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "KasSigner không trả về script khóa cho địa chỉ chống lượng tử này, nên giao dịch sẽ không được phát lên mạng. Hãy kiểm tra thiết bị đang chạy KasSigner v1.1 trở lên và có địa chỉ này.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "Giao dịch đã ký thêm các điều khoản covenant mà lần gửi này chưa từng yêu cầu, nên sẽ không được phát lên mạng.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "Nhóm trò chuyện";
 "Search group chats" = "Tìm nhóm trò chuyện";
 "No group chats yet" = "Chưa có nhóm trò chuyện nào";
+"Scan the KCC-3 address QR on your KasSigner" = "Quét mã QR địa chỉ KCC-3 trên KasSigner của bạn";
+"Name This Address" = "Đặt tên cho địa chỉ này";
+"history.kind.message" = "Tin nhắn K";
+"history.kind.post" = "Bài viết";
+"history.kind.publicChat" = "Trò chuyện công khai";
+"history.kind.kusdt" = "Chuyển kUSDT";
+"history.kind.swap" = "Hoán đổi";
+"history.kind.chess" = "Nước cờ vua";
+"history.kind.arcade" = "Điểm Arcade";
+"history.kind.mining" = "Phần thưởng đào";
+"Gift Kaspa" = "Tặng Kaspa";
+"Kaspa Gift" = "Quà Kaspa";
+"Kaspa gift" = "Quà Kaspa";
+"Sent you a Kaspa gift" = "Đã gửi cho bạn một món quà Kaspa";
+"A gift needs at least %@." = "Một món quà cần ít nhất %@.";
+"You're giving" = "Bạn đang tặng";
+"On its way…" = "Đang đến…";
+"Not opened. It's coming back to you." = "Chưa được mở. Đang quay lại với bạn.";
+"Not opened yet. Yours again on %@." = "Chưa được mở. Lại là của bạn vào %@.";
+"Opened" = "Đã mở";
+"This gift isn't there any more. It may have been opened or gone back." = "Món quà này không còn nữa. Có thể nó đã được mở hoặc quay lại.";
+"Sign in again to do this." = "Hãy đăng nhập lại để làm việc này.";
+"Your gift came back" = "Quà của bạn đã quay lại";
+"How long do they have to open it?" = "Họ có bao lâu để mở?";
+"Choose a Date" = "Chọn ngày";
+"Gift Link" = "Liên kết quà";
+"The first to open it gets it." = "Ai mở trước thì nhận.";
+"Nobody opened your gift link, so %@ is yours again." = "Không ai mở liên kết quà của bạn, nên %@ lại là của bạn.";
+"Opening…" = "Đang mở…";
+"Take It Back" = "Lấy lại";
+"It's yours again." = "Quà lại là của bạn.";
+"This gift is still on its way. Give it a moment." = "Món quà này vẫn đang trên đường. Hãy đợi một chút.";
+"This is your own gift link. Nobody has opened it yet." = "Đây là liên kết quà của chính bạn. Chưa ai mở.";
+"Someone sent you a Kaspa gift." = "Có người gửi cho bạn một món quà Kaspa.";
+"It's yours. It's on your Chatting Address." = "Quà là của bạn. Nó nằm ở địa chỉ trò chuyện của bạn.";
+"This gift has already been opened." = "Món quà này đã được mở.";
+"This gift wasn't opened in time, so it went back." = "Món quà này không được mở kịp nên đã quay lại.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Một món quà Kaspa đang chờ bạn. Tạo tài khoản hoặc đăng nhập để mở.";
+"Kaspa Gifts" = "Quà Kaspa";
+"Receive Kaspa Gift" = "Nhận quà Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Quét trong K bằng Giao dịch > Nhận > Nhận quà Kaspa, hoặc gửi liên kết: không có K vẫn dùng được. Ai mở trước thì nhận Kaspa.";
+"No Gifts Yet" = "Chưa có quà nào";
+"Give one with Send. It shows here until it's opened, or yours again." = "Tặng một món bằng Gửi. Quà hiện ở đây, kể cả khi đã mở hoặc lại là của bạn.";
+"Waiting to Be Opened" = "Đang chờ mở";
+"Take This Gift Back?" = "Lấy lại món quà này?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "Liên kết và mã QR sẽ ngừng hoạt động, Kaspa về địa chỉ trò chuyện của bạn.";
+"Scan the gift's QR code, or paste its link" = "Quét mã QR của quà hoặc dán liên kết";
+"This isn't a Kaspa gift." = "Đây không phải quà Kaspa.";
+"Yours again" = "Lại là của bạn";
+"Your Gift Is Ready" = "Quà của bạn đã sẵn sàng";
+"Not opened by %@, it's yours again." = "Nếu chưa mở trước %@, quà lại là của bạn.";
+"You'll find it again in Wallet > Kaspa Gifts." = "Bạn có thể tìm lại trong Ví > Quà Kaspa.";
+"Whoever Opens It First" = "Người mở trước";
+"A QR code or link anyone can open. Yours again if they don't." = "Mã QR hoặc liên kết ai cũng mở được. Không ai mở thì lại là của bạn.";
+"%@ Wait" = "Chờ %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Đặt quy tắc cho một phần Kaspa của bạn. Mạng Kaspa giữ quy tắc đó nên không ai lách được. Kể cả bạn.";
+"Waiting Period" = "Thời gian chờ";
+"A send waits before it leaves, so you have time to cancel it." = "Lệnh gửi chờ trước khi đi, để bạn kịp hủy.";
+"Covenants" = "Covenants";
+"On Hold" = "Đang chờ";
+"Your Waiting Periods" = "Các thời gian chờ của bạn";
+"Set Up a Waiting Period" = "Đặt thời gian chờ";
+"Cancel This Send?" = "Hủy lệnh gửi này?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ quay về quy tắc “%2$@” và không đến %3$@.";
+"Cancel the Send" = "Hủy lệnh gửi";
+"Let It Go Ahead" = "Cứ để gửi";
+"That Didn't Work" = "Không được rồi";
+"Time to Change Your Mind" = "Thời gian để đổi ý";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Đặt một ít Kaspa vào thời gian chờ: 10 phút, một ngày, tối đa một tuần.";
+"Every send from it waits that long first. Nothing can skip the wait." = "Mọi lệnh gửi từ đó đều chờ đủ thời gian trước. Không gì bỏ qua được.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "Sai địa chỉ, hay không phải bạn? Hủy trước khi nó đi và Kaspa quay về.";
+"When the wait is over, K sends it on the next time it's open." = "Hết thời gian chờ, K gửi đi vào lần mở tiếp theo.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "Nó bảo vệ khỏi sai sót và khỏi người dùng điện thoại của bạn. Nó không bảo vệ bạn khỏi người có 12 hoặc 24 từ của bạn.";
+"Add Kaspa" = "Thêm Kaspa";
+"Take Out" = "Lấy ra";
+"Its wait is over. K is sending it." = "Đã hết thời gian chờ. K đang gửi.";
+"Leaves in %@" = "Đi sau %@";
+"Sent to %@" = "Đã gửi đến %@";
+"Cancelled, was for %@" = "Đã hủy, vốn cho %@";
+"Catch a wrong address or amount." = "Phát hiện sai địa chỉ hoặc số tiền.";
+"Time to look again." = "Thời gian để xem lại.";
+"Sleep on it." = "Để mai rồi tính.";
+"A good fit for savings." = "Hợp với tiền tiết kiệm.";
+"For Kaspa you rarely move." = "Cho Kaspa bạn ít khi động đến.";
+"For Kaspa you plan to leave alone." = "Cho Kaspa bạn định để yên.";
+"How long should every send wait?" = "Mỗi lệnh gửi nên chờ bao lâu?";
+"Leaves %@" = "Đi lúc %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Đổi ý? Hủy trước đó trong Ví > Covenants. Sau đó K gửi khi được mở và nhắc bạn.";
+"Send at least %@." = "Gửi ít nhất %@.";
+"Leave at least %@, or send everything." = "Để lại ít nhất %@, hoặc gửi hết.";
+"This is more than this rule holds." = "Nhiều hơn số đang có trong quy tắc này.";
+"One send can carry %@ from here. Send the rest after it." = "Một lệnh gửi mang được %@ từ đây. Gửi phần còn lại sau đó.";
+"It has already left, or come back." = "Nó đã đi hoặc đã quay về.";
+"Your send left" = "Lệnh gửi của bạn đã đi";
+"%1$@ is on its way to %2$@." = "%1$@ đang đến %2$@.";
+"Your send can leave now" = "Lệnh gửi của bạn đi được rồi";
+"Open K for a moment and %1$@ goes to %2$@." = "Mở K một lát và %1$@ sẽ đến %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ đang chờ gửi cho %2$@ và không được bắt đầu trên điện thoại này. Không phải bạn? Hủy trong Ví > Covenants.";
+"A send was started" = "Một lệnh gửi đã bắt đầu";
+"Add at least %@." = "Thêm ít nhất %@.";
+"Putting It on Hold" = "Đang đưa vào chờ";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Nó chờ %@ trước. Trước khi nó đi, bạn có thể hủy trong Ví > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "Từ đó chỉ gửi được từ Covenants và luôn chờ trước. Với bạn cũng vậy.";
+
+"Couldn't reach the network. Try again in a moment." = "Không thể kết nối với mạng. Hãy thử lại sau giây lát.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K không mở được một phần dữ liệu trên thiết bị này. Tin nhắn mới sẽ không được lưu cho đến khi mở được. Khởi động lại ứng dụng thường khắc phục được. Nếu vẫn tiếp diễn, hãy xuất chẩn đoán trong Cài đặt và liên hệ hỗ trợ.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Đó là khóa multisig. Kaspa gửi đến tài khoản tạo bằng khóa này sẽ không thể chi tiêu. Trên KasSigner, hãy chọn kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Phải là mã từ kpub as QR trên KasSigner của bạn, không phải kpub Multisig QR.";

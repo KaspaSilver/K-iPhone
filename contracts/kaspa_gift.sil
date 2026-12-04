@@ -1,0 +1,18 @@
+// K: Kaspa Gift, version 1.
+//
+// Kaspa set aside for one person. They can open it any time. From `expiresAt`
+// (a UTC time in milliseconds) the sender can take it back as long as it hasn't
+// been opened. Nobody else can ever move it.
+
+pragma silverscript ^0.1.0;
+
+contract KaspaGift(pubkey recipient, pubkey sender, temporal expiresAt) {
+    entry open(sig recipientSig) {
+        require(checkSig(recipientSig, recipient));
+    }
+
+    entry takeBack(sig senderSig) {
+        require(tx.time >= expiresAt);
+        require(checkSig(senderSig, sender));
+    }
+}

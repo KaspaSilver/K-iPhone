@@ -12,6 +12,8 @@ struct SendAssetChooser: View {
 
     private enum Choice: Equatable {
         case kaspa
+        /// Kaspa behind a link, yours again if nobody opens it.
+        case gift
         case token(WalletToken)
     }
 
@@ -25,6 +27,11 @@ struct SendAssetChooser: View {
             case .kaspa:
                 if let wallet = walletManager.currentWallet {
                     WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi)
+                        .transition(.move(edge: .trailing))
+                }
+            case .gift:
+                if let wallet = walletManager.currentWallet {
+                    WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
                         .transition(.move(edge: .trailing))
                 }
             case .token(let token):
@@ -60,6 +67,18 @@ struct SendAssetChooser: View {
                             amount: tokens.balance(of: token).map { TokenAmount.amount($0, token: token) }
                         ) { pick(.token(token)) }
                     }
+                    option(
+                        icon: AnyView(
+                            Image(systemName: "gift.fill")
+                                .font(.title3.weight(.semibold))
+                                .foregroundColor(.accentColor)
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                        ),
+                        title: "Gift Kaspa",
+                        subtitle: AppLocalization.string("A QR code or link anyone can open. Yours again if they don't."),
+                        amount: ""
+                    ) { pick(.gift) }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)

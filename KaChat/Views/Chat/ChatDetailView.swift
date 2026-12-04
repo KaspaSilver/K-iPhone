@@ -186,24 +186,6 @@ struct ChatDetailView: View {
     }
     /// Send Dollars' pick: the token's send sheet, to this chat
     @State private var dollarSendToken: WalletToken?
-    /// The + panel's Tip, when it needs a screen: the tip amount (Kaspa), or "What are you tipping
-    /// in?" (Ask Each Time). Settings > Chats & Posts > Tipping decides, as for a KaPost tip.
-    @State private var chatTipTarget: ChatTipTarget?
-    /// An instant tip going out: a second tap waits for it.
-    @State private var isSendingInstantTip = false
-    /// The default tip, waiting in the composer as a card until Send (owner's call, 2026-11-23:
-    /// never straight out of the + panel). The trash takes it back.
-    @State private var pendingTip: PendingTip?
-    private struct PendingTip: Equatable {
-        let sompi: UInt64
-        /// The currency amount it was worked out from, for a default tip set in a currency.
-        let fiatText: String?
-    }
-    private struct ChatTipTarget: Identifiable {
-        let asset: KaPostsTipAsset?
-        var failure: String? = nil
-        var id: String { "\(asset?.rawValue ?? "ask")-\(failure ?? "")" }
-    }
     @State private var previousMessagesCount = 0
     @State private var lastMessageSnapshotDigest: Int?
     @State private var snapshotRebuildTask: Task<Void, Never>?
@@ -438,8 +420,6 @@ struct ChatDetailView: View {
     }
     @State private var nextcloudVoiceRequested = false
     @State private var showNextcloudPicker = false
-    /// + > Request Payment: a payment request made for this contact and sent into this chat.
-    @State private var showPaymentRequestSheet = false
     /// With a Nextcloud server linked, the "+" panel's Camera / Photo / Voice Message rows ask
     /// on chain or via Nextcloud, and File appears.
     @ObservedObject private var nextcloudService = NextcloudService.shared
@@ -1213,14 +1193,6 @@ struct ChatDetailView: View {
                                                owner: owner)
             }
         }
-        .sheet(item: $chatTipTarget) { target in
-            KaPostTipFlow(address: contact.address, displayName: contactsManager.displayName(for: contact),
-                          tip: nil, initialError: target.failure, asset: target.asset, onTipped: nil,
-                          onPickKusdt: {
-                              // after this sheet is gone: the chat's Send Dollars, with its bubble
-                              DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { dollarSendToken = .kusdt }
-                          })
-        }
         .sheet(item: $paymentDetailMessage) { message in
             paymentDetailSheet(for: message)
         }
@@ -1456,7 +1428,6 @@ struct ChatDetailView: View {
             showCamera = false
             showPaymentSheet = false
             dollarSendToken = nil
-            chatTipTarget = nil
             composerSheetStep = nil
             afterPlusSheet = nil
             showPhotoQualitySheet = false
@@ -1464,13 +1435,19 @@ struct ChatDetailView: View {
             plusPanel.close()
             isSelectingMessages = false
             selectedMessageIDs = []
-            // What was waiting in the composer was for the person before: a tip or a photo left there
+            // What was waiting in the composer was for the person before: a photo left there
             // went to the next one on Send (audit 2026-12-03 H1).
-            pendingTip = nil
             cancelPendingPhoto()
             // Tear down current conversation (same as onDisappear)
-            if chatService.editingMessage == nil { chatService.setDraft(messageText, for: contact.address) }
-            chatService.cancelEditing()
+            if chatService.editing(in: contact.address) == nil {
+                chatService.setDraft(messageText, for: contact.address)
+            } else {
+                chatService.clearDraft(for: contact.address)
+                chatService.cancelEditing()
+            }
+            // a picker still up would hand its photo to the next person (audit 2026-12-04 M10)
+            showPhotoPickerFromMenu = false
+            showNextcloudPicker = false
             chatService.cancelReply()
             chatService.leaveConversation(viewer: viewerId)
             cancelRecording()
@@ -1673,10 +1650,10 @@ struct ChatDetailView: View {
             // reply banner sits above the composer too, so its live-measured
             // height (+ the input bar's own 8pt VStack spacing) is added on top -
             // otherwise this button sits directly on the reply banner's Cancel (X).
-            .padding(.bottom, 76 + (chatService.replyingTo != nil || chatService.editingMessage != nil ? replyBannerHeight + 8 : 0))
+            .padding(.bottom, 76 + (chatService.reply(in: contact.address) != nil || chatService.editing(in: contact.address) != nil ? replyBannerHeight + 8 : 0))
             .transition(.opacity.combined(with: .scale(scale: 0.8)))
             .animation(.easeInOut(duration: 0.2), value: isBottomAnchorVisible)
-            .animation(.easeInOut(duration: 0.2), value: chatService.replyingTo != nil || chatService.editingMessage != nil)
+            .animation(.easeInOut(duration: 0.2), value: chatService.reply(in: contact.address) != nil || chatService.editing(in: contact.address) != nil)
         }
     }
 
@@ -2158,9 +2135,9 @@ struct ChatDetailView: View {
 
     private var inputBar: some View {
         VStack(spacing: 8) {
-            if let editing = chatService.editingMessage {
+            if let editing = chatService.editing(in: contact.address) {
                 editBanner(for: editing)
-            } else if let reply = chatService.replyingTo {
+            } else if let reply = chatService.reply(in: contact.address) {
                 replyBanner(for: reply)
             }
             if let composerPaymentRequest {
@@ -2257,6 +2234,8 @@ struct ChatDetailView: View {
     /// frame as the thumbnail) and starts uploading right away. It used to send on its own the
     /// moment it was picked.
     private func stageNextcloudVideo(_ fileURL: URL) {
+        // it stays with the person it was picked for (audit 2026-12-04 M10)
+        let picked = contact.address
         Task {
             defer { try? FileManager.default.removeItem(at: fileURL) }
             let data: Data
@@ -2274,7 +2253,7 @@ struct ChatDetailView: View {
             let contentType = ext == "mp4" ? "video/mp4" : "video/quicktime"
             let filename = "video_\(Self.mediaTimestampFormatter.string(from: Date())).\(ext)"
             await MainActor.run {
-                guard canAcceptImageAttachment else { return }
+                guard contact.address == picked, canAcceptImageAttachment else { return }
                 pendingPhotoImage = thumbnail ?? UIImage(systemName: "video.fill")
                 pendingPhotoOriginalData = nil
                 isMessageFocused = false
@@ -2400,12 +2379,6 @@ struct ChatDetailView: View {
         Group {
             if isDeclined {
                 EmptyView()
-            } else if inputMode == .message, pendingTip != nil {
-                // the waiting tip goes on Send, and only then
-                sendButton(
-                    tapAction: { sendPendingTip() },
-                    isDisabled: isSendingInstantTip
-                )
             } else if inputMode == .message && pendingPhotoImage == nil && !composerHasText {
                 composerPlusMenu
             } else {
@@ -2508,13 +2481,9 @@ struct ChatDetailView: View {
                 stageNextcloudLink(url, file: file)
             }
         }
-        .sheet(isPresented: $showPaymentRequestSheet) {
-            CreatePaymentRequestView(recipient: contact)
-                .environmentObject(WalletManager.shared)
-                .environmentObject(settingsViewModel)
-        }
         .onChange(of: photoPickerItem) { newItem in
             guard let newItem else { return }
+            let picked = contact.address
             Task {
                 defer { photoPickerItem = nil }
                 if newItem.isMovie {
@@ -2526,6 +2495,10 @@ struct ChatDetailView: View {
                         return
                     }
                     await MainActor.run {
+                        guard contact.address == picked else {
+                            try? FileManager.default.removeItem(at: movie.url)
+                            return
+                        }
                         stageNextcloudVideo(movie.url)
                     }
                     return
@@ -2539,6 +2512,7 @@ struct ChatDetailView: View {
                 }
                 await MainActor.run {
                     defer { gifPickerRequested = false }
+                    guard contact.address == picked else { return }
                     if gifPickerRequested, !GIFPrep.isAnimated(data) {
                         self.error = "That isn't an animated GIF. Please pick another."
                         return
@@ -2639,13 +2613,6 @@ struct ChatDetailView: View {
         items.append(.init(title: "Send Dollars", hint: "Send dollars (kUSDT) to this contact.", icon: "dollarsign") {
             composerSheetStep = .dollars
         })
-        // Tip (2026-11-23): what Settings > Chats & Posts > Tipping sets, as on a post: a default
-        // Kaspa tip goes at once, else the tip screen.
-        if !isSelfChat {
-            items.append(.init(title: "Tip", hint: "Tip this contact, as set in Settings > Chats & Posts > Tipping.", icon: "gift") {
-                tipFromChat()
-            })
-        }
         // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
         // straight on chain when none is.
@@ -2663,9 +2630,6 @@ struct ChatDetailView: View {
                 showNextcloudPicker = true
             })
         }
-        items.append(.init(title: "Request Payment", hint: "Ask this contact for an exact amount, with what it's for.", icon: "doc.text") {
-            showPaymentRequestSheet = true
-        })
         items.append(.init(title: "Play Chess", hint: "Invite this contact to a game on chain.", icon: "", isChess: true,
                            next: chessItems, nextNote: "Timed games count down only while the board is open on your turn."))
         // Only where first contact still needs one: an indexer without inbox lookups.
@@ -2754,7 +2718,6 @@ struct ChatDetailView: View {
     /// What the send button does right now, for VoiceOver: the icon alone said nothing
     /// (audit 2026-11-24 #32). Same branches as `sendButtonArea` and `currentButtonIcon`.
     private var sendButtonAccessibilityLabel: Text {
-        if inputMode == .message, pendingTip != nil { return Text("Send Tip") }
         if inputMode == .audio {
             if isRecording { return Text("Stop Recording") }
             if recordedAudioPreviewURL != nil { return Text("Send Voice Message") }
@@ -2858,7 +2821,7 @@ struct ChatDetailView: View {
 
         // Editing: the composer's text replaces the message being edited - one edit
         // transaction, no new bubble.
-        if let editing = chatService.editingMessage {
+        if let editing = chatService.editing(in: contact.address) {
             messageText = ""
             chatService.clearDraft(for: contact.address)
             Task {
@@ -2888,10 +2851,11 @@ struct ChatDetailView: View {
         feeEstimateSompi = nil
         feeOverrideSompi = nil
         isEstimatingFee = false
+        let reply = chatService.takeReply(in: contact.address)
 
         Task {
             do {
-                try await chatService.sendMessage(to: contact, content: text, feeOverride: feeOverride)
+                try await chatService.sendMessage(to: contact, content: text, feeOverride: feeOverride, replyTo: reply)
             } catch {
                 let errorMsg = error.localizedDescription
                 AppLog.log("[ChatDetailView] Send message failed: %@", errorMsg)
@@ -2934,9 +2898,7 @@ struct ChatDetailView: View {
         Group {
             switch inputMode {
             case .message:
-                if let pendingTip {
-                    pendingTipRow(pendingTip)
-                } else if let pendingPhotoImage {
+                if let pendingPhotoImage {
                     pendingPhotoRow(pendingPhotoImage)
                 } else {
                     // Read so a programmatic change (`messageText = ...`) redraws this and
@@ -3051,49 +3013,6 @@ struct ChatDetailView: View {
                 .background(glassBackground(cornerRadius: 20))
             }
         }
-    }
-
-    /// The default tip waiting in the composer: the amount (and the currency amount it came from),
-    /// sent by the send button beside it, taken back by the trash.
-    private func pendingTipRow(_ tip: PendingTip) -> some View {
-        HStack(spacing: 10) {
-            Image("KaspaLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(width: 36, height: 36)
-                .clipShape(Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Tip")
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(.secondary)
-                Text(verbatim: KaspaUnit.amount(tip.sompi))
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                if let fiatText = tip.fiatText {
-                    Text(verbatim: fiatText)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-            Spacer()
-            if isSendingInstantTip {
-                ProgressView()
-            } else {
-                Button {
-                    Haptics.impact(.light)
-                    withAnimation(.easeInOut(duration: 0.2)) { pendingTip = nil }
-                } label: {
-                    Image(systemName: "trash")
-                        .foregroundColor(.red)
-                }
-                .accessibilityLabel(Text("Remove"))
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(glassBackground(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.accentColor.opacity(0.6), lineWidth: 1))
     }
 
     private func pendingPhotoRow(_ image: UIImage) -> some View {
@@ -4221,7 +4140,7 @@ struct ChatDetailView: View {
             onDeclineHandshake: nil,
             replyQuote: replyQuote,
             replySenderDisplayName: replyQuote.map { replyDisplayName(for: $0.replyToSender) },
-            onReply: { chatService.startReplyTo(message) },
+            onReply: { chatService.startReplyTo(message, in: contact.address) },
             onSelect: { enterSelectMode(with: message.txId) },
             reactions: chatService.reactionsByTxId[message.txId] ?? [],
             myReactorAddress: walletManager.currentWallet?.publicAddress ?? "",
@@ -4402,7 +4321,7 @@ struct ChatDetailView: View {
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
     /// current text and the banner says what is being edited until Send or the X.
     private func beginEdit(_ message: ChatMessage) {
-        chatService.startEditing(message)
+        chatService.startEditing(message, in: contact.address)
         messageText = MessageReplyCodec.unwrappedText(message.content)
     }
 
@@ -4937,10 +4856,12 @@ struct ChatDetailView: View {
             return false
         }
 
+        let picked = contact.address
         Task {
             do {
                 let data = try await ChatImageAttachmentLoader.loadImageData(from: provider)
                 await MainActor.run {
+                    guard contact.address == picked else { return }
                     _ = attachImageData(data)
                 }
             } catch {
@@ -4999,6 +4920,9 @@ struct ChatDetailView: View {
         guard let image = pendingPhotoImage, !isSending, !isCompressingPhoto else { return }
         // another chat's own photo stays
         func clearSentPhoto() { if self.contact.address == contact.address { cancelPendingPhoto() } }
+        // and whose it is: making it smaller can outlast the account (audit 2026-12-04 M9)
+        let owner = walletManager.currentWallet?.publicAddress
+        let reply = chatService.takeReply(in: contact.address)
         isCompressingPhoto = true
         isSending = true
         defer {
@@ -5016,7 +4940,7 @@ struct ChatDetailView: View {
                 return
             case .ready(let shareURL):
                 do {
-                    try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil)
+                    try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner)
                     await MainActor.run { clearSentPhoto() }
                 } catch {
                     // The chain send itself failed; an on-chain image envelope would fail the
@@ -5058,7 +4982,9 @@ struct ChatDetailView: View {
                 to: contact,
                 imageData: imageData,
                 fileName: gifData != nil ? "animation.gif" : "photo.jpg",
-                mimeType: gifData != nil ? "image/gif" : "image/jpeg"
+                mimeType: gifData != nil ? "image/gif" : "image/jpeg",
+                replyTo: reply,
+                owner: owner
             )
             await MainActor.run {
                 clearSentPhoto()
@@ -5578,6 +5504,8 @@ struct ChatDetailView: View {
             return
         }
 
+        let owner = walletManager.currentWallet?.publicAddress
+        let reply = chatService.takeReply(in: contact.address)
         do {
             let payloadData = try Data(contentsOf: url)
             let mime = mimeType(for: url)
@@ -5618,7 +5546,7 @@ struct ChatDetailView: View {
                 }
                 if let shareURL {
                     do {
-                        try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil)
+                        try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner)
                         clearSentRecording()
                     } catch {
                         // The chain send itself failed — an on-chain audio envelope would fail
@@ -5640,13 +5568,15 @@ struct ChatDetailView: View {
             Task {
                 do {
                     if partDatas.count > 1 {
-                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime)
+                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime, owner: owner)
                     } else {
                         try await chatService.sendAudio(
                             to: contact,
                             audioData: payloadData,
                             fileName: url.lastPathComponent,
-                            mimeType: mime
+                            mimeType: mime,
+                            replyTo: reply,
+                            owner: owner
                         )
                     }
                     await MainActor.run {
@@ -5672,112 +5602,6 @@ struct ChatDetailView: View {
             }
         } catch {
             self.error = String(format: AppLocalization.string("Failed to prepare audio: %@"), UserFacingError.message(for: error))
-        }
-    }
-
-    // MARK: - Tip
-
-    /// The + panel's Tip: Tip In (Settings > Chats & Posts > Tipping) picks Kaspa, kUSDT or asking;
-    /// a Kaspa tip with a default amount goes at once (at most 10 KAS, as on a KaPost), from Tips
-    /// From, as an ordinary payment in this chat. kUSDT is the chat's Send Dollars.
-    /// A tip waiting for the KAS price in its currency (one wait at a time).
-    @State private var waitingForTipPrice = false
-
-    private func tipFromChat(afterPriceWait: Bool = false) {
-        let settings = settingsViewModel.settings
-        switch settings.kaPostsTipAssetInUse {
-        case .kusdt:
-            dollarSendToken = .kusdt
-            return
-        case nil:
-            chatTipTarget = ChatTipTarget(asset: nil)
-            return
-        case .kaspa:
-            break
-        }
-        switch KaPostsSettingsView.instantTip(settings) {
-        case .none:
-            chatTipTarget = ChatTipTarget(asset: .kaspa)
-        case .overLimit:
-            chatTipTarget = ChatTipTarget(asset: .kaspa, failure: KaPostsSettingsView.instantTipLimitNotice)
-        case .tooSmall:
-            Haptics.error()
-            showToast(String(format: AppLocalization.string("Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping."),
-                             KaPostsSettingsView.instantTipMinimumText), style: .error)
-        case .noPrice(let fiatText):
-            // no recent price in the tip's currency: wait for one fetch, then try once more (audit
-            // 2026-11-29; it only puts the tip card in the composer, nothing is sent here)
-            if !afterPriceWait, !waitingForTipPrice {
-                waitingForTipPrice = true
-                let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
-                let account = WalletManager.shared.currentWallet?.publicAddress
-                let address = contact.address
-                Task { @MainActor in
-                    _ = await KasPriceModel.shared.loadFreshPrice(in: currency)
-                    waitingForTipPrice = false
-                    guard WalletManager.shared.currentWallet?.publicAddress == account, contact.address == address else { return }
-                    tipFromChat(afterPriceWait: true)
-                }
-                return
-            }
-            Haptics.error()
-            showToast(String(format: AppLocalization.string("Tip didn't send: there is no recent KAS price to turn %@ into KAS."), fiatText), style: .error)
-        case .send(let sompi, let fiatText):
-            // waits in the composer until Send
-            withAnimation(.easeInOut(duration: 0.2)) {
-                pendingTip = PendingTip(sompi: sompi, fiatText: fiatText)
-            }
-        }
-    }
-
-    /// Send on a waiting tip: it goes out, and the card leaves once it has (a failure keeps it,
-    /// to try again or take back).
-    private func sendPendingTip() {
-        guard let tip = pendingTip else { return }
-        let address = contact.address
-        sendInstantTip(tip.sompi, fiatText: tip.fiatText) { sent in
-            if sent, contact.address == address { withAnimation(.easeInOut(duration: 0.2)) { pendingTip = nil } }
-        }
-    }
-
-    private func sendInstantTip(_ amountSompi: UInt64, fiatText: String?, done: @escaping (Bool) -> Void = { _ in }) {
-        guard !isSendingInstantTip else { return }
-        // Tips From: one that can't be read must not quietly become a tip from somewhere else
-        guard let source = SendSource.defaultTip() else {
-            Haptics.error()
-            showToast(AppLocalization.string("Tip didn't send: your Tips From address can't be read right now."), style: .error)
-            return
-        }
-        isSendingInstantTip = true
-        Haptics.impact(.light)
-        let recipient = contact
-        let name = contactsManager.displayName(for: contact)
-        let amountText = fiatText.map { "\(KaspaUnit.amount(amountSompi)) (\($0))" } ?? KaspaUnit.amount(amountSompi)
-        Task {
-            defer { isSendingInstantTip = false }
-            do {
-                let txId = try await chatService.sendPayment(
-                    to: recipient, amountSompi: amountSompi, extraFeeSompi: 0,
-                    sourceSpendingIndex: source.spendingIndex, tip: nil
-                )
-                guard txId != nil else {
-                    // put off until the coins confirm: the retry timer sends it
-                    showToast(SendDeferredError.message)
-                    done(true)
-                    return
-                }
-                Haptics.success()
-                showToast(String(format: AppLocalization.string("Tipped %@ to %@"), amountText, name))
-                done(true)
-            } catch is SendOutcomeUnknownError {
-                // it may have gone: the card goes too, so it can't be sent twice
-                showToast(SendOutcomeUnknownError.message, style: .error)
-                done(true)
-            } catch {
-                Haptics.error()
-                showToast(String(format: AppLocalization.string("Tip didn't send: %@"), UserFacingError.message(for: error)), style: .error)
-                done(false)
-            }
         }
     }
 

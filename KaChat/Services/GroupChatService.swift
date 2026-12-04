@@ -711,6 +711,7 @@ final class GroupChatService: ObservableObject {
             ),
             threadIdentifier: "group:\(group.id)",
             categoryIdentifier: AppDelegate.messageCategoryId,
+            sender: sender,
             sound: settings.incomingNotificationSoundEnabled
         )
     }
@@ -946,6 +947,17 @@ final class GroupChatService: ObservableObject {
         replyingTo = message
     }
 
+    /// Only the group it was started in shows it and sends it (audit 2026-12-04 H1).
+    func reply(in groupId: String) -> GroupMessage? { replyingTo?.groupId == groupId ? replyingTo : nil }
+    func editing(in groupId: String) -> GroupMessage? { editingMessage?.groupId == groupId ? editingMessage : nil }
+
+    /// For the message being sent: the next one is no reply, however soon it follows.
+    func takeReply(in groupId: String) -> GroupMessage? {
+        guard let reply = reply(in: groupId) else { return nil }
+        replyingTo = nil
+        return reply
+    }
+
     func cancelReply() {
         replyingTo = nil
     }
@@ -954,6 +966,8 @@ final class GroupChatService: ObservableObject {
 
     func startEditing(_ message: GroupMessage) {
         replyingTo = nil
+        // one left unfinished in another group: its text isn't a message to send there
+        if let other = editingMessage?.groupId, other != message.groupId { ChatService.shared.clearDraft(for: "group:\(other)") }
         editingMessage = message
     }
 
@@ -1078,6 +1092,7 @@ final class GroupChatService: ObservableObject {
         groupMessages.removeAll()
         unreadCache.removeAll()
         replyingTo = nil
+        editingMessage = nil
         loadGroupInvites()
         groupMemberStatuses = loadScoped(groupMemberStatusesKey) ?? [:]
         updateScanningStateIfNeeded()
@@ -1785,14 +1800,15 @@ final class GroupChatService: ObservableObject {
     /// carried as a `gcomm` message's plaintext instead of a 1:1 contextual message. Reusing the
     /// exact envelope shape means `MediaFile`/`LazyImageBubble` (`MessageBubbleView.swift`) render
     /// it with no changes.
-    func sendGroupImage(_ imageData: Data, to groupId: String, fileName: String = "photo.jpg", mimeType: String = "image/jpeg") async throws {
+    func sendGroupImage(_ imageData: Data, to groupId: String, fileName: String = "photo.jpg", mimeType: String = "image/jpeg",
+                        replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
         guard !imageData.isEmpty else {
             throw KasiaError.networkError("Image is empty")
         }
         // Bigger than one transaction carries (Medium, High): its chunks, as one multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: true)
         if chunks.count > 1 {
-            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType)
+            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType, owner: owner)
             return
         }
         let base64 = imageData.base64EncodedString()
@@ -1803,12 +1819,13 @@ final class GroupChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendGroupMessage(jsonString, to: groupId)
+        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner)
     }
 
     /// Sends a voice message to the group - same envelope/reuse rationale as `sendGroupImage`,
     /// sealed as the binary media frame (`groupPlaintextData`).
-    func sendGroupAudio(_ audioData: Data, to groupId: String, fileName: String = "voice.webm", mimeType: String = "audio/webm") async throws {
+    func sendGroupAudio(_ audioData: Data, to groupId: String, fileName: String = "voice.webm", mimeType: String = "audio/webm",
+                        replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
         guard !audioData.isEmpty else {
             throw KasiaError.networkError("Audio file is empty")
         }
@@ -1819,7 +1836,7 @@ final class GroupChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendGroupMessage(jsonString, to: groupId)
+        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner)
     }
 
     // MARK: - Fee estimation
@@ -1855,7 +1872,7 @@ final class GroupChatService: ObservableObject {
         let msgId = GroupCipher.buildMsgId(deviceId: deviceId, counter: bag.msgCounter + 1)
         // Account for the reply envelope's extra bytes, matching the wrapping `sendGroupMessage` does.
         let estimatedPlaintext: String
-        if wrapReply, let reply = replyingTo {
+        if wrapReply, let reply = reply(in: groupId) {
             estimatedPlaintext = MessageReplyCodec.encode(
                 replyToId: reply.txId, replyToSender: reply.senderAddress ?? "",
                 replyToPreview: MessageReplyCodec.previewText(for: reply.content), text: trimmed
@@ -1926,12 +1943,13 @@ final class GroupChatService: ObservableObject {
         )
     }
 
-    func sendGroupMessage(_ text: String, to groupId: String, feeOverride: UInt64? = nil) async throws {
+    func sendGroupMessage(_ text: String, to groupId: String, feeOverride: UInt64? = nil, replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
+        try ChatService.shared.refuseOtherAccount(owner)
         // If replying, wrap the content in the shared reply envelope (matches
         // ChatService.sendMessage) so the quote survives even if
         // the original message is later pruned.
         let payload: String
-        if let reply = replyingTo {
+        if let reply {
             payload = MessageReplyCodec.encode(
                 replyToId: reply.txId, replyToSender: reply.senderAddress ?? "",
                 replyToPreview: MessageReplyCodec.previewText(for: reply.content), text: text
@@ -1941,7 +1959,6 @@ final class GroupChatService: ObservableObject {
         }
         let prepared = try prepareGroupSend(payload, to: groupId)
         try await submitPreparedGroupSend(prepared, feeOverride: feeOverride)
-        replyingTo = nil
     }
 
     /// The bytes a group message is sealed as. A voice note or photo (an `audio/*` or `image/*`
@@ -2082,14 +2099,15 @@ final class GroupChatService: ObservableObject {
     ///   resends only the failed parts (`retryGroupVoiceNoteParts`).
     /// - No reply envelope on the parts (it would push a part past what one transaction holds);
     ///   a reply being composed is dropped, as after any send.
-    func sendGroupVoiceNoteParts(_ parts: [Data], to groupId: String, mimeType: String = "audio/webm") async throws {
-        try await sendGroupMediaParts(parts, to: groupId, mimeType: mimeType)
+    func sendGroupVoiceNoteParts(_ parts: [Data], to groupId: String, mimeType: String = "audio/webm", owner: String? = nil) async throws {
+        try await sendGroupMediaParts(parts, to: groupId, mimeType: mimeType, owner: owner)
     }
 
     /// The parts of one long voice note or one multi-part photo (`mediaPart` tag on JPEG
     /// chunks; MESSAGING.md "Photos: quality tiers and multi-part photos"), sent as described on
     /// `sendGroupVoiceNoteParts`.
-    func sendGroupMediaParts(_ parts: [Data], to groupId: String, mimeType: String) async throws {
+    func sendGroupMediaParts(_ parts: [Data], to groupId: String, mimeType: String, owner: String? = nil) async throws {
+        try ChatService.shared.refuseOtherAccount(owner)
         guard parts.count >= 2, parts.count <= VoicePartTag.maxParts, !parts.contains(where: \.isEmpty) else {
             throw KasiaError.networkError("Audio file is empty")
         }
@@ -2134,7 +2152,6 @@ final class GroupChatService: ObservableObject {
             for part in prepared { markPreparedGroupSend(part, status: .failed) }
             throw error
         }
-        replyingTo = nil
 
         for (offset, part) in prepared.enumerated() {
             do {
@@ -2430,7 +2447,7 @@ final class GroupChatService: ObservableObject {
         guard let wallet = WalletManager.shared.currentWallet, let privateKey = WalletManager.shared.getPrivateKey() else {
             throw KasiaError.walletNotFound
         }
-        editingMessage = nil
+        if editing(in: groupId)?.txId == targetTxId { editingMessage = nil }
         let senderXOnlyPub = try schnorrXOnlyPublicKey(from: privateKey)
         let senderId = GroupCipher.deriveSenderId(senderAddress: wallet.publicAddress)
         let payload = MessageEditCodec.encode(targetTxId: targetTxId, text: clean)

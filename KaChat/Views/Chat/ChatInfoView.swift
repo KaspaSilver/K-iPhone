@@ -536,7 +536,7 @@ struct ChatInfoView: View {
         .buttonStyle(.plain)
     }
 
-    /// Shares this person's kachat.app profile link, the same link your own Profile shares:
+    /// Shares this person's profile link, the same link your own Profile shares:
     /// it previews with their name and avatar, opens a chat with them in KaChat, and offers the
     /// download to anyone without the app. The link alone, no text around it.
     @ViewBuilder

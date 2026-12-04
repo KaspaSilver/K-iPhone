@@ -1,0 +1,513 @@
+import SwiftUI
+
+enum KaspaGiftText {
+    static func day(_ ms: UInt64) -> String {
+        Date(timeIntervalSince1970: Double(ms) / 1000)
+            .formatted(.dateTime.weekday(.wide).month(.wide).day().hour().minute().locale(AppLocalization.locale))
+    }
+
+    /// With the time when it's close.
+    static func shortDay(_ ms: UInt64) -> String {
+        let date = Date(timeIntervalSince1970: Double(ms) / 1000)
+        let day = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(AppLocalization.locale)
+        return date.formatted(abs(date.timeIntervalSinceNow) < 2 * 86_400 ? day.hour().minute() : day)
+    }
+
+    /// "3 days", in the app's language.
+    static func length(_ seconds: TimeInterval) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = AppLocalization.locale
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        var parts = DateComponents()
+        switch seconds {
+        case 30 * 86_400: parts.month = 1
+        case 7 * 86_400: parts.weekOfMonth = 1
+        case 86_400...: parts.day = Int(seconds / 86_400)
+        default: parts.hour = Int(seconds / 3600)
+        }
+        formatter.allowedUnits = [.month, .weekOfMonth, .day, .hour]
+        let text = formatter.string(from: parts) ?? ""
+        return AppLocalization.locale.identifier.hasPrefix("en") ? text.capitalized : text
+    }
+}
+
+/// A gift's QR code and its link to copy: for someone beside you with K, and for anyone else.
+struct KaspaGiftQR: View {
+    let link: KaspaGiftLink
+    @State private var image: UIImage?
+    @State private var copied = false
+
+    var body: some View {
+        VStack(spacing: 20) {
+            Group {
+                if let image {
+                    Image(uiImage: image).interpolation(.none).resizable().scaledToFit()
+                } else {
+                    ProgressView().tint(.black)
+                }
+            }
+            .frame(width: 236, height: 236)
+            .padding(16)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+            .accessibilityLabel(Text("Gift Link"))
+            Text("Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.")
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                guard let url = link.url else { return }
+                UIPasteboard.general.string = url.absoluteString
+                Haptics.success()
+                copied = true
+            } label: {
+                Label(copied ? "Copied" : "Copy Link", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 54)
+                    .background(Capsule().fill(Color.accentColor))
+            }
+            .buttonStyle(.plain)
+        }
+        .task(id: link.id) {
+            guard let text = link.url?.absoluteString else { return }
+            let made = await Task.detached(priority: .userInitiated) { AddressReceiveView<EmptyView, EmptyView>.qrImage(for: text) }.value
+            guard !Task.isCancelled else { return }
+            image = made
+        }
+        .task(id: copied) {
+            guard copied else { return }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            copied = false
+        }
+    }
+}
+
+/// Wallet's Gifts (owner, 2026-12-03): every gift given, and how much Kaspa is still out there waiting to be opened.
+struct KaspaGiftsView: View {
+    @ObservedObject private var manager = KaspaGiftManager.shared
+    @EnvironmentObject private var walletManager: WalletManager
+    @State private var opened: KaspaGiftManager.Given?
+    @State private var isGiving = false
+    @State private var isReceiving = false
+
+    var body: some View {
+        let gifts = manager.sent
+        ScrollView {
+            if gifts.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "gift.fill")
+                        .font(.scaled(size: 44))
+                        .foregroundColor(.accentColor)
+                    Text("No Gifts Yet")
+                        .font(.headline)
+                    Text("Give one with Send. It shows here until it's opened, or yours again.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding(.horizontal, 32)
+                .padding(.top, 96)
+                .frame(maxWidth: .infinity)
+            } else {
+                VStack(spacing: 12) {
+                    VStack(spacing: 4) {
+                        Text("Waiting to Be Opened")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                        Text(verbatim: "\(KaspaUnit.plain(manager.lockedSompi)) \(KaspaUnit.symbol)")
+                            .font(.system(size: 32, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(18)
+                    .background(sendKaspaGlass(cornerRadius: 20))
+                    ForEach(gifts) { gift in
+                        Button {
+                            Haptics.impact(.light)
+                            opened = gift
+                        } label: { row(gift) }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(16)
+            }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .navigationTitle("Kaspa Gifts")
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(item: $opened) { KaspaGiftDetailView(address: $0.address) }
+        .sheet(isPresented: $isGiving) {
+            if let wallet = walletManager.currentWallet {
+                WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
+            }
+        }
+        .sheet(isPresented: $isReceiving) { KaspaGiftReceiveView() }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 12) {
+                button("Send", icon: "arrow.up", isFilled: true) { isGiving = true }
+                button("Receive", icon: "arrow.down", isFilled: false) { isReceiving = true }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+        .task {
+            manager.load()
+            while !Task.isCancelled {
+                await manager.run()
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+            }
+        }
+    }
+
+    private func button(_ title: LocalizedStringKey, icon: String, isFilled: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.headline)
+                .foregroundColor(isFilled ? .black : .accentColor)
+                .frame(maxWidth: .infinity)
+                .frame(height: 54)
+                .background(Capsule().fill(isFilled ? Color.accentColor : Color.accentColor.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ gift: KaspaGiftManager.Given) -> some View {
+        let state = manager.state(of: gift.address)
+        return HStack(spacing: 14) {
+            Image(systemName: state.symbol)
+                .font(.headline)
+                .foregroundColor(state.isOver ? .secondary : .accentColor)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill((state.isOver ? Color.secondary : Color.accentColor).opacity(0.18)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: "\(KaspaUnit.plain(state.sompi ?? gift.amountSompi)) \(KaspaUnit.symbol)")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .monospacedDigit()
+                Text(verbatim: KaspaGiftText.line(gift, state))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: gift.createdAt.formatted(.dateTime.month(.abbreviated).day().locale(AppLocalization.locale)))
+                .font(.caption)
+                .foregroundColor(.secondary)
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(sendKaspaGlass(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+/// One gift given: its QR code and link again for as long as it opens something, and taking it back early.
+private struct KaspaGiftDetailView: View {
+    let address: String
+    @ObservedObject private var manager = KaspaGiftManager.shared
+    @EnvironmentObject private var settingsViewModel: SettingsViewModel
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @State private var asksTakeBack = false
+    @State private var problem: String?
+
+    var body: some View {
+        let gift = manager.given.first { $0.address == address }
+        let state = manager.state(of: address)
+        let isBusy = manager.busy.contains(address)
+        let canTakeBack: Bool = { if case .waiting = state { return true } else { return false } }()
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Kaspa Gift"))
+            ScrollView {
+                VStack(spacing: 18) {
+                    if let gift {
+                        VStack(spacing: 4) {
+                            Text(verbatim: "\(KaspaUnit.plain(state.sompi ?? gift.amountSompi)) \(KaspaUnit.symbol)")
+                                .font(.system(size: 36, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            Text(verbatim: KaspaGiftText.line(gift, state))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                        if !state.isOver, let link = manager.ownLink(expiresAt: gift.expiresAt) {
+                            KaspaGiftQR(link: link)
+                        }
+                        if let problem {
+                            Text(verbatim: problem)
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                        }
+                        if let txId = gift.txId, let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
+                            Button("View in Explorer") { openURL(url) }
+                                .font(.subheadline.weight(.semibold))
+                        }
+                    }
+                }
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+            }
+        }
+        .qrScreenBackground()
+        .safeAreaInset(edge: .bottom) {
+            SendContinueButton(title: "Done", isEnabled: !isBusy,
+                               secondaryTitle: canTakeBack ? "Take It Back" : nil,
+                               secondaryIcon: "arrow.uturn.backward",
+                               onSecondary: canTakeBack ? { asksTakeBack = true } : nil) { dismiss() }
+        }
+        .panelQuestion("Take This Gift Back?", note: AppLocalization.string("Its link and QR code stop working, and the Kaspa goes to your Chatting Address."),
+                       isPresented: $asksTakeBack, choices: [
+                           .init(title: "Take It Back", icon: "arrow.uturn.backward", action: takeBack),
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
+        .interactiveDismissDisabled(isBusy)
+    }
+
+    private func takeBack() {
+        guard let gift = manager.given.first(where: { $0.address == address }), let link = manager.ownLink(expiresAt: gift.expiresAt) else { return }
+        problem = nil
+        Task {
+            do {
+                try await manager.open(link)
+                Haptics.success()
+            } catch {
+                Haptics.error()
+                problem = UserFacingError.message(for: error)
+            }
+        }
+    }
+}
+
+/// Under Gifts on Wallet: what's still waiting, else how many were given.
+struct KaspaGiftsWaitingText: View {
+    @EnvironmentObject private var walletManager: WalletManager
+    @ObservedObject private var manager = KaspaGiftManager.shared
+
+    var body: some View {
+        let locked = manager.lockedSompi
+        Text(verbatim: locked > 0 ? "\(KaspaUnit.plain(locked)) \(KaspaUnit.symbol)" : "\(manager.sent.count)")
+            .foregroundColor(.secondary)
+            .task(id: walletManager.currentWallet?.publicAddress) { await manager.run() }
+    }
+}
+
+/// Receive Kaspa Gift, from Receive: the camera on the gift's QR code, or its link pasted, then the gift itself.
+struct KaspaGiftReceiveView: View {
+    @State private var link: KaspaGiftLink?
+
+    var body: some View {
+        ZStack {
+            if let link {
+                KaspaGiftLinkView(link: link).transition(.move(edge: .trailing))
+            } else {
+                QRScannerView(title: "Receive Kaspa Gift", hint: "Scan the gift's QR code, or paste its link", isStep: true,
+                              refusal: { Self.link(in: $0) == nil ? AppLocalization.string("This isn't a Kaspa gift.") : nil }) { code in
+                    guard let found = Self.link(in: code) else { return }
+                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { link = found }
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+    }
+
+    private static func link(in text: String) -> KaspaGiftLink? {
+        if case .gift(let link) = KaChatInternalLink.match(in: text.trimmingCharacters(in: .whitespacesAndNewlines))?.link { return link }
+        return nil
+    }
+}
+
+extension KaspaGiftManager.State {
+    /// What's in it, or was, when known.
+    var sompi: UInt64? {
+        switch self {
+        case .waiting(let sompi): return sompi
+        case .opened(let sompi), .returned(let sompi): return sompi
+        case .unknown, .empty: return nil
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .opened: return "checkmark"
+        case .returned: return "arrow.uturn.backward"
+        case .unknown, .empty, .waiting: return "gift.fill"
+        }
+    }
+}
+
+extension KaspaGiftText {
+    /// A gift of one's own, in a line.
+    @MainActor
+    static func line(_ gift: KaspaGiftManager.Given, _ state: KaspaGiftManager.State) -> String {
+        switch state {
+        case .unknown: return AppLocalization.string("Checking…")
+        case .empty: return AppLocalization.string("On its way…")
+        case .waiting:
+            if KaspaGiftManager.shared.isExpired(gift.expiresAt) { return AppLocalization.string("Not opened. It's coming back to you.") }
+            return String(format: AppLocalization.string("Not opened yet. Yours again on %@."), shortDay(gift.expiresAt))
+        case .opened: return AppLocalization.string("Opened")
+        case .returned: return AppLocalization.string("Yours again")
+        }
+    }
+}
+
+/// A gift link tapped anywhere, or its QR code scanned: the gift, and Open. The one who made it can take it back here
+/// before its day.
+struct KaspaGiftLinkView: View {
+    let link: KaspaGiftLink
+    @ObservedObject private var manager = KaspaGiftManager.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var problem: String?
+    @State private var justOpened = false
+
+    private var isOwn: Bool { link.gift.senderAddress == WalletManager.shared.currentWallet?.publicAddress }
+
+    var body: some View {
+        let address = link.gift.address ?? ""
+        let state = manager.state(of: address)
+        let isBusy = manager.busy.contains(address)
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Kaspa Gift"))
+            Spacer(minLength: 0)
+            VStack(spacing: 18) {
+                ZStack {
+                    Circle().fill(Color.accentColor.opacity(0.16)).frame(width: 148, height: 148)
+                    if case .opened = state {
+                        Image("KaspaLogo").resizable().scaledToFit().frame(width: 104, height: 104)
+                            .transition(.scale(scale: 0.2).combined(with: .opacity))
+                    } else {
+                        Image(systemName: "gift.fill")
+                            .font(.system(size: 68, weight: .semibold))
+                            .foregroundColor(.accentColor)
+                            .transition(.scale(scale: 1.6).combined(with: .opacity))
+                    }
+                }
+                .scaleEffect(justOpened ? 1.1 : 1)
+                if let amount = amount(state) {
+                    Text(verbatim: amount)
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+                Text(verbatim: line(state))
+                    .font(amount(state) == nil ? .title3.weight(.semibold) : .body)
+                    .foregroundColor(amount(state) == nil ? .primary : .secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let problem {
+                    Text(verbatim: problem)
+                        .font(.footnote)
+                        .foregroundColor(.red)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, 32)
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            if case .waiting = state {
+                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { dismiss() }, action: open)
+            } else {
+                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { dismiss() }
+            }
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
+        .interactiveDismissDisabled(isBusy)
+        .task {
+            while !Task.isCancelled {
+                let state = await manager.refresh(link.gift)
+                if state.isOver { return }
+                try? await Task.sleep(nanoseconds: state == .unknown || state == .empty ? 3_000_000_000 : 15_000_000_000)
+            }
+        }
+    }
+
+    private func amount(_ state: KaspaGiftManager.State) -> String? {
+        let sompi: UInt64?
+        switch state {
+        case .opened(let real): sompi = manager.openedHere.contains(link.gift.address ?? "") || isOwn ? real : nil
+        case .returned(let real): sompi = isOwn ? real : nil
+        case .waiting(let real): sompi = isOwn ? real : nil
+        case .unknown, .empty: sompi = nil
+        }
+        return sompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" }
+    }
+
+    private func line(_ state: KaspaGiftManager.State) -> String {
+        switch state {
+        case .unknown: return AppLocalization.string("Checking…")
+        case .empty: return AppLocalization.string("This gift is still on its way. Give it a moment.")
+        case .waiting:
+            if isOwn { return AppLocalization.string("This is your own gift link. Nobody has opened it yet.") }
+            return AppLocalization.string("Someone sent you a Kaspa gift.")
+        case .opened:
+            if isOwn { return AppLocalization.string("Opened") }
+            return AppLocalization.string(manager.openedHere.contains(link.gift.address ?? "") ? "It's yours. It's on your Chatting Address." : "This gift has already been opened.")
+        case .returned: return AppLocalization.string(isOwn ? "It's yours again." : "This gift wasn't opened in time, so it went back.")
+        }
+    }
+
+    private func open() {
+        problem = nil
+        Haptics.impact(.medium)
+        Task {
+            do {
+                try await manager.open(link)
+                Haptics.success()
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.45)) { justOpened = true }
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { justOpened = false }
+            } catch {
+                Haptics.error()
+                problem = UserFacingError.message(for: error)
+                await manager.refresh(link.gift)
+            }
+        }
+    }
+}
+
+/// Over whatever is on screen, once nothing else is in the way (the Welcome Guide of a new account).
+struct KaspaGiftLinkPresenter: ViewModifier {
+    let isHeld: Bool
+    @ObservedObject private var router = KaspaGiftLinkRouter.shared
+    @State private var shown: KaspaGiftLink?
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $shown) { KaspaGiftLinkView(link: $0) }
+            .onAppear { take() }
+            .onChange(of: router.pending) { _ in take() }
+            .onChange(of: isHeld) { _ in take() }
+    }
+
+    private func take() {
+        guard !isHeld, let link = router.pending else { return }
+        router.pending = nil
+        // a post, profile or search over the tabs would sit on top of it (audit 2026-12-04 M11)
+        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+        // whatever is closing has gone by then
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shown = link }
+    }
+}

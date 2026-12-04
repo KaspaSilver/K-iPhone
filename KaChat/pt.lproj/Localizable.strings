@@ -635,8 +635,6 @@
 "Paid to your spending address" = "Pago ao seu endereço de gastos";
 
 /* Payment requests from a 1:1 chat's + sheet */
-"Ask this contact for an exact amount, with what it's for." = "Peça a este contato um valor exato, com o motivo.";
-"Send Payment Request" = "Enviar solicitação de pagamento";
 
 /* .kachat transaction sheet: coins are combined only after the slide (IOS-075) */
 
@@ -2792,11 +2790,10 @@
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Obter um nome de usuário";
 "What Tip sends, on a post and in a chat." = "O que Gorjeta envia, em uma publicação e em um chat.";
-"Tip this contact, as set in Settings > Chats & Posts > Tipping." = "Dar gorjeta a este contato, como definido em Configurações > Conversas e posts > Gorjetas.";
 "Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Gorjeta envia kUSDT para o endereço de chat da pessoa. Gorjetas em kUSDT não são contadas em uma publicação.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Escolha o que Gorjeta envia em Configurações > Conversas e posts > Gorjetas.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "A gorjeta não foi enviada: a menor gorjeta que a rede aceita é %@. Altere sua gorjeta padrão em Configurações > Conversas e posts > Gorjetas.";
-"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you. A tip in a chat comes from here too." = "Gorjetas do seu Chatting Address contam na publicação e você aparece entre quem deu gorjeta. De outro endereço uma gorjeta é privada: o autor recebe e vê no chat de vocês, mas ela não conta na publicação nem cita você. Uma gorjeta em um chat também sai daqui.";
+"Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Gorjetas do seu Chatting Address contam na publicação e você aparece entre quem deu gorjeta. De outro endereço uma gorjeta é privada: o autor recebe e vê no chat de vocês, mas ela não conta na publicação nem cita você.";
 
 /* KaPost feed button (2026-11-23) */
 "Choose what to show" = "Escolha o que mostrar";
@@ -2959,7 +2956,6 @@
 "Reacted to your message" = "Reagiu à sua mensagem";
 "Reacted to their message" = "Reagiu à própria mensagem";
 "You reacted to a message" = "Você reagiu a uma mensagem";
-"Send Tip" = "Enviar gorjeta";
 "Stop Recording" = "Parar gravação";
 "Send Voice Message" = "Enviar mensagem de voz";
 "Delete 1 Chat?" = "Excluir 1 chat?";
@@ -3131,13 +3127,10 @@
 "Scan a KCC-3 address from KasSigner's address screen." = "Escaneie um endereço KCC-3 na tela de endereço do KasSigner.";
 "Stop Watching" = "Parar de observar";
 "Removes this quantum address from the account. Scan it again to add it back." = "Remove este endereço quântico da conta. Escaneie-o de novo para adicioná-lo outra vez.";
-"Quantum-Resistant Address" = "Endereço resistente a quântica";
-"On KasSigner, open the KCC-3 address you want and scan its QR code. Its key stays on the unit until the address spends." = "No KasSigner, abra o endereço KCC-3 que você quer e escaneie o código QR dele. A chave fica no dispositivo até que o endereço gaste.";
 "Address Number on KasSigner" = "Número do endereço no KasSigner";
 "Add Quantum Address" = "Adicionar endereço quântico";
 "The address number must be a whole number." = "O número do endereço deve ser um número inteiro.";
 "Needs KasSigner v1.1 or later, which signs quantum-resistant (KCC-3) addresses." = "Requer KasSigner v1.1 ou posterior, que assina endereços resistentes a quântica (KCC-3).";
-"kaspa:pq..." = "kaspa:pq...";
 "KasSigner didn't return the key script for this quantum-resistant address, so it won't be broadcast. Check the unit runs KasSigner v1.1 or later and holds this address." = "O KasSigner não devolveu o script de chave deste endereço resistente a quântica, então ela não será transmitida. Verifique se o dispositivo roda KasSigner v1.1 ou posterior e contém este endereço.";
 "The signed transaction adds covenant terms this send never asked for, so it won't be broadcast." = "A transação assinada adiciona condições de covenant que este envio nunca pediu, então ela não será transmitida.";
 
@@ -3753,3 +3746,111 @@
 "Group Chats" = "Conversas em grupo";
 "Search group chats" = "Pesquisar conversas em grupo";
 "No group chats yet" = "Ainda não há conversas em grupo";
+"Scan the KCC-3 address QR on your KasSigner" = "Escaneie o QR do endereço KCC-3 no seu KasSigner";
+"Name This Address" = "Dê um nome a este endereço";
+"history.kind.message" = "Mensagem do K";
+"history.kind.post" = "Publicação";
+"history.kind.publicChat" = "Chat público";
+"history.kind.kusdt" = "Transferência de kUSDT";
+"history.kind.swap" = "Troca";
+"history.kind.chess" = "Lance de xadrez";
+"history.kind.arcade" = "Pontuação do Arcade";
+"history.kind.mining" = "Recompensa de mineração";
+"Gift Kaspa" = "Presentear Kaspa";
+"Kaspa Gift" = "Presente de Kaspa";
+"Kaspa gift" = "Presente de Kaspa";
+"Sent you a Kaspa gift" = "Enviou um presente de Kaspa para você";
+"A gift needs at least %@." = "Um presente precisa de pelo menos %@.";
+"You're giving" = "Você está presenteando";
+"On its way…" = "A caminho…";
+"Not opened. It's coming back to you." = "Não foi aberto. Está voltando para você.";
+"Not opened yet. Yours again on %@." = "Ainda não aberto. Seu de novo em %@.";
+"Opened" = "Aberto";
+"This gift isn't there any more. It may have been opened or gone back." = "Este presente não está mais aqui. Pode ter sido aberto ou voltado.";
+"Sign in again to do this." = "Entre novamente para fazer isso.";
+"Your gift came back" = "Seu presente voltou";
+"How long do they have to open it?" = "Quanto tempo a pessoa tem para abrir?";
+"Choose a Date" = "Escolher uma data";
+"Gift Link" = "Link de presente";
+"The first to open it gets it." = "Fica com quem abrir primeiro.";
+"Nobody opened your gift link, so %@ is yours again." = "Ninguém abriu seu link de presente, então %@ são seus de novo.";
+"Opening…" = "Abrindo…";
+"Take It Back" = "Pegar de volta";
+"It's yours again." = "É seu de novo.";
+"This gift is still on its way. Give it a moment." = "Este presente ainda está a caminho. Aguarde um momento.";
+"This is your own gift link. Nobody has opened it yet." = "Este é o seu próprio link de presente. Ninguém abriu ainda.";
+"Someone sent you a Kaspa gift." = "Alguém enviou um presente em Kaspa para você.";
+"It's yours. It's on your Chatting Address." = "É seu. Está no seu endereço de conversa.";
+"This gift has already been opened." = "Este presente já foi aberto.";
+"This gift wasn't opened in time, so it went back." = "Este presente não foi aberto a tempo, então voltou.";
+"A Kaspa gift is waiting for you. Create an account or sign in to open it." = "Um presente em Kaspa espera por você. Crie uma conta ou entre para abrir.";
+"Kaspa Gifts" = "Presentes em Kaspa";
+"Receive Kaspa Gift" = "Receber presente em Kaspa";
+"Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa." = "Escaneie no K em Transação > Receber > Receber presente em Kaspa, ou envie o link: funciona mesmo sem o K. Quem abrir primeiro fica com os Kaspa.";
+"No Gifts Yet" = "Nenhum presente ainda";
+"Give one with Send. It shows here until it's opened, or yours again." = "Dê um em Enviar. Ele aparece aqui, mesmo depois de aberto ou de voltar a ser seu.";
+"Waiting to Be Opened" = "Esperando ser abertos";
+"Take This Gift Back?" = "Pegar este presente de volta?";
+"Its link and QR code stop working, and the Kaspa goes to your Chatting Address." = "O link e o código QR param de funcionar, e os Kaspa vão para o seu endereço de conversa.";
+"Scan the gift's QR code, or paste its link" = "Escaneie o código QR do presente ou cole o link";
+"This isn't a Kaspa gift." = "Isto não é um presente em Kaspa.";
+"Yours again" = "Seu de novo";
+"Your Gift Is Ready" = "Seu presente está pronto";
+"Not opened by %@, it's yours again." = "Se não for aberto até %@, volta a ser seu.";
+"You'll find it again in Wallet > Kaspa Gifts." = "Você o encontra de novo em Carteira > Presentes em Kaspa.";
+"Whoever Opens It First" = "Quem abrir primeiro";
+"A QR code or link anyone can open. Yours again if they don't." = "Um código QR ou link que qualquer pessoa pode abrir. Se não abrirem, volta a ser seu.";
+"%@ Wait" = "Espera de %@";
+"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Defina uma regra para parte dos seus Kaspa. A rede Kaspa faz cumprir, então ninguém pode contornar. Nem você.";
+"Waiting Period" = "Período de espera";
+"A send waits before it leaves, so you have time to cancel it." = "Um envio espera antes de sair, para você ter tempo de cancelar.";
+"Covenants" = "Covenants";
+"On Hold" = "Em espera";
+"Your Waiting Periods" = "Seus períodos de espera";
+"Set Up a Waiting Period" = "Configurar um período de espera";
+"Cancel This Send?" = "Cancelar este envio?";
+"%1$@ goes back under your %2$@ and never reaches %3$@." = "%1$@ voltam para a sua regra “%2$@” e nunca chegam a %3$@.";
+"Cancel the Send" = "Cancelar o envio";
+"Let It Go Ahead" = "Deixar seguir";
+"That Didn't Work" = "Não funcionou";
+"Time to Change Your Mind" = "Tempo para mudar de ideia";
+"Put some Kaspa under a waiting period: 10 minutes, a day, up to a week." = "Coloque alguns Kaspa em um período de espera: 10 minutos, um dia, até uma semana.";
+"Every send from it waits that long first. Nothing can skip the wait." = "Todo envio dali espera esse tempo primeiro. Nada pode pular a espera.";
+"Wrong address, or it wasn't you? Cancel it before it leaves and the Kaspa comes back." = "Endereço errado, ou não foi você? Cancele antes de sair e os Kaspa voltam.";
+"When the wait is over, K sends it on the next time it's open." = "Quando a espera acaba, o K envia na próxima vez que estiver aberto.";
+"It protects against mistakes and against someone using your phone. It can't protect you from someone who has your 12 or 24 words." = "Protege contra erros e contra alguém usando seu telefone. Não protege de quem tem suas 12 ou 24 palavras.";
+"Add Kaspa" = "Adicionar Kaspa";
+"Take Out" = "Retirar";
+"Its wait is over. K is sending it." = "A espera acabou. O K está enviando.";
+"Leaves in %@" = "Sai em %@";
+"Sent to %@" = "Enviado para %@";
+"Cancelled, was for %@" = "Cancelado, era para %@";
+"Catch a wrong address or amount." = "Para perceber um endereço ou valor errado.";
+"Time to look again." = "Tempo para olhar de novo.";
+"Sleep on it." = "Durma pensando nisso.";
+"A good fit for savings." = "Bom para economias.";
+"For Kaspa you rarely move." = "Para Kaspa que você raramente move.";
+"For Kaspa you plan to leave alone." = "Para Kaspa que você pretende deixar parados.";
+"How long should every send wait?" = "Quanto tempo cada envio deve esperar?";
+"Leaves %@" = "Sai %@";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Mudou de ideia? Cancele antes em Carteira > Covenants. Depois disso, o K envia quando estiver aberto, e avisa você.";
+"Send at least %@." = "Envie pelo menos %@.";
+"Leave at least %@, or send everything." = "Deixe pelo menos %@, ou envie tudo.";
+"This is more than this rule holds." = "É mais do que esta regra guarda.";
+"One send can carry %@ from here. Send the rest after it." = "Um envio pode levar %@ daqui. Envie o resto depois.";
+"It has already left, or come back." = "Já saiu, ou já voltou.";
+"Your send left" = "Seu envio saiu";
+"%1$@ is on its way to %2$@." = "%1$@ estão a caminho de %2$@.";
+"Your send can leave now" = "Seu envio já pode sair";
+"Open K for a moment and %1$@ goes to %2$@." = "Abra o K por um momento e %1$@ vão para %2$@.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ estão em espera para %2$@, e isso não começou neste telefone. Não foi você? Cancele em Carteira > Covenants.";
+"A send was started" = "Um envio foi iniciado";
+"Add at least %@." = "Adicione pelo menos %@.";
+"Putting It on Hold" = "Colocando em espera";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Primeiro ele espera %@. Até sair, você pode cancelar em Carteira > Covenants.";
+"From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "A partir daí só pode ser enviado por Covenants, e sempre espera primeiro. Isso vale para você também.";
+
+"Couldn't reach the network. Try again in a moment." = "Não foi possível acessar a rede. Tente de novo em instantes.";
+"K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "O K não conseguiu abrir parte dos seus dados neste dispositivo. Novas mensagens não serão salvas até que consiga. Reiniciar o app costuma resolver. Se continuar acontecendo, exporte o diagnóstico nos Ajustes e fale com o suporte.";
+"That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Essa é uma chave multisig. O Kaspa enviado para uma conta criada com ela não poderia ser gasto. No KasSigner, escolha kpub as QR.";
+"It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Tem que ser o código de kpub as QR no seu KasSigner, não o de kpub Multisig QR.";

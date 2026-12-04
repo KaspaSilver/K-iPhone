@@ -114,7 +114,9 @@ extension ChatService {
               let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, target.isOutgoing, MessageEditCodec.isEditable(target.content) else { return }
-        editingMessage = nil
+        // only a message of this very chat
+        guard target.receiverAddress.isEmpty || target.receiverAddress == contact.address else { return }
+        if editing(in: contact.address)?.id == target.id { editingMessage = nil }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending))
         messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "pending")

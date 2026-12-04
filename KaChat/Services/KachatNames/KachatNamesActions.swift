@@ -1237,7 +1237,8 @@ final class KachatNamesActions: ObservableObject {
     @discardableResult
     func cancel(_ p: KachatNames.PendingRegistration) async throws -> String {
         let s = try ownerSigner(try KachatNames.unhex32(p.owner))
-        guard let salt = try KeychainService.shared.loadKachatCommitSalt(id: p.id, walletAddress: pendingWallet ?? s.address) else { throw ActionError.noSalt }
+        let wallet = pendingWallet ?? s.address
+        guard let salt = try KeychainService.shared.loadKachatCommitSalt(id: p.id, walletAddress: wallet) else { throw ActionError.noSalt }
         let b = try await service.builder()
         let env = try await service.environment(privateKey: s.privateKey, feerate: await feerate())
         // whichever send of the commit landed; with none found, the node's own answer
@@ -1254,7 +1255,7 @@ final class KachatNamesActions: ObservableObject {
         q.cancelTxId = txId
         q.stage = .cancelling
         q.updatedAt = KachatNames.nowMs()
-        upsert(q)
+        upsert(q, wallet: wallet)
         startDriver()
         return txId
     }
@@ -1309,7 +1310,10 @@ final class KachatNamesActions: ObservableObject {
                       !self.service.registryUpgrading,
                       self.pending.contains(where: { $0.needsDriving }) else { break }
                 for p in self.pending where p.needsDriving {
+                    guard self.pendingWallet == address else { break }
+                    self.drivenWallet = address
                     await self.advance(p)
+                    self.drivenWallet = nil
                 }
                 // waiting for a registration's acceptance: check often, so the receipt shows
                 // within a couple of seconds of it
@@ -1387,11 +1391,21 @@ final class KachatNamesActions: ObservableObject {
         return await feerate()
     }
 
+    /// The account whose claims the driver is working on: a step takes a while, and another account can be signed in by
+    /// the time it answers (audit 2026-12-04 L25).
+    private var drivenWallet: String?
+
     private func set(_ p: KachatNames.PendingRegistration, _ change: (inout KachatNames.PendingRegistration) -> Void) {
-        var q = pending.first { $0.id == p.id } ?? p
+        guard let wallet = drivenWallet ?? pendingWallet else { return }
+        // only one still there: an account deleted meanwhile gets nothing written back
+        guard var q = (wallet == pendingWallet ? pending : Self.saved(wallet)).first(where: { $0.id == p.id }) else { return }
         change(&q)
         q.updatedAt = KachatNames.nowMs()
-        upsert(q)
+        upsert(q, wallet: wallet)
+    }
+
+    private static func saved(_ address: String) -> [KachatNames.PendingRegistration] {
+        KachatNamesRegistry.readFile(file(address)).flatMap { try? JSONDecoder().decode([KachatNames.PendingRegistration].self, from: $0) } ?? []
     }
 
     /// One step of one registration.
@@ -1636,14 +1650,14 @@ final class KachatNamesActions: ObservableObject {
     private var combinedFor: Set<String> = []
 
     private func finishRegistered(_ p: KachatNames.PendingRegistration) {
-        if let address = pendingWallet { try? KeychainService.shared.deleteKachatCommitSalt(id: p.id, walletAddress: address) }
+        if let address = drivenWallet ?? pendingWallet { try? KeychainService.shared.deleteKachatCommitSalt(id: p.id, walletAddress: address) }
         set(p) { $0.stage = .registered; $0.lastError = nil }
     }
 
     private func finishCancelled(_ p: KachatNames.PendingRegistration) {
-        if let address = pendingWallet { try? KeychainService.shared.deleteKachatCommitSalt(id: p.id, walletAddress: address) }
+        if let address = drivenWallet ?? pendingWallet { try? KeychainService.shared.deleteKachatCommitSalt(id: p.id, walletAddress: address) }
         set(p) { $0.stage = .cancelled; $0.lastError = nil }
-        if let address = pendingWallet { remove(p.id, address: address) }
+        if let address = drivenWallet ?? pendingWallet { remove(p.id, address: address) }
     }
 
     // MARK: - Persistence (Application Support/KachatNames/<network>/pending-<wallet>.json)
@@ -1718,6 +1732,11 @@ final class KachatNamesActions: ObservableObject {
 
     private func remove(_ id: String, address: String) {
         try? KeychainService.shared.deleteKachatCommitSalt(id: id, walletAddress: address)
+        guard address == pendingWallet else {
+            let left = Self.saved(address).filter { $0.id != id }
+            if let data = try? JSONEncoder().encode(left) { KachatNamesRegistry.writeFile(Self.file(address), data) }
+            return
+        }
         pending.removeAll { $0.id == id }
         save()
     }
