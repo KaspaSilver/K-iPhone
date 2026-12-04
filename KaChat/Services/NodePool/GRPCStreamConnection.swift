@@ -590,18 +590,20 @@ actor GRPCStreamConnection {
         // Use ClientConnection instead of GRPCChannelPool to avoid retain cycle memory leaks
         // GRPCChannelPool.with() creates internal ConnectionManager/ConnectionPool objects
         // that have retain cycles (connectivityDelegate -> CYCLE BACK) and never get released
-        let channel: ClientConnection
+        var configuration = ClientConnection.Configuration.default(
+            target: .hostAndPort(endpoint.host, endpoint.port), eventLoopGroup: sharedGroup
+        )
+        // 4 MB by default: the coins of an address anyone can send to (the invite pot) could outgrow it, and an answer over
+        // the limit drops the whole connection. As wRPC's (audit 2026-12-04, invites).
+        configuration.maximumReceiveMessageLength = 32 * 1024 * 1024
         if endpoint.secure {
             // TLS-terminated nodes (e.g. Kaspium's own - see Endpoint.secure's doc comment)
             // reject plaintext HTTP/2 entirely, so a plain .insecure() connection to one of
             // these never completes. Default NIOSSL configuration (.makeClientConfigurationBackedByNIOSSL())
             // validates against the system trust store and uses `host` for SNI/hostname verification.
-            channel = ClientConnection.usingTLSBackedByNIOSSL(on: sharedGroup)
-                .connect(host: endpoint.host, port: endpoint.port)
-        } else {
-            channel = ClientConnection.insecure(group: sharedGroup)
-                .connect(host: endpoint.host, port: endpoint.port)
+            configuration.tlsConfiguration = .makeClientConfigurationBackedByNIOSSL()
         }
+        let channel = ClientConnection(configuration: configuration)
         self.channel = channel
 
         // Create RPC client

@@ -1,0 +1,24 @@
+pragma silverscript ^0.1.0;
+
+// One invite behind a link: whoever has the link opens it, to any address, as ordinary Kaspa. Not opened in time,
+// anyone can send it back to the pot, and only there.
+contract InviteLink(byte[32] initLink, byte[37] initPot, int back) {
+    int constant MAX_FEE = 1000000;
+
+    byte[32] link = initLink;
+    byte[37] pot = initPot;
+
+    entry open(sig linkSig) {
+        require(checkSig(linkSig, pubkey(link)));
+    }
+
+    entry goBack() {
+        require(this.ageDaa >= back);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](pot));
+        // an ordinary coin, as everything in the pot: one marked as some covenant's would be passed over by wallets
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+}

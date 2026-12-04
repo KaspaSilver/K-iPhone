@@ -24,6 +24,8 @@ extension KachatNames {
         case offerDecline = "offer.decline"
         case offerWithdraw = "offer.withdraw"
         case offerRefund = "offer.refund"
+        /// K's invites (`InviteContracts`): the shared pot, beside a username's transfer to its own owner
+        case potInvite = "pot.invite"
     }
 
     /// Per-input compute budgets. The CLI measures each input in the script engine; the app has no
@@ -41,7 +43,9 @@ extension KachatNames {
             // covenant id - register up to 92,048 script units (9), merge 50,084 (5)
             .gapRegister: 9, .gapMerge: 5, .gapAbsorbed: 0, .gapImport: 0,
             .nameTransfer: 12, .nameList: 12, .nameBuy: 2, .nameExtend: 2, .nameRenew: 2, .nameRelease: 10, .nameReclaim: 0,
-            .offerAccept: 17, .offerDecline: 10, .offerWithdraw: 10, .offerRefund: 0
+            .offerAccept: 17, .offerDecline: 10, .offerWithdraw: 10, .offerRefund: 0,
+            // measured 6 (contracts/invite_test.rs)
+            .potInvite: 7
         ])
 
         /// Registry v5: the gap is the v5 gap (7.7 kB: the 20-level import proof loop and a second
@@ -666,6 +670,42 @@ extension KachatNames {
             )
             d.payload = Codec.namePayload(op: "transfer", name: n.name)
             return try finish(d, wallet: wallet, fee: .funded(maxInputs: maxInputs), env: env)
+        }
+
+        /// Invites out of the shared pot (INVITES.md): [name.transfer(its own owner), pot.invite] -> [the same name, the
+        /// saved invites, the rest of the pot]. The pot pays the network, so an empty wallet can do it. `keeper` is the key
+        /// the invites are saved for.
+        func invite(env: Env, name n: NameRecord, pot: Utxo, count: Int, keeper: Data, contracts c: InviteContracts) throws -> Plan {
+            try requireOwner(env, n)
+            try checkLive(n.name, n.utxo, value: params.bond, covenant: registryId)
+            guard hex(registryId) == c.registryCovenantId, pot.entry.script == c.potScript, pot.entry.covenantId == nil else {
+                throw Failure("the invite pot is another registry's")
+            }
+            guard (1...InviteContracts.most).contains(count), n.fields.price == 0 else { throw Failure("invites: nothing to take") }
+            let earned = n.utxo.entry.blockDaaScore + UInt64(count) * c.week
+            guard earned < env.blockDaa else { throw Failure("invites: too soon") }
+            let taken = UInt64(count) * InviteContracts.amount
+            guard pot.entry.amount >= taken + InviteContracts.leastPotCoin + InviteContracts.maxInviteFee else { throw Failure("invites: that pot coin is too small") }
+            var d = Draft(
+                op: "\(count) invite(s) with \(n.name)",
+                inputs: [
+                    try nameInput(n, "transfer", [.bytes(n.fields.owner), .signature], role: .nameTransfer, label: "name transfer (owner sig)"),
+                    PlannedInput(utxo: pot, unlock: .contract(redeem: c.pot, tag: InviteContracts.Tag.invite, args: [.int(Int64(count)), .bytes(keeper), .int(0)]),
+                                 role: .potInvite, label: "invite pot")
+                ],
+                outputs: [
+                    PlannedOutput(output: nameOutput(n.fields), label: "name \(n.name)"),
+                    PlannedOutput(output: TxOutput(value: taken, script: c.bookScript(keeper: keeper)), label: "saved invites"),
+                    PlannedOutput(output: TxOutput(value: pot.entry.amount - taken, script: c.potScript), label: "the rest of the pot")
+                ]
+            )
+            // the script only says "not before", and the network takes it from that moment on
+            d.lockTime = earned
+            d.payload = Codec.namePayload(op: "transfer", name: n.name)
+            // the pot pays no more than this, however busy the network is (the transaction weighs about 11,000)
+            var env = env
+            env.feerate = min(env.feerate, 250)
+            return try finish(d, wallet: [], fee: .fromOutput(index: 2, cap: InviteContracts.maxInviteFee, floor: InviteContracts.leastPotCoin), env: env)
         }
 
         /// The owner lists at `price` sompi (0 = delist).

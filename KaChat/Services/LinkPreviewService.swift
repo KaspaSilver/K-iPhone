@@ -43,6 +43,8 @@ enum KaChatInternalLink: Equatable {
     case hubSection(AppTab)
     /// A Kaspa Gift anyone with the link can open: `https://share.kdigitalfreedom.app/gift/open#<code>`.
     case gift(KaspaGiftLink)
+    /// An invite for someone new (`InviteLink`): the gift's link and page, told apart by its code.
+    case invite(InviteLink)
 
     /// The universal-link host - the only host the app ever writes into a share (owner, 2026-12-04;
     /// `kachat.app` before). With K installed iOS opens these links in the app; without it, the site shows the profile or
@@ -78,6 +80,8 @@ enum KaChatInternalLink: Equatable {
         case .hubSection(let tab):
             return "https://\(Self.universalLinkHost)/hub/\(tab.linkSlug ?? "")"
         case .gift(let link):
+            return link.url?.absoluteString ?? ""
+        case .invite(let link):
             return link.url?.absoluteString ?? ""
         }
     }
@@ -124,7 +128,7 @@ enum KaChatInternalLink: Equatable {
             case "kapost": return kaPostLink(rawTxId: payload)
             case "broadcast": return publicChatLink(rawChannel: payload)
             case "hub": return AppTab(linkSlug: payload).map { .hubSection($0) }
-            case "gift": return url.fragment.flatMap { KaspaGiftLink(code: $0) }.map { .gift($0) }
+            case "gift": return giftLink(url)
             default: return nil
             }
         case "kapay", "kachatwallet":
@@ -156,12 +160,17 @@ enum KaChatInternalLink: Equatable {
             case "post": return kaPostLink(rawTxId: parts[1])
             case "broadcast": return publicChatLink(rawChannel: parts[1])
             case "hub": return AppTab(linkSlug: parts[1]).map { .hubSection($0) }
-            case "gift": return url.fragment.flatMap { KaspaGiftLink(code: $0) }.map { .gift($0) }
+            case "gift": return giftLink(url)
             default: return nil
             }
         default:
             return nil
         }
+    }
+
+    private static func giftLink(_ url: URL) -> KaChatInternalLink? {
+        guard let code = url.fragment else { return nil }
+        return KaspaGiftLink(code: code).map { .gift($0) } ?? InviteLink(code: code).map { .invite($0) }
     }
 
     /// A post id is attacker-controlled too: letters, digits, "-" and "_" only, of a sane length

@@ -272,12 +272,12 @@ final class PortfolioViewModel: ObservableObject {
     // MARK: - Charts against a pair
 
     /// Tap the big number on either chart and the chart, its readout and its change figure
-    /// switch to the pair picked under the gear: bitcoin (or US dollars when the app already
+    /// switch to the pair last picked in the panel beside it: bitcoin (or US dollars when the app already
     /// counts in bitcoin), VOO, gold or silver. The series is built in that unit for the
     /// selected range, so the percent is the move against the pair across that range, not a
     /// fiat figure re-labelled. Nothing else on the portfolio moves - the cards, the stats and
     /// the converter stay in the app currency.
-    @Published private(set) var chartPair: ChartPair? = ChartPair.stored
+    @Published private(set) var chartPair = ChartPair.stored
     @Published private(set) var chartFlipped = false
     @Published private(set) var alternatePrice: Double?
     @Published private(set) var alternatePriceHistory: [PricePoint] = []
@@ -287,25 +287,23 @@ final class PortfolioViewModel: ObservableObject {
     private var alternateTask: Task<Void, Never>?
     private var alternatePriceFetchedAt: Date?
 
-    /// What a flip shows, given the pick and the app currency; nil when no pair is on.
-    private var alternateUnit: ChartUnit? {
-        guard let chartPair else { return nil }
+    /// What a flip shows, given the pick and the app currency.
+    private var alternateUnit: ChartUnit {
         if chartPair == .bitcoin {
             return .currency(currentCurrency == .bitcoin ? .usDollar : .bitcoin)
         }
         return .pair(chartPair)
     }
 
-    var canFlipChart: Bool { alternateUnit != nil }
-    var chartUnit: ChartUnit { (chartFlipped ? alternateUnit : nil) ?? .currency(currentCurrency) }
-    var chartPriceHistory: [PricePoint] { chartFlipped && canFlipChart ? alternatePriceHistory : priceHistory }
-    var chartCurrentPrice: Double? { chartFlipped && canFlipChart ? alternatePrice : currentPriceUsd }
+    var chartUnit: ChartUnit { chartFlipped ? alternateUnit : .currency(currentCurrency) }
+    var chartPriceHistory: [PricePoint] { chartFlipped ? alternatePriceHistory : priceHistory }
+    var chartCurrentPrice: Double? { chartFlipped ? alternatePrice : currentPriceUsd }
     var chartPriceRangeChange: (amount: Double, percent: Double)? { Self.computeRangeChange(chartPriceHistory) }
     var chartValueHistory: [PricePoint] { valueHistory(from: chartPriceHistory) }
     var chartValueRangeChange: (amount: Double, percent: Double)? { Self.computeRangeChange(chartValueHistory) }
     /// Nil while the pair's price is still on its way.
     var chartCurrentValue: Double? {
-        guard chartFlipped, canFlipChart else { return summary.currentValue }
+        guard chartFlipped else { return summary.currentValue }
         return alternatePrice.map { summary.holdingsKas * $0 }
     }
 
@@ -316,14 +314,18 @@ final class PortfolioViewModel: ObservableObject {
             alternateTask = nil
             return
         }
-        guard canFlipChart else { return }
         chartFlipped = true
         loadAlternateChart()
     }
 
-    /// The gear on a chart screen: which pair a tap flips to. One at a time, or none.
-    func setChartPair(_ pair: ChartPair?) {
-        guard pair != chartPair else { return }
+    /// Picked in the panel: the chart in that pair, or nil for the app's own currency.
+    func showChart(in pair: ChartPair?) {
+        guard let pair else {
+            if chartFlipped { flipChart() }
+            return
+        }
+        chartFlipped = true
+        guard pair != chartPair else { return loadAlternateChart() }
         chartPair = pair
         ChartPair.stored = pair
         alternateTask?.cancel()
@@ -332,11 +334,7 @@ final class PortfolioViewModel: ObservableObject {
         alternatePriceFetchedAt = nil
         alternatePriceHistory = []
         alternateHistoryCache.removeAll()
-        if pair == nil {
-            chartFlipped = false
-        } else if chartFlipped {
-            loadAlternateChart()
-        }
+        loadAlternateChart()
     }
 
     private func alternateHistoryKey(base: Int, unit: ChartUnit) -> String {
@@ -350,7 +348,8 @@ final class PortfolioViewModel: ObservableObject {
     /// paints at once, a fetch runs behind it unless the copy is fresh, and it retries on a
     /// growing pause while the range and the flip are still what is on screen.
     private func loadAlternateChart(force: Bool = false) {
-        guard chartFlipped, let unit = alternateUnit else { return }
+        guard chartFlipped else { return }
+        let unit = alternateUnit
         let days = priceRangeDays
         let base = Self.baseDays(for: days)
         let key = alternateHistoryKey(base: base, unit: unit)

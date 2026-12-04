@@ -64,6 +64,20 @@ enum MessageNotification {
     }
 }
 
+/// K's bots by address, and what each is called (owner, 2026-12-04: locked in). The name is this one everywhere, the
+/// notification extension too, whatever a contact, the Address Book or a username says.
+enum BotNames {
+    /// Address to the name's key in Localizable.strings, which both targets have.
+    static let keys: [String: String] = [
+        "kaspa:qram07v34rnfwthwc7vssvgapxtdy9mheg8mz0v0yudqtm8z94sv5upwasd8q": "Block Reward Tracker",
+        "kaspa:qzh3m296f44ez75avxd4k0dyvv5hj6sf06cuzaty5hk89w9nsprr6nngjsfvq": "Wallet Tracker",
+        "kaspa:qzk2jrk7wq3zdw2n0260v87fglky82cg5u3pwy73wpktk3u864yecm5djll40": "Price Bot",
+        "kaspa:qqj0vdfxv66xad0j382jeur2jpdpsjej2qzqzwaxtw66h2f3zg0djndh8ypq8": "Kaspa Answers",
+    ]
+
+    static func key(for address: String) -> String? { keys[address] ?? keys[address.lowercased()] }
+}
+
 /// The pictures of people this account knows, small, where the extension can read them: the App Group, one folder
 /// per account (a photo you gave someone is that account's own). Written by the app (`SenderPictureSync`).
 enum SenderPictures {

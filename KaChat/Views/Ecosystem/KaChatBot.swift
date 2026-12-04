@@ -5,39 +5,40 @@ import SwiftUI
 /// setup questions in the chat.
 struct KaChatBot: Identifiable, Equatable {
     let id: String
-    let name: String
-    let summary: String
+    private let summaryKey: String
     let systemImage: String
     /// The bot's mainnet address. Bots run on mainnet only.
     let address: String
+
+    /// `BotNames`: nothing renames a bot.
+    var name: String { Self.name(for: address) ?? "" }
+    var summary: String { AppLocalization.string(summaryKey) }
+
+    static func name(for address: String) -> String? { BotNames.key(for: address).map { AppLocalization.string($0) } }
 
     /// Every bot, in the order Chats shows the ones never written to.
     static let all: [KaChatBot] = [
         KaChatBot(
             id: "block-rewards",
-            name: AppLocalization.string("Block Reward Tracker"),
-            summary: AppLocalization.string("A message for every block reward paid to your mining address."),
+            summaryKey: "A message for every block reward paid to your mining address.",
             systemImage: "cube.transparent",
             address: "kaspa:qram07v34rnfwthwc7vssvgapxtdy9mheg8mz0v0yudqtm8z94sv5upwasd8q"
         ),
         KaChatBot(
             id: "wallet",
-            name: AppLocalization.string("Wallet Tracker"),
-            summary: AppLocalization.string("Tells you when a watched address receives or sends KAS."),
+            summaryKey: "Tells you when a watched address receives or sends KAS.",
             systemImage: "wallet.pass",
             address: "kaspa:qzh3m296f44ez75avxd4k0dyvv5hj6sf06cuzaty5hk89w9nsprr6nngjsfvq"
         ),
         KaChatBot(
             id: "price",
-            name: AppLocalization.string("Price Bot"),
-            summary: AppLocalization.string("Alerts when KAS crosses your price, big moves and a daily summary."),
+            summaryKey: "Alerts when KAS crosses your price, big moves and a daily summary.",
             systemImage: "chart.line.uptrend.xyaxis",
             address: "kaspa:qzk2jrk7wq3zdw2n0260v87fglky82cg5u3pwy73wpktk3u864yecm5djll40"
         ),
         KaChatBot(
             id: "kaspa-answers",
-            name: AppLocalization.string("Kaspa Answers"),
-            summary: AppLocalization.string("Ask anything related to Kaspa."),
+            summaryKey: "Ask anything related to Kaspa.",
             systemImage: "questionmark.bubble",
             address: "kaspa:qqj0vdfxv66xad0j382jeur2jpdpsjej2qzqzwaxtw66h2f3zg0djndh8ypq8"
         ),
@@ -68,7 +69,7 @@ struct KaChatBot: Identifiable, Equatable {
 
     /// Opens (or starts) the 1:1 chat with this bot, the way the Address Book does, and returns
     /// its contact. Starting it accepts it, so the bot's replies land in the chat, not in Message
-    /// Requests; the bot's name is the contact's name until the person renames it. A chat
+    /// Requests; the bot's name is the contact's name, always. A chat
     /// deleted before starts again: the deletion's block on the bot's messages is lifted, but
     /// what came before the deletion stays deleted (`clearDeletionTombstone` keeps it as the
     /// history floor).
@@ -78,8 +79,7 @@ struct KaChatBot: Identifiable, Equatable {
         let contacts = ContactsManager.shared
         contacts.clearDeletionTombstone(address)
         var contact = contacts.getOrCreateContact(address: address)
-        if contact.alias.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || contact.isAutoAdded {
-            contact.alias = name
+        if contact.isAutoAdded {
             contact.isAutoAdded = false
             contacts.updateContact(contact)
         }

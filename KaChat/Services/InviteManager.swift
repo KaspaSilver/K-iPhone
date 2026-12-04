@@ -1,0 +1,707 @@
+import Combine
+import Foundation
+import P256K
+
+/// Invites for the signed-in account: how many are free, making one, opening one, and sending back the ones nobody
+/// opened. Everything shown is what the network says; what's saved here only remembers which links were made.
+@MainActor
+final class InviteManager: ObservableObject {
+    static let shared = InviteManager()
+
+    typealias State = KaspaGiftManager.State
+
+    /// A link this account made.
+    struct Made: Codable, Equatable, Identifiable {
+        /// The saved coin it was made from, "txid:index": with the words, all it takes to make the link again.
+        let coin: String
+        let address: String
+        var createdAt = Date()
+        var txId: String?
+        var checks = 0
+        var id: String { address }
+    }
+
+    /// A username of this account's and how many invites it has earned.
+    struct Earner: Equatable, Identifiable {
+        let record: KachatNames.NameRecord
+        let count: Int
+        /// When it earns the next one; nil at five, and for one that can't.
+        let next: Date?
+        var id: String { record.name }
+    }
+
+    enum Failure: LocalizedError {
+        case signedOut, noneReady, potLow, slow, gone, own, openedOne
+
+        var errorDescription: String? {
+            switch self {
+            case .signedOut: return AppLocalization.string("Sign in again to do this.")
+            case .noneReady: return AppLocalization.string("No invite is ready yet.")
+            case .potLow: return AppLocalization.string("The shared pot is too low right now. Your invites stay saved.")
+            case .slow: return AppLocalization.string("The network is busy. Your invites are safe. Try again in a moment.")
+            case .gone: return AppLocalization.string("This invite isn't there any more. It may have been opened or gone back.")
+            case .own: return AppLocalization.string("This is your own invite. Send it to someone new.")
+            case .openedOne: return AppLocalization.string("An invite was already opened on this phone. They're for people who are new.")
+            }
+        }
+    }
+
+    /// In the pot; nil until the network said.
+    @Published private(set) var potSompi: UInt64?
+    @Published private(set) var earners: [Earner] = []
+    /// Taken out of the pot and not given away yet.
+    @Published private(set) var savedCount = 0
+    @Published private(set) var made: [Made] = []
+    @Published private(set) var states: [String: State] = [:]
+    /// Everything above has been read at least once for this account.
+    @Published private(set) var isLoaded = false
+    @Published private(set) var isMaking = false
+    /// Link addresses being opened or sent back.
+    @Published private(set) var working: Set<String> = []
+    /// Opened by this account on this phone.
+    @Published private(set) var openedHere: Set<String> = []
+
+    private var account: String?
+    private var over: [String: String] = [:]
+    /// What this phone just spent or sent, until every node shows it.
+    private var spent: [String: Date] = [:]
+    private var justSent: [String: (state: State, at: Date)] = [:]
+    private var runningFor: String?
+    private var loadingFor: String?
+    /// This account's usernames: they rarely change, only their coins' age does.
+    private var names: (at: Date, fields: [KachatNames.NameFields])?
+    private var savedLookedAt: Date?
+    /// Why Keep Them didn't (`InviteKeepNote`).
+    @Published var keepProblem: String?
+    /// What the book holds once what was just sent is in a block: a look at the nodes before that finds less.
+    private var expectedSaved: (count: Int, until: Date)?
+
+    /// Ready to give: the ones saved, and what usernames have earned since.
+    var readyCount: Int { savedCount + earners.reduce(0) { $0 + $1.count } }
+    var nextDate: Date? { earners.compactMap(\.next).min() }
+    var hasUsername: Bool { ownsUsername || !earners.isEmpty }
+    private var ownsUsername = false
+    /// The links that still exist, the newest first.
+    var sent: [Made] { made.filter { $0.txId != nil }.sorted { $0.createdAt > $1.createdAt } }
+
+    // MARK: This account's own
+
+    static func madeKey(_ wallet: String) -> String { "kachat_invites_made_\(wallet.lowercased())" }
+    static func overKey(_ wallet: String) -> String { "kachat_invites_over_\(wallet.lowercased())" }
+    static func openedKey(_ wallet: String) -> String { "kachat_invites_opened_\(wallet.lowercased())" }
+    static func lookedKey(_ wallet: String) -> String { "kachat_invites_looked_\(wallet.lowercased())" }
+    static func keys(_ wallet: String) -> [String] { [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet)] }
+
+    func reset() {
+        account = nil
+        potSompi = nil
+        earners = []
+        savedCount = 0
+        made = []
+        states = [:]
+        isLoaded = false
+        isMaking = false
+        working = []
+        openedHere = []
+        over = [:]
+        spent = [:]
+        justSent = [:]
+        names = nil
+        savedLookedAt = nil
+        expectedSaved = nil
+        ownsUsername = false
+    }
+
+    func load() {
+        let current = WalletManager.shared.currentWallet?.publicAddress
+        guard current != account else { return }
+        reset()
+        account = current
+        guard let current else { return }
+        made = UserDefaults.standard.data(forKey: Self.madeKey(current)).flatMap { try? JSONDecoder().decode([Made].self, from: $0) } ?? []
+        over = UserDefaults.standard.dictionary(forKey: Self.overKey(current)) as? [String: String] ?? [:]
+        openedHere = Set(UserDefaults.standard.stringArray(forKey: Self.openedKey(current)) ?? [])
+        OwnCovenants.setInvites(pot: potAddress)
+    }
+
+    private func save() {
+        guard let account else { return }
+        if let data = try? JSONEncoder().encode(made) { UserDefaults.standard.set(data, forKey: Self.madeKey(account)) }
+        UserDefaults.standard.set(over, forKey: Self.overKey(account))
+    }
+
+    private var contracts: InviteContracts { .current }
+    var potAddress: String? { KachatNamesService.p2shAddress(script: contracts.potScript) }
+
+    /// The key the saved invites are for. From the words, and used for nothing else.
+    private func keeper() -> (key: Data, xonly: Data)? {
+        guard let root = CovenantKeys.root() else { return nil }
+        let key = CovenantKeys.derive(root, "invite:keeper", 32)
+        return (try? P256K.Schnorr.PrivateKey(dataRepresentation: key)).map { (key, Data($0.xonly.bytes)) }
+    }
+
+    func link(_ item: Made) -> InviteLink? {
+        guard let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
+              let link = InviteLink(root: root, coin: item.coin, inviter: own), link.address == item.address else { return nil }
+        return link
+    }
+
+    private static func id(_ coin: UTXO) -> String { "\(coin.outpoint.transactionId.lowercased()):\(coin.outpoint.index)" }
+
+    /// A script's coins, without those just spent: nodes list them a few seconds longer.
+    private func coins(at script: Data) async throws -> [UTXO] {
+        guard let address = KachatNamesService.p2shAddress(script: script) else { return [] }
+        let found = try await NodePoolService.shared.getUtxosByAddresses([address])
+        spent = spent.filter { Date().timeIntervalSince($0.value) < 120 }
+        return found.filter { $0.covenantId == nil && $0.scriptPublicKey == script && spent[Self.id($0)] == nil }
+    }
+
+    private func savedCoins(_ keeper: Data) async throws -> [UTXO] {
+        try await coins(at: contracts.bookScript(keeper: keeper)).filter { $0.amount >= InviteContracts.amount }
+    }
+
+    // MARK: How many there are
+
+    /// Reads it all: the pot, the saved ones, and every username's age.
+    func refresh() async {
+        load()
+        #if DEBUG
+        if Self.isFake { return fake() }
+        #endif
+        guard let owner = account, loadingFor != owner else { return }
+        loadingFor = owner
+        defer { if loadingFor == owner { loadingFor = nil } }
+        guard let keeper = keeper()?.xonly else { return }
+        async let pot = try? coins(at: contracts.potScript)
+        async let book = try? savedCoins(keeper)
+        async let names = try? readEarners()
+        let (potCoins, bookCoins, found) = await (pot, book, names)
+        guard owner == account else { return }
+        if let potCoins { potSompi = potCoins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
+        if let bookCoins {
+            let count = Self.count(bookCoins)
+            if let expected = expectedSaved, count < expected.count, expected.until > Date() {
+                savedCount = expected.count
+            } else {
+                expectedSaved = nil
+                savedCount = count
+            }
+        }
+        if let found { earners = found }
+        if potCoins != nil, bookCoins != nil, found != nil { isLoaded = true }
+    }
+
+    private static func count(_ coins: [UTXO]) -> Int { coins.reduce(0) { $0 + Int(min($1.amount / InviteContracts.amount, 100)) } }
+
+    /// This account's usernames, and how old each one's coin is, from the node. Looked up by the username's own script: it
+    /// stays the same when invites are made, whatever the registry's copy says about where it is.
+    private func readEarners(isFresh: Bool = false) async throws -> [Earner] {
+        let manifest = try await KachatNamesRegistry.shared.prepare()
+        guard manifest.registryCovenantId.hexString == contracts.registryCovenantId else { return [] }
+        let owner = account
+        let fields: [KachatNames.NameFields]
+        if !isFresh, let names, Date().timeIntervalSince(names.at) < 300 {
+            fields = names.fields
+        } else {
+            fields = try await KachatNamesActions.shared.ownNamesAndOffers(heldOnly: true).names.compactMap(\.fields)
+            guard owner == account else { throw Failure.signedOut }
+            names = (Date(), fields)
+            ownsUsername = !fields.isEmpty
+        }
+        guard !fields.isEmpty else { return [] }
+        guard let now = await NodePoolService.shared.currentVirtualDaaScore() else { throw Failure.slow }
+        let scripts = fields.map { manifest.name.script($0.encoded) }
+        // nodes only: the REST API leaves out whose covenant a coin is
+        let found = try await NodePoolService.shared.getUtxosByAddresses(scripts.compactMap { KachatNamesService.p2shAddress(script: $0) }, allowRestFallback: false)
+        guard owner == account else { throw Failure.signedOut }
+        // one that was renewed or listed since has another script: asked for again next time
+        if !scripts.allSatisfy({ script in found.contains { $0.scriptPublicKey == script } }) { names = nil }
+        return zip(fields, scripts).compactMap { fields, script -> Earner? in
+            guard let coin = found.first(where: { $0.scriptPublicKey == script && $0.covenantId?.lowercased() == contracts.registryCovenantId }),
+                  let utxo = try? KachatNamesService.convert(coin) else { return nil }
+            // nodes list the coin it was a few seconds longer
+            let count = spent[Self.id(coin)] != nil ? 0
+                : contracts.earned(coinDaa: coin.blockDaaScore, nowDaa: now, price: fields.price, expiresAt: fields.expiresAt)
+            var next: Date?
+            if count < InviteContracts.most, fields.price == 0, contracts.isPaid(coinDaa: coin.blockDaaScore, expiresAt: fields.expiresAt) {
+                let at = coin.blockDaaScore + UInt64(count + 1) * contracts.week
+                next = Date().addingTimeInterval(at > now ? Double(at - now) / 10 : 0)
+            }
+            return Earner(record: .init(fields: fields, value: coin.amount, utxo: utxo), count: count, next: next)
+        }
+    }
+
+    // MARK: Making one
+
+    /// A link to give away: one of the saved ones, or taken out of the pot first.
+    func make() async throws -> Made {
+        load()
+        #if DEBUG
+        if Self.isFake, savedCount > 0 { return try await fakeLink() }
+        #endif
+        guard let owner = account, let keeper = keeper(), let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey else { throw Failure.signedOut }
+        guard !isMaking else { throw Failure.slow }
+        isMaking = true
+        defer { if owner == account { isMaking = false } }
+
+        var coin = try await savedCoins(keeper.xonly).min { $0.amount < $1.amount }
+        guard owner == account else { throw Failure.signedOut }
+        if coin == nil, savedCount > 0 {
+            // the rest of the last one is still on its way into a block
+            coin = try await waitForSaved(keeper.xonly, owner: owner)
+        }
+        if coin == nil {
+            try await take(for: keeper.xonly, owner: owner)
+            coin = try await waitForSaved(keeper.xonly, owner: owner)
+        }
+        guard owner == account else { throw Failure.signedOut }
+        guard let coin else { throw Failure.slow }
+        let name = Self.id(coin)
+        guard let link = InviteLink(root: root, coin: name, inviter: own), let address = link.address else { throw Failure.signedOut }
+        let transaction = try contracts.make(coin: coin, link: link.key, keeperKey: keeper.key)
+        // known before it leaves: whatever happens next, K can find it
+        made.removeAll { $0.address == address }
+        made.append(Made(coin: name, address: address))
+        save()
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
+        } catch {
+            guard ChatService.shared.acceptedTransactionId(from: error) != nil else {
+                if error is SendOutcomeUnknownError {
+                    // it may have gone all the same: it shows once its Kaspa is there
+                    lookAgain(address)
+                } else if owner == account {
+                    made.removeAll { $0.address == address }
+                    save()
+                }
+                throw error
+            }
+        }
+        guard owner == account else { throw Failure.signedOut }
+        spent[name] = Date()
+        savedCount = max(0, savedCount - 1)
+        expectedSaved = (savedCount, Date().addingTimeInterval(60))
+        let id = KasiaTransactionBuilder.computeTransactionId(transaction)
+        if let at = made.firstIndex(where: { $0.address == address }) { made[at].txId = id }
+        states[address] = .waiting(InviteContracts.linkAmount)
+        justSent[address] = (.waiting(InviteContracts.linkAmount), Date())
+        save()
+        return made.first { $0.address == address } ?? Made(coin: name, address: address, txId: id)
+    }
+
+    /// A send with no answer: its address says, once nodes agree.
+    private func lookAgain(_ address: String) {
+        Task {
+            for wait in [5, 15, 40] as [UInt64] {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                guard let item = made.first(where: { $0.address == address }), item.txId == nil, let link = link(item) else { return }
+                await refresh(link)
+            }
+        }
+    }
+
+    private func waitForSaved(_ keeper: Data, owner: String) async throws -> UTXO? {
+        for _ in 0..<40 {
+            if let coin = try? await savedCoins(keeper).min(by: { $0.amount < $1.amount }) { return coin }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            guard owner == account else { throw Failure.signedOut }
+        }
+        return nil
+    }
+
+    /// Everything the username that has saved the most has earned, out of the pot and into the book. Taking starts its
+    /// count over, so never less than that.
+    private func take(for keeper: Data, owner: String, from name: String? = nil) async throws {
+        earners = try await readEarners(isFresh: true)
+        guard owner == account else { throw Failure.signedOut }
+        guard let earner = earners.filter({ name == nil || $0.id == name }).max(by: { $0.count < $1.count }), earner.count > 0 else { throw Failure.noneReady }
+        let need = Self.need(earner.count)
+        let actions = KachatNamesActions.shared
+        let signer = try actions.ownerSigner(earner.record.fields.owner)
+        let service = KachatNamesService.shared
+        var tried: Set<String> = []
+        var last: Error = Failure.slow
+        // what was saved before: only one that wasn't there says this worked
+        let before = Set(try await savedCoins(keeper).map(Self.id))
+        guard owner == account else { throw Failure.signedOut }
+        for attempt in 0..<5 {
+            let pot = try await coins(at: contracts.potScript).sorted { $0.amount > $1.amount }
+            guard owner == account else { throw Failure.signedOut }
+            potSompi = pot.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            let enough = pot.filter { $0.amount >= need }
+            guard !enough.isEmpty else {
+                try await mergePot(pot, need: need)
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+                guard owner == account else { throw Failure.signedOut }
+                continue
+            }
+            // not the one everybody would pick: two people inviting at once should miss each other
+            guard let coin = enough.prefix(12).filter({ !tried.contains(Self.id($0)) }).randomElement() ?? enough.randomElement() else { throw Failure.potLow }
+            tried.insert(Self.id(coin))
+            let env = try await service.environment(privateKey: signer.privateKey, feerate: await actions.feerate())
+            let plan = try await service.builder().invite(env: env, name: earner.record, pot: try KachatNamesService.convert(coin), count: earner.count,
+                                                          keeper: keeper, contracts: contracts)
+            guard owner == account else { throw Failure.signedOut }
+            do {
+                let txId = try await service.signAndSubmit(plan, privateKey: signer.privateKey, env: env)
+                guard owner == account else { throw Failure.signedOut }
+                spent[Self.id(coin)] = Date()
+                spent["\(KachatNames.hex(earner.record.utxo.outpoint.txid)):\(earner.record.utxo.outpoint.index)"] = Date()
+                savedCount += earner.count
+                expectedSaved = (savedCount, Date().addingTimeInterval(60))
+                earners = earners.map { $0.id == earner.id ? Earner(record: $0.record, count: 0, next: Date().addingTimeInterval(Double(contracts.week) / 10)) : $0 }
+                actions.follow(txId: txId, plan: plan)
+                return
+            } catch {
+                if case Failure.signedOut = error { throw error }
+                last = error
+                AppLog.log("[Invites] taking %d, try %d: %@", earner.count, attempt + 1, error.localizedDescription)
+                // someone else was faster to that coin, or this one did go: the book says
+                try await Task.sleep(nanoseconds: 1_500_000_000)
+                guard owner == account else { throw Failure.signedOut }
+                if let saved = try? await savedCoins(keeper), saved.contains(where: { !before.contains(Self.id($0)) }) {
+                    savedCount = Self.count(saved)
+                    expectedSaved = (savedCount, Date().addingTimeInterval(60))
+                    names = nil
+                    return
+                }
+            }
+        }
+        throw last is Failure ? last : Failure.slow
+    }
+
+    /// The smallest pot coin that many can come out of.
+    private static func need(_ count: Int) -> UInt64 { UInt64(count) * InviteContracts.amount + InviteContracts.leastPotCoin + InviteContracts.maxInviteFee }
+
+    /// The pot couldn't cover what the next invite would take out of it.
+    var potIsLow: Bool {
+        guard savedCount == 0, let potSompi else { return false }
+        return potSompi < Self.need(max(1, earners.map(\.count).max() ?? 1))
+    }
+
+    /// What a username has earned, into the book before something starts its count over (renewing, listing, moving it).
+    func keep(from name: String) async throws {
+        load()
+        guard let owner = account, let keeper = keeper() else { throw Failure.signedOut }
+        guard !isMaking else { throw Failure.slow }
+        isMaking = true
+        defer { if owner == account { isMaking = false } }
+        try await take(for: keeper.xonly, owner: owner, from: name)
+    }
+
+    /// None of the pot's coins is big enough alone: the biggest of them into one. Very small ones take more than one go.
+    private func mergePot(_ pot: [UTXO], need: UInt64) async throws {
+        let small = pot.filter { InviteContracts.mergeable.contains($0.amount) }
+        let some = Array(small.prefix(InviteContracts.maxPotCoins))
+        let total = small.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        guard some.count >= 2, total >= need + UInt64(small.count) * InviteContracts.mergeFeePerCoin else { throw Failure.potLow }
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(try contracts.merge(coins: some), allowOrphan: false, escalateOrphan: false)
+            for coin in some { spent[Self.id(coin)] = Date() }
+        } catch {
+            // someone else is at it: the next look finds what they made
+            AppLog.log("[Invites] putting pot coins together: %@", error.localizedDescription)
+        }
+    }
+
+    // MARK: What became of one
+
+    func state(of address: String) -> State {
+        if let known = over[address] {
+            let parts = known.split(separator: ":")
+            let sompi = parts.count > 1 ? UInt64(parts[1]).flatMap { $0 > 0 ? $0 : nil } : nil
+            return parts.first == "opened" ? .opened(sompi) : .returned(sompi)
+        }
+        return states[address] ?? .unknown
+    }
+
+    private func settle(_ address: String, _ state: State) {
+        states[address] = state
+        switch state {
+        case .opened(let sompi): over[address] = "opened:\(sompi ?? 0)"
+        case .returned(let sompi): over[address] = "returned:\(sompi ?? 0)"
+        case .unknown, .empty, .waiting: return
+        }
+        save()
+    }
+
+    @discardableResult
+    func refresh(_ link: InviteLink) async -> State {
+        load()
+        #if DEBUG
+        if Self.isFake, let address = link.address {
+            if states[address] == nil { states[address] = .waiting(InviteContracts.linkAmount) }
+            return state(of: address)
+        }
+        #endif
+        guard let address = link.address, let owner = account else { return .unknown }
+        let known = state(of: address)
+        guard over[address] == nil else { return known }
+        guard let coins = try? await coins(at: contracts.linkScript(key: link.key)), owner == account else { return known }
+        if let recent = justSent[address], Date().timeIntervalSince(recent.at) < 90 {
+            if !coins.isEmpty || recent.state.isOver { return recent.state }
+        }
+        let held = coins.filter { $0.amount >= 1_000_000 }
+        if !held.isEmpty {
+            let state = State.waiting(held.reduce(UInt64(0)) { $0.addingSaturated($1.amount) })
+            states[address] = state
+            // opened here, and the network dropped it
+            if openedHere.contains(address) { setOpened(address, false) }
+            if let at = made.firstIndex(where: { $0.address == address }), made[at].txId == nil {
+                made[at].txId = held[0].outpoint.transactionId.lowercased()
+                save()
+            }
+            return state
+        }
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200)
+        guard owner == account, history.complete else { return known }
+        func taken(_ tx: KaspaFullTransactionResponse) -> UInt64 {
+            (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }.reduce(UInt64(0)) { $0.addingSaturated($1.previousOutpointAmount ?? 0) }
+        }
+        // the one that took the most: specks can be sent to its address after it
+        guard let spend = history.transactions.filter({ $0.isAccepted != false && taken($0) > 0 }).max(by: { taken($0) < taken($1) }) else {
+            if justSent[address] == nil, known == .unknown { states[address] = .empty }
+            return state(of: address)
+        }
+        let wentBack = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == potAddress }
+        // two people can open one at the same moment: whose it is, the chain says
+        let isOurs = !wentBack && spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == owner.lowercased() }
+        if isOurs != openedHere.contains(address) { setOpened(address, isOurs) }
+        // one whose answer was lost counts too
+        if isOurs, InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), isSure: true) }
+        let landed = spend.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        if !wentBack, !isOurs, made.contains(where: { $0.address == address }) {
+            let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+            if Date().timeIntervalSince1970 * 1000 - at < 86_400_000 {
+                GlobalNotificationCenter.shared.record(
+                    id: "invite-opened-\(address)", source: .wallet,
+                    title: AppLocalization.string("Your invite was opened"),
+                    body: AppLocalization.string("Someone new is on K because of you."),
+                    timestamp: Int64(at), targetId: nil
+                )
+            }
+        }
+        settle(address, wentBack ? .returned(landed) : .opened(landed))
+        return state(of: address)
+    }
+
+    private func setOpened(_ address: String, _ isOpened: Bool) {
+        guard let account else { return }
+        if isOpened { openedHere.insert(address) } else { openedHere.remove(address) }
+        UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(account))
+    }
+
+    // MARK: Opening one
+
+    func isOwn(_ link: InviteLink) -> Bool { link.inviterAddress == WalletManager.shared.currentWallet?.publicAddress.lowercased() }
+
+    /// Its Kaspa to the Chatting Address. The network's fee comes out of it, so an empty wallet can.
+    func open(_ link: InviteLink) async throws {
+        load()
+        guard let owner = account else { throw Failure.signedOut }
+        guard !isOwn(link), !made.contains(where: { $0.address == link.address }) else { throw Failure.own }
+        await settleMark()
+        guard owner == account, let address = link.address else { throw Failure.signedOut }
+        // the same one again: the network dropped it the first time
+        if let mark = InviteOpenedHere.mark, mark.link != address { throw Failure.openedOne }
+        guard try await spend(link, to: owner, state: .opened(nil)) else { return }
+        InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased())
+        if owner == account { setOpened(address, true) }
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+    }
+
+    /// Whether the invite this phone opened really came to it, once the chain can say. Not only for the account that did.
+    private func settleMark() async {
+        guard var mark = InviteOpenedHere.mark, !mark.isSure, Date().timeIntervalSince(mark.at) > 90,
+              let coins = try? await NodePoolService.shared.getUtxosByAddresses([mark.link]) else { return }
+        if coins.contains(where: { $0.amount >= 1_000_000 && $0.covenantId == nil }) {
+            InviteOpenedHere.mark = nil
+            return
+        }
+        guard let spend = await spend(of: mark.link) else { return }
+        mark.isSure = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == mark.opener }
+        // someone else was faster
+        InviteOpenedHere.mark = mark.isSure ? mark : nil
+    }
+
+    /// What took the Kaspa off a link's address: the one that took the most, since specks can be sent there after it.
+    private func spend(of address: String) async -> KaspaFullTransactionResponse? {
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200)
+        guard history.complete else { return nil }
+        func taken(_ tx: KaspaFullTransactionResponse) -> UInt64 {
+            (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }.reduce(UInt64(0)) { $0.addingSaturated($1.previousOutpointAmount ?? 0) }
+        }
+        return history.transactions.filter { $0.isAccepted != false && taken($0) > 0 }.max { taken($0) < taken($1) }
+    }
+
+    /// One's own link, not to be opened any more: back to the pot, for everyone.
+    func cancel(_ link: InviteLink) async throws {
+        load()
+        guard isOwn(link), let pot = potAddress else { throw Failure.signedOut }
+        try await spend(link, to: pot, state: .returned(nil))
+    }
+
+    /// False when it's already on its way.
+    @discardableResult
+    private func spend(_ link: InviteLink, to target: String, state: State) async throws -> Bool {
+        guard let address = link.address, let owner = account else { throw Failure.signedOut }
+        guard working.insert(address).inserted else { return false }
+        defer { working.remove(address) }
+        let held = try await coins(at: contracts.linkScript(key: link.key)).filter { $0.amount >= 1_000_000 }.sorted { $0.amount > $1.amount }
+        guard owner == account else { throw Failure.signedOut }
+        guard !held.isEmpty else {
+            await refresh(link)
+            throw Failure.gone
+        }
+        let transaction = try contracts.open(coins: Array(held.prefix(10)), linkKey: link.claimKey, to: target)
+        // known before the network says so: never "Received Kaspa" of its own
+        AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
+        } catch {
+            guard ChatService.shared.acceptedTransactionId(from: error) != nil else {
+                if error is SendOutcomeUnknownError { throw error }
+                // someone was faster to it, or the network won't have it: what's there says which
+                if let left = try? await coins(at: contracts.linkScript(key: link.key)), left.isEmpty {
+                    await refresh(link)
+                    throw Failure.gone
+                }
+                throw error
+            }
+        }
+        guard owner == account else { return true }
+        let landed = transaction.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+        let now: State
+        if case .returned = state { now = .returned(landed) } else { now = .opened(landed) }
+        justSent[address] = (now, Date())
+        states[address] = now
+        // what the chain says of it, once it's there
+        Task {
+            try? await Task.sleep(nanoseconds: 95_000_000_000)
+            await self.settleMark()
+            guard owner == self.account else { return }
+            await self.refresh(link)
+        }
+        return true
+    }
+
+    // MARK: On opening K, and coming back to it
+
+    /// What became of the links out there; the ones nobody opened in time go back to the pot, and so do saved ones left
+    /// for half a year.
+    func run() async {
+        load()
+        #if DEBUG
+        if Self.isFake { return }
+        #endif
+        guard let owner = account, runningFor != owner else { return }
+        runningFor = owner
+        defer { if runningFor == owner { runningFor = nil } }
+        await settleMark()
+        await discover()
+        let isDue = savedLookedAt.map { Date().timeIntervalSince($0) > 43_200 } ?? true
+        guard owner == account, isDue || made.contains(where: { over[$0.address] == nil }),
+              let now = await NodePoolService.shared.currentVirtualDaaScore(), owner == account else { return }
+        for item in made where over[item.address] == nil {
+            guard owner == account else { return }
+            guard let link = link(item) else { continue }
+            let state = await refresh(link)
+            guard owner == account else { return }
+            if case .waiting = state {
+                await sendBack(link, now: now)
+            } else if state == .empty, item.txId == nil, Date().timeIntervalSince(item.createdAt) > 3_600, let at = made.firstIndex(where: { $0.address == item.address }) {
+                // it never left. Two looks: one lagging node isn't the last word
+                made[at].checks += 1
+                if made[at].checks > 2 {
+                    made.remove(at: at)
+                    states[item.address] = nil
+                }
+                save()
+            }
+        }
+        guard isDue, owner == account else { return }
+        savedLookedAt = Date()
+        await sendSavedBack(now: now)
+    }
+
+    private func sendBack(_ link: InviteLink, now: UInt64) async {
+        guard let old = try? await coins(at: contracts.linkScript(key: link.key)).first(where: { $0.amount >= InviteContracts.givenSompi && $0.blockDaaScore + contracts.linkBack < now }),
+              let address = link.address else { return }
+        do {
+            _ = try await NodePoolService.shared.submitTransaction(try contracts.linkGoesBack(coin: old, key: link.key), allowOrphan: false, escalateOrphan: false)
+            spent[Self.id(old)] = Date()
+            justSent[address] = (.returned(old.amount), Date())
+            states[address] = .returned(old.amount)
+        } catch {
+            AppLog.log("[Invites] sending one back: %@", error.localizedDescription)
+        }
+    }
+
+    private func sendSavedBack(now: UInt64) async {
+        guard let keeper = keeper(), let saved = try? await savedCoins(keeper.xonly) else { return }
+        for coin in saved where coin.blockDaaScore + contracts.bookBack < now {
+            guard let transaction = try? contracts.bookGoesBack(coin: coin, keeper: keeper.xonly) else { continue }
+            if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)) != nil { spent[Self.id(coin)] = Date() }
+        }
+    }
+
+    /// Once a day: the links made on another phone, or before the words were typed in, from what was spent out of the book.
+    private func discover() async {
+        guard let owner = account, Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: Self.lookedKey(owner)) > 86_400,
+              let keeper = keeper(), let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
+              let book = KachatNamesService.p2shAddress(script: contracts.bookScript(keeper: keeper.xonly)) else { return }
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: book, pageSize: 50, maxTransactions: 1_000)
+        guard owner == account, history.complete else { return }
+        for spend in history.transactions where spend.isAccepted != false {
+            for input in spend.inputs ?? [] where input.previousOutpointAddress?.lowercased() == book {
+                guard let coin = input.previousOutpointId, let link = InviteLink(root: root, coin: coin, inviter: own), let address = link.address,
+                      spend.outputs.contains(where: { $0.scriptPublicKeyAddress?.lowercased() == address }),
+                      !made.contains(where: { $0.address == address }) else { continue }
+                made.append(Made(coin: coin, address: address, createdAt: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date(), txId: spend.transactionId))
+            }
+        }
+        save()
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
+    }
+}
+
+#if DEBUG
+extension InviteManager {
+    /// Debug builds launched with KACHAT_FAKE_INVITES=1: three invites that aren't there, and nothing is sent.
+    static let isFake = ProcessInfo.processInfo.environment["KACHAT_FAKE_INVITES"] == "1"
+
+    private func fake() {
+        guard !isLoaded else { return }
+        potSompi = 4_120_000_000
+        savedCount = 3
+        isLoaded = true
+        for (index, state) in [State.waiting(InviteContracts.linkAmount), .opened(nil), .returned(nil)].enumerated() { addFake(coin: "fake:\(index)", state, daysAgo: Double(index * 12)) }
+    }
+
+    @discardableResult
+    private func addFake(coin: String, _ state: State, daysAgo: Double = 0) -> Made? {
+        guard let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey, let address = InviteLink(root: root, coin: coin, inviter: own)?.address else { return nil }
+        let item = Made(coin: coin, address: address, createdAt: Date().addingTimeInterval(-daysAgo * 86_400), txId: String(repeating: "a", count: 64))
+        made.append(item)
+        states[address] = state
+        return item
+    }
+
+    private func fakeLink() async throws -> Made {
+        isMaking = true
+        defer { isMaking = false }
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        savedCount -= 1
+        guard let item = addFake(coin: "fake:new\(savedCount)", .waiting(InviteContracts.linkAmount)) else { throw Failure.signedOut }
+        return item
+    }
+}
+#endif
+
+private extension KaspaFullTxInput {
+    /// "txid:index" of the coin it spends.
+    var previousOutpointId: String? {
+        guard let hash = previousOutpointHash, let index = previousOutpointIndex else { return nil }
+        return "\(hash.lowercased()):\(index)"
+    }
+}

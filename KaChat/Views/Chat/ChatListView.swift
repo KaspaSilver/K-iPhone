@@ -1023,7 +1023,13 @@ struct ChatListView: View {
         HStack(spacing: 8) {
             TitlePicker(title: "Chats", options: ListFilter.allCases, selection: $listFilter,
                         name: { $0.title }, icon: { $0.icon }, menu: titleMenu)
-            if editMode != .active { searchButton }
+                // what's shown keeps its whole name; Invite takes what's left
+                .layoutPriority(1)
+            if editMode != .active {
+                searchButton
+                Spacer(minLength: 0)
+                InviteChatsButton()
+            }
         }
     }
 
@@ -2722,6 +2728,8 @@ struct ConversationRowContent: View, Equatable {
                 result = String(format: AppLocalization.string("Public chat room #%@"), channel)
             case .gift:
                 result = AppLocalization.string("Kaspa gift")
+            case .invite:
+                result = AppLocalization.string("Invite to K")
             case .hubSection(let tab):
                 result = tab.home == .hub
                     ? String(format: AppLocalization.string("Kaspa Hub: %@"), AppLocalization.string(tab.label))

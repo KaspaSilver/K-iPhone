@@ -454,6 +454,7 @@ struct ChessGameView: View {
                 LazyVStack(alignment: .leading, spacing: 6) {
                     ForEach(chatMessages, id: \.id) { message in
                         compactMessageRow(message)
+                            .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
                             .id(message.id)
                     }
                 }
@@ -480,9 +481,8 @@ struct ChessGameView: View {
             }
             .onChange(of: chatMessages.count) { _ in
                 guard let last = chatMessages.last else { return }
-                withAnimation {
-                    proxy.scrollTo(last.id, anchor: .bottom)
-                }
+                let scroll = { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                if last.isOutgoing, last.txId.hasPrefix("pending_") { SendFlight.shared.land(otherwise: scroll) } else { scroll() }
             }
         }
     }
@@ -521,6 +521,7 @@ struct ChessGameView: View {
                 .background(message.isOutgoing ? Color.accentColor : Color(.systemGray5))
                 .foregroundColor(message.isOutgoing ? .white : .primary)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
+                .flies()
                 .onLongPressGesture {
                     guard canRetry(message) else { return }
                     Haptics.impact(.medium)

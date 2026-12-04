@@ -1,0 +1,98 @@
+pragma silverscript ^0.1.0;
+
+// The shared pot K's invites come out of: anyone can add to it, nobody takes it out. Whoever owns a .kachat username can
+// take one invite a week from it, up to five saved, and only into an InviteBook. The username is spent back to its
+// owner in the same transaction: they sign for it, and its own age is the only thing that has to be remembered.
+//
+// `bookHead`, `bookMiddle` and `bookTail` are InviteBook's script around its keeper's key and the pot.
+contract InvitePot(
+    byte[32] registryCovId, byte[32] nameTemplateHash, int namePrefixLen, int nameSuffixLen,
+    byte[] bookHead, byte[] bookMiddle, byte[] bookTail,
+    int week, int clockDaa, int clockMs
+) {
+    int constant AMOUNT = 20800000;
+    int constant MAX_FEE = 3000000;
+    // a pot coin never gets smaller than this
+    int constant LEAST = 30000000;
+    int constant MAX_COINS = 8;
+    // for each coin put together
+    int constant MERGE_FEE = 800000;
+    // only coins that aren't enough for five invites alone are put together, so nobody can make one coin of the whole pot
+    // for everyone to wait for; and no specks, which would cost the pot more than they bring
+    int constant SMALLEST = 2000000;
+    int constant BIGGEST = 200000000;
+    // five years, at ten a second
+    int constant FAR = 1576800000;
+
+    struct NameState {
+        byte[32] key;
+        byte[32] name;
+        byte[32] owner;
+        int price;
+        int periodStart;
+        int expiresAt;
+    }
+
+    entry invite(int count, byte[32] keeper, int nameIdx) {
+        require(count >= 1);
+        require(count <= 5);
+        require(nameIdx >= 0);
+        require(nameIdx < tx.inputs.length);
+        // right after its username: one username, one pot coin
+        require(this.activeInputIndex == nameIdx + 1);
+        require(OpInputCovenantId(nameIdx) == registryCovId);
+        NameState cur = readInputStateWithTemplate(nameIdx, namePrefixLen, nameSuffixLen, nameTemplateHash);
+        // a listed one could be taken through "buy", which nobody signs for
+        require(cur.price == 0);
+        // Paid for when it last moved (which is when it last made invites): one nobody renews makes one more batch at
+        // most. A script can't ask whether a day has passed yet, only how old a coin is; `clockDaa` and `clockMs` are one
+        // moment in both of the network's clocks. Blocks made faster than ten a second run the second one ahead, until every
+        // username looks expired: past FAR it isn't asked any more, so nothing is ever locked in here for good.
+        int since = OpTxInputDaaScore(nameIdx) - clockDaa;
+        require(since > FAR || cur.expiresAt > clockMs + since * 100);
+        // a week for each
+        require(tx.daa >= OpTxInputDaaScore(nameIdx) + count * week);
+
+        // it stays exactly what it was, with its owner: only "transfer" does that, and its owner signs for it
+        require(OpAuthOutputCount(nameIdx) == 1);
+        int nameOut = OpAuthOutputIdx(nameIdx, 0);
+        validateOutputStateWithInputTemplate(
+            nameOut,
+            NameState { key: cur.key, name: cur.name, owner: cur.owner, price: 0, periodStart: cur.periodStart, expiresAt: cur.expiresAt },
+            nameIdx, namePrefixLen, nameSuffixLen, nameTemplateHash
+        );
+
+        byte[] own = tx.inputs[this.activeInputIndex].scriptPubKey;
+        byte[] book = bookHead + byte[](keeper) + bookMiddle + own + bookTail;
+        require(tx.outputs[nameOut + 1].scriptPubKey == byte[](new ScriptPubKeyP2SHFromRedeemScript(book)));
+        require(tx.outputs[nameOut + 1].value == count * AMOUNT);
+        int rest = tx.outputs[nameOut + 2].value;
+        require(tx.outputs[nameOut + 2].scriptPubKey == own);
+        // an ordinary coin: one marked as some covenant's would be passed over by wallets
+        require(OpOutputCovenantId(nameOut + 2) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(rest >= tx.inputs[this.activeInputIndex].value - count * AMOUNT - MAX_FEE);
+        require(rest >= LEAST);
+    }
+
+    // Small coins together, by anyone: all of it stays in the pot but a little for the network. There are fewer coins
+    // each time, and each brought more than that.
+    entry merge() {
+        byte[] own = tx.inputs[this.activeInputIndex].scriptPubKey;
+        require(tx.inputs.length <= MAX_COINS);
+        int total = 0;
+        int coins = 0;
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            if (tx.inputs[i].scriptPubKey == own) {
+                int held = tx.inputs[i].value;
+                require(held >= SMALLEST);
+                require(held < BIGGEST);
+                total = total + held;
+                coins = coins + 1;
+            }
+        }
+        require(coins >= 2);
+        require(tx.outputs[0].scriptPubKey == own);
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[0].value >= total - coins * MERGE_FEE);
+    }
+}

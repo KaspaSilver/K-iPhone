@@ -77,6 +77,18 @@ enum KaspaGiftText {
 /// A gift's QR code and its link to copy: for someone beside you with K, and for anyone else.
 struct KaspaGiftQR: View {
     let link: KaspaGiftLink
+
+    var body: some View {
+        GiftLinkQR(url: link.url, label: "Gift Link",
+                   note: "Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.")
+    }
+}
+
+/// A link's QR code with Copy Link under it: a gift's, and an invite's.
+struct GiftLinkQR: View {
+    let url: URL?
+    let label: LocalizedStringKey
+    let note: LocalizedStringKey
     @State private var image: UIImage?
     @State private var copied = false
 
@@ -92,14 +104,14 @@ struct KaspaGiftQR: View {
             .frame(width: 236, height: 236)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
-            .accessibilityLabel(Text("Gift Link"))
-            Text("Scan it in K with Transact > Receive > Receive Kaspa Gift, or send the link: it works without K too. The first to open it gets the Kaspa.")
+            .accessibilityLabel(Text(label))
+            Text(note)
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             Button {
-                guard let url = link.url else { return }
+                guard let url else { return }
                 UIPasteboard.general.string = url.absoluteString
                 Haptics.success()
                 copied = true
@@ -113,8 +125,8 @@ struct KaspaGiftQR: View {
             }
             .buttonStyle(.plain)
         }
-        .task(id: link.id) {
-            guard let text = link.url?.absoluteString else { return }
+        .task(id: url) {
+            guard let text = url?.absoluteString else { return }
             let made = await Task.detached(priority: .userInitiated) { AddressReceiveView<EmptyView, EmptyView>.qrImage(for: text) }.value
             guard !Task.isCancelled else { return }
             image = made
@@ -356,12 +368,12 @@ struct KaspaGiftsWaitingText: View {
 
 /// Receive Kaspa Gift, from Receive: the camera on the gift's QR code, or its link pasted, then the gift itself.
 struct KaspaGiftReceiveView: View {
-    @State private var link: KaspaGiftLink?
+    @State private var link: KaspaGiftLinkRouter.Link?
 
     var body: some View {
         ZStack {
             if let link {
-                KaspaGiftLinkView(link: link).transition(.move(edge: .trailing))
+                GiftOrInviteView(link: link).transition(.move(edge: .trailing))
             } else {
                 QRScannerView(title: "Receive Kaspa Gift", hint: "Scan the gift's QR code, or paste its link", isStep: true,
                               refusal: { Self.link(in: $0) == nil ? AppLocalization.string("This isn't a Kaspa gift.") : nil }) { code in
@@ -373,9 +385,12 @@ struct KaspaGiftReceiveView: View {
         }
     }
 
-    private static func link(in text: String) -> KaspaGiftLink? {
-        if case .gift(let link) = KaChatInternalLink.match(in: text.trimmingCharacters(in: .whitespacesAndNewlines))?.link { return link }
-        return nil
+    private static func link(in text: String) -> KaspaGiftLinkRouter.Link? {
+        switch KaChatInternalLink.match(in: text.trimmingCharacters(in: .whitespacesAndNewlines))?.link {
+        case .gift(let link): return .gift(link)
+        case .invite(let link): return .invite(link)
+        default: return nil
+        }
     }
 }
 
@@ -533,15 +548,27 @@ struct KaspaGiftLinkView: View {
     }
 }
 
+/// What a scanned or tapped link opens.
+struct GiftOrInviteView: View {
+    let link: KaspaGiftLinkRouter.Link
+
+    var body: some View {
+        switch link {
+        case .gift(let link): KaspaGiftLinkView(link: link)
+        case .invite(let link): InviteOpenView(link: link)
+        }
+    }
+}
+
 /// Over whatever is on screen, once nothing else is in the way (the Welcome Guide of a new account).
 struct KaspaGiftLinkPresenter: ViewModifier {
     let isHeld: Bool
     @ObservedObject private var router = KaspaGiftLinkRouter.shared
-    @State private var shown: KaspaGiftLink?
+    @State private var shown: KaspaGiftLinkRouter.Link?
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $shown) { KaspaGiftLinkView(link: $0) }
+            .sheet(item: $shown) { GiftOrInviteView(link: $0) }
             .onAppear { take() }
             .onChange(of: router.pending) { _ in take() }
             .onChange(of: isHeld) { _ in take() }

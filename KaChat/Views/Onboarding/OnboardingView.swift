@@ -73,8 +73,14 @@ struct OnboardingView: View {
             }
             // someone new who came from a gift link: it's still there, and what to do for it
             .safeAreaInset(edge: .top) {
-                if giftLinks.pending != nil {
-                    Label("A Kaspa gift is waiting for you. Create an account or sign in to open it.", systemImage: "gift.fill")
+                if let waiting = giftLinks.pending {
+                    Group {
+                        if case .invite = waiting {
+                            Label("You're invited to K, with some Kaspa to start with. Create an account to open it.", systemImage: "envelope.fill")
+                        } else {
+                            Label("A Kaspa gift is waiting for you. Create an account or sign in to open it.", systemImage: "gift.fill")
+                        }
+                    }
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.accentColor)
                         .fixedSize(horizontal: false, vertical: true)

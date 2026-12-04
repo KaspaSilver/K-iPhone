@@ -515,6 +515,7 @@ struct GroupChatDetailView: View {
                                         .id(message.id)
                                 } else {
                                 groupMessageRow(message)
+                                    .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
                                     .id(message.id)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12)
@@ -607,7 +608,10 @@ struct GroupChatDetailView: View {
                     // bottom. Previously this scrolled unconditionally on any count change, yanking the
                     // user away from older messages they were reading whenever a new message arrived.
                     // Matches 1:1 chat's gated behavior.
-                    if messages.last?.isOutgoing == true || isBottomAnchorVisible {
+                    if let last = messages.last, last.isOutgoing, last.txId.hasPrefix("pending_") {
+                        landNearBottomIfFar(using: proxy)
+                        SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
+                    } else if messages.last?.isOutgoing == true || isBottomAnchorVisible {
                         scrollToBottom(using: proxy, animated: true)
                     }
                     // Reactive read-marking, same as ChatDetailView: a notification tap can
@@ -2025,6 +2029,7 @@ struct GroupChatDetailView: View {
     private func send() {
         let text = encodeMentions(draft.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !text.isEmpty else { return }
+        if groupChatService.editing(in: group.id) == nil { SendFlight.shared.expect() }
         draft = ""
         errorMessage = nil
         // Editing: the composer's text replaces the message being edited - one edit

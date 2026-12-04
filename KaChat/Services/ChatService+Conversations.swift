@@ -309,6 +309,8 @@ extension ChatService {
         Task { @MainActor in await KNSRevealRecovery.resumeIfNeeded() }
         // Kaspa Gifts nobody opened come back, and one whose message is owed gets it.
         Task { @MainActor in await KaspaGiftManager.shared.run() }
+        // Invites nobody opened go back to the shared pot.
+        Task { @MainActor in await InviteManager.shared.run() }
         // Covenants: sends on hold whose time is over leave.
         Task { @MainActor in await WaitingPeriodManager.shared.run() }
         AppLog.log("[ChatService] Foreground contact sweep started (%.0fs beat, cap %d)",
@@ -1435,6 +1437,15 @@ extension ChatService {
 
         let pendingTxId = "pending_\(UUID().uuidString)"
         let pendingTimestamp = Date()
+        #if DEBUG
+        if FakeSends.isOn {
+            addMessageToConversation(ChatMessage(
+                txId: pendingTxId, senderAddress: wallet.publicAddress, receiverAddress: contact.address, content: payload, timestamp: pendingTimestamp,
+                blockTime: UInt64(pendingTimestamp.timeIntervalSince1970 * 1000), isOutgoing: true, messageType: messageType, deliveryStatus: .sent
+            ), contactAddress: contact.address)
+            return
+        }
+        #endif
         let pendingMessage = ChatMessage(
             txId: pendingTxId,
             senderAddress: wallet.publicAddress,
@@ -1911,11 +1922,8 @@ extension ChatService {
                 messageType: messageType,
                 deliveryStatus: .pending
             )
-            // Animated publish: the outgoing bubble flows into the list (layout change +
-            // the detail view's animated scroll ride the same transaction).
-            withAnimation(.easeOut(duration: 0.25)) {
-                addMessageToConversation(pendingMessage, contactAddress: contact.address)
-            }
+            // not animated here: the chat flies its bubble in (`SendFlight`)
+            addMessageToConversation(pendingMessage, contactAddress: contact.address)
             enqueuePendingOutgoing(contactAddress: contact.address, pendingTxId: resolvedPendingTxId, messageType: messageType, timestamp: pendingTimestamp)
             activePendingMessageId = pendingMessage.id
         } else {

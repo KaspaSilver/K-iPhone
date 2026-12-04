@@ -3130,6 +3130,15 @@ final class PublicChatService: ObservableObject {
         }
 
         let pendingId = "pending_\(UUID().uuidString)"
+        #if DEBUG
+        if FakeSends.isOn {
+            messagesByChannel[channel, default: []].append(PublicChatMessage(
+                id: pendingId, channelName: channel, senderAddress: wallet.publicAddress, content: payload,
+                blockTime: Int64(Date().timeIntervalSince1970 * 1000), deliveryStatus: .sent
+            ))
+            return nil
+        }
+        #endif
         pendingSendsThisRun.insert(pendingId)
         let pendingBlockTime = Int64(Date().timeIntervalSince1970 * 1000)
         store.insertMessage(

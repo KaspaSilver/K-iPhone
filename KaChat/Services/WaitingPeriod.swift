@@ -45,7 +45,7 @@ enum CovenantKeys {
 /// to whoever made it (`OwnCovenants`).
 enum CovenantReader {
     /// Ordinary signatures are never this long (hex), and nothing of K's is longer.
-    private static let lengths = 400..<8_000
+    private static let lengths = 300..<8_000
 
     /// Worth keeping for `kind`.
     static func isLong(_ signatureScript: String) -> Bool { lengths.contains(signatureScript.utf8.count) }
@@ -59,6 +59,17 @@ enum CovenantReader {
                 return isHome ? .giftReturned : .giftOpened
             }
             if let move = WaitingPeriod.move(redeem: redeem, tag: tag, payloadHex: payloadHex) { return move }
+            if let (invites, move) = InviteContracts.move(redeem: redeem, tag: tag) {
+                switch move {
+                case .made: return .inviteMade
+                case .returned: return .inviteReturned
+                case .merged: return .inviteAdded
+                case .opened:
+                    // cancelled by whoever made it: opened to the pot
+                    let pot = KachatNamesService.p2shAddress(script: invites.potScript)
+                    return outputs.contains { $0.lowercased() == pot } ? .inviteReturned : .inviteOpened
+                }
+            }
         }
         return nil
     }
@@ -68,6 +79,8 @@ enum CovenantReader {
         switch kind(signatureScripts: [signatureScript], outputs: [], payloadHex: "") {
         case .giftOpened, .giftReturned: return .giftSent
         case .waitingAdded, .waitingHeld: return .waitingAdded
+        // a link is only ever made out of the saved ones; the pot is known by its address
+        case .inviteOpened, .inviteReturned: return .inviteMade
         default: return nil
         }
     }
@@ -84,6 +97,8 @@ enum CovenantReader {
             case 1...75: count = Int(bytes[at]); at += 1
             case 0x4c where at + 1 < bytes.count: count = Int(bytes[at + 1]); at += 2
             case 0x4d where at + 2 < bytes.count: count = Int(bytes[at + 1]) | Int(bytes[at + 2]) << 8; at += 3
+            // small numbers (how many invites) are one byte, with nothing after it
+            case 0x00, 0x51...0x60: count = 0; at += 1
             default: return nil
             }
             guard at + count <= bytes.count else { return nil }
@@ -100,18 +115,22 @@ enum OwnCovenants {
     private static let lock = NSLock()
     private static var gifts: Set<String> = []
     private static var rules: Set<String> = []
+    private static var pot: String?
 
     static func setGifts(_ addresses: Set<String>) { lock.lock(); gifts = addresses; lock.unlock() }
     static func setRules(_ addresses: Set<String>) { lock.lock(); rules = addresses; lock.unlock() }
+    /// Everyone's invite pot: the same for every account.
+    static func setInvites(pot address: String?) { lock.lock(); pot = address; lock.unlock() }
 
     static func kind(outputs: [String]) -> ExplorerTxKind? {
         lock.lock()
         defer { lock.unlock() }
-        guard !gifts.isEmpty || !rules.isEmpty else { return nil }
+        guard !gifts.isEmpty || !rules.isEmpty || pot != nil else { return nil }
         for output in outputs {
             let address = output.lowercased()
             if gifts.contains(address) { return .giftSent }
             if rules.contains(address) { return .waitingAdded }
+            if address == pot { return .inviteAdded }
         }
         return nil
     }

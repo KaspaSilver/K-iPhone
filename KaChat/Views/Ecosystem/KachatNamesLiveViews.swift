@@ -1275,12 +1275,12 @@ struct KachatEventRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: KachatLive.eventIcon(event.op))
+            Image(systemName: event.isInvite ? "envelope.fill" : KachatLive.eventIcon(event.op))
                 .foregroundColor(.accentColor)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text(KachatLive.eventTitle(event.op))
+                    Text(event.isInvite ? "Invites" : KachatLive.eventTitle(event.op))
                     if showName, let name = event.name {
                         Text(verbatim: KachatNameLabel.display(name))
                     }
@@ -2521,7 +2521,7 @@ struct KachatLiveNameDetail: View {
     /// their way back to the buyer) stay.
     static func currentOffers(_ offers: [KachatNames.OfferInfo], owner: Data, history: [KachatNames.Event]) -> [KachatNames.OfferInfo] {
         let ownershipOps: Set<String> = ["register", "import", "transfer", "sale", "offer_accepted", "offer_accept"]
-        guard let since = history.filter({ ownershipOps.contains($0.op) }).compactMap(\.at).max() else { return offers }
+        guard let since = history.filter({ ownershipOps.contains($0.op) && !$0.isInvite }).compactMap(\.at).max() else { return offers }
         return offers.filter { o in
             guard o.seller == owner, let created = o.createdAt else { return true }
             return created >= since
@@ -2596,6 +2596,7 @@ struct KachatLiveNameDetail: View {
                         .foregroundColor(.secondary)
                         .padding(.horizontal, 20)
                 } else {
+                    if canActAsOwner { InviteKeepNote(name: info.name) }
                     actionButtons
                     ownerCard
                     offersSection
@@ -2609,6 +2610,7 @@ struct KachatLiveNameDetail: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await registry.refresh() }
         .task(id: registry.revision) { await reload() }
+        .modifier(InviteKeeping(isOwner: canActAsOwner))
         .sheet(item: $sheet) { s in sheetView(s) }
         .sheet(item: $claimTarget) { target in KachatClaimSheet(target: target) }
         .sheet(isPresented: $showManage, onDismiss: {
@@ -3894,6 +3896,9 @@ final class KachatExpiredNamesModel: ObservableObject {
     /// warning stay until the name is renewed (or lapses); only the banner can be closed.
     @Published private(set) var expired: [KachatNames.NameInfo] = []
     @Published private var dismissed: Set<String> = []
+    /// This account holds a username, on any of its addresses: Chats' Invite. Kept, so it's there at once on launch.
+    @Published private(set) var ownsAny = KachatNamesActions.shared.myAddress.map { UserDefaults.standard.bool(forKey: ownsKey($0)) } ?? false
+    nonisolated static func ownsKey(_ wallet: String) -> String { "kachat_owns_username_\(wallet.lowercased())" }
 
     var visible: [KachatNames.NameInfo] { expired.filter { !dismissed.contains(Self.key($0)) } }
 
@@ -3915,6 +3920,8 @@ final class KachatExpiredNamesModel: ObservableObject {
             if !expired.isEmpty { expired = [] }
             dismissed = []
             lastLoad = nil
+            let owns = wallet.map { UserDefaults.standard.bool(forKey: Self.ownsKey($0)) } ?? false
+            if owns != ownsAny { ownsAny = owns }
         }
         guard KachatNamesService.isLaunched, let wallet, let me = KachatNamesActions.shared.myKey, let storeKey else {
             if !expired.isEmpty { expired = [] }
@@ -3946,6 +3953,11 @@ final class KachatExpiredNamesModel: ObservableObject {
         if let fake = Self.debugGraceName(owner: me, graceMs: grace) { inGrace.insert(fake, at: 0) }
         #endif
         lastLoad = (Date(), registry.revision)
+        let owns = owned.contains { $0.status(graceMs: grace, nowMs: now) != .lapsed }
+        if owns != ownsAny {
+            ownsAny = owns
+            UserDefaults.standard.set(owns, forKey: Self.ownsKey(wallet))
+        }
         // assigned only on a change: each assignment redraws the whole Wallet scroll
         if inGrace != expired { expired = inGrace }
     }

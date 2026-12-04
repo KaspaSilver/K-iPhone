@@ -151,6 +151,8 @@ extension KachatNames {
         var years: Int64?
 
         var id: String { "\(txId):\(op):\(name ?? "")" }
+        /// Sent to its own owner: how a username makes invites (INVITES.md). It never left them.
+        var isInvite: Bool { op == "transfer" && from != nil && from == to }
     }
 
     // MARK: - Label rule (KACHAT_NAMES.md section 7)

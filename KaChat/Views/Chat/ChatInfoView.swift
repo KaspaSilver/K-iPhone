@@ -650,8 +650,9 @@ struct ChatInfoView: View {
     /// (the pencil focuses it) and kept by Save, with or without adding them to Contacts.
     @ViewBuilder
     private var nameRow: some View {
-        if isSelf {
-            Text(verbatim: kachatLabel.map(KachatNameLabel.display) ?? contactsManager.displayName(for: contact))
+        if isSelf || isBot {
+            // a bot keeps its own name
+            Text(verbatim: isBot ? contactsManager.displayName(for: contact) : kachatLabel.map(KachatNameLabel.display) ?? contactsManager.displayName(for: contact))
                 .font(.title3.weight(.bold))
                 .lineLimit(1)
         } else {

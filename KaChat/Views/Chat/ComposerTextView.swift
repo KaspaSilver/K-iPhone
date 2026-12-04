@@ -172,12 +172,19 @@ struct ComposerTextView: UIViewRepresentable {
         }
 
         if uiView.text != text {
+            // sent: its bubble flies from here
+            if text.isEmpty { SendFlight.shared.fieldEmptied(uiView) }
             context.coordinator.isProgrammaticChange = true
             uiView.text = text
             context.coordinator.isProgrammaticChange = false
             if let label = uiView.viewWithTag(Self.placeholderTag) as? UILabel {
                 label.text = placeholder
                 label.isHidden = !text.isEmpty
+                if text.isEmpty {
+                    // once the bubble has lifted off it
+                    label.alpha = 0
+                    UIView.animate(withDuration: 0.2, delay: 0.16) { label.alpha = 1 }
+                }
             }
             uiView.invalidateIntrinsicContentSize()
         } else if let label = uiView.viewWithTag(Self.placeholderTag) as? UILabel,

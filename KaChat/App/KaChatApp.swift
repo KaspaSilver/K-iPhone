@@ -42,6 +42,7 @@ struct KaChatApp: App {
         #if DEBUG
         MultisigSelfTest.runIfAsked()
         KaspaGiftSelfTest.runIfAsked()
+        InviteSelfTest.runIfAsked()
         WaitingPeriodSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
@@ -1483,7 +1484,9 @@ enum KaChatLinkRouter {
             PendingTabRoute.pending = tab
             NotificationCenter.default.post(name: .openHubSection, object: nil)
         case .gift(let link):
-            KaspaGiftLinkRouter.shared.pending = link
+            KaspaGiftLinkRouter.shared.pending = .gift(link)
+        case .invite(let link):
+            KaspaGiftLinkRouter.shared.pending = .invite(link)
         }
     }
 

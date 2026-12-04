@@ -33,6 +33,12 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     case waitingHeld
     case waitingSent
     case waitingCancelled
+    /// K's invites (`InviteContracts`): added to the shared pot, taken out of it for someone or put behind a link, opened
+    /// by someone new, and back in the pot.
+    case inviteAdded
+    case inviteMade
+    case inviteOpened
+    case inviteReturned
     case coinbase
     case other
 
@@ -56,6 +62,10 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingHeld: return "Put on Hold"
         case .waitingSent: return "Sent After Its Wait"
         case .waitingCancelled: return "Waiting Send Cancelled"
+        case .inviteAdded: return "Added to the Invite Pot"
+        case .inviteMade: return "Invite Made"
+        case .inviteOpened: return "Invite Opened"
+        case .inviteReturned: return "Invite Returned"
         case .coinbase: return "Mining Reward"
         case .other: return "Transaction"
         }
@@ -82,6 +92,10 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingHeld: return "Put on Hold"
         case .waitingSent: return "Sent After Their Wait"
         case .waitingCancelled: return "Waiting Sends Cancelled"
+        case .inviteAdded: return "Added to the Invite Pot"
+        case .inviteMade: return "Invites Made"
+        case .inviteOpened: return "Invites Opened"
+        case .inviteReturned: return "Invites Returned"
         case .coinbase: return "Mining Rewards"
         case .other: return "Transactions"
         }
@@ -105,6 +119,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingAdded, .waitingHeld: return "hourglass"
         case .waitingSent: return "hourglass.bottomhalf.filled"
         case .waitingCancelled: return "xmark"
+        case .inviteAdded: return "plus"
+        case .inviteMade, .inviteOpened: return "envelope.fill"
+        case .inviteReturned: return "arrow.uturn.backward"
         case .coinbase: return "hammer.fill"
         case .other: return "cube.fill"
         }
@@ -142,6 +159,10 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingHeld: return "A send from a waiting period. It's on hold until its wait is over, and can be cancelled until it leaves."
         case .waitingSent: return "A send from a waiting period whose wait was over, on its way to the person it was for."
         case .waitingCancelled: return "A send from a waiting period, cancelled before it left. The Kaspa stays under the waiting period."
+        case .inviteAdded: return "Kaspa in the shared pot K's invites come out of. Anyone can add to it; it can only ever become invites."
+        case .inviteMade: return "A username's owner took invites out of the shared pot, or put one behind a link for someone new."
+        case .inviteOpened: return "Someone new opened an invite, and has their first Kaspa."
+        case .inviteReturned: return "An invite nobody used went back into the shared pot."
         case .coinbase: return "New KAS paid to miners for the blocks they found."
         case .other: return "A Kaspa transaction."
         }
@@ -825,6 +846,9 @@ struct AddressHistoryKind {
         case .giftOpened: return "history.kind.giftOpened"
         case .giftReturned: return "history.kind.giftReturned"
         case .waitingAdded, .waitingHeld, .waitingCancelled: return "Waiting Period"
+        case .inviteAdded: return "history.kind.inviteAdded"
+        case .inviteMade, .inviteReturned: return "Invites"
+        case .inviteOpened: return "history.kind.inviteOpened"
         case .payment, .other, .waitingSent:
             guard let isOutgoing else { return kind == .other ? "Transaction" : "Moved" }
             return isMoved ? "Moved" : (isOutgoing ? "Sent" : "Received")

@@ -817,6 +817,7 @@ struct ChatDetailView: View {
                                     daySeparator(day)
                                 case .message(let index, let message):
                                     messageRow(message)
+                                        .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
                                         .id(message.id)
                                         .background(
                                             RoundedRectangle(cornerRadius: 12)
@@ -1009,7 +1010,8 @@ struct ChatDetailView: View {
                             // near-bottom gate as incoming messages, so it never yanks the
                             // viewport while you're reading history.
                             lastAutoBottomScrollAt = Date()
-                            scrollToBottom(using: proxy, animated: true)
+                            landNearBottomIfFar(using: proxy)
+                            SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
                         } else if shouldAutoScrollForArrival() {
                             let now = Date()
                             if now.timeIntervalSince(lastAutoBottomScrollAt) > 0.12 {
@@ -2845,6 +2847,7 @@ struct ChatDetailView: View {
             return
         }
 
+        SendFlight.shared.expect()
         messageText = ""
         chatService.clearDraft(for: contact.address)
         let feeOverride = feeOverrideSompi

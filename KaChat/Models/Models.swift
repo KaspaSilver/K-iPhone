@@ -174,7 +174,10 @@ enum ContactNotificationMode: String, Codable, CaseIterable {
 struct Contact: Codable, Identifiable, Equatable, Hashable {
     let id: UUID
     var address: String
-    var alias: String
+    /// A bot's is its own name, whatever it's set to (`BotNames`).
+    var alias: String {
+        didSet { if let bot = KaChatBot.name(for: address), alias != bot { alias = bot } }
+    }
     var addedAt: Date
     var lastMessageAt: Date?
     var isAutoAdded: Bool
@@ -207,7 +210,7 @@ struct Contact: Codable, Identifiable, Equatable, Hashable {
     ) {
         self.id = id
         self.address = address
-        self.alias = alias.isEmpty ? Contact.generateDefaultAlias(from: address) : alias
+        self.alias = KaChatBot.name(for: address) ?? (alias.isEmpty ? Contact.generateDefaultAlias(from: address) : alias)
         self.addedAt = addedAt
         self.lastMessageAt = lastMessageAt
         self.isAutoAdded = isAutoAdded
@@ -239,7 +242,8 @@ struct Contact: Codable, Identifiable, Equatable, Hashable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         address = try container.decode(String.self, forKey: .address)
-        alias = try container.decode(String.self, forKey: .alias)
+        let savedAlias = try container.decode(String.self, forKey: .alias)
+        alias = KaChatBot.name(for: address) ?? savedAlias
         addedAt = try container.decode(Date.self, forKey: .addedAt)
         lastMessageAt = try container.decodeIfPresent(Date.self, forKey: .lastMessageAt)
         isAutoAdded = try container.decodeIfPresent(Bool.self, forKey: .isAutoAdded) ?? false
@@ -280,6 +284,7 @@ struct Contact: Codable, Identifiable, Equatable, Hashable {
     /// still exactly that generated default. Display everywhere falls through in this order:
     /// assigned name -> KNS domain -> short address.
     var assignedName: String? {
+        if let bot = KaChatBot.name(for: address) { return bot }
         let trimmed = alias.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != Contact.generateDefaultAlias(from: address) else { return nil }
         return trimmed
@@ -297,6 +302,7 @@ struct Contact: Codable, Identifiable, Equatable, Hashable {
     }
 
     static func generateDefaultAlias(from address: String) -> String {
+        if let bot = KaChatBot.name(for: address) { return bot }
         let parts = address.split(separator: ":", maxSplits: 1)
         guard parts.count == 2 else { return address }
         let prefix = parts[0]
@@ -317,6 +323,7 @@ struct AddressBookEntry: Codable, Identifiable, Equatable, Hashable {
 
     /// The name the person gave this address, or nil when it has none.
     var customName: String? {
+        if let bot = KaChatBot.name(for: address) { return bot }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
     }

@@ -619,6 +619,7 @@ class NotificationService: UNNotificationServiceExtension {
 
     /// What K calls this address: a contact's name, else the .kachat name it has seen.
     private func knownName(of address: String) -> String? {
+        if let bot = botName(of: address) { return bot }
         if let alias = getSharedContact(address: address)?.alias, !alias.isEmpty { return alias }
         let names = UserDefaults(suiteName: appGroupIdentifier)?.dictionary(forKey: "shared_identity_names") as? [String: String]
         if let name = names?[address.lowercased()], !name.isEmpty { return name }
@@ -1562,7 +1563,14 @@ class NotificationService: UNNotificationServiceExtension {
             return nil
         }
 
-        return contacts.first { $0.address == address }
+        guard let contact = contacts.first(where: { $0.address == address }) else { return nil }
+        // a bot goes by its own name, whatever the list says
+        guard let bot = botName(of: address) else { return contact }
+        return SharedContact(address: contact.address, alias: bot, notificationModeOverride: contact.notificationModeOverride, accepted: contact.accepted)
+    }
+
+    private func botName(of address: String) -> String? {
+        BotNames.key(for: address).map { localizedPushString($0, comment: "The name of one of K's bots") }
     }
 
     private func effectiveNotificationMode(
@@ -1788,7 +1796,7 @@ class NotificationService: UNNotificationServiceExtension {
         var out = text
         for match in regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).reversed() {
             let address = ns.substring(with: match.range(at: 1))
-            let alias = getSharedContact(address: address)?.alias ?? ""
+            let alias = botName(of: address) ?? getSharedContact(address: address)?.alias ?? ""
             let cached = names?[address.lowercased()] ?? ""
             let name = !alias.isEmpty ? alias : (!cached.isEmpty ? cached : formatAddress(address))
             if let range = Range(match.range, in: out) { out.replaceSubrange(range, with: "@" + name) }
@@ -1879,6 +1887,7 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     private func formatAddress(_ address: String) -> String {
+        if let bot = botName(of: address) { return bot }
         let parts = address.split(separator: ":", maxSplits: 1)
         guard parts.count == 2 else { return address }
         let prefix = parts[0]

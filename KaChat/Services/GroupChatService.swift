@@ -1957,6 +1957,16 @@ final class GroupChatService: ObservableObject {
         } else {
             payload = text
         }
+        #if DEBUG
+        if FakeSends.isOn, let wallet = WalletManager.shared.currentWallet {
+            let now = Date()
+            groupMessages[groupId, default: []].append(GroupMessage(
+                id: UUID(), groupId: groupId, txId: "pending_\(UUID().uuidString)", senderAddress: wallet.publicAddress, senderIdHex: "", content: payload,
+                timestamp: now, blockTime: Int64(now.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .sent
+            ))
+            return
+        }
+        #endif
         let prepared = try prepareGroupSend(payload, to: groupId)
         try await submitPreparedGroupSend(prepared, feeOverride: feeOverride)
     }
@@ -2032,10 +2042,8 @@ final class GroupChatService: ObservableObject {
             senderIdHex: senderId.hexString, content: payload, timestamp: pendingTimestamp,
             blockTime: Int64(pendingTimestamp.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .pending
         )
-        // Animated publish - see ChatService.sendMessageInternal's identical treatment.
-        withAnimation(.easeOut(duration: 0.25)) {
-            groupMessages[groupId, default: []].append(pendingMessage)
-        }
+        // not animated here: the chat flies its bubble in (`SendFlight`)
+        groupMessages[groupId, default: []].append(pendingMessage)
         store.insertMessage(
             txId: pendingId, groupId: groupId, senderAddress: wallet.publicAddress, senderIdHex: senderId.hexString,
             epoch: bag.currentEpoch, msgIdHex: msgId.hexString, contentEncrypted: ciphertext,

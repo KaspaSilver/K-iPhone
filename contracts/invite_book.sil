@@ -1,0 +1,42 @@
+pragma silverscript ^0.1.0;
+
+// Invites one person has saved, each AMOUNT of the pot's Kaspa. Their key turns one into a link (InviteLink) and can do
+// nothing else with it. Not touched for a long time, what's left goes back to the pot.
+//
+// `linkHead`, `linkMiddle` and `linkTail` are InviteLink's script around its key and the pot.
+contract InviteBook(
+    byte[32] initKeeper, byte[37] initPot,
+    byte[] linkHead, byte[] linkMiddle, byte[] linkTail, int back
+) {
+    int constant AMOUNT = 20800000;
+    // the difference pays the network for making the link
+    int constant LINK = 20400000;
+    int constant MAX_FEE = 1000000;
+
+    byte[32] keeper = initKeeper;
+    byte[37] pot = initPot;
+
+    entry make(byte[32] link, sig keeperSig) {
+        require(checkSig(keeperSig, pubkey(keeper)));
+        // one at a time; other coins may come along to pay the network more when it's busy
+        require(this.activeInputIndex == 0);
+        byte[] script = linkHead + byte[](link) + linkMiddle + byte[](pot) + linkTail;
+        require(tx.outputs[0].scriptPubKey == byte[](new ScriptPubKeyP2SHFromRedeemScript(script)));
+        require(tx.outputs[0].value == LINK);
+        int held = tx.inputs[0].value;
+        if (held >= 2 * AMOUNT) {
+            require(tx.outputs[1].scriptPubKey == tx.inputs[0].scriptPubKey);
+            require(tx.outputs[1].value == held - AMOUNT);
+        }
+    }
+
+    entry goBack() {
+        require(this.ageDaa >= back);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](pot));
+        // an ordinary coin, as everything in the pot: one marked as some covenant's would be passed over by wallets
+        require(OpOutputCovenantId(0) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+}

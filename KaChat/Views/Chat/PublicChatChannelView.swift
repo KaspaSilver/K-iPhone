@@ -498,6 +498,7 @@ struct PublicChatChannelView: View {
                                         dateDivider(for: message.blockTime)
                                     }
                                     messageRow(message, voiceNote: voiceNotes.notesByAnchorId[message.id])
+                                        .sentFlight(id: message.id, time: message.blockTime, isOutgoing: message.senderAddress == myAddress)
                                 }
                                 // Debounced rather than setting `isBottomAnchorVisible` directly:
                                 // this 1pt marker can appear/disappear many times per second
@@ -528,11 +529,15 @@ struct PublicChatChannelView: View {
                         // reader flicking up in the first second back down (owner, 2026-11-28).
                         .modifier(OnUserScroll { bottomSettleToken = nil })
                         .onChange(of: messages.count) { _ in
+                            // `messages` is still the list from before the change in here
+                            let newest = publicChatService.messages(forChannel: channelName).last
                             // Older messages arriving at the top must not throw the reader to
                             // the bottom: keep the message that was first in view where it was.
                             if let anchor = keepInPlaceAfterOlderLoad {
                                 keepInPlaceAfterOlderLoad = nil
                                 proxy.scrollTo(anchor, anchor: .top)
+                            } else if newest.map({ $0.senderAddress == myAddress && $0.id.hasPrefix("pending_") }) == true {
+                                // just sent: its flight moves the list
                             } else if isBottomAnchorVisible {
                                 // History paging in above a freshly opened room: someone at the
                                 // bottom stays there instead of being left in the history.
@@ -549,8 +554,16 @@ struct PublicChatChannelView: View {
                             guard keepInPlaceAfterOlderLoad == nil else { return }
                             // Someone reading further up stays where they are; your own message
                             // still brings you down to it.
-                            guard isBottomAnchorVisible || messages.last?.senderAddress == myAddress else { return }
-                            scrollToBottom(using: proxy, animated: true)
+                            let newest = publicChatService.messages(forChannel: channelName).last
+                            let isOwn = newest != nil && newest?.senderAddress == myAddress
+                            guard isBottomAnchorVisible || isOwn else { return }
+                            if isOwn, newest?.id.hasPrefix("pending_") == true {
+                                SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
+                            } else if isOwn, let time = newest?.blockTime, SendFlight.shared.hasJustFlown(time) {
+                                // only its id changed, as it went out
+                            } else {
+                                scrollToBottom(using: proxy, animated: true)
+                            }
                         }
                         .onChange(of: pendingJumpToTxId) { id in
                             guard let id else { return }
@@ -1349,6 +1362,7 @@ struct PublicChatChannelView: View {
     private func send() {
         let trimmed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        if publicChatService.editTarget(inChannel: channelName) == nil { SendFlight.shared.expect() }
         messageText = ""
         isSending = true
         let feeOverride = feeOverrideSompi

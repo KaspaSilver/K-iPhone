@@ -316,7 +316,9 @@ struct MessageHoldProbe: UIViewRepresentable {
             super.didMoveToWindow()
             if window != nil {
                 _ = MessageHold.shared
+                let scroller = scroller
                 MessageHoldFinger.follow(in: scroller ?? window)
+                if let scroller { SendFlight.shared.list = scroller }
             } else {
                 MessageHold.shared.sourceLeft(self)
             }
@@ -401,6 +403,8 @@ private struct MessageActionsModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // your own flies in from the text field when it's sent
+            .modifier(SentFlightModifier())
             .scaleEffect(isPressed ? Self.sunk : 1)
             .opacity(isLifted ? 0 : 1)
             .background(MessageHoldProbe(reference: probe))

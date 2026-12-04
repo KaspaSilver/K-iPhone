@@ -973,6 +973,8 @@ struct WithdrawKaspaView: View {
     var rule: Int? = nil
     /// The pre-filled recipient can't be changed (Kaspa put under a rule).
     var recipientIsFixed = false
+    /// The fixed recipient is everyone's invite pot (`InvitesView`).
+    var isForInvites = false
     /// Opened from one address's history (its Send button): the Kaspa leaves from that address
     /// and the From section offers no other.
     var lockedSource: SendSource? = nil
@@ -1148,6 +1150,7 @@ struct WithdrawKaspaView: View {
 
     private var screenTitle: String {
         if isGift { return "Gift Kaspa" }
+        if isForInvites { return "Add to the Pot" }
         if recipientIsFixed { return "Add Kaspa" }
         return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil && !isSwapDeposit ? "Payment Request" : "Send Kaspa")
     }
@@ -1207,8 +1210,9 @@ struct WithdrawKaspaView: View {
 
     /// Too little to be given as a gift, or put under a rule.
     private var giftProblem: String? {
-        if recipientIsFixed, let amountSompi, amountSompi < WaitingPeriod.minimumDepositSompi {
-            return String(format: AppLocalization.string("Add at least %@."), WaitingPeriodText.amount(WaitingPeriod.minimumDepositSompi))
+        let least = isForInvites ? InviteContracts.leastAddedSompi : WaitingPeriod.minimumDepositSompi
+        if recipientIsFixed, let amountSompi, amountSompi < least {
+            return String(format: AppLocalization.string("Add at least %@."), WaitingPeriodText.amount(least))
         }
         guard isGift, let amountSompi, amountSompi < KaspaGift.minimumSompi else { return nil }
         return String(format: AppLocalization.string("A gift needs at least %@."), "\(KaspaUnit.plain(KaspaGift.minimumSompi)) \(KaspaUnit.symbol)")
@@ -1792,6 +1796,8 @@ struct WithdrawKaspaView: View {
 
                 if let rule {
                     ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule)))
+                } else if isForInvites {
+                    ruleNote(AppLocalization.string("It becomes invites for new people. Nobody can take it out again, and that goes for you too."))
                 } else if recipientIsFixed {
                     ruleNote(AppLocalization.string("From then on it can only be sent from Covenants, and always waits first. That goes for you too."))
                 }

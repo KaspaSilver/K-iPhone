@@ -1034,7 +1034,7 @@ struct PinnedListHeader: View {
             HStack(spacing: 12) {
                 if let titleView {
                     titleView
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     Text(title)
                         .font(.largeTitle.weight(.bold))

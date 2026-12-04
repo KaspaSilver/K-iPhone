@@ -439,6 +439,7 @@ final class WalletManager: ObservableObject {
         // new words: no gift or waiting period of theirs to look for
         UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(wallet.publicAddress))
         UserDefaults.standard.set(true, forKey: WaitingPeriodManager.lookedKey(wallet.publicAddress))
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: InviteManager.lookedKey(wallet.publicAddress))
         return wallet
     }
 
@@ -980,6 +981,11 @@ final class WalletManager: ObservableObject {
                     KaspaGiftManager.overKey(variant),
                     KaspaGiftManager.openedKey(variant),
                     KaspaGiftManager.lookedKey(variant),
+                    InviteManager.madeKey(variant),
+                    InviteManager.overKey(variant),
+                    InviteManager.openedKey(variant),
+                    InviteManager.lookedKey(variant),
+                    KachatExpiredNamesModel.ownsKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last
                     // notification already surfaced (`KaPostsNotificationService.lastSeenKey`)
                     "kachat_kaposts_watch_\(lowered)",
@@ -1410,6 +1416,7 @@ final class WalletManager: ObservableObject {
         CovenantKeys.reset()
         WaitingPeriodManager.shared.reset()
         KaspaGiftManager.shared.reset()
+        InviteManager.shared.reset()
     }
 
     /// Delivered banners (decrypted message text), pending requests and the badge, when the

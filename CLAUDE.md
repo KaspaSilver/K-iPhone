@@ -129,7 +129,8 @@ rooms from their edit indexes; 2026-11-25). **Everything is one list** (owner,
 the "Chats" title is its filter (`ListFilter`: All, Private Chats, Group Chats (owner, 2026-12-03; groups were under Private Chats before, and the + is New Group Chat there), Public Chats, Bots; `TitlePicker`, shared with
 Posts: the action button's own panel under the title, never the system's glass menu, drawn by `PanelMenuOverlay`; tap, or hold and slide, a tab beside it naming what's shown). Search is an icon beside the title that opens the
 field (`showsSearch`); the top left icon opens Contacts (`showContacts`: pushed; a chat asked for from it waits for it to close). **Bots** are always there as rows (the last message, or what the bot does), and can be
-pinned, silenced and marked, never deleted. **Pins** are circles above the list in a grid, 4 across and 2 down, at
+pinned, silenced and marked, never deleted, and never renamed (owner, 2026-12-04: `BotNames` in MessageNotification.swift, read by the app and the
+notification extension before any contact, Address Book or username; a new bot's name goes there and in the extension's strings too). **Pins** are circles above the list in a grid, 4 across and 2 down, at
 most 8 of any kind (`PinnedGrid`, `resolvedPins`, `maxPins`; a ninth is refused with a toast, and one saved past 8
 by an older build stays in the list); the filter applies to them too, and a held circle lifts with its menu, like an app on the Home Screen (below).
 Select (`selectionButtons`) marks read / unread, silences, pins and deletes any mix, the pinned circles too (a tap picks one there; owner, 2026-12-03), leaving out of Delete the bots
@@ -154,7 +155,7 @@ copy, the photo), which can't be swiped away until Done (owner, 2026-11-24). Cha
 floating + raises New Chat, New Group Chat and Add Public Chat (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
 half sheet, owner 2026-11-28)
 holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): Kaspa's price chart (owner, 2026-12-02, `WalletPriceCard`,
-opening the full chart; it left Portfolio, whose Value card is now the whole width, both `TrendCard`),
+opening the full chart, where the USD beside the price opens a panel of what to compare against: bitcoin, VOO, gold, silver (owner, 2026-12-04; a gear and a sheet before); it left Portfolio, whose Value card is now the whole width, both `TrendCard`),
 one Assets row (owner, 2026-12-02, `WalletAssetsRow`: the
 Kaspa and kUSDT logos together and what everything is worth), opening Assets (`WalletAssetsView`: a row each with its total; Kaspa opens
 Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), Backup Hygiene when due, and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
@@ -1269,6 +1270,18 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
   details half sheet: amount, memo, time, View in Explorer (the Settings explorer) and Copy
   Transaction ID. A payment that isn't on chain yet says so instead.
 
+### Sending a message (2026-12-04)
+
+Your own message flies in as iMessage's do, in every chat: private, group, public, bots and a chess game's (owner: "very beautiful").
+One piece, `Views/Shared/SendFlight.swift`: the bubble lifts out of the text field where it was typed and flies to its place on a spring,
+the list moves up with it frame by frame, and the row's name, time and picture fade in as it lands. A photo, voice note or payment rises from
+just above the composer instead. For a new chat screen:
+- its rows have `.sentFlight(id:time:isOutgoing:)`, its bubbles `messageActions` (or `.flies()`), and its own-message scroll goes through
+  `SendFlight.shared.land { its usual scroll }`;
+- `SendFlight.shared.expect()` right before the composer is emptied for a send, never for an edit;
+- the service adds the pending row without `withAnimation`, whose fade would hide the bubble.
+Reduce Motion keeps the plain scroll. Debug builds launched with `KACHAT_FAKE_SENDS=1` show texts as sent and send nothing, to look at it.
+
 ### Smooth scrolling (2026-11-24)
 
 The feed, the Chats list and chat history redraw rows many times a second while they scroll, so
@@ -1641,6 +1654,13 @@ Change these pieces rather than one screen, so the screens stay matched.
   A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
 
+- **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
+  Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code
+  (`KaspaGiftLinkRouter.Link.invite`, `InviteOpenView`: Open, then Say Hi to whoever sent it). **No indexer or server may have a part in it.** `InviteContracts.swift` is written by `scripts/invite_check/compile.py`: **once a pot holds
+  Kaspa, nothing that goes into it may change**. Check any change to `contracts/invite_*.sil` or their spends with `contracts/invite_test.rs`, `InviteSelfTest` and `scripts/invite_check`.
+  A username sent to its own owner is invites being made (`KachatNames.Event.isInvite`), never a transfer. Renewing, listing or moving one starts its count over: its page offers Keep Them first (`InviteKeepNote`).
+  Debug builds launched with `KACHAT_FAKE_INVITES=1` show three that aren't there and send nothing.
+
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
   `WaitingPeriodManager.isComingSoon`: Wallet's square says so, and nothing new goes under a waiting period. Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
   send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.
@@ -1862,6 +1882,7 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 | `KASSHI_INTEGRATION.md` | For the Kasshi team (kasshi.io): signing in and paying with K inside K's built-in browser through the same `window.kachat` provider as the K browser extension (which Kasshi already supports); K's side is built (`KaChatSiteWallet`) except the `kachat.app/open?url=` link |
 | `TRESTLY_QUANTUM_ADDRESSES.md` | For Trestly: the request to support kUSDT on quantum-resistant (KIP-22, P2SH) addresses: the KCC-2 `0x03` owner rule, the API, `kusdt-wallet.js`, results to a fresh owner, the pool, test vectors. Until then K never puts kUSDT on a quantum address |
 | `TRESTLY_APPLE_PAY.md` | For Trestly: K opens each card order's hosted Stripe page (`stripePage` in the `purchase` answer) in Apple's Safari view so Apple Pay shows; asks only that they keep sending it. Google Pay isn't offered in iOS web views |
+| `INVITES.md` | Invites: username owners make links that a shared pot pays for (one a week, up to 5 saved), 0.2 KAS for someone new. The rules, the numbers, why the pot stays small, and what it was tried against |
 | `QUANTUM_SAFE_CHATS.md` | Plan, not built: hybrid post-quantum (X-Wing) chats against harvest-now-decrypt-later, with seed-derived self-sealing, per-conversation setup, groups, UI and rollout |
 
 Historical plan/design documents were removed from the repo in the 4.0 hygiene pass; shipped code is the source of truth for those features.

@@ -277,7 +277,7 @@ final class KachatNamesActions: ObservableObject {
 
     /// The signer for whichever of this wallet's addresses holds `owner` (the chatting address or
     /// a spending address) - a claim in progress keeps the address it was started from.
-    private func ownerSigner(_ owner: Data) throws -> Signer {
+    func ownerSigner(_ owner: Data) throws -> Signer {
         switch ownAddress(of: owner) {
         case .chatting?: return try signer()
         case .spending(let index, let address)?: return try spendingSigner(index: index, address: address, expected: owner)

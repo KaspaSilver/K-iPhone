@@ -233,8 +233,8 @@ struct PricePoint: Equatable, Codable {
     let value: Double
 }
 
-/// What a chart's big number flips to on a tap - picked under the gear on the chart screens,
-/// one at a time or none. Bitcoin is a currency CoinGecko quotes KAS in directly; the others
+/// What a chart's big number can be counted in instead, picked in the panel beside it.
+/// Bitcoin is a currency CoinGecko quotes KAS in directly; the others
 /// are USD-priced assets KAS is divided by (see `MarketPairService`).
 enum ChartPair: String, CaseIterable, Codable {
     case bitcoin
@@ -251,21 +251,30 @@ enum ChartPair: String, CaseIterable, Codable {
         }
     }
 
-    var title: String {
+    /// Its row in the panel, localization keys. An app that counts in bitcoin compares against dollars.
+    func name(in currency: AppCurrency) -> String {
         switch self {
-        case .bitcoin: return "Bitcoin"
+        case .bitcoin: return (currency == .bitcoin ? AppCurrency.usDollar : .bitcoin).name
         case .voo: return "VOO"
-        case .gold: return AppLocalization.string("Gold")
-        case .silver: return AppLocalization.string("Silver")
+        case .gold: return "Gold"
+        case .silver: return "Silver"
         }
     }
 
-    var subtitle: String {
+    func hint(in currency: AppCurrency) -> String {
         switch self {
-        case .bitcoin: return AppLocalization.string("Kaspa priced in bitcoin")
-        case .voo: return AppLocalization.string("Shares of Vanguard's S&P 500 ETF")
-        case .gold: return AppLocalization.string("Troy ounces of gold")
-        case .silver: return AppLocalization.string("Troy ounces of silver")
+        case .bitcoin: return currency == .bitcoin ? "" : "Kaspa priced in bitcoin"
+        case .voo: return "Shares of Vanguard's S&P 500 ETF"
+        case .gold: return "Troy ounces of gold"
+        case .silver: return "Troy ounces of silver"
+        }
+    }
+
+    func icon(in currency: AppCurrency) -> String {
+        switch self {
+        case .bitcoin: return currency == .bitcoin ? "dollarsign" : "bitcoinsign"
+        case .voo: return "chart.line.uptrend.xyaxis"
+        case .gold, .silver: return "circle.hexagongrid.fill"
         }
     }
 
@@ -289,13 +298,10 @@ enum ChartPair: String, CaseIterable, Codable {
 
     private static let storageKey = "kachat_chart_pair"
 
-    /// The pick on disk. Absent means bitcoin - the default; an empty string means none.
-    static var stored: ChartPair? {
-        get {
-            guard let raw = UserDefaults.standard.string(forKey: storageKey) else { return .bitcoin }
-            return ChartPair(rawValue: raw)
-        }
-        set { UserDefaults.standard.set(newValue?.rawValue ?? "", forKey: storageKey) }
+    /// What was last compared against, bitcoin to start with.
+    static var stored: ChartPair {
+        get { UserDefaults.standard.string(forKey: storageKey).flatMap(ChartPair.init) ?? .bitcoin }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: storageKey) }
     }
 }
 

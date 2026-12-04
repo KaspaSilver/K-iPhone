@@ -111,6 +111,7 @@
 		E81000332D4C00010000001A /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000322D4C00010000001A /* AddContactView.swift */; };
 		E81000352D4C00010000001B /* MessageBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000342D4C00010000001B /* MessageBubbleView.swift */; };
 		GFTB00000000000000000003 /* KaspaGiftViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = GFTF00000000000000000003 /* KaspaGiftViews.swift */; };
+		INVB00000000000000000005 /* InviteViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = INVF00000000000000000005 /* InviteViews.swift */; };
 		E81000372D4C00010000001C /* Bech32.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000362D4C00010000001C /* Bech32.swift */; };
 		E81000392D4C00010000001D /* BIP39.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000382D4C00010000001D /* BIP39.swift */; };
 		E810003B2D4C00010000001F /* KaChatCipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810003A2D4C00010000001E /* KaChatCipher.swift */; };
@@ -212,6 +213,7 @@
 		CSTOB724301815E073DC7EFD /* KsptCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */; };
 		MSB0000000000000000000A3 /* MultisigSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A3 /* MultisigSelfTest.swift */; };
 		GFTB00000000000000000002 /* KaspaGiftSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = GFTF00000000000000000002 /* KaspaGiftSelfTest.swift */; };
+		INVB00000000000000000004 /* InviteSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = INVF00000000000000000004 /* InviteSelfTest.swift */; };
 		MSB0000000000000000000A2 /* MultisigTransaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A2 /* MultisigTransaction.swift */; };
 		MSB0000000000000000000A1 /* MultisigGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A1 /* MultisigGroup.swift */; };
 		CSTOB44F155645B9A5ECBC66 /* QrFrameChunker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */; };
@@ -292,10 +294,14 @@
 		SWPB7A02603BDE2024404229 /* ArcadeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A02603BDE2024404229 /* ArcadeViews.swift */; };
 		SWPBACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift */; };
 		GFTB00000000000000000001 /* KaspaGift.swift in Sources */ = {isa = PBXBuildFile; fileRef = GFTF00000000000000000001 /* KaspaGift.swift */; };
+		INVB00000000000000000001 /* InviteContracts.swift in Sources */ = {isa = PBXBuildFile; fileRef = INVF00000000000000000001 /* InviteContracts.swift */; };
+		INVB00000000000000000002 /* Invites.swift in Sources */ = {isa = PBXBuildFile; fileRef = INVF00000000000000000002 /* Invites.swift */; };
+		INVB00000000000000000003 /* InviteManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = INVF00000000000000000003 /* InviteManager.swift */; };
 		SWPB3EE11F0DD5AA53DABDED /* GroupActionSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF3EE11F0DD5AA53DABDED /* GroupActionSheets.swift */; };
 		SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */; };
 		SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */; };
 		SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */; };
+		SWPB7A11E5A6E401D0000F117 /* SendFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */; };
 		SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */; };
 		SWPBBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */; };
 		SWPBBB863BD36EE9C6E5C284 /* ExplorerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPFBB863BD36EE9C6E5C284 /* ExplorerModels.swift */; };
@@ -444,6 +450,7 @@
 		E81000322D4C00010000001A /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
 		E81000342D4C00010000001B /* MessageBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBubbleView.swift; sourceTree = "<group>"; };
 		GFTF00000000000000000003 /* KaspaGiftViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaGiftViews.swift; sourceTree = "<group>"; };
+		INVF00000000000000000005 /* InviteViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteViews.swift; sourceTree = "<group>"; };
 		E81000362D4C00010000001C /* Bech32.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bech32.swift; sourceTree = "<group>"; };
 		E81000382D4C00010000001D /* BIP39.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BIP39.swift; sourceTree = "<group>"; };
 		E810003A2D4C00010000001E /* KaChatCipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaChatCipher.swift; sourceTree = "<group>"; };
@@ -578,6 +585,7 @@
 		CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KsptCodec.swift; sourceTree = "<group>"; };
 		MSF0000000000000000000A3 /* MultisigSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigSelfTest.swift; sourceTree = "<group>"; };
 		GFTF00000000000000000002 /* KaspaGiftSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaGiftSelfTest.swift; sourceTree = "<group>"; };
+		INVF00000000000000000004 /* InviteSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteSelfTest.swift; sourceTree = "<group>"; };
 		MSF0000000000000000000A2 /* MultisigTransaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigTransaction.swift; sourceTree = "<group>"; };
 		MSF0000000000000000000A1 /* MultisigGroup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigGroup.swift; sourceTree = "<group>"; };
 		CSTOF113F6FBA40129F280F2 /* QrFrameChunker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrFrameChunker.swift; sourceTree = "<group>"; };
@@ -658,10 +666,14 @@
 		SWPF7A02603BDE2024404229 /* ArcadeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeViews.swift; sourceTree = "<group>"; };
 		SWPFACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KNSRevealRecovery.swift; sourceTree = "<group>"; };
 		GFTF00000000000000000001 /* KaspaGift.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaGift.swift; sourceTree = "<group>"; };
+		INVF00000000000000000001 /* InviteContracts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteContracts.swift; sourceTree = "<group>"; };
+		INVF00000000000000000002 /* Invites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Invites.swift; sourceTree = "<group>"; };
+		INVF00000000000000000003 /* InviteManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InviteManager.swift; sourceTree = "<group>"; };
 		SWPF3EE11F0DD5AA53DABDED /* GroupActionSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GroupActionSheets.swift; sourceTree = "<group>"; };
 		SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsernameMentions.swift; sourceTree = "<group>"; };
 		SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSwitcher.swift; sourceTree = "<group>"; };
 		SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageHold.swift; sourceTree = "<group>"; };
+		SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendFlight.swift; sourceTree = "<group>"; };
 		SWPF3C79B136241B11F32A08 /* WRPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WRPCTransport.swift; sourceTree = "<group>"; };
 		SWPFBD0ADAD9E37E50362BD1 /* PublicNodeFallback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicNodeFallback.swift; sourceTree = "<group>"; };
 		SWPFBB863BD36EE9C6E5C284 /* ExplorerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExplorerModels.swift; sourceTree = "<group>"; };
@@ -863,6 +875,9 @@
 			children = (
 				SWPFACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift */,
 				GFTF00000000000000000001 /* KaspaGift.swift */,
+				INVF00000000000000000001 /* InviteContracts.swift */,
+				INVF00000000000000000002 /* Invites.swift */,
+				INVF00000000000000000003 /* InviteManager.swift */,
 				RULF00000000000000000002 /* WaitingPeriodManager.swift */,
 				RULF00000000000000000001 /* WaitingPeriod.swift */,
 				SWPF33C72D4CF80939A90C29 /* ArcadeServices.swift */,
@@ -980,6 +995,7 @@
 				CSTOF7C571B57077ABEE1BFA /* KsptCodec.swift */,
 				MSF0000000000000000000A3 /* MultisigSelfTest.swift */,
 				GFTF00000000000000000002 /* KaspaGiftSelfTest.swift */,
+				INVF00000000000000000004 /* InviteSelfTest.swift */,
 				RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */,
 				MSGNF0000000000000000001 /* MessageNotification.swift */,
 				MSF0000000000000000000A2 /* MultisigTransaction.swift */,
@@ -1083,6 +1099,7 @@
 				E81000322D4C00010000001A /* AddContactView.swift */,
 				AB0B00032E8F000100000001 /* AddressBookView.swift */,
 				GFTF00000000000000000003 /* KaspaGiftViews.swift */,
+				INVF00000000000000000005 /* InviteViews.swift */,
 				RULF00000000000000000004 /* MoneyRulesViews.swift */,
 				SA0001A0000000000000001 /* ManageAddressesView.swift */,
 				WV0001A0000000000000001 /* WalletView.swift */,
@@ -1105,6 +1122,7 @@
 			children = (
 				SWPF4DF284FE477716B873F6 /* AccountSwitcher.swift */,
 				SWPF7A11E5A6E401D0000C0D1 /* MessageHold.swift */,
+				SWPF7A11E5A6E401D0000F117 /* SendFlight.swift */,
 				SWPF5AAC1862CE031DE3E822 /* UsernameMentions.swift */,
 				P4BFD85A32621D5AA01E9C55 /* FittedSheet.swift */,
 				P4F5452B1CB580CE25FAF382 /* ChessTabIcon.swift */,
@@ -1543,10 +1561,14 @@
 				SWPB3C79B136241B11F32A08 /* WRPCTransport.swift in Sources */,
 				SWPB4DF284FE477716B873F6 /* AccountSwitcher.swift in Sources */,
 				SWPB7A11E5A6E401D0000C0D1 /* MessageHold.swift in Sources */,
+				SWPB7A11E5A6E401D0000F117 /* SendFlight.swift in Sources */,
 				SWPB5AAC1862CE031DE3E822 /* UsernameMentions.swift in Sources */,
 				SWPB3EE11F0DD5AA53DABDED /* GroupActionSheets.swift in Sources */,
 				SWPBACAFDA5B77587EE8DAD0 /* KNSRevealRecovery.swift in Sources */,
 				GFTB00000000000000000001 /* KaspaGift.swift in Sources */,
+				INVB00000000000000000001 /* InviteContracts.swift in Sources */,
+				INVB00000000000000000002 /* Invites.swift in Sources */,
+				INVB00000000000000000003 /* InviteManager.swift in Sources */,
 				RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */,
 				RULB00000000000000000001 /* WaitingPeriod.swift in Sources */,
 				SWPB7A02603BDE2024404229 /* ArcadeViews.swift in Sources */,
@@ -1627,6 +1649,7 @@
 				CSTOB724301815E073DC7EFD /* KsptCodec.swift in Sources */,
 				MSB0000000000000000000A3 /* MultisigSelfTest.swift in Sources */,
 				GFTB00000000000000000002 /* KaspaGiftSelfTest.swift in Sources */,
+				INVB00000000000000000004 /* InviteSelfTest.swift in Sources */,
 				RULB00000000000000000003 /* WaitingPeriodSelfTest.swift in Sources */,
 				MSB0000000000000000000A2 /* MultisigTransaction.swift in Sources */,
 				MSB0000000000000000000A1 /* MultisigGroup.swift in Sources */,
@@ -1740,6 +1763,7 @@
 				AB0B00042E8F000100000001 /* AddressBookView.swift in Sources */,
 				E81000352D4C00010000001B /* MessageBubbleView.swift in Sources */,
 				GFTB00000000000000000003 /* KaspaGiftViews.swift in Sources */,
+				INVB00000000000000000005 /* InviteViews.swift in Sources */,
 				RULB00000000000000000004 /* MoneyRulesViews.swift in Sources */,
 				QRBV00010001000100000001 /* QuickReactionBarView.swift in Sources */,
 				ERPK00010001000100000001 /* EmojiReactionPicker.swift in Sources */,

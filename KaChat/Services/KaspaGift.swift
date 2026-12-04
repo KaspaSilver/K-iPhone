@@ -151,6 +151,7 @@ struct KaspaGiftLink: Equatable, Identifiable {
     /// The line those show instead.
     static func preview(of text: String, sentYou: Bool = false) -> String? {
         guard isIn(text) else { return nil }
+        if InviteLink.isIn(text) { return "💌 " + AppLocalization.string(sentYou ? "Sent you an invite" : "Invite to K") }
         return "🎁 " + AppLocalization.string(sentYou ? "Sent you a Kaspa gift" : "Kaspa gift")
     }
 }
@@ -702,6 +703,18 @@ final class KaspaGiftManager: ObservableObject {
 @MainActor
 final class KaspaGiftLinkRouter: ObservableObject {
     static let shared = KaspaGiftLinkRouter()
-    @Published var pending: KaspaGiftLink?
+    enum Link: Equatable, Identifiable {
+        case gift(KaspaGiftLink)
+        case invite(InviteLink)
+
+        var id: Data {
+            switch self {
+            case .gift(let link): return link.id
+            case .invite(let link): return link.id
+            }
+        }
+    }
+
+    @Published var pending: Link?
     private init() {}
 }

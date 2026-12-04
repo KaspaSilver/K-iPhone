@@ -480,6 +480,7 @@ final class ContactsManager: ObservableObject {
     /// (`KNSService.showsDomainNamesAsIdentity`): no assigned name means the address, until
     /// .kachat names exist.
     func displayName(for address: String) -> String {
+        if let bot = KaChatBot.name(for: address) { return bot }
         if isOwnChattingAddress(address) { return identityName(for: address) }
         if let assigned = getContact(byAddress: address)?.assignedName { return assigned }
         if let saved = AddressBookManager.shared.entry(for: address)?.customName { return saved }

@@ -764,6 +764,31 @@ indexer or server has a part in it. Gifts are by link only (owner, 2026-12-03): 
 5. **Coming back.** The giver's app takes an expired gift back by itself when it's open. It knows its gifts from what it
    saved before paying and from those notes.
 
+## Invites
+
+Whoever owns a .kachat username gives someone new about 0.2 KAS to start with, out of a shared pot (INVITES.md has the reasons and the numbers).
+No indexer or server has a part in it. Three SilverScript contracts, the same for every account, compiled into `InviteContracts.swift` by
+`scripts/invite_check/compile.py`; another client takes the bytes from there, since a pot's address is the hash of its script.
+
+1. **The pot** (`invite_pot.sil`): one P2SH address per network. `invite(count, keeper, nameIdx)` spends one of its coins beside a username: input `nameIdx` is the
+   username by `transfer` to its own owner, the next input the pot's coin; the outputs are the same username, `count` x 20,800,000 sompi in the book of `keeper`, and the rest of
+   the pot's coin. `count` is 1 to 5, at most one for each 6,048,000 DAA score since the username's coin (lock time = that coin's score + `count` weeks). The username must not be for sale.
+   The network fee comes out of the pot, up to 0.03 KAS. It is a version 1 transaction with the username transaction's payload (`kchat:1:name:transfer:<name>`). **A username sent to its own owner is
+   this**, not a transfer: a registry's history should call it Invites, and offers made before it still stand. `merge` puts 2 to 8 of the pot's coins of 0.02 to 2 KAS together, by anyone.
+2. **The book** (`invite_book.sil`): its script is `head`, the keeper's x-only key, `25`, the pot's script public key with its version (37 bytes), `tail`. `make(link, signature)` puts one behind
+   a link: output 0 is 20,400,000 sompi to the link's contract, output 1 the rest to the book (none for the last one). Version 0, one signature operation.
+   The keeper's key is HKDF-SHA256(`root`, no salt, info `invite:keeper`, 32 bytes), `root` as in "Covenants: Waiting Period".
+3. **The link** (`invite_link.sil`): built as the book is, with the link's key. `open(signature)` sends it anywhere; `goBack()` sends it to the pot once the coin is 25,920,000 DAA score old (30 days;
+   155,520,000 for the book), by anyone, with that as the input's sequence.
+4. **The link's text** is a gift's, `https://share.kdigitalfreedom.app/gift/open#<code>`: URL-safe base64 without `=` of 49 bytes: `03` (mainnet) or `04` (testnet), `secret` (16), the inviter's
+   chatting key (32). The one-time private key is HKDF-SHA256(`secret` + the inviter's key, no salt, info `kachat-invite-claim-v1`, 32 bytes). One's own `secret` is HKDF-SHA256(`root`, no salt,
+   info `invite:link:<txid>:<index>` of the book's coin it was made from, 16 bytes): a coin is spent once, so no link is made twice, and the seed finds each one in the book's history. Lists, quotes and
+   banners never show its text.
+5. **What became of it**: coins on the link's address, waiting. None, and a spend of it: to the pot, returned (or cancelled by whoever made it, who can open it to the pot); anywhere else, opened.
+
+K lets a phone open one, and never its own maker: the network can't tell who is new. `InviteSelfTest` and `scripts/invite_check` put every transaction K makes through Kaspa's own rules, and
+`contracts/invite_test.rs` everything a thief could try.
+
 ## Covenants: Waiting Period
 
 Since 2026-12-04, Wallet > Covenants > Waiting Period: Kaspa that can't be sent straight away. A send is put on hold for as long as

@@ -439,7 +439,8 @@ struct KasPriceChartScreen: View {
     /// Held, not observed: only the header and the chart's marker watch a scrub.
     @State private var scrub = PortfolioChartScrub()
 
-    @State private var showPairSettings = false
+    /// The panel of what to compare against (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var compareMenu = PanelMenu()
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
     /// What the chart and its readout count in - the pair once the price is tapped.
@@ -461,14 +462,10 @@ struct KasPriceChartScreen: View {
         .refreshable { await viewModel.refreshPriceAsync() }
         .navigationTitle("KAS Price")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ChartPairSettingsButton(isPresented: $showPairSettings) }
-        .sheet(isPresented: $showPairSettings) {
-            ChartPairSettingsSheet(viewModel: viewModel)
-        }
+        .overlay { PanelMenuOverlay(menu: compareMenu) }
     }
 
     private func flip() {
-        guard viewModel.canFlipChart else { return }
         Haptics.impact(.light)
         scrub.clear()
         viewModel.flipChart()
@@ -523,16 +520,16 @@ struct KasPriceChartScreen: View {
             // The change sits UNDER the price rather than beside it. A long price and a long
             // change figure on one line had no room left at larger text sizes or in a currency
             // with a wordy symbol, and something had to shrink or clip. Stacked, neither
-            // constrains the other whatever they say. Tap the price: the same chart in the pair.
+            // constrains the other whatever they say. Tap the price: the same chart in what was last compared against, and back.
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text((scrubbed?.value ?? viewModel.chartCurrentPrice).map { PortfolioFormat.price($0, unit: chartUnit) } ?? "—")
                     .font(.scaled(size: 34, weight: .bold))
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                ChartCurrencyChip(viewModel: viewModel)
+                    .contentShape(Rectangle())
+                    .onTapGesture { flip() }
+                ChartCurrencyChip(viewModel: viewModel, menu: compareMenu) { scrub.clear() }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { flip() }
             // Read off the series the chart is drawing, so the number and the line can never
             // disagree - and so it answers whichever range button is selected. Percent only:
             // the move in currency is the price above minus itself a moment ago, which the chart
@@ -574,7 +571,8 @@ private struct PortfolioValueChartScreen: View {
     /// Held, not observed: only the header and the chart's marker watch a scrub.
     @State private var scrub = PortfolioChartScrub()
 
-    @State private var showPairSettings = false
+    /// The panel of what to compare against (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var compareMenu = PanelMenu()
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
     /// What the chart and the big number count in - the pair once the value is tapped. The
@@ -591,7 +589,6 @@ private struct PortfolioValueChartScreen: View {
     }
 
     private func flip() {
-        guard viewModel.canFlipChart else { return }
         Haptics.impact(.light)
         scrub.clear()
         viewModel.flipChart()
@@ -631,10 +628,7 @@ private struct PortfolioValueChartScreen: View {
         .refreshable { await viewModel.refreshPriceAsync() }
         .navigationTitle("Value Over Time")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ChartPairSettingsButton(isPresented: $showPairSettings) }
-        .sheet(isPresented: $showPairSettings) {
-            ChartPairSettingsSheet(viewModel: viewModel)
-        }
+        .overlay { PanelMenuOverlay(menu: compareMenu) }
     }
 
     private func header(currentValue: Double?, scrubbed: PricePoint?, range: ChartRangeSelection?) -> some View {
@@ -655,16 +649,16 @@ private struct PortfolioValueChartScreen: View {
             }
             // The change sits UNDER the value rather than beside it - see the note on the price
             // header. A six-figure portfolio and its change had nowhere to go on one line.
-            // Tap the value: the same chart in the pair.
+            // Tap the value: the same chart in what was last compared against, and back.
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text((scrubbed?.value ?? currentValue).map(chartMoney) ?? "—")
                     .font(.scaled(size: 34, weight: .bold))
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
-                ChartCurrencyChip(viewModel: viewModel)
+                    .contentShape(Rectangle())
+                    .onTapGesture { flip() }
+                ChartCurrencyChip(viewModel: viewModel, menu: compareMenu) { scrub.clear() }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { flip() }
             // Hidden while scrubbing: the big number is then a past value, and a change figure
             // for the range sitting under it would read as that point's own move.
             if scrubbed == nil, range == nil, let rangeChange {
@@ -742,112 +736,49 @@ private struct PortfolioValueChartScreen: View {
 
 // MARK: - Chart currency chip + pair settings
 
-/// Beside the big number on a chart: what it and the chart count in, and that a tap flips
-/// it. Lit up while flipped to the pair; absent when no pair is picked.
+/// Beside the big number on a chart: what it and the chart count in. Tap it for the panel (owner, 2026-12-04; a gear and a
+/// half sheet of switches before) with the app's currency, bitcoin, VOO, gold and silver, or hold and slide to one.
 private struct ChartCurrencyChip: View {
     @ObservedObject var viewModel: PortfolioViewModel
+    let menu: PanelMenu
+    /// Right before it changes.
+    let onPick: () -> Void
 
     var body: some View {
-        if viewModel.canFlipChart {
-            let flipped = viewModel.chartFlipped
-            HStack(spacing: 4) {
-                Text(viewModel.chartUnit.code)
-                Image(systemName: "arrow.left.arrow.right")
-                    .font(.caption2.weight(.bold))
+        let compared = viewModel.chartFlipped
+        HStack(spacing: 4) {
+            Text(viewModel.chartUnit.code)
+            Image(systemName: "chevron.down")
+                .font(.caption2.weight(.bold))
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundColor(compared ? .accentColor : .secondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 7)
+        .background(Capsule().fill((compared ? Color.accentColor : Color.secondary).opacity(0.16)))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Compare Against"))
+        .accessibilityValue(Text(viewModel.chartUnit.code))
+        .accessibilityAddTraits(.isButton)
+        .contentShape(Rectangle())
+        .panelMenuPress(menu, placement: .below, selected: selected) { choices }
+    }
+
+    private var currency: AppCurrency { viewModel.currentCurrency }
+    private var selected: String { viewModel.chartFlipped ? viewModel.chartPair.name(in: currency) : currency.name }
+
+    private var choices: [FloatingActionMenu.Item] {
+        [.init(title: currency.name, icon: currency == .bitcoin ? "bitcoinsign" : "banknote") { show(nil) }]
+            + ChartPair.allCases.map { pair in
+                .init(title: pair.name(in: currency), hint: pair.hint(in: currency), icon: pair.icon(in: currency),
+                      showsHint: !pair.hint(in: currency).isEmpty) { show(pair) }
             }
-            .font(.caption.weight(.semibold))
-            .foregroundColor(flipped ? .orange : .secondary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Capsule().fill((flipped ? Color.orange : Color.secondary).opacity(0.14)))
-        }
-    }
-}
-
-/// The gear at the top right of both chart screens.
-private struct ChartPairSettingsButton: ToolbarContent {
-    @Binding var isPresented: Bool
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .navigationBarTrailing) {
-            Button {
-                isPresented = true
-            } label: {
-                Image(systemName: "gearshape")
-            }
-            .accessibilityLabel("Chart settings")
-        }
-    }
-}
-
-/// What a tap on the big number flips the chart to: bitcoin, VOO, gold or silver. One at a
-/// time - turning one on turns the others off - or none, and then the number is just a number.
-private struct ChartPairSettingsSheet: View {
-    @ObservedObject var viewModel: PortfolioViewModel
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text("Compare Against")
-                .font(.headline)
-                .padding(.top, 24)
-            Text("Tap the price or your value to see it in the pair you pick here. One at a time.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            VStack(spacing: 0) {
-                ForEach(Array(ChartPair.allCases.enumerated()), id: \.element) { index, pair in
-                    if index > 0 { Divider().padding(.leading, 56) }
-                    row(pair)
-                }
-            }
-            .background(portfolioGlassBackground(cornerRadius: 18))
-            .padding(.horizontal, 16)
-            Spacer(minLength: 0)
-        }
-        .fittedSheetDetents(440)
-        .presentationDragIndicator(.visible)
     }
 
-    private func row(_ pair: ChartPair) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon(pair))
-                .font(.title3)
-                .foregroundColor(tint(pair))
-                .frame(width: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(pair.title).font(.body.weight(.semibold))
-                Text(pair.subtitle).font(.caption).foregroundColor(.secondary)
-            }
-            Spacer()
-            Toggle("", isOn: Binding(
-                get: { viewModel.chartPair == pair },
-                set: { on in
-                    Haptics.selection()
-                    viewModel.setChartPair(on ? pair : nil)
-                }
-            ))
-            .labelsHidden()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-    }
-
-    private func icon(_ pair: ChartPair) -> String {
-        switch pair {
-        case .bitcoin: return "bitcoinsign.circle.fill"
-        case .voo: return "chart.line.uptrend.xyaxis.circle.fill"
-        case .gold, .silver: return "circle.hexagongrid.circle.fill"
-        }
-    }
-
-    private func tint(_ pair: ChartPair) -> Color {
-        switch pair {
-        case .bitcoin: return .orange
-        case .voo: return .accentColor
-        case .gold: return .yellow
-        case .silver: return .gray
-        }
+    private func show(_ pair: ChartPair?) {
+        guard pair != (viewModel.chartFlipped ? viewModel.chartPair : nil) else { return }
+        onPick()
+        viewModel.showChart(in: pair)
     }
 }
 
