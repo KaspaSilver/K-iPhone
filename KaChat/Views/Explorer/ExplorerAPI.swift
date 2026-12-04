@@ -155,6 +155,7 @@ enum ExplorerAPI {
         struct Input: Decodable {
             struct Outpoint: Decodable { let transactionId: String?; let index: Int? }
             let previousOutpoint: Outpoint?
+            let signatureScript: String?
         }
         struct Output: Decodable {
             struct Verbose: Decodable { let scriptPublicKeyAddress: String? }
@@ -177,6 +178,7 @@ enum ExplorerAPI {
             let previous_outpoint_hash: String?
             let previous_outpoint_address: String?
             let previous_outpoint_amount: UInt64?
+            let signature_script: String?
             let covenant_id: String?
         }
         struct Output: Decodable {
@@ -219,13 +221,16 @@ enum ExplorerAPI {
     /// kUSDT and its pool, and mining rewards. Lists read only the payload's first bytes and
     /// leave `decoded` empty; `full` (a transaction's own page) decodes it all, KaPost's
     /// signature check included (audit 2026-11-25 E1). Safe off the main actor.
+    /// `signatureScripts` and `outputs` (addresses) tell K's own covenants: gifts and waiting periods.
     static func classify(payloadHex: String?, subnetwork: String?, covenants: [String],
+                         signatureScripts: [String] = [], outputs: [String] = [],
                          network: NetworkType, full: Bool = false) -> (ExplorerTxKind, String?) {
         if let subnetwork, subnetwork.hasPrefix("01") { return (.coinbase, nil) }
+        if let kind = CovenantReader.kind(signatureScripts: signatureScripts, outputs: outputs, payloadHex: payloadHex ?? "") { return (kind, nil) }
         let ids = network == .mainnet ? mainnetKusdt : testnetKusdt
         if covenants.contains(where: { $0.lowercased() == ids.pool }) { return (.kusdtSwap, nil) }
         if covenants.contains(where: { $0.lowercased() == ids.token }) { return (.kusdtTransfer, nil) }
-        guard let payloadHex, !payloadHex.isEmpty else { return (.payment, nil) }
+        guard let payloadHex, !payloadHex.isEmpty else { return (OwnCovenants.kind(outputs: outputs) ?? .payment, nil) }
         let text: String
         if full {
             guard let bytes = Data(hexString: payloadHex) else { return (.payment, nil) }
@@ -293,7 +298,8 @@ enum ExplorerAPI {
         }
         let covenants = (tx.inputs ?? []).compactMap(\.covenant_id) + (tx.outputs ?? []).compactMap(\.covenant_id)
         let (kind, decoded) = classify(payloadHex: tx.payload, subnetwork: tx.subnetwork_id, covenants: covenants,
-                                       network: network, full: full)
+                                       signatureScripts: (tx.inputs ?? []).compactMap(\.signature_script),
+                                       outputs: outputs.map(\.address), network: network, full: full)
         // the fee is only known when every input's amount came back
         let resolved = !(tx.inputs ?? []).isEmpty && (tx.inputs ?? []).allSatisfy { $0.previous_outpoint_amount != nil }
         // third-party amounts: summed without trapping (audit 2026-11-27 L4)
@@ -323,7 +329,9 @@ enum ExplorerAPI {
 
     static func transaction(_ tx: NodeTransaction, at offset: Int, in block: NodeBlock,
                             network: NetworkType) -> ExplorerTransaction {
-        let (kind, decoded) = classify(payloadHex: tx.payload, subnetwork: tx.subnetworkId, covenants: [], network: network)
+        let (kind, decoded) = classify(payloadHex: tx.payload, subnetwork: tx.subnetworkId, covenants: [],
+                                       signatureScripts: (tx.inputs ?? []).compactMap(\.signatureScript),
+                                       outputs: (tx.outputs ?? []).compactMap { $0.verboseData?.scriptPublicKeyAddress }, network: network)
         let ids = block.verboseData.transactionIds ?? []
         return ExplorerTransaction(
             id: tx.verboseData?.transactionId ?? (offset < ids.count ? ids[offset] : ""),
@@ -381,7 +389,21 @@ enum ExplorerAPI {
             URLQueryItem(name: "resolve_previous_outpoints", value: "light"),
         ])
         let blue = await ExplorerLive.shared.currentBlueScore()
-        return transaction(tx, virtualBlueScore: blue, network: network, full: true)
+        let read = transaction(tx, virtualBlueScore: blue, network: network, full: true)
+        return read.with(kind: await fundedCovenant(read) ?? read.kind)
+    }
+
+    /// A plain payment to a script's address may have gone into someone's gift or waiting period: that script is only
+    /// seen once its Kaspa is spent, so the address is asked whether it was. Nil: not one, or nobody can tell yet.
+    private static func fundedCovenant(_ tx: ExplorerTransaction) async -> ExplorerTxKind? {
+        guard tx.kind == .payment else { return nil }
+        let from = Set(tx.inputs.map(\.address))
+        let candidates = tx.outputs.map(\.address).filter { !from.contains($0) && KaspaAddress(address: $0)?.type == .scriptHash }
+        for address in Set(candidates).prefix(2) {
+            guard let (page, _) = try? await addressPage(address, before: nil, limit: firstAddressPage) else { continue }
+            if let kind = page.first(where: { $0.id == tx.id })?.kind, kind == .giftSent || kind == .waitingAdded { return kind }
+        }
+        return nil
     }
 
     static func block(hash: String) async throws -> ExplorerBlock {
@@ -414,7 +436,19 @@ enum ExplorerAPI {
         guard let txs = try? JSONDecoder().decode([IndexedTransaction].self, from: data) else { throw Failure.badAnswer }
         let blue = await ExplorerLive.shared.currentBlueScore()
         let next = (http.value(forHTTPHeaderField: "x-next-page-before")).flatMap { Int64($0) }
-        return (txs.map { transaction($0, virtualBlueScore: blue, network: network) }, txs.count < limit ? nil : next)
+        // what went into a gift or a waiting period is known by the spend that shows its script
+        var funded: [String: ExplorerTxKind] = [:]
+        for input in txs.flatMap({ $0.inputs ?? [] }) {
+            guard let from = input.previous_outpoint_address, funded[from] == nil, let script = input.signature_script,
+                  CovenantReader.isLong(script) else { continue }
+            funded[from] = CovenantReader.funding(signatureScript: script)
+        }
+        let read = txs.map { raw -> ExplorerTransaction in
+            let tx = transaction(raw, virtualBlueScore: blue, network: network)
+            guard !funded.isEmpty, tx.kind == .payment, let kind = tx.outputs.lazy.compactMap({ funded[$0.address] }).first else { return tx }
+            return tx.with(kind: kind)
+        }
+        return (read, txs.count < limit ? nil : next)
     }
 
     static func address(_ address: String) async throws -> ExplorerAddress {
@@ -463,11 +497,13 @@ enum ExplorerAPI {
         var unreachable: Error?
         do {
             let tx = try await get(IndexedTransaction.self, "/transactions/\(id)", [
-                URLQueryItem(name: "inputs", value: "false"), URLQueryItem(name: "outputs", value: "true"),
+                URLQueryItem(name: "inputs", value: "true"), URLQueryItem(name: "outputs", value: "true"),
             ])
             let covenants = (tx.outputs ?? []).compactMap(\.covenant_id)
             return .transaction(classify(payloadHex: tx.payload, subnetwork: tx.subnetwork_id,
-                                         covenants: covenants, network: network).0)
+                                         covenants: covenants,
+                                         signatureScripts: (tx.inputs ?? []).compactMap(\.signature_script),
+                                         outputs: (tx.outputs ?? []).compactMap(\.script_public_key_address), network: network).0)
         } catch Failure.notFound {
         } catch {
             unreachable = error
@@ -777,6 +813,7 @@ final class ExplorerLive: ObservableObject {
         let txs = d.transactions.map { tx -> ExplorerTransaction in
             let (kind, decoded) = ExplorerAPI.classify(payloadHex: tx.payloadHex, subnetwork: tx.subnetwork,
                                                       covenants: tx.outputs.map(\.covenantId).filter { !$0.isEmpty },
+                                                      signatureScripts: tx.covenantScripts, outputs: tx.outputs.map(\.address),
                                                       network: network)
             return ExplorerTransaction(
                 id: tx.id, kind: kind, time: time, blockHash: d.hash, confirmations: 0,

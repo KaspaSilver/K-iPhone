@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "Satranç Hamlesi";
 "history.kind.arcade" = "Arcade Skoru";
 "history.kind.mining" = "Madencilik Ödülü";
+"history.kind.giftSent" = "Kaspa hediyesi gönderildi";
+"history.kind.giftOpened" = "Kaspa hediyesi açıldı";
+"history.kind.giftReturned" = "Kaspa hediyesi geri döndü";
 "Gift Kaspa" = "Kaspa Hediye Et";
 "Kaspa Gift" = "Kaspa Hediyesi";
 "Kaspa gift" = "Kaspa hediyesi";

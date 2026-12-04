@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "शतरंज की चाल";
 "history.kind.arcade" = "आर्केड स्कोर";
 "history.kind.mining" = "माइनिंग इनाम";
+"history.kind.giftSent" = "Kaspa उपहार भेजा गया";
+"history.kind.giftOpened" = "Kaspa उपहार खोला गया";
+"history.kind.giftReturned" = "Kaspa उपहार वापस आया";
 "Gift Kaspa" = "Kaspa उपहार दें";
 "Kaspa Gift" = "Kaspa उपहार";
 "Kaspa gift" = "Kaspa उपहार";

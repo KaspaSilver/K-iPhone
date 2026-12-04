@@ -1596,7 +1596,11 @@ it. The same on Manage kUSDT, Cold Storage's address cards and its account cards
 full address on its card and has no Send / Receive (kept only when a notification opened it,
 `showsSendReceive`). A transaction there offers Add to Portfolio, as Cold Storage's does (owner,
 2026-11-30). Every address's history (Chatting Address, Manage Addresses, Cold Storage, multisig) says what each transaction was, with its icon, as the
-Explorer tells it (owner, 2026-12-03: `AddressHistoryKind`, `tx.kind`): K Message, Post, Swap…; a payment is Sent, Received or Moved. History opens on the last list read for that address while K runs
+Explorer tells it (owner, 2026-12-03: `AddressHistoryKind`, `tx.kind`): K Message, Post, Swap…; a payment is Sent, Received or Moved. Kaspa Gifts and Waiting Periods are named there
+and in the Explorer (owner, 2026-12-04): a spend shows its contract's script, read for anyone by `CovenantReader`; a send to one
+shows only a hash until then, so it's named for whoever made it (`OwnCovenants`, fed by both managers), and for anyone in the
+Explorer once it has been spent (`fundedCovenant`, `addressPage`). Nothing is put on chain to mark one, so nobody can tell an
+unopened gift from a payment. History opens on the last list read for that address while K runs
 (`AddressHistoryMemory`, also Cold Storage's), else the newest 25 first, then up to 200; a history
 page's retry takes a fresh connection (`fetchFullTransactionsResult`: a quietly dead pooled
 connection held every try, and only a force close brought history back).

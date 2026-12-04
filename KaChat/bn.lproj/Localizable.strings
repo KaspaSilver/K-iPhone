@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "দাবার চাল";
 "history.kind.arcade" = "আর্কেড স্কোর";
 "history.kind.mining" = "মাইনিং পুরস্কার";
+"history.kind.giftSent" = "Kaspa উপহার পাঠানো হয়েছে";
+"history.kind.giftOpened" = "Kaspa উপহার খোলা হয়েছে";
+"history.kind.giftReturned" = "Kaspa উপহার ফিরে এসেছে";
 "Gift Kaspa" = "Kaspa উপহার দিন";
 "Kaspa Gift" = "Kaspa উপহার";
 "Kaspa gift" = "Kaspa উপহার";

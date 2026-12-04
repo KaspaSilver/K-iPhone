@@ -59,6 +59,19 @@ struct KaspaGift: Equatable {
         return script
     }
 
+    /// The gift a script is, or nil: the three values read out of it must make the same script again.
+    init?(redeem: Data) {
+        let bytes = [UInt8](redeem)
+        guard bytes.count == 128,
+              let gift = KaspaGift(recipient: Data(bytes[17..<49]), sender: Data(bytes[88..<120]),
+                                   expiresAt: (0..<6).reduce(UInt64(0)) { $0 | UInt64(bytes[70 + $1]) << (8 * UInt64($1)) }),
+              gift.redeem == Data(bytes) else { return nil }
+        self = gift
+    }
+
+    /// Which way a spend with this tag went; nil for neither.
+    static func entry(tag: Data) -> Entry? { [.open, .takeBack].first { $0.tag == tag } }
+
     var lockingScript: Data { KachatNames.Codec.p2shScript(redeem) }
     var address: String? { KachatNamesService.p2shAddress(script: lockingScript) }
 
@@ -288,7 +301,10 @@ final class KaspaGiftManager: ObservableObject {
     @Published private(set) var busy: Set<String> = []
 
     private var account: String?
-    @Published private(set) var given: [Given] = []
+    @Published private(set) var given: [Given] = [] {
+        // histories and the Explorer call a send to one by its name
+        didSet { OwnCovenants.setGifts(Set(given.map { $0.address.lowercased() })) }
+    }
     /// What became of gifts that are over, by address: "opened:500000000" or "returned:500000000".
     private var over: [String: String] = [:]
     /// What this phone has just sent, until the chain shows it: the coins stay listed a few seconds, and someone

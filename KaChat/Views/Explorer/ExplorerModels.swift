@@ -23,6 +23,16 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     case kusdtSwap
     case chessMove
     case arcadeStamp
+    /// Kaspa put behind a gift link, opened, and come back (`KaspaGift`).
+    case giftSent
+    case giftOpened
+    case giftReturned
+    /// Kaspa under a waiting period: put there (or moved on to its next address), on hold for someone, sent on once its
+    /// wait was over, and cancelled (`WaitingPeriod`).
+    case waitingAdded
+    case waitingHeld
+    case waitingSent
+    case waitingCancelled
     case coinbase
     case other
 
@@ -39,6 +49,13 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .kusdtSwap: return "Swap"
         case .chessMove: return "Chess Move"
         case .arcadeStamp: return "Arcade Score"
+        case .giftSent: return "Kaspa Gift Sent"
+        case .giftOpened: return "Kaspa Gift Opened"
+        case .giftReturned: return "Kaspa Gift Returned"
+        case .waitingAdded: return "Added to a Waiting Period"
+        case .waitingHeld: return "Put on Hold"
+        case .waitingSent: return "Sent After Its Wait"
+        case .waitingCancelled: return "Waiting Send Cancelled"
         case .coinbase: return "Mining Reward"
         case .other: return "Transaction"
         }
@@ -58,6 +75,13 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .kusdtSwap: return "Swaps"
         case .chessMove: return "Chess Moves"
         case .arcadeStamp: return "Arcade Scores"
+        case .giftSent: return "Kaspa Gifts Sent"
+        case .giftOpened: return "Kaspa Gifts Opened"
+        case .giftReturned: return "Kaspa Gifts Returned"
+        case .waitingAdded: return "Added to Waiting Periods"
+        case .waitingHeld: return "Put on Hold"
+        case .waitingSent: return "Sent After Their Wait"
+        case .waitingCancelled: return "Waiting Sends Cancelled"
         case .coinbase: return "Mining Rewards"
         case .other: return "Transactions"
         }
@@ -76,6 +100,11 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .kusdtSwap: return "arrow.triangle.2.circlepath"
         case .chessMove: return "checkerboard.rectangle"
         case .arcadeStamp: return "gamecontroller.fill"
+        case .giftSent, .giftOpened: return "gift.fill"
+        case .giftReturned: return "arrow.uturn.backward"
+        case .waitingAdded, .waitingHeld: return "hourglass"
+        case .waitingSent: return "hourglass.bottomhalf.filled"
+        case .waitingCancelled: return "xmark"
         case .coinbase: return "hammer.fill"
         case .other: return "cube.fill"
         }
@@ -106,6 +135,13 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .kusdtSwap: return "KAS and kUSDT swapped through Trestly's pool."
         case .chessMove: return "A move in an online chess game, played in Arcade."
         case .arcadeStamp: return "An Arcade score, stamped on chain so anyone can replay it."
+        case .giftSent: return "Kaspa put behind a gift link, held by a covenant. The first to open the link gets it; if nobody does in time, it goes back to whoever gave it."
+        case .giftOpened: return "Someone opened a gift link, and the Kaspa in it went to them."
+        case .giftReturned: return "A gift nobody opened went back to whoever gave it."
+        case .waitingAdded: return "Kaspa kept under a waiting period, a covenant that makes every send from it wait first."
+        case .waitingHeld: return "A send from a waiting period. It's on hold until its wait is over, and can be cancelled until it leaves."
+        case .waitingSent: return "A send from a waiting period whose wait was over, on its way to the person it was for."
+        case .waitingCancelled: return "A send from a waiting period, cancelled before it left. The Kaspa stays under the waiting period."
         case .coinbase: return "New KAS paid to miners for the blocks they found."
         case .other: return "A Kaspa transaction."
         }
@@ -164,6 +200,15 @@ struct ExplorerTransaction: Identifiable, Hashable, Sendable {
         let into = outputs.filter { $0.address == address }.reduce(0) { $0 &+ $1.amount }
         let out = inputs.filter { $0.address == address }.reduce(0) { $0 &+ $1.amount }
         return into >= out ? (true, into - out) : (false, out - into)
+    }
+
+    /// The same transaction, known for what it was by what came after it.
+    func with(kind: ExplorerTxKind) -> ExplorerTransaction {
+        ExplorerTransaction(
+            id: id, kind: kind, time: time, blockHash: blockHash, confirmations: confirmations, fee: fee,
+            mass: mass, inputs: inputs, outputs: outputs, payloadHex: payloadHex, tokenUnits: tokenUnits,
+            decoded: decoded, isAccepted: isAccepted
+        )
     }
 
     /// The same transaction with its payload's text read (its own page).
@@ -744,6 +789,8 @@ extension KaspaFullTransactionResponse {
     var kind: ExplorerTxKind {
         ExplorerAPI.classify(payloadHex: payload, subnetwork: subnetworkId,
                              covenants: (inputs ?? []).compactMap(\.covenantId) + outputs.compactMap(\.covenantId),
+                             signatureScripts: (inputs ?? []).compactMap(\.signatureScript),
+                             outputs: outputs.compactMap(\.scriptPublicKeyAddress),
                              network: AppSettings.activeNetwork).0
     }
 }
@@ -759,7 +806,8 @@ struct AddressHistoryKind {
     /// The color of what came in, went out or moved.
     let tint: Color
 
-    private var isPlain: Bool { kind == .payment || kind == .other }
+    /// A send that waited reaches whoever it was for as any payment does.
+    private var isPlain: Bool { kind == .payment || kind == .other || kind == .waitingSent }
 
     var title: LocalizedStringKey {
         switch kind {
@@ -773,8 +821,12 @@ struct AddressHistoryKind {
         case .chessMove: return "history.kind.chess"
         case .arcadeStamp: return "history.kind.arcade"
         case .coinbase: return "history.kind.mining"
-        case .payment, .other:
-            guard let isOutgoing else { return kind == .payment ? "Moved" : "Transaction" }
+        case .giftSent: return "history.kind.giftSent"
+        case .giftOpened: return "history.kind.giftOpened"
+        case .giftReturned: return "history.kind.giftReturned"
+        case .waitingAdded, .waitingHeld, .waitingCancelled: return "Waiting Period"
+        case .payment, .other, .waitingSent:
+            guard let isOutgoing else { return kind == .other ? "Transaction" : "Moved" }
             return isMoved ? "Moved" : (isOutgoing ? "Sent" : "Received")
         }
     }

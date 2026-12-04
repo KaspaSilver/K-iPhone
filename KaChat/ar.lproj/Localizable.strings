@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "نقلة شطرنج";
 "history.kind.arcade" = "نتيجة الأركيد";
 "history.kind.mining" = "مكافأة تعدين";
+"history.kind.giftSent" = "أُرسلت هدية Kaspa";
+"history.kind.giftOpened" = "فُتحت هدية Kaspa";
+"history.kind.giftReturned" = "عادت هدية Kaspa";
 "Gift Kaspa" = "إهداء Kaspa";
 "Kaspa Gift" = "هدية Kaspa";
 "Kaspa gift" = "هدية Kaspa";

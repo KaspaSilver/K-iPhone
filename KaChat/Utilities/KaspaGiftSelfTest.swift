@@ -43,6 +43,16 @@ enum KaspaGiftSelfTest {
             let reads = content.text.flatMap(KaspaGiftNote.parse) == content && KaspaGiftNote.parse("{\"type\":\"reply\"}") == nil && KaspaGiftNote.parse("hi") == nil
             let refused = KaspaGift(recipient: publicKeys[0], sender: publicKeys[0], expiresAt: 1_800_000_000_000) == nil
                 && KaspaGift(recipient: publicKeys[0], sender: publicKeys[1], expiresAt: 1 << 47) == nil
+            // what histories and the Explorer make of each
+            func kind(_ tx: KaspaRpcTransaction, to address: String) -> ExplorerTxKind {
+                ExplorerAPI.classify(payloadHex: tx.payload.hexString, subnetwork: nil, covenants: [], signatureScripts: tx.inputs.map(\.signatureScript.hexString),
+                                     outputs: [address], network: .mainnet).0
+            }
+            let toGiver = try gift.spend(.open, coins: coins, to: addresses[1], privateKey: keys[0])
+            let named = kind(opened, to: addresses[0]) == .giftOpened && kind(back, to: addresses[1]) == .giftReturned && kind(toGiver, to: addresses[1]) == .giftReturned
+                && CovenantReader.funding(signatureScript: opened.inputs[0].signatureScript.hexString) == .giftSent
+                && CovenantReader.kind(signatureScripts: [String(repeating: "41", count: 250), "41" + String(repeating: "ab", count: 65)], outputs: [], payloadHex: "") == nil
+            AppLog.log("%@", "GIFT named \(named)")
             AppLog.log("%@", "GIFT script \(matches) link \(linkReads) content \(reads) refused \(refused) written \(path)")
         } catch {
             AppLog.log("%@", "GIFT failed \(error)")

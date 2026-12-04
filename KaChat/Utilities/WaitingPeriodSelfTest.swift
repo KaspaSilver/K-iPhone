@@ -69,6 +69,14 @@ enum WaitingPeriodSelfTest {
             let lastOnly = (try? last.start(amount: 1_000_000_000, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) == nil
                 && (try? last.start(amount: nil, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) != nil
             add("moved on, eight coins", try rule.move(coins, root: root), coins)
+            // what histories and the Explorer make of each
+            let named = cases.allSatisfy { item in
+                let name = item["name"] as? String ?? ""
+                let expected: ExplorerTxKind = name.hasPrefix("start") ? .waitingHeld : name.hasPrefix("send") ? .waitingSent : name.hasPrefix("cancel") ? .waitingCancelled : .waitingAdded
+                let scripts = (item["inputs"] as? [[String: Any]] ?? []).compactMap { $0["signatureScript"] as? String }
+                return ExplorerAPI.classify(payloadHex: item["payload"] as? String, subnetwork: nil, covenants: [], signatureScripts: scripts, outputs: [], network: .mainnet).0 == expected
+            }
+            AppLog.log("%@", "WAITING named \(named)")
             let out: [String: Any] = [
                 "key": WaitingPeriod.spendKey(root: root, wait: rule.wait, index: rule.index).hexString,
                 "cancelKey": WaitingPeriod.cancelKey(root: root, wait: rule.wait, index: rule.index).hexString,

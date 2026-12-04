@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "מהלך שחמט";
 "history.kind.arcade" = "ניקוד ארקייד";
 "history.kind.mining" = "תגמול כרייה";
+"history.kind.giftSent" = "מתנת Kaspa נשלחה";
+"history.kind.giftOpened" = "מתנת Kaspa נפתחה";
+"history.kind.giftReturned" = "מתנת Kaspa חזרה";
 "Gift Kaspa" = "מתנת Kaspa";
 "Kaspa Gift" = "מתנת Kaspa";
 "Kaspa gift" = "מתנת Kaspa";

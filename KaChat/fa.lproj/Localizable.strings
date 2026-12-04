@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "حرکت شطرنج";
 "history.kind.arcade" = "امتیاز آرکید";
 "history.kind.mining" = "پاداش استخراج";
+"history.kind.giftSent" = "هدیه Kaspa فرستاده شد";
+"history.kind.giftOpened" = "هدیه Kaspa باز شد";
+"history.kind.giftReturned" = "هدیه Kaspa برگشت";
 "Gift Kaspa" = "هدیه دادن Kaspa";
 "Kaspa Gift" = "هدیه Kaspa";
 "Kaspa gift" = "هدیه Kaspa";

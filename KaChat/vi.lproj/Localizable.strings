@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "Nước cờ vua";
 "history.kind.arcade" = "Điểm Arcade";
 "history.kind.mining" = "Phần thưởng đào";
+"history.kind.giftSent" = "Đã gửi quà Kaspa";
+"history.kind.giftOpened" = "Đã mở quà Kaspa";
+"history.kind.giftReturned" = "Quà Kaspa đã quay lại";
 "Gift Kaspa" = "Tặng Kaspa";
 "Kaspa Gift" = "Quà Kaspa";
 "Kaspa gift" = "Quà Kaspa";

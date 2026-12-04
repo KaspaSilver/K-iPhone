@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "Langkah Catur";
 "history.kind.arcade" = "Skor Arcade";
 "history.kind.mining" = "Hadiah Penambangan";
+"history.kind.giftSent" = "Hadiah Kaspa Dikirim";
+"history.kind.giftOpened" = "Hadiah Kaspa Dibuka";
+"history.kind.giftReturned" = "Hadiah Kaspa Kembali";
 "Gift Kaspa" = "Hadiahkan Kaspa";
 "Kaspa Gift" = "Hadiah Kaspa";
 "Kaspa gift" = "Hadiah Kaspa";

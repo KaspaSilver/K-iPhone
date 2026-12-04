@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "チェスの手";
 "history.kind.arcade" = "アーケードスコア";
 "history.kind.mining" = "マイニング報酬";
+"history.kind.giftSent" = "Kaspaギフトを送信";
+"history.kind.giftOpened" = "Kaspaギフトを開封";
+"history.kind.giftReturned" = "Kaspaギフトが返却";
 "Gift Kaspa" = "Kaspaを贈る";
 "Kaspa Gift" = "Kaspaギフト";
 "Kaspa gift" = "Kaspaギフト";

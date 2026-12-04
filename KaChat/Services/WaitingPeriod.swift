@@ -40,6 +40,83 @@ enum CovenantKeys {
     }
 }
 
+/// What one of K's covenants did in a transaction, for anyone to read: spending one shows its script, and nothing
+/// else makes the same one. A send to one is only the hash of a script until then, so it looks like any payment, but
+/// to whoever made it (`OwnCovenants`).
+enum CovenantReader {
+    /// Ordinary signatures are never this long (hex), and nothing of K's is longer.
+    private static let lengths = 400..<8_000
+
+    /// Worth keeping for `kind`.
+    static func isLong(_ signatureScript: String) -> Bool { lengths.contains(signatureScript.utf8.count) }
+
+    static func kind(signatureScripts: [String], outputs: [String], payloadHex: String) -> ExplorerTxKind? {
+        for script in signatureScripts where isLong(script) {
+            guard let (tag, redeem) = lastPushes(script) else { continue }
+            if let gift = KaspaGift(redeem: redeem), let entry = KaspaGift.entry(tag: tag) {
+                // the giver opening their own link took it back
+                let isHome = entry == .takeBack || outputs.contains { KaspaAddress(address: $0)?.payload == gift.sender }
+                return isHome ? .giftReturned : .giftOpened
+            }
+            if let move = WaitingPeriod.move(redeem: redeem, tag: tag, payloadHex: payloadHex) { return move }
+        }
+        return nil
+    }
+
+    /// What a send to the address this script was spent from was.
+    static func funding(signatureScript: String) -> ExplorerTxKind? {
+        switch kind(signatureScripts: [signatureScript], outputs: [], payloadHex: "") {
+        case .giftOpened, .giftReturned: return .giftSent
+        case .waitingAdded, .waitingHeld: return .waitingAdded
+        default: return nil
+        }
+    }
+
+    /// A signature script's last two pushes: how the contract is spent, and the contract.
+    private static func lastPushes(_ hex: String) -> (tag: Data, redeem: Data)? {
+        guard let data = Data(hexString: hex) else { return nil }
+        let bytes = [UInt8](data)
+        var at = 0
+        var last: (Data, Data) = (Data(), Data())
+        while at < bytes.count {
+            let count: Int
+            switch bytes[at] {
+            case 1...75: count = Int(bytes[at]); at += 1
+            case 0x4c where at + 1 < bytes.count: count = Int(bytes[at + 1]); at += 2
+            case 0x4d where at + 2 < bytes.count: count = Int(bytes[at + 1]) | Int(bytes[at + 2]) << 8; at += 3
+            default: return nil
+            }
+            guard at + count <= bytes.count else { return nil }
+            last = (last.1, Data(bytes[at..<at + count]))
+            at += count
+        }
+        return last.0.count == 4 ? last : nil
+    }
+}
+
+/// The addresses of this account's own gifts and waiting periods, for any thread: what goes to one is told by what it
+/// is, opened or not.
+enum OwnCovenants {
+    private static let lock = NSLock()
+    private static var gifts: Set<String> = []
+    private static var rules: Set<String> = []
+
+    static func setGifts(_ addresses: Set<String>) { lock.lock(); gifts = addresses; lock.unlock() }
+    static func setRules(_ addresses: Set<String>) { lock.lock(); rules = addresses; lock.unlock() }
+
+    static func kind(outputs: [String]) -> ExplorerTxKind? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !gifts.isEmpty || !rules.isEmpty else { return nil }
+        for output in outputs {
+            let address = output.lowercased()
+            if gifts.contains(address) { return .giftSent }
+            if rules.contains(address) { return .waitingAdded }
+        }
+        return nil
+    }
+}
+
 /// One rule's contract: its script, its address, and what it puts a send in.
 struct WaitingPeriod: Equatable {
     /// Seconds. What's offered: the words bring a rule back because there are only these. Add to them; never change or
@@ -248,6 +325,15 @@ struct WaitingPeriod: Equatable {
             coins: [coin], redeem: hold.redeem, lockingScript: hold.lockingScript, arguments: Self.pushed(shown), tag: Self.cancelTag, sigOps: 1,
             lockTime: 0, sequence: 0, payload: Data(), privateKey: key
         ) { $0 < coin.amount ? [(coin.amount - $0, next)] : nil }
+    }
+
+    /// What a spend of one of these scripts did, by its tag; nil when it isn't one of them.
+    static func move(redeem: Data, tag: Data, payloadHex: String) -> ExplorerTxKind? {
+        if tag == spendTag, redeem.starts(with: Piece.ruleStart), redeem.suffix(Piece.ruleEnd.count) == Piece.ruleEnd {
+            return payloadHex.lowercased().hasPrefix(Data(payloadPrefix.utf8).hexString) ? .waitingHeld : .waitingAdded
+        }
+        guard tag == sendTag || tag == cancelTag, redeem.starts(with: Piece.headStart), redeem.suffix(Piece.tailEnd.count) == Piece.tailEnd else { return nil }
+        return tag == sendTag ? .waitingSent : .waitingCancelled
     }
 
     #if DEBUG

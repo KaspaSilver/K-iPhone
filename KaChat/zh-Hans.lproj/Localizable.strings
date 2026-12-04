@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "国际象棋走棋";
 "history.kind.arcade" = "街机得分";
 "history.kind.mining" = "挖矿奖励";
+"history.kind.giftSent" = "已送出 Kaspa 礼物";
+"history.kind.giftOpened" = "已打开 Kaspa 礼物";
+"history.kind.giftReturned" = "Kaspa 礼物已退回";
 "Gift Kaspa" = "赠送 Kaspa";
 "Kaspa Gift" = "Kaspa 礼物";
 "Kaspa gift" = "Kaspa 礼物";

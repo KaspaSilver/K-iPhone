@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "Ход в шахматах";
 "history.kind.arcade" = "Счёт в Arcade";
 "history.kind.mining" = "Награда за майнинг";
+"history.kind.giftSent" = "Подарок Kaspa отправлен";
+"history.kind.giftOpened" = "Подарок Kaspa открыт";
+"history.kind.giftReturned" = "Подарок Kaspa вернулся";
 "Gift Kaspa" = "Подарить Kaspa";
 "Kaspa Gift" = "Подарок Kaspa";
 "Kaspa gift" = "Подарок Kaspa";

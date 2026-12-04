@@ -65,6 +65,8 @@ final class WaitingPeriodManager: ObservableObject {
     /// The rules' coins as last seen ("txid:index" and the rule they're under), and those spent from here: one gone any
     /// other way was spent by someone else with the words.
     private var seenCoins: [String: String] = [:]
+    /// Every address Kaspa was ever put on, for histories (`OwnCovenants`).
+    private var ruleAddresses: Set<String> = [] { didSet { OwnCovenants.setRules(ruleAddresses) } }
     private var spentHere: Set<String> = []
     /// When coins were moved on from here: still listed minutes later, they weren't.
     private var movedAt: [String: Date] = [:]
@@ -81,6 +83,7 @@ final class WaitingPeriodManager: ObservableObject {
     static func lookedKey(_ wallet: String) -> String { "kachat_waiting_looked_v2_\(wallet.lowercased())" }
     static func coinsKey(_ wallet: String) -> String { "kachat_waiting_coins_\(wallet.lowercased())" }
     static func currentKey(_ wallet: String) -> String { "kachat_waiting_current_\(wallet.lowercased())" }
+    static func addressesKey(_ wallet: String) -> String { "kachat_waiting_addresses_\(wallet.lowercased())" }
     static func lookUpKey(_ wallet: String) -> String { "kachat_waiting_lookup_\(wallet.lowercased())" }
 
     /// The account left, or was deleted: nothing of it stays to be written back.
@@ -104,6 +107,7 @@ final class WaitingPeriodManager: ObservableObject {
         waits = []
         holds = []
         seenCoins = [:]
+        ruleAddresses = []
         lookUp = [:]
         current = [:]
     }
@@ -117,6 +121,7 @@ final class WaitingPeriodManager: ObservableObject {
         let defaults = UserDefaults.standard
         waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.choices.contains($0) }.sorted() ?? []
         holds = current.flatMap { defaults.data(forKey: Self.holdsKey($0)) }.flatMap { try? JSONDecoder().decode([Hold].self, from: $0) } ?? []
+        ruleAddresses = Set(current.flatMap { defaults.stringArray(forKey: Self.addressesKey($0)) } ?? [])
         seenCoins = current.flatMap { defaults.dictionary(forKey: Self.coinsKey($0)) as? [String: String] } ?? [:]
         self.current = current.flatMap { defaults.dictionary(forKey: Self.currentKey($0)) as? [String: Int] } ?? [:]
         lookUp = current.flatMap { defaults.dictionary(forKey: Self.lookUpKey($0)) as? [String: Date] } ?? [:]
@@ -165,6 +170,8 @@ final class WaitingPeriodManager: ObservableObject {
         // one this phone doesn't follow yet: another phone may have
         if !Self.isFake, !waits.contains(wait), await !discover(wait, adds: false) { return .unreachable }
         guard owner == account, let address = rules[currentIndex(wait)].address else { return .signedOut }
+        // known before anything goes there: its send is never just "Sent"
+        if ruleAddresses.insert(address.lowercased()).inserted { save() }
         return .address(address)
     }
 
@@ -176,6 +183,7 @@ final class WaitingPeriodManager: ObservableObject {
         defaults.set(seenCoins, forKey: Self.coinsKey(account))
         defaults.set(current, forKey: Self.currentKey(account))
         defaults.set(lookUp, forKey: Self.lookUpKey(account))
+        defaults.set(Array(ruleAddresses), forKey: Self.addressesKey(account))
     }
 
     static func removeAllData(forWalletAddress address: String) {
@@ -184,7 +192,7 @@ final class WaitingPeriodManager: ObservableObject {
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
-        for key in [waitsKey(address), holdsKey(address), lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address)] {
+        for key in [waitsKey(address), holdsKey(address), lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address), addressesKey(address)] {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
@@ -462,14 +470,20 @@ final class WaitingPeriodManager: ObservableObject {
         // every rule up to the current one, and a few past it: another phone may have gone on
         var ruleAt: [String: WaitingPeriod] = [:]
         var nearest: Set<String> = []
+        var used = ruleAddresses
         for wait in waits {
             let rules = await chain(wait)
             guard owner == account, !rules.isEmpty else { return }
             for rule in rules.prefix(currentIndex(wait) + 6) {
                 guard let address = rule.address else { continue }
                 ruleAt[address] = rule
+                if rule.index <= currentIndex(wait) { used.insert(address.lowercased()) }
                 if rule.index >= currentIndex(wait), rule.index < currentIndex(wait) + 2 { nearest.insert(address) }
             }
+        }
+        if used != ruleAddresses {
+            ruleAddresses = used
+            save()
         }
         let open = holds.filter { $0.end == nil }
         let holdAddresses = Set(open.map(\.address))
@@ -629,9 +643,9 @@ final class WaitingPeriodManager: ObservableObject {
             let went = spend.outputs.first?.scriptPublicKeyAddress?.lowercased()
             finish(hold.txId, went == hold.to ? .sent : .cancelled, spend.transactionId.lowercased(),
                    at: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date())
-        } else if history.transactions.count < 1_000, !history.transactions.contains(where: { $0.transactionId.lowercased() == hold.txId }),
+        } else if hold.score == nil, history.transactions.count < 1_000, !history.transactions.contains(where: { $0.transactionId.lowercased() == hold.txId }),
                   Date().timeIntervalSince(hold.startedAt) > 30 * 60 {
-            // it never got there
+            // it never got there: no node ever showed it either (one that did, and a history that's behind, is still a send)
             drop(hold)
         }
     }

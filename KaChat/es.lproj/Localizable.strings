@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "Jugada de ajedrez";
 "history.kind.arcade" = "Puntuación de Arcade";
 "history.kind.mining" = "Recompensa de minería";
+"history.kind.giftSent" = "Regalo de Kaspa enviado";
+"history.kind.giftOpened" = "Regalo de Kaspa abierto";
+"history.kind.giftReturned" = "Regalo de Kaspa devuelto";
 "Gift Kaspa" = "Regalar Kaspa";
 "Kaspa Gift" = "Regalo de Kaspa";
 "Kaspa gift" = "Regalo de Kaspa";

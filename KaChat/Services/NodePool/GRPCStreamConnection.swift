@@ -172,6 +172,8 @@ struct ExplorerBlockDetail: Sendable {
         let subnetwork: String
         let payloadHex: String
         let inputCount: Int
+        /// Only the ones long enough to show a contract of K's (`CovenantReader`).
+        let covenantScripts: [String]
         let outputs: [Output]
         let mass: UInt64
     }
@@ -216,6 +218,7 @@ struct ExplorerBlockDetail: Sendable {
                 subnetwork: tx.subnetworkID,
                 payloadHex: tx.payload,
                 inputCount: tx.inputs.count,
+                covenantScripts: Array(tx.inputs.lazy.map(\.signatureScript).filter(CovenantReader.isLong).prefix(2)),
                 outputs: tx.outputs.map {
                     Output(address: $0.verboseData.scriptPublicKeyAddress, amount: $0.amount,
                            covenantId: $0.hasCovenant ? $0.covenant.covenantID : "")

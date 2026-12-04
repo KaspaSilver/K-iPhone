@@ -3757,6 +3757,9 @@
 "history.kind.chess" = "Schachzug";
 "history.kind.arcade" = "Arcade-Punktzahl";
 "history.kind.mining" = "Mining-Belohnung";
+"history.kind.giftSent" = "Kaspa-Geschenk gesendet";
+"history.kind.giftOpened" = "Kaspa-Geschenk geöffnet";
+"history.kind.giftReturned" = "Kaspa-Geschenk zurück";
 "Gift Kaspa" = "Kaspa verschenken";
 "Kaspa Gift" = "Kaspa-Geschenk";
 "Kaspa gift" = "Kaspa-Geschenk";

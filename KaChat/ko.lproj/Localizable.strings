@@ -3754,6 +3754,9 @@
 "history.kind.chess" = "체스 수";
 "history.kind.arcade" = "아케이드 점수";
 "history.kind.mining" = "채굴 보상";
+"history.kind.giftSent" = "Kaspa 선물 보냄";
+"history.kind.giftOpened" = "Kaspa 선물 열림";
+"history.kind.giftReturned" = "Kaspa 선물 돌아옴";
 "Gift Kaspa" = "Kaspa 선물하기";
 "Kaspa Gift" = "Kaspa 선물";
 "Kaspa gift" = "Kaspa 선물";
