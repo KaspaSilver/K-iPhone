@@ -255,12 +255,9 @@ struct ChattingAddressManageView: View {
     @State private var showSendSheet = false
     @State private var showCompoundSheet = false
     @State private var showPrivateKeySheet = false
-    /// The "Address Actions" half sheet, and the public-key screen it can open.
-    @State private var showAddressActions = false
+    /// The options at the top right (`PanelMenuOverlay` draws them). Held, not observed.
+    @State private var optionsMenu = PanelMenu()
     @State private var showPublicKeySheet = false
-    /// What a row of that sheet opens next, run from its onDismiss: a sheet presented while
-    /// another is still closing can be dropped by iOS.
-    @State private var afterAddressActions: (() -> Void)?
     @State private var utxoLabels: [String: String] = [:]
     @State private var renamingUtxo: UTXO?
     @State private var renameUtxoText = ""
@@ -283,6 +280,20 @@ struct ChattingAddressManageView: View {
     /// The .kachat page is called Usernames (owner, 2026-11-24), like the Wallet's card.
     private func tabLabel(_ tab: Tab) -> String {
         tab == .kachatDomains ? "Usernames" : tab.rawValue
+    }
+
+    private var optionItems: [FloatingActionMenu.Item] {
+        var items = [AddressOptions.privateKey {
+            if settingsViewModel.settings.biometricSeedPhraseEnabled {
+                DeviceAuth.authenticate(reason: "Unlock to view this address's private key") {
+                    showPrivateKeySheet = true
+                }
+            } else {
+                showPrivateKeySheet = true
+            }
+        }]
+        items.append(AddressOptions.publicKey { showPublicKeySheet = true })
+        return items + AddressOptions.explorer(settingsViewModel.settings.kaspaExplorer.addressURL(for: address))
     }
 
     var body: some View {
@@ -308,41 +319,10 @@ struct ChattingAddressManageView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                AddressOptionsButton { showAddressActions = true }
+                AddressOptionsButton(menu: optionsMenu) { optionItems }
             }
         }
-        .sheet(isPresented: $showAddressActions, onDismiss: {
-            let next = afterAddressActions
-            afterAddressActions = nil
-            next?()
-        }) {
-            let sheet = AddressActionsSheet(
-                explorerURL: settingsViewModel.settings.kaspaExplorer.addressURL(for: address),
-                onViewPrivateKey: {
-                    afterAddressActions = {
-                        if settingsViewModel.settings.biometricSeedPhraseEnabled {
-                            DeviceAuth.authenticate(reason: "Unlock to view this address's private key") {
-                                showPrivateKeySheet = true
-                            }
-                        } else {
-                            showPrivateKeySheet = true
-                        }
-                    }
-                    showAddressActions = false
-                },
-                onViewPublicKey: {
-                    afterAddressActions = { showPublicKeySheet = true }
-                    showAddressActions = false
-                },
-                onViewInExplorer: { url in
-                    showAddressActions = false
-                    UIApplication.shared.open(url)
-                }
-            )
-            sheet
-                .fittedSheetDetent(estimate: sheet.height)
-                .presentationDragIndicator(.visible)
-        }
+        .overlay { PanelMenuOverlay(menu: optionsMenu) }
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: address, note: "This is the public half of your chatting address. It identifies you and cannot spend anything.")
         }

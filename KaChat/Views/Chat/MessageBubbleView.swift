@@ -308,13 +308,6 @@ struct MessageBubbleView: View {
                                 onSelect: onSelect
                             )
                             .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId = message.id })
-                        } else if let multisig = MultisigMessage.kind(of: displayText) {
-                            MultisigMessageCard(
-                                text: displayText, kind: multisig, isOutgoing: message.isOutgoing, txId: message.txId,
-                                chat: .person(message.isOutgoing ? message.receiverAddress : message.senderAddress),
-                                onReply: onReply, onSelect: onSelect,
-                                onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil
-                            )
                         } else if let internalLink {
                             // A link back into KaChat (a shared profile or payment request) is
                             // claimed here BEFORE the generic link branch below - the

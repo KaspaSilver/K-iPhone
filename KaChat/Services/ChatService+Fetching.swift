@@ -3530,9 +3530,6 @@ extension ChatService {
             return NSLocalizedString("Requested for payment", comment: "Push body for a message holding a payment request link")
         }
 
-        // Wording matches the NSE's, as above.
-        if let multisig = MultisigMessage.preview(of: unwrapped) { return multisig }
-
         // Chess envelopes are JSON in the message content; without this they banner as raw
         // JSON on the local (foreground) path while the push extension shows friendly text.
         // Wording matches the NSE's chessPreviewText exactly.

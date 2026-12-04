@@ -1870,26 +1870,9 @@ class NotificationService: UNNotificationServiceExtension {
         return paymentRequestPreviewText(for: parsed.text) ?? inlineAttachmentPreview(for: parsed.text)
     }
 
-    /// A multisig transaction, wallet or key sent in a chat: a card there, so never its raw text here. The
-    /// app's `MultisigMessage` (this target doesn't compile it), with the same words.
-    private func multisigPreviewText(for message: String) -> String? {
-        var text = message[...]
-        // the line saying who holds which key
-        if text.hasPrefix("#K "), let end = text.prefix(600).firstIndex(of: "\n") { text = text[text.index(after: end)...] }
-        if (text.hasPrefix("S1NQVA") && text.dropFirst(6).first.map { "YZab".contains($0) } == true) || text.prefix(10).lowercased() == "4b53505406", text.utf8.count > 200 {
-            return localizedPushString("Multisig transaction to sign", comment: "Push body for a multisig transaction sent in a chat")
-        }
-        if text.hasPrefix("multi_hd45(") { return localizedPushString("Multisig wallet", comment: "Push body for a multisig wallet sent in a chat") }
-        if text.hasPrefix("["), text.dropFirst(9).hasPrefix("/45'/111111'/0']kpub") {
-            return localizedPushString("Multisig key", comment: "Push body for a KasSigner multisig key sent in a chat")
-        }
-        return nil
-    }
-
     /// A message holding a payment request link: the chat shows it as a card, so the banner says
     /// what it is instead of printing the link. Both of `KaChatInternalLink`'s forms.
     private func paymentRequestPreviewText(for text: String) -> String? {
-        if let multisig = multisigPreviewText(for: text) { return multisig }
         let lowered = text.lowercased()
         guard lowered.contains("kachat://pay/") || lowered.contains("kachat.app/pay/"),
               lowered.contains("amount=") else { return nil }

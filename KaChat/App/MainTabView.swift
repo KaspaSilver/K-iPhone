@@ -225,8 +225,6 @@ struct MainTabView: View {
         .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
         .modifier(PaymentRequestSheetPresenter())
-        // A multisig card tapped in a chat or a group: signing, the wallet, its keys.
-        .modifier(MultisigChatPresenter())
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in
             PendingTabRoute.pending = nil

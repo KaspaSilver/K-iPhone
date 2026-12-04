@@ -71,18 +71,23 @@ enum MultisigSelfTest {
         let z = try MultisigTransaction(kspt: file("multisig.reply.zoo12"), group: group)
         check("one signature each", a.signers.count == 1 && z.signers.count == 1 && a.signers != z.signers)
         check("reply written back", try a.kspt() == file("multisig.reply.abandon12"))
-        // as a chat carries them
-        for message in [MultisigMessage.request(request), .wallet(group), .key(benchKeys[0])] {
-            check("chat message", MultisigMessage.kind(of: message.text) != nil && MultisigMessage(message.text) == message)
+        // as Copy and Paste carry them, with words around them too
+        let requestText = MultisigText.request(request, signatures: 0, of: group)
+        for text in [requestText, "Please sign:\n" + requestText + "\nthanks", request.hexString, request.base64EncodedString(), "sign \(request.base64EncodedString()) please"] {
+            check("pasted transaction", MultisigText.kspt(in: text) == request)
         }
-        let people = [0: "kaspa:qp6r0d88yj4fazlj057wc35245jfgs87n9jn6nahfg223996dfukvgpgq6pcp"]
-        for message in [MultisigMessage.request(request), .wallet(group)] {
-            let text = message.text(people: people)
-            check("chat message with names", MultisigMessage.kind(of: text) != nil && MultisigMessage(text) == message && MultisigMessage.people(in: text) == people)
+        for text in [MultisigText.wallet(group), "Here it is: " + group.descriptor + " ok?", group.descriptor.replacingOccurrences(of: ",", with: ",\n")] {
+            if case .success(.group(let read)) = MultisigImport.read(text) { check("pasted wallet", read == group) } else { check("pasted wallet", false) }
         }
-        check("pasted with names", MultisigManager.kspt(fromText: MultisigMessage.request(request).text(people: people)) == request)
-        check("pasted hex", MultisigMessage(MultisigManager.text(of: request)) == .request(request))
-        check("ordinary text", ["Hi", "", "4b5", "multisig", "[1] KSPT", "S1NQVAY"].allSatisfy { MultisigMessage.kind(of: $0) == nil })
+        let keyText = MultisigText.key(benchKeys[0])
+        for text in [keyText, "Mine:\n" + keyText + "\nbye", keyText.replacingOccurrences(of: "'", with: "\u{2019}")] {
+            if case .success(.key(let kpub, true)) = MultisigImport.read(text) { check("pasted key", kpub == benchKeys[0]) } else { check("pasted key", false) }
+        }
+        check("several keys", MultisigText.keys(in: benchKeys.map(MultisigText.key).joined(separator: "\n")).count == 3)
+        check("ordinary text", ["Hi", "", "4b5", "multisig", "[1] KSPT", "S1NQVAY", "# note"].allSatisfy { text in
+            if case .success = MultisigImport.read(text) { return false }
+            return MultisigText.kspt(in: text) == nil
+        })
         let half = try unsigned.adding(a)
         check("half signed", !half.isComplete && (try? half.finished()) == nil)
         check("same reply refused", (try? half.adding(a)) == nil)

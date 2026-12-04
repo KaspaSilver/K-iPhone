@@ -40,15 +40,14 @@ struct ColdStorageListView: View {
     @State private var kpubQRTarget: ColdStorageAccount?
     /// Each account's balance (its addresses summed), the last known first, then read live.
     @State private var balances: [UUID: UInt64] = [:]
-    /// The card's trash: the account waiting on "Remove Cold Storage Account".
-    @State private var removeTarget: ColdStorageAccount?
+    /// The cards' trash asks in the app's panel (owner, 2026-12-03; an alert before). Held, not observed.
+    @State private var removeMenu = PanelMenu()
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     // KasSigner multisig wallets (owner, 2026-12-03), under the single-key accounts
     @ObservedObject private var multisig = MultisigManager.shared
     @State private var multisigSetup: MultisigSetupTarget?
     @State private var multisigKeys: MultisigWallet?
-    @State private var removeMultisig: MultisigWallet?
 
     private struct MultisigSetupTarget: Identifiable {
         let id = UUID()
@@ -143,41 +142,16 @@ struct ColdStorageListView: View {
             }
         }
         .sheet(item: $multisigKeys) { MultisigKeysView(walletId: $0.id) }
-        .alert("Remove Multisig Wallet?", isPresented: Binding(get: { removeMultisig != nil }, set: { if !$0 { removeMultisig = nil } }), presenting: removeMultisig) { wallet in
-            Button("Remove", role: .destructive) {
-                multisig.remove(wallet.id)
-                Haptics.success()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("K stops watching it and drops any transaction waiting for signatures. The Kaspa stays with its cosigners. To add it again you need its descriptor, so copy that from Keys first.")
-        }
         .pinnedTabHeader("Cold Storage")
         .toolbar {
             ToolbarItem(placement: .principal) {
                 BalanceToolbarLabel()
             }
         }
+        .overlay { PanelMenuOverlay(menu: removeMenu) }
         .toast(message: toastMessage)
         .sheet(item: $kpubQRTarget) { account in
             ColdStorageKpubQRView(account: account)
-        }
-        .alert(
-            "Remove Cold Storage Account",
-            isPresented: Binding(
-                get: { removeTarget != nil },
-                set: { if !$0 { removeTarget = nil } }
-            ),
-            presenting: removeTarget
-        ) { account in
-            Button("Remove", role: .destructive) {
-                manager.removeAccount(account)
-                balances[account.id] = nil
-                Haptics.success()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("This only removes it from K's watch list. It has no effect on the KasSigner device or any funds it holds.")
         }
         .sheet(isPresented: $showScanner) {
             QRScannerView { code in
@@ -374,9 +348,10 @@ struct ColdStorageListView: View {
                     ? "You'll be notified when this account receives Kaspa."
                     : "No more notifications when this account receives Kaspa."))
             },
+            removeMenu: removeMenu,
             onRemove: {
-                Haptics.impact(.light)
-                removeMultisig = wallet
+                multisig.remove(wallet.id)
+                Haptics.success()
             }
         )
     }
@@ -399,9 +374,11 @@ struct ColdStorageListView: View {
                     ? "You'll be notified when this account receives Kaspa."
                     : "No more notifications when this account receives Kaspa."))
             },
+            removeMenu: removeMenu,
             onRemove: {
-                Haptics.impact(.light)
-                removeTarget = account
+                manager.removeAccount(account)
+                balances[account.id] = nil
+                Haptics.success()
             }
         )
     }
@@ -486,13 +463,30 @@ struct ColdStorageListView: View {
 /// then Copy kpub, kpub QR, Rename and its receive notifications right on the card, and "Tap to
 /// View Addresses" (the whole card opens the account). Rename is in place: the name becomes a
 /// text field with the keyboard up, saved when the rename ends (an empty name keeps the old one).
+/// A card's red trash: its question and Remove in the app's panel beside it.
+struct ColdStorageRemoveButton: View {
+    let menu: PanelMenu
+    /// Localization keys.
+    let title: String
+    let note: String
+    let onRemove: () -> Void
+
+    var body: some View {
+        PanelMenuDots(menu: menu, look: .trash, question: .init(title: title, note: note)) {
+            [.init(title: "Remove", icon: "trash", isDestructive: true, action: onRemove),
+             .init(title: "Cancel", icon: "xmark")]
+        }
+    }
+}
+
 private struct ColdStorageAccountCard: View {
     let account: ColdStorageAccount
     let sompi: UInt64?
     let onCopyKpub: () -> Void
     let onShowKpubQR: () -> Void
     let onToggleAlerts: () -> Void
-    /// The trash at the card's top right: asks, then removes the account from K.
+    /// The trash at the card's top right: asks in this panel, then removes the account from K.
+    let removeMenu: PanelMenu
     let onRemove: () -> Void
 
     @State private var isRenaming = false
@@ -526,15 +520,11 @@ private struct ColdStorageAccountCard: View {
                     }
                     Spacer(minLength: 0)
                     // Remove, on the card with the account's other actions (owner, 2026-11-27)
-                    Button(action: onRemove) {
-                        Image(systemName: "trash")
-                            .font(.scaled(size: 16, weight: .semibold))
-                            .foregroundColor(.red)
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("Remove Account"))
+                    ColdStorageRemoveButton(
+                        menu: removeMenu, title: "Remove Cold Storage Account",
+                        note: "This only removes it from K's watch list. It has no effect on the KasSigner device or any funds it holds.",
+                        onRemove: onRemove
+                    )
                 }
                 Text(verbatim: ManagedAddressCardAmount.kas(sompi))
                     .font(.title.weight(.bold))
@@ -620,16 +610,11 @@ struct ColdStorageDetailView: View {
     @State private var isLoading = false
     @State private var isGenerating = false
     @State private var isDiscovering = false
-    /// The floating +'s half sheet: the next regular address, or a quantum one scanned from the unit.
-    @State private var showNewAddressSheet = false
-    /// Quantum-Protected Address was picked there: its scan sheet opens once that one has closed,
-    /// since a sheet opened while another is still going away is dropped.
-    @State private var openAddQuantumAfterNewAddress = false
     @State private var showAddQuantum = false
     /// Quantum addresses whose key a spend has put on chain (Not Quantum Protected).
     @State private var quantumSpentAddresses: Set<String> = []
-    /// Address whose own actions half sheet (the card's ⋮) is open.
-    @State private var addressActionsTarget: ColdStorageAddressEntry?
+    /// The cards' ⋮ panel (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var cardMenu = PanelMenu()
     /// Live scan position while a pull-down Discover runs, shown under the Total Balance.
     @State private var discoveryProgress: ColdStorageManager.DiscoveryProgress?
     @State private var qrTarget: ColdStorageAddressEntry?
@@ -753,9 +738,8 @@ struct ColdStorageDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Color.clear.frame(height: 72)
         }
-        .overlay(alignment: .bottomTrailing) {
-            newAddressButton
-        }
+        .overlay { newAddressButton }
+        .overlay { PanelMenuOverlay(menu: cardMenu) }
         .navigationTitle(currentAccount.label)
         .navigationBarTitleDisplayMode(.inline)
         .toast(message: toastMessage)
@@ -801,21 +785,6 @@ struct ColdStorageDetailView: View {
             guard !hubHidden else { return }
             reloadAfterActivity()
         }
-        .sheet(item: $addressActionsTarget) { entry in
-            addressRowActionsSheet(entry)
-                .fittedSheetDetents(addressRowActionsHeight(entry))
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showNewAddressSheet, onDismiss: {
-            if openAddQuantumAfterNewAddress {
-                openAddQuantumAfterNewAddress = false
-                showAddQuantum = true
-            }
-        }) {
-            newAddressSheet
-                .fittedSheetDetents(250)
-                .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $showAddQuantum) {
             ColdQuantumAddressAddSheet(account: currentAccount) { added in
                 showToast(AppLocalization.string("Quantum-resistant address added."))
@@ -855,67 +824,27 @@ struct ColdStorageDetailView: View {
         }
     }
 
-    /// The floating +, as on Manage Addresses: asks which kind of address.
+    /// The floating +, as on Manage Addresses: regular (the next unused address of the kpub) or
+    /// quantum-protected (KasSigner never exports its quantum kpub, since it would show every key
+    /// those addresses hide, so each is scanned from the unit).
     private var newAddressButton: some View {
-        Button {
-            Haptics.impact(.light)
-            showNewAddressSheet = true
-        } label: {
-            Group {
-                if isGenerating {
-                    ProgressView()
-                } else {
-                    Image(systemName: "plus")
-                        .font(.scaled(size: 24, weight: .semibold))
-                        .foregroundColor(.accentColor)
-                }
-            }
-            .frame(width: 56, height: 56)
-            .background(
-                Circle()
-                    .fill(.regularMaterial)
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                    .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-            )
-        }
-        .buttonStyle(.plain)
-        // not while a pull-down Discover is still writing the list
-        .disabled(isGenerating || isDiscovering)
-        .opacity(isDiscovering ? 0.5 : 1)
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel(Text("New Address"))
-    }
-
-    /// Regular (the next unused address of the kpub) or quantum-protected (KasSigner never exports
-    /// its quantum kpub, since it would show every key those addresses hide, so each is scanned
-    /// from the unit).
-    private var newAddressSheet: some View {
-        VStack(spacing: 12) {
-            Text("New Address")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "Regular Address",
-                subtitle: "Reveals the next unused address in this account.",
-                systemImage: "plus.circle"
-            ) {
-                showNewAddressSheet = false
-                generateMore()
-            }
-            ActionSheetRow(
-                title: "Quantum-Protected Address",
-                subtitle: "Scan a KCC-3 address from KasSigner's address screen.",
-                systemImage: "shield"
-            ) {
-                openAddQuantumAfterNewAddress = true
-                showNewAddressSheet = false
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        FloatingActionMenu(
+            label: "New Address",
+            width: 312,
+            items: [
+                .init(title: "Regular Address", hint: "Reveals the next unused address in this account.",
+                      icon: "plus", showsHint: true) {
+                    generateMore()
+                },
+                .init(title: "Quantum-Protected Address", hint: "Scan a KCC-3 address from KasSigner's address screen.",
+                      icon: "shield", showsHint: true) {
+                    showAddQuantum = true
+                },
+            ],
+            isBusy: isGenerating,
+            // not while a pull-down Discover is still writing the list
+            isDisabled: isDiscovering
+        )
     }
 
     /// While a pull-down scan runs: how far it is, under the Total Balance.
@@ -939,67 +868,36 @@ struct ColdStorageDetailView: View {
         }
     }
 
-    /// The half sheet behind a card's ⋮: what isn't on the card itself.
-    private func addressRowActionsSheet(_ entry: ColdStorageAddressEntry) -> some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 2) {
-                Text(entry.displayLabel)
-                    .font(.headline)
-                Text(entry.shortAddress)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            // Same effect as unchecking it in Address Visibility. Never an address holding Kaspa.
-            ActionSheetRow(
-                title: "Hide Address",
-                subtitle: entry.balanceSompi > 0
-                    ? "An address holding Kaspa stays on the list."
-                    : "Removes it from this list. Re-enable it in Address Visibility.",
-                systemImage: "eye.slash",
-                tint: .orange,
-                isDisabled: entry.balanceSompi > 0
-            ) {
-                addressActionsTarget = nil
+    /// What a quantum address's ⋮ offers.
+    private func quantumItems(_ entry: ColdStorageAddressEntry) -> [FloatingActionMenu.Item] {
+        [
+            // A wrong number (or a change address given as a receive one) makes the unit refuse the
+            // request: the person can put it right, or clear it to let the unit search.
+            .init(title: "Edit Address Number", hint: "The number and chain KasSigner shows for this address.",
+                  icon: "number", showsHint: true) {
+                editNumberTarget = entry
+            },
+            // As unchecking it in Address Visibility. Never an address holding Kaspa (`hideAddress`
+            // says so).
+            .init(title: "Hide Address",
+                  hint: entry.balanceSompi > 0
+                      ? "An address holding Kaspa stays on the list."
+                      : "Removes it from this list. Re-enable it in Address Visibility.",
+                  icon: "eye.slash", showsHint: true) {
                 hideAddress(entry)
-            }
-            if entry.isQuantum {
-                // A wrong number (or a change address given as a receive one) makes the unit
-                // refuse the request: the person can put it right, or clear it to let the unit
-                // search.
-                ActionSheetRow(
-                    title: "Edit Address Number",
-                    subtitle: "The number and chain KasSigner shows for this address.",
-                    systemImage: "number"
-                ) {
-                    addressActionsTarget = nil
-                    DispatchQueue.main.async { editNumberTarget = entry }
+            },
+            // One added by mistake, or no longer wanted, goes from the account; its coins stay on chain
+            // and it can be added again. With coins on it, only after saying so; an unknown balance may
+            // be coins too (audit 2026-11-29).
+            .init(title: "Stop Watching", hint: "Removes this quantum address from the account. Scan it again to add it back.",
+                  icon: "minus.circle", startsGroup: true, isDestructive: true, showsHint: true) {
+                if entry.balanceSompi > 0 || !entry.balanceKnown {
+                    stopWatchingTarget = entry
+                } else {
+                    stopWatching(entry)
                 }
-                // A quantum address added by mistake (or no longer wanted) goes from the account;
-                // its coins stay on chain and it can be added again. With coins on it, only after
-                // saying so.
-                ActionSheetRow(
-                    title: "Stop Watching",
-                    subtitle: "Removes this quantum address from the account. Scan it again to add it back.",
-                    systemImage: "minus.circle",
-                    tint: .red
-                ) {
-                    addressActionsTarget = nil
-                    // an unknown balance may be coins: asked first too (audit 2026-11-29)
-                    if entry.balanceSompi > 0 || !entry.balanceKnown {
-                        DispatchQueue.main.async { stopWatchingTarget = entry }
-                    } else {
-                        stopWatching(entry)
-                    }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            },
+        ]
     }
 
     /// One address on Manage Addresses' card (owner, 2026-11-27): name, quantum tag, balance,
@@ -1043,14 +941,7 @@ struct ColdStorageDetailView: View {
             // A regular address has only Hide left (owner, 2026-11-27: Send to Chatting Address
             // isn't for Cold Storage), so the button hides it at once; a quantum one keeps the ⋮
             // for Edit Address Number and Stop Watching.
-            onMore: {
-                if entry.isQuantum {
-                    addressActionsTarget = entry
-                } else {
-                    hideAddress(entry)
-                }
-            },
-            moreIsHide: !entry.isQuantum
+            more: entry.isQuantum ? .menu(cardMenu) { quantumItems(entry) } : .hide { hideAddress(entry) }
         ) {
             ColdStorageAddressTransactionHistoryView(entry: entry)
         }
@@ -1062,13 +953,6 @@ struct ColdStorageDetailView: View {
         guard entry.isQuantum else { return .notProtected }
         guard quantumSpentAddresses.contains(entry.address.lowercased()) else { return .protected }
         return entry.balanceSompi > 0 ? .revealedWithFunds : .notProtected
-    }
-
-    /// The ⋮ sheet's height (quantum addresses only): Hide, Edit Address Number, Stop Watching.
-    private func addressRowActionsHeight(_ entry: ColdStorageAddressEntry) -> CGFloat {
-        var rows = 1
-        if entry.isQuantum { rows += 2 }
-        return CGFloat(110 + 74 * rows)
     }
 
     /// The index an edit of this row files under now. A quantum entry's index moves when an
@@ -2550,10 +2434,9 @@ struct ColdStorageAddressTransactionHistoryView: View {
     /// See `CoinControlView.loadError`.
     @State private var utxoLoadError: String?
     @State private var showCompoundSheet = false
-    @State private var showAddressActions = false
+    /// The options at the top right (`PanelMenuOverlay` draws them). Held, not observed.
+    @State private var optionsMenu = PanelMenu()
     @State private var showPublicKeySheet = false
-    /// What the Address Actions row picked opens, once that sheet has finished closing.
-    @State private var afterAddressActions: (() -> Void)?
     @State private var utxoLabels: [String: String] = [:]
     @State private var renamingUtxo: UTXO?
     @State private var renameUtxoText = ""
@@ -2576,6 +2459,12 @@ struct ColdStorageAddressTransactionHistoryView: View {
     /// The .kachat page is called Usernames (owner, 2026-11-24), like the Wallet's card.
     private func tabLabel(_ tab: Tab) -> String {
         tab == .kachatDomains ? "Usernames" : tab.rawValue
+    }
+
+    private var optionItems: [FloatingActionMenu.Item] {
+        // no View Private Key: a cold address's key stays on the signer
+        [AddressOptions.publicKey { showPublicKeySheet = true }]
+            + AddressOptions.explorer(settingsViewModel.settings.kaspaExplorer.addressURL(for: entry.address))
     }
 
     var body: some View {
@@ -2611,30 +2500,10 @@ struct ColdStorageAddressTransactionHistoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                AddressOptionsButton { showAddressActions = true }
+                AddressOptionsButton(menu: optionsMenu) { optionItems }
             }
         }
-        .sheet(isPresented: $showAddressActions, onDismiss: {
-            let next = afterAddressActions
-            afterAddressActions = nil
-            next?()
-        }) {
-            // no View Private Key: a cold address's key stays on the signer
-            let sheet = AddressActionsSheet(
-                explorerURL: settingsViewModel.settings.kaspaExplorer.addressURL(for: entry.address),
-                onViewPublicKey: {
-                    afterAddressActions = { showPublicKeySheet = true }
-                    showAddressActions = false
-                },
-                onViewInExplorer: { url in
-                    showAddressActions = false
-                    UIApplication.shared.open(url)
-                }
-            )
-            sheet
-                .fittedSheetDetents(sheet.height)
-                .presentationDragIndicator(.visible)
-        }
+        .overlay { PanelMenuOverlay(menu: optionsMenu) }
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: entry.address, note: "This is the public half of this address. It cannot spend anything.")
         }

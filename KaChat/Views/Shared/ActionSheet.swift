@@ -240,87 +240,41 @@ struct ReactionsSheet: View {
     }
 }
 
-/// Identifiable wrapper so a plain txId can drive `.sheet(item:)`.
-/// The options button at the top right of every address page (the chatting address and each
-/// spending address). Opens `AddressActionsSheet`.
+/// The options button at the top right of every address page (the chatting address, each spending,
+/// Cold Storage and kUSDT one): the app's panel under it (owner, 2026-12-03; a half sheet before). The
+/// page draws it with `PanelMenuOverlay`.
 struct AddressOptionsButton: View {
-    let action: () -> Void
+    let menu: PanelMenu
+    let items: () -> [FloatingActionMenu.Item]
 
     var body: some View {
-        Button {
-            Haptics.impact(.light)
-            action()
-        } label: {
-            Image(systemName: "ellipsis")
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(.regularMaterial))
-        }
-        .accessibilityLabel(Text("Address Actions"))
+        PanelMenuDots(menu: menu, look: .bar, items: items)
+            .background(Circle().fill(.regularMaterial).frame(width: 32, height: 32))
     }
 }
 
-/// The same half sheet on every address page. A row that opens another screen closes this
-/// sheet first and opens it from `onDismiss`, as a sheet presented while another is still
-/// closing can be dropped.
-struct AddressActionsSheet: View {
-    /// A quantum address keeps its key hidden until it spends, so it has none to show.
-    var showsPublicKey = true
-    let explorerURL: URL?
-    /// Nil where the app doesn't hold the key (Cold Storage).
-    var onViewPrivateKey: (() -> Void)? = nil
-    let onViewPublicKey: () -> Void
-    let onViewInExplorer: (URL) -> Void
-
-    /// Fits however many rows are showing. Present with `fittedSheetDetents(height)`, so the
-    /// rows aren't cut off at large text sizes.
-    var height: CGFloat {
-        let rows = (onViewPrivateKey == nil ? 0 : 1) + (showsPublicKey ? 1 : 0) + (explorerURL == nil ? 0 : 1)
-        return 90 + CGFloat(rows) * 80
+/// What an address page's options offer.
+enum AddressOptions {
+    /// Left out where the app doesn't hold the key (Cold Storage).
+    static func privateKey(_ action: @escaping () -> Void) -> FloatingActionMenu.Item {
+        .init(title: "View Private Key", hint: "The key that spends this address. Never share it.",
+              icon: "key.fill", showsHint: true, action: action)
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            Text("Address Actions")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 16)
+    static func publicKey(_ action: @escaping () -> Void) -> FloatingActionMenu.Item {
+        .init(title: "View Public Key", hint: "The public half of this address, for anyone who asks for it.",
+              icon: "number", showsHint: true, action: action)
+    }
 
-            VStack(spacing: 12) {
-                if let onViewPrivateKey {
-                    ActionSheetRow(
-                        title: "View Private Key",
-                        subtitle: "The key that spends this address. Never share it.",
-                        systemImage: "key.fill",
-                        action: onViewPrivateKey
-                    )
-                }
-                if showsPublicKey {
-                    ActionSheetRow(
-                        title: "View Public Key",
-                        subtitle: "The public half of this address, for anyone who asks for it.",
-                        systemImage: "number",
-                        action: onViewPublicKey
-                    )
-                }
-                if let explorerURL {
-                    ActionSheetRow(
-                        title: "View in Explorer",
-                        subtitle: "Opens this address on your chosen block explorer.",
-                        systemImage: "globe"
-                    ) {
-                        onViewInExplorer(explorerURL)
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.bottom, 20)
+    /// Nothing without a page for it there.
+    static func explorer(_ url: URL?) -> [FloatingActionMenu.Item] {
+        guard let url else { return [] }
+        return [.init(title: "View in Explorer", hint: "Opens this address on your chosen block explorer.",
+                      icon: "globe", showsHint: true) { UIApplication.shared.open(url) }]
     }
 }
 
+/// Identifiable wrapper so a plain txId can drive `.sheet(item:)`.
 struct ReactionsSheetTarget: Identifiable {
     let txId: String
     var id: String { txId }
@@ -1254,8 +1208,15 @@ final class PanelMenu: ObservableObject {
     @Published private(set) var isOpen = false
     /// The choice under a finger still down.
     @Published private(set) var highlighted: String?
-    /// Below its button from the leading edge (a title), or above it from the trailing one (a composer's +).
-    enum Placement { case below, above }
+    /// Below its button from the leading edge (a title), above it from the trailing one (a composer's +),
+    /// or from the trailing one on whichever side has the room (a card's ⋮).
+    enum Placement { case below, above, card }
+    /// What an open panel asks, over its rows (Remove?): localization keys.
+    struct Question: Equatable {
+        let title: String
+        let note: String
+    }
+    @Published private(set) var question: Question?
     @Published private(set) var placement: Placement = .below
     /// The button's place, in the window.
     @Published private(set) var buttonFrame: CGRect = .zero
@@ -1269,8 +1230,9 @@ final class PanelMenu: ObservableObject {
     /// When it last did: the second tap of a double tap would land on whatever row came up there.
     private var steppedAt = Date.distantPast
 
-    func open(_ items: [FloatingActionMenu.Item], selected: String?, at frame: CGRect, placement: Placement) {
+    func open(_ items: [FloatingActionMenu.Item], selected: String?, at frame: CGRect, placement: Placement, question: Question? = nil) {
         self.items = items
+        self.question = question
         self.selected = selected
         self.placement = placement
         before = nil
@@ -1349,15 +1311,16 @@ struct PanelMenuOverlay: View {
     @State private var panelHeight: CGFloat = 0
 
     /// Wider for rows with a line under their name.
-    private var width: CGFloat { menu.items.contains { $0.showsHint } ? 310 : 236 }
+    private var width: CGFloat { menu.question != nil || menu.items.contains { $0.showsHint } ? 310 : 236 }
 
     var body: some View {
         GeometryReader { geo in
             let area = geo.frame(in: .global)
             let button = menu.buttonFrame.offsetBy(dx: -area.minX, dy: -area.minY)
-            let above = menu.placement == .above
+            let trailing = menu.placement != .below
+            let above = menu.placement == .above || (menu.placement == .card && button.midY > area.height * 0.55)
             let room = above ? button.minY - 16 : area.height - button.maxY - 14
-            let x = min(max(above ? button.maxX - width : button.minX, 16), max(16, area.width - width - 16))
+            let x = min(max(trailing ? button.maxX - width : button.minX, 16), max(16, area.width - width - 16))
             let y = above ? max(8, button.minY - 8 - panelHeight) : max(0, button.maxY + 6)
             ZStack(alignment: .topLeading) {
                 // a tap outside closes it
@@ -1367,7 +1330,7 @@ struct PanelMenuOverlay: View {
                     .onTapGesture { menu.close() }
                     .accessibilityHidden(true)
                 FloatingActionPanel(items: menu.items, width: width, highlighted: menu.highlighted,
-                                    selected: menu.selected, maxHeight: max(120, room)) { menu.pick($0) }
+                                    selected: menu.selected, maxHeight: max(120, room), question: menu.question) { menu.pick($0) }
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
                     .background(GeometryReader { panel in
                         // Where it rests, as one value taken from the change itself: values the closure
@@ -1378,7 +1341,7 @@ struct PanelMenuOverlay: View {
                             .onAppear { note(rest) }
                             .onChange(of: rest) { note($0) }
                     })
-                    .scaleEffect(menu.isOpen ? 1 : 0.4, anchor: above ? .bottomTrailing : .topLeading)
+                    .scaleEffect(menu.isOpen ? 1 : 0.4, anchor: UnitPoint(x: trailing ? 1 : 0, y: above ? 1 : 0))
                     .opacity(menu.isOpen ? 1 : 0)
                     .offset(x: x, y: y)
                     .accessibilityHidden(!menu.isOpen)
@@ -1396,6 +1359,179 @@ struct PanelMenuOverlay: View {
             withAnimation(menu.hasStepped ? PanelMenu.stepping : nil) { panelHeight = rest.height }
         }
         menu.panelFrame = rest
+    }
+}
+
+/// A card's ⋮ in a list (owner, 2026-12-03; a half sheet before): tap it, or hold it and slide to a
+/// choice. In UIKit for the touches, as a pinned chat's circle: the list still scrolls from it, and the
+/// card under it isn't tapped. The screen draws the panel with `PanelMenuOverlay`.
+struct PanelMenuDots: View {
+    let menu: PanelMenu
+    /// A card's ⋮, the options in a navigation bar (level, in the bar's color), or a card's red trash.
+    enum Look { case card, bar, trash }
+    var look: Look = .card
+    /// Asked over the rows. A hold does nothing then: the answer is always a tap of its own.
+    var question: PanelMenu.Question? = nil
+    let items: () -> [FloatingActionMenu.Item]
+
+    var body: some View {
+        Dots(menu: menu, look: look, question: question, items: items)
+            // a finger's width to press, in the dots' own space
+            .frame(width: 44, height: 44)
+            .padding(-7)
+    }
+
+    private struct Dots: UIViewRepresentable {
+        let menu: PanelMenu
+        let look: Look
+        let question: PanelMenu.Question?
+        let items: () -> [FloatingActionMenu.Item]
+
+        func makeUIView(context: Context) -> DotsView {
+            let view = DotsView()
+            view.setUp(look, holds: question == nil)
+            updateUIView(view, context: context)
+            return view
+        }
+
+        func updateUIView(_ view: DotsView, context: Context) {
+            view.menu = menu
+            view.items = items
+            view.question = question
+            view.accessibilityLabel = AppLocalization.string(look == .bar ? "Address Actions" : look == .trash ? "Remove" : "More")
+        }
+    }
+
+    private final class DotsView: UIView {
+        var menu: PanelMenu?
+        var items: () -> [FloatingActionMenu.Item] = { [] }
+        var question: PanelMenu.Question?
+        private let dots = UIImageView()
+        private var start: CGPoint = .zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            dots.contentMode = .center
+            addSubview(dots)
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(open)))
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        func setUp(_ look: Look, holds: Bool) {
+            let size: UIImage.SymbolConfiguration
+            switch look {
+            case .card: size = .init(pointSize: 18, weight: .bold)
+            case .bar: size = .init(pointSize: 17, weight: .regular)
+            case .trash: size = .init(pointSize: 16, weight: .semibold)
+            }
+            dots.image = UIImage(systemName: look == .trash ? "trash" : "ellipsis", withConfiguration: size)
+            dots.tintColor = look == .card ? .secondaryLabel : look == .bar ? UIColor(Color.accentColor) : .systemRed
+            dots.transform = look == .card ? CGAffineTransform(rotationAngle: .pi / 2) : .identity
+            guard holds else { return }
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+            press.minimumPressDuration = 0.22
+            addGestureRecognizer(press)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            dots.bounds = bounds
+            dots.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        }
+
+        override func accessibilityActivate() -> Bool {
+            open()
+            return true
+        }
+
+        @objc private func open() {
+            guard let menu else { return }
+            // a bar's isn't covered by the open panel: tapped again, it closes
+            guard !menu.isOpen else { menu.close(); return }
+            Haptics.impact(.light)
+            menu.open(items(), selected: nil, at: convert(bounds.insetBy(dx: 7, dy: 7), to: nil), placement: .card, question: question)
+        }
+
+        @objc private func held(_ press: UILongPressGestureRecognizer) {
+            let point = press.location(in: nil)
+            let distance = hypot(point.x - start.x, point.y - start.y)
+            switch press.state {
+            case .began:
+                start = point
+                open()
+            case .changed: menu?.slide(to: distance > 16 ? point : nil)
+            case .ended: menu?.release(at: distance > 16 ? point : nil, movedAway: distance > 40)
+            // a call or the like: the menu stays, nothing picked
+            case .cancelled: menu?.slide(to: nil)
+            default: break
+            }
+        }
+
+        // Not passed on: the card's row would take the touch as its own tap.
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 0.4 }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 1 }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 1 }
+    }
+}
+
+// MARK: - Panel question
+
+extension View {
+    /// An alert in the app's panel (owner, 2026-12-03), in the middle of the screen: for a question or a notice no
+    /// button on screen asks for. A tap outside is the last choice. `note` is a localization key, or text as it is.
+    func panelQuestion(_ title: String, note: String, isPresented: Binding<Bool>, choices: [FloatingActionMenu.Item]) -> some View {
+        modifier(PanelQuestion(question: .init(title: title, note: note), isPresented: isPresented, choices: choices))
+    }
+
+    /// Something went wrong: what, and OK.
+    func panelNotice(_ title: String, _ message: Binding<String?>) -> some View {
+        panelQuestion(title, note: message.wrappedValue ?? "",
+                      isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
+                      choices: [.init(title: "OK", icon: "checkmark")])
+    }
+}
+
+private struct PanelQuestion: ViewModifier {
+    let question: PanelMenu.Question
+    @Binding var isPresented: Bool
+    let choices: [FloatingActionMenu.Item]
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityHidden(isPresented)
+            .overlay {
+                GeometryReader { geo in
+                    ZStack {
+                        if isPresented {
+                            Color.black.opacity(0.45)
+                                .ignoresSafeArea()
+                                .contentShape(Rectangle())
+                                .onTapGesture { if let last = choices.last { pick(last) } }
+                                .accessibilityHidden(true)
+                                .transition(.opacity)
+                            FloatingActionPanel(items: choices, width: min(320, geo.size.width - 40), maxHeight: geo.size.height - 40,
+                                                question: question) { pick($0) }
+                                .accessibilityAddTraits(.isModal)
+                                .accessibilityAction(.escape) { if let last = choices.last { pick(last) } }
+                                .transition(.scale(scale: 0.85).combined(with: .opacity))
+                        }
+                    }
+                    .frame(width: geo.size.width, height: geo.size.height)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: isPresented)
+                }
+            }
+    }
+
+    private func pick(_ choice: FloatingActionMenu.Item) {
+        guard isPresented else { return }
+        Haptics.impact(.light)
+        isPresented = false
+        choice.action()
     }
 }
 
@@ -1441,6 +1577,12 @@ struct FloatingActionMenu: View {
     /// its panel rises over it (Wallet, owner 2026-12-02).
     var pillTitle: String? = nil
     let items: [Item]
+    /// A warning under the choices, a localization key.
+    var warning = ""
+    /// The last choice is still being worked on: a spinner, and no taps.
+    var isBusy = false
+    /// Dimmed, and no taps.
+    var isDisabled = false
     /// Changed by the screen to open the panel itself.
     var openRequest = 0
     /// Run first on a tap that would open it: true when the screen handled the tap another way.
@@ -1525,8 +1667,12 @@ struct FloatingActionMenu: View {
 
     private var button: some View {
         HStack(spacing: 10) {
-            Image(systemName: isOpen ? "xmark" : icon)
-                .font(.scaled(size: isPill ? 19 : 22, weight: .semibold))
+            if isBusy {
+                ProgressView()
+            } else {
+                Image(systemName: isOpen ? "xmark" : icon)
+                    .font(.scaled(size: isPill ? 19 : 22, weight: .semibold))
+            }
             if let pillTitle {
                 Text(LocalizedStringKey(isOpen ? "Close" : pillTitle))
                     .font(.headline)
@@ -1547,10 +1693,12 @@ struct FloatingActionMenu: View {
             .scaleEffect(pressing ? 0.93 : 1)
             .animation(.easeOut(duration: 0.12), value: pressing)
             .gesture(press)
+            .opacity(isDisabled ? 0.5 : 1)
+            .allowsHitTesting(!isBusy && !isDisabled)
             .accessibilityElement()
             .accessibilityLabel(Text(LocalizedStringKey(isOpen ? "Close" : label)))
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { tapped() }
+            .accessibilityAction { if !isBusy, !isDisabled { tapped() } }
     }
 
     /// One gesture for both: let go quickly and it's a tap; held a moment, or moved, the panel opens
@@ -1638,7 +1786,7 @@ struct FloatingActionMenu: View {
     }
 
     private var panel: some View {
-        FloatingActionPanel(items: items, width: width, highlighted: highlighted, onPick: pick)
+        FloatingActionPanel(items: items, width: width, highlighted: highlighted, warning: warning, onPick: pick)
             .onPreferenceChange(FloatingActionRowFrames.self) { rowFrames = $0 }
             .background(GeometryReader { geo in
                 Color.clear
@@ -1663,6 +1811,10 @@ struct FloatingActionPanel: View {
     var selected: String? = nil
     /// With more choices than fit in it, the rows close up, then the list scrolls.
     var maxHeight: CGFloat? = nil
+    /// A warning under the choices, a localization key.
+    var warning = ""
+    /// What the choices answer, over them.
+    var question: PanelMenu.Question? = nil
     let onPick: (FloatingActionMenu.Item) -> Void
 
     private static let space = "floatingActionPanel"
@@ -1697,6 +1849,22 @@ struct FloatingActionPanel: View {
 
     private func rows(padding: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 2) {
+            if let question {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(LocalizedStringKey(question.title))
+                        .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(LocalizedStringKey(question.note))
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                Divider()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+            }
             ForEach(items) { item in
                 if item.startsGroup {
                     Divider()
@@ -1707,6 +1875,17 @@ struct FloatingActionPanel: View {
                     // rows changing in an open panel: the old ones are gone before the new ones show
                     .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.18).delay(0.1)),
                                             removal: .opacity.animation(.easeOut(duration: 0.1))))
+            }
+            if !warning.isEmpty {
+                Divider()
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                Label(LocalizedStringKey(warning), systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
             }
         }
         .padding(.vertical, 8)

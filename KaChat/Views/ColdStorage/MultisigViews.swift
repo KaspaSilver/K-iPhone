@@ -3,7 +3,7 @@ import UIKit
 
 // KasSigner multisig in Cold Storage (owner, 2026-12-03): a wallet that moves only when M of its N KasSigners
 // sign. K holds the group's public keys, shows its addresses, builds a spend and collects the signatures one
-// KasSigner at a time, here or from a cosigner somewhere else (the request copied as text).
+// KasSigner, or one seed on it, at a time. Signers somewhere else copy and paste (`MultisigText`).
 
 // MARK: - Its card on the Cold Storage list
 
@@ -13,6 +13,7 @@ struct MultisigWalletCard: View {
     let waiting: Int
     let onShowDescriptor: () -> Void
     let onToggleAlerts: () -> Void
+    let removeMenu: PanelMenu
     let onRemove: () -> Void
 
     @State private var isRenaming = false
@@ -39,15 +40,11 @@ struct MultisigWalletCard: View {
                     }
                     MultisigPolicyTag(group: wallet.group)
                     Spacer(minLength: 0)
-                    Button(action: onRemove) {
-                        Image(systemName: "trash")
-                            .font(.scaled(size: 16, weight: .semibold))
-                            .foregroundColor(.red)
-                            .frame(width: 32, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel(Text("Remove Account"))
+                    ColdStorageRemoveButton(
+                        menu: removeMenu, title: "Remove Multisig Wallet?",
+                        note: "K stops watching it and drops any transaction waiting for signatures. The Kaspa stays with its cosigners. To add it again you need its descriptor, so copy that from Keys first.",
+                        onRemove: onRemove
+                    )
                 }
                 Text(verbatim: ManagedAddressCardAmount.kas(sompi))
                     .font(.title.weight(.bold))
@@ -123,22 +120,114 @@ struct MultisigPolicyTag: View {
     }
 }
 
+// MARK: - Shared pieces
+
+/// "1 … 2 … 3 …": what to do, in order.
+private struct MultisigSteps: View {
+    let steps: [LocalizedStringKey]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .top, spacing: 12) {
+                    Text(verbatim: "\(index + 1)")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundColor(.black)
+                        .frame(width: 26, height: 26)
+                        .background(Circle().fill(Color.accentColor))
+                    Text(step)
+                        .font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 3)
+                    Spacer(minLength: 0)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(16)
+        .background(glassBackground(cornerRadius: 18))
+    }
+}
+
+private struct MultisigNote: View {
+    let text: LocalizedStringKey
+    var icon = "info.circle"
+    var color: Color = .secondary
+
+    var body: some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: icon).foregroundColor(color)
+        }
+        .font(.footnote)
+        .foregroundColor(.secondary)
+    }
+}
+
+private struct MultisigButton: View {
+    let title: LocalizedStringKey
+    let icon: String
+    var isProminent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(isProminent ? .black : .accentColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity)
+                .frame(height: 48)
+                .background(Capsule().fill(Color.accentColor.opacity(isProminent ? 1 : 0.18)))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Copies a piece of multisig as text (`MultisigText`), to paste in any chat or note.
+private struct MultisigCopyButton: View {
+    let title: LocalizedStringKey
+    let text: String
+    var isProminent = false
+    var onCopy: () -> Void = {}
+    @State private var copied: String?
+
+    var body: some View {
+        MultisigButton(title: copied == text ? "Copied" : title, icon: copied == text ? "checkmark" : "doc.on.doc", isProminent: isProminent) {
+            UIPasteboard.general.string = text
+            Haptics.success()
+            copied = text
+            onCopy()
+        }
+    }
+}
+
 // MARK: - Creating or importing one
 
-/// Make a multisig wallet from its cosigners' keys, or bring one in from its descriptor. Both end on the same
-/// check: its first address, read on every KasSigner before any Kaspa goes there.
+/// Sets up a multisig wallet, one path for each way it can be: all seeds on one KasSigner, several KasSigners
+/// (other people's keys pasted from a chat), someone else making it, or one already made. All end on the same
+/// check: its first address, read on the KasSigner before any Kaspa goes there.
 struct MultisigSetupView: View {
-    /// A descriptor scanned or pasted on the Cold Storage screen: straight to whose key is whose.
+    /// A descriptor scanned or pasted on the Cold Storage screen.
     var group: MultisigGroup? = nil
-    /// The key its sender says is this person's: only picked to start with, and only here.
-    var suggestedOwn: String? = nil
     let onAdded: (MultisigWallet) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var manager = MultisigManager.shared
 
-    private enum Step: Int { case start, policy, keys, yours, check }
+    private enum Step: Int { case start, policy, device, join, have, keys, yours, check, done }
+    private enum Route { case device, several, join, have }
+    private enum Wanted { case key, wallet }
+    private struct ReadKey { let kpub: String; let isPasted: Bool }
+
     @State private var step: Step = .start
+    @State private var route: Route = .several
     @State private var forward = true
     @State private var required = 2
     @State private var total = 3
@@ -148,16 +237,16 @@ struct MultisigSetupView: View {
     private var keys: [String] { (mine.map { [$0] } ?? []) + others }
     @State private var imported: MultisigGroup?
     @State private var ownKpub: String?
+    @State private var isAllMine = false
+    /// The wallet someone else made hasn't got the key copied for it.
+    @State private var lacksOwnKey = false
+    /// The key copied for whoever is making the wallet.
+    @State private var sharedKey: String?
+    @State private var wanted: Wanted = .wallet
     @State private var scanning = false
     @State private var problem: String?
     /// A bare kpub was read: KasSigner's two look the same, so which screen it came from is asked.
-    @State private var unconfirmedKey: String?
-    /// The key being read is this person's, for a cosigner making the wallet somewhere else.
-    @State private var sharesKey = false
-    @State private var sharedKey: String?
-    @State private var picksChat = false
-    /// The chat the keys came from: the wallet's signers talk there.
-    @State private var keysChat: MultisigChat?
+    @State private var unconfirmed: ReadKey?
     @State private var name = ""
     @FocusState private var nameFocused: Bool
 
@@ -170,47 +259,42 @@ struct MultisigSetupView: View {
             switch step {
             case .start: start.transition(slide)
             case .policy: policy.transition(slide)
+            case .device: device.transition(slide)
+            case .join: join.transition(slide)
+            case .have: have.transition(slide)
             case .keys: keysStep.transition(slide)
             case .yours: yours.transition(slide)
             case .check: check.transition(slide)
+            case .done: done.transition(slide)
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
-        .interactiveDismissDisabled(step.rawValue > Step.policy.rawValue)
         .onAppear {
             guard let group, imported == nil else { return }
+            route = .have
             imported = group
-            ownKpub = manager.ownKey(in: group) ?? suggestedOwn
-            step = .yours
+            ownKpub = manager.ownKey(in: group)
+            step = ownKpub == nil ? .yours : .check
         }
         .sheet(isPresented: $scanning) {
             MultiFrameQRScannerView(
                 formats: [QrFrameChunker.V11.formatKpub, QrFrameChunker.V11.formatDescriptor],
                 isComplete: { data in if case .success = MultisigImport.read(data) { return true } else { return false } },
-                onComplete: { take(MultisigImport.read($0)) }
+                onComplete: { take(MultisigImport.read($0), isPasted: false) }
             )
         }
-        .alert("Couldn't Use That", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: problem ?? "")
-        }
-        .sheet(isPresented: Binding(get: { sharedKey != nil }, set: { if !$0 { sharedKey = nil } })) {
-            if let sharedKey { MultisigSendInChatView(message: .key(sharedKey)) {
-                manager.rememberOwnKey(sharedKey)
-                dismiss()
-            } }
-        }
-        .sheet(isPresented: $picksChat) { MultisigKeysFromChatView { addKeys(from: $0) } }
-        .alert("Is This the Multisig Key?", isPresented: Binding(get: { unconfirmedKey != nil }, set: { if !$0 { unconfirmedKey = nil } })) {
-            Button("Yes, kpub Multisig QR") {
-                if let unconfirmedKey { add(unconfirmedKey) }
-                unconfirmedKey = nil
-            }
-            Button("Cancel", role: .cancel) { unconfirmedKey = nil }
-        } message: {
-            Text("KasSigner has two keys that look the same. It must come from Seeds, Export, Watch-Only, kpub Multisig QR. The other one, kpub as QR, would make a wallet nobody can ever spend from.")
-        }
+        .panelNotice("Couldn't Use That", $problem)
+        .panelQuestion(
+            "Is This the Multisig Key?",
+            note: "KasSigner has two keys that look the same. It must come from Seeds, Export, Watch-Only, kpub Multisig QR. The other one, kpub as QR, would make a wallet nobody can ever spend from.",
+            isPresented: Binding(get: { unconfirmed != nil }, set: { if !$0 { unconfirmed = nil } }),
+            choices: [
+                .init(title: "Yes, kpub Multisig QR", icon: "checkmark") { [unconfirmed] in
+                    if let unconfirmed { add(unconfirmed.kpub, isPasted: unconfirmed.isPasted) }
+                },
+                .init(title: "Cancel", icon: "xmark"),
+            ]
+        )
     }
 
     private var slide: AnyTransition {
@@ -223,52 +307,156 @@ struct MultisigSetupView: View {
         DispatchQueue.main.async { withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = next } }
     }
 
-    // MARK: Steps
+    private func start(_ next: Route, at first: Step) {
+        route = next
+        imported = nil
+        ownKpub = nil
+        lacksOwnKey = false
+        isAllMine = next == .device
+        go(first)
+    }
+
+    // MARK: Which way
 
     private var start: some View {
-        StepChoiceSheet(title: "Multisig", question: "What would you like to do?") {
-            ActionSheetRow(title: "Create a Multisig Wallet", subtitle: "Several KasSigners share one wallet, and it takes more than one of them to spend.",
-                           systemImage: "plus") {
-                sharesKey = false
-                go(.policy)
+        StepChoiceSheet(title: "Multisig", question: "Where are the keys?") {
+            if let draft = manager.draft {
+                ActionSheetRow(title: "Continue Your New Wallet",
+                               subtitle: String(format: AppLocalization.string("%lld of %lld, with %lld of its %lld keys added."), locale: AppLocalization.locale,
+                                                Int64(draft.required), Int64(draft.total), Int64(draft.count), Int64(draft.total)),
+                               systemImage: "arrow.right.circle.fill") {
+                    required = draft.required
+                    total = draft.total
+                    mine = draft.mine
+                    others = draft.others
+                    start(.several, at: .keys)
+                }
             }
-            ActionSheetRow(title: "Scan a Multisig Wallet", subtitle: "Scan its descriptor from a KasSigner, or from another phone with K.",
-                           systemImage: "qrcode.viewfinder") {
-                sharesKey = false
-                scanning = true
+            ActionSheetRow(title: "One KasSigner, Several Seeds", subtitle: "They're all yours, on one device. You make the wallet there and K scans it.",
+                           systemImage: "square.stack.3d.up.fill") { start(.device, at: .device) }
+            ActionSheetRow(title: "Several KasSigners", subtitle: "Yours, or other people's too. You collect every key here, then give everyone the finished wallet.",
+                           systemImage: "person.2.badge.key.fill") {
+                required = 2
+                total = 3
+                mine = nil
+                others = []
+                start(.several, at: .policy)
             }
-            ActionSheetRow(title: "Paste a Multisig Wallet", subtitle: "Paste the descriptor you saved when it was made.",
-                           systemImage: "doc.on.clipboard") {
-                sharesKey = false
-                paste()
+            ActionSheetRow(title: "Someone Else Is Making It", subtitle: "You give them your key. They send back the finished wallet.",
+                           systemImage: "tray.and.arrow.down.fill") {
+                sharedKey = manager.newestOwnKey
+                start(.join, at: .join)
             }
-            ActionSheetRow(title: "Send My Key in Chat", subtitle: "Someone else is making the wallet somewhere else. Scan kpub Multisig QR on your KasSigner and K sends it to them.",
-                           systemImage: "bubble.left.and.bubble.right") {
-                sharesKey = true
-                scanning = true
+            ActionSheetRow(title: "It's Already Made", subtitle: "Bring back a wallet you have the descriptor of.",
+                           systemImage: "arrow.counterclockwise") { start(.have, at: .have) }
+        }
+    }
+
+    // MARK: One KasSigner
+
+    private var device: some View {
+        SendStepScreen(title: Text("One KasSigner"), onBack: { go(.start) }, onCancel: { dismiss() },
+                       continueTitle: "Scan Descriptor", canContinue: true,
+                       secondaryTitle: "Paste Descriptor", secondaryIcon: "doc.on.clipboard", onSecondary: { paste(.wallet) }) {
+            scan(.wallet)
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SendStepQuestion(text: "Make the wallet on your KasSigner")
+                    MultisigSteps(steps: [
+                        "Put every seed on it: on Seeds, tap + for each. A wallet of 3 keys needs 3 different seeds.",
+                        "Open Tools, Multisig, Create Multisig. Set the signatures and the keys, then tap Next.",
+                        "For each key, tap Use Loaded Seed and pick a seed you haven't used yet.",
+                        "Open Multisig Descriptor, tap Show QR, then Wallet. Scan that code here.",
+                    ])
+                    MultisigNote(text: "To send, you sign with one seed, pick the next seed on the same KasSigner, and sign again.", icon: "signature")
+                    MultisigNote(text: "Keep each seed's words in a different place. Anyone who finds enough of them can take the Kaspa.", icon: "exclamationmark.triangle.fill", color: .orange)
+                    MultisigNote(text: "KasSigner needs v1.1 or later.")
+                }
+                .padding(20)
             }
         }
     }
 
+    // MARK: Someone else is making it
+
+    private var join: some View {
+        SendStepScreen(title: Text("Someone Else Is Making It"), onBack: { go(.start) }, onCancel: { dismiss() },
+                       continueTitle: "Paste Wallet", canContinue: true,
+                       secondaryTitle: "Scan Wallet", secondaryIcon: "qrcode.viewfinder", onSecondary: { scan(.wallet) }) {
+            paste(.wallet)
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SendStepQuestion(text: "Give them your key, then add the wallet")
+                    MultisigSteps(steps: [
+                        "On your KasSigner, open Seeds, Export, Watch-Only, kpub Multisig QR. Scan it with Scan My Key.",
+                        "Tap Copy My Key and paste it in your chat or group with them.",
+                        "When they have every key, they send back the finished wallet. Copy their message, come back here and tap Paste Wallet.",
+                    ])
+                    if let sharedKey {
+                        keyCard(title: AppLocalization.string("Your Key"), key: sharedKey, onRemove: nil)
+                        HStack(spacing: 12) {
+                            MultisigCopyButton(title: "Copy My Key", text: MultisigText.key(sharedKey), isProminent: true)
+                            MultisigButton(title: "Scan Another", icon: "qrcode.viewfinder") { scan(.key) }
+                        }
+                    } else {
+                        MultisigButton(title: "Scan My Key", icon: "qrcode.viewfinder", isProminent: true) { scan(.key) }
+                    }
+                    MultisigNote(text: "It's a public key: it shows addresses but can't spend.", icon: "eye")
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    // MARK: Already made
+
+    private var have: some View {
+        SendStepScreen(title: Text("It's Already Made"), onBack: { go(.start) }, onCancel: { dismiss() },
+                       continueTitle: "Paste Descriptor", canContinue: true,
+                       secondaryTitle: "Scan Descriptor", secondaryIcon: "qrcode.viewfinder", onSecondary: { scan(.wallet) }) {
+            paste(.wallet)
+        } content: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SendStepQuestion(text: "Add its descriptor")
+                    Text("The descriptor is the whole wallet in one line, starting with multi_hd45. You'll find it:")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    MultisigNote(text: "Where you saved it when the wallet was made", icon: "doc.text")
+                    MultisigNote(text: "In K on any signer's phone: the wallet's Keys", icon: "iphone")
+                    MultisigNote(text: "On a KasSigner that has it loaded: Tools, Multisig, Multisig Descriptor, Show QR, Wallet", icon: "qrcode")
+                }
+                .padding(20)
+            }
+        }
+    }
+
+    // MARK: Several KasSigners
+
     private var policy: some View {
-        SendStepScreen(title: Text("Create Multisig"), onBack: { go(.start) }, onCancel: { dismiss() }, canContinue: true) {
+        SendStepScreen(title: Text("Several KasSigners"), onBack: { go(.start) }, onCancel: { dismiss() }, canContinue: true) {
             // fewer keys than already added: the last ones go
             others = Array(others.prefix(total - 1))
+            saveDraft()
             go(.keys)
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     SendStepQuestion(text: "How many have to sign?")
-                    counter("KasSigners in the Wallet", value: total, range: 2...MultisigGroup.maxKeys) {
+                    // in the order a KasSigner asks: signatures (M), then keys (N)
+                    counter("Signatures to Send", value: required, range: 1...total) { required = $0 }
+                    counter("Keys in the Wallet", value: total, range: 2...MultisigGroup.maxKeys) {
                         total = $0
                         required = min(required, $0)
                     }
-                    counter("Signatures to Send", value: required, range: 1...total) { required = $0 }
                     Text(verbatim: explanation)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    note("Every KasSigner needs v1.1 or later, with its own seed words, backed up.", icon: "info.circle")
+                    MultisigNote(text: "Every KasSigner needs v1.1 or later, with its own seed words, backed up.")
                 }
                 .padding(20)
             }
@@ -278,12 +466,12 @@ struct MultisigSetupView: View {
     private var explanation: String {
         let spare = total - required
         if required == 1 {
-            return AppLocalization.string("Any one of these KasSigners can send. Losing one doesn't lose the Kaspa, but anyone who gets one can take it.")
+            return AppLocalization.string("Any one of these keys can send. Losing one doesn't lose the Kaspa, but anyone who gets one can take it.")
         }
         if spare == 0 {
-            return AppLocalization.string("Every KasSigner has to sign. If one is lost, with its seed words, the Kaspa is lost too.")
+            return AppLocalization.string("Every key has to sign. If one is lost, with its seed words, the Kaspa is lost too.")
         }
-        return String(format: AppLocalization.string("Any %lld of the %lld can send. You can lose %lld and still reach your Kaspa, and one stolen KasSigner can't take it."),
+        return String(format: AppLocalization.string("Any %lld of the %lld can send. You can lose %lld and still reach your Kaspa, and one stolen key can't take it."),
                       locale: AppLocalization.locale, Int64(required), Int64(total), Int64(spare))
     }
 
@@ -321,7 +509,7 @@ struct MultisigSetupView: View {
     }
 
     private var keysStep: some View {
-        SendStepScreen(title: Text("Create Multisig"), onBack: { go(.policy) }, onCancel: { dismiss() }, canContinue: mine != nil && keys.count == total) {
+        SendStepScreen(title: Text("Several KasSigners"), onBack: { go(.policy) }, onCancel: { dismiss() }, canContinue: mine != nil && keys.count == total) {
             do {
                 _ = try MultisigGroup(required: required, kpubs: keys)
                 ownKpub = mine
@@ -332,38 +520,62 @@ struct MultisigSetupView: View {
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    SendStepQuestion(text: "Add each KasSigner's key")
-                    Text("On the KasSigner: Seeds, Export, Watch-Only, then kpub Multisig QR. Start with your own.")
+                    SendStepQuestion(text: "Add every key")
+                    Text(verbatim: String(format: AppLocalization.string("%lld of %lld keys added"), locale: AppLocalization.locale, Int64(keys.count), Int64(total)))
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(0..<total, id: \.self) { keyRow($0) }
                     if keys.count < total {
-                        HStack(spacing: 12) {
-                            wideButton("Scan Key", icon: "qrcode.viewfinder") { scanning = true }
-                            wideButton("Paste Key", icon: "doc.on.clipboard") { paste() }
+                        part("A KasSigner You Have Here",
+                             mine == nil ? "Scan your own first. On it, open Seeds, Export, Watch-Only, kpub Multisig QR."
+                                         : "On it, open Seeds, Export, Watch-Only, kpub Multisig QR.") {
+                            MultisigButton(title: mine == nil ? "Scan My Key" : "Scan Key", icon: "qrcode.viewfinder", isProminent: true) { scan(.key) }
                         }
-                        .padding(.top, 4)
-                        wideButton("Keys from a Chat", icon: "bubble.left.and.bubble.right") { picksChat = true }
+                        part("Someone Else's",
+                             "Copy the instructions and paste them in your chat or group. Each person answers with their key: copy their message and paste it here.") {
+                            HStack(spacing: 12) {
+                                MultisigCopyButton(title: "Copy Instructions", text: MultisigText.invite(required: required, total: total))
+                                MultisigButton(title: "Paste Key", icon: "doc.on.clipboard", isProminent: true) { paste(.key) }
+                            }
+                        }
+                        MultisigNote(text: "You can close this while you wait. The keys you've added are kept.", icon: "clock")
                     }
-                    note("Cosigners somewhere else? Make a group chat with all of them. Each one taps Cold Storage, Multisig Wallet, Send My Key in Chat, and picks the group. Then Keys from a Chat adds them all.", icon: "person.3")
-                    note("These are public keys: they show the wallet's addresses but can't spend.", icon: "eye")
                 }
                 .padding(20)
             }
         }
     }
 
+    private func part<Buttons: View>(_ title: LocalizedStringKey, _ text: LocalizedStringKey, @ViewBuilder buttons: () -> Buttons) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.headline)
+            Text(text)
+                .font(.footnote)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            buttons()
+        }
+        .padding(.top, 8)
+    }
+
     private func keyRow(_ index: Int) -> some View {
         let key = index == 0 ? mine : (index <= others.count ? others[index - 1] : nil)
-        return HStack(spacing: 12) {
+        let title = index == 0 ? AppLocalization.string("Your Key")
+            : String(format: AppLocalization.string("Key %lld"), locale: AppLocalization.locale, Int64(index + 1))
+        return keyCard(title: title, key: key) {
+            // yours gone leaves its own place empty: the next one scanned is yours again
+            if index == 0 { mine = nil } else { others.remove(at: index - 1) }
+            saveDraft()
+        }
+    }
+
+    private func keyCard(title: String, key: String?, onRemove: (() -> Void)?) -> some View {
+        HStack(spacing: 12) {
             Image(systemName: key != nil ? "checkmark.circle.fill" : "circle.dashed")
                 .font(.title3)
                 .foregroundColor(key != nil ? .accentColor : .secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: index == 0 ? AppLocalization.string("Your KasSigner")
-                     : String(format: AppLocalization.string("KasSigner %lld"), locale: AppLocalization.locale, Int64(index + 1)))
-                    .font(.subheadline.weight(.semibold))
+                Text(verbatim: title).font(.subheadline.weight(.semibold))
                 if let key {
                     Text(verbatim: MultisigText.shortKey(key))
                         .font(.caption.monospaced())
@@ -371,11 +583,10 @@ struct MultisigSetupView: View {
                 }
             }
             Spacer(minLength: 0)
-            if key != nil {
+            if key != nil, let onRemove {
                 Button {
                     Haptics.impact(.light)
-                    // yours gone leaves its own place empty: the next one added is yours again
-                    if index == 0 { mine = nil } else { others.remove(at: index - 1) }
+                    onRemove()
                 } label: {
                     Image(systemName: "xmark.circle.fill").font(.title3).foregroundColor(.secondary)
                 }
@@ -387,42 +598,39 @@ struct MultisigSetupView: View {
         .background(glassBackground(cornerRadius: 16))
     }
 
+    private func saveDraft() {
+        // none with no key yet: taking them all out starts over
+        manager.draft = keys.isEmpty ? nil : .init(required: required, total: total, mine: mine, others: others)
+    }
+
+    // MARK: Whose key is whose
+
     private var yours: some View {
-        SendStepScreen(title: Text("Add Multisig"), onBack: group == nil ? { imported = nil; go(.start) } : nil, onCancel: { dismiss() }, canContinue: true) {
+        SendStepScreen(title: Text("Add Multisig"), onBack: group == nil ? { go(firstStep) } : nil, onCancel: { dismiss() }, canContinue: true) {
             go(.check)
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SendStepQuestion(text: "Which key is yours?")
-                    Text("Each cosigner receives on their own addresses, so two people never hand out the same one. Skip this if none of them is yours.")
+                    if lacksOwnKey {
+                        MultisigNote(text: "The key you copied isn't in this wallet. Ask whoever made it before anyone sends Kaspa to it.", icon: "exclamationmark.triangle.fill", color: .orange)
+                    }
+                    Text("Each signer receives on their own addresses, so two people never hand out the same one. Pick none if you only want to watch it.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let imported {
                         MultisigPolicyTag(group: imported)
+                        pick(AppLocalization.string("All of Them"), nil, isPicked: isAllMine) {
+                            isAllMine.toggle()
+                            ownKpub = nil
+                        }
                         ForEach(Array(imported.kpubs.enumerated()), id: \.element) { position, kpub in
-                            Button {
-                                Haptics.selection()
+                            pick(String(format: AppLocalization.string("Cosigner %lld"), locale: AppLocalization.locale, Int64(position)),
+                                 MultisigText.shortKey(kpub), isPicked: ownKpub == kpub) {
                                 ownKpub = ownKpub == kpub ? nil : kpub
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: ownKpub == kpub ? "checkmark.circle.fill" : "circle")
-                                        .font(.title3)
-                                        .foregroundColor(ownKpub == kpub ? .accentColor : .secondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(verbatim: String(format: AppLocalization.string("Cosigner %lld"), locale: AppLocalization.locale, Int64(position)))
-                                            .font(.subheadline.weight(.semibold))
-                                        Text(verbatim: MultisigText.shortKey(kpub))
-                                            .font(.caption.monospaced())
-                                            .foregroundColor(.secondary)
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .padding(14)
-                                .background(glassBackground(cornerRadius: 16))
-                                .contentShape(Rectangle())
+                                isAllMine = false
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -431,24 +639,62 @@ struct MultisigSetupView: View {
         }
     }
 
+    private func pick(_ title: String, _ detail: String?, isPicked: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: isPicked ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundColor(isPicked ? .accentColor : .secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title).font(.subheadline.weight(.semibold))
+                    if let detail {
+                        Text(verbatim: detail)
+                            .font(.caption.monospaced())
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .background(glassBackground(cornerRadius: 16))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var firstStep: Step {
+        switch route {
+        case .device: return .device
+        case .several: return .keys
+        case .join: return .join
+        case .have: return .have
+        }
+    }
+
+    // MARK: The check
+
     private var check: some View {
         let group = madeGroup
-        let position = group.flatMap { group in ownKpub.flatMap { group.position(of: $0) } }
+        let position = isAllMine ? nil : group.flatMap { group in ownKpub.flatMap { group.position(of: $0) } }
         let place = MultisigPlace(cosigner: UInt32(position ?? 0), chain: MultisigPlace.receive, index: 0)
         let address = group.flatMap { try? $0.address(at: place) }
-        return SendStepScreen(title: Text("Check the Address"), onBack: { go(imported == nil ? .keys : .yours) }, onCancel: { dismiss() },
+        let onBack: (() -> Void)? = route == .device || route == .several ? { go(firstStep) } : { go(.yours) }
+        return SendStepScreen(title: Text("Check the Address"), onBack: onBack, onCancel: { dismiss() },
                               continueTitle: "The Addresses Match", canContinue: address != nil) {
             guard let group else { return }
             Haptics.success()
-            let wallet = manager.add(group, label: name, ownPosition: position)
+            let wallet = manager.add(group, label: name, ownPosition: position, isAllMine: isAllMine)
             if let own = ownKpub { manager.rememberOwnKey(own) }
-            if let keysChat { manager.link(wallet.id, to: keysChat) }
+            if route == .several { manager.draft = nil }
             onAdded(wallet)
-            dismiss()
+            go(.done)
         } content: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    SendStepQuestion(text: "Does every KasSigner show this address?")
+                    SendStepQuestion(text: "Does your KasSigner show this address?")
                     if let group, let address {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
@@ -462,25 +708,29 @@ struct MultisigSetupView: View {
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(glassBackground(cornerRadius: 18))
-                        Text("On each KasSigner, scan this code from Home and tap Load, then open Tools, Multisig, Multisig Address. It must show the same address before you send anything here.")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        AnimatedQRDisplayView(frames: QrFrameChunker.V11.display(Data(group.descriptor.utf8), format: QrFrameChunker.V11.formatDescriptor),
-                                              frameDelaySeconds: QrFrameChunker.V11.seconds, displaySize: 230)
-                            .frame(maxWidth: .infinity)
+                        if route == .device {
+                            MultisigSteps(steps: [
+                                "On your KasSigner, open Tools, Multisig, Multisig Address.",
+                                "Use − and + to get to Cosigner \(Int(place.cosigner)). It must show exactly the address above.",
+                            ])
+                        } else {
+                            MultisigSteps(steps: [
+                                "Scan this code with your KasSigner from its Home screen, and tap Load.",
+                                "Open Tools, Multisig, Multisig Address. Use − and + to get to Cosigner \(Int(place.cosigner)).",
+                                "It must show exactly the address above. Check it on every KasSigner you have here.",
+                            ])
+                            AnimatedQRDisplayView(frames: QrFrameChunker.V11.display(Data(group.descriptor.utf8), format: QrFrameChunker.V11.formatDescriptor),
+                                                  frameDelaySeconds: QrFrameChunker.V11.seconds, displaySize: 230)
+                                .frame(maxWidth: .infinity)
+                        }
                     }
-                    if imported == nil {
-                        note("A cosigner somewhere else? Once it's added, open it, tap the key button and send it to them in a chat. Their K has them check an address too.", icon: "bubble.left.and.bubble.right")
-                    }
+                    MultisigNote(text: "Don't send anything here if it shows another address.", icon: "exclamationmark.triangle.fill", color: .orange)
                     Text("Name").font(.headline)
                     TextField(manager.nextLabel, text: $name)
                         .focused($nameFocused)
                         .submitLabel(.done)
                         .padding(14)
                         .background(glassBackground(cornerRadius: 16))
-                    note("Back up the descriptor with your seed words. Your words alone can't find this wallet: its addresses need every cosigner's key. Keys, on the wallet, shows it any time.",
-                         icon: "exclamationmark.triangle.fill", color: .orange)
                 }
                 .padding(20)
             }
@@ -488,93 +738,100 @@ struct MultisigSetupView: View {
         }
     }
 
-    // MARK: Pieces
+    // MARK: Ready
 
-    private func wideButton(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
-        Button {
-            Haptics.impact(.light)
-            action()
-        } label: {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.black)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(Capsule().fill(Color.accentColor))
+    private var done: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Multisig"))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    SendStepQuestion(text: "Your wallet is ready")
+                    if let group = madeGroup {
+                        MultisigPolicyTag(group: group)
+                        if route == .several {
+                            part("Give It to the Others", "Copy the wallet and paste it in your chat or group. Each person copies your message and adds it with Someone Else Is Making It, Paste Wallet.") { EmptyView() }
+                        }
+                        part("Back It Up", "Save the wallet with your seed words. The words alone can't find it: its addresses need every key.") {
+                            MultisigCopyButton(title: "Copy Wallet", text: MultisigText.wallet(group), isProminent: true)
+                        }
+                        part("How to Send", "Start in K, sign on KasSigner.") {
+                            MultisigSteps(steps: isAllMine ? [
+                                "Tap Send on the wallet and make the transaction.",
+                                "Scan its code with your KasSigner, sign, and scan the code it shows back.",
+                                "Pick the next seed on it and do that again, until K has enough signatures.",
+                            ] : [
+                                "Tap Send on the wallet and make the transaction.",
+                                "Scan its code with a KasSigner, sign, and scan the code it shows back.",
+                                "For a signer somewhere else, copy the transaction and paste it in your chat. They sign it in their K and send it back.",
+                            ])
+                        }
+                    }
+                }
+                .padding(20)
+            }
         }
-        .buttonStyle(.plain)
+        .safeAreaInset(edge: .bottom) { SendContinueButton(title: "Done", isEnabled: true) { dismiss() } }
     }
 
-    private func note(_ text: LocalizedStringKey, icon: String, color: Color = .secondary) -> some View {
-        Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: icon).foregroundColor(color)
+    // MARK: Taking keys and wallets
+
+    private func scan(_ what: Wanted) {
+        wanted = what
+        scanning = true
+    }
+
+    private func paste(_ what: Wanted) {
+        wanted = what
+        let text = UIPasteboard.general.string ?? ""
+        let found = MultisigText.keys(in: text)
+        // several people's answers copied together; only keys that say what they are
+        if what == .key, found.count > 1, !text.contains(MultisigGroup.descriptorPrefix) {
+            var isLeftOut = false
+            for key in found {
+                guard case .success(.key(let kpub, true)) = MultisigImport.read(key) else { isLeftOut = true; continue }
+                guard !keys.contains(kpub) else { continue }
+                if keys.count < total { add(kpub, isPasted: true) } else { isLeftOut = true }
+            }
+            if isLeftOut { fail(AppLocalization.string("Not every key in that text was added. Paste the missing ones one at a time.")) }
+            return
         }
-        .font(.footnote)
-        .foregroundColor(.secondary)
+        take(MultisigImport.read(text), isPasted: true)
     }
 
-    // MARK: Taking keys
-
-    private func paste() {
-        take(MultisigImport.read(UIPasteboard.general.string ?? ""))
-    }
-
-    private func take(_ read: Result<MultisigImport, MultisigGroup.GroupError>) {
+    private func take(_ read: Result<MultisigImport, MultisigGroup.GroupError>, isPasted: Bool) {
         switch read {
         case .success(.group(let group)):
             imported = group
             ownKpub = manager.ownKey(in: group)
-            go(.yours)
+            lacksOwnKey = route == .join && sharedKey != nil && ownKpub == nil
+            Haptics.success()
+            go(isAllMine || ownKpub != nil ? .check : .yours)
         case .success(.key(let kpub, let marked)):
-            guard step == .keys || sharesKey else {
-                fail(AppLocalization.string("That's one KasSigner's key, not a whole wallet. Create a Multisig Wallet to put keys together."))
+            guard wanted == .key else {
+                fail(AppLocalization.string(route == .device
+                    ? "That's one seed's key, not the whole wallet. On KasSigner, open Multisig Descriptor instead."
+                    : "That's one key, not the whole wallet. The wallet starts with multi_hd45."))
                 return
             }
             // an account K already watches with this key is a single-key one: certainly the wrong kpub
             if ColdStorageManager.shared.accounts.contains(where: { $0.kpubString == kpub }) {
                 fail(MultisigGroup.GroupError.notACosignerKey.localizedDescription)
             } else if marked {
-                add(kpub)
+                add(kpub, isPasted: isPasted)
             } else {
                 // once the scanner is down
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { unconfirmedKey = kpub }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { unconfirmed = ReadKey(kpub: kpub, isPasted: isPasted) }
             }
         case .failure(let error):
             fail(error.localizedDescription)
         }
     }
 
-    private func addKeys(from chat: MultisigChat) {
-        let posted = chat.keys
-        // the first is taken as this person's, so it has to be
-        var own = mine
-        if own == nil {
-            own = posted.first(where: { $0.posted.isOutgoing || manager.isOwnKey($0.kpub) })?.kpub
-            guard own != nil else {
-                fail(AppLocalization.string("Add your own KasSigner's key first, then the others from the chat."))
-                return
-            }
-        }
-        let more = posted.map(\.kpub).filter { kpub in
-            kpub != own && !others.contains(kpub) && !ColdStorageManager.shared.accounts.contains { $0.kpubString == kpub }
-        }
-        guard 1 + others.count + more.count <= total else {
-            fail(String(format: AppLocalization.string("There are more keys in that chat than the %lld this wallet takes. Go back and change the number, or paste the ones you want."),
-                        locale: AppLocalization.locale, Int64(total)))
-            return
-        }
-        mine = own
-        others += more
-        keysChat = chat
-        Haptics.success()
-    }
-
-    private func add(_ kpub: String) {
-        if sharesKey {
-            // once the scanner or the question is down
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { sharedKey = kpub }
+    private func add(_ kpub: String, isPasted: Bool) {
+        if step == .join {
+            manager.rememberOwnKey(kpub)
+            sharedKey = kpub
+            Haptics.success()
             return
         }
         guard keys.count < total else { return }
@@ -584,35 +841,14 @@ struct MultisigSetupView: View {
             return
         }
         Haptics.success()
-        if mine == nil { mine = kpub } else { others.append(kpub) }
+        // the first one scanned is this person's; a pasted one is someone else's unless K knows it, or only theirs is missing
+        if mine == nil, !isPasted || manager.isOwnKey(kpub) || others.count >= total - 1 { mine = kpub } else if others.count < total - 1 { others.append(kpub) }
+        saveDraft()
     }
 
     private func fail(_ message: String) {
         Haptics.error()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { problem = message }
-    }
-}
-
-enum MultisigText {
-    static func shortKey(_ kpub: String) -> String { "\(kpub.prefix(10))…\(kpub.suffix(8))" }
-}
-
-/// The person behind a key, or a plus where nobody is named yet.
-struct MultisigSignerPicture: View {
-    let wallet: MultisigWallet
-    let position: Int
-    let size: CGFloat
-
-    var body: some View {
-        if let address = position == wallet.ownPosition ? WalletManager.shared.currentWallet?.publicAddress : wallet.people[position] {
-            KNSAvatarView(avatarURLString: nil, fallbackText: wallet.cosignerName(position), size: size, contactAddress: address)
-        } else {
-            Image(systemName: "person.badge.plus")
-                .font(.system(size: size * 0.42, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: size, height: size)
-                .background(Circle().fill(Color.accentColor.opacity(0.18)))
-        }
     }
 }
 
@@ -623,10 +859,6 @@ struct MultisigKeysView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var manager = MultisigManager.shared
     @State private var names: [Int: String] = [:]
-    @State private var copied = false
-    @State private var sendsInChat = false
-    @State private var naming: Naming?
-    private struct Naming: Identifiable { let id: Int }
 
     var body: some View {
         NavigationStack {
@@ -640,37 +872,9 @@ struct MultisigKeysView: View {
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
-                        Button {
-                            UIPasteboard.general.setItems([["public.utf8-plain-text": wallet.group.descriptor]], options: [.expirationDate: Date().addingTimeInterval(300)])
-                            Haptics.success()
-                            copied = true
-                        } label: {
-                            Label(copied ? "Copied" : "Copy Descriptor", systemImage: copied ? "checkmark" : "doc.on.doc")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(.black)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .background(Capsule().fill(Color.accentColor))
-                        }
-                        .buttonStyle(.plain)
-                        Button { sendsInChat = true } label: {
-                            Label("Send to the Signers in Chat", systemImage: "bubble.left.and.bubble.right")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundColor(.accentColor)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                        }
-                        .buttonStyle(.plain)
-                        .sheet(isPresented: $sendsInChat) { MultisigSendInChatView(message: .wallet(wallet.group), walletId: walletId) }
-                        Label {
-                            Text("Keep it with your seed words: without it they can't find this wallet. It can't spend, but whoever has it sees every address.")
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
-                        }
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                        MultisigCopyButton(title: "Copy Wallet", text: MultisigText.wallet(wallet.group), isProminent: true)
+                        MultisigNote(text: "Keep it with your seed words: without it they can't find this wallet. It can't spend, but whoever has it sees every address.",
+                                     icon: "exclamationmark.triangle.fill", color: .orange)
                         cosigners(wallet)
                     }
                     .padding(20)
@@ -684,54 +888,55 @@ struct MultisigKeysView: View {
                 ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } }
             }
         }
-        .sheet(item: $naming, onDismiss: { names = manager.wallet(walletId)?.names ?? [:] }) {
-            MultisigPersonPicker(walletId: walletId, position: $0.id)
-        }
         .onAppear { names = manager.wallet(walletId)?.names ?? [:] }
         .onDisappear { saveNames() }
     }
 
     private func cosigners(_ wallet: MultisigWallet) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let allMine = wallet.isAllMine == true
+        return VStack(alignment: .leading, spacing: 10) {
             Text("Signers").font(.headline)
-            Text("Tap a picture to say who holds each key. Everyone in the signers' chat then sees whose turn it is.")
+            Text("Name each key, to see on the signing screen who has signed. The names stay on this phone.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Toggle("All the Keys Are Mine", isOn: Binding(get: { allMine }, set: { on in
+                saveNames()
+                manager.update(walletId) {
+                    $0.isAllMine = on
+                    if on { $0.ownPosition = nil }
+                }
+            }))
+            .font(.subheadline.weight(.semibold))
+            .tint(.accentColor)
+            .padding(14)
+            .background(glassBackground(cornerRadius: 16))
             ForEach(Array(wallet.group.kpubs.enumerated()), id: \.element) { position, kpub in
                 HStack(spacing: 12) {
-                    Button {
-                        saveNames()
-                        naming = Naming(id: position)
-                    } label: {
-                        MultisigSignerPicture(wallet: wallet, position: position, size: 40)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("Who holds this key?"))
                     VStack(alignment: .leading, spacing: 3) {
-                        // a person's own name isn't a hint to type over
                         TextField("", text: Binding(get: { names[position] ?? "" }, set: { names[position] = $0 }),
-                                  prompt: Text(verbatim: wallet.cosignerName(position))
-                                    .foregroundColor(wallet.people[position] == nil && wallet.ownPosition != position ? .secondary : .primary))
+                                  prompt: Text(verbatim: wallet.cosignerName(position)))
                             .font(.subheadline.weight(.semibold))
                             .submitLabel(.done)
                         Text(verbatim: MultisigText.shortKey(kpub))
                             .font(.caption.monospaced())
                             .foregroundColor(.secondary)
                     }
-                    Button {
-                        Haptics.selection()
-                        saveNames()
-                        manager.update(walletId) { $0.ownPosition = $0.ownPosition == position ? nil : position }
-                    } label: {
-                        Text(wallet.ownPosition == position ? "Yours" : "Set as Yours")
-                            .font(.caption.weight(.semibold))
-                            .foregroundColor(wallet.ownPosition == position ? .black : .accentColor)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(Capsule().fill(Color.accentColor.opacity(wallet.ownPosition == position ? 1 : 0.18)))
+                    if !allMine {
+                        Button {
+                            Haptics.selection()
+                            saveNames()
+                            manager.update(walletId) { $0.ownPosition = $0.ownPosition == position ? nil : position }
+                        } label: {
+                            Text(wallet.ownPosition == position ? "Yours" : "Set as Yours")
+                                .font(.caption.weight(.semibold))
+                                .foregroundColor(wallet.ownPosition == position ? .black : .accentColor)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 7)
+                                .background(Capsule().fill(Color.accentColor.opacity(wallet.ownPosition == position ? 1 : 0.18)))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(14)
                 .background(glassBackground(cornerRadius: 16))
@@ -767,7 +972,6 @@ struct MultisigWalletView: View {
     @State private var showsSend = false
     @State private var showsKeys = false
     @State private var signing: MultisigSpend?
-    @State private var showsTake = false
     @State private var scanning = false
     @State private var problem: String?
     @State private var toast: String?
@@ -794,12 +998,6 @@ struct MultisigWalletView: View {
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
 
-                if (0..<wallet.group.total).contains(where: { $0 != wallet.ownPosition && wallet.people[$0] == nil && wallet.names[$0, default: ""].isEmpty }) {
-                    ActionSheetRow(title: "Name the Signers", subtitle: "Say who holds each key, so everyone sees whose turn it is to sign.",
-                                   systemImage: "person.badge.plus") { showsKeys = true }
-                        .cardRow()
-                }
-
                 let spends = manager.spends(of: walletId)
                 if !spends.isEmpty {
                     header("Waiting for Signatures")
@@ -812,6 +1010,21 @@ struct MultisigWalletView: View {
                     }
                 }
 
+                if wallet.isAllMine != true {
+                    header("From Another Signer")
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Did someone send you a transaction to sign? Copy their message, then paste it here.")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: 12) {
+                            MultisigButton(title: "Paste Transaction", icon: "doc.on.clipboard") { take(MultisigText.kspt(in: UIPasteboard.general.string ?? "")) }
+                            MultisigButton(title: "Scan", icon: "qrcode.viewfinder") { scanning = true }
+                        }
+                    }
+                    .cardRow()
+                }
+
                 header("Addresses")
                 ForEach(shown) { row($0, wallet: wallet).cardRow() }
             }
@@ -821,9 +1034,7 @@ struct MultisigWalletView: View {
         .navigationTitle(manager.wallet(walletId)?.label ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItemGroup(placement: .navigationBarTrailing) {
-                Button { showsTake = true } label: { Image(systemName: "signature") }
-                    .accessibilityLabel(Text("Sign a Request"))
+            ToolbarItem(placement: .navigationBarTrailing) {
                 Button { showsKeys = true } label: { Image(systemName: "key.horizontal") }
                     .accessibilityLabel(Text("Keys"))
             }
@@ -841,43 +1052,12 @@ struct MultisigWalletView: View {
         }
         .sheet(isPresented: $showsKeys) { MultisigKeysView(walletId: walletId) }
         .sheet(item: $signing, onDismiss: { Task { await load() } }) { MultisigSignView(spendId: $0.id, walletId: walletId) }
-        .sheet(isPresented: $showsTake) {
-            VStack(spacing: 12) {
-                VStack(spacing: 4) {
-                    Text("Sign a Request").font(.headline)
-                    Text("A cosigner made a transaction on another phone and it needs your signature.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                }
-                .padding(.top, 20)
-                ActionSheetRow(title: "Scan Request", subtitle: "Point the camera at the code on their phone.", systemImage: "qrcode.viewfinder") {
-                    showsTake = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { scanning = true }
-                }
-                ActionSheetRow(title: "Paste Request", subtitle: "They sent it to you as text.", systemImage: "doc.on.clipboard") {
-                    showsTake = false
-                    let text = UIPasteboard.general.string ?? ""
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                        take(MultisigManager.kspt(fromText: text))
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
-            .fittedSheetDetent(estimate: 270)
-            .presentationDragIndicator(.visible)
-        }
         .sheet(isPresented: $scanning) {
             MultiFrameQRScannerView(isComplete: { KsptCodec.looksLikeKspt($0) }) { data in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { take(data) }
             }
         }
-        .alert("Couldn't Use That", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: problem ?? "")
-        }
+        .panelNotice("Couldn't Use That", $problem)
     }
 
     private struct ReceiveTarget: Identifiable {
@@ -1370,39 +1550,6 @@ private struct MultisigSummary: View {
 
 @MainActor
 enum MultisigSignText {
-    /// Whose turn it is: "Your turn to sign.", "Ana's turn to sign.", "Ana or Bob can sign next."
-    static func turn(_ transaction: MultisigTransaction, in wallet: MultisigWallet) -> (text: String, isMine: Bool) {
-        if transaction.isComplete { return (AppLocalization.string("Ready. Tap to send it."), true) }
-        let left = (0..<wallet.group.total).filter { !transaction.signers.contains($0) }
-        let mine = wallet.ownPosition.map(left.contains) ?? false
-        let names = left.filter { $0 != wallet.ownPosition }.map { wallet.cosignerName($0) }
-        // as many left as needed: each of them has to
-        let all = left.count <= wallet.group.required - transaction.signers.count
-        if mine, names.isEmpty { return (AppLocalization.string("Your turn to sign."), true) }
-        if !mine, names.count == 1 { return (String(format: AppLocalization.string("%@'s turn to sign."), names[0]), false) }
-        let joined = join(names, all ? AppLocalization.string("%@ and %@") : AppLocalization.string("%@ or %@"))
-        switch (mine, all) {
-        case (true, true): return (String(format: AppLocalization.string("Your turn to sign, and %@'s."), joined), true)
-        case (true, false) where names.count > 1: return (AppLocalization.string("Your turn, or another signer's."), true)
-        case (true, false): return (String(format: AppLocalization.string("Your turn, or %@'s."), joined), true)
-        case (false, true): return (String(format: AppLocalization.string("Waiting for %@."), joined), false)
-        case (false, false): return (String(format: AppLocalization.string("%@ can sign next."), joined), false)
-        }
-    }
-
-    private static func join(_ names: [String], _ last: String) -> String {
-        guard names.count > 1 else { return names.first ?? "" }
-        return String(format: last, names.dropLast().joined(separator: ", "), names[names.count - 1])
-    }
-
-    /// "Ana, Bob": who has signed so far.
-    static func signers(_ transaction: MultisigTransaction, in wallet: MultisigWallet) -> String? {
-        let names = transaction.signers.sorted().map { position in
-            position == wallet.ownPosition ? AppLocalization.string("You") : wallet.cosignerName(position)
-        }
-        return names.isEmpty ? nil : names.joined(separator: ", ")
-    }
-
     static func progress(_ transaction: MultisigTransaction) -> String {
         String(format: AppLocalization.string("%lld of %lld signatures"), locale: AppLocalization.locale,
                Int64(min(transaction.signers.count, transaction.group.required)), Int64(transaction.group.required))
@@ -1420,11 +1567,8 @@ struct MultisigSignView: View {
     @ObservedObject private var manager = MultisigManager.shared
     @State private var scanning = false
     @State private var problem: String?
-    @State private var copied = false
-    @State private var sendsInChat = false
-    @State private var isSendingToChat = false
-    /// Whose signatures the signers' chat has; none when the transaction isn't there.
-    @State private var chatSigners: Set<Int>?
+    /// Another signer added the last signature and sent it.
+    @State private var sentElsewhere = false
     @State private var confirmsDelete = false
     @State private var isSending = false
     @State private var sendError: String?
@@ -1448,42 +1592,41 @@ struct MultisigSignView: View {
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
-        // here, not in the collecting screen: the last signature arriving swaps that one out
-        .sheet(isPresented: $sendsInChat) {
-            if let kspt = current?.spend.kspt { MultisigSendInChatView(message: .request(kspt), walletId: walletId) }
-        }
         .sheet(isPresented: $scanning) {
             MultiFrameQRScannerView(isComplete: { KsptCodec.looksLikeKspt($0) }) { data in
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { take(data) }
             }
         }
-        .alert("Couldn't Use That", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(verbatim: problem ?? "")
-        }
+        .panelNotice("Couldn't Use That", $problem)
         .task {
-            var round = 0
             while !Task.isCancelled {
-                await gather()
-                if round % 8 == 7 { await leaveIfSent() }
-                round += 1
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                guard !Task.isCancelled, finished == nil, !isSending, let now = current else { continue }
+                if await manager.fate(of: now.transaction) == .sent, finished == nil, !isSending { sentElsewhere = true; return }
             }
         }
-        .alert("Delete This Transaction?", isPresented: $confirmsDelete) {
-            Button("Delete", role: .destructive) {
-                if let spend = current?.spend { manager.delete(spend) }
+        .panelQuestion("Already Sent", note: "Another signer has sent this transaction.", isPresented: $sentElsewhere, choices: [
+            .init(title: "OK", icon: "checkmark") {
+                if let current { manager.drop(current.transaction, of: walletId) }
                 dismiss()
-            }
-            Button("Keep", role: .cancel) {}
-        } message: {
-            Text("It's removed from this phone. A cosigner who has a copy with enough signatures could still send it.")
-        }
+            },
+        ])
+        .panelQuestion(
+            "Delete This Transaction?", note: "It's removed from this phone. A cosigner who has a copy with enough signatures could still send it.",
+            isPresented: $confirmsDelete,
+            choices: [
+                .init(title: "Delete", icon: "trash", isDestructive: true) {
+                    if let spend = current?.spend { manager.delete(spend) }
+                    dismiss()
+                },
+                .init(title: "Keep", icon: "tray.and.arrow.down"),
+            ]
+        )
     }
 
     private func collect(_ spend: MultisigSpend, _ transaction: MultisigTransaction) -> some View {
         let signers = transaction.signers
+        let isAllMine = manager.wallet(walletId)?.isAllMine == true
         // Back keeps it, waiting on the wallet's screen; Delete asks first
         return SendStepScreen(title: Text("Sign with KasSigner"), onBack: { dismiss() }, onCancel: { confirmsDelete = true },
                               continueTitle: "Scan Signed Transaction", canContinue: true) {
@@ -1498,32 +1641,29 @@ struct MultisigSignView: View {
                     .padding(.top, 6)
                     AnimatedQRDisplayView(frames: QrFrameChunker.V11.display(spend.kspt, format: QrFrameChunker.V11.formatKspt),
                                           frameDelaySeconds: QrFrameChunker.V11.seconds, displaySize: 270)
-                    Text(signers.isEmpty
-                         ? "Scan this with the first KasSigner. Check what it shows, sign, then scan the code it gives back."
-                         : "Now scan this with another cosigner's KasSigner. It already has the signatures so far.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    MultisigSteps(steps: [
+                        signers.isEmpty ? "Scan this code with a KasSigner."
+                            : isAllMine ? "Pick the next seed on your KasSigner, then scan this code. It has the signatures so far."
+                            : "Scan this code with the next KasSigner, or with the next seed on the same one. It has the signatures so far.",
+                        "Check the amount and the address on its screen, and sign.",
+                        "Tap Scan Signed Transaction below and read the code it shows.",
+                    ])
+                    MultisigNote(text: "If it says No Descriptor, it has forgotten the wallet. Scan the code in the wallet's Keys with it, tap Load, then scan this one.")
                     if let wallet = manager.wallet(walletId) { cosigners(wallet, signers) }
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("A Cosigner Somewhere Else?").font(.headline)
-                        Text("Send it in a group chat with every signer, or to one person. They tap it, sign with their KasSigner and send their signature back, and it's added here by itself.")
-                            .font(.footnote)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    chatButtons(spend, transaction)
-                    HStack(spacing: 12) {
-                        smallButton(copied ? "Copied" : "Copy Request", icon: copied ? "checkmark" : "doc.on.doc") {
-                            UIPasteboard.general.string = MultisigManager.text(of: spend.kspt)
-                            Haptics.success()
-                            copied = true
+                    if !isAllMine {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Signers Somewhere Else").font(.headline)
+                            Text("Copy the transaction and paste it in your chat or group. They copy your message, open this wallet in their K, tap Paste Transaction and sign. Then they copy it again and send it back, and you paste it here.")
+                                .font(.footnote)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 12) {
+                                MultisigCopyButton(title: signers.isEmpty ? "Copy Transaction" : "Copy with Signatures",
+                                                   text: MultisigText.request(spend.kspt, signatures: signers.count, of: transaction.group), isProminent: true)
+                                MultisigButton(title: "Paste Reply", icon: "doc.on.clipboard") { take(MultisigText.kspt(in: UIPasteboard.general.string ?? "")) }
+                            }
                         }
-                        smallButton("Paste Reply", icon: "doc.on.clipboard") {
-                            take(MultisigManager.kspt(fromText: UIPasteboard.general.string ?? ""))
-                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     MultisigSummary(transaction: transaction, walletLabel: manager.wallet(walletId)?.label ?? "", recipientName: spend.recipientName)
                     Text("You can leave this screen: the transaction waits in the wallet until it has every signature.")
@@ -1535,7 +1675,6 @@ struct MultisigSignView: View {
                 .padding(.bottom, 24)
             }
         }
-        .onChange(of: spend.kspt) { _ in copied = false }
     }
 
     private func signerDots(_ done: Int, of needed: Int) -> some View {
@@ -1555,13 +1694,10 @@ struct MultisigSignView: View {
                 HStack(spacing: 10) {
                     Image(systemName: signers.contains(position) ? "checkmark.seal.fill" : "circle.dashed")
                         .foregroundColor(signers.contains(position) ? .green : .secondary)
-                    MultisigSignerPicture(wallet: wallet, position: position, size: 28)
                     Text(verbatim: wallet.cosignerName(position)).font(.subheadline).lineLimit(1)
                     Spacer(minLength: 8)
                     if signers.contains(position) {
                         Text("Signed").font(.caption.weight(.semibold)).foregroundColor(.green)
-                    } else if position == wallet.ownPosition {
-                        Text("Your Turn").font(.caption.weight(.semibold)).foregroundColor(.accentColor)
                     } else {
                         Text("Not Signed Yet").font(.caption).foregroundColor(.secondary)
                     }
@@ -1570,85 +1706,6 @@ struct MultisigSignView: View {
         }
         .padding(14)
         .background(glassBackground(cornerRadius: 16))
-    }
-
-    /// The signers' chat in one tap once it's known, else a pick.
-    @ViewBuilder
-    private func chatButtons(_ spend: MultisigSpend, _ transaction: MultisigTransaction) -> some View {
-        if let chat = manager.wallet(walletId)?.chat, let name = chat.name {
-            let isThere = chatSigners.map { $0.isSuperset(of: transaction.signers) } ?? false
-            Button { send(spend, to: chat) } label: {
-                Label {
-                    Text(verbatim: String(format: AppLocalization.string(isThere ? "In %@" : chatSigners == nil ? "Send to %@" : "Send the New Signature to %@"), name))
-                } icon: {
-                    if isSendingToChat { ProgressView().tint(.black) } else { Image(systemName: isThere ? "checkmark" : "paperplane.fill") }
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(isThere ? .green : .black)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity)
-                .frame(height: 48)
-                .background(Capsule().fill(isThere ? Color.green.opacity(0.15) : Color.accentColor))
-            }
-            .buttonStyle(.plain)
-            .disabled(isThere || isSendingToChat)
-            smallButton("Another Chat", icon: "bubble.left.and.bubble.right") { sendsInChat = true }
-        } else {
-            smallButton("Send in Chat", icon: "bubble.left.and.bubble.right") { sendsInChat = true }
-        }
-    }
-
-    private func send(_ spend: MultisigSpend, to chat: MultisigChat) {
-        guard !isSendingToChat else { return }
-        isSendingToChat = true
-        Task {
-            do {
-                try await chat.send(.request(spend.kspt), people: manager.peopleToShare(walletId))
-                Haptics.success()
-                await gather()
-            } catch {
-                Haptics.error()
-                problem = UserFacingError.message(for: error)
-            }
-            isSendingToChat = false
-        }
-    }
-
-    /// Signatures posted in the signers' chat, added here.
-    private func gather() async {
-        guard finished == nil, let now = current, let chat = manager.wallet(walletId)?.chat else { return }
-        let posted = await chat.gathered(now.transaction, walletId: walletId)
-        chatSigners = posted?.signers
-        // again: a reply may have been scanned meanwhile
-        guard let posted, finished == nil, let current, let merged = try? current.transaction.adding(posted) else { return }
-        try? manager.replace(current.spend, with: merged)
-        Haptics.success()
-    }
-
-    /// Someone else may add the last signature and send it.
-    private func leaveIfSent() async {
-        guard finished == nil, !isSending, let now = current, await manager.fate(of: now.transaction) == .sent, finished == nil else { return }
-        manager.drop(now.transaction, of: walletId)
-        dismiss()
-        try? await Task.sleep(nanoseconds: 600_000_000)
-        MultisigChatRouter.shared.notice = .init(title: AppLocalization.string("Already Sent"),
-                                                 message: AppLocalization.string("This transaction has enough signatures and has been sent."))
-    }
-
-    private func smallButton(_ title: LocalizedStringKey, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: icon)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.accentColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity)
-                .frame(height: 46)
-                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-        }
-        .buttonStyle(.plain)
     }
 
     private func ready(_ spend: MultisigSpend, _ transaction: MultisigTransaction) -> some View {

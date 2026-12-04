@@ -198,7 +198,6 @@
 		PORTB78929596ADE6519BB37 /* PortfolioView.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF55462A3106EB5C03155 /* PortfolioView.swift */; };
 		CSTOB49388CA0454B4561987 /* ColdStorageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */; };
 		MSB0000000000000000000A5 /* MultisigViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A5 /* MultisigViews.swift */; };
-		MSB0000000000000000000A6 /* MultisigChat.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A6 /* MultisigChat.swift */; };
 		CSTOBF0745B146A548022DEE /* ColdStorageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF04AB4EAC9CD6B1909A2 /* ColdStorageManager.swift */; };
 		MSB0000000000000000000A4 /* MultisigManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSF0000000000000000000A4 /* MultisigManager.swift */; };
 		CSTOBD28C9EE64BD22743274 /* ColdStorageSendEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CSTOF0ACA2A71005CDF0B7AD /* ColdStorageSendEngine.swift */; };
@@ -557,7 +556,6 @@
 		PORTF55462A3106EB5C03155 /* PortfolioView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioView.swift; sourceTree = "<group>"; };
 		CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageView.swift; sourceTree = "<group>"; };
 		MSF0000000000000000000A5 /* MultisigViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigViews.swift; sourceTree = "<group>"; };
-		MSF0000000000000000000A6 /* MultisigChat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigChat.swift; sourceTree = "<group>"; };
 		CSTOF04AB4EAC9CD6B1909A2 /* ColdStorageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageManager.swift; sourceTree = "<group>"; };
 		MSF0000000000000000000A4 /* MultisigManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultisigManager.swift; sourceTree = "<group>"; };
 		CSTOF0ACA2A71005CDF0B7AD /* ColdStorageSendEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColdStorageSendEngine.swift; sourceTree = "<group>"; };
@@ -1180,7 +1178,6 @@
 			children = (
 				CSTOF7747ED6B1B0DD50AD47 /* ColdStorageView.swift */,
 				MSF0000000000000000000A5 /* MultisigViews.swift */,
-				MSF0000000000000000000A6 /* MultisigChat.swift */,
 			);
 			path = ColdStorage;
 			sourceTree = "<group>";
@@ -1607,7 +1604,6 @@
 				MSB0000000000000000000A4 /* MultisigManager.swift in Sources */,
 				CSTOB49388CA0454B4561987 /* ColdStorageView.swift in Sources */,
 				MSB0000000000000000000A5 /* MultisigViews.swift in Sources */,
-				MSB0000000000000000000A6 /* MultisigChat.swift in Sources */,
 				PORTB78929596ADE6519BB37 /* PortfolioView.swift in Sources */,
 				PORTB8AB0A710CD9277B99AA /* PortfolioTransactionsView.swift in Sources */,
 				PORTBD547E1941D0F9EB5C54 /* PortfolioPickerHeader.swift in Sources */,

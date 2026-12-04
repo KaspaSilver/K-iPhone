@@ -38,11 +38,12 @@ struct ChatListView: View {
     /// What the list shows, picked from the title (owner, 2026-12-02: one screen with everything, and
     /// the title as its filter; Private Chats, Public Chats and Bots were pages before).
     private enum ListFilter: Hashable, CaseIterable {
-        case all, chats, publicChats, bots
+        case all, chats, groups, publicChats, bots
         var title: String {
             switch self {
             case .all: return "All"
             case .chats: return "Private Chats"
+            case .groups: return "Group Chats"
             case .publicChats: return "Public Chats"
             case .bots: return "Bots"
             }
@@ -51,6 +52,7 @@ struct ChatListView: View {
             switch self {
             case .all: return "tray.full"
             case .chats: return "bubble.left.and.bubble.right"
+            case .groups: return "person.3"
             case .publicChats: return "number"
             case .bots: return "cpu"
             }
@@ -58,12 +60,16 @@ struct ChatListView: View {
         var searchPrompt: LocalizedStringKey {
             switch self {
             case .all, .chats: return "Search chats"
+            case .groups: return "Search group chats"
             case .publicChats: return "Search public chats"
             case .bots: return "Search bots"
             }
         }
-        /// Chats and groups, and Message Requests above them.
         var showsChats: Bool { self == .all || self == .chats }
+        /// Their own filter since 2026-12-03 (owner); Private Chats had them before.
+        var showsGroups: Bool { self == .all || self == .groups }
+        /// People who wrote first and group invites wait in it, above the list.
+        var showsMessageRequests: Bool { showsChats || showsGroups }
         var showsRooms: Bool { self == .all || self == .publicChats }
         var showsBots: Bool { self == .all || self == .bots }
     }
@@ -344,7 +350,7 @@ struct ChatListView: View {
                     selectedContact = nil
                     selectedPublicRoom = nil
                 }
-                if id != nil, !listFilter.showsChats { listFilter = .all }
+                if id != nil, !listFilter.showsGroups { listFilter = .all }
             }
             .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { notification in
                 handleOpenGroupNotification(notification)
@@ -707,7 +713,8 @@ struct ChatListView: View {
     }
 
     /// The floating + in the bottom-right corner: New Chat, New Group Chat and Add Public Chat rise out of it
-    /// (`FloatingActionMenu`, owner 2026-12-02). With only the public chats showing it's Add Public Chat.
+    /// (`FloatingActionMenu`, owner 2026-12-02). With only the groups or the public chats showing it's
+    /// New Group Chat or Add Public Chat.
     private var newButton: some View {
         FloatingActionMenu(
             label: "New",
@@ -723,8 +730,11 @@ struct ChatListView: View {
                 },
             ],
             interceptTap: {
-                guard listFilter == .publicChats else { return false }
-                createOpen = .publicRoom
+                switch listFilter {
+                case .groups: createOpen = .group
+                case .publicChats: createOpen = .publicRoom
+                case .all, .chats, .bots: return false
+                }
                 return true
             }
         )
@@ -963,6 +973,27 @@ struct ChatListView: View {
         .presentationDragIndicator(.visible)
     }
 
+    /// The Group Chats filter with no groups, as Public Chats' empty page.
+    private var emptyGroupsView: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "person.3")
+                .font(.system(size: 44))
+                .foregroundColor(.accentColor)
+            Text("No group chats yet")
+                .font(.headline)
+            Text("Start a group with the people you choose.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                createOpen = .group
+            } label: {
+                Label("New Group Chat", systemImage: "plus")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(32)
+    }
 
     /// The Public Chats page with no rooms (how it starts since 2026-11-26), laid out as
     /// Contacts' empty page: what goes here, and Add Public Chat.
@@ -1134,7 +1165,7 @@ struct ChatListView: View {
         let chats = showsChats ? filteredConversationsCache : []
         let pinnedChats = showsChats ? pins.chats : [:]
         let groupMessages = groupChatService.groupMessages
-        let groups = showsChats ? displayedGroups(pins) : []
+        let groups = listFilter.showsGroups ? displayedGroups(pins) : []
         let groupDates = groups.map { groupMessages[$0.id]?.last?.timestamp ?? $0.createdAt }
         let rooms = listFilter.showsRooms ? displayedRooms(pins) : []
         let bots = listFilter.showsBots ? listedBots(pins) : []
@@ -1444,7 +1475,7 @@ struct ChatListView: View {
     /// The pins the filter lets through, as circles: a tap opens, a hold lifts the circle with its menu.
     private func pinnedCircles(_ pins: Pins) -> [PinnedCircle] {
         var circles: [PinnedCircle] = []
-        if listFilter.showsChats {
+        if listFilter.showsGroups {
             circles += pins.groups.map { group in
                 let cachedUnread = pins.cached[group.id]
                 return PinnedCircle(
@@ -1613,7 +1644,7 @@ struct ChatListView: View {
     private var chatsTabContent: some View {
         // Pinned chats and groups live in the circles row, not the list - except while searching,
         // when the results are the whole match, pinned or not.
-        let onChats = listFilter.showsChats
+        let onChats = listFilter.showsMessageRequests
         let pins = visiblePins
         let circles = pinnedCircles(pins)
         let entries = entries(pins: pins)
@@ -1690,6 +1721,8 @@ struct ChatListView: View {
                     emptyStateView
                         .padding(.top, 120)
                         .allowsHitTesting(false)
+                case .groups:
+                    emptyGroupsView
                 case .publicChats:
                     // tappable, for its Add Public Chat
                     emptyRoomsView
@@ -2663,11 +2696,6 @@ struct ConversationRowContent: View, Equatable {
         // Unwrap a reply envelope first, so a reply's own text (or its attachment, below) is
         // what's previewed rather than the raw `{"type":"reply",...}` JSON.
         let unwrapped = MessageReplyCodec.unwrappedText(content)
-
-        if let multisig = MultisigMessage.preview(of: unwrapped) {
-            Self.previewCache.setObject(multisig as NSString, forKey: key)
-            return multisig
-        }
 
         // A message that is nothing but a link back into KaChat previews as what it OPENS
         // rather than as a raw `kachat://…` URL - matching the rich card the bubble itself

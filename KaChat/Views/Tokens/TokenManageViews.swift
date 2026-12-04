@@ -29,8 +29,8 @@ struct TokenManageView: View {
     /// then Trestly's site inside K (`TrestlyConnectSheet`), for its pool and everything else there.
     @State private var showTrestly = false
     @State private var showVisibility = false
-    /// The ⋮ on an address card: Send to Chatting Address, Combine Coins and Hide.
-    @State private var rowActionsTarget: TokenHolding?
+    /// The cards' ⋮ panel (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var cardMenu = PanelMenu()
     @State private var qrTarget: TokenHolding?
     /// A card's Send.
     @State private var sendTarget: TokenHolding?
@@ -160,6 +160,7 @@ struct TokenManageView: View {
         .overlay(alignment: .bottomTrailing) {
             newAddressButton
         }
+        .overlay { PanelMenuOverlay(menu: cardMenu) }
         .navigationTitle(Text(verbatim: String(format: AppLocalization.string("Manage %@"), token.symbol)))
         .navigationBarTitleDisplayMode(.inline)
         // Address Visibility at the top right, as on Manage Addresses
@@ -176,12 +177,6 @@ struct TokenManageView: View {
         }
         .sheet(isPresented: $showVisibility) {
             TokenAddressVisibilityView(token: token)
-        }
-        .sheet(item: $rowActionsTarget) { holding in
-            rowActionsSheet(holding)
-                // the Chatting Address has only Combine (it can't be sent to itself or hidden)
-                .fittedSheetDetents(CGFloat(110 + rowActionCount(holding) * 82))
-                .presentationDragIndicator(.visible)
         }
         .sheet(item: $sendTarget) { holding in
             TokenSendView(token: token, startFrom: holding)
@@ -332,73 +327,39 @@ struct TokenManageView: View {
                     tokens.objectWillChange.send()
                 }
             }(),
-            // the Chatting Address's ⋮ has only Combine Coins
-            onMore: rowActionCount(holding) == 0 ? nil : { rowActionsTarget = holding }
+            // the Chatting Address's ⋮ has only Combine Coins, so none with one coin
+            more: holding.isChatting && holding.coins <= 1 ? nil : .menu(cardMenu) { moreItems(holding) }
         ) {
             TokenAddressView(token: token, holding: holding)
         }
     }
 
-    /// How many rows a card's ⋮ has: Send to Chatting Address and Hide (not on the Chatting
-    /// Address), and Combine Coins with more than one coin.
-    private func rowActionCount(_ holding: TokenHolding) -> Int {
-        (holding.isChatting ? 0 : 2) + (holding.coins > 1 ? 1 : 0)
-    }
-
-    /// One address's ⋮: Send to Chatting Address, Combine Coins and Hide (Copy, Receive and Rename
-    /// are on the card).
-    private func rowActionsSheet(_ holding: TokenHolding) -> some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 2) {
-                Text(verbatim: holding.label)
-                    .font(.headline)
-                Text(verbatim: "\(holding.address.prefix(14))...\(holding.address.suffix(6))")
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            // as Kaspa's Manage Addresses: this address's kUSDT, the Chatting Address filled in
-            if !holding.isChatting {
-            ActionSheetRow(
-                title: "Send to Chatting Address",
-                subtitle: "Moves kUSDT from this address to your Chatting Address.",
-                systemImage: "arrow.up.circle",
-                isDisabled: holding.units == 0
-            ) {
-                rowActionsTarget = nil
-                DispatchQueue.main.async { sendToChattingTarget = holding }
-            }
-            }
-            // more than one coin: each holds 1.5 KAS, merging them gives the extra back
-            if holding.coins > 1 {
-                ActionSheetRow(
-                    title: "Combine Coins",
-                    subtitle: "Merges its coins into one and gives the extra KAS back.",
-                    systemImage: "arrow.triangle.merge"
-                ) {
-                    rowActionsTarget = nil
-                    DispatchQueue.main.async { combineTarget = holding }
-                }
-            }
-            // as unchecking it in kUSDT Address Visibility; it still counts in the total
-            if !holding.isChatting {
-            ActionSheetRow(
-                title: "Hide Address",
-                subtitle: String(format: AppLocalization.string("Removes it from this list. Re-enable it in %@ Address Visibility."), token.symbol),
-                systemImage: "eye.slash",
-                tint: .orange
-            ) {
-                rowActionsTarget = nil
-                if tokens.isListed(holding, of: token) { tokens.toggleListed(holding, of: token) }
-            }
-            }
-
-            Spacer(minLength: 0)
+    /// What an address's ⋮ offers (Copy, Receive and Rename are on the card).
+    private func moreItems(_ holding: TokenHolding) -> [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        // as Kaspa's Manage Addresses: this address's kUSDT, the Chatting Address filled in
+        if !holding.isChatting, holding.units > 0 {
+            items.append(.init(title: "Send to Chatting Address", hint: "Moves kUSDT from this address to your Chatting Address.",
+                               icon: "arrow.up.circle", showsHint: true) {
+                sendToChattingTarget = holding
+            })
         }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // more than one coin: each holds 1.5 KAS, merging them gives the extra back
+        if holding.coins > 1 {
+            items.append(.init(title: "Combine Coins", hint: "Merges its coins into one and gives the extra KAS back.",
+                               icon: "arrow.triangle.merge", showsHint: true) {
+                combineTarget = holding
+            })
+        }
+        // as unchecking it in kUSDT Address Visibility; it still counts in the total
+        if !holding.isChatting {
+            items.append(.init(title: "Hide Address",
+                               hint: String(format: AppLocalization.string("Removes it from this list. Re-enable it in %@ Address Visibility."), token.symbol),
+                               icon: "eye.slash", showsHint: true) {
+                if tokens.isListed(holding, of: token) { tokens.toggleListed(holding, of: token) }
+            })
+        }
+        return items
     }
 
     /// A new regular address on the list, with Manage Addresses' "Address #n is ready."
@@ -772,8 +733,8 @@ struct TokenAddressView: View {
     @ObservedObject private var tokens = TokenWallet.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
-    @State private var showOptions = false
-    @State private var afterOptions: (() -> Void)?
+    /// The options at the top right (`PanelMenuOverlay` draws them). Held, not observed.
+    @State private var optionsMenu = PanelMenu()
     @State private var showCombine = false
 
     /// The address as it is now (its amount changes after a send).
@@ -833,56 +794,23 @@ struct TokenAddressView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                AddressOptionsButton { showOptions = true }
+                AddressOptionsButton(menu: optionsMenu) { optionItems }
             }
         }
         // Send and Receive are on Manage kUSDT's card (owner, 2026-11-26)
-        .sheet(isPresented: $showOptions, onDismiss: {
-            let next = afterOptions
-            afterOptions = nil
-            next?()
-        }) {
-            optionsSheet
-                .fittedSheetDetents(current.coins > 1 ? 300 : 230)
-                .presentationDragIndicator(.visible)
-        }
+        .overlay { PanelMenuOverlay(menu: optionsMenu) }
         .sheet(isPresented: $showCombine) {
             TokenCombineView(token: token, holding: current)
         }
     }
 
-    private var optionsSheet: some View {
-        VStack(spacing: 0) {
-            Text("Address Actions")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 16)
-            VStack(spacing: 12) {
-                if current.coins > 1 {
-                    ActionSheetRow(
-                        title: "Combine Coins",
-                        subtitle: "Merges its coins into one and gives the extra KAS back.",
-                        systemImage: "arrow.triangle.merge"
-                    ) {
-                        afterOptions = { showCombine = true }
-                        showOptions = false
-                    }
-                }
-                if let url = settingsViewModel.settings.kaspaExplorer.addressURL(for: holding.address) {
-                    ActionSheetRow(
-                        title: "View in Explorer",
-                        subtitle: "This address on the Kaspa explorer.",
-                        systemImage: "safari"
-                    ) {
-                        showOptions = false
-                        UIApplication.shared.open(url)
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            Spacer(minLength: 0)
+    private var optionItems: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if current.coins > 1 {
+            items.append(.init(title: "Combine Coins", hint: "Merges its coins into one and gives the extra KAS back.",
+                               icon: "arrow.triangle.merge", showsHint: true) { showCombine = true })
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        return items + AddressOptions.explorer(settingsViewModel.settings.kaspaExplorer.addressURL(for: holding.address))
     }
 }
 

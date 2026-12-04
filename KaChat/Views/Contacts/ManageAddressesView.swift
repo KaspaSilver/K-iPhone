@@ -15,8 +15,8 @@ struct ManageAddressesView: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     /// Each address's Received switch and the bell tags (publishes only when a switch changes).
     @ObservedObject private var receiveNotifier = AddressActivityNotifier.shared
-    /// The Chatting Address's ⋮: its Received switch.
-    @State private var showChattingActions = false
+    /// The cards' ⋮ panel (`PanelMenuOverlay` draws it). Held, not observed.
+    @State private var cardMenu = PanelMenu()
     /// A pending reload after coin activity (`reloadAfterActivity`).
     @State private var activityReload: Task<Void, Never>?
     /// The reload above is still in its one-second wait (it may be cancelled then, not later).
@@ -60,10 +60,6 @@ struct ManageAddressesView: View {
     /// account's address actions, so it lives with the others rather than as an unlabelled
     /// checklist glyph in the toolbar.
     @State private var showVisibilityManager = false
-    /// The floating +'s half sheet: a regular or a quantum-protected address.
-    @State private var showNewAddressSheet = false
-    /// The half sheet behind a card's ⋮.
-    @State private var addressActionsTarget: SpendingAddressEntry?
     /// Live scan position while discovering, so the actions sheet can count up rather than sit
     /// on a spinner for the half-minute a gap-limit walk takes.
     @State private var discoveryProgress: WalletManager.SpendingDiscoveryProgress?
@@ -113,9 +109,8 @@ struct ManageAddressesView: View {
                 Color.clear.frame(height: 72)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            newAddressButton
-        }
+        .overlay { newAddressButton }
+        .overlay { PanelMenuOverlay(menu: cardMenu) }
         .navigationTitle("Manage Addresses")
         .navigationBarTitleDisplayMode(.inline)
         // Address Visibility at the top right (owner, 2026-11-26), not in a sheet behind the
@@ -131,19 +126,7 @@ struct ManageAddressesView: View {
                 .accessibilityLabel(Text("Address Visibility"))
             }
         }
-        .sheet(item: $addressActionsTarget) { entry in
-            addressRowActionsSheet(entry)
-                .fittedSheetDetent(estimate: rowActionsSheetHeight(entry))
-                .presentationDragIndicator(.visible)
-        }
         .onAppear { receiveNotifier.reloadSpendingSwitchForCurrentWallet() }
-        .sheet(isPresented: $showChattingActions) {
-            if let wallet = walletManager.currentWallet {
-                chattingActionsSheet(wallet.publicAddress)
-                    .fittedSheetDetent(estimate: 190)
-                    .presentationDragIndicator(.visible)
-            }
-        }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
             // Apply the visibility edits to the rows we already have IMMEDIATELY -
             // loadEntries() re-fetches every balance and used-flag, which takes long
@@ -331,8 +314,8 @@ struct ManageAddressesView: View {
             onSend: { showChattingSend = true },
             onReceive: { showChattingReceive = true },
             rename: nil,
-            // its Received switch (owner, 2026-11-28)
-            onMore: { showChattingActions = true },
+            // only its Received switch (owner, 2026-11-28): it can't be hidden or sent to itself
+            more: .menu(cardMenu) { [receiveSwitchItem(wallet.publicAddress, isChatting: true)] },
             notifies: receiveNotifier.ringsOnReceive(wallet.publicAddress, isChatting: true)
         ) {
             ChattingAddressManageView(address: wallet.publicAddress)
@@ -380,9 +363,8 @@ struct ManageAddressesView: View {
                     entries[position].label = trimmed.isEmpty ? nil : trimmed
                 }
             },
-            // The rest (Send to Chatting Address, its Received switch, Hide) in a half sheet. See
-            // `addressRowActionsSheet`.
-            onMore: { addressActionsTarget = entry },
+            // The rest: Send to Chatting Address, its Received switch, Hide.
+            more: .menu(cardMenu) { moreItems(entry) },
             notifies: receiveNotifier.ringsOnReceive(entry.address, isChatting: false)
         ) {
             SpendingAddressTransactionHistoryView(entry: entry)
@@ -430,78 +412,27 @@ struct ManageAddressesView: View {
         }
     }
 
-    /// The floating +: asks which kind of address (owner, 2026-11-26), saying plainly that kUSDT
-    /// can't go to or from a quantum-protected one.
+    /// The floating +: which kind of address, in its own panel (`FloatingActionMenu`, owner 2026-12-03; a
+    /// half sheet before), saying plainly that kUSDT can't go to or from a quantum-protected one.
     private var newAddressButton: some View {
-        Button {
-            Haptics.impact(.light)
-            showNewAddressSheet = true
-        } label: {
-            Group {
-                if isGenerating {
-                    ProgressView()
-                } else {
-                    Image(systemName: "plus")
-                        .font(.scaled(size: 24, weight: .semibold))
-                        .foregroundColor(.accentColor)
-                }
-            }
-            .frame(width: 56, height: 56)
-            .background(
-                Circle()
-                    .fill(.regularMaterial)
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
-                    .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
-            )
-        }
-        .buttonStyle(.plain)
-        // not while a pull-down Discover is still writing the list (audit 2026-11-26)
-        .disabled(isGenerating || isDiscovering)
-        .opacity(isDiscovering ? 0.5 : 1)
-        .padding(.trailing, 20)
-        .padding(.bottom, 16)
-        .accessibilityLabel(Text("New Address"))
-        .sheet(isPresented: $showNewAddressSheet) {
-            newAddressSheet
-                .fittedSheetDetents(285)
-                .presentationDragIndicator(.visible)
-        }
-    }
-
-    /// Regular or quantum-protected. Both rows say what they're for; the warning repeats it.
-    private var newAddressSheet: some View {
-        VStack(spacing: 12) {
-            Text("New Address")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "Regular Address",
-                subtitle: "Works with everything: Kaspa and kUSDT.",
-                systemImage: "plus.circle"
-            ) {
-                showNewAddressSheet = false
-                generateNew(quantum: false)
-            }
-            ActionSheetRow(
-                title: "Quantum-Protected Address",
-                subtitle: "Keeps its key hidden until it spends. Kaspa only.",
-                systemImage: "shield"
-            ) {
-                showNewAddressSheet = false
-                generateNew(quantum: true)
-            }
-            Label("kUSDT can't be sent to or received on a quantum-protected address.",
-                  systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote.weight(.semibold))
-                .foregroundColor(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 2)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        FloatingActionMenu(
+            label: "New Address",
+            width: 312,
+            items: [
+                .init(title: "Regular Address", hint: "Works with everything: Kaspa and kUSDT.",
+                      icon: "plus", showsHint: true) {
+                    generateNew(quantum: false)
+                },
+                .init(title: "Quantum-Protected Address", hint: "Keeps its key hidden until it spends. Kaspa only.",
+                      icon: "shield", showsHint: true) {
+                    generateNew(quantum: true)
+                },
+            ],
+            warning: "kUSDT can't be sent to or received on a quantum-protected address.",
+            isBusy: isGenerating,
+            // not while a pull-down Discover is still writing the list (audit 2026-11-26)
+            isDisabled: isDiscovering
+        )
     }
 
     /// While a pull-down scan runs: how far it is, under the Total Balance.
@@ -525,93 +456,42 @@ struct ManageAddressesView: View {
         }
     }
 
-    /// Rows vary by address, so the detent has to as well - see `addressRowActionsSheet`.
-    private func rowActionsSheetHeight(_ entry: SpendingAddressEntry) -> CGFloat {
-        // Copy, Send, Receive and Rename are on the card itself (owner, 2026-11-26).
-        let rows = 3
-        return CGFloat(120 + rows * 62)
-    }
-
-    /// The half sheet behind one address row's ellipsis, replacing the menu that was there.
-    private func addressRowActionsSheet(_ entry: SpendingAddressEntry) -> some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 2) {
-                Text(entry.displayLabel)
-                    .font(.headline)
-                Text(entry.shortAddress)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            // Send Kaspa from this address with the Chatting Address already the recipient
-            ActionSheetRow(
-                title: "Send to Chatting Address",
-                subtitle: "Moves Kaspa from this address to your Chatting Address.",
-                systemImage: "arrow.up.circle",
-                isDisabled: entry.balanceSompi == 0
-            ) {
-                addressActionsTarget = nil
-                DispatchQueue.main.async { sendToChattingTarget = entry }
-            }
-            receiveSwitchRow(entry.address, isChatting: false) { addressActionsTarget = nil }
-            // Hide straight from the row - same effect as unchecking it in Address Visibility,
-            // without opening that screen. Any address, funded too: it comes back from there.
-            ActionSheetRow(
-                title: "Hide Address",
-                subtitle: "Removes it from this list. Re-enable it in Address Visibility.",
-                systemImage: "eye.slash",
-                tint: .orange
-            ) {
-                addressActionsTarget = nil
-                hideAddress(entry)
-            }
-
-            Spacer(minLength: 0)
+    /// What an address's ⋮ offers: what isn't on the card itself.
+    private func moreItems(_ entry: SpendingAddressEntry) -> [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if entry.balanceSompi > 0 {
+            items.append(.init(title: "Send to Chatting Address", hint: "Moves Kaspa from this address to your Chatting Address.",
+                               icon: "arrow.up.circle", showsHint: true) {
+                sendToChattingTarget = entry
+            })
         }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        items.append(receiveSwitchItem(entry.address, isChatting: false))
+        // As unchecking it in Address Visibility. Any address, funded too: it comes back from there.
+        items.append(.init(title: "Hide Address", hint: "Removes it from this list. Re-enable it in Address Visibility.",
+                           icon: "eye.slash", showsHint: true) {
+            hideAddress(entry)
+        })
+        return items
     }
 
-    /// The Chatting Address's ⋮: only its Received switch (it can't be hidden or sent to itself).
-    private func chattingActionsSheet(_ address: String) -> some View {
-        VStack(spacing: 12) {
-            Text("Chatting Address")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            receiveSwitchRow(address, isChatting: true) { showChattingActions = false }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    /// Turns one address's Received notification off or on (owner, 2026-11-28). Only the ping:
-    /// the receive still goes in Profile's bell. When notifications or Address Activity are off
-    /// app-wide, turning it on says so.
-    private func receiveSwitchRow(_ address: String, isChatting: Bool, close: @escaping () -> Void) -> some View {
+    /// Turns one address's Received notification off or on (owner, 2026-11-28), its place in
+    /// Profile's bell with it. When notifications or Address Activity are off app-wide, it says so.
+    private func receiveSwitchItem(_ address: String, isChatting: Bool) -> FloatingActionMenu.Item {
         let on = receiveNotifier.isAddressSwitchOn(address)
-        let appWideOff = !receiveNotifier.ringsOnReceive(address, isChatting: isChatting) && on
-        let subtitle: String
-        if on {
-            subtitle = AppLocalization.string(isChatting
+        let hint: String
+        if on, !receiveNotifier.ringsOnReceive(address, isChatting: isChatting) {
+            hint = "Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now."
+        } else if on {
+            hint = isChatting
                 ? "Stops the notification when Kaspa is sent to this address outside a chat. It isn't listed in Notifications either."
-                : "Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either.")
+                : "Stops the notification when Kaspa arrives on this address. It isn't listed in Notifications either."
         } else {
-            subtitle = AppLocalization.string("Notifies you when Kaspa arrives on this address.")
+            hint = "Notifies you when Kaspa arrives on this address."
         }
-        return ActionSheetRow(
-            title: on ? "Turn Off Notifications" : "Turn On Notifications",
-            subtitle: appWideOff
-                ? AppLocalization.string("Received notifications are off in Settings > Notifications > Wallet, so this address doesn't notify now.")
-                : subtitle,
-            systemImage: on ? "bell.slash" : "bell"
-        ) {
+        return .init(title: on ? "Turn Off Notifications" : "Turn On Notifications", hint: hint,
+                     icon: on ? "bell.slash" : "bell", showsHint: true) {
             receiveNotifier.setAddressSwitch(!on, for: address)
             Haptics.success()
-            close()
         }
     }
 
@@ -1076,6 +956,15 @@ enum ManagedAddressCardAmount {
     }
 }
 
+/// An address card's top-right button.
+enum ManagedAddressMore {
+    /// The ⋮: the address's other actions, in the app's panel (owner, 2026-12-03), which the screen
+    /// draws with `PanelMenuOverlay`.
+    case menu(PanelMenu, () -> [FloatingActionMenu.Item])
+    /// Hides the address at once: Cold Storage, where Hide is the only other action (owner, 2026-11-27).
+    case hide(() -> Void)
+}
+
 /// One address on Manage Addresses (owner, 2026-11-26): drawn like the Total Balance card, with
 /// its name, balance, worth in your currency and Used / Unused, then Copy, Send, Receive and
 /// Rename, and "Tap to View History" (the whole card opens the address's page, where the full
@@ -1102,11 +991,8 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
     /// Rename in place (owner, 2026-11-27): Rename turns the name into a text field with the
     /// keyboard up, and each keystroke is saved. Nil for the Chatting Address, which keeps its name.
     let rename: InlineRename?
-    /// The ⋮: the address's other actions. Nil for none.
-    let onMore: (() -> Void)?
-    /// The top-right button hides the address at once (an eye with a slash) instead of opening
-    /// the ⋮ sheet: Cold Storage, where Hide is the only other action (owner, 2026-11-27).
-    var moreIsHide = false
+    /// Its top-right button. Nil for none.
+    let more: ManagedAddressMore?
     /// Whether a receive here rings (owner, 2026-11-28): a bell tag beside Used / Unused, slashed
     /// when it doesn't. Nil leaves the tag off.
     var notifies: Bool? = nil
@@ -1143,20 +1029,24 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                     }
                     nameAccessory()
                     Spacer(minLength: 4)
-                    if let onMore {
+                    switch more {
+                    case .menu(let menu, let items):
+                        PanelMenuDots(menu: menu, items: items)
+                    case .hide(let hide):
                         Button {
                             Haptics.impact(.light)
-                            onMore()
+                            hide()
                         } label: {
-                            Image(systemName: moreIsHide ? "eye.slash" : "ellipsis")
-                                .font(.scaled(size: moreIsHide ? 16 : 18, weight: .bold))
-                                .rotationEffect(.degrees(moreIsHide ? 0 : 90))
+                            Image(systemName: "eye.slash")
+                                .font(.scaled(size: 16, weight: .bold))
                                 .foregroundColor(.secondary)
                                 .frame(width: 30, height: 30)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text(moreIsHide ? "Hide Address" : "More"))
+                        .accessibilityLabel(Text("Hide Address"))
+                    case nil:
+                        EmptyView()
                     }
                 }
                 // Its own line under the name, above the balance (owner, 2026-11-30): beside the
@@ -2232,10 +2122,9 @@ struct SpendingAddressTransactionHistoryView: View {
     /// (a tapped address-activity notification).
     var showsSendReceive = false
 
-    @State private var showAddressActions = false
+    /// The options at the top right (`PanelMenuOverlay` draws them). Held, not observed.
+    @State private var optionsMenu = PanelMenu()
     @State private var showPublicKeySheet = false
-    /// What a row of the options sheet opens next, run from its onDismiss.
-    @State private var afterAddressActions: (() -> Void)?
 
     /// The tapped transaction, while its action chooser is up.
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
@@ -2293,6 +2182,23 @@ struct SpendingAddressTransactionHistoryView: View {
         tab == .kachatDomains ? "Usernames" : tab.rawValue
     }
 
+    private var optionItems: [FloatingActionMenu.Item] {
+        var items = [AddressOptions.privateKey {
+            if settingsViewModel.settings.biometricSpendingKeyEnabled {
+                DeviceAuth.authenticate(reason: "Unlock to view this address's private key") {
+                    showPrivateKeySheet = true
+                }
+            } else {
+                showPrivateKeySheet = true
+            }
+        }]
+        // A quantum address keeps its key hidden until it spends: that's the point of it.
+        if !WalletManager.isQuantumIndex(entry.index) {
+            items.append(AddressOptions.publicKey { showPublicKeySheet = true })
+        }
+        return items + AddressOptions.explorer(settingsViewModel.settings.kaspaExplorer.addressURL(for: entry.address))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             KaspaAddressBalanceCard(label: entry.displayLabel, address: entry.address, sompi: entry.balanceSompi)
@@ -2316,43 +2222,10 @@ struct SpendingAddressTransactionHistoryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                AddressOptionsButton { showAddressActions = true }
+                AddressOptionsButton(menu: optionsMenu) { optionItems }
             }
         }
-        .sheet(isPresented: $showAddressActions, onDismiss: {
-            let next = afterAddressActions
-            afterAddressActions = nil
-            next?()
-        }) {
-            let sheet = AddressActionsSheet(
-                // A quantum address keeps its key hidden until it spends: that's the point of it.
-                showsPublicKey: !WalletManager.isQuantumIndex(entry.index),
-                explorerURL: settingsViewModel.settings.kaspaExplorer.addressURL(for: entry.address),
-                onViewPrivateKey: {
-                    afterAddressActions = {
-                        if settingsViewModel.settings.biometricSpendingKeyEnabled {
-                            DeviceAuth.authenticate(reason: "Unlock to view this address's private key") {
-                                showPrivateKeySheet = true
-                            }
-                        } else {
-                            showPrivateKeySheet = true
-                        }
-                    }
-                    showAddressActions = false
-                },
-                onViewPublicKey: {
-                    afterAddressActions = { showPublicKeySheet = true }
-                    showAddressActions = false
-                },
-                onViewInExplorer: { url in
-                    showAddressActions = false
-                    UIApplication.shared.open(url)
-                }
-            )
-            sheet
-                .fittedSheetDetent(estimate: sheet.height)
-                .presentationDragIndicator(.visible)
-        }
+        .overlay { PanelMenuOverlay(menu: optionsMenu) }
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: entry.address, note: "This is the public half of this address. It cannot spend anything.")
         }

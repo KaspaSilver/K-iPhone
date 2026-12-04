@@ -195,8 +195,9 @@ enum MultisigImport {
         return read(text)
     }
 
+    /// Read wherever it stands in the text: pasted from a chat it may have words around it.
     static func read(_ raw: String) -> Result<MultisigImport, MultisigGroup.GroupError> {
-        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = MultisigText.code(in: raw)
         if text.hasPrefix("[") {
             let fingerprint = text.dropFirst().prefix(8)
             let rest = text.dropFirst(9)
@@ -225,5 +226,71 @@ enum MultisigImport {
     private static func checked(_ body: Data) -> String {
         let sum = Data(SHA256.hash(data: Data(SHA256.hash(data: body)))).prefix(4)
         return Base58.encode(body + sum)
+    }
+}
+
+/// What multisig's Copy buttons put on the clipboard and its Paste buttons read: ordinary text for any chat,
+/// group or note (owner, 2026-12-03: no chat integration, only copy and paste). A `#` line on top says what it
+/// is; KasSigner's own files start with one too, and readers skip it. Nothing pasted is trusted:
+/// `MultisigGroup` and `MultisigTransaction` check all of it.
+enum MultisigText {
+    /// The key with the path that makes it a multisig one. Its seed's fingerprint isn't known here: zeros.
+    static func key(_ kpub: String) -> String {
+        "# \(AppLocalization.string("Multisig key"))\n[00000000/45'/111111'/0']\(kpub)"
+    }
+
+    static func wallet(_ group: MultisigGroup) -> String {
+        "# \(AppLocalization.string("Multisig wallet")), \(group.title)\n\(group.descriptor)"
+    }
+
+    /// The transaction with the signatures so far, in base64: a third shorter than hex.
+    static func request(_ kspt: Data, signatures: Int, of group: MultisigGroup) -> String {
+        let progress = String(format: AppLocalization.string("%lld of %lld signatures"), locale: AppLocalization.locale,
+                              Int64(min(signatures, group.required)), Int64(group.required))
+        return "# \(AppLocalization.string("Multisig transaction")), \(progress)\n\(kspt.base64EncodedString())"
+    }
+
+    /// Whatever a person somewhere else needs to do to get their key here.
+    static func invite(required: Int, total: Int) -> String {
+        String(format: AppLocalization.string("I'm setting up a %lld of %lld multisig wallet and need your KasSigner's key. In K, open Wallet > Cold Storage > Multisig Wallet > Someone Else Is Making It. Scan your key, tap Copy My Key and paste it here. I'll send you the finished wallet once I have every key."),
+               locale: AppLocalization.locale, Int64(required), Int64(total))
+    }
+
+    static func shortKey(_ kpub: String) -> String { "\(kpub.prefix(10))…\(kpub.suffix(8))" }
+
+    // MARK: Reading
+
+    /// The descriptor, else the first key, else the text itself.
+    static func code(in raw: String) -> String {
+        let text = straight(raw)
+        if let start = text.range(of: MultisigGroup.descriptorPrefix), let end = text.range(of: ")", range: start.upperBound..<text.endIndex) {
+            // a chat or a mail can have broken it over lines
+            return text[start.lowerBound..<end.upperBound].filter { !$0.isWhitespace }
+        }
+        return keys(in: raw).first ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Every key in a text, with its path when it has one: several people's answers copied together.
+    static func keys(in raw: String) -> [String] {
+        let text = straight(raw)
+        let range = NSRange(text.startIndex..., in: text)
+        return keyPattern.matches(in: text, range: range).compactMap { Range($0.range, in: text).map { String(text[$0]) } }
+    }
+
+    static func kspt(in raw: String) -> Data? {
+        let lines = raw.split(whereSeparator: \.isNewline).filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+        // whole first (broken over lines), then any single word of it
+        for candidate in [String(lines.joined().filter { !$0.isWhitespace })] + lines.joined(separator: " ").split(whereSeparator: \.isWhitespace).map(String.init) {
+            // hex is also valid base64, so it's tried first
+            if let data = Data(hexString: candidate) ?? Data(base64Encoded: candidate), KsptCodec.looksLikeKspt(data) { return data }
+        }
+        return nil
+    }
+
+    private static let keyPattern = try! NSRegularExpression(pattern: "(\\[[0-9a-fA-F]{8}/[0-9'/]+\\])?kpub[1-9A-HJ-NP-Za-km-z]{100,120}")
+
+    /// Keyboards and notes turn the path's ' into a curly one.
+    private static func straight(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'").replacingOccurrences(of: "\u{2032}", with: "'")
     }
 }

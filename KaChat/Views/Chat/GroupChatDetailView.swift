@@ -3167,13 +3167,6 @@ private struct GroupMessageBubbleRow: View {
                             onSelect: onSelect
                         )
                         .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId.wrappedValue = message.id })
-                    } else if let multisig = MultisigMessage.kind(of: displayContent) {
-                        MultisigMessageCard(
-                            text: displayContent, kind: multisig, isOutgoing: message.isOutgoing, txId: message.txId,
-                            chat: .group(group.id),
-                            onReply: onReply, onSelect: onSelect,
-                            onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil
-                        )
                     } else if let internalLink {
                         // A link into KaChat: the card IS the message, exactly as in 1:1 chats -
                         // text around the link is not drawn.

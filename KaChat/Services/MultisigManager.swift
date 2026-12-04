@@ -12,12 +12,6 @@ struct MultisigWallet: Codable, Identifiable, Equatable {
     var ownPosition: Int?
     /// What each cosigner is called here, by position.
     var names: [Int: String] = [:]
-    /// The K address behind each key, by position: picked on Keys, or from the signers' chat (who posted the
-    /// key, or what another signer's wallet or transaction says). Never this person's own (`ownPosition`).
-    private(set) var signerAddresses: [Int: String]?
-    /// Those picked by hand, or who posted the key themselves: no later message changes them.
-    private(set) var pickedSigners: Set<Int>?
-    var people: [Int: String] { signerAddresses ?? [:] }
     /// Receive addresses shown on the person's own branch (0 to this one).
     var lastReceive: UInt32 = 0
     /// The next change address on it: one is never used twice by this phone.
@@ -29,9 +23,8 @@ struct MultisigWallet: Codable, Identifiable, Equatable {
     var historyWasRead: Bool?
     var addedAt = Date()
     var notifyOnReceive = true
-    /// Where its signers talk: a transaction to sign goes there in one tap, and signatures posted there are
-    /// added by themselves.
-    var chat: MultisigChat?
+    /// Every key is this person's (usually several seeds on one KasSigner): nobody else to copy anything to.
+    var isAllMine: Bool?
 
     /// The branch addresses are handed out on.
     var branch: UInt32 { UInt32(ownPosition ?? 0) }
@@ -75,26 +68,9 @@ struct MultisigWallet: Codable, Identifiable, Equatable {
         place.index <= (highest[place.cosigner * 2 + place.chain].map { $0 + 1 } ?? 0) + Self.gap - 1
     }
 
-    /// `firm`: picked by hand, or the person posted that key: only another pick by hand changes it.
-    mutating func setPerson(_ address: String?, at position: Int, byHand: Bool, firm: Bool = false) {
-        let held = pickedSigners ?? []
-        guard (0..<group.total).contains(position), byHand || !held.contains(position) else { return }
-        var all = people
-        if let address {
-            let others = all.filter { $0.key != position && $0.value == address }.map(\.key)
-            // one person, one key: a message can't take someone from the key they're firmly on
-            if !byHand, others.contains(where: held.contains) { return }
-            for other in others { all[other] = nil }
-        }
-        all[position] = address
-        signerAddresses = all
-        if byHand || firm { pickedSigners = held.union([position]) }
-    }
-
     @MainActor
     func cosignerName(_ position: Int) -> String {
         if let name = names[position], !name.isEmpty { return name }
-        if position != ownPosition, let address = people[position] { return ContactsManager.shared.displayName(for: address) }
         if position == ownPosition { return AppLocalization.string("Your KasSigner") }
         // from 0, as a KasSigner numbers them
         return String(format: AppLocalization.string("Cosigner %lld"), locale: AppLocalization.locale, Int64(position))
@@ -183,7 +159,7 @@ final class MultisigManager: ObservableObject {
     /// Delete Account: everything of one account's.
     func removeAllData(forWalletAddress address: String) {
         let address = address.lowercased()
-        for key in [Self.walletsKey, Self.spendsKey, Self.balancesKey, Self.ownKeysKey] {
+        for key in [Self.walletsKey, Self.spendsKey, Self.balancesKey, Self.ownKeysKey, Self.draftKey] {
             UserDefaults.standard.removeObject(forKey: key + address)
         }
         if account == address {
@@ -196,6 +172,7 @@ final class MultisigManager: ObservableObject {
     private static let spendsKey = "kachat_multisig_spends_"
     private static let balancesKey = "kachat_multisig_balances_"
     private static let ownKeysKey = "kachat_multisig_own_keys_"
+    private static let draftKey = "kachat_multisig_draft_"
 
     private func load<T: Decodable>(_ type: T.Type, key: String) -> T? {
         guard let account, let data = UserDefaults.standard.data(forKey: key + account) else { return nil }
@@ -223,15 +200,17 @@ final class MultisigManager: ObservableObject {
 
     /// The same keys and signatures needed are the same wallet: adding it again only names it.
     @discardableResult
-    func add(_ group: MultisigGroup, label: String, ownPosition: Int?, names: [Int: String] = [:]) -> MultisigWallet {
+    func add(_ group: MultisigGroup, label: String, ownPosition: Int?, isAllMine: Bool = false) -> MultisigWallet {
         let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if let at = wallets.firstIndex(where: { $0.group == group }) {
             if !name.isEmpty { wallets[at].label = name }
             if let ownPosition { wallets[at].ownPosition = ownPosition }
+            if isAllMine { wallets[at].isAllMine = true }
             saveWallets()
             return wallets[at]
         }
-        let wallet = MultisigWallet(label: name.isEmpty ? nextLabel : name, group: group, ownPosition: ownPosition, names: names)
+        var wallet = MultisigWallet(label: name.isEmpty ? nextLabel : name, group: group, ownPosition: ownPosition)
+        if isAllMine { wallet.isAllMine = true }
         wallets.append(wallet)
         saveWallets()
         return wallet
@@ -262,73 +241,36 @@ final class MultisigManager: ObservableObject {
         save(Dictionary(uniqueKeysWithValues: balances.map { ($0.key.uuidString, $0.value) }), key: Self.balancesKey)
     }
 
-    /// Keys of this person's sent to whoever is making a wallet: when that wallet comes back, K knows which of
-    /// its keys is theirs.
+    /// Keys of this person's, copied for whoever is making a wallet: when that wallet comes back, K knows which
+    /// of its keys is theirs. The last one is the newest.
     func rememberOwnKey(_ kpub: String) {
-        let keys = load([String].self, key: Self.ownKeysKey) ?? []
-        if !keys.contains(kpub) { save(keys + [kpub], key: Self.ownKeysKey) }
+        let keys = (load([String].self, key: Self.ownKeysKey) ?? []).filter { $0 != kpub }
+        save(keys + [kpub], key: Self.ownKeysKey)
+    }
+
+    var newestOwnKey: String? { load([String].self, key: Self.ownKeysKey)?.last }
+
+    // MARK: One still being put together
+
+    /// A wallet waiting for other people's keys, which can take days: kept until it's made or started over.
+    struct Draft: Codable, Equatable {
+        var required: Int
+        var total: Int
+        var mine: String?
+        var others: [String]
+        var count: Int { (mine == nil ? 0 : 1) + others.count }
+    }
+
+    var draft: Draft? {
+        get { load(Draft.self, key: Self.draftKey) }
+        set {
+            if let newValue { save(newValue, key: Self.draftKey) } else if let account { UserDefaults.standard.removeObject(forKey: Self.draftKey + account) }
+        }
     }
 
     func ownKey(in group: MultisigGroup) -> String? { group.kpubs.first(where: isOwnKey) }
 
     func isOwnKey(_ kpub: String) -> Bool { (load([String].self, key: Self.ownKeysKey) ?? []).contains(kpub) }
-
-    /// Ties a wallet to the chat its signers use, and names its cosigners after who posted each key there. Once
-    /// it has one, only picking another by hand changes it: a card forwarded somewhere else doesn't.
-    func link(_ id: UUID, to chat: MultisigChat, chosen: Bool = false) {
-        update(id, watchChanged: false) { wallet in
-            if chosen || wallet.chat?.name == nil { wallet.chat = chat }
-        }
-        learnPeople(id, from: chat)
-    }
-
-    /// Who holds which key, as the chat says: who posted each key, for good; for keys nobody posted, the newest
-    /// wallet or transaction of another signer that names them. Nobody picked by hand changes, only the wallet's
-    /// own chat counts, and it never says which key is this person's.
-    func learnPeople(_ id: UUID, from chat: MultisigChat) {
-        guard let wallet = wallet(id), wallet.chat == chat else { return }
-        let own = WalletManager.shared.currentWallet?.publicAddress.lowercased()
-        var posters: [Int: String] = [:]
-        for (kpub, posted) in chat.keys {
-            if let position = wallet.group.position(of: kpub), let sender = posted.isOutgoing ? own : posted.sender?.lowercased() { posters[position] = sender }
-        }
-        let signers = Set(posters.values).union(wallet.people.values)
-        var named: [Int: String] = [:]
-        // a chat can be about several wallets: only messages about this one
-        for posted in chat.posted([.request, .wallet]) where !posted.isOutgoing {
-            guard let sender = posted.sender?.lowercased(), signers.isEmpty || signers.contains(sender) else { continue }
-            let people = MultisigMessage.people(in: posted.text)
-            guard !people.isEmpty, MultisigRequestReader.isAbout(posted.text, wallet: wallet) else { continue }
-            named.merge(people) { _, newer in newer }
-        }
-        guard !posters.isEmpty || !named.isEmpty else { return }
-        update(id, watchChanged: false) { wallet in
-            for position in 0..<wallet.group.total where position != wallet.ownPosition {
-                if let poster = posters[position] {
-                    if poster != own { wallet.setPerson(poster, at: position, byHand: false, firm: true) }
-                } else if let address = named[position], address != own {
-                    wallet.setPerson(address, at: position, byHand: false)
-                }
-            }
-        }
-    }
-
-    func setPerson(_ address: String?, at position: Int, in id: UUID) {
-        update(id, watchChanged: false) { wallet in
-            wallet.setPerson(address?.lowercased(), at: position, byHand: true)
-            // the name picked replaces one typed before
-            wallet.names[position] = nil
-            if address != nil, wallet.ownPosition == position { wallet.ownPosition = nil }
-        }
-    }
-
-    /// What goes with a wallet or a transaction sent in a chat, this person's own key included.
-    func peopleToShare(_ id: UUID) -> [Int: String] {
-        guard let wallet = wallet(id) else { return [:] }
-        var people = wallet.people
-        if let position = wallet.ownPosition { people[position] = WalletManager.shared.currentWallet?.publicAddress.lowercased() }
-        return people
-    }
 
     // MARK: What became of one
 
@@ -725,21 +667,6 @@ final class MultisigManager: ObservableObject {
             fates[txId] = (.sent, Date())
             AddressActivityNotifier.shared.markOwnTransaction(txId)
         }
-        MultisigChatRouter.shared.changed.send(transaction.txId)
         return txId
-    }
-
-    // MARK: A request as text
-
-    /// What Copy Request puts on the clipboard, to send a cosigner somewhere else: the KSPT in hex.
-    nonisolated static func text(of kspt: Data) -> String { kspt.hexString }
-
-    nonisolated static func kspt(fromText text: String) -> Data? {
-        // a message copied out of a chat may start with a line of names
-        let body = text.hasPrefix("#") ? text.drop { !$0.isNewline } : text[...]
-        let packed = String(body.filter { !$0.isWhitespace })
-        // hex is also valid base64, so it's tried first; a chat's own form is base64 (`MultisigMessage`)
-        guard let data = Data(hexString: packed) ?? Data(base64Encoded: packed), KsptCodec.looksLikeKspt(data) else { return nil }
-        return data
     }
 }

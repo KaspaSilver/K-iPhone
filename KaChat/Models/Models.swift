@@ -1010,7 +1010,6 @@ enum MessageReplyCodec {
             // same way the NSE's `reactionPreviewText` does for push bodies.
             return "Reacted \(reaction.emoji)"
         }
-        if let multisig = MultisigMessage.preview(of: unwrapped) { return multisig }
         if VoiceMessageSniff.isVoiceMessage(unwrapped) {
             return "🎤 Audio message"
         }
