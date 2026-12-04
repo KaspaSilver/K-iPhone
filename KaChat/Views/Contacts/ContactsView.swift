@@ -999,7 +999,7 @@ struct WithdrawKaspaView: View {
     @State private var ruleHold: WaitingPeriodManager.Hold?
     /// How long they have to open it, or the day picked instead.
     @State private var giftLifetime: TimeInterval? = KaspaGift.usualLifetime
-    @State private var giftDay = Date().addingTimeInterval(14 * 86_400)
+    @State private var giftDay = Self.earliestGiftDay
 
     /// The request this send pays, if any (`paymentRequest`, or one pasted in).
     @State private var activeRequest: PaymentRequest?
@@ -1502,6 +1502,7 @@ struct WithdrawKaspaView: View {
                 Text("How long do they have to open it?")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+                ScrollViewReader { scroller in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(KaspaGift.lifetimes, id: \.self) { lifetime in
@@ -1509,11 +1510,20 @@ struct WithdrawKaspaView: View {
                                 giftLifetime = lifetime
                                 makeGift()
                             }
+                            .id(lifetime)
                         }
                         lifetimePill(giftLifetime == nil ? KaspaGiftText.shortDay(gift?.link.expiresAt ?? UInt64(giftExpiry.timeIntervalSince1970) * 1000)
-                                     : AppLocalization.string("Choose a Date"), isPicked: giftLifetime == nil) { go(to: .expiry) }
+                                     : AppLocalization.string("Choose a Date"), isPicked: giftLifetime == nil) {
+                            // no date picked yet: the calendar opens on today (owner, 2026-12-04)
+                            if giftLifetime != nil { giftDay = Self.earliestGiftDay }
+                            go(to: .expiry)
+                        }
+                        .id(TimeInterval(0))
                     }
                     .padding(.horizontal, 20)
+                }
+                // the one picked in view, whichever it is
+                .onAppear { scroller.scrollTo(giftLifetime ?? 0, anchor: .center) }
                 }
             }
         }
@@ -1548,13 +1558,16 @@ struct WithdrawKaspaView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     SendStepQuestion(text: "How long do they have to open it?")
-                    DatePicker("Choose a Date", selection: $giftDay,
-                               in: Date().addingTimeInterval(3600)...Date().addingTimeInterval(KaspaGift.longest))
-                        .datePickerStyle(.graphical)
-                        .labelsHidden()
-                        .environment(\.locale, AppLocalization.locale)
+                    QuarterHourCalendar(date: $giftDay, range: Self.earliestGiftDay...Date().addingTimeInterval(KaspaGift.longest))
                         .padding(10)
                         .background(sendKaspaGlass(cornerRadius: 16))
+                    // the calendar is when it ends, not now
+                    if let ends = KaspaGiftManager.shared.freeExpiry(from: pickedGiftDay) {
+                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(ends)))
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -1564,7 +1577,17 @@ struct WithdrawKaspaView: View {
     }
 
     private var giftExpiry: Date {
-        giftLifetime.map { Date().addingTimeInterval($0) } ?? max(giftDay, Date().addingTimeInterval(3600))
+        giftLifetime.map { Date().addingTimeInterval($0) } ?? pickedGiftDay
+    }
+
+    /// The day and time picked, unless it's all but here by now.
+    private var pickedGiftDay: Date {
+        giftDay > Date().addingTimeInterval(KaspaGift.shortest / 2) ? giftDay : Self.earliestGiftDay
+    }
+
+    /// The first quarter of an hour at least five minutes away.
+    private static var earliestGiftDay: Date {
+        Date(timeIntervalSince1970: Double(KaspaGiftSlots.quarter(from: Date().addingTimeInterval(KaspaGift.shortest))) / 1000)
     }
 
     /// What it all was for: the code to scan beside you, and the link for anyone else.
@@ -2141,6 +2164,11 @@ struct WithdrawKaspaView: View {
         }
         isSending = true
         errorMessage = nil
+        // left on the Review until a gift for a few minutes was nearly over: its time starts again
+        if let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2, !makeGift() {
+            isSending = false
+            return
+        }
         let recipient = effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         let tipSompi = extraFeeSompi
         // what the Review showed: a send rebuilt at the swipe that would pay more doesn't go

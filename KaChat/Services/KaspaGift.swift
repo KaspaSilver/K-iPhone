@@ -17,9 +17,10 @@ struct KaspaGift: Equatable {
     let expiresAt: UInt64
 
     /// How long someone has to open one: what's offered, a week unless another is picked, and the most.
-    static let lifetimes: [TimeInterval] = [3600, 86_400, 3 * 86_400, 7 * 86_400, 30 * 86_400]
+    static let lifetimes: [TimeInterval] = [300, 900, 1800, 3600, 86_400, 3 * 86_400, 7 * 86_400, 30 * 86_400]
     static let usualLifetime: TimeInterval = 7 * 86_400
     static let longest: TimeInterval = 365 * 86_400
+    static let shortest: TimeInterval = 300
     /// Enough to be worth opening after the network fee.
     static let minimumSompi: UInt64 = 20_000_000
     /// What Max leaves on the Chatting Address for the note that brings a gift back from the words, as one coin a
@@ -189,24 +190,49 @@ struct KaspaGiftDraft {
     }
 }
 
-/// The days a gift can end on, so the words alone find one (audit 2026-12-04 M1): a whole hour, and one of four
-/// milliseconds in it, so gifts for the same hour have addresses of their own. Never changed.
+/// The moments a gift can end on, so the words alone find one (audit 2026-12-04 M1): a quarter of an hour (owner,
+/// 2026-12-04: 12:15 is 12:15; whole hours before), and one of a few milliseconds in it, so gifts for the same quarter
+/// have addresses of their own. One for a day at most can end on any minute: there are too many of those to look through
+/// for all time, so the words look at the ones around now (`minutesBack`). Add to them; never drop one.
 enum KaspaGiftSlots {
     static let hour: UInt64 = 3_600_000
-    static let perHour: UInt64 = 4
+    static let quarter: UInt64 = 900_000
+    static let minute: UInt64 = 60_000
+    /// A gift given for no longer than this ends on the minute.
+    static let shortGift: TimeInterval = 86_400 + 300
+    /// How far back, and ahead, the words look at every minute.
+    static let minutesBack: TimeInterval = 30 * 86_400
+    static let minutesAhead: TimeInterval = 2 * 86_400
+
+    /// Four on the hour, as it was when there was nothing else; two on the other quarters, so there's less to look through.
+    static func count(at moment: UInt64) -> UInt64 { moment % hour == 0 ? 4 : moment % quarter == 0 ? 2 : 1 }
+
+    /// The first quarter at or after a moment.
+    static func quarter(from date: Date) -> UInt64 { moment(from: date, step: quarter) }
+
+    static func moment(from date: Date, step: UInt64) -> UInt64 {
+        (UInt64(max(0, date.timeIntervalSince1970) * 1000) + step - 1) / step * step
+    }
     /// The first hour a gift could end in: 2026-12-04, 00:00 UTC.
     static let first: UInt64 = 1_796_342_400_000
 
     /// Every address one's own links could have, with the day each ends on.
-    static func addresses(root: Data, sender: Data, from start: UInt64, to end: UInt64) -> [String: UInt64] {
+    static func addresses(root: Data, sender: Data, from start: UInt64, to end: UInt64, now: Date = Date()) -> [String: UInt64] {
         var found: [String: UInt64] = [:]
-        var at = start
-        while at <= end, !Task.isCancelled {
-            for slot in 0..<perHour {
-                if let address = KaspaGiftLink(root: root, sender: sender, expiresAt: at + slot)?.gift.address { found[address] = at + slot }
+        func look(from start: UInt64, to end: UInt64, step: UInt64, skipping: UInt64? = nil) {
+            var at = start
+            while at <= end, !Task.isCancelled {
+                if skipping.map({ at % $0 != 0 }) ?? true {
+                    for slot in 0..<count(at: at) {
+                        if let address = KaspaGiftLink(root: root, sender: sender, expiresAt: at + slot)?.gift.address { found[address] = at + slot }
+                    }
+                }
+                at += step
             }
-            at += hour
         }
+        look(from: start, to: end, step: quarter)
+        look(from: max(start, moment(from: now.addingTimeInterval(-minutesBack), step: minute)),
+             to: min(end, moment(from: now.addingTimeInterval(minutesAhead), step: minute)), step: minute, skipping: quarter)
         return found
     }
 }
@@ -311,6 +337,8 @@ final class KaspaGiftManager: ObservableObject {
     /// opening one at the very moment it goes back settles who got it.
     private var justSent: [String: (state: State, at: Date)] = [:]
     private var runningFor: String?
+    /// Until the next gift ends, while K is open.
+    private var wake: Task<Void, Never>?
     /// Opened by this account, on this phone: whose a spent link was, when it's tapped again.
     private(set) var openedHere: Set<String> = []
 
@@ -322,6 +350,8 @@ final class KaspaGiftManager: ObservableObject {
     /// The account left, or was deleted: nothing of it stays to be written back.
     func reset() {
         account = nil
+        wake?.cancel()
+        wake = nil
         links = [:]
         linksOwner = nil
         states = [:]
@@ -335,13 +365,13 @@ final class KaspaGiftManager: ObservableObject {
     /// The first free slot at or after a moment.
     func freeExpiry(from date: Date) -> UInt64? {
         load()
-        let hour = KaspaGiftSlots.hour
-        var at = (UInt64(max(0, date.timeIntervalSince1970) * 1000) + hour - 1) / hour * hour
+        let step = date.timeIntervalSinceNow <= KaspaGiftSlots.shortGift ? KaspaGiftSlots.minute : KaspaGiftSlots.quarter
+        var at = KaspaGiftSlots.moment(from: date, step: step)
         let taken = Set(given.map(\.expiresAt))
         for _ in 0..<200 {
-            // any of them: another phone may be giving one for the same hour
-            if let free = (0..<KaspaGiftSlots.perHour).map({ at + $0 }).filter({ !taken.contains($0) }).randomElement() { return free }
-            at += hour
+            // any of them: another phone may be giving one for the same moment
+            if let free = (0..<KaspaGiftSlots.count(at: at)).map({ at + $0 }).filter({ !taken.contains($0) }).randomElement() { return free }
+            at += step
         }
         return nil
     }
@@ -600,6 +630,28 @@ final class KaspaGiftManager: ObservableObject {
             guard owner == account, given.contains(where: { $0.address == item.address }) else { continue }
             let state = await refresh(gift)
             if isExpired(item.expiresAt), case .waiting = state, recentlySent(item.address) == nil { await takeBack(gift) }
+        }
+        wakeForNext()
+    }
+
+    /// One given for a few minutes ends with K still open: it comes back then, not on the next opening. One the network
+    /// wouldn't give back yet (its clock runs behind) is tried again each minute for half an hour.
+    private func wakeForNext() {
+        wake?.cancel()
+        wake = nil
+        let now = Date().timeIntervalSince1970 * 1000
+        let waits = given.compactMap { item -> Double? in
+            guard over[item.address] == nil, item.txId != nil || item.isUnsure else { return nil }
+            let left = Double(item.expiresAt) + 185_000 - now
+            if left > 0 { return left < 43_200_000 ? left : nil }
+            return left > -1_800_000 ? 60_000 : nil
+        }
+        guard let next = waits.min() else { return }
+        wake = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(next * 1_000_000))
+            guard !Task.isCancelled else { return }
+            // not from inside the task it would cancel
+            Task { await self?.run() }
         }
     }
 

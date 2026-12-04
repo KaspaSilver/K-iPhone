@@ -741,9 +741,11 @@ indexer or server has a part in it. Gifts are by link only (owner, 2026-12-03): 
    little-endian bytes. The QR code holds the same link. Whoever has it opens the gift to their own address, and so can the
    giver, which takes it back early. Lists, quotes and banners never show a gift link's text.
 
-   `expiresAt` is always a whole hour (UTC) plus 0, 1, 2 or 3 milliseconds, rounded up from the time picked, so the **seed alone finds a gift**: K works out
-   every address one could have (from 2026-12-04 to a year ahead, four an hour) and asks a node which still hold Kaspa, once per account and phone. Never
-   change the hour or the four.
+   `expiresAt` is always a quarter of an hour (UTC), rounded up from the time picked, plus a few milliseconds: 0, 1, 2 or 3 on the whole hour, 0 or 1 on the
+   other quarters. So the **seed alone finds a gift**: K works out every address one could have (from 2026-12-04 to a year ahead, ten an hour) and asks a
+   node which still hold Kaspa, once per account and phone. A gift given for a day at most can end on any whole minute (no milliseconds added, off the
+   quarters): K looks at every minute from 30 days back to 2 days ahead. Never drop any of those moments. (Whole hours only until later on 2026-12-04: a client that
+   looks at those alone misses gifts ending at 12:15.)
 
    **The note to oneself** also brings a gift back on another phone, or after the seed is typed in, with those that are over: ordinary encrypted content
    from the chatting address to itself, sent once the Chatting Address can pay for it and never shown:

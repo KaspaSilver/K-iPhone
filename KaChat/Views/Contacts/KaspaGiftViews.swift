@@ -1,5 +1,45 @@
 import SwiftUI
 
+/// The calendar with its time in quarters of an hour, the moments a gift can end on: SwiftUI's own offers every minute.
+struct QuarterHourCalendar: UIViewRepresentable {
+    @Binding var date: Date
+    let range: ClosedRange<Date>
+
+    func makeCoordinator() -> Coordinator { Coordinator(date: $date) }
+
+    func makeUIView(context: Context) -> UIDatePicker {
+        let picker = UIDatePicker()
+        picker.datePickerMode = .dateAndTime
+        picker.preferredDatePickerStyle = .inline
+        picker.minuteInterval = 15
+        picker.locale = AppLocalization.locale
+        picker.minimumDate = range.lowerBound
+        picker.maximumDate = range.upperBound
+        picker.date = date
+        picker.setContentHuggingPriority(.required, for: .vertical)
+        picker.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return picker
+    }
+
+    func updateUIView(_ picker: UIDatePicker, context: Context) {
+        context.coordinator.date = $date
+        if abs(picker.date.timeIntervalSince(date)) >= 1 { picker.date = date }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIDatePicker, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite, width > 0 else { return nil }
+        let fitting = uiView.systemLayoutSizeFitting(CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+                                                     withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+        return CGSize(width: width, height: fitting.height)
+    }
+
+    final class Coordinator: NSObject {
+        var date: Binding<Date>
+        init(date: Binding<Date>) { self.date = date }
+        @objc func changed(_ picker: UIDatePicker) { date.wrappedValue = picker.date }
+    }
+}
+
 enum KaspaGiftText {
     static func day(_ ms: UInt64) -> String {
         Date(timeIntervalSince1970: Double(ms) / 1000)
@@ -25,9 +65,10 @@ enum KaspaGiftText {
         case 30 * 86_400: parts.month = 1
         case 7 * 86_400: parts.weekOfMonth = 1
         case 86_400...: parts.day = Int(seconds / 86_400)
-        default: parts.hour = Int(seconds / 3600)
+        case 3600...: parts.hour = Int(seconds / 3600)
+        default: parts.minute = Int(seconds / 60)
         }
-        formatter.allowedUnits = [.month, .weekOfMonth, .day, .hour]
+        formatter.allowedUnits = [.month, .weekOfMonth, .day, .hour, .minute]
         let text = formatter.string(from: parts) ?? ""
         return AppLocalization.locale.identifier.hasPrefix("en") ? text.capitalized : text
     }

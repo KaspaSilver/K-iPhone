@@ -540,7 +540,9 @@ an address to my list if I explicitly added one"):
   A send carries a reply only when its composer passes `replyTo:`; never read `replyingTo` in a send. Anything slow before a send passes `owner:`.
 - Waiting Period: cancelled and sent are `pending` until the accepted spend says which (`settle`), and a coin this phone didn't spend stays in `lookUp`
   until its spend is found, then `follow` walks the chain. Never clear either for a failed read. No address is handed out for a wait that couldn't be read.
-- A gift ends on a whole hour plus 0 to 3 ms (`KaspaGiftSlots`), so the words alone find it. Never change those.
+- A gift ends on a quarter of an hour (whole hours only before the owner's 12:15 became 1:00, 2026-12-04) plus a few ms: 0 to 3 on the hour, 0 or 1 on
+  the other quarters (`KaspaGiftSlots`), so the words alone find it; one given for a day at most ends on the minute (owner: 5, 15 and 30 Minutes), which the
+  words look at 30 days back. It comes back by itself with K open (`wakeForNext`). Add to those, never drop one. Its calendar (`QuarterHourCalendar`) opens on today.
 - `WaitingPeriodManager` and `KaspaGiftManager` are `reset()` on Log Out and Delete Account; a send on hold keeps its reminder through both Log Out and a switch.
   `BackgroundTaskManager` wakes K for a hold's end and nothing else.
 - Multisig: `setOwn` changes whose key is yours (each branch has its own count); `imported` is cleared wherever the keys step makes the wallet.
@@ -1627,7 +1629,7 @@ to it (`KaspaRpcTransaction.pays(to:)`): a Max send leaves no empty quantum addr
 Change these pieces rather than one screen, so the screens stay matched.
 
 - **Gift Kaspa** (owner, 2026-12-04; link only since 2026-12-03's "strictly just be link based": nothing in a chat's + or as a chat card): K's first hot-wallet covenant.
-  Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on the amount with From (a tap changes it) and how long there is to open it (an hour to a year, a week to start
+  Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on the amount with From (a tap changes it) and how long there is to open it (5 minutes to a year, a week to start
   with) on one screen, then the Review, then straight to its QR code with Copy Link under it (`KaspaGiftQR`), no Sent screen. Someone with K scans it with Receive's **Receive Kaspa
   Gift** (`KaspaGiftReceiveView`, Paste too); anyone else opens the link, which says how to get K. The first to open it gets it, on their Chatting Address. Not opened in time, it
   comes back the next time K is open. **No indexer may have a part in it** (owner).

@@ -53,6 +53,19 @@ enum KaspaGiftSelfTest {
                 && CovenantReader.funding(signatureScript: opened.inputs[0].signatureScript.hexString) == .giftSent
                 && CovenantReader.kind(signatureScripts: [String(repeating: "41", count: 250), "41" + String(repeating: "ab", count: 65)], outputs: [], payloadHex: "") == nil
             AppLog.log("%@", "GIFT named \(named)")
+            // every moment a gift can be given for is one the words look at
+            let began = Date(), day = KaspaGiftSlots.first + 86_400_000
+            let noon = Date(timeIntervalSince1970: Double(day) / 1000 + 43_200)
+            // a day's quarters, then every minute of it too
+            let quarters = KaspaGiftSlots.addresses(root: keys[0], sender: publicKeys[1], from: day, to: day + 86_400_000 - 1, now: noon.addingTimeInterval(400 * 86_400))
+            let grid = KaspaGiftSlots.addresses(root: keys[0], sender: publicKeys[1], from: day, to: day + 86_400_000 - 1, now: noon)
+            let quarter = KaspaGiftSlots.quarter(from: Date(timeIntervalSince1970: Double(day) / 1000 + 12 * 3600 + 15 * 60))
+            let later = KaspaGiftSlots.quarter(from: Date(timeIntervalSince1970: Double(day) / 1000 + 12 * 3600 + 15 * 60 + 1))
+            let isFound = quarters.count == 240 && grid.count == 240 + 1_440 - 96 && Set(quarters.keys).isSubset(of: grid.keys) && quarter == day + 44_100_000 && later == day + 45_000_000
+                && [quarter, quarter + 1, later, day + 3_600_003, day + 43_500_000 + 60_000].allSatisfy { moment in
+                    KaspaGiftLink(root: keys[0], sender: publicKeys[1], expiresAt: moment)?.gift.address.flatMap { grid[$0] } == moment
+                }
+            AppLog.log("%@", "GIFT moments \(isFound), a day's in \(String(format: "%.3f", Date().timeIntervalSince(began))) s")
             AppLog.log("%@", "GIFT script \(matches) link \(linkReads) content \(reads) refused \(refused) written \(path)")
         } catch {
             AppLog.log("%@", "GIFT failed \(error)")
