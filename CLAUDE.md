@@ -1641,6 +1641,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
 
+- **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
+  `WaitingPeriodManager.isComingSoon`: Wallet's square says so, and nothing new goes under a waiting period. Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
+  send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.
 - **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Wallet square holding rules for your Kaspa that the network itself keeps, a row for each kind
   (`MoneyRulesView`, Views/Contacts/MoneyRulesViews.swift). The first is **Waiting Period** (`WaitingPeriodsView`): every send from it waits 10 minutes to a week and can be cancelled
   until it leaves. **No indexer may have a part in it**, as with gifts.

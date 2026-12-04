@@ -201,6 +201,13 @@ final class WaitingPeriodManager: ObservableObject {
     var waiting: [Hold] { holds.filter { $0.outcome == nil }.sorted { $0.leavesAt < $1.leavesAt } }
     var past: [Hold] { holds.filter { $0.outcome != nil }.sorted { ($0.endedAt ?? $0.startedAt) > ($1.endedAt ?? $1.startedAt) } }
 
+    /// Covenants aren't out yet (owner, 2026-12-04: gifts first): Wallet's square says Coming soon, and nothing new goes
+    /// under one.
+    static let isComingSoon = true
+
+    /// Someone who tried one before still has Kaspa in it, or may have: it's shown to them, to send or take out.
+    var hasKaspaUnderRules: Bool { !waiting.isEmpty || waits.contains { balances[$0] != 0 } }
+
     /// Everything under a rule, on hold or not.
     var totalSompi: UInt64 {
         balances.values.reduce(UInt64(0)) { $0.addingSaturated($1) }.addingSaturated(waiting.reduce(UInt64(0)) { $0.addingSaturated($1.sompi) })

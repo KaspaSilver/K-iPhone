@@ -274,6 +274,8 @@ private struct KaspaGiftDetailView: View {
         let canTakeBack: Bool = { if case .waiting = state { return true } else { return false } }()
         VStack(spacing: 0) {
             SendStepHeader(titleText: Text("Kaspa Gift"))
+            // centered between the title and Done; scrolls only when it doesn't fit
+            GeometryReader { space in
             ScrollView {
                 VStack(spacing: 18) {
                     if let gift {
@@ -305,6 +307,8 @@ private struct KaspaGiftDetailView: View {
                 }
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: space.size.height)
+            }
             }
         }
         .qrScreenBackground()

@@ -51,7 +51,8 @@ struct MoneyRulesText: View {
 
     var body: some View {
         let total = manager.totalSompi
-        Text(verbatim: total > 0 ? WaitingPeriodText.amount(total) : "\(manager.waits.count)")
+        Text(verbatim: total > 0 ? WaitingPeriodText.amount(total)
+             : WaitingPeriodManager.isComingSoon ? AppLocalization.string("Coming soon") : "\(manager.waits.count)")
             .foregroundColor(.secondary)
             .task(id: walletManager.currentWallet?.publicAddress) { await manager.run() }
     }
@@ -62,8 +63,37 @@ struct MoneyRulesView: View {
     @ObservedObject private var manager = WaitingPeriodManager.shared
 
     var body: some View {
+        Group {
+            if WaitingPeriodManager.isComingSoon, !manager.hasKaspaUnderRules { comingSoon } else { rules }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .navigationTitle("Covenants")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await manager.run() }
+    }
+
+    private var comingSoon: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "hourglass")
+                .font(.system(size: 52, weight: .semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 124, height: 124)
+                .background(Circle().fill(Color.accentColor.opacity(0.16)))
+            Text("Coming soon")
+                .font(.title2.weight(.bold))
+            Text("Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.")
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var rules: some View {
         let total = manager.totalSompi
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.")
                     .font(.subheadline)
@@ -109,10 +139,6 @@ struct MoneyRulesView: View {
             }
             .padding(16)
         }
-        .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle("Covenants")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await manager.run() }
     }
 }
 
@@ -167,7 +193,7 @@ struct WaitingPeriodsView: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            if manager.waits.isEmpty {
+            if manager.waits.isEmpty, !WaitingPeriodManager.isComingSoon {
                 SendContinueButton(title: "Set Up a Waiting Period", isEnabled: true) { sheet = .setUp }
             }
         }
@@ -175,7 +201,7 @@ struct WaitingPeriodsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .navigationBarTrailing) {
-                if !manager.waits.isEmpty, manager.waits.count < WaitingPeriod.choices.count {
+                if !WaitingPeriodManager.isComingSoon, !manager.waits.isEmpty, manager.waits.count < WaitingPeriod.choices.count {
                     Button { sheet = .setUp } label: { Image(systemName: "plus") }
                         .accessibilityLabel(Text("Set Up a Waiting Period"))
                 }
@@ -286,7 +312,9 @@ struct WaitingPeriodsView: View {
                     .foregroundColor(.secondary)
             }
             HStack(spacing: 0) {
-                AddressCardActionButton(title: "Add Kaspa", systemImage: "plus") { sheet = .add(wait) }
+                if !WaitingPeriodManager.isComingSoon {
+                    AddressCardActionButton(title: "Add Kaspa", systemImage: "plus") { sheet = .add(wait) }
+                }
                 AddressCardActionButton(title: "Send", systemImage: "arrow.up", isDisabled: (held ?? 0) == 0) { sheet = .send(wait) }
                 AddressCardActionButton(title: "Take Out", systemImage: "tray.and.arrow.up", isDisabled: (held ?? 0) == 0) { sheet = .takeOut(wait) }
             }
