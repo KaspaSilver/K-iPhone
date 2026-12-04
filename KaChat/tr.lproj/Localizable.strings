@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Profil Rozetini Göster";
-"Your Kaspa is sent from this address." = "Kaspa'nız bu adresten gönderilir.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub'ın ne göstereceğini seçin.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "Kodlanacak ses yok.";
 "Audio encoding is not supported on this platform." = "Bu platformda ses kodlama desteklenmiyor.";
 "Which address pays for the kUSDT?" = "kUSDT'nin ödemesi hangi adresten yapılsın?";
-"%@ has %@, less than this sale." = "%@ adresinde %@ var, bu satıştan az.";
 "This address isn't part of the account you're signed in to." = "Bu adres oturum açtığınız hesaba ait değil.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K bu cihazdaki verilerinin bir kısmını açamadı. Açabilene kadar yeni mesajlar kaydedilmeyecek. Uygulamayı yeniden başlatmak genellikle sorunu çözer. Devam ederse Ayarlar'dan tanılama verilerini dışa aktar ve destekle iletişime geç.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Bu bir multisig anahtarı. Bununla oluşturulan bir hesaba gönderilen Kaspa harcanamaz. KasSigner'da kpub as QR'ı seç.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner'ındaki kpub as QR kodu olmalı, kpub Multisig QR değil.";
+"Another Wallet" = "Başka Cüzdan";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa, K dışındaki bir cüzdanda. Oradan bir adrese ve QR koda ödersiniz.";
+"The most %@ can send is %@, after the network fee." = "%@ ağ ücretinden sonra en fazla %@ gönderebilir.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "Takas size diğer cüzdanınızdan ödemeniz için bir adres ve QR kod verir. ChangeNOW Kaspa'yı geri göndermek zorunda kalırsa Sohbet Adresinize gelir.";

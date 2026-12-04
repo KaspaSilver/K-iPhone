@@ -319,7 +319,8 @@ struct AddToPortfolioSheet: View {
         // move between your own addresses is a Transfer, and only you know which it was.
         type = candidate.presetType ?? (candidate.isOutgoing ? .sell : .buy)
         date = candidate.timestamp
-        if let presetNotes = candidate.presetNotes { notes = presetNotes }
+        // a swap's own note, else the transaction ID, as Import Address writes it (owner, 2026-12-04)
+        notes = candidate.presetNotes ?? candidate.txId
         selected = portfolioManager.portfolios.first { $0.id == portfolioManager.activePortfolioId }
             ?? portfolioManager.portfolios.first
         // A swap paid in dollars carries its own price, used when the app counts in dollars too;

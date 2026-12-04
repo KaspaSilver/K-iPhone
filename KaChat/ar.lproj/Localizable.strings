@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "إظهار شارة الملف الشخصي";
-"Your Kaspa is sent from this address." = "يُرسَل الكاسبا من هذا العنوان.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "اختر ما يعرضه Kaspa Hub.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "لا توجد عينات صوت للترميز.";
 "Audio encoding is not supported on this platform." = "ترميز الصوت غير مدعوم على هذا النظام.";
 "Which address pays for the kUSDT?" = "أي عنوان يدفع ثمن kUSDT؟";
-"%@ has %@, less than this sale." = "يحتوي %@ على %@، وهو أقل من هذا البيع.";
 "This address isn't part of the account you're signed in to." = "هذا العنوان ليس جزءًا من الحساب الذي سجّلت الدخول إليه.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "تعذّر على K فتح بعض بياناته على هذا الجهاز. لن تُحفظ الرسائل الجديدة حتى يتمكن من ذلك. إعادة تشغيل التطبيق تحل المشكلة عادةً. إذا استمرت، فصدّر التشخيصات من الإعدادات وتواصل مع الدعم.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "هذا مفتاح multisig. لا يمكن إنفاق الكاسبا المرسلة إلى حساب أُنشئ به. على KasSigner، اختر kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "يجب أن يكون الرمز من kpub as QR على جهاز KasSigner، وليس kpub Multisig QR.";
+"Another Wallet" = "محفظة أخرى";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "الكاسبا في محفظة خارج K. تدفع منها إلى عنوان ورمز QR.";
+"The most %@ can send is %@, after the network fee." = "أقصى ما يمكن أن يرسله %@ هو %@ بعد رسوم الشبكة.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "تمنحك المبادلة عنوانًا ورمز QR للدفع من محفظتك الأخرى. إذا اضطرت ChangeNOW إلى إعادة الكاسبا، فستصل إلى عنوان الدردشة الخاص بك.";

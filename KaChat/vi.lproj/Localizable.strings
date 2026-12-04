@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Hiện huy hiệu Hồ sơ";
-"Your Kaspa is sent from this address." = "Kaspa của bạn được gửi từ địa chỉ này.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Chọn những gì Kaspa Hub hiển thị.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "Không có âm thanh để mã hóa.";
 "Audio encoding is not supported on this platform." = "Nền tảng này không hỗ trợ mã hóa âm thanh.";
 "Which address pays for the kUSDT?" = "Địa chỉ nào trả tiền kUSDT?";
-"%@ has %@, less than this sale." = "%@ có %@, ít hơn số bán này.";
 "This address isn't part of the account you're signed in to." = "Địa chỉ này không thuộc tài khoản bạn đang đăng nhập.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K không mở được một phần dữ liệu trên thiết bị này. Tin nhắn mới sẽ không được lưu cho đến khi mở được. Khởi động lại ứng dụng thường khắc phục được. Nếu vẫn tiếp diễn, hãy xuất chẩn đoán trong Cài đặt và liên hệ hỗ trợ.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Đó là khóa multisig. Kaspa gửi đến tài khoản tạo bằng khóa này sẽ không thể chi tiêu. Trên KasSigner, hãy chọn kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Phải là mã từ kpub as QR trên KasSigner của bạn, không phải kpub Multisig QR.";
+"Another Wallet" = "Ví khác";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa nằm trong một ví ngoài K. Bạn thanh toán từ đó tới một địa chỉ kèm mã QR.";
+"The most %@ can send is %@, after the network fee." = "Sau phí mạng, %@ gửi được nhiều nhất là %@.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "Khi hoán đổi, bạn nhận được địa chỉ và mã QR để thanh toán từ ví kia. Nếu ChangeNOW phải trả lại Kaspa, nó sẽ về địa chỉ trò chuyện của bạn.";

@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "プロフィールのバッジを表示";
-"Your Kaspa is sent from this address." = "Kaspaはこのアドレスから送られます。";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hubに表示する項目を選びます。";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "エンコードする音声がありません。";
 "Audio encoding is not supported on this platform." = "このプラットフォームでは音声のエンコードに対応していません。";
 "Which address pays for the kUSDT?" = "kUSDTの代金をどのアドレスから払いますか？";
-"%@ has %@, less than this sale." = "%@ には %@ しかなく、この売却額に足りません。";
 "This address isn't part of the account you're signed in to." = "このアドレスは、サインイン中のアカウントのものではありません。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K はこのデバイス上のデータの一部を開けませんでした。開けるようになるまで新しいメッセージは保存されません。通常はアプリを再起動すると直ります。続く場合は、設定から診断情報を書き出してサポートにお問い合わせください。";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "これはマルチシグ用の鍵です。この鍵で作ったアカウントに送った Kaspa は使えなくなります。KasSigner で kpub as QR を選んでください。";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner の kpub as QR のコードを使ってください。kpub Multisig QR ではありません。";
+"Another Wallet" = "別のウォレット";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "KaspaはKの外のウォレットにあります。そこからアドレスとQRコード宛てに支払います。";
+"The most %@ can send is %@, after the network fee." = "%@から送れるのは、ネットワーク手数料を引いて最大%@です。";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "スワップすると、別のウォレットから支払うためのアドレスとQRコードが表示されます。ChangeNOWがKaspaを返す場合は、あなたのチャットアドレスに届きます。";

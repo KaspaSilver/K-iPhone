@@ -661,7 +661,8 @@ an address to my list if I explicitly added one"):
 - Site signing refuses block / unblock and three-base64-field profile strings.
 
 **Back from KaPay (phase 2, 2026-11-21):** Portfolio (`Views/Portfolio/`, kept on the phone: KaChat's
-Nextcloud backs up contacts only) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
+Nextcloud backs up contacts only) (an entry from an address, imported whole or added from its history, has its transaction ID as its note,
+owner 2026-12-04: `PortfolioAddressImporter.note`, followed by the price marker while its price loads) (owner, 2026-12-01: the last portfolio can be deleted too, leaving none; an empty saved list
 is never seeded again, `PortfolioLedgerStore.hasSavedPortfolioList`, only a wallet that never had one
 gets "Portfolio 1". With none, Portfolio's + first asks to Create a Portfolio, then opens its sheet,
 and Add to Portfolio's first step creates one; a CSV import still makes one), Cold Storage (`Views/ColdStorage/`, KasSigner; Coin Control is KaPay's
@@ -1663,8 +1664,12 @@ asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons
   flip button; Trestly) or **Other Cryptos** (`SwapMode.other`, ChangeNOW: the order with a coin
   picker on either side, `pickCoin`, Kaspa always one side, and the flip button). Other Cryptos'
   Swap button then asks, into Kaspa, "Where should your Kaspa land?" (Fresh Address or Choose an
-  Address with balances, `SwapDestinationStep(executes:)`) and, out of Kaspa, "Where are you selling
-  from?" (`SwapSellFromStep(anyCoin:executes:)`), whose Swap button makes the exchange. The funding
+  Address with balances, `SwapDestinationStep(executes:)`). **Out of Kaspa, From is a row on the order**, under
+  the Kaspa (owner, 2026-12-04: `SwapSaleSourceSheet`, nothing picked to start with): Another Wallet, or any of K's
+  addresses holding Kaspa, quantum ones too, which brings Available and Max (`SwapService.saleMaxSompi`, after the fee; more
+  than it is refused, `saleIsShort`). Swap then makes the exchange at once: from a K address its Review opens by itself over the
+  deposit screen (`WithdrawKaspaView(isSwapDeposit:)`), from another wallet the deposit screen has the address and QR code and no
+  send, and a refund goes to the Chatting Address. The funding
   cards' Buy sheet keeps Buy Kaspa with Crypto (`SwapView(start: .buy)`).
   Swap's screens have Done at the top right. Buy/Sell History (owner, 2026-12-01): the Wallet card
   shows its count (`SwapService.savedHistoryCount`, read from what's saved so the service, which
@@ -1682,7 +1687,7 @@ asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons
   2026-11-28: `SwapView(start: .buyKusdt)`, the same flow as Sell then kUSDT; a chat's funding
   card's sheet doesn't offer it). Sell goes
   straight in (`SwapView(start:)` as the cover's item). Buy asks "What do you want to pay with?"; Sell
-  first asks "Where are you selling from?" (owner, 2026-11-28: `SwapSellFromStep(anyCoin:)`, every
+  first asks "Where are you selling from?" (owner, 2026-11-28, gone since 2026-12-04: every
   address holding Kaspa, the Chatting Address and quantum ones too), then "What do you want for your
   Kaspa?" (`SwapCoinChoiceList`: kUSDT, USD Coin and Tether folded by network, the rest; kUSDT only
   from a regular address, the Chatting Address too, never a quantum one (left out with a note); a ChangeNOW

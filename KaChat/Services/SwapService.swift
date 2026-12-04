@@ -57,17 +57,58 @@ final class SwapService: ObservableObject {
     /// other screen gives it out, and exactly the one the payout uses (audit 2026-11-29: the
     /// payout was worked out again at send time, so it could differ from what was shown).
     private var freshPayoutIndex: Int?
-    /// A sale's address, picked on Sell's first step, by ChangeNOW exchange id: "Send KAS from K"
-    /// on its deposit screen sends from it (owner, 2026-11-28). In memory: a sale reopened from the
-    /// history after K restarts asks for the address again.
+    /// A sale's address, picked on the order's From row (owner, 2026-12-04), by ChangeNOW exchange
+    /// id: its deposit screen sends from it. A sale paid from another wallet has none, and K offers
+    /// no send for it. In memory: only the deposit screen right after the exchange reads it.
     var sellSourceBySwapId: [String: TrestlyTarget] = [:]
+    /// Selling Kaspa for another network's coin: it comes from a wallet outside K (From > Another
+    /// Wallet). Otherwise From is `kusdtFrom`, and nothing is picked while both are unset.
+    @Published private(set) var saleFromAnotherWallet = false
+    /// The most the From address can send in one transaction after the network fee: Max. nil while
+    /// it isn't known.
+    @Published private(set) var saleMaxSompi: UInt64?
     /// The address `kusdtFromKasSompi` was read for.
     private var kusdtFromKasAddress: String?
 
     /// A new swap screen (audit 2026-11-28 M5): no address picked for an earlier swap carries in.
     func resetPickedAddress() {
         kusdtFrom = nil
+        saleFromAnotherWallet = false
         refreshKusdtBalances()
+    }
+
+    /// Kaspa sold through ChangeNOW (Swap > Other Cryptos), the one order with a From row.
+    var isCoinSale: Bool { kasIsSendSide && !isKusdt }
+
+    /// From is settled: an address of K's, or another wallet.
+    var hasSaleSource: Bool { saleFromAnotherWallet || kusdtFrom != nil }
+
+    /// From: one of K's addresses, or another wallet (nil).
+    func setSaleSource(_ target: TrestlyTarget?) {
+        clearSwapFailure()
+        saleFromAnotherWallet = target == nil
+        if target?.address != kusdtFrom?.address { saleMaxSompi = nil }
+        kusdtFrom = target
+        refreshKusdtBalances()
+    }
+
+    /// The From address can't send what's typed: more than its Max, or than it holds while Max
+    /// isn't known.
+    var saleIsShort: Bool {
+        guard isCoinSale, !saleFromAnotherWallet, kusdtFrom != nil,
+              let sompi = KaspaUnit.sompi(fromUserText: amountText),
+              let most = saleMaxSompi ?? kusdtFromKasSompi else { return false }
+        return sompi > most
+    }
+
+    /// Max for a sale: what one transaction can send from the address after its fee. Any address
+    /// prices the same, so the sale's own stands in for ChangeNOW's deposit address, which isn't
+    /// known until the exchange is made.
+    private func readSaleMax(of target: TrestlyTarget) async -> UInt64? {
+        if let index = target.spendingIndex {
+            return try? await ChatService.shared.estimateMaxSpendingAddressAmount(index: index, toAddress: target.address).amountSompi
+        }
+        return try? await ChatService.shared.estimateMaxWithdrawalAmount(toAddress: target.address).amountSompi
     }
 
     /// Where ChangeNOW refunds a Kaspa sale: the address sold from when it's a regular one, else
@@ -172,9 +213,16 @@ final class SwapService: ObservableObject {
     }
 
     /// Reads the Swap From address's KAS (its plain coins; kUSDT coins live at the token's own
-    /// script address, so they aren't counted).
+    /// script address, so they aren't counted), and for a sale through ChangeNOW its Max.
     func refreshKusdtBalances() {
         balanceTask?.cancel()
+        if isCoinSale, kusdtFrom == nil {
+            // From another wallet, or nothing picked yet: no balance of K's stands for it
+            kusdtFromKasSompi = nil
+            kusdtFromKasAddress = nil
+            saleMaxSompi = nil
+            return
+        }
         // a Kaspa sale too (audit 2026-11-28 L5): what the picked address holds is checked
         guard isKusdt || kasIsSendSide, let address = kusdtTarget?.address else {
             kusdtFromKasSompi = nil
@@ -189,14 +237,19 @@ final class SwapService: ObservableObject {
         }
         balanceTask = Task { @MainActor [weak self] in
             guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]),
-                  !Task.isCancelled, self?.kusdtTarget?.address == address else { return }
-            self?.kusdtFromKasSompi = utxos.reduce(0) { $0 + $1.amount }
+                  !Task.isCancelled, let self, self.kusdtTarget?.address == address else { return }
+            let held = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            self.kusdtFromKasSompi = held
+            guard self.isCoinSale, let target = self.kusdtFrom else { return }
+            let most = held == 0 ? 0 : await self.readSaleMax(of: target)
+            guard !Task.isCancelled, self.kusdtFrom?.address == address else { return }
+            self.saleMaxSompi = most
         }
     }
 
     /// Max: "You Send" becomes all that can go.
     func setMaxAmount() {
-        guard let max = kusdtMaxSend, max > 0 else { return }
+        guard let max = isCoinSale ? saleMaxSompi : kusdtMaxSend, max > 0 else { return }
         if kasIsSendSide {
             let whole = max / 100_000_000
             var frac = String(format: "%08llu", max % 100_000_000)
@@ -260,6 +313,8 @@ final class SwapService: ObservableObject {
         savedIds = history.map(\.id)
         estimateTask?.cancel()
         kusdtFrom = nil
+        saleFromAnotherWallet = false
+        saleMaxSompi = nil
         kusdtQuote = nil
         toAddressOverrideIndex = nil
         toChatting = false
@@ -513,7 +568,7 @@ final class SwapService: ObservableObject {
                 )
             } catch {
                 guard !Task.isCancelled else { return }
-                estimateState = EstimateUiState(status: .failed, errorMessage: UserFacingError.message(for: error))
+                estimateState = EstimateUiState(status: .failed, errorMessage: Self.changeNowMessage(error, from: from))
             }
         }
     }
@@ -568,6 +623,20 @@ final class SwapService: ObservableObject {
     /// Trestly's own words for a refusal, else the error's.
     private static func message(_ error: Error) -> String {
         (error as? TrestlyProvider.ProviderError)?.message ?? UserFacingError.message(for: error)
+    }
+
+    /// ChangeNOW's refusal of too small an amount as a sentence with its minimum ("Send at least
+    /// 8.59 KAS."), not its raw answer; anything else as it is.
+    private static func changeNowMessage(_ error: Error, from: SwapCoin) -> String {
+        if case ChangeNowError.httpError(_, let body)? = error as? ChangeNowError,
+           let answer = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any],
+           answer["error"] as? String == "deposit_too_small",
+           let range = (answer["payload"] as? [String: Any])?["range"] as? [String: Any],
+           let least = (range["minAmount"] as? NSNumber)?.doubleValue, least.isFinite, least > 0 {
+            let amount = KaspaAmountEntry.grouped(formatQuotedAmount(least))
+            return String(format: AppLocalization.string("Send at least %@."), "\(amount) \(from == .kas ? "KAS" : from.displayName)")
+        }
+        return UserFacingError.message(for: error)
     }
 
     // MARK: - Reverse quote on the standard flow
@@ -681,7 +750,7 @@ final class SwapService: ObservableObject {
         // A sale's address as it is now, when the exchange is asked for: its refund address and
         // the address Send KAS from K pays from, whatever is picked while ChangeNOW answers
         // (audit 2026-12-01-2 L8)
-        let saleSource: TrestlyTarget? = from == .kas ? kusdtTarget : nil
+        let saleSource: TrestlyTarget? = from == .kas && !saleFromAnotherWallet ? kusdtFrom : nil
         // the payout's tag, for a coin that may need one (audit 2026-11-24 #1)
         let extraId: String? = {
             guard to.needsMemo else { return nil }
@@ -851,7 +920,7 @@ final class SwapService: ObservableObject {
                     createSwapState = CreateSwapUiState()
                     return
                 }
-                createSwapState = CreateSwapUiState(status: .failed, errorMessage: UserFacingError.message(for: error))
+                createSwapState = CreateSwapUiState(status: .failed, errorMessage: Self.changeNowMessage(error, from: from))
             }
         }
     }

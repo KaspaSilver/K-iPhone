@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "显示个人资料角标";
-"Your Kaspa is sent from this address." = "您的 Kaspa 从此地址发出。";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "选择 Kaspa Hub 显示的内容。";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "没有可编码的音频。";
 "Audio encoding is not supported on this platform." = "此平台不支持音频编码。";
 "Which address pays for the kUSDT?" = "用哪个地址支付 kUSDT？";
-"%@ has %@, less than this sale." = "%@ 只有 %@，少于这次出售的数量。";
 "This address isn't part of the account you're signed in to." = "此地址不属于你当前登录的账户。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K 无法打开此设备上的部分数据。在恢复之前，新消息不会保存。通常重启应用即可解决。如果问题持续出现，请在“设置”中导出诊断信息并联系支持团队。";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "这是多签密钥。发送到用它创建的账户的 Kaspa 将无法花费。请在 KasSigner 上选择 kpub as QR。";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "必须是 KasSigner 上 kpub as QR 的二维码，而不是 kpub Multisig QR。";
+"Another Wallet" = "其他钱包";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa 在 K 以外的钱包里。您从那里向一个地址和二维码付款。";
+"The most %@ can send is %@, after the network fee." = "扣除网络手续费后，%@ 最多可发送 %@。";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "兑换会给您一个地址和二维码，供您用其他钱包付款。如果 ChangeNOW 需要退回 Kaspa，会退到您的聊天地址。";

@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "প্রোফাইল ব্যাজ দেখান";
-"Your Kaspa is sent from this address." = "আপনার Kaspa এই ঠিকানা থেকে পাঠানো হয়।";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub-এ কী দেখাবে তা বেছে নিন।";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "এনকোড করার মতো অডিও নেই।";
 "Audio encoding is not supported on this platform." = "এই প্ল্যাটফর্মে অডিও এনকোডিং সমর্থিত নয়।";
 "Which address pays for the kUSDT?" = "kUSDT-এর দাম কোন ঠিকানা থেকে দেবেন?";
-"%@ has %@, less than this sale." = "%@-এ আছে %@, এই বিক্রির চেয়ে কম।";
 "This address isn't part of the account you're signed in to." = "এই ঠিকানাটি আপনি যে অ্যাকাউন্টে সাইন ইন করেছেন তার অংশ নয়।";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K এই ডিভাইসে তার কিছু ডেটা খুলতে পারেনি। না পারা পর্যন্ত নতুন বার্তা সংরক্ষিত হবে না। অ্যাপ পুনরায় চালু করলে সাধারণত ঠিক হয়ে যায়। বারবার হলে সেটিংস থেকে ডায়াগনস্টিকস এক্সপোর্ট করে সাপোর্টে যোগাযোগ করুন।";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "এটি একটি multisig কী। এটি দিয়ে তৈরি অ্যাকাউন্টে পাঠানো Kaspa খরচ করা যাবে না। KasSigner-এ kpub as QR বেছে নিন।";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "কোডটি আপনার KasSigner-এর kpub as QR থেকে হতে হবে, kpub Multisig QR থেকে নয়।";
+"Another Wallet" = "অন্য ওয়ালেট";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa K-এর বাইরের একটি ওয়ালেটে আছে। সেখান থেকে একটি ঠিকানা ও QR কোডে পেমেন্ট করবেন।";
+"The most %@ can send is %@, after the network fee." = "নেটওয়ার্ক ফি বাদ দিয়ে %@ সর্বোচ্চ %@ পাঠাতে পারে।";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "সোয়াপ আপনাকে অন্য ওয়ালেট থেকে পেমেন্ট করার জন্য একটি ঠিকানা ও QR কোড দেয়। ChangeNOW-কে Kaspa ফেরত পাঠাতে হলে তা আপনার চ্যাট ঠিকানায় আসবে।";

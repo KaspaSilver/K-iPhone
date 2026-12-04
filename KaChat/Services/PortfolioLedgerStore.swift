@@ -93,6 +93,18 @@ enum PortfolioLedgerStore {
         save(remaining, walletAddress: walletAddress, userDefaults: userDefaults)
     }
 
+    // MARK: - Transaction IDs in notes
+
+    private static let txIdNotesKeyPrefix = "kachat_portfolio_txid_notes_"
+
+    static func hasFilledTransactionIdNotes(walletAddress: String, userDefaults: UserDefaults = .standard) -> Bool {
+        userDefaults.bool(forKey: "\(txIdNotesKeyPrefix)\(sanitize(walletAddress))")
+    }
+
+    static func markTransactionIdNotesFilled(walletAddress: String, userDefaults: UserDefaults = .standard) {
+        userDefaults.set(true, forKey: "\(txIdNotesKeyPrefix)\(sanitize(walletAddress))")
+    }
+
     // MARK: - Fees
 
     private static func feesKey(forNormalizedWalletAddress walletAddress: String) -> String {
@@ -163,6 +175,7 @@ enum PortfolioLedgerStore {
         userDefaults.removeObject(forKey: portfoliosKey(forNormalizedWalletAddress: walletAddress))
         userDefaults.removeObject(forKey: activePortfolioKey(forNormalizedWalletAddress: walletAddress))
         userDefaults.removeObject(forKey: feesKey(forNormalizedWalletAddress: walletAddress))
+        userDefaults.removeObject(forKey: "\(txIdNotesKeyPrefix)\(sanitize(walletAddress))")
         userDefaults.removeObject(forKey: "\(legacyTombstonesKeyPrefix)\(sanitize(walletAddress))")
     }
 

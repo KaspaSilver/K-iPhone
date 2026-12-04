@@ -2083,6 +2083,8 @@ struct BlockedAddressNote: View {
 struct OwnAddressList: View {
     let selected: String?
     var excludeQuantum: Bool = false
+    /// Only the ones holding Kaspa (and the Chatting Address): where it's being spent whole.
+    var onlyFunded: Bool = false
     let onPick: (SendSource) -> Void
     @State private var entries: [SpendingAddressEntry]?
     @State private var used: [String: Bool] = [:]
@@ -2098,8 +2100,11 @@ struct OwnAddressList: View {
                 row(title: AppLocalization.string("Chatting Address"), address: chatting.publicAddress,
                     balance: chatting.balanceSompi) { .chatting }
             }
-            sectionTitle("Spending Addresses")
-                .padding(.top, 8)
+            // no heading over nothing, when none of them holds Kaspa
+            if !onlyFunded || entries?.isEmpty != true {
+                sectionTitle("Spending Addresses")
+                    .padding(.top, 8)
+            }
             if let entries {
                 ForEach(entries) { entry in
                     // where quantum ones can't be used, one holding Kaspa still shows (owner,
@@ -2130,7 +2135,7 @@ struct OwnAddressList: View {
     /// used (`excludeQuantum`), only those holding Kaspa, shown but not pickable.
     private func shownEntries(_ all: [SpendingAddressEntry]) -> [SpendingAddressEntry] {
         all
-            .filter { !$0.hidden || $0.balanceSompi > 0 }
+            .filter { (!$0.hidden && !onlyFunded) || $0.balanceSompi > 0 }
             .filter { !excludeQuantum || !$0.isQuantum || $0.balanceSompi > 0 }
             // regular ones by number, then the quantum ones by number
             .sorted { ($0.isQuantum ? 1 : 0, $0.index) < ($1.isQuantum ? 1 : 0, $1.index) }

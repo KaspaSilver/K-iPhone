@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "प्रोफ़ाइल बैज दिखाएँ";
-"Your Kaspa is sent from this address." = "आपका Kaspa इसी पते से भेजा जाता है।";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "चुनें कि Kaspa Hub क्या दिखाए।";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "एनकोड करने के लिए कोई ऑडियो नहीं।";
 "Audio encoding is not supported on this platform." = "इस प्लेटफ़ॉर्म पर ऑडियो एनकोडिंग समर्थित नहीं है।";
 "Which address pays for the kUSDT?" = "kUSDT का भुगतान किस पते से होगा?";
-"%@ has %@, less than this sale." = "%@ में %@ है, इस बिक्री से कम।";
 "This address isn't part of the account you're signed in to." = "यह पता उस खाते का हिस्सा नहीं है जिसमें आप साइन इन हैं।";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K इस डिवाइस पर अपना कुछ डेटा नहीं खोल सका। जब तक नहीं खुलता, नए संदेश सेव नहीं होंगे। ऐप दोबारा चालू करने से आमतौर पर ठीक हो जाता है। अगर ऐसा होता रहे, तो सेटिंग्स से डायग्नोस्टिक्स एक्सपोर्ट करें और सपोर्ट से संपर्क करें।";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "यह एक multisig कुंजी है। इससे बने खाते में भेजा गया Kaspa खर्च नहीं किया जा सकेगा। KasSigner पर kpub as QR चुनें।";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "कोड आपके KasSigner के kpub as QR का होना चाहिए, kpub Multisig QR का नहीं।";
+"Another Wallet" = "दूसरा वॉलेट";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa, K के बाहर किसी वॉलेट में है। आप वहीं से एक पते और QR कोड पर भुगतान करते हैं।";
+"The most %@ can send is %@, after the network fee." = "नेटवर्क शुल्क के बाद %@ ज़्यादा से ज़्यादा %@ भेज सकता है।";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "स्वैप आपको दूसरे वॉलेट से भुगतान करने के लिए पता और QR कोड देता है। अगर ChangeNOW को Kaspa लौटाना पड़े, तो वह आपके चैट पते पर आता है।";

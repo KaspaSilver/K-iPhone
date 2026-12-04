@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Show Profile Badge";
-"Your Kaspa is sent from this address." = "Your Kaspa is sent from this address.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Choose what Kaspa Hub shows.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "No audio samples to encode.";
 "Audio encoding is not supported on this platform." = "Audio encoding is not supported on this platform.";
 "Which address pays for the kUSDT?" = "Which address pays for the kUSDT?";
-"%@ has %@, less than this sale." = "%@ has %@, less than this sale.";
 "This address isn't part of the account you're signed in to." = "This address isn't part of the account you're signed in to.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR.";
+"Another Wallet" = "Another Wallet";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "The Kaspa is in a wallet outside K. You pay an address and QR code from there.";
+"The most %@ can send is %@, after the network fee." = "The most %@ can send is %@, after the network fee.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address.";

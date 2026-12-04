@@ -6,20 +6,38 @@ import Foundation
 /// KaChat payments/protocol overhead (see `PortfolioTransaction`'s doc comment on why manual entry
 /// was originally chosen) — this is an explicit, simpler alternative the user opted into. Every
 /// matching transaction is imported even if its day's price couldn't be fetched — it lands with
-/// `fiatValue: 0` and a note flagging it, and `PortfolioViewModel.startPriceBackfillIfNeeded()`
+/// `fiatValue: 0` and its note flagging it, and `PortfolioViewModel.startPriceBackfillIfNeeded()`
 /// keeps retrying those prices in the background until they land.
 enum PortfolioAddressImporter {
     /// Marks a `PortfolioTransaction.notes` value as "auto-imported but not yet priced" —
     /// recognized via `isPricePending` by `PortfolioTransactionsView`'s row (warning icon) and by
-    /// the background price backfill, which fills the price in and clears the note.
+    /// the background price backfill, which fills the price in and takes the marker off.
     static let priceUnavailableNote = "Price loading, will fill in automatically"
     /// Sentinel written by builds before the background backfill existed. Still recognized so
     /// rows imported by an older version keep their warning icon and get backfilled too.
     static let legacyPriceUnavailableNote = "Price unavailable — set manually"
 
-    /// True when `notes` marks a row whose price is still pending (either sentinel generation).
+    /// True when `notes` marks a row whose price is still pending (either sentinel generation),
+    /// alone or after the row's transaction ID.
     static func isPricePending(_ notes: String?) -> Bool {
-        notes == priceUnavailableNote || notes == legacyPriceUnavailableNote
+        guard let notes else { return false }
+        return notes.hasSuffix(priceUnavailableNote) || notes.hasSuffix(legacyPriceUnavailableNote)
+    }
+
+    /// An imported row's note is its transaction ID (owner, 2026-12-04), followed by the marker
+    /// while its price is still loading.
+    static func note(txId: String, pricePending: Bool) -> String {
+        pricePending ? "\(txId) · \(priceUnavailableNote)" : txId
+    }
+
+    /// `notes` once the price is in: the marker gone, what came before it kept.
+    static func settledNote(_ notes: String?) -> String? {
+        guard var text = notes else { return nil }
+        for marker in [priceUnavailableNote, legacyPriceUnavailableNote] where text.hasSuffix(marker) {
+            text.removeLast(marker.count)
+        }
+        text = text.trimmingCharacters(in: CharacterSet(charactersIn: "·").union(.whitespacesAndNewlines))
+        return text.isEmpty ? nil : text
     }
 
     struct ImportResult {
@@ -342,7 +360,7 @@ enum PortfolioAddressImporter {
                     amountSompi: Int64(candidate.amountSompi),
                     fiatValue: amountKas * (price ?? 0),
                     timestamp: candidate.timestamp,
-                    notes: price == nil ? Self.priceUnavailableNote : nil,
+                    notes: Self.note(txId: candidate.txId, pricePending: price == nil),
                     portfolioId: portfolioId,
                     sourceAddress: trimmed,
                     sourceTxId: candidate.txId,

@@ -636,6 +636,7 @@ final class PortfolioViewModel: ObservableObject {
         transactions = PortfolioLedgerStore.load(walletAddress: normalizedAddress, defaultPortfolioId: defaultPortfolioId)
         fees = PortfolioLedgerStore.loadFees(walletAddress: normalizedAddress)
         stampLegacyCurrencies()
+        fillTransactionIdNotesOnce()
         // Rows left unpriced by an import the app was killed/backgrounded during (or by an older
         // build with no backfill at all) resume pricing here.
         startPriceBackfillIfNeeded()
@@ -659,6 +660,22 @@ final class PortfolioViewModel: ObservableObject {
             }
             persistFees()
         }
+    }
+
+    /// Rows imported from an address before their note held the transaction ID (owner, 2026-12-04)
+    /// get it, once: only where the note is empty, or still the price marker.
+    private func fillTransactionIdNotesOnce() {
+        guard let wallet = activeWalletAddress, !PortfolioLedgerStore.hasFilledTransactionIdNotes(walletAddress: wallet) else { return }
+        var changed = false
+        for index in transactions.indices {
+            let row = transactions[index]
+            guard row.sourceAddress != nil, let txId = row.sourceTxId, txId.count == 64, txId.allSatisfy(\.isHexDigit),
+                  PortfolioAddressImporter.settledNote(row.notes) == nil else { continue }
+            transactions[index].notes = PortfolioAddressImporter.note(txId: txId, pricePending: PortfolioAddressImporter.isPricePending(row.notes))
+            changed = true
+        }
+        if changed { persist() }
+        PortfolioLedgerStore.markTransactionIdNotesFilled(walletAddress: wallet)
     }
 
     /// True when a buy or sell's fiat amount is in another currency than `currency`, so its sums
@@ -1104,7 +1121,9 @@ final class PortfolioViewModel: ObservableObject {
             amountSompi: amountSompi,
             fiatValue: fiatValue,
             timestamp: timestamp,
-            notes: notes,
+            // a price typed while it was loading is the price: the marker goes, so the backfill
+            // leaves it alone, and the transaction ID before it stays
+            notes: fiatValue > 0 && PortfolioAddressImporter.isPricePending(notes) ? PortfolioAddressImporter.settledNote(notes) : notes,
             portfolioId: transactions[index].portfolioId,
             // Kept through an edit: they are how a re-import of the address recognises this
             // row. Dropping them made the next import add the same transaction a second time -
@@ -1594,7 +1613,7 @@ final class PortfolioViewModel: ObservableObject {
             transactions[index].fiatValue = tx.amountKas * price
             // Priced in today's app currency, whatever the row was stamped with at import.
             transactions[index].fiatCurrency = currency.rawValue
-            transactions[index].notes = nil
+            transactions[index].notes = PortfolioAddressImporter.settledNote(tx.notes)
             changed = true
         }
         if changed { persist() }

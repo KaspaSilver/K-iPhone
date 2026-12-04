@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Afficher la pastille du profil";
-"Your Kaspa is sent from this address." = "Vos Kaspa partent de cette adresse.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Choisissez ce qu’affiche Kaspa Hub.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "Aucun échantillon audio à encoder.";
 "Audio encoding is not supported on this platform." = "L’encodage audio n’est pas pris en charge sur cette plateforme.";
 "Which address pays for the kUSDT?" = "Quelle adresse paie les kUSDT ?";
-"%@ has %@, less than this sale." = "%@ contient %@, moins que cette vente.";
 "This address isn't part of the account you're signed in to." = "Cette adresse ne fait pas partie du compte auquel vous êtes connecté.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K n'a pas pu ouvrir une partie de ses données sur cet appareil. Les nouveaux messages ne seront pas enregistrés tant que ce n'est pas résolu. Redémarrer l'app suffit généralement. Si cela continue, exportez les diagnostics depuis Réglages et contactez le support.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "C'est une clé multisig. Le Kaspa envoyé à un compte créé avec elle ne pourrait pas être dépensé. Sur KasSigner, choisissez kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Il faut le code de kpub as QR sur votre KasSigner, pas celui de kpub Multisig QR.";
+"Another Wallet" = "Autre portefeuille";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Les Kaspa sont dans un portefeuille hors de K. Vous payez depuis celui-ci une adresse avec QR code.";
+"The most %@ can send is %@, after the network fee." = "%@ peut envoyer au maximum %@, une fois les frais de réseau déduits.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "L'échange vous donne une adresse et un QR code à payer depuis votre autre portefeuille. Si ChangeNOW doit renvoyer les Kaspa, ils arrivent sur votre adresse de discussion.";

@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "إظهار شارة البروفايل";
-"Your Kaspa is sent from this address." = "الكاسبا بتتبعت من العنوان ده.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "اختار Kaspa Hub يعرض إيه.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "مفيش عينات صوت للترميز.";
 "Audio encoding is not supported on this platform." = "ترميز الصوت مش مدعوم على الجهاز ده.";
 "Which address pays for the kUSDT?" = "أنهي عنوان هيدفع تمن الـkUSDT؟";
-"%@ has %@, less than this sale." = "%@ فيه %@، وده أقل من البيعة دي.";
 "This address isn't part of the account you're signed in to." = "العنوان ده مش من الحساب اللي إنت داخل بيه.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "‏K ماقدرش يفتح جزء من بياناته على الجهاز ده. الرسايل الجديدة مش هتتحفظ لحد ما يقدر. إعادة تشغيل التطبيق بتحل المشكلة عادةً. لو اتكررت، صدّر التشخيصات من الإعدادات وتواصل مع الدعم.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "ده مفتاح multisig. الكاسبا اللي تتبعت لحساب معمول بيه مش هتتصرف. على KasSigner، اختار kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "لازم يكون الكود من kpub as QR على KasSigner بتاعك، مش kpub Multisig QR.";
+"Another Wallet" = "محفظة تانية";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "الكاسبا في محفظة بره K. هتدفع منها لعنوان وكود QR.";
+"The most %@ can send is %@, after the network fee." = "أقصى حاجة %@ يقدر يبعتها هي %@ بعد رسوم الشبكة.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "المبادلة بتديك عنوان وكود QR تدفع لهم من محفظتك التانية. لو ChangeNOW اضطرت ترجّع الكاسبا، هترجع لعنوان الدردشة بتاعك.";

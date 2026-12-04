@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "Tampilkan Lencana Profil";
-"Your Kaspa is sent from this address." = "Kaspa Anda dikirim dari alamat ini.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Pilih apa yang ditampilkan Kaspa Hub.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "Tidak ada audio untuk di-encode.";
 "Audio encoding is not supported on this platform." = "Encoding audio tidak didukung di platform ini.";
 "Which address pays for the kUSDT?" = "Alamat mana yang membayar kUSDT?";
-"%@ has %@, less than this sale." = "%@ memiliki %@, kurang dari penjualan ini.";
 "This address isn't part of the account you're signed in to." = "Alamat ini bukan bagian dari akun yang sedang Anda gunakan.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K tidak dapat membuka sebagian datanya di perangkat ini. Pesan baru tidak akan disimpan sampai bisa dibuka. Memulai ulang aplikasi biasanya memperbaikinya. Jika terus terjadi, ekspor diagnostik dari Pengaturan dan hubungi dukungan.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "Itu kunci multisig. Kaspa yang dikirim ke akun yang dibuat dengannya tidak bisa dibelanjakan. Di KasSigner, pilih kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "Kodenya harus dari kpub as QR di KasSigner Anda, bukan kpub Multisig QR.";
+"Another Wallet" = "Dompet Lain";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa ada di dompet di luar K. Anda membayar dari sana ke alamat dan kode QR.";
+"The most %@ can send is %@, after the network fee." = "Paling banyak yang bisa dikirim %@ adalah %@, setelah biaya jaringan.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "Tukar memberi Anda alamat dan kode QR untuk dibayar dari dompet lain. Jika ChangeNOW harus mengembalikan Kaspa, Kaspa masuk ke Alamat Obrolan Anda.";

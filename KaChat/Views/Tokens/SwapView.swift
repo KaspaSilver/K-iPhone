@@ -39,8 +39,6 @@ struct SwapView: View {
         case destination
         /// Swap > kUSDT: the address the swap is made on (owner, 2026-12-01).
         case kusdtAddress
-        /// Swap > Other Cryptos selling Kaspa: which address it goes from, after Swap.
-        case sellFrom
         /// Buy kUSDT's address step, paying with Kaspa (owner, 2026-11-29).
         case buyKusdtFirst
         /// Buy kUSDT: pay with Kaspa or a debit card (owner, 2026-11-29).
@@ -58,6 +56,8 @@ struct SwapView: View {
     /// Other Cryptos: the side whose coin is being picked.
     enum CoinSide: String, Identifiable { case pay, get; var id: String { rawValue } }
     @State private var coinPickerSide: CoinSide?
+    /// Other Cryptos selling Kaspa: the From row's chooser is up.
+    @State private var choosingSaleSource = false
 
     @ObservedObject private var swapService = SwapService.shared
     @EnvironmentObject private var walletManager: WalletManager
@@ -178,6 +178,12 @@ struct SwapView: View {
                     }
                 }
             }
+            .sheet(isPresented: $choosingSaleSource) {
+                SwapSaleSourceSheet { target in
+                    swapService.setSaleSource(target)
+                    choosingSaleSource = false
+                }
+            }
             .sheet(item: $swapService.kusdtApproval) { request in
                 TrestlyApprovalSheet(request: request) { approved in
                     swapService.kusdtApproval = nil
@@ -293,8 +299,6 @@ struct SwapView: View {
             }
         case .kusdtAddress:
             SwapSellFromStep(title: "Swap", kusdtSwap: true) { path.append(.form) }
-        case .sellFrom:
-            SwapSellFromStep(title: "Swap", anyCoin: true, executes: true) { swapService.executeSwap() }
         case .buyKusdtFirst:
             buyKusdtWithKaspaStep
         case .buyKusdtHow:
@@ -406,6 +410,76 @@ struct SwapView: View {
 
     private var canSwap: Bool {
         swapService.estimateState.status == .success && !isBusy && !lacksKusdtToPay && hasPayoutAddress
+            && (!asksSaleSource || (swapService.hasSaleSource && !swapService.saleIsShort))
+    }
+
+    /// Other Cryptos selling Kaspa: From is picked on the order itself (owner, 2026-12-04), so Swap
+    /// goes straight on to the exchange.
+    private var asksSaleSource: Bool { swapMode == .other && swapService.isCoinSale }
+
+    /// From, under the Kaspa being paid: the address picked, or another wallet. A tap picks.
+    private var saleSourceRow: some View {
+        Button {
+            Haptics.impact(.light)
+            focusedField = nil
+            choosingSaleSource = true
+        } label: {
+            HStack(spacing: 12) {
+                Text("From")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                Spacer(minLength: 8)
+                if swapService.saleFromAnotherWallet {
+                    Text("Another Wallet")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.primary)
+                } else if let from = swapService.kusdtFrom {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(verbatim: from.label)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                        Text(verbatim: "\(from.address.prefix(10))...\(from.address.suffix(6))")
+                            .font(.caption.monospaced())
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                } else {
+                    Text("Choose an Address")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                }
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(.secondary)
+            }
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// What From means for this sale: the address can't cover it, or where a refund goes when the
+    /// Kaspa comes from outside K.
+    @ViewBuilder
+    private var saleSourceNote: some View {
+        if swapService.saleIsShort, let from = swapService.kusdtFrom {
+            Text(verbatim: String(format: AppLocalization.string("The most %@ can send is %@, after the network fee."),
+                                  from.label, KaspaUnit.amount(swapService.saleMaxSompi ?? swapService.kusdtFromKasSompi ?? 0)))
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+        } else if swapService.saleFromAnotherWallet {
+            Text("Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address.")
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+        }
     }
 
     /// A sale for another coin needs where that coin goes before anything moves on (audit
@@ -511,10 +585,13 @@ struct SwapView: View {
                     isQuoting: swapService.editedSide == .get && swapService.estimateState.status == .loading,
                     onAmountChange: { swapService.setAmountText($0) },
                     // kUSDT swaps spend what K holds: Max, and the balance beside "You Send"
-                    // (owner, 2026-11-24). A ChangeNOW coin is paid from elsewhere.
-                    onMaxTap: (swapService.kusdtMaxSend ?? 0) > 0 ? { swapService.setMaxAmount() } : nil,
-                    available: kusdtAvailableText,
-                    onCoinTap: swapMode == .other ? { coinPickerSide = .pay } : nil
+                    // (owner, 2026-11-24), and so does a sale from one of K's addresses (owner,
+                    // 2026-12-04). Any other ChangeNOW coin is paid from elsewhere.
+                    onMaxTap: ((asksSaleSource ? swapService.saleMaxSompi : swapService.kusdtMaxSend) ?? 0) > 0
+                        ? { focusedField = nil; swapService.setMaxAmount() } : nil,
+                    available: availableText,
+                    onCoinTap: swapMode == .other ? { coinPickerSide = .pay } : nil,
+                    showsSaleSource: asksSaleSource
                 )
                 .task(id: "\(swapService.isKusdt)|\(swapService.kusdtTarget?.address ?? "")|\(swapService.kasIsSendSide)") {
                     swapService.refreshKusdtBalances()
@@ -522,7 +599,9 @@ struct SwapView: View {
 
                 // Why Max on a buy is less than the balance (owner, 2026-11-24: "max does not
                 // actually pull"): what stays behind, and what it's for.
-                if swapService.isKusdt, swapService.kasIsSendSide, let kas = swapService.kusdtFromKasSompi,
+                if asksSaleSource {
+                    saleSourceNote
+                } else if swapService.isKusdt, swapService.kasIsSendSide, let kas = swapService.kusdtFromKasSompi,
                    kas <= SwapService.kasKeptForBuy {
                     // the address can't cover what a buy keeps back: said plainly, in red (owner,
                     // 2026-11-28), not just a Max that isn't there
@@ -536,8 +615,6 @@ struct SwapView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 4)
                 } else if lacksKusdtToPay {
-                    // (a ChangeNOW sale bigger than its address holds is said on "Where are you
-                    // selling from?", where the address is picked: audit 2026-12-01-2 L6)
                     noKusdtNote
                 } else if swapService.isKusdt, swapService.kasIsSendSide {
                     Text(verbatim: String(format: AppLocalization.string("Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee."),
@@ -601,9 +678,9 @@ struct SwapView: View {
 
                 rateCard
 
-                // why the swap made here didn't go (audit 2026-12-01-2 M1); Other Cryptos makes
-                // its exchange on the next step, which says it there
-                if swapMode != .other {
+                // why the swap made here didn't go (audit 2026-12-01-2 M1); Other Cryptos into
+                // Kaspa makes its exchange on the next step, which says it there
+                if swapMode != .other || asksSaleSource {
                     SwapFailureNote()
                 }
 
@@ -626,6 +703,8 @@ struct SwapView: View {
                 }
             }
             .padding(16)
+            // what's sold, and from where, stays as asked while the exchange is being made
+            .disabled(asksSaleSource && isBusy)
         }
         .scrollDismissesKeyboard(.immediately)
         // an earlier attempt's failure isn't this one's
@@ -637,15 +716,15 @@ struct SwapView: View {
     private var swapButton: some View {
         Button {
             focusedField = nil
-            if swapMode == .other {
-                // where the Kaspa goes from or lands is asked next, then the exchange is made
-                path.append(swapService.kasIsSendSide ? .sellFrom : .destination)
+            if swapMode == .other, !asksSaleSource {
+                // where the Kaspa lands is asked next, then the exchange is made
+                path.append(.destination)
             } else {
                 swapService.executeSwap()
             }
         } label: {
             Group {
-                if isBusy && swapMode != .other {
+                if isBusy && (swapMode != .other || asksSaleSource) {
                     ProgressView().tint(.black)
                 } else if swapMode != nil {
                     Text("Swap")
@@ -710,7 +789,8 @@ struct SwapView: View {
         onMaxTap: (() -> Void)?,
         available: String? = nil,
         editable: Bool = true,
-        onCoinTap: (() -> Void)? = nil
+        onCoinTap: (() -> Void)? = nil,
+        showsSaleSource: Bool = false
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -772,13 +852,18 @@ struct SwapView: View {
                 // the coin's whole name: the amount field gives way first
                 .layoutPriority(1)
             }
+            if showsSaleSource {
+                Divider()
+                saleSourceRow
+            }
         }
         .padding(16)
         .background(glassBackground(cornerRadius: 18))
     }
 
-    /// The Swap From address's balance of what a kUSDT swap sends: KAS on a buy, kUSDT on a sell.
-    private var kusdtAvailableText: String? {
+    /// The From address's balance of what's sent: KAS on a sale or a kUSDT buy, kUSDT on its sell.
+    private var availableText: String? {
+        if asksSaleSource { return swapService.kusdtFromKasSompi.map { KaspaUnit.amount($0) } }
         guard swapService.isKusdt else { return nil }
         if swapService.kasIsSendSide {
             return swapService.kusdtFromKasSompi.map { KaspaUnit.amount($0) }
@@ -1810,6 +1895,8 @@ private struct SwapDepositScreen: View {
 
     @ObservedObject private var swapService = SwapService.shared
     @State private var showSendKas = false
+    /// Its Review opened by itself once: closed, it's the button's to open again.
+    @State private var offeredSend = false
 
     private var swap: SwapTransaction? { swapService.history.first { $0.id == swapId } }
 
@@ -1823,6 +1910,35 @@ private struct SwapDepositScreen: View {
         }
         .navigationTitle("Send Payment")
         .navigationBarTitleDisplayMode(.inline)
+        // On the screen, not on its button: the button goes once the send is recorded, and its
+        // sheet went with it before Sent (or Not confirmed) could be read
+        .sheet(isPresented: $showSendKas) {
+            if let swap, let wallet = WalletManager.shared.currentWallet,
+               let from = swapService.sellSourceBySwapId[swap.id],
+               let sompi = KaspaUnit.sompi(fromUserText: swap.fromAmount) {
+                WithdrawKaspaView(
+                    fromAddress: wallet.publicAddress,
+                    availableBalanceSompi: nil,
+                    prefillName: "ChangeNOW",
+                    paymentRequest: PaymentRequest(address: swap.payinAddress, amountSompi: sompi, memo: "",
+                                                   toChattingAddress: false, creator: nil, signature: nil),
+                    isSwapDeposit: true,
+                    lockedSource: from.spendingIndex.map { .spending(index: $0, address: from.address, label: from.label) } ?? .chatting,
+                    onSent: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) },
+                    onOutcomeUnknown: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) }
+                )
+                .environmentObject(ContactsManager.shared)
+            }
+        }
+        // Sold from one of K's addresses: straight on to the swipe that sends it (owner,
+        // 2026-12-04), once this screen has slid in
+        .task {
+            guard !offeredSend, swapService.sellSourceBySwapId[swapId] != nil else { return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard !Task.isCancelled, !offeredSend, let swap, canSendFromK(swap) else { return }
+            offeredSend = true
+            showSendKas = true
+        }
         .task(id: swapId) {
             while !Task.isCancelled {
                 // only while K is in front: in the background (or under Control Center) the
@@ -1841,6 +1957,13 @@ private struct SwapDepositScreen: View {
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
+    }
+
+    /// Kaspa sold from one of K's addresses, not paid yet.
+    private func canSendFromK(_ swap: SwapTransaction) -> Bool {
+        swap.fromTicker == "kas" && swap.kasSendTxId == nil && swapService.sellSourceBySwapId[swap.id] != nil
+            && ["new", "waiting"].contains(swap.status.lowercased())
+            && KaspaUnit.sompi(fromUserText: swap.fromAmount) != nil
     }
 
     private func content(_ swap: SwapTransaction) -> some View {
@@ -1908,7 +2031,7 @@ private struct SwapDepositScreen: View {
 
                 // Kaspa in: K pays it, the address and amount filled in. Once K has sent it, or
                 // ChangeNOW has seen a deposit, the button is gone: a second tap paid it twice
-                // (audit 2026-11-27 M1).
+                // (audit 2026-11-27 M1). Paid from another wallet, there's no button at all.
                 if from == .kas, let sent = swap.kasSendTxId {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Sent from K", systemImage: "checkmark.circle.fill")
@@ -1923,8 +2046,7 @@ private struct SwapDepositScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .background(glassBackground(cornerRadius: 18))
-                } else if from == .kas, ["new", "waiting"].contains(swap.status.lowercased()),
-                          let sompi = KaspaUnit.sompi(fromUserText: swap.fromAmount) {
+                } else if canSendFromK(swap) {
                     Button {
                         showSendKas = true
                     } label: {
@@ -1936,23 +2058,6 @@ private struct SwapDepositScreen: View {
                             .background(Capsule().fill(Color.accentColor))
                     }
                     .buttonStyle(.plain)
-                    .sheet(isPresented: $showSendKas) {
-                        if let wallet = WalletManager.shared.currentWallet {
-                            let from = swapService.sellSourceBySwapId[swap.id]
-                            WithdrawKaspaView(
-                                fromAddress: wallet.publicAddress,
-                                availableBalanceSompi: from == nil ? wallet.balanceSompi : nil,
-                                paymentRequest: PaymentRequest(address: swap.payinAddress, amountSompi: sompi, memo: "",
-                                                               toChattingAddress: false, creator: nil, signature: nil),
-                                lockedSource: from.map { target in
-                                    target.spendingIndex.map { .spending(index: $0, address: target.address, label: target.label) } ?? .chatting
-                                },
-                                onSent: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) },
-                                onOutcomeUnknown: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) }
-                            )
-                            .environmentObject(ContactsManager.shared)
-                        }
-                    }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -2242,23 +2347,58 @@ private struct SwapSentScreen: View {
     }
 }
 
-/// Selling Kaspa for kUSDT (Sell, then kUSDT; or Buy kUSDT): which address the Kaspa goes from,
-/// before the order (owner, 2026-11-28). The kUSDT lands on that same address. Sell lists every
-/// address holding Kaspa; Buy kUSDT the regular ones, the Chatting Address last (kUSDT is never
-/// on a quantum one).
+/// Other Cryptos selling Kaspa: where it comes from (owner, 2026-12-04), from the order's From row.
+/// Another Wallet first, then every one of K's addresses holding Kaspa, quantum ones too.
+private struct SwapSaleSourceSheet: View {
+    /// The address picked; nil for another wallet.
+    let onPick: (TrestlyTarget?) -> Void
+    @ObservedObject private var swapService = SwapService.shared
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    SendStepQuestion(text: "Where are you selling from?")
+                    ActionSheetRow(
+                        title: "Another Wallet",
+                        subtitle: "The Kaspa is in a wallet outside K. You pay an address and QR code from there.",
+                        systemImage: swapService.saleFromAnotherWallet ? "checkmark.circle.fill" : "wallet.pass"
+                    ) {
+                        Haptics.impact(.light)
+                        onPick(nil)
+                    }
+                    OwnAddressList(selected: swapService.kusdtFrom?.address, onlyFunded: true) { source in
+                        guard let address = source.address else { return }
+                        switch source {
+                        case .chatting:
+                            onPick(TrestlyTarget(label: AppLocalization.string("Chatting Address"), address: address, spendingIndex: nil))
+                        case .spending(let index, _, let label):
+                            onPick(TrestlyTarget(label: label, address: address, spendingIndex: index))
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("From")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+/// Buying kUSDT, or swapping on one address: which address the Kaspa goes from, before the order
+/// (owner, 2026-11-28). The kUSDT lands on that same address. The regular ones, the Chatting
+/// Address last (kUSDT is never on a quantum one).
 private struct SwapSellFromStep: View {
     let title: LocalizedStringKey
-    /// Sell's first step (owner, 2026-11-28): any address holding Kaspa, the Chatting Address and
-    /// quantum ones too, before the coin is picked. Without it (Buy kUSDT): regular addresses,
-    /// the Chatting Address too if picked (owner, 2026-11-28), never the default when another can
-    /// pay.
-    var anyCoin = false
     /// Swap > kUSDT (owner, 2026-12-01): the same regular addresses, asked as the address the
     /// swap is made on, either way round.
     var kusdtSwap = false
-    /// The step's button makes the exchange (Swap > Other Cryptos selling Kaspa): "Swap", with a
-    /// spinner while it's being made.
-    var executes = false
     let onContinue: () -> Void
     @ObservedObject private var swapService = SwapService.shared
     @ObservedObject private var tokens = TokenWallet.shared
@@ -2292,56 +2432,34 @@ private struct SwapSellFromStep: View {
         let held = tokens.holdings(of: .kusdt)
         func units(_ address: String) -> UInt64 { held.first(where: { $0.address == address })?.units ?? 0 }
         var list: [Choice] = []
-        // The Chatting Address: first for Sell; for Buy kUSDT after the other regular addresses
-        // (allowed if the person picks it, owner 2026-11-28, but not where to look first). Then
+        // The Chatting Address: after the other regular addresses (allowed if the person picks it, owner 2026-11-28, but not where to look first). Then
         // every other regular address holding Kaspa or kUSDT, hidden ones too
         let chatting: Choice? = walletManager.currentWallet.map { wallet in
             Choice(target: TrestlyTarget(label: AppLocalization.string("Chatting Address"), address: wallet.publicAddress,
                                          spendingIndex: nil, units: held.first(where: \.isChatting)?.units ?? 0),
                    kasSompi: wallet.balanceSompi ?? 0, quantum: nil)
         }
-        if anyCoin, let chatting { list.append(chatting) }
         for entry in entries where !entry.isQuantum && (entry.balanceSompi > 0 || units(entry.address) > 0) {
             list.append(Choice(
                 target: TrestlyTarget(label: entry.displayLabel, address: entry.address, spendingIndex: entry.index,
                                       units: units(entry.address)),
                 kasSompi: entry.balanceSompi, quantum: nil))
         }
-        if !anyCoin, let chatting { list.append(chatting) }
+        if let chatting { list.append(chatting) }
         // then the quantum ones holding Kaspa, so nothing with a balance is missing
         for entry in entries where entry.isQuantum && entry.balanceSompi > 0 {
             let spent = spentQuantum.contains(entry.address)
             list.append(Choice(
                 target: TrestlyTarget(label: entry.displayLabel, address: entry.address, spendingIndex: entry.index, units: 0),
-                kasSompi: entry.balanceSompi, quantum: spent ? .revealedWithFunds : .protected, blocked: !anyCoin))
+                kasSompi: entry.balanceSompi, quantum: spent ? .revealedWithFunds : .protected, blocked: true))
         }
         return list
     }
 
-    /// A pick that can go on: one of the listed addresses, not a blocked (quantum) one, and for a
-    /// sale one that holds the Kaspa being sold (audit 2026-12-01-2 L6).
+    /// A pick that can go on: one of the listed addresses, not a blocked (quantum) one.
     private func hasValidPick(in choices: [Choice]) -> Bool {
         guard let target = swapService.kusdtTarget else { return false }
-        return choices.contains { $0.target.address == target.address && !$0.blocked && !isShort($0) }
-    }
-
-    /// The Kaspa a ChangeNOW sale sends (Swap > Other Cryptos selling Kaspa): the order's amount,
-    /// typed on the step before. nil anywhere else.
-    private var saleSompi: UInt64? {
-        guard anyCoin, executes, swapService.kasIsSendSide else { return nil }
-        guard let sompi = KaspaUnit.sompi(fromUserText: swapService.amountText), sompi > 0 else { return nil }
-        return sompi
-    }
-
-    /// The address holds less than the sale: said on its row, and it can't make the exchange.
-    private func isShort(_ choice: Choice) -> Bool {
-        guard let sale = saleSompi else { return false }
-        return choice.kasSompi < sale
-    }
-
-    /// The exchange is being made: the address it goes from stays as it was asked (L8).
-    private var isCreating: Bool {
-        executes && swapService.createSwapState.status == .creating
+        return choices.contains { $0.target.address == target.address && !$0.blocked }
     }
 
     /// Nothing picked yet, or a pick no longer listed: the first address that can buy (more than
@@ -2350,14 +2468,9 @@ private struct SwapSellFromStep: View {
     /// when nothing else can pay. Until a tap, each new list picks again.
     private func pickDefaultIfNeeded() {
         let choices = choices
-        guard !isCreating else { return }
-        if hasValidPick(in: choices), anyCoin || pickedByPerson { return }
-        // a pick the person made that can't cover the sale stays theirs (its row says why)
-        if pickedByPerson, let target = swapService.kusdtTarget,
-           choices.contains(where: { $0.target.address == target.address && !$0.blocked }) { return }
+        if pickedByPerson, hasValidPick(in: choices) { return }
         let usable = choices.filter { !$0.blocked }
-        let enough: UInt64 = anyCoin ? 0 : SwapService.kasKeptForBuy
-        if let pick = usable.first(where: { $0.kasSompi > enough && !isShort($0) }) ?? usable.first {
+        if let pick = usable.first(where: { $0.kasSompi > SwapService.kasKeptForBuy }) ?? usable.first {
             swapService.setKusdtFrom(pick.target)
         }
     }
@@ -2367,16 +2480,12 @@ private struct SwapSellFromStep: View {
         let canContinue = hasValidPick(in: choices)
         return ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if anyCoin {
-                    SendStepQuestion(text: "Where are you selling from?")
-                } else if kusdtSwap {
+                if kusdtSwap {
                     SendStepQuestion(text: "Which address do you want to swap with?")
                 } else {
                     SendStepQuestion(text: "Which address pays for the kUSDT?")
                 }
-                Text(anyCoin
-                     ? "Your Kaspa is sent from this address."
-                     : kusdtSwap
+                Text(kusdtSwap
                      ? "Your Kaspa and kUSDT both come from and land on this address."
                      : "Your Kaspa is sent from this address, and your kUSDT lands on that same address.")
                     .font(.subheadline)
@@ -2406,36 +2515,22 @@ private struct SwapSellFromStep: View {
             await refresh
         }
         .safeAreaInset(edge: .bottom) {
-            let busy = isCreating
-            VStack(spacing: 8) {
-                // why the exchange made here didn't go (audit 2026-12-01-2 M1)
-                if executes {
-                    SwapFailureNote()
-                }
-                Button {
-                    Haptics.impact(.light)
-                    onContinue()
-                } label: {
-                    Group {
-                        if busy {
-                            ProgressView().tint(.black)
-                        } else {
-                            Text(LocalizedStringKey(executes ? "Swap" : "Continue"))
-                        }
-                    }
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .foregroundColor(canContinue ? .black : .secondary)
-                        .background(Capsule().fill(canContinue ? Color.accentColor : Color(.systemGray5)))
-                }
-                .buttonStyle(.plain)
-                .disabled(!canContinue || busy)
+            Button {
+                Haptics.impact(.light)
+                onContinue()
+            } label: {
+                Text("Continue")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .foregroundColor(canContinue ? .black : .secondary)
+                    .background(Capsule().fill(canContinue ? Color.accentColor : Color(.systemGray5)))
             }
+            .buttonStyle(.plain)
+            .disabled(!canContinue)
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .onAppear { if executes { swapService.clearSwapFailure() } }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -2486,15 +2581,7 @@ private struct SwapSellFromStep: View {
                 .opacity(blocked ? 0.55 : 1)
                 if blocked {
                     BlockedAddressNote(text: AppLocalization.string("kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT."))
-                } else if isShort(choice) {
-                    // less Kaspa here than the sale (audit 2026-12-01-2 L6): said before it's
-                    // picked, and the exchange isn't made from it
-                    Text(verbatim: String(format: AppLocalization.string("%@ has %@, less than this sale."),
-                                          choice.target.label, KaspaUnit.amount(choice.kasSompi)))
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(.red)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else if !anyCoin, choice.kasSompi <= SwapService.kasKeptForBuy {
+                } else if choice.kasSompi <= SwapService.kasKeptForBuy {
                     // too little Kaspa to buy kUSDT here (it keeps 1.8 KAS back): red, before it's picked
                     Text(verbatim: String(format: AppLocalization.string("Needs more than %@ to buy kUSDT."),
                                           KaspaUnit.amount(SwapService.kasKeptForBuy)))
@@ -2513,8 +2600,7 @@ private struct SwapSellFromStep: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // while the exchange is being made the source can't change under it (audit 2026-12-01-2 L8)
-        .disabled(blocked || isCreating)
+        .disabled(blocked)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 }

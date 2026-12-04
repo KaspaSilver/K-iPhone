@@ -962,6 +962,9 @@ struct WithdrawKaspaView: View {
     /// Someone's payment request (a tapped or pasted link): its address is locked in, its amount
     /// and memo filled in. A request pasted into the recipient field does the same.
     var paymentRequest: PaymentRequest? = nil
+    /// A swap's deposit to ChangeNOW: address, amount and From were all settled on the order, so it
+    /// opens on the Review.
+    var isSwapDeposit = false
     /// Gift Kaspa (Wallet's Send, owner 2026-12-04): no one to name. It opens on the amount, with how long there is to
     /// open it, the Kaspa goes to a contract address made for the link (`gift`), and it ends on its QR code.
     var isGift = false
@@ -1132,7 +1135,7 @@ struct WithdrawKaspaView: View {
     /// are set), a payment request or a pre-filled recipient to From (or the amount, when From
     /// is fixed).
     private var initialStep: Step {
-        if isCompoundMode || siteHost != nil { return .review }
+        if isCompoundMode || siteHost != nil || isSwapDeposit { return .review }
         if isGift { return .amount }
         if paymentRequest != nil || prefillAddress != nil { return afterRecipient }
         return .recipient
@@ -1146,7 +1149,7 @@ struct WithdrawKaspaView: View {
     private var screenTitle: String {
         if isGift { return "Gift Kaspa" }
         if recipientIsFixed { return "Add Kaspa" }
-        return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil ? "Payment Request" : "Send Kaspa")
+        return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil && !isSwapDeposit ? "Payment Request" : "Send Kaspa")
     }
 
     /// Where Back goes from a step; nil for the first one. A payment request opened from a link
@@ -1160,7 +1163,7 @@ struct WithdrawKaspaView: View {
             if isGift { return nil }
             if lockedSource == nil, rule == nil { return .from }
             return (isCompoundMode || paymentRequest != nil) ? nil : .recipient
-        case .review: return (isCompoundMode || siteHost != nil) ? nil : .amount
+        case .review: return (isCompoundMode || siteHost != nil || isSwapDeposit) ? nil : .amount
         case .fee: return .review
         case .link: return nil
         }
@@ -1678,7 +1681,7 @@ struct WithdrawKaspaView: View {
     /// The recipient's name: the domain it resolved from, else its Address Book name.
     private var recipientName: String? {
         return resolvedDomain ?? AddressBookManager.shared.entry(for: effectiveAddress)?.customName
-            ?? (effectiveAddress == prefillAddress ? prefillName : nil)
+            ?? (effectiveAddress == prefillAddress || isSwapDeposit ? prefillName : nil)
     }
 
     // MARK: Step 4 - Review
@@ -1748,7 +1751,7 @@ struct WithdrawKaspaView: View {
                 .padding(14)
                 .background(sendKaspaGlass(cornerRadius: 20))
 
-                if let activeRequest {
+                if let activeRequest, !isSwapDeposit {
                     requestSummary(activeRequest)
                 }
 

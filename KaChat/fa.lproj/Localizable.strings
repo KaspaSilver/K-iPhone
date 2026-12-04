@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "نمایش نشان نمایه";
-"Your Kaspa is sent from this address." = "کاسپای شما از این آدرس ارسال می‌شود.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "انتخاب کنید Kaspa Hub چه چیزهایی را نشان دهد.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "صدایی برای رمزگذاری نیست.";
 "Audio encoding is not supported on this platform." = "رمزگذاری صدا در این سیستم پشتیبانی نمی‌شود.";
 "Which address pays for the kUSDT?" = "هزینهٔ kUSDT از کدام آدرس پرداخت شود؟";
-"%@ has %@, less than this sale." = "%@ دارای %@ است، کمتر از این فروش.";
 "This address isn't part of the account you're signed in to." = "این آدرس جزو حسابی که با آن وارد شده‌اید نیست.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "‏K نتوانست بخشی از داده‌هایش را روی این دستگاه باز کند. تا آن زمان پیام‌های جدید ذخیره نمی‌شوند. راه‌اندازی دوباره برنامه معمولاً مشکل را حل می‌کند. اگر ادامه داشت، گزارش عیب‌یابی را از تنظیمات خروجی بگیرید و با پشتیبانی تماس بگیرید.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "این یک کلید multisig است. کسپایی که به حساب ساخته‌شده با آن فرستاده شود قابل خرج نیست. در KasSigner گزینه kpub as QR را انتخاب کنید.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "باید کد kpub as QR روی KasSigner شما باشد، نه kpub Multisig QR.";
+"Another Wallet" = "کیف پول دیگر";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "کاسپا در کیف پولی بیرون از K است. از همان‌جا به یک آدرس و کد QR پرداخت می‌کنید.";
+"The most %@ can send is %@, after the network fee." = "بیشترین مقداری که %@ می‌تواند بفرستد، پس از کارمزد شبکه، %@ است.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "سوآپ یک آدرس و کد QR می‌دهد تا از کیف پول دیگرتان پرداخت کنید. اگر ChangeNOW مجبور شود کاسپا را برگرداند، به آدرس گفتگوی شما می‌آید.";

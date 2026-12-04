@@ -370,6 +370,8 @@ struct PortfolioTransactionsView<Header: View>: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
+                        // a transaction ID is told apart by both its ends
+                        .truncationMode(notes == tx.sourceTxId ? .middle : .tail)
                 }
             }
 

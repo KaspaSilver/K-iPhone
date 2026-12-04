@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "프로필 배지 표시";
-"Your Kaspa is sent from this address." = "Kaspa는 이 주소에서 보내집니다.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "Kaspa Hub에 표시할 항목을 고르세요.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "인코딩할 오디오가 없습니다.";
 "Audio encoding is not supported on this platform." = "이 플랫폼에서는 오디오 인코딩을 지원하지 않습니다.";
 "Which address pays for the kUSDT?" = "어느 주소로 kUSDT 값을 낼까요?";
-"%@ has %@, less than this sale." = "%@에는 %@가 있어 이 판매액보다 적습니다.";
 "This address isn't part of the account you're signed in to." = "이 주소는 로그인한 계정의 주소가 아닙니다.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "K가 이 기기에서 일부 데이터를 열지 못했습니다. 열릴 때까지 새 메시지가 저장되지 않습니다. 보통 앱을 다시 시작하면 해결됩니다. 계속되면 설정에서 진단 정보를 내보내고 지원팀에 문의하세요.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "멀티시그 키입니다. 이 키로 만든 계정으로 보낸 Kaspa는 사용할 수 없습니다. KasSigner에서 kpub as QR을 선택하세요.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "KasSigner의 kpub as QR 코드여야 하며, kpub Multisig QR 코드가 아닙니다.";
+"Another Wallet" = "다른 지갑";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "Kaspa가 K 밖의 지갑에 있습니다. 그 지갑에서 주소와 QR 코드로 결제합니다.";
+"The most %@ can send is %@, after the network fee." = "네트워크 수수료를 빼면 %@에서 보낼 수 있는 최대 금액은 %@입니다.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "스왑하면 다른 지갑에서 결제할 주소와 QR 코드가 나옵니다. ChangeNOW가 Kaspa를 돌려보내야 하면 내 채팅 주소로 들어옵니다.";

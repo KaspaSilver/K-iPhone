@@ -3438,7 +3438,6 @@
 
 /* Sell: address first; Profile badge switch (2026-11-28) */
 "Show Profile Badge" = "הצגת תג בפרופיל";
-"Your Kaspa is sent from this address." = "ה-Kaspa שלך נשלח מהכתובת הזו.";
 
 /* Kaspa Hub sections; funding the Chatting Address (2026-11-28) */
 "Choose what Kaspa Hub shows." = "בחר מה יוצג ב-Kaspa Hub.";
@@ -3482,7 +3481,6 @@
 "No audio samples to encode." = "אין דגימות שמע לקידוד.";
 "Audio encoding is not supported on this platform." = "קידוד שמע לא נתמך בפלטפורמה הזו.";
 "Which address pays for the kUSDT?" = "איזו כתובת משלמת על ה-kUSDT?";
-"%@ has %@, less than this sale." = "ב-%@ יש %@, פחות מהמכירה הזו.";
 "This address isn't part of the account you're signed in to." = "הכתובת הזו אינה שייכת לחשבון שאליו נכנסת.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
@@ -3854,3 +3852,7 @@
 "K couldn't open some of its data on this device. New messages won't be saved until it can. Restarting the app usually fixes this. If it keeps happening, export diagnostics from Settings and contact support." = "‏K לא הצליחה לפתוח חלק מהנתונים שלה במכשיר הזה. הודעות חדשות לא יישמרו עד שזה יצליח. הפעלה מחדש של האפליקציה בדרך כלל פותרת את זה. אם זה חוזר, ייצאו את נתוני האבחון מההגדרות ופנו לתמיכה.";
 "That's a multisig key. Kaspa sent to an account made with it couldn't be spent. On KasSigner, choose kpub as QR." = "זה מפתח multisig. לא ניתן יהיה להוציא Kaspa שנשלח לחשבון שנוצר איתו. ב-KasSigner בחרו kpub as QR.";
 "It has to be the code from kpub as QR on your KasSigner, not kpub Multisig QR." = "זה חייב להיות הקוד מ-kpub as QR ב-KasSigner שלכם, לא kpub Multisig QR.";
+"Another Wallet" = "ארנק אחר";
+"The Kaspa is in a wallet outside K. You pay an address and QR code from there." = "ה-Kaspa נמצא בארנק מחוץ ל-K. משלמים ממנו לכתובת ולקוד QR.";
+"The most %@ can send is %@, after the network fee." = "הסכום המרבי ש-%@ יכולה לשלוח הוא %@, אחרי עמלת הרשת.";
+"Swap gives you an address and QR code to pay from your other wallet. If ChangeNOW has to send the Kaspa back, it goes to your Chatting Address." = "בהחלפה תקבלו כתובת וקוד QR לתשלום מהארנק האחר. אם ChangeNOW תצטרך להחזיר את ה-Kaspa, הוא יגיע לכתובת הצ'אט שלכם.";
