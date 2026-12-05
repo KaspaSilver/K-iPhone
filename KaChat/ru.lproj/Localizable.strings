@@ -2219,7 +2219,7 @@
 "Add to thread" = "Добавить в цепочку";
 "Adds your own words above it." = "Добавляет ваш собственный текст сверху.";
 "Blocked accounts are removed everywhere and can't interact with you." = "Заблокированные аккаунты убираются отовсюду и не могут взаимодействовать с вами.";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "Заблокировано. Отменить можно в меню Ленты, в разделе Заблокированные.";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "Заблокирован. Отменить можно в Настройки > Чаты и посты > Заблокированные.";
 "Bookmarks" = "Закладки";
 "Challenge" = "Вызов";
 "Chat" = "Чат";

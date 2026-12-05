@@ -2219,7 +2219,7 @@
 "Add to thread" = "Ajouter au fil";
 "Adds your own words above it." = "Ajoute vos propres mots au-dessus.";
 "Blocked accounts are removed everywhere and can't interact with you." = "Les comptes bloqués sont retirés partout et ne peuvent pas interagir avec vous.";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "Bloqué. Annulez dans le menu du fil, sous Bloqués.";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "Bloqué. Annulez dans Réglages > Discussions et publications > Bloqués.";
 "Bookmarks" = "Signets";
 "Challenge" = "Défi";
 "Chat" = "Discussion";

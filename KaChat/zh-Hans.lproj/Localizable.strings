@@ -2219,7 +2219,7 @@
 "Add to thread" = "添加到串";
 "Adds your own words above it." = "在其上方添加你自己的话。";
 "Blocked accounts are removed everywhere and can't interact with you." = "被屏蔽的账户会在所有地方被移除，也无法与你互动。";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "已屏蔽。可在信息流菜单的“已屏蔽”中撤销。";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "已屏蔽。可在 设置 > 聊天与帖子 > 已屏蔽 中撤销。";
 "Bookmarks" = "书签";
 "Challenge" = "挑战";
 "Chat" = "聊天";

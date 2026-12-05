@@ -194,12 +194,25 @@ enum MultisigImport {
             return key(checked(Data(data.dropFirst())), marked: false)
         }
         guard let text = String(data: data, encoding: .utf8) else { return .failure(.badKey) }
-        return read(text)
+        // A scanned code is a whole key or a whole wallet, nothing else: one frame of a wallet's code, or one cut short,
+        // holds keys too, and was read as one.
+        let code = text.split(whereSeparator: \.isNewline).filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("#") }
+            .joined().filter { !$0.isWhitespace }
+        guard code.hasPrefix(MultisigGroup.descriptorPrefix) ? code.hasSuffix(")") : MultisigText.keys(in: code) == [code] else {
+            return .failure(code.contains(MultisigGroup.descriptorPrefix) ? .notADescriptor : .badKey)
+        }
+        return read(code)
     }
 
     /// Read wherever it stands in the text: pasted from a chat it may have words around it.
     static func read(_ raw: String) -> Result<MultisigImport, MultisigGroup.GroupError> {
         let text = MultisigText.code(in: raw)
+        // a wallet's code cut short is no key: its first key isn't the wallet
+        if text.hasPrefix(MultisigGroup.descriptorPrefix) || (MultisigText.straight(raw).contains(MultisigGroup.descriptorPrefix) && !text.hasPrefix(MultisigGroup.descriptorPrefix)) {
+            do { return .success(.group(try MultisigGroup(descriptor: text))) } catch {
+                return .failure(error as? MultisigGroup.GroupError ?? .notADescriptor)
+            }
+        }
         if text.hasPrefix("[") {
             let fingerprint = text.dropFirst().prefix(8)
             let rest = text.dropFirst(9)
@@ -308,7 +321,7 @@ enum MultisigText {
     private static let keyPattern = try! NSRegularExpression(pattern: "(\\[[0-9a-fA-F]{8}/[0-9'/]+\\])?kpub[1-9A-HJ-NP-Za-km-z]{100,120}")
 
     /// Keyboards and notes turn the path's ' into a curly one.
-    private static func straight(_ text: String) -> String {
+    static func straight(_ text: String) -> String {
         text.replacingOccurrences(of: "\u{2019}", with: "'").replacingOccurrences(of: "\u{2018}", with: "'").replacingOccurrences(of: "\u{2032}", with: "'")
     }
 }

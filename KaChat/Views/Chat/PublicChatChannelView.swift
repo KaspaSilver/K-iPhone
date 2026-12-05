@@ -1542,7 +1542,7 @@ struct PublicChatChannelView: View {
                 ) {
                     senderSheetTarget = nil
                     KaPostsModerationStore.shared.block(address)
-                    showToast("Blocked. Undo it in the Feed's menu, under Blocked.")
+                    showToast("Blocked. Undo it in Settings > Chats & Posts > Blocked.")
                 }
             }
 

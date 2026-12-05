@@ -2219,7 +2219,7 @@
 "Add to thread" = "افزودن به رشته";
 "Adds your own words above it." = "کلمات خودتان را بالای آن اضافه می‌کند.";
 "Blocked accounts are removed everywhere and can't interact with you." = "حساب‌های مسدودشده از همه‌جا حذف می‌شوند و نمی‌توانند با شما تعامل داشته باشند.";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "مسدود شد. از منوی فید، در بخش مسدودشده‌ها، لغوش کنید.";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "مسدود شد. از تنظیمات > گفتگوها و پست‌ها > مسدودشده‌ها لغوش کنید.";
 "Bookmarks" = "نشانک‌ها";
 "Challenge" = "چالش";
 "Chat" = "گفتگو";

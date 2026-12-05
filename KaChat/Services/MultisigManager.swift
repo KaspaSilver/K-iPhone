@@ -433,8 +433,9 @@ final class MultisigManager: ObservableObject {
         let owner = account
         if historyReadAt[id].map({ Date().timeIntervalSince($0) > 600 }) ?? true { await readHistory(id) }
         guard !Task.isCancelled, owner == account else { return false }
-        // each pass can only widen a branch
-        for _ in 0..<10 {
+        // Coins further ahead than the history knows of send it to be read again: what one node says never moves
+        // where change goes by itself (it could push it past where other signers and a restore look).
+        for pass in 0..<2 {
             guard let wallet = wallet(id) else { return false }
             let places = wallet.places
             let byAddress = await Self.addresses(of: places, in: wallet.group)
@@ -448,17 +449,17 @@ final class MultisigManager: ObservableObject {
             balances[id] = found.reduce(UInt64(0)) { $0.addingSaturated($1.utxo.amount) }
             for coin in found { ChatService.shared.markSpendingAddressUsed(coin.utxo.address) }
             saveBalances()
-            let before = wallet.highest
-            update(id) { wallet in
-                for coin in found {
-                    let key = coin.place.cosigner * 2 + coin.place.chain
-                    wallet.highest[key] = max(wallet.highest[key] ?? 0, coin.place.index)
-                }
+            let ahead = found.contains { coin in
+                wallet.highest[coin.place.cosigner * 2 + coin.place.chain].map { coin.place.index > $0 } ?? true
             }
-            if self.wallet(id)?.highest == before {
-                noteGone(id, watched: Set(places), held: Set(found.map { "\($0.utxo.outpoint.transactionId):\($0.utxo.outpoint.index)" }))
-                return true
+            if ahead, pass == 0 {
+                let before = wallet.highest
+                await readHistory(id)
+                guard !Task.isCancelled, owner == account else { return false }
+                if self.wallet(id)?.highest != before { continue }
             }
+            noteGone(id, watched: Set(places), held: Set(found.map { "\($0.utxo.outpoint.transactionId):\($0.utxo.outpoint.index)" }))
+            return true
         }
         return true
     }
@@ -506,7 +507,8 @@ final class MultisigManager: ObservableObject {
         let own = transaction.outputs.compactMap(\.place)
         func isFine() -> Bool { wallet(id).map { wallet in own.allSatisfy(wallet.isWithinReach) } ?? true }
         guard !isFine() else { return }
-        guard await refresh(id, deep: true) else { throw Failure.unreadable }
+        // only a history that was read says it's out of reach: a busy or unreachable API is no verdict
+        guard await refresh(id, deep: true), historyReadAt[id] != nil else { throw Failure.unreadable }
         guard isFine() else { throw Failure.changeOutOfReach }
     }
 

@@ -2219,7 +2219,7 @@
 "Add to thread" = "Konuya ekle";
 "Adds your own words above it." = "Üstüne kendi sözlerini ekler.";
 "Blocked accounts are removed everywhere and can't interact with you." = "Engellenen hesaplar her yerden kaldırılır ve seninle etkileşime giremez.";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "Engellendi. Geri almak için Akış menüsünde Engellenenler bölümüne bak.";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "Engellendi. Ayarlar > Sohbetler ve Gönderiler > Engellenenler bölümünden geri alabilirsiniz.";
 "Bookmarks" = "Yer İmleri";
 "Challenge" = "Meydan okuma";
 "Chat" = "Sohbet";

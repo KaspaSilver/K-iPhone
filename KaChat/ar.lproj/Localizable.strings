@@ -2219,7 +2219,7 @@
 "Add to thread" = "إضافة إلى السلسلة";
 "Adds your own words above it." = "تضيف كلماتك فوقه.";
 "Blocked accounts are removed everywhere and can't interact with you." = "الحسابات المحظورة تُزال من كل مكان ولا يمكنها التفاعل معك.";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "تم الحظر. يمكنك التراجع من قائمة الخلاصة، تحت المحظورين.";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "تم الحظر. يمكنك التراجع من الإعدادات > المحادثات والمنشورات > المحظورون.";
 "Bookmarks" = "العلامات المرجعية";
 "Challenge" = "تحدٍّ";
 "Chat" = "دردشة";

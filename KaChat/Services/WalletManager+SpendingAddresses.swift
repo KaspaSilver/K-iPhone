@@ -735,7 +735,8 @@ extension WalletManager {
         // chain.) Change only ever goes to quantum slots, so a regular one is never a send's change.
         // Rule 1: the pointer from last time, while it is still untouched - and regular.
         if let index = receiveAddressIndex, !Self.isQuantumIndex(index), let address = spendingAddress(at: index),
-           await ChatService.shared.spendingAddressUsedState(address) != true {
+           // only one known unused: an answer the busy API couldn't give isn't a no
+           await ChatService.shared.spendingAddressUsedState(address) == false {
             chosen = (index, address)
         } else {
             // Rule 2: the lowest regular slot never used (recycling a hidden unused one), else a

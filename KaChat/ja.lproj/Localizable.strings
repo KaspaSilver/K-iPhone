@@ -2219,7 +2219,7 @@
 "Add to thread" = "スレッドに追加";
 "Adds your own words above it." = "上にあなた自身の言葉を追加します。";
 "Blocked accounts are removed everywhere and can't interact with you." = "ブロックしたアカウントはあらゆる場所から削除され、あなたとやり取りできなくなります。";
-"Blocked. Undo it in the Feed's menu, under Blocked." = "ブロックしました。フィードのメニューの「ブロック中」で取り消せます。";
+"Blocked. Undo it in Settings > Chats & Posts > Blocked." = "ブロックしました。設定 > チャットと投稿 > ブロック中 で解除できます。";
 "Bookmarks" = "ブックマーク";
 "Challenge" = "チャレンジ";
 "Chat" = "チャット";

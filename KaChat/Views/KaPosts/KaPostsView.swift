@@ -152,6 +152,30 @@ private struct KaPostsUnavailableView: View {
     }
 }
 
+/// Profile on such a network: the same, with Settings and the bell where they always are.
+private struct KaPostsUnavailableProfile: View {
+    @State private var showSettings = false
+    @State private var showAllNotifications = false
+
+    var body: some View {
+        NavigationStack {
+            KaPostsUnavailableView()
+                .navigationTitle("Profile")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .navigationBarLeading) {
+                        AllNotificationsBell { showAllNotifications = true }
+                    }
+                    ToolbarItem(placement: .navigationBarTrailing) {
+                        ProfileSettingsButton { showSettings = true }
+                    }
+                }
+                .navigationDestination(isPresented: $showSettings) { SettingsView(embedded: true) }
+                .sheet(isPresented: $showAllNotifications) { AllNotificationsView() }
+        }
+    }
+}
+
 struct KaPostsView: View {
     /// Kaspa Hub's switched-off sections (Settings > Appearance > Kaspa Hub): with Posts off,
     /// Profile keeps only who you are (owner, 2026-11-28).
@@ -658,6 +682,9 @@ struct KaPostsView: View {
         // feed that can only spin. The feed's tasks live on `feedBody`, so none of them start.
         if KaPostsAPIClient.hasIndexer {
             feedBody
+        } else if rootMode == .myProfile {
+            // Profile is the way into Settings, where Testnet is switched off again
+            KaPostsUnavailableProfile()
         } else {
             KaPostsUnavailableView()
         }
