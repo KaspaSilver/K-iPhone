@@ -32,8 +32,15 @@ struct PublicChatChannelView: View {
     private var effectiveMaxRecordingDuration: TimeInterval { VoiceNotePolicy.publicChat.maxSeconds }
 
     private func startVoiceMessage() {
+        // access off: say so and how to turn it on, as groups do (audit 2026-12-05 M4)
+        if MediaAccess.microphone.isDenied {
+            deniedMediaAccess = .microphone
+            return
+        }
         recorder.start()
     }
+
+    @State private var deniedMediaAccess: MediaAccess?
 
     /// The composer's text, held by reference so a keystroke doesn't redraw the whole chat
     /// (see KaChat's `ChatDetailView.messageText`): `messageText` setter redraws, typing doesn't.
@@ -221,6 +228,7 @@ struct PublicChatChannelView: View {
     private var chrome: some View {
         navigation
         .toast(message: toastMessage, style: .success)
+        .mediaAccessAlert($deniedMediaAccess)
         .contentReportFallback($unsentReport)
         // Extracted, like the group screen's: inline, this closure inside an already-long
         // modifier chain is the kind of expression the type checker gives up on.
@@ -1250,7 +1258,8 @@ struct PublicChatChannelView: View {
                             .animation(.linear(duration: 1), value: recorder.elapsedSeconds)
                     }
                     .frame(width: 20, height: 20)
-                    Text(verbatim: "\(AppLocalization.string("Recording...")) \(formatRecordingTime(recorder.elapsedSeconds)) / \(formatRecordingTime(effectiveMaxRecordingDuration))")
+                    // after a call took the microphone: stopped where it got to, still there to stop and send (audit 2026-12-05 L11)
+                    Text(verbatim: "\(AppLocalization.string(recorder.isInterrupted ? "Recording stopped" : "Recording...")) \(formatRecordingTime(recorder.elapsedSeconds)) / \(formatRecordingTime(effectiveMaxRecordingDuration))")
                         .monospacedDigit()
                 default:
                     ProgressView()

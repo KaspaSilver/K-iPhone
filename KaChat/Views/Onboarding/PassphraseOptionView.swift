@@ -758,7 +758,7 @@ struct PassphraseAddressPreview: View {
             let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
             guard !Task.isCancelled else { return }
             if let utxos {
-                previewBalanceSompi = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+                previewBalanceSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             } else {
                 previewBalanceFailed = true
             }

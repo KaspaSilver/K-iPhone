@@ -772,7 +772,10 @@ final class WalletManager: ObservableObject {
         isSwitchingAccount = true
         defer { isSwitchingAccount = false }
         await logout()
-        return await signInToSavedAccount(account)
+        let signedIn = await signInToSavedAccount(account)
+        // the push extension's Message Requests lists, stamped for this account at once (audit 2026-12-05 M6)
+        ChatService.shared.shareChatRequestsWithExtension()
+        return signedIn
     }
 
     /// Whether the sign-in landed on `account`; when it didn't, and no recovery screen explains
@@ -914,8 +917,9 @@ final class WalletManager: ObservableObject {
             }
             for key in ownerKeys { KusdtStoreRelay.forget(ownerHex: key) }
             removeSpendingData(forAccount: owned)
-            // which chat payments were KaPost tips
-            KaPostTipLedger.shared.clear()
+            // which chat payments were KaPost tips: shared by every account on the phone, so only with the last of them
+            // (audit 2026-12-05 L22)
+            if savedAccounts.allSatisfy({ Self.isSameAccount($0.publicAddress, address) }) { KaPostTipLedger.shared.clear() }
             // its bot games' records and stamped wins, on both networks' addresses
             ChessBotProgress.shared.removeAll(forAddress: owned)
             ArcadeProgress.shared.removeAll(forAddress: owned)
@@ -1545,7 +1549,7 @@ final class WalletManager: ObservableObject {
             return last.total
         }
         let utxos = try await nodePool.getUtxosByAddresses([wallet.publicAddress])
-        let total = utxos.reduce(0) { $0 + $1.amount }
+        let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         await MainActor.run {
             // Only when it moved: assigning `currentWallet` publishes WalletManager, which
             // re-renders every tab root and every chat list row, for an unchanged balance.
@@ -1562,7 +1566,7 @@ final class WalletManager: ObservableObject {
     /// Update balance from a UTXO fetch if it targets the current wallet.
     func updateBalanceIfCurrentWallet(address: String, utxos: [UTXO]) {
         guard let wallet = currentWallet, wallet.publicAddress == address else { return }
-        let total = utxos.reduce(0) { $0 + $1.amount }
+        let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         if wallet.balanceSompi == total { return }
         var updated = wallet
         updated.balanceSompi = total
@@ -2111,7 +2115,7 @@ final class WalletManager: ObservableObject {
 
         var balanceByAddress: [String: UInt64] = [:]
         for utxo in utxos {
-            balanceByAddress[utxo.address, default: 0] += utxo.amount
+            balanceByAddress[utxo.address] = (balanceByAddress[utxo.address] ?? 0).addingSaturated(utxo.amount)
         }
         var totals: [WalletSourceFamily: UInt64] = [:]
         var active: [ImportAccountCandidate] = []
@@ -2182,7 +2186,7 @@ final class WalletManager: ObservableObject {
         let utxos = (try? await NodePoolService.shared.getUtxosByAddresses(addresses)) ?? []
         var balanceByAddress: [String: UInt64] = [:]
         for utxo in utxos {
-            balanceByAddress[utxo.address, default: 0] += utxo.amount
+            balanceByAddress[utxo.address] = (balanceByAddress[utxo.address] ?? 0).addingSaturated(utxo.amount)
         }
 
         let kachatNamesByAddress = await NameServicesClient.shared.kachatNames(of: addresses)

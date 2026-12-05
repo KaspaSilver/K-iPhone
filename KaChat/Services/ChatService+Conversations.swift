@@ -1690,6 +1690,8 @@ extension ChatService {
                 throw error
             }
         }
+        // the check took a while: never this account's parts in another's chats (audit 2026-12-05 M5)
+        try refuseOtherAccount(wallet.publicAddress)
 
         // Every part's row now, a millisecond apart so they keep their order.
         let start = Date()
@@ -3582,8 +3584,8 @@ extension ChatService {
         guard let expectedFeeSompi else { return }
         let inputs = spentMessageUtxos(from: tx, candidates: candidates)
         guard inputs.count == tx.inputs.count else { return }
-        let inTotal = inputs.reduce(UInt64(0)) { $0 + $1.amount }
-        let outTotal = tx.outputs.reduce(UInt64(0)) { $0 + $1.value }
+        let inTotal = inputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let outTotal = tx.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
         guard inTotal >= outTotal else { return }
         let fee = inTotal - outTotal
         if fee > expectedFeeSompi + Self.reviewFeeMarginSompi {

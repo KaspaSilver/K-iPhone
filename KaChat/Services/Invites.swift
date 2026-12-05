@@ -181,7 +181,7 @@ struct InviteLink: Equatable, Identifiable {
 
     /// Whether a text's gift link is an invite: the first two characters of its code hold the version.
     static func isIn(_ text: String) -> Bool {
-        guard let at = text.range(of: "/gift/open#") else { return false }
+        guard let at = text.range(of: "/gift/open#", options: .caseInsensitive) else { return false }
         let code = text[at.upperBound...].prefix(2)
         guard code.count == 2, let first = code.first, let second = code.last else { return false }
         return first == "A" ? "wxyz0123456789-_".contains(second) : first == "B" && "ABCDEFGHIJKLMNOP".contains(second)

@@ -133,13 +133,13 @@ struct MultisigTransaction: Equatable {
 
     // MARK: What it does
 
-    var totalIn: UInt64 { inputs.reduce(0) { $0.addingSaturated($1.amount) } }
-    var totalOut: UInt64 { outputs.reduce(0) { $0.addingSaturated($1.amount) } }
+    var totalIn: UInt64 { inputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
+    var totalOut: UInt64 { outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
     var fee: UInt64 { totalIn - totalOut }
     /// Outputs that leave the wallet.
     var payments: [Output] { outputs.filter { $0.place == nil } }
     /// All of it: one made elsewhere can have several.
-    var change: UInt64 { outputs.filter { $0.place != nil }.reduce(0) { $0.addingSaturated($1.amount) } }
+    var change: UInt64 { outputs.filter { $0.place != nil }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
 
     /// The cosigners (by number) who have signed every input.
     var signers: Set<Int> {

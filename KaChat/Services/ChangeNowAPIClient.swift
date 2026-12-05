@@ -48,6 +48,9 @@ struct ChangeNowTransactionResponse: Decodable {
     /// The deposit's tag (XRP's destination tag): the deposit must carry it.
     let payinExtraId: String?
     let payoutExtraId: String?
+    /// Where a failed exchange is refunded, as ChangeNOW recorded it (checked against the one
+    /// K sent, audit 2026-12-05).
+    let refundAddress: String?
     let fromAmount: Double?
     let toAmount: Double?
     let fromCurrency: String?

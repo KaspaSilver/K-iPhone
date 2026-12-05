@@ -204,6 +204,11 @@ extension WalletManager {
         var waiting = waitingReceiveIndices(owner: owner)
         waiting.formUnion(indices)
         setWaitingReceiveIndices(waiting, owner: owner)
+        // its first payment rings and goes in the bell, even if it lands before the catch-up's
+        // first look at it (that look would otherwise take the paid balance as its start)
+        if owner == currentWallet?.publicAddress, indices.count <= 50 {
+            AddressActivityNotifier.shared.noteFreshAddressesHandedOut(indices.compactMap { spendingAddress(at: $0) })
+        }
         // the handed-out set keeps regular slots from being recycled; quantum slots never are
         let regular = indices.filter { !Self.isQuantumIndex($0) }
         guard !regular.isEmpty else { return }
@@ -735,8 +740,9 @@ extension WalletManager {
         // chain.) Change only ever goes to quantum slots, so a regular one is never a send's change.
         // Rule 1: the pointer from last time, while it is still untouched - and regular.
         if let index = receiveAddressIndex, !Self.isQuantumIndex(index), let address = spendingAddress(at: index),
-           // only one known unused: an answer the busy API couldn't give isn't a no
-           await ChatService.shared.spendingAddressUsedState(address) == false {
+           // kept unless it's known used: an answer the busy API couldn't give moved it on, under a camera pointed at it,
+           // and the one copied was later handed out again (audit 2026-12-05 M2)
+           await ChatService.shared.spendingAddressUsedState(address) != true {
             chosen = (index, address)
         } else {
             // Rule 2: the lowest regular slot never used (recycling a hidden unused one), else a
@@ -1462,7 +1468,7 @@ extension WalletManager {
             let chat = ChatService.shared
             let now = Date()
             for utxo in allUtxos {
-                balanceByAddress[utxo.address, default: 0] += utxo.amount
+                balanceByAddress[utxo.address] = (balanceByAddress[utxo.address] ?? 0).addingSaturated(utxo.amount)
                 if utxo.amount > 0, (chat.reservedMessageOutpoints[chat.outpointKey(utxo.outpoint)] ?? .distantPast) <= now {
                     liveFunded.insert(utxo.address)
                 }
@@ -1553,10 +1559,16 @@ extension WalletManager {
     /// one address at a time is what made this hundreds of round trips. Batched, it is both
     /// thorough and far faster than the walk it replaces. Past the floor it keeps going while
     /// something is still turning up, and stops for good at `maxSpendingScanIndex`.
+    ///
+    /// A balance read that fails is never taken for "nothing funded": the part it covered is left
+    /// as it was (nothing hidden, nothing matched), the sweep stops there, and
+    /// `onBalancesUnavailable` is called so the screen can say the scan didn't finish rather than
+    /// "nothing found".
     @discardableResult
     func discoverSpendingAddresses(
         gapLimit: Int = 60,
-        onProgress: (@MainActor (SpendingDiscoveryProgress) -> Void)? = nil
+        onProgress: (@MainActor (SpendingDiscoveryProgress) -> Void)? = nil,
+        onBalancesUnavailable: (@MainActor () -> Void)? = nil
     ) async -> Int {
         // The sweep belongs to the account it started for (IOS-107, owner's choice): its address
         // and chain nodes are taken now, and every derivation and write below goes to that
@@ -1567,6 +1579,8 @@ extension WalletManager {
         var lastMatchIndex = -1
         var matchCount = 0
         var matchedIndices: Set<Int> = []
+        // A balance read failed: what it covered is unknown, not empty.
+        var balancesUnavailable = false
 
         // The balances were already batched; KNS was not. It was asked about the first two hundred
         // addresses ONE AT A TIME, and a KNS lookup measures a third to two thirds of a second -
@@ -1589,16 +1603,22 @@ extension WalletManager {
             let touched = orderedWindow.filter { activity[$0.1] != nil }
 
             var funded: Set<String> = []
-            if !touched.isEmpty,
-               let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
-                funded = Set(utxos.map { $0.address })
+            if !touched.isEmpty {
+                if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
+                    funded = Set(utxos.map { $0.address })
+                } else {
+                    // Not "nothing funded": with no matches the write-back below hides nothing
+                    // and raises nothing, so what is revealed stays as it was.
+                    AppLog.log("%@", "[WalletManager] Spending discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                }
             }
             if let onProgress {
                 let snapshot = SpendingDiscoveryProgress(checkingIndex: touched.last?.0 ?? 0, foundCount: funded.count)
                 await MainActor.run { onProgress(snapshot) }
             }
 
-            let knsCandidates = touched.filter { $0.0 < Self.spendingKnsProbeDepth && !funded.contains($0.1) }
+            let knsCandidates = balancesUnavailable ? [] : touched.filter { $0.0 < Self.spendingKnsProbeDepth && !funded.contains($0.1) }
             var domainOwners: Set<String> = []
             if !knsCandidates.isEmpty {
                 domainOwners = await withTaskGroup(of: String?.self) { group -> Set<String> in
@@ -1639,7 +1659,9 @@ extension WalletManager {
 
                 let addresses = batch.compactMap { derived[$0] }
                 guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(addresses) else {
+                    // Only batches read so far decide anything below; this one and later are unknown.
                     AppLog.log("[WalletManager] Spending discovery: balances unavailable at %d, stopping", index)
+                    balancesUnavailable = true
                     break
                 }
                 let funded = Set(utxos.map { $0.address })
@@ -1701,11 +1723,16 @@ extension WalletManager {
             await raiseLegacyMaxIndex(lastMatchIndex, owner: account.owner)
         }
 
-        matchCount += await discoverQuantumAddresses(account: account)
+        let quantum = await discoverQuantumAddresses(account: account)
+        matchCount += quantum.found
+        if quantum.balancesUnavailable { balancesUnavailable = true }
 
         // Addresses found: the Wallet screen's Spending total was read without them.
         if matchCount > 0 {
             NotificationCenter.default.post(name: .ownAddressUtxoActivity, object: nil)
+        }
+        if balancesUnavailable, let onBalancesUnavailable {
+            await MainActor.run { onBalancesUnavailable() }
         }
         return matchCount
     }
@@ -1719,15 +1746,18 @@ extension WalletManager {
     /// The quantum chain's restore sweep: funded slots are shown again, and the chain's end is
     /// set past every slot that EVER saw activity - not only funded ones - so a restored wallet
     /// never hands out an already-used (possibly key-revealed) slot as fresh change or a fresh
-    /// receive address (IOS-101). Returns how many funded slots it found.
-    @discardableResult
-    private func discoverQuantumAddresses(account: SpendingSweepAccount) async -> Int {
+    /// receive address (IOS-101). Returns how many funded slots it found, and whether a balance
+    /// read failed: that window is then left out entirely (its slots neither hidden as empty nor
+    /// the chain raised over them on a guess) and the sweep stops; fresh slots are still probed
+    /// before they're handed out, and the next Discover reads it again.
+    private func discoverQuantumAddresses(account: SpendingSweepAccount) async -> (found: Int, balancesUnavailable: Bool) {
         // same account rule as the legacy sweep (IOS-107)
-        guard account.chainKey != nil, sweepAccountStillSaved(account) else { return 0 }
+        guard account.chainKey != nil, sweepAccountStillSaved(account) else { return (0, false) }
         let base = Self.quantumIndexBase
         var start = 0
         var matched: [Int] = []
         var highestUsed = -1
+        var balancesUnavailable = false
         while start < Self.quantumScanLimit {
             let window = (base + start)..<(base + start + Self.quantumScanFloor)
             let derived = sweepAddresses(inRange: window, account: account)
@@ -1739,22 +1769,27 @@ extension WalletManager {
             // balances can be read, and the sweep stops there as before.
             let activity = await AddressActivityService.lastActivity(for: ordered.map { $0.1 })
             let touched = activity.map { a in ordered.filter { a[$0.1] != nil } } ?? ordered
-            if let deepest = touched.map({ $0.0 }).max(), activity != nil {
-                highestUsed = max(highestUsed, deepest - base)
-            }
-            if !touched.isEmpty,
-               let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
+            if !touched.isEmpty {
+                guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) else {
+                    // unknown, not empty: nothing from this window counts
+                    AppLog.log("%@", "[WalletManager] Quantum discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                    break
+                }
                 let funded = Set(utxos.map { $0.address })
                 matched += touched.filter { funded.contains($0.1) }.map { $0.0 }
             }
+            if let deepest = touched.map({ $0.0 }).max(), activity != nil {
+                highestUsed = max(highestUsed, deepest - base)
+            }
             guard activity != nil, !touched.isEmpty else { break }
             start += Self.quantumScanFloor
-            guard sweepAccountStillSaved(account) else { return 0 }
+            guard sweepAccountStillSaved(account) else { return (0, false) }
         }
         if let highestFunded = matched.max() {
             highestUsed = max(highestUsed, highestFunded - base)
         }
-        guard highestUsed >= 0, sweepAccountStillSaved(account) else { return 0 }
+        guard highestUsed >= 0, sweepAccountStillSaved(account) else { return (0, balancesUnavailable) }
 
         let storedHidden = hiddenIndices(owner: account.owner)
         var hidden = storedHidden
@@ -1770,7 +1805,7 @@ extension WalletManager {
         if hidden != storedHidden {
             setHiddenIndices(hidden, owner: account.owner)
         }
-        return matched.count
+        return (matched.count, balancesUnavailable)
     }
 
 }

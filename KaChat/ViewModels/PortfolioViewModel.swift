@@ -129,6 +129,7 @@ final class PortfolioViewModel: ObservableObject {
     private var cardCacheKey: (transactions: [PortfolioTransaction], price: Double, sevenDay: [PricePoint])?
     private var cardValueCache: [UUID: Double] = [:]
     private var cardChangeCache: [UUID: (amount: Double, percent: Double)?] = [:]
+    private var combinedValueCache: (ids: [UUID], value: Double)?
 
     /// This wallet's transactions belonging to whichever portfolio is currently active. `transactions`
     /// itself holds every portfolio's rows for the wallet (filtering here is free and avoids a
@@ -253,6 +254,26 @@ final class PortfolioViewModel: ObservableObject {
         cardCacheKey = (transactions, price, sevenDayPriceHistory)
         cardValueCache = [:]
         cardChangeCache = [:]
+        combinedValueCache = nil
+    }
+
+    /// What the given portfolios hold together, now, for Wallet's Portfolio row. A row from the
+    /// same address and transaction, of the same type, counts once however many portfolios hold
+    /// it: one address imported into two portfolios is the same Kaspa, which the plain sum of
+    /// each portfolio's value counted twice. Rows typed by hand always count.
+    func combinedCurrentValue(of portfolioIds: [UUID]) -> Double {
+        refreshCardCacheKey()
+        if let cached = combinedValueCache, cached.ids == portfolioIds { return cached.value }
+        let ids = Set(portfolioIds)
+        var seen = Set<String>()
+        let rows = transactions.filter { tx in
+            guard ids.contains(tx.portfolioId) else { return false }
+            guard let txId = tx.sourceTxId else { return true }
+            return seen.insert("\(tx.type.rawValue)|\((tx.sourceAddress ?? "").lowercased())|\(txId)").inserted
+        }
+        let value = Self.computeSummary(transactions: rows, currentPriceUsd: currentPriceUsd ?? 0).currentValue
+        combinedValueCache = (portfolioIds, value)
+        return value
     }
 
     /// Today's $ and % change for a specific portfolio, derived from `sevenDayPriceHistory` so
@@ -1193,6 +1214,11 @@ final class PortfolioViewModel: ObservableObject {
     /// their currency through a re-import even when a portfolio holds more than one. Read by
     /// name (audit 2026-11-29).
     private static let currencyColumn = "Currency"
+    /// After it, where an imported row came from: the address and its transaction. Read by name,
+    /// and optional: without them a restored file's rows lost their source, and Add Kaspa Address
+    /// then imported every one of those transactions a second time.
+    private static let sourceAddressColumn = "Source Address"
+    private static let sourceTxIdColumn = "Source Transaction"
 
     /// The currency a CSV header's money columns name - "Total value (EUR)", as CoinMarketCap
     /// writes it - when it's one the app has.
@@ -1267,14 +1293,15 @@ final class PortfolioViewModel: ObservableObject {
         let rows = scopedTransactions.sorted(by: { $0.timestamp < $1.timestamp })
         let rowCurrencies = Set(rows.map { $0.fiatAppCurrency ?? currentCurrency })
         let headerCode = ((rowCurrencies.count == 1 ? rowCurrencies.first : nil) ?? currentCurrency).code
-        var csv = "Date (UTC+0:00),Token,Type,Price (\(headerCode)),Amount,Total value (\(headerCode)),Fee,Fee Currency,Notes,\(Self.portfolioColumn),\(Self.currencyColumn)\n"
+        var csv = "Date (UTC+0:00),Token,Type,Price (\(headerCode)),Amount,Total value (\(headerCode)),Fee,Fee Currency,Notes,\(Self.portfolioColumn),\(Self.currencyColumn),\(Self.sourceAddressColumn),\(Self.sourceTxIdColumn)\n"
+        func quoted(_ text: String?) -> String { (text ?? "").replacingOccurrences(of: "\"", with: "\"\"") }
         for tx in rows {
             let date = dateFormatter.string(from: tx.timestamp)
             let amount = tx.amountKas
             let price = amount != 0 ? tx.fiatValue / amount : 0
-            let notes = (tx.notes ?? "").replacingOccurrences(of: "\"", with: "\"\"")
+            let notes = quoted(tx.notes)
             let code = (tx.fiatAppCurrency ?? currentCurrency).code
-            csv += "\"\(date)\",\"\(Self.trackedToken)\",\"\(tx.type.rawValue)\",\"\(price)\",\"\(amount)\",\"\(tx.fiatValue)\",\"0.00\",\"\(code)\",\"\(notes)\",\"\(portfolioName)\",\"\(code)\"\n"
+            csv += "\"\(date)\",\"\(Self.trackedToken)\",\"\(tx.type.rawValue)\",\"\(price)\",\"\(amount)\",\"\(tx.fiatValue)\",\"0.00\",\"\(code)\",\"\(notes)\",\"\(portfolioName)\",\"\(code)\",\"\(quoted(tx.sourceAddress))\",\"\(quoted(tx.sourceTxId))\"\n"
         }
 
         let exportDir = FileManager.default.temporaryDirectory.appendingPathComponent("portfolio_exports", isDirectory: true)
@@ -1355,6 +1382,16 @@ final class PortfolioViewModel: ObservableObject {
             $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(Self.currencyColumn) == .orderedSame
         }
         let fileCurrency = Self.headerCurrency(headerFields) ?? currentCurrency
+        func column(_ name: String) -> Int? {
+            headerFields.firstIndex { $0.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(name) == .orderedSame }
+        }
+        let sourceAddressIndex = column(Self.sourceAddressColumn)
+        let sourceTxIdIndex = column(Self.sourceTxIdColumn)
+        func field(_ fields: [String], _ index: Int?) -> String? {
+            guard let index, fields.count > index else { return nil }
+            let value = fields[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            return value.isEmpty ? nil : value
+        }
         func rowCurrency(_ fields: [String]) -> AppCurrency {
             guard let currencyColumnIndex, fields.count > currencyColumnIndex,
                   let currency = AppCurrency(rawValue: fields[currencyColumnIndex].trimmingCharacters(in: .whitespaces).lowercased())
@@ -1376,12 +1413,21 @@ final class PortfolioViewModel: ObservableObject {
 
         // A row in the file replaces a row this portfolio already had at that time - on the
         // second, since the export writes whole seconds and rows from an address import or Add to
-        // Portfolio carry milliseconds. Only rows from before this import, each at most once: two
-        // rows of the same second in the file are two transactions.
+        // Portfolio carry milliseconds - of the same type and amount: another transaction in the
+        // same second (an on-chain row) is left alone, and keeps its source. A row naming its
+        // source transaction replaces the row from that address and transaction instead. Only
+        // rows from before this import, each at most once: two rows of the same second in the
+        // file are two transactions.
         var indexesBySecond: [UUID: [Int64: [Int]]] = [:]
+        var indexBySource: [UUID: [String: Int]] = [:]
+        func sourceKey(_ address: String?, _ txId: String) -> String { "\((address ?? "").lowercased())|\(txId)" }
         for (index, tx) in transactions.enumerated() {
             indexesBySecond[tx.portfolioId, default: [:]][Self.wholeSecond(tx.timestamp), default: []].append(index)
+            if let txId = tx.sourceTxId {
+                indexBySource[tx.portfolioId, default: [:]][sourceKey(tx.sourceAddress, txId)] = index
+            }
         }
+        var replaced = Set<Int>()
 
         var imported = 0
         var targets: [UUID] = []
@@ -1420,8 +1466,21 @@ final class PortfolioViewModel: ObservableObject {
             if !targets.contains(portfolioId) { targets.append(portfolioId) }
 
             let second = Self.wholeSecond(timestamp)
-            if let existingIndex = indexesBySecond[portfolioId]?[second]?.first {
-                indexesBySecond[portfolioId]?[second]?.removeFirst()
+            let fileSourceAddress = field(fields, sourceAddressIndex)
+            let fileSourceTxId = field(fields, sourceTxIdIndex)
+            var match: Int?
+            if let fileSourceTxId, let index = indexBySource[portfolioId]?[sourceKey(fileSourceAddress, fileSourceTxId)],
+               !replaced.contains(index) {
+                match = index
+            } else if let position = indexesBySecond[portfolioId]?[second]?.firstIndex(where: { index in
+                !replaced.contains(index)
+                    && transactions[index].type == type
+                    && transactions[index].amountSompi == amountSompi
+            }) {
+                match = indexesBySecond[portfolioId]?[second]?[position]
+            }
+            if let existingIndex = match {
+                replaced.insert(existingIndex)
                 transactions[existingIndex] = PortfolioTransaction(
                     id: transactions[existingIndex].id,
                     type: type,
@@ -1430,8 +1489,8 @@ final class PortfolioViewModel: ObservableObject {
                     timestamp: transactions[existingIndex].timestamp,
                     notes: notes,
                     portfolioId: portfolioId,
-                    sourceAddress: transactions[existingIndex].sourceAddress,
-                    sourceTxId: transactions[existingIndex].sourceTxId,
+                    sourceAddress: transactions[existingIndex].sourceAddress ?? fileSourceAddress,
+                    sourceTxId: transactions[existingIndex].sourceTxId ?? fileSourceTxId,
                     fiatCurrency: currency
                 )
             } else {
@@ -1444,6 +1503,8 @@ final class PortfolioViewModel: ObservableObject {
                         timestamp: timestamp,
                         notes: notes,
                         portfolioId: portfolioId,
+                        sourceAddress: fileSourceAddress,
+                        sourceTxId: fileSourceTxId,
                         fiatCurrency: currency
                     )
                 )
@@ -1520,11 +1581,28 @@ final class PortfolioViewModel: ObservableObject {
         // sign-out or account switch: its rows are the account that started it, so they never
         // land in the next one's ledger.
         let wallet = activeWalletAddress
+        // Every address of the account, so change to one of them isn't recorded as a sale: the
+        // spending addresses (hidden and quantum too), the chatting address and, for a Cold
+        // Storage address, its account's.
+        let lowered = normalizedAddress.lowercased()
+        var ownAddresses = WalletManager.shared.ownAddressSetLowercased()
+        ownAddresses.formUnion(await ColdStorageManager.shared.accountAddresses(containing: normalizedAddress))
+        ownAddresses.remove(lowered)
+        // Those this portfolio already follows: Kaspa moved in from them is a transfer here.
+        let trackedOwnSources = Set(
+            transactions.filter { $0.portfolioId == activePortfolioId }.compactMap { $0.sourceAddress?.lowercased() }
+                + fees.filter { $0.portfolioId == activePortfolioId }.map { $0.sourceAddress.lowercased() }
+        ).intersection(ownAddresses)
+        guard wallet != nil, activeWalletAddress == wallet else {
+            return .failure(.noActivePortfolio)
+        }
         let result = await PortfolioAddressImporter.importAddress(
             address,
             portfolioId: activePortfolioId,
             existingTxIds: existingTxIds,
             existingFeeTxIds: existingFeeTxIds,
+            ownAddresses: ownAddresses,
+            trackedOwnSources: trackedOwnSources,
             currency: currentCurrency,
             onProgress: onProgress
         )
@@ -1532,6 +1610,22 @@ final class PortfolioViewModel: ObservableObject {
             return .failure(.noActivePortfolio)
         }
         if case .success(let importResult) = result {
+            // This address moved Kaspa to another of the account's addresses this portfolio
+            // already follows, imported first as a buy: that buy is a transfer now, since this
+            // address's own buys already count that Kaspa and its row leaves the move out.
+            // Not for a transaction this address already had a row for: an older import recorded
+            // its change as a sale, which that buy still balances.
+            let ownMoves = importResult.ownMoveTxIds.subtracting(existingTxIds)
+            if !ownMoves.isEmpty {
+                for index in transactions.indices {
+                    let row = transactions[index]
+                    guard row.portfolioId == activePortfolioId, row.type == .buy,
+                          let txId = row.sourceTxId, ownMoves.contains(txId),
+                          let source = row.sourceAddress?.lowercased(), source != lowered,
+                          ownAddresses.contains(source) else { continue }
+                    transactions[index].type = .transfer
+                }
+            }
             transactions.append(contentsOf: importResult.imported)
             persist()
             if !importResult.fees.isEmpty {
@@ -1594,7 +1688,9 @@ final class PortfolioViewModel: ObservableObject {
         var prices = await PortfolioAddressImporter.resolveDailyPrices(for: days, currency: currency)
         // Days the batched range couldn't cover: paced per-day fallback, newest first, capped
         // per pass so one pass stays bounded (~1 minute) — the rest wait for the next pass.
-        let missing = days.sorted(by: >).filter { prices[$0] == nil }
+        // A day past CoinGecko's keyless year is refused there every time: only the batched
+        // all-time series above can price it, so it isn't asked for (or slept on) one by one.
+        let missing = days.sorted(by: >).filter { prices[$0] == nil && !PortfolioAddressImporter.isOutsideKeylessWindow($0) }
         for day in missing.prefix(30) {
             guard !Task.isCancelled, activeWalletAddress == wallet else { break }
             if let price = await PortfolioAddressImporter.resolveDailyPriceSingle(day: day, currency: currency) {
@@ -1731,14 +1827,23 @@ final class PortfolioViewModel: ObservableObject {
         var totalInvested: Double = 0
         var totalProceeds: Double = 0
         var totalBoughtSompi: Int64 = 0
+        var pendingPriceCount = 0
         for tx in transactions {
+            // A row whose price is still loading holds 0 for its money: it's in the holdings,
+            // but not in what was paid or the average, and the figures built on them read "—"
+            // until it lands (`pendingPriceCount`). Counted at $0, an import under CoinGecko's
+            // rate limit showed its whole value as profit.
+            let pending = tx.type != .transfer && PortfolioAddressImporter.isPricePending(tx.notes)
+            if pending { pendingPriceCount += 1 }
             switch tx.type {
             case .buy:
                 holdingsSompi = saturatingAdd(holdingsSompi, tx.amountSompi)
+                guard !pending else { continue }
                 totalInvested += tx.fiatValue
                 totalBoughtSompi = saturatingAdd(totalBoughtSompi, tx.amountSompi)
             case .sell:
                 holdingsSompi = saturatingSubtract(holdingsSompi, tx.amountSompi)
+                guard !pending else { continue }
                 totalProceeds += tx.fiatValue
             case .transfer:
                 break
@@ -1758,7 +1863,8 @@ final class PortfolioViewModel: ObservableObject {
             totalPL: totalPL,
             totalPLPercent: totalPLPercent,
             averageBuyPriceUsd: averageBuyPriceUsd,
-            fiatCurrencyMismatch: currency.map { hasFiatCurrencyMismatch(transactions, currency: $0) } ?? false
+            fiatCurrencyMismatch: currency.map { hasFiatCurrencyMismatch(transactions, currency: $0) } ?? false,
+            pendingPriceCount: pendingPriceCount
         )
     }
 

@@ -218,8 +218,8 @@ struct ExplorerTransaction: Identifiable, Hashable, Sendable {
     /// What it did to `address`: what came to it less what it spent, as a direction and an
     /// amount (an address page's rows and its Received / Sent).
     func net(for address: String) -> (isIncoming: Bool, amount: UInt64) {
-        let into = outputs.filter { $0.address == address }.reduce(0) { $0 &+ $1.amount }
-        let out = inputs.filter { $0.address == address }.reduce(0) { $0 &+ $1.amount }
+        let into = outputs.filter { $0.address == address }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let out = inputs.filter { $0.address == address }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         return into >= out ? (true, into - out) : (false, out - into)
     }
 

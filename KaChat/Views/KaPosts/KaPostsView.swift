@@ -152,14 +152,41 @@ private struct KaPostsUnavailableView: View {
     }
 }
 
-/// Profile on such a network: the same, with Settings and the bell where they always are.
+/// Profile on such a network: the same, with Settings and the bell where they always are, the backup reminder and Log
+/// Out (audit 2026-12-05 L21: Profile is the only place for them).
 private struct KaPostsUnavailableProfile: View {
     @State private var showSettings = false
     @State private var showAllNotifications = false
+    @State private var showLogOutConfirm = false
 
     var body: some View {
         NavigationStack {
-            KaPostsUnavailableView()
+            VStack(spacing: 0) {
+                AccountBackupBanner()
+                KaPostsUnavailableView()
+                Button {
+                    showLogOutConfirm = true
+                } label: {
+                    Label("Log Out", systemImage: "rectangle.portrait.and.arrow.right")
+                        .font(.body.weight(.semibold))
+                        .foregroundColor(.red)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 14)
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 24)
+            }
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
+            .sheet(isPresented: $showLogOutConfirm) {
+                ConfirmActionSheet(
+                    title: "Log Out",
+                    confirmTitle: "Log Out",
+                    confirmSubtitle: "Signs out of this account. Wallet and message data stay on this device.",
+                    confirmSystemImage: "rectangle.portrait.and.arrow.right"
+                ) {
+                    Task { await WalletManager.shared.logout() }
+                }
+            }
                 .navigationTitle("Profile")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -5690,7 +5717,7 @@ struct KaPostsView: View {
     /// Privacy rules as an in-chat payment (privacy pool address when available, else the
     /// poster's chatting address), and the payment bubble lands in the 1:1 chat.
     /// `level` is the surface the tap came from, which owns the tip sheet (audit 2026-12-01-3 P1).
-    private func tip(_ post: DraftPost, level: QuoteComposerLevel = .feed) {
+    private func tip(_ post: DraftPost, level: QuoteComposerLevel = .feed, authorChecked: Bool = false) {
         let address = post.posterAddress
         let tipOwner = WalletManager.shared.currentWallet?.publicAddress
         guard address != tipOwner else { return }
@@ -5699,6 +5726,29 @@ struct KaPostsView: View {
         guard !KaPostsTipHolds.shared.isSending(post.id) else { return }
         if let held = KaPostsTipHolds.shared.heldMessage(post.id) {
             showActionToast(held, txId: "", isFailure: true)
+            return
+        }
+        // The author comes from the Posts indexer, which could name itself as the author of
+        // someone else's post and collect its tips (K Desktop's audit). The tip goes only to
+        // the key that signed the post's own transaction (`parseChainPayload` checks the
+        // signature). One check at a time per post, so a second tap meanwhile sends nothing.
+        if !authorChecked, let remoteId = post.remoteId, !remoteId.isEmpty {
+            let postId = post.id
+            guard Self.tipPriceWaits.insert(postId).inserted else { return }
+            Task { @MainActor in
+                let record = await KaPostChainReader.fetch(txId: remoteId)
+                Self.tipPriceWaits.remove(postId)
+                guard WalletManager.shared.currentWallet?.publicAddress == tipOwner,
+                      KaPostsFeature.isEnabled else { return }
+                guard let record, let claimed = post.posterPubkey,
+                      record.authorPubkey.lowercased() == claimed.lowercased(),
+                      KaPostsAPIClient.kaspaAddress(fromPubkey: record.authorPubkey) == address else {
+                    AppLog.log("[KaPosts] Tip refused: the post's author couldn't be confirmed on chain")
+                    instantTipFailed(AppLocalization.string("Tip didn't send. Try again in a moment."))
+                    return
+                }
+                tip(post, level: level, authorChecked: true)
+            }
             return
         }
         // A tip names the post it is for, so the post counts it (KAPOSTS_INDEXER.md 5.11).
@@ -9134,7 +9184,7 @@ struct KaPostTipSheet: View {
             let utxos = try? await NodePoolService.shared.getUtxosByAddresses([fromAddress])
             guard !Task.isCancelled, let utxos else { return }
             // what the tip can spend: not coins just spent, held or not yet usable
-            availableSompi = ChatService.shared.withdrawalSpendable(utxos).reduce(UInt64(0)) { $0 + $1.amount }
+            availableSompi = ChatService.shared.withdrawalSpendable(utxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
         // The speed and a custom fee are in the key: a bigger extra can take another coin, or no
         // longer leave change worth keeping, so the fee is priced with the extra actually paid.

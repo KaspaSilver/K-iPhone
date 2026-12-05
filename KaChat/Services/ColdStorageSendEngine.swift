@@ -441,7 +441,7 @@ final class ColdStorageSendEngine {
         // the fee actually paid: everything the inputs hold that no output carries (a folded
         // remainder included), so the confirmation screen shows the real amount
         let inputTotal = try selection.utxos.totalAmount()
-        let outputTotal = outputs.reduce(UInt64(0)) { $0 + $1.value }
+        let outputTotal = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
         let paidFee = inputTotal >= outputTotal ? inputTotal - outputTotal : selection.feeSompi
         var unsigned = UnsignedColdTx(transaction: transaction, inputUtxos: selection.utxos, feeSompi: paidFee, changeSompi: changeSompi)
         unsigned.isQuantumSource = isQuantumSource
@@ -608,8 +608,14 @@ final class ColdStorageSendEngine {
         let manager = ColdStorageManager.shared
         guard let account = manager.quantumAddressRecord(fromAddress)?.account else { return nil }
         let source = fromAddress.lowercased()
+        // Never an address the person hid: it was put out of sight, and change landing there
+        // would be too. Never one a multisig wallet watches: the unit can't spend it alone
+        // (audit 2026-12-05, from K Desktop's port). Hidden flags are filed by position.
+        let hidden = manager.hiddenIndexSet(accountId: account.id)
         let ranked = manager.currentQuantumAddresses(of: account).enumerated()
             .filter { $0.element.address != source && !reservedQuantumChange.contains($0.element.address) }
+            .filter { !hidden.contains(ColdStorageManager.quantumIndexBase + $0.offset) }
+            .filter { MultisigManager.shared.wallet(watching: $0.element.address) == nil }
             .sorted { lhs, rhs in
                 let l = Self.changeRank(lhs.element), r = Self.changeRank(rhs.element)
                 return l != r ? l < r : lhs.offset < rhs.offset
@@ -645,10 +651,12 @@ final class ColdStorageSendEngine {
         ChatService.shared.markSpendingAddressUsed(address.lowercased())
     }
 
-    /// 0: change chain #0-4 (the unit marks them CHANGE), 1: other change-chain, 2: the rest.
+    /// 0: change chain #0-4 (the unit marks them CHANGE), 1: other change-chain, 2: the rest with
+    /// the unit's number known, 3: no number (nothing says it was read off the unit).
     private static func changeRank(_ entry: ColdQuantumAddress) -> Int {
         if entry.unitMarksAsChange { return 0 }
-        return entry.chain == .change ? 1 : 2
+        if entry.chain == .change { return entry.unitIndex == nil ? 3 : 1 }
+        return entry.unitIndex == nil ? 3 : 2
     }
 
     /// What a send from this address may spend, as for a hot-wallet spending address: a mining

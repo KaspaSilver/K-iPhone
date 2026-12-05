@@ -148,6 +148,8 @@ struct KaChatApp: App {
             // pending, and off the main thread, inside the background task begun above (audit
             // 2026-12-01 L23).
             ChatService.shared.flushPendingChatListSnapshotForBackground()
+            // the push extension's Message Requests lists, for the account signed in now (audit 2026-12-05 M6)
+            ChatService.shared.shareChatRequestsWithExtension()
             // Checkpoint WAL when going to background to reduce file size
             MessageStore.shared.checkpointWAL()
             // Give the async saves above a moment to actually land before releasing the

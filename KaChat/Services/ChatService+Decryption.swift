@@ -849,10 +849,10 @@ extension KaspaFullTransactionResponse {
             if ours { spentByWallet &+= amount }
         }
         guard spentHere > 0 else { return nil }
-        let outputTotal = outputs.reduce(UInt64(0)) { $0 &+ $1.amount }
+        let outputTotal = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let returnedHere = outputs
             .filter { $0.scriptPublicKeyAddress?.lowercased() == this }
-            .reduce(UInt64(0)) { $0 &+ $1.amount }
+            .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let returnedToWallet = returnedHere &+ ownChange
         guard returnedToWallet < spentByWallet else {
             // came out ahead (or even): what it gained

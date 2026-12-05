@@ -530,7 +530,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
     private func balance(of address: String) async throws -> [String: UInt64] {
         do {
             let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
-            let total = utxos.filter { $0.covenantId == nil }.reduce(UInt64(0)) { $0 &+ $1.amount }
+            let total = utxos.filter { $0.covenantId == nil }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             return ["confirmed": total, "unconfirmed": 0, "total": total]
         } catch {
             throw SiteError(code: Code.unavailable, message: "K couldn't read this address's balance just now.")

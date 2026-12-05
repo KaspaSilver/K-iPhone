@@ -411,7 +411,8 @@ struct WalletPriceCard: View {
     }
 }
 
-/// What every portfolio is worth together, beside Wallet's Portfolio row; dots while the eye hides
+/// What every portfolio is worth together (a transaction held by two of them counted once),
+/// beside Wallet's Portfolio row; dots while the eye hides
 /// amounts, nothing with no portfolio or no price yet.
 struct WalletPortfolioValueText: View {
     @ObservedObject private var viewModel = PortfolioViewModel.shared
@@ -420,7 +421,8 @@ struct WalletPortfolioValueText: View {
 
     var body: some View {
         if !portfolioManager.portfolios.isEmpty, viewModel.currentPriceUsd != nil {
-            let total = portfolioManager.portfolios.reduce(0) { $0 + viewModel.currentValue(for: $1.id) }
+            // the same Kaspa in two portfolios counted once
+            let total = viewModel.combinedCurrentValue(of: portfolioManager.portfolios.map(\.id))
             Text(verbatim: viewModel.valuesHidden
                  ? PortfolioFormat.masked
                  : PortfolioFormat.currency(total, settingsViewModel.settings.currency))
@@ -689,15 +691,19 @@ private struct PortfolioValueChartScreen: View {
             // Rows in another currency: the figures built from what was paid would add two
             // currencies together, so they read as a dash with a note (audit 2026-11-29).
             let mixed = summary.fiatCurrencyMismatch
-            statRow("Total Invested", mixed ? "—" : money(summary.totalInvested))
+            // Rows still waiting for their price: what was paid isn't known yet, so neither is
+            // the profit. A dash, never the whole value as profit.
+            let pending = summary.pendingPriceCount > 0
+            statRow("Total Invested", mixed || pending ? "—" : money(summary.totalInvested))
             Divider()
             let shownPL = PortfolioFormat.displayed(summary.totalPL, currency)
+            let plUnknown = mixed || pending || viewModel.currentPriceUsd == nil
             statRow(
                 "Total P&L",
-                mixed || viewModel.currentPriceUsd == nil ? "—" : (viewModel.valuesHidden
+                plUnknown ? "—" : (viewModel.valuesHidden
                     ? "\(Self.percent(summary.totalPLPercent))%"
                     : "\(PortfolioFormat.currency(summary.totalPL, currency)) (\(Self.percent(summary.totalPLPercent))%)"),
-                color: mixed || viewModel.currentPriceUsd == nil || shownPL == 0 ? .primary : (shownPL > 0 ? .green : .red)
+                color: plUnknown || shownPL == 0 ? .primary : (shownPL > 0 ? .green : .red)
             )
             if let averageBuyPriceUsd = summary.averageBuyPriceUsd {
                 Divider()
@@ -706,6 +712,16 @@ private struct PortfolioValueChartScreen: View {
             if mixed {
                 Divider()
                 Text("Some entries are in another currency.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+            }
+            if pending {
+                Divider()
+                Text("Some prices are still loading.")
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -625,7 +625,7 @@ struct OwnAddressHistorySheet: View {
             guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else {
                 return .balanceUnavailable
             }
-            let balance = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+            let balance = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             return .spending(SpendingAddressEntry(
                 index: match.key,
                 address: match.value,

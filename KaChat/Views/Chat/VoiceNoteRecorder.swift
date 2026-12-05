@@ -45,6 +45,8 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
 
     @Published private(set) var state: State = .idle
     @Published private(set) var elapsedSeconds: TimeInterval = 0
+    /// A call or another app took the microphone, and the recording didn't pick up again.
+    @Published private(set) var isInterrupted = false
 
     /// Playing the preview of a `.ready` note.
     @Published private(set) var previewIsPlaying = false
@@ -157,13 +159,19 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
     /// pick up where it stopped; otherwise it stays paused and Stop keeps what was captured.
     @objc nonisolated private func handleInterruption(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-              AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
+              let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+        guard type == .ended else {
+            // the bar says it stopped, rather than counting on with nothing captured (audit 2026-12-05 L11)
+            Task { @MainActor in if self.state == .recording { self.isInterrupted = true } }
+            return
+        }
         let optionsRaw = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
         guard AVAudioSession.InterruptionOptions(rawValue: optionsRaw).contains(.shouldResume) else { return }
         Task { @MainActor in
             guard self.state == .recording, let recorder = self.recorder, !recorder.isRecording else { return }
             try? AVAudioSession.sharedInstance().setActive(true)
             recorder.record()
+            self.isInterrupted = false
         }
     }
 
@@ -258,7 +266,7 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
                 self.previewLabel = Self.clock(duration)
                 self.encodeTask = nil
                 self.state = .ready
-                if case .onChain(let parts) = self.encoded { VoiceNoteInfoCache.prime(parts, mimeType: "audio/webm") }
+                if case .onChain(let parts) = self.encoded, let preview { VoiceNoteInfoCache.prime(parts, preview: preview, duration: duration) }
             } catch {
                 if let preview, preview != pcmURL { try? FileManager.default.removeItem(at: preview) }
                 guard let self, self.encodeToken == token, !Task.isCancelled else { return }

@@ -2969,6 +2969,8 @@ final class PublicChatService: ObservableObject {
 
         // The whole note first, before a single part goes out.
         try await ensureSufficientBalanceForVoiceParts(contents, channel: channel, walletAddress: wallet.publicAddress)
+        // the check took a while: never this account's parts in another's room (audit 2026-12-05 M5)
+        guard isStillSignedIn(as: wallet.publicAddress) else { throw SenderChangedError() }
 
         // Every part shows at once, Sending, a millisecond apart so they keep their order.
         let start = Int64(Date().timeIntervalSince1970 * 1000)
@@ -3182,6 +3184,8 @@ final class PublicChatService: ObservableObject {
             )
             messagesByIdByChannel[channel, default: [:]][pendingId] = message
             messagesByChannel[channel] = shown + [message]
+            // a reload already reading the store read it without this row: it doesn't publish (audit 2026-12-05 L8)
+            messageLoadGeneration[channel] = (messageLoadGeneration[channel] ?? 0) + 1
         }
         loadMessages(for: channel)
         return ShownPublicChat(
@@ -3193,10 +3197,12 @@ final class PublicChatService: ObservableObject {
     @discardableResult
     func sendShownPublicChat(_ shown: ShownPublicChat, feeOverride: UInt64? = nil, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
         let channel = shown.channel, payload = shown.payload, pendingId = shown.pendingId, privateKey = shown.privateKey, usedReply = shown.usedReply
+        // never signed by another account than the one it was shown for, however long it waits (audit 2026-12-05 L12)
+        let expectedSender = expectedSender ?? shown.walletAddress
         do {
             let txId = try await ChatService.shared.enqueueOutgoingTxOperation {
                 // Its turn came after other sends: the account may have switched meanwhile.
-                if let expectedSender, WalletManager.shared.currentWallet?.publicAddress != expectedSender {
+                if WalletManager.shared.currentWallet?.publicAddress != expectedSender {
                     throw SenderChangedError()
                 }
                 return try await self.sendPublicChatInternal(
@@ -3587,7 +3593,10 @@ final class PublicChatService: ObservableObject {
                 chatService.addPendingOutputs(from: tx, txId: txId, senderScriptPubKey: senderScriptPubKey)
             }
             chatService.clearNoInputRetryState(for: pendingId)
-            let blockTime = Int64(Date().timeIntervalSince1970 * 1000)
+            // a room's own message keeps the time it was shown with, so its bubble is known for the one that flew (audit
+            // 2026-12-05 L7); the arena's take the time they went out
+            let shownAt = Self.serviceChannels.contains(channel) ? nil : messagesByChannel[channel]?.first(where: { $0.id == pendingId })?.blockTime
+            let blockTime = shownAt ?? Int64(Date().timeIntervalSince1970 * 1000)
             if Self.serviceChannels.contains(channel) { trackLocalStamp(txId) }
             store.resolvePendingMessage(pendingId: pendingId, realId: txId, blockTime: blockTime)
             // its row is made again under the new id: not while its bubble is on the way there

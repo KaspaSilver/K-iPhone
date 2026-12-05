@@ -169,7 +169,11 @@ enum KaChatInternalLink: Equatable {
     }
 
     private static func giftLink(_ url: URL) -> KaChatInternalLink? {
-        guard let code = url.fragment else { return nil }
+        // Only where the link says `/gift/open#` as written (any case): that's what
+        // `KaspaGiftLink.isIn` hides from previews and banners, so a percent-encoded path or
+        // another last segment can't open a gift whose secret shows in a list.
+        guard url.absoluteString.range(of: "/gift/open#", options: .caseInsensitive) != nil,
+              let code = url.fragment else { return nil }
         return KaspaGiftLink(code: code).map { .gift($0) } ?? InviteLink(code: code).map { .invite($0) }
     }
 
@@ -997,6 +1001,9 @@ actor LinkPreviewService {
 
         let task = Task<Data?, Never> { [weak self] in
             guard let self else { return nil }
+            // Wherever the picture is, it's on a public address, but for the person's own Nextcloud.
+            let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
+            if imageHost != own, !(await Self.resolvesToPublicAddresses(imageHost)) { return nil }
             // First: browser UA (session default) + Referer. Fallback: Meta's crawler UA with no Referer -
             // some cdninstagram/fbcdn image URLs 403 the browser-UA/Referer combo but serve that crawler.
             // The page's address goes only to the page's own site: an image on another server
@@ -1086,6 +1093,88 @@ actor LinkPreviewService {
         }
         // IP literals: IPv6 carries colons, IPv4 is digits and dots only
         if host.contains(":") || host.allSatisfy({ $0.isNumber || $0 == "." }) { return false }
+        return true
+    }
+
+    /// Whether `host` is a public name AND every address it resolves to is public: a name
+    /// anyone can register can point at 192.168.1.1, a Tailscale 100.64/10 machine or the phone
+    /// itself, and `isPublicHost` only reads the name (K Android's audit). Resolved off the
+    /// calling thread. Not proof against a name that changes its answer between this look and
+    /// the fetch's own, but it keeps an ordinary link from reaching the person's own network.
+    nonisolated static func resolvesToPublicAddresses(_ host: String) async -> Bool {
+        guard isPublicHost(host) else { return false }
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                continuation.resume(returning: allResolvedAddressesArePublic(host))
+            }
+        }
+    }
+
+    /// Blocking: `getaddrinfo`, then every answer checked. No answer counts as not public.
+    nonisolated static func allResolvedAddressesArePublic(_ host: String) -> Bool {
+        var hints = addrinfo()
+        hints.ai_family = AF_UNSPEC
+        hints.ai_socktype = SOCK_STREAM
+        var result: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &result) == 0, let first = result else { return false }
+        defer { freeaddrinfo(first) }
+        var sawAny = false
+        var cursor: UnsafeMutablePointer<addrinfo>? = first
+        while let info = cursor {
+            if let sockaddrPointer = info.pointee.ai_addr {
+                switch Int32(sockaddrPointer.pointee.sa_family) {
+                case AF_INET:
+                    let raw = sockaddrPointer.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+                    let value = UInt32(bigEndian: raw)
+                    let bytes = [UInt8(value >> 24), UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
+                    guard isPublicIPv4(bytes) else { return false }
+                    sawAny = true
+                case AF_INET6:
+                    var address = sockaddrPointer.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
+                    let bytes = withUnsafeBytes(of: &address) { Array($0) }
+                    guard bytes.count == 16, isPublicIPv6(bytes) else { return false }
+                    sawAny = true
+                default:
+                    break
+                }
+            }
+            cursor = info.pointee.ai_next
+        }
+        return sawAny
+    }
+
+    /// Not this-network (0/8), private (10/8, 172.16/12, 192.168/16), carrier-grade NAT and
+    /// Tailscale (100.64/10), loopback (127/8), link-local (169.254/16), multicast or reserved
+    /// (224/4, 240/4), benchmarking (198.18/15) or the IETF block (192.0.0/24).
+    nonisolated static func isPublicIPv4(_ b: [UInt8]) -> Bool {
+        guard b.count == 4 else { return false }
+        switch b[0] {
+        case 0, 10, 127: return false
+        case 100 where (b[1] & 0xC0) == 64: return false
+        case 169 where b[1] == 254: return false
+        case 172 where (b[1] & 0xF0) == 16: return false
+        case 192 where b[1] == 168: return false
+        case 192 where b[1] == 0 && b[2] == 0: return false
+        case 198 where (b[1] & 0xFE) == 18: return false
+        case 224...255: return false
+        default: return true
+        }
+    }
+
+    /// Not unspecified or loopback (and the deprecated IPv4-compatible ::/96), link-local
+    /// (fe80::/10), unique local (fc00::/7) or multicast (ff00::/8). An IPv4-mapped address
+    /// (::ffff:0:0/96) or a NAT64 one (64:ff9b::/96, what an IPv6-only network makes of a
+    /// v4 site) is judged by the IPv4 address inside it.
+    nonisolated static func isPublicIPv6(_ b: [UInt8]) -> Bool {
+        guard b.count == 16 else { return false }
+        if b[0..<12].allSatisfy({ $0 == 0 }) { return false }
+        if b[0..<10].allSatisfy({ $0 == 0 }) && b[10] == 0xFF && b[11] == 0xFF { return isPublicIPv4(Array(b[12..<16])) }
+        if b[0] == 0x00 && b[1] == 0x64 && b[2] == 0xFF && b[3] == 0x9B && b[4..<12].allSatisfy({ $0 == 0 }) {
+            return isPublicIPv4(Array(b[12..<16]))
+        }
+        if b[0] == 0xFE && (b[1] & 0xC0) == 0x80 { return false }
+        if (b[0] & 0xFE) == 0xFC { return false }
+        if b[0] == 0xFF { return false }
         return true
     }
 
@@ -1369,9 +1458,13 @@ actor LinkPreviewService {
             return nil
         }
         // A link to the person's own network is never opened by itself, but for their own Nextcloud there.
-        if let host = url.host?.lowercased(), !Self.isPublicHost(host) {
+        // A public-looking name is resolved too: it may point into that network.
+        if let host = url.host?.lowercased() {
             let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
-            guard host == own else { return nil }
+            if host != own, !(await Self.resolvesToPublicAddresses(host)) {
+                AppLog.log("[LinkPreview] refused a link that isn't on a public address: %@", LinkPreviewService.logLabel(url))
+                return nil
+            }
         }
 
         // A KaPost card: the page must be on the allow-list, and so must every redirect.
@@ -1805,8 +1898,9 @@ final class CappedResponseReader: NSObject, URLSessionDataDelegate, @unchecked S
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
+        let current = task.currentRequest?.url ?? task.originalRequest?.url
         guard let url = request.url,
-              LinkPreviewService.isAllowedRedirect(from: task.currentRequest?.url ?? task.originalRequest?.url, to: url),
+              LinkPreviewService.isAllowedRedirect(from: current, to: url),
               redirectPolicy?(url) ?? true else {
             completionHandler(nil)
             return
@@ -1816,7 +1910,16 @@ final class CappedResponseReader: NSObject, URLSessionDataDelegate, @unchecked S
            !LinkPreviewService.isSameSite(url, referer) {
             next.setValue(nil, forHTTPHeaderField: "Referer")
         }
-        completionHandler(next)
+        // The same host was checked before its first request; a new one is resolved first, so
+        // a redirect can't lead into the person's own network either.
+        guard let host = url.host?.lowercased(), host != current?.host?.lowercased() else {
+            completionHandler(next)
+            return
+        }
+        let checked = next
+        DispatchQueue.global(qos: .utility).async {
+            completionHandler(LinkPreviewService.allResolvedAddressesArePublic(host) ? checked : nil)
+        }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

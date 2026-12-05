@@ -812,8 +812,13 @@ struct KasiaTransactionBuilder {
         )
     }
 
-    /// Estimate fee for send-all transaction (all UTXOs, single output, no change)
-    /// Uses 2 outputs in calculation to be conservative (matches selectUtxosForPayment behavior)
+    /// Estimate fee for send-all transaction (all UTXOs, single output, no change).
+    /// With no payload (a Max withdrawal, a Compound) it is priced as the one-output transaction
+    /// the send builds: `selectUtxosForPayment` / `selectManualUtxosForPayment` then find no room
+    /// for change and charge exactly this no-change fee (+3, + the extra), so the amount it leaves
+    /// is spendable to the sompi. Priced with a change output it over-paid that output's mass,
+    /// folded into the fee. With a payload (a chat payment) the payload priced here can differ from
+    /// the one sent (its sealed amount, a tip's fields), so those keep the change output's slack.
     static func estimateSendAllFee(
         utxos: [UTXO],
         payload: Data,
@@ -827,11 +832,12 @@ struct KasiaTransactionBuilder {
         // With coin control active, "max" means "max spendable from the selected UTXOs", not
         // from the whole address - use exactly the manual set instead of every spendable UTXO.
         let spendable = spendableForBuild(manualUtxos?.isEmpty == false ? manualUtxos! : utxos, virtualDaaScore: virtualDaaScore)
-        // Calculate with 2 outputs to match selectUtxosForPayment which always estimates with change first
-        let outputs = [
-            KaspaRpcTransactionOutput(value: 0, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: recipientScriptPubKey)),
-            KaspaRpcTransactionOutput(value: 0, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: senderScriptPubKey))
+        var outputs = [
+            KaspaRpcTransactionOutput(value: 0, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: recipientScriptPubKey))
         ]
+        if !payload.isEmpty {
+            outputs.append(KaspaRpcTransactionOutput(value: 0, scriptPublicKey: KaspaScriptPublicKey(version: 0, script: senderScriptPubKey)))
+        }
         return estimateFee(payload: payload, inputCount: spendable.count, outputs: outputs,
                            signatureScriptSize: signatureScriptSize) + 3 + extraFeeSompi
     }

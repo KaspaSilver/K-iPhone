@@ -132,7 +132,7 @@ extension ChatService {
                 if let receiver = addedContacts.first {
                     let amountToContact = addedEntries
                         .filter { $0.address == receiver }
-                        .reduce(UInt64(0)) { $0 + $1.amount }
+                        .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
                     if amountToContact > 0 {
                         let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
                         let payment = PaymentResponse(
@@ -1296,7 +1296,7 @@ extension ChatService {
             // Outgoing payment from us to a known contact
             if let receiver = contactOutputAddresses.first,
                let outputs = outputsByAddress[receiver] {
-                let amountToContact = outputs.reduce(UInt64(0)) { $0 + $1.amount }
+                let amountToContact = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
                 if amountToContact > 0 {
                     AppLog.log("[ChatService] Mempool resolved %@ as outgoing to %@",
                           String(txId.prefix(12)), String(receiver.suffix(10)))
@@ -1330,7 +1330,7 @@ extension ChatService {
         if contactOutputAddresses.count == 1,
            let sender = contactOutputAddresses.first,
            let myOutputs = outputsByAddress[myAddress] {
-            let amountToMe = myOutputs.reduce(UInt64(0)) { $0 + $1.amount }
+            let amountToMe = myOutputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             if amountToMe > 0 {
                 // An output to a contact doesn't make them the payer: anyone can pay one in the
                 // same transaction, with a memo, to file a payment under their name.
@@ -1569,8 +1569,45 @@ extension ChatService {
         return ourAliases[address]?.sorted().first
     }
 
+    /// Most old-style incoming aliases one conversation keeps. Every incoming alias is queried
+    /// on every sync (`shouldPollAlias`), and a handshake's alias is whatever its sender wrote,
+    /// so without a cap a stranger could send handshake after handshake, each with a new alias,
+    /// and make every sync slower (K Android's audit). Real contacts have one or two (a
+    /// reinstall makes a new one); the deterministic alias lives in `routingStates` and never
+    /// counts here.
+    static let maxIncomingAliasesPerConversation = 16
+
+    /// Whether `alias` looks like an alias any client makes: K and Kasia write 6 random bytes as
+    /// 12 hex characters. Anything long or with other characters is refused, so a stranger's
+    /// handshake can't plant a huge or odd string that's then sent to the indexer on every sync.
+    nonisolated static func isPlausibleConversationAlias(_ alias: String) -> Bool {
+        guard !alias.isEmpty, alias.utf8.count <= 32 else { return false }
+        return alias.utf8.allSatisfy { byte in
+            (byte >= 0x30 && byte <= 0x39) || (byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A)
+                || byte == 0x2D || byte == 0x5F
+        }
+    }
+
     func addConversationAlias(_ alias: String, for address: String, blockTime: UInt64?) {
+        guard Self.isPlausibleConversationAlias(alias) else {
+            AppLog.log("[ChatService] Ignoring implausible alias (%d bytes) from …%@", alias.utf8.count, String(address.suffix(8)))
+            return
+        }
         var set = conversationAliases[address] ?? []
+        if !set.contains(alias), set.count >= Self.maxIncomingAliasesPerConversation {
+            // Full: only a newer alias than the current primary gets in, and it takes the place
+            // of one that isn't the primary (messages on it are already stored).
+            guard let time = blockTime, time >= (conversationAliasUpdatedAt[address] ?? 0) else {
+                AppLog.log("[ChatService] Alias cap reached for …%@ - ignoring an older alias", String(address.suffix(8)))
+                return
+            }
+            let primary = conversationPrimaryAliases[address]
+            while set.count >= Self.maxIncomingAliasesPerConversation,
+                  let victim = set.sorted().first(where: { $0 != primary }) {
+                set.remove(victim)
+                routingStates[address]?.legacyIncomingAliases.remove(victim)
+            }
+        }
         set.insert(alias)
         conversationAliases[address] = set
 

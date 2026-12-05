@@ -1494,11 +1494,12 @@ class NotificationService: UNNotificationServiceExtension {
     private func messageRequestDecision(for sender: String) -> MessageRequestDecision? {
         guard let defaults = UserDefaults(suiteName: appGroupIdentifier),
               let wallet = getWalletAddress() else { return nil }
-        // Lists written for another account don't apply to this one.
-        if let listsWallet = defaults.string(forKey: "chat_requests_wallet"), listsWallet != wallet { return nil }
+        // Lists written for another account don't apply to this one, but the rules below still do: they used to be skipped
+        // until the app wrote this account's, and every request rang (audit 2026-12-05 M6).
+        let listsApply = defaults.string(forKey: "chat_requests_wallet").map { $0 == wallet } ?? true
         let address = sender.lowercased()
-        if Set(defaults.stringArray(forKey: "chat_blocked_addresses") ?? []).contains(address) { return .silent }
-        if Set(defaults.stringArray(forKey: "chat_request_addresses") ?? []).contains(address) { return .silent }
+        if listsApply, Set(defaults.stringArray(forKey: "chat_blocked_addresses") ?? []).contains(address) { return .silent }
+        if listsApply, Set(defaults.stringArray(forKey: "chat_request_addresses") ?? []).contains(address) { return .silent }
         // Someone the app already knows as a chat and hasn't listed as a request: an ordinary
         // chat. A contact the app made only by looking at someone (a group or room member, a
         // profile link) isn't one: their first message is a stranger's, through Who Can Message
@@ -1926,8 +1927,8 @@ class NotificationService: UNNotificationServiceExtension {
     /// A message holding a payment request link: the chat shows it as a card, so the banner says
     /// what it is instead of printing the link. `KaChatInternalLink`'s forms.
     private func paymentRequestPreviewText(for text: String) -> String? {
-        // a gift link's text is what opens it: never in a banner
-        if text.contains("/gift/open#") {
+        // a gift link's text is what opens it: never in a banner (any case, as the app reads it)
+        if Self.containsGiftLink(text) {
             return "🎁 " + localizedPushString("Sent you a Kaspa gift", comment: "Push body for a Kaspa gift; the title is who sent it")
         }
         let lowered = text.lowercased()
@@ -2180,7 +2181,19 @@ class NotificationService: UNNotificationServiceExtension {
             && !trimmed.contains(" ")
     }
 
+    /// Mirror of the app's `KaspaGiftLink.isIn` (this target doesn't compile KaspaGift.swift).
+    private static func containsGiftLink(_ text: String) -> Bool {
+        text.contains("#") && text.range(of: "/gift/open#", options: .caseInsensitive) != nil
+    }
+
+    /// A room's banner never shows a gift link's text either: plain room text came back as is.
     private func publicChatPreviewText(for body: String) -> String {
+        let preview = publicChatPreviewTextUnchecked(for: body)
+        guard Self.containsGiftLink(preview) || Self.containsGiftLink(body) else { return preview }
+        return "🎁 " + localizedPushString("Sent you a Kaspa gift", comment: "Push body for a Kaspa gift; the title is who sent it")
+    }
+
+    private func publicChatPreviewTextUnchecked(for body: String) -> String {
         var trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         // The whole on-chain payload, prefix and channel included: keep the content after them.
         for prefix in ["kchat:1:bcast:", "ciph_msg:1:bcast:"] where trimmed.hasPrefix(prefix) {

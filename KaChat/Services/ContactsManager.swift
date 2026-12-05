@@ -149,7 +149,7 @@ final class ContactsManager: ObservableObject {
 
         do {
             let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
-            let total = utxos.reduce(0) { $0 + $1.amount }
+            let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             contactBalances[address] = total
             balanceLastFetch[address] = Date()
             WalletManager.shared.updateBalanceIfCurrentWallet(address: address, utxos: utxos)

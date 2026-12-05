@@ -1401,7 +1401,7 @@ private struct MultisigSpendRow: View {
                     .foregroundColor(.orange)
                 VStack(alignment: .leading, spacing: 3) {
                     if let transaction {
-                        Text(verbatim: "\(KaspaUnit.plain(transaction.payments.reduce(0) { $0.addingSaturated($1.amount) })) \(KaspaUnit.symbol)")
+                        Text(verbatim: "\(KaspaUnit.plain(transaction.payments.reduce(UInt64(0)) { $0.addingSaturated($1.amount) })) \(KaspaUnit.symbol)")
                             .font(.subheadline.weight(.semibold))
                         Text(verbatim: MultisigManager.shared.gone.contains(spend.id) ? AppLocalization.string("Already sent, or its Kaspa was spent")
                              : transaction.isComplete ? AppLocalization.string("Signed, ready to send") : MultisigSignText.progress(transaction))
@@ -1918,7 +1918,7 @@ struct MultisigSignView: View {
         SwipeUpToSendScrollView(
             screenTitle: "Send from Multisig", onCancel: { confirmsDelete = true }, onBack: { dismiss() }, title: "Swipe up to Send",
             isBusy: isSending, isEnabled: !isSending && sent == nil,
-            amountSompi: transaction.payments.isEmpty ? nil : transaction.payments.reduce(0) { $0.addingSaturated($1.amount) },
+            amountSompi: transaction.payments.isEmpty ? nil : transaction.payments.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
             recipient: spend.recipientName ?? transaction.payments.first?.address,
             sent: sent, failureMessage: sendError, onDone: { dismiss() },
             action: { send(spend, transaction) }

@@ -1,4 +1,5 @@
 import Combine
+import P256K
 import SwiftUI
 import UIKit
 
@@ -462,15 +463,23 @@ struct ExplorerView: View {
     }
 
     /// The chatting key or a listed spending address's key, as hex.
+    /// The typed hex as a key, its public key compared with this account's addresses: deriving every address's private
+    /// key to compare froze the screen on each paste (audit 2026-12-05 L20). One multiplication, remembered per text.
     static func isOwnPrivateKey(_ hex: String) -> Bool {
-        let wallet = WalletManager.shared
         let wanted = hex.lowercased()
-        if wallet.getPrivateKey()?.hexString.lowercased() == wanted { return true }
-        for entry in wallet.cachedSpendingAddressList() {
-            if wallet.spendingPrivateKey(at: entry.index)?.hexString.lowercased() == wanted { return true }
+        if let known = ownKeyMemo, known.hex == wanted { return known.isOwn }
+        let wallet = WalletManager.shared
+        var isOwn = false
+        if let data = Data(hexString: wanted), let key = try? P256K.Schnorr.PrivateKey(dataRepresentation: data) {
+            let xonly = Data(key.xonly.bytes)
+            let own = ([wallet.currentWallet?.publicAddress] + wallet.cachedSpendingAddressList().map(\.address)).compactMap { $0 }
+            isOwn = own.contains { KaspaAddress(address: $0.lowercased()).map { $0.payload == xonly } ?? false }
         }
-        return false
+        ownKeyMemo = (wanted, isOwn)
+        return isOwn
     }
+
+    private static var ownKeyMemo: (hex: String, isOwn: Bool)?
 
     private func runSearch(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

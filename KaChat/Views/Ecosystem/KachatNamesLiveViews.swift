@@ -876,6 +876,9 @@ struct KachatRegistrationCard: View {
     @State private var working = false
     @State private var error: String?
     @State private var done: KachatTxDone?
+    /// A failed claim whose commit never reached the chain, proven unable to land
+    /// (`canDismissUnsent`): it can be dropped with Done instead of staying on the hub for good.
+    @State private var dismissable = false
 
     private var tCommit: UInt64 { KachatNamesService.shared.manifest?.params.tCommit ?? 600 }
 
@@ -925,6 +928,11 @@ struct KachatRegistrationCard: View {
         .padding(.horizontal, 16)
         // Pops up the moment the registration lands (or the commit is cancelled).
         .onChange(of: registration.stage) { _ in if let finished { done = finished } }
+        .task(id: registration.updatedAt) {
+            dismissable = false
+            guard registration.stage == .failed, registration.commitDaa == nil else { return }
+            dismissable = await actions.canDismissUnsent(registration)
+        }
         .sheet(item: $done) { KachatTxDoneSheet(done: $0) }
         .alert(Text("Cancel the commit?"), isPresented: $confirmCancel) {
             Button("Cancel Commit", role: .destructive) { authorizeCancel() }
@@ -973,9 +981,22 @@ struct KachatRegistrationCard: View {
             HStack {
                 Button("Try Again") { actions.retry(registration) }
                     .buttonStyle(.borderedProminent)
-                Button("Cancel Commit", role: .destructive) { confirmCancel = true }
+                if dismissable {
+                    // never on chain and never able to land: nothing to cancel, so it can go
+                    Button("Done") {
+                        working = true
+                        Task { @MainActor in
+                            if await !actions.dismissUnsent(registration) { dismissable = false }
+                            working = false
+                        }
+                    }
                     .buttonStyle(.bordered)
                     .disabled(working)
+                } else {
+                    Button("Cancel Commit", role: .destructive) { confirmCancel = true }
+                        .buttonStyle(.bordered)
+                        .disabled(working)
+                }
             }
         default:
             EmptyView()
@@ -3036,8 +3057,10 @@ struct KachatLiveNameDetail: View {
             }
         } catch {}
         heldBy = actions.ownAddress(of: info.owner)
-        if !ownedByWallet, let ownerAddress, let id = try? await registry.identity(address: ownerAddress) {
-            ownerLabel = id.label
+        // the owner's username only once the registry confirms they hold it: an indexer's label
+        // is only a claim
+        if !ownedByWallet, let ownerAddress {
+            ownerLabel = await registry.verifiedUsername(address: ownerAddress)
         }
         // a failed read keeps what's on screen: it isn't "no history" or "no offers"
         history = (try? await registry.history(name: info.name)) ?? history

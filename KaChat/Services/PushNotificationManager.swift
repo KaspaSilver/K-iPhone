@@ -1362,6 +1362,9 @@ final class PushNotificationManager: ObservableObject {
               let messageType = userInfo["type"] as? String else {
             return false
         }
+        // the other network's, through a push service this phone registered with there: one key is one account on both,
+        // so it would decrypt and file here (audit 2026-12-05 L18), as the extension already refuses
+        guard NetworkType.isOnActiveNetwork(sender) else { return false }
 
         ChatService.shared.recordRemotePushDelivery(
             txId: txId,

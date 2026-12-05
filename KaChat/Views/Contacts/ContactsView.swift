@@ -269,7 +269,7 @@ struct ChattingAddressManageView: View {
            let balance = wallet.balanceSompi {
             return balance
         }
-        return utxos.reduce(UInt64(0)) { $0 + $1.amount }
+        return utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
     }
 
     private func outpointKey(_ utxo: UTXO) -> String {
@@ -583,12 +583,12 @@ struct ChattingAddressManageView: View {
                 guard let to = output.scriptPublicKeyAddress?.lowercased(), !to.isEmpty, to != this else { continue }
                 if let label = WalletManager.shared.ownAddressLabel(for: to) {
                     if let index = change.firstIndex(where: { $0.label == label }) {
-                        change[index].sompi += output.amount
+                        change[index].sompi = change[index].sompi.addingSaturated(output.amount)
                     } else {
                         change.append((label, output.amount))
                     }
                 } else {
-                    toOthers += output.amount
+                    toOthers = toOthers.addingSaturated(output.amount)
                 }
             }
         }
@@ -1260,7 +1260,7 @@ struct WithdrawKaspaView: View {
                 // A failed read says nothing about the balance: left unknown, not shown as 0.
                 let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
                 guard !Task.isCancelled, let utxos else { return }
-                sourceBalanceSompi = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+                sourceBalanceSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             }
             .onChange(of: feeTier) { _ in
                 customExtraFeeSompi = nil
@@ -1452,6 +1452,9 @@ struct WithdrawKaspaView: View {
                             usedMax = false
                             maxCapped = false
                             errorMessage = nil
+                            // a Max still being worked out must not replace what was just typed
+                            maxRequest = UUID()
+                            isEstimatingMax = false
                         }
                     )
                 }
@@ -2142,6 +2145,9 @@ struct WithdrawKaspaView: View {
     }
 
     /// The link and its address, for the time picked.
+    /// The gift's address was looked at once before its send (`send`).
+    @State private var giftAddressChecked = false
+
     @discardableResult
     private func makeGift() -> Bool {
         guard let draft = KaspaGiftDraft(until: giftExpiry) else {
@@ -2151,6 +2157,7 @@ struct WithdrawKaspaView: View {
         }
         errorMessage = nil
         gift = draft
+        giftAddressChecked = false
         return true
     }
 
@@ -2159,6 +2166,27 @@ struct WithdrawKaspaView: View {
         guard let amountSompi, !isSending else { return }
         // a gift only ever goes to the address made for it
         guard !isGift || gift != nil else { return }
+        // and never to one with a history (audit 2026-12-05 M1, L1): another phone of this account, or a reinstall, may have
+        // given one for the same moment. Checked once, then the send goes on with it, or a new one.
+        if let draft = gift, !giftAddressChecked {
+            guard !isSending else { return }
+            isSending = true
+            Task {
+                var draft = draft
+                var skipped: Set<UInt64> = []
+                for _ in 0..<4 {
+                    guard await ChatService.shared.spendingAddressUsedState(draft.address, skipSessionCache: true) == true else { break }
+                    skipped.insert(draft.link.expiresAt)
+                    guard let next = KaspaGiftDraft(until: giftExpiry, excluding: skipped) else { break }
+                    draft = next
+                }
+                gift = draft
+                giftAddressChecked = true
+                isSending = false
+                send()
+            }
+            return
+        }
         // a site's payment that may already have gone out is never sent a second time from here
         guard !siteSendSettled else { return }
         // the source is acted on by index: refuse if that index isn't the address shown (an

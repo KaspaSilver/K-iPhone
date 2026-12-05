@@ -46,6 +46,10 @@ extension KachatNames {
         var commitResends: Int? = nil
         /// Every commit sent: an earlier one can still be waiting in a mempool.
         var commitTxIds: [String]? = nil
+        /// The coins ("txid:index") every send of the commit spent; nil for claims from before it
+        /// was kept, whose coins are unknown. Once all are spent by something else, no send of the
+        /// commit can ever land (`canDismissUnsent`).
+        var commitInputs: [String]? = nil
         var cancelTxId: String?
         var stage: Stage
         var createdAt: Int64
@@ -1001,7 +1005,8 @@ final class KachatNamesActions: ObservableObject {
         guard registry.answersAreCurrent else { return }
         var ownerByName: [String: Data?] = [:]
         for o in mine {
-            guard let name = o.name else { continue }
+            // the name is the indexer's word: the offer's own key (on chain) has to be that name's
+            guard let name = o.name, KachatNames.Codec.key(name) == o.key else { continue }
             if ownerByName[name] == nil {
                 switch try? await registry.lookup(name) {
                 // MAINNET.md C1: once the name has expired the seller could accept the offer
@@ -1013,7 +1018,14 @@ final class KachatNamesActions: ObservableObject {
                     // whose it is decides whether this offer is withdrawn: not on an unchecked word
                     guard (try? await registry.confirmOnChain(n)) != nil else { continue }
                     ownerByName[name] = .some(n.owner)
-                case .free?: ownerByName[name] = .some(Data?.none)
+                case .free(_, let g)?:
+                    // "free" is a claim too (a lagging or lying indexer would cost the buyer a
+                    // network fee and their offer): only a gap a node holds right now, around this
+                    // very name, proves nobody holds it
+                    guard let g, g.contains(KachatNames.Codec.key(name)),
+                          let m = try? await registry.prepare(),
+                          (try? await liveGap(g, m)) != nil else { continue }
+                    ownerByName[name] = .some(Data?.none)
                 case nil: continue
                 }
             }
@@ -1173,6 +1185,7 @@ final class KachatNamesActions: ObservableObject {
             stage: .committing, createdAt: now, updatedAt: now, lastError: nil, maxPrice: maxPrice,
             feeTier: feeTier.rawValue, customFeerate: customFeerate
         )
+        record.commitInputs = Self.inputKeys(plan)
         loadPending(for: walletAddress)
         upsert(record)
         do {
@@ -1277,6 +1290,54 @@ final class KachatNamesActions: ObservableObject {
     func dismiss(_ p: KachatNames.PendingRegistration) {
         guard let address = pendingWallet else { return }
         remove(p.id, address: address)
+    }
+
+    /// The coins a commit send spends, as "txid:index".
+    private static func inputKeys(_ plan: KachatNames.Plan) -> [String] {
+        plan.inputs.map { "\(KachatNames.hex($0.utxo.outpoint.txid).lowercased()):\($0.utxo.outpoint.index)" }
+    }
+
+    /// Whether a failed claim whose commit never reached the chain can be dropped, salt and all:
+    /// only once no send of its commit can ever land. No UTXO holds the commit, none of its sends
+    /// is accepted or waiting in a mempool, no register or cancel was sent, and every coin any send
+    /// of it spent is gone from the owner's UTXO set (spent by something else, so a send a node
+    /// still keeps somewhere can never be mined). While those coins are still there, Try Again
+    /// sends the commit again on them (`resendCommit`), so at most one lands. A claim from before
+    /// `commitInputs` was kept can't be proven safe, so it isn't offered.
+    func canDismissUnsent(_ p: KachatNames.PendingRegistration) async -> Bool {
+        guard p.stage == .failed, p.commitDaa == nil, p.cancelTxId == nil,
+              (p.registerTxIds ?? p.registerTxId.map { [$0] } ?? []).isEmpty,
+              let inputs = p.commitInputs, !inputs.isEmpty,
+              let owner = try? KachatNames.unhex32(p.owner),
+              let s = try? ownerSigner(owner) else { return false }
+        guard case .gone = await findCommit(p) else { return false }
+        for tx in p.commitTxIds ?? [p.commitTxId] {
+            if await NodePoolService.shared.getMempoolEntry(txId: tx) != nil { return false }
+            if await KachatNamesRegistry.isAccepted(txId: tx) { return false }
+        }
+        guard let held = try? await NodePoolService.shared.getUtxosByAddresses([s.address]) else { return false }
+        let unspent = Set(held.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
+        return inputs.allSatisfy { !unspent.contains($0) }
+    }
+
+    /// Drops a failed claim whose commit never reached the chain, checked again right before
+    /// (`canDismissUnsent`). False when it can't be dropped yet.
+    @discardableResult
+    func dismissUnsent(_ p: KachatNames.PendingRegistration) async -> Bool {
+        guard let address = pendingWallet, await canDismissUnsent(p), pendingWallet == address,
+              let current = pending.first(where: { $0.id == p.id }), current.stage == .failed,
+              current.updatedAt == p.updatedAt else { return false }
+        remove(p.id, address: address)
+        return true
+    }
+
+    /// Whether any send of `p`'s commit is still waiting in a node's mempool: it can still land,
+    /// so the claim's salt has to stay (audit: K Desktop, a second commit's 0.2 KAS).
+    private func commitInMempool(_ p: KachatNames.PendingRegistration) async -> Bool {
+        for tx in p.commitTxIds ?? [p.commitTxId] {
+            if await NodePoolService.shared.getMempoolEntry(txId: tx) != nil { return true }
+        }
+        return false
     }
 
     /// Loads the current wallet's registrations and drives the open ones. Call on appear and
@@ -1419,6 +1480,9 @@ final class KachatNamesActions: ObservableObject {
                 if p.commitDaa == nil, await commitStillPending(p) { return }
                 // the commit is gone: registered by us (another device?), or never confirmed
                 let registers = p.registerTxIds ?? p.registerTxId.map { [$0] } ?? []
+                // another send of the commit still waiting in a mempool can still land: never
+                // finish (and drop the salt that cancels it) until it has landed or gone
+                if await commitInMempool(p) { return }
                 // a register sent earlier that landed late spent it: the network says so before
                 // a lagging registry does
                 for tx in registers {
@@ -1459,7 +1523,7 @@ final class KachatNamesActions: ObservableObject {
             // In a block: no node holds it in a mempool any more, and the commit it spends is gone
             // from the UTXO set (only this owner's register or cancel can spend it). Node only.
             if let tx = p.registerTxId, await NodePoolService.shared.getMempoolEntry(txId: tx) == nil,
-               await commitSpent(p) == true {
+               await commitSpent(p) == true, await !commitInMempool(p) {
                 // Accepted is registered: the gap only accepts a register that mints this owner's
                 // name. The receipt shows now; the registry catches up in the background instead
                 // of first (a chain walk while the indexer follows another registry).
@@ -1524,6 +1588,8 @@ final class KachatNamesActions: ObservableObject {
             AppLog.log("[KachatNames] commit for %@ sent again: %@", p.name, String(txId.prefix(12)))
             set(p) {
                 $0.commitTxIds = ($0.commitTxIds ?? [$0.commitTxId]) + [txId]
+                // unknown stays unknown: the first send's coins weren't kept
+                $0.commitInputs = $0.commitInputs.map { known in known + Self.inputKeys(plan) }
                 $0.commitTxId = txId
                 $0.commitSentAt = KachatNames.nowMs()
                 $0.commitResends = ($0.commitResends ?? 0) + 1
@@ -1599,7 +1665,21 @@ final class KachatNamesActions: ObservableObject {
                 }
                 return
             case .registered(let n):
-                if n.owner == s.me { finishRegistered(p) } else { set(p) { $0.stage = .taken; $0.lastError = nil } }
+                guard n.owner == s.me else {
+                    set(p) { $0.stage = .taken; $0.lastError = nil }
+                    return
+                }
+                // Ours already, yet this claim's commit is still unspent: another send of it (or
+                // another claim of the name) registered it, and this one is left over. Finishing
+                // would drop the salt and lock its 0.2 KAS for good, so it is spent back instead:
+                // only once the chain holds the name for us, and no register of this claim is
+                // waiting or accepted (a node behind the registry; the next tick looks again).
+                guard (try? await registry.confirmOnChain(n)) != nil else { return }
+                for tx in p.registerTxIds ?? p.registerTxId.map({ [$0] }) ?? [] {
+                    if await NodePoolService.shared.getMempoolEntry(txId: tx) != nil { return }
+                    if await KachatNamesRegistry.isAccepted(txId: tx) { return }
+                }
+                try await cancel(p)
                 return
             case .free(_, let g):
                 guard let g else { throw KachatNames.Failure("no gap for \(p.name) yet") }

@@ -61,6 +61,11 @@ final class InviteManager: ObservableObject {
     @Published private(set) var working: Set<String> = []
     /// Opened by this account on this phone.
     @Published private(set) var openedHere: Set<String> = []
+    /// Opened, or tried, on this phone by this account.
+    private var tried: Set<String> = []
+    /// The link being opened on this phone right now, by any account: claimed before `open` first waits and given up when
+    /// it fails, so two quick opens (two taps, two screens) can't both pass the one-per-phone check. Never `reset()`.
+    private var openingLink: String?
 
     private var account: String?
     private var over: [String: String] = [:]
@@ -91,7 +96,8 @@ final class InviteManager: ObservableObject {
     static func overKey(_ wallet: String) -> String { "kachat_invites_over_\(wallet.lowercased())" }
     static func openedKey(_ wallet: String) -> String { "kachat_invites_opened_\(wallet.lowercased())" }
     static func lookedKey(_ wallet: String) -> String { "kachat_invites_looked_\(wallet.lowercased())" }
-    static func keys(_ wallet: String) -> [String] { [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet)] }
+    static func triedKey(_ wallet: String) -> String { "kachat_invites_tried_\(wallet.lowercased())" }
+    static func keys(_ wallet: String) -> [String] { [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet), triedKey(wallet)] }
 
     func reset() {
         account = nil
@@ -104,6 +110,7 @@ final class InviteManager: ObservableObject {
         isMaking = false
         working = []
         openedHere = []
+        tried = []
         over = [:]
         spent = [:]
         justSent = [:]
@@ -124,6 +131,7 @@ final class InviteManager: ObservableObject {
         made = UserDefaults.standard.data(forKey: Self.madeKey(current)).flatMap { try? JSONDecoder().decode([Made].self, from: $0) } ?? []
         over = UserDefaults.standard.dictionary(forKey: Self.overKey(current)) as? [String: String] ?? [:]
         openedHere = Set(UserDefaults.standard.stringArray(forKey: Self.openedKey(current)) ?? [])
+        tried = Set(UserDefaults.standard.stringArray(forKey: Self.triedKey(current)) ?? []).union(openedHere)
         OwnCovenants.setInvites(pot: potAddress)
     }
 
@@ -247,7 +255,8 @@ final class InviteManager: ObservableObject {
         isMaking = true
         defer { if owner == account { isMaking = false } }
 
-        var coin = try await savedCoins(keeper.xonly).min { $0.amount < $1.amount }
+        // any of them: two phones of one account taking the same one would give out one link twice (audit 2026-12-05 L1)
+        var coin = try await savedCoins(keeper.xonly).randomElement()
         guard owner == account else { throw Failure.signedOut }
         if coin == nil, savedCount > 0 {
             // the rest of the last one is still on its way into a block
@@ -261,7 +270,13 @@ final class InviteManager: ObservableObject {
         guard let coin else { throw Failure.slow }
         let name = Self.id(coin)
         guard let link = InviteLink(root: root, coin: name, inviter: own), let address = link.address else { throw Failure.signedOut }
-        let transaction = try contracts.make(coin: coin, link: link.key, keeperKey: keeper.key)
+        let transaction: KaspaRpcTransaction
+        do {
+            transaction = try contracts.make(coin: coin, link: link.key, keeperKey: keeper.key)
+        } catch {
+            // the network asks more than the book lets go of: busy (audit 2026-12-05 L5)
+            throw Failure.slow
+        }
         // known before it leaves: whatever happens next, K can find it
         made.removeAll { $0.address == address }
         made.append(Made(coin: name, address: address))
@@ -444,8 +459,19 @@ final class InviteManager: ObservableObject {
         if let recent = justSent[address], Date().timeIntervalSince(recent.at) < 90 {
             if !coins.isEmpty || recent.state.isOver { return recent.state }
         }
+        // less than an invite isn't one waiting: a speck sent to one that was opened (audit 2026-12-05 L2)
         let held = coins.filter { $0.amount >= 1_000_000 }
-        if !held.isEmpty {
+        // Kaspa sent to one this phone opened, after it was opened, isn't the invite back: only a link with no spend
+        // reads as waiting then (audit 2026-12-05, K's sister apps)
+        var earlier: LinkSpend?
+        if openedHere.contains(address) || tried.contains(address) {
+            earlier = await linkSpend(of: address)
+            // unreadable says nothing: what was opened here stays opened until the chain can say
+            guard owner == account, earlier != nil else { return known }
+        }
+        var spentEarlier = false
+        if case .found? = earlier { spentEarlier = true }
+        if !spentEarlier, held.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= InviteContracts.givenSompi {
             let state = State.waiting(held.reduce(UInt64(0)) { $0.addingSaturated($1.amount) })
             states[address] = state
             // opened here, and the network dropped it
@@ -456,22 +482,22 @@ final class InviteManager: ObservableObject {
             }
             return state
         }
-        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200)
-        guard owner == account, history.complete else { return known }
-        func taken(_ tx: KaspaFullTransactionResponse) -> UInt64 {
-            (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }.reduce(UInt64(0)) { $0.addingSaturated($1.previousOutpointAmount ?? 0) }
-        }
+        let read: LinkSpend?
+        if let earlier { read = earlier } else { read = await linkSpend(of: address) }
+        guard owner == account, let found = read else { return known }
         // the one that took the most: specks can be sent to its address after it
-        guard let spend = history.transactions.filter({ $0.isAccepted != false && taken($0) > 0 }).max(by: { taken($0) < taken($1) }) else {
+        guard case .found(let spend) = found else {
             if justSent[address] == nil, known == .unknown { states[address] = .empty }
             return state(of: address)
         }
         let wentBack = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == potAddress }
         // two people can open one at the same moment: whose it is, the chain says
         let isOurs = !wentBack && spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == owner.lowercased() }
+        let triedHere = tried.contains(address)
         if isOurs != openedHere.contains(address) { setOpened(address, isOurs) }
-        // one whose answer was lost counts too
-        if isOurs, InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), isSure: true) }
+        // one whose answer was lost counts too, when this phone opened it: not one opened elsewhere and looked at here
+        // (audit 2026-12-05 L3)
+        if isOurs, triedHere, InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), isSure: true) }
         let landed = spend.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         if !wentBack, !isOurs, made.contains(where: { $0.address == address }) {
             let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
@@ -531,40 +557,73 @@ final class InviteManager: ObservableObject {
         guard owner == account, let address = link.address else { throw Failure.signedOut }
         // the same one again: the network dropped it the first time
         if let mark = InviteOpenedHere.mark, mark.link != address { throw Failure.openedOne }
+        // another link being opened right now counts as opened, until it fails (audit 2026-12-05, K's sister apps)
+        if let opening = openingLink, opening != address { throw Failure.openedOne }
+        let claimed = openingLink == nil
+        if claimed { openingLink = address }
+        defer { if claimed { openingLink = nil } }
         // usernames that can't be looked up never keep someone new waiting, or out
         if isOwner == nil { checkIsNew() }
         let limit = Date().addingTimeInterval(8)
         while owner == account, ownerCheck != nil, Date() < limit { try await Task.sleep(nanoseconds: 100_000_000) }
         guard owner == account else { throw Failure.signedOut }
         if isNotNew { throw Failure.notNew }
-        guard try await spend(link, to: owner, state: .opened(nil)) else { return }
+        tried.insert(address)
+        UserDefaults.standard.set(Array(tried.suffix(50)), forKey: Self.triedKey(owner))
+        let went: Bool
+        do {
+            went = try await spend(link, to: owner, state: .opened(nil))
+        } catch let error as SendOutcomeUnknownError {
+            // it may have gone: marked, not sure, so `settleMark` asks the chain once it can say
+            if InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased()) }
+            throw error
+        }
+        guard went else { return }
         InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased())
         if owner == account { setOpened(address, true) }
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
     }
 
     /// Whether the invite this phone opened really came to it, once the chain can say. Not only for the account that did.
+    /// What took the link's Kaspa decides first: Kaspa sent to its address after it was opened (even an invite's worth)
+    /// never makes it read dropped.
     private func settleMark() async {
         guard var mark = InviteOpenedHere.mark, !mark.isSure, Date().timeIntervalSince(mark.at) > 90,
-              let coins = try? await NodePoolService.shared.getUtxosByAddresses([mark.link]) else { return }
-        if coins.contains(where: { $0.amount >= 1_000_000 && $0.covenantId == nil }) {
-            InviteOpenedHere.mark = nil
+              let found = await linkSpend(of: mark.link) else { return }
+        if case .found(let spend) = found {
+            mark.isSure = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == mark.opener }
+            // someone else was faster
+            InviteOpenedHere.mark = mark.isSure ? mark : nil
             return
         }
-        guard let spend = await spend(of: mark.link) else { return }
-        mark.isSure = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == mark.opener }
-        // someone else was faster
-        InviteOpenedHere.mark = mark.isSure ? mark : nil
+        // nothing took it: the network dropped it, if its Kaspa is still there (specks aside)
+        guard let coins = try? await NodePoolService.shared.getUtxosByAddresses([mark.link]) else { return }
+        let held = coins.filter { $0.covenantId == nil && $0.amount >= 1_000_000 }
+        if held.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= InviteContracts.givenSompi {
+            InviteOpenedHere.mark = nil
+        }
     }
 
+    enum LinkSpend {
+        case found(KaspaFullTransactionResponse)
+        /// read to its start: nothing took its Kaspa
+        case nothing
+    }
+
+    /// How deep a link's history is read: specks sent to its address come after the spend that matters, newest first.
+    private static let linkHistoryDepth = 1_000
+
     /// What took the Kaspa off a link's address: the one that took the most, since specks can be sent there after it.
-    private func spend(of address: String) async -> KaspaFullTransactionResponse? {
-        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: 200)
-        guard history.complete else { return nil }
+    /// Nil when the history couldn't be read to its start (a failed page, or more than `linkHistoryDepth`
+    /// transactions): never read as "nothing took it".
+    private func linkSpend(of address: String) async -> LinkSpend? {
+        let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 50, maxTransactions: Self.linkHistoryDepth)
+        guard history.complete, history.transactions.count < Self.linkHistoryDepth else { return nil }
         func taken(_ tx: KaspaFullTransactionResponse) -> UInt64 {
             (tx.inputs ?? []).filter { $0.previousOutpointAddress?.lowercased() == address }.reduce(UInt64(0)) { $0.addingSaturated($1.previousOutpointAmount ?? 0) }
         }
-        return history.transactions.filter { $0.isAccepted != false && taken($0) > 0 }.max { taken($0) < taken($1) }
+        guard let spend = history.transactions.filter({ $0.isAccepted != false && taken($0) > 0 }).max(by: { taken($0) < taken($1) }) else { return .nothing }
+        return .found(spend)
     }
 
     /// One's own link, not to be opened any more: back to the pot, for everyone.

@@ -1097,6 +1097,12 @@ final class NodePoolService: ObservableObject {
                 throw NodeRejectedTransactionError(message: txResponse.error.message)
             }
 
+            // Answers are matched to requests by type in order: a late one can be another send's. Only this transaction's id
+            // is this send's answer; anything else says nothing about it (audit 2026-12-05 M3).
+            if let expected = Self.recomputedTransactionId(rpcTransaction), txResponse.transactionID.lowercased() != expected {
+                answerLost.set()
+                throw KasiaError.networkError("The node answered for another transaction")
+            }
             return (txId: txResponse.transactionID, endpoint: conn.endpoint.key)
         }
     }

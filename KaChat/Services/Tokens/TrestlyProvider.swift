@@ -307,7 +307,7 @@ final class TrestlyProvider: NSObject, ObservableObject, WKScriptMessageHandlerW
         } catch {
             throw ProviderError(code: Code.failed, message: "K couldn't read this address's KAS just now.")
         }
-        let kas = utxos.filter { $0.covenantId == nil }.reduce(UInt64(0)) { $0 &+ $1.amount }
+        let kas = utxos.filter { $0.covenantId == nil }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
 
         let tokens = TokenWallet.shared
         await tokens.refreshIfStale()

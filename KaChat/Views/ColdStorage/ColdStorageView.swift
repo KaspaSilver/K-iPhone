@@ -1188,12 +1188,20 @@ struct ColdStorageDetailView: View {
         guard !isDiscovering else { return }
         isDiscovering = true
         discoveryProgress = ColdStorageManager.DiscoveryProgress(checkingIndex: 0, foundCount: 0)
-        let discovered = await manager.discoverAddresses(for: currentAccount) { progress in
+        var balancesUnavailable = false
+        let discovered = await manager.discoverAddresses(for: currentAccount, onProgress: { progress in
             discoveryProgress = progress
-        }
+        }, onBalancesUnavailable: {
+            balancesUnavailable = true
+        })
         await loadEntries()
         isDiscovering = false
         discoveryProgress = nil
+        // a failed balance read found nothing for sure: never "No addresses found"
+        if balancesUnavailable {
+            showToast(AppLocalization.string("Please check your network connection and try again."))
+            return
+        }
         // The count is addresses that hold a balance or a .kachat name - say so, rather than
         // "used", which is what the old high-water-mark number implied and was not.
         let summary = discovered == 0
@@ -2279,7 +2287,7 @@ struct CoinControlView: View {
     }
 
     private var selectedTotalSompi: UInt64 {
-        availableUtxos.filter { selectedKeys.contains(key($0)) }.reduce(0) { $0 + $1.amount }
+        availableUtxos.filter { selectedKeys.contains(key($0)) }.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
     }
 
     var body: some View {
@@ -2739,7 +2747,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
             for output in tx.outputs {
                 let to = output.scriptPublicKeyAddress?.lowercased() ?? this
                 if to == this { continue }
-                if own.contains(to) { ownChange &+= output.amount } else { toOthers &+= output.amount }
+                if own.contains(to) { ownChange = ownChange.addingSaturated(output.amount) } else { toOthers = toOthers.addingSaturated(output.amount) }
             }
             if let result = tx.ownHistoryAmount(for: entry.address, toOthers: toOthers, ownChange: ownChange,
                                                 isOwnAddress: { own.contains($0) }) {

@@ -114,7 +114,7 @@ enum KusdtTransfer {
             outputs.append((Kusdt.State.plain(owner: senderKey, amount: sum - amount), deployment.tokenValue))
         }
         let kasIn = picked.reduce(UInt64(0)) { $0 + $1.kasSompi }
-        let kasOut = outputs.reduce(UInt64(0)) { $0 + $1.value }
+        let kasOut = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
         let need = kasOut > kasIn ? kasOut - kasIn : 0
         // more coins in than out (Combine Coins, or a send of everything from several coins): the
         // extra KAS pays the fee and comes back to this address as plain KAS
@@ -164,7 +164,7 @@ enum KusdtTransfer {
             covered += funding[n].amount
             n += 1
         }
-        let available = funding.reduce(UInt64(0)) { $0 + $1.amount }
+        let available = funding.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         /// what to add so the send can go: what it needs, a fee margin, less what's there (0.1 KAS at least)
         func shortfall() -> UInt64 {
             let target = need + fundingFeeMargin

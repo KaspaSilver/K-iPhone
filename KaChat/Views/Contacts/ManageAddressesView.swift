@@ -911,16 +911,24 @@ struct ManageAddressesView: View {
         // At most four updates a second (and every new find): each one re-sorted the list
         // (smoothness audit L4).
         var lastProgress = Date.distantPast
-        let discovered = await walletManager.discoverSpendingAddresses { progress in
+        // A balance read failed: the scan stopped short, so "nothing found" would be untrue.
+        var balancesUnavailable = false
+        let discovered = await walletManager.discoverSpendingAddresses(onProgress: { progress in
             let now = Date()
             guard progress.foundCount != discoveryProgress?.foundCount
                     || now.timeIntervalSince(lastProgress) >= 0.25 else { return }
             lastProgress = now
             discoveryProgress = progress
-        }
+        }, onBalancesUnavailable: {
+            balancesUnavailable = true
+        })
         await loadEntries()
         isDiscovering = false
         discoveryProgress = nil
+        if balancesUnavailable {
+            showToast(AppLocalization.string("Please check your network connection and try again."), style: .error)
+            return
+        }
         // One key per plural form, translated (audit 2026-11-24 #34, #36).
         let summary = discovered == 0
             ? AppLocalization.string("No addresses with a balance or username found.")
@@ -1505,7 +1513,12 @@ struct SpendingAddressWithdrawView: View {
                             onAmountChange: { amountInput = $0 },
                             isEstimatingMax: isEstimatingMax,
                             maxEnabled: hasValidRecipient,
-                            onMax: setMaxAmount
+                            onMax: setMaxAmount,
+                            onKeyTyped: {
+                                // a Max still being worked out must not replace what was just typed
+                                maxRequest = UUID()
+                                isEstimatingMax = false
+                            }
                         )
                         .padding(.top, 8)
                     }
@@ -1875,7 +1888,9 @@ struct SpendingAddressWithdrawView: View {
             } catch {
                 await MainActor.run {
                     isSending = false
-                    errorMessage = UserFacingError.message(for: error)
+                    // exactly this sentence for a send that may have gone out: the sending screen
+                    // then reads "Not confirmed" with Done, never Try Again (as WithdrawKaspaView)
+                    errorMessage = error is SendOutcomeUnknownError ? SendOutcomeUnknownError.message : UserFacingError.message(for: error)
                     // nothing went out; Try Again goes back to a Review with the fee of today's coins
                     if error is SendFeeChangedError { feeRefresh += 1 }
                 }
@@ -2517,12 +2532,12 @@ struct SpendingAddressTransactionHistoryView: View {
             guard let address = output.scriptPublicKeyAddress?.lowercased(), !address.isEmpty, address != this else { continue }
             if let label = WalletManager.shared.ownAddressLabel(for: address) {
                 if let index = result.change.firstIndex(where: { $0.label == label }) {
-                    result.change[index].sompi += output.amount
+                    result.change[index].sompi = result.change[index].sompi.addingSaturated(output.amount)
                 } else {
                     result.change.append((label, output.amount))
                 }
             } else {
-                result.toOthers += output.amount
+                result.toOthers = result.toOthers.addingSaturated(output.amount)
             }
         }
         return result

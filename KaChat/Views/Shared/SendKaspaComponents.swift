@@ -180,6 +180,9 @@ struct KaspaAmountEntry: View {
     /// Puts the cursor in the amount when the screen appears (the amount is the first thing to type).
     var focusOnAppear = false
     let onMax: () -> Void
+    /// Any edit the person makes (not Max): the screen stops treating the amount as Max, and a
+    /// Max still being worked out must not replace it.
+    var onKeyTyped: () -> Void = {}
 
     @FocusState private var isFocused: Bool
 
@@ -196,7 +199,9 @@ struct KaspaAmountEntry: View {
                         get: { Self.grouped(fiatAmountState.displayText) },
                         set: { newValue in
                             let plain = Self.ungrouped(newValue, previous: Self.grouped(fiatAmountState.displayText))
-                            onAmountChange(fiatAmountState.onDisplayTextChange(sanitize(plain), priceInCurrency: price))
+                            let cleaned = sanitize(plain)
+                            if cleaned != fiatAmountState.displayText { onKeyTyped() }
+                            onAmountChange(fiatAmountState.onDisplayTextChange(cleaned, priceInCurrency: price))
                         }
                     )
                 )
@@ -745,9 +750,15 @@ struct SendStepChip: View {
 /// card, the picture (the address's own, else the default empty avatar) at a readable size on the
 /// left, then the "To" / "From" label, the name and the full address, all left-aligned. Every
 /// send's Review uses it for both rows, so they look alike.
-/// - `name`: shown as is (the username typed, an Address Book name).
-/// - `fallbackName`: shown only when the address has no username (From: "Chatting Address",
-///   "Address #3", "Cold Storage"), so your own address reads as your username when it has one.
+/// - `name`: the name you saved for the address (a chat or Address Book name) shows as is. Any
+///   other name that is, or reads as, a username (typed "bob", the indexer's label for the
+///   address) shows only once the registry confirms the address holds it, as "@bob", so it can't
+///   pass for a saved contact; unconfirmed, it isn't shown (the full address still is). An
+///   indexer's label is only a claim: a lying one could make a scammer's address read "alice".
+///   Other names (a payment request's "ChangeNOW", "Shared Pot") show as is.
+/// - `fallbackName`: shown only when the address has no confirmed username (From: "Chatting
+///   Address", "Address #3", "Cold Storage"), so your own address reads as your username when it
+///   has one.
 /// Paying someone counts as looking at them, so a To address's picture may be looked up.
 struct SendReviewParty: View {
     let label: LocalizedStringKey
@@ -756,11 +767,44 @@ struct SendReviewParty: View {
     var fallbackName: String? = nil
     /// To: the recipient's profile counts as opened, so their picture may be looked up.
     var isRecipient = false
+    /// The username confirmed for this address (bare), shown as "@name".
     @State private var username: String?
+    /// `name` is a username claim the registry didn't (or hasn't yet) confirmed: not shown.
+    @State private var nameUnconfirmed = false
+
+    private var trimmedName: String? {
+        guard let name else { return nil }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// The bare username `name` claims to be, when it reads as one: "bob", "@bob", "bob.kachat"
+    /// (lowercase, as the registry writes names). Case-insensitively when it is the address's
+    /// identity label (`label`), so an indexer answering "Alice" is still checked.
+    private static func claimedUsername(_ name: String, label: String?) -> String? {
+        let bare = name.hasPrefix("@") ? String(name.dropFirst()) : name
+        let canonical = KachatNames.Codec.normalize(bare)
+        guard KachatNames.Codec.isValid(canonical) else { return nil }
+        if bare == canonical || bare == canonical + ".kachat" { return canonical }
+        if let label, KachatNames.Codec.normalize(label) == canonical { return canonical }
+        return nil
+    }
+
+    /// The name you gave this address yourself: a chat name, else its Address Book name.
+    private var savedName: String? {
+        let saved = ContactsManager.shared.getContact(byAddress: address)?.assignedName
+            ?? AddressBookManager.shared.entry(for: address)?.customName
+        let trimmed = saved?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed?.isEmpty == false ? trimmed : nil
+    }
 
     private var shownName: String? {
-        if let name, !name.isEmpty { return name }
-        if let username { return KachatNameLabel.display(username) }
+        if let username { return "@" + KachatNameLabel.display(username) }
+        if let given = trimmedName {
+            // a name that reads as a username is never shown on a claim alone
+            let looksLikeUsername = given != savedName && Self.claimedUsername(given, label: nil) != nil
+            if !nameUnconfirmed && !looksLikeUsername { return given }
+        }
         if let fallbackName, !fallbackName.isEmpty { return fallbackName }
         return nil
     }
@@ -781,12 +825,31 @@ struct SendReviewParty: View {
             }
             Spacer(minLength: 0)
         }
-        .task(id: address) {
+        .task(id: "\(address)|\(name ?? "")") {
             username = nil
+            let given = trimmedName
+            let saved = savedName
+            // anything but your own name for the address waits for the identity check below
+            nameUnconfirmed = given != nil && given != saved
             if isRecipient { KachatSocialImageResolver.shared.noteProfileOpened(address) }
-            guard KachatNamesService.isEnabled,
-                  let identity = try? await KachatNamesRegistry.shared.identity(address: address) else { return }
-            username = identity.label
+            guard KachatNamesService.isEnabled else { nameUnconfirmed = false; return }
+            let registry = KachatNamesRegistry.shared
+            if let given {
+                guard given != saved else { return }
+                let label = (try? await registry.identity(address: address))?.label
+                guard !Task.isCancelled else { return }
+                guard let claimed = Self.claimedUsername(given, label: label) else {
+                    nameUnconfirmed = false   // not a username: shown as given
+                    return
+                }
+                let ok = await registry.nameBelongs(claimed, to: address)
+                guard !Task.isCancelled else { return }
+                if ok { username = claimed; nameUnconfirmed = false }
+                return
+            }
+            let confirmed = await registry.verifiedUsername(address: address)
+            guard !Task.isCancelled else { return }
+            username = confirmed
         }
     }
 }

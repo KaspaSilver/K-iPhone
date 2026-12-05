@@ -536,6 +536,22 @@ an address to my list if I explicitly added one"):
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
 
+**Rules from the 2026-12-05 audit (fixed 2026-12-05, AUDIT_2026-12-05.md):**
+- A node's submit answer counts only with this transaction's id; a request unanswered past its grace restarts the stream.
+- Testnet gifts derive their own secret (`KaspaGiftLink.secretName`); mainnet's never changes. No gift goes to an address with history.
+- Anything slow before rows are added re-checks the account (parts in 1:1, groups, rooms). Group sends shown go out in
+  order (`waitForShownSends`); a message that wasn't sealed goes back to the composer.
+- The push extension applies Who Can Message even with another account's lists; K writes them on a switch and on background.
+- From K Android's, K Desktop's and the extension's audits (same day): a failed balance read never counts as "nothing funded" (Discover,
+  Cold Storage's too); handshake aliases are checked and capped (16 per chat), a held group invite's roots too (8, 128 members);
+  link previews refuse names resolving to private, local or CGNAT addresses, redirects included; gift and invite links are
+  matched in any case; a tip goes only to the post's signed author (read from chain first); the Review shows a username only
+  once it resolves to that address on chain, as "@name"; a ChangeNOW quote must match the typed amount, its answer the refund
+  address and within 2% of the rate; Cold Storage change skips hidden and multisig records; a handed-out address's first payment
+  rings (`noteFreshAddressesHandedOut`); an invite link waits only with 0.2 KAS on it and its spend is read up to 1,000 deep
+  (`linkSpend`); one invite opens at a time (`openingLink`). Portfolio: change to your own addresses is never a sell, unpriced
+  rows show "—" in the summary, CSVs carry Source Address and Source Transaction, the Wallet figure counts a transaction once.
+
 **Rules from the 2026-12-04 audit (fixed 2026-12-04, AUDIT_2026-12-04.md):**
 - A reply and an edit belong to the chat they were started in: `startReplyTo(_:in:)`, `reply(in:)`, `takeReply(in:)`, `editing(in:)`, groups by their id.
   A send carries a reply only when its composer passes `replyTo:`; never read `replyingTo` in a send. Anything slow before a send passes `owner:`.

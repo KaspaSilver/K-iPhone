@@ -224,6 +224,9 @@ struct PortfolioSummary: Equatable {
     /// percent and Avg. Buy Price would add two currencies together: shown as a dash instead.
     /// Holdings and Current Value don't depend on it (audit 2026-11-29).
     var fiatCurrencyMismatch = false
+    /// Buys and sells whose price is still loading. They're in the holdings but not in
+    /// Invested, the proceeds or Avg. Buy Price, so Invested and P&L read "—" until they land.
+    var pendingPriceCount = 0
 }
 
 /// A single (timestamp, value) sample, used for both raw KAS/USD price history and the

@@ -3329,7 +3329,7 @@ struct ChatDetailView: View {
             // A failed read says nothing about the balance: left unknown, not shown as 0.
             let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
             guard !Task.isCancelled, let utxos else { return }
-            paymentFromBalanceSompi = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+            paymentFromBalanceSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
         .onChange(of: paymentFeeTier) { _ in
             paymentCustomExtraFeeSompi = nil
@@ -3450,6 +3450,9 @@ struct ChatDetailView: View {
                     footnoteIsError: paymentExceedsBalance,
                     onMax: setPaymentMax,
                     onKeyTyped: {
+                        // a Max still being worked out is dropped: what's typed wins
+                        paymentMaxRequest = UUID()
+                        isEstimatingPaymentMax = false
                         paymentUsedMax = false
                         paymentError = nil
                     }
@@ -5090,13 +5093,13 @@ struct ChatDetailView: View {
             if recordedAudioPartURLs.count > 1 {
                 // A long note: every part, joined as the recipient's bubble plays it.
                 let datas = try recordedAudioPartURLs.map { try Data(contentsOf: $0) }
-                VoiceNoteInfoCache.prime(datas, mimeType: mimeType(for: audioURL))
                 let parts = try WebMOpusDecoder.decodePartsToPCMFile(parts: datas)
                 decoded = (parts.url, parts.duration)
+                VoiceNoteInfoCache.prime(datas, preview: parts.url, duration: parts.duration, waveform: parts.waveform)
             } else {
                 let audioData = try Data(contentsOf: audioURL)
-                VoiceNoteInfoCache.prime([audioData], mimeType: mimeType(for: audioURL))
                 decoded = try decodeWebMForPreview(data: audioData)
+                VoiceNoteInfoCache.prime([audioData], preview: decoded.url, duration: decoded.duration)
             }
 
             // Clean up old preview file (never the stashed Nextcloud original — the upload

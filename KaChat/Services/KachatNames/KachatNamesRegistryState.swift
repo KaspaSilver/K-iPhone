@@ -12,8 +12,9 @@ extension KachatNames {
     enum Status: String, Codable, Equatable {
         /// `now < expiresAt`: resolves, everything works.
         case active
-        /// `expiresAt <= now < expiresAt + grace`: no longer resolves; only the owner sees it, as
-        /// "renew to keep it". Nobody can take it.
+        /// `expiresAt <= now < expiresAt + grace`: still resolves to its owner (sends to the name
+        /// still reach them, `NameServicesClient.resolveKachat`), and the owner sees "renew to keep
+        /// it". Nobody can take it.
         case grace
         /// `now >= expiresAt + grace`, still unspent: anyone may reclaim it.
         case lapsed
@@ -24,7 +25,8 @@ extension KachatNames {
             return .lapsed
         }
 
-        var resolves: Bool { self == .active }
+        /// A name in grace still resolves to its owner; only a lapsed one doesn't.
+        var resolves: Bool { self != .lapsed }
     }
 
     static func nowMs() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }

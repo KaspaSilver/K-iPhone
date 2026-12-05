@@ -527,7 +527,7 @@ final class MultisigManager: ObservableObject {
     }
 
     func balance(at place: MultisigPlace, in id: UUID) -> UInt64 {
-        (coins[id] ?? []).filter { $0.place == place }.reduce(0) { $0.addingSaturated($1.utxo.amount) }
+        (coins[id] ?? []).filter { $0.place == place }.reduce(UInt64(0)) { $0.addingSaturated($1.utxo.amount) }
     }
 
     /// Its history has been read since K opened: an address handed out before that could have been used already.

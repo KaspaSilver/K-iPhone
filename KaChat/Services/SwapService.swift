@@ -535,6 +535,10 @@ final class SwapService: ObservableObject {
         let to = toCoin
         let side = editedSide
         let amountStr = KaspaUnit.sanitizeAmountInput(editedAmountText)
+        // The last quote was for another amount or pair: it stops counting now, not once the
+        // debounce ends. Left "success" for 500 ms, Swap could ask ChangeNOW for an amount never
+        // quoted (audit 2026-12-05, from K Desktop's port).
+        estimateState = EstimateUiState(status: .loading)
         estimateTask = Task {
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled else { return }
@@ -586,6 +590,8 @@ final class SwapService: ObservableObject {
             return
         }
         let buying = kasIsSendSide
+        // the last quote no longer counts (as above)
+        estimateState = EstimateUiState(status: .loading)
         estimateTask = Task {
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled else { return }
@@ -744,6 +750,25 @@ final class SwapService: ObservableObject {
         // the quoted figure and the payout floats with the rate, as with any typed send.
         let amountStr = KaspaUnit.sanitizeAmountInput(amountText)
         guard let amount = Self.decimalValue(amountStr), amount > 0 else { return }
+        // Only an amount ChangeNOW has just quoted (audit 2026-12-05, from K Desktop's port): the
+        // exchange is checked against this quote's rate. A quote still coming leaves the tap
+        // unanswered for the moment; a failed one says why on this step.
+        switch estimateState.status {
+        case .success: break
+        case .failed:
+            createSwapState = CreateSwapUiState(status: .failed, errorMessage: estimateState.errorMessage
+                                                ?? AppLocalization.string("Unavailable"))
+            return
+        case .idle, .loading: return
+        }
+        guard let quotedFrom = estimateState.fromAmount, let quotedTo = estimateState.toAmount,
+              quotedFrom > 0, quotedTo > 0, quotedFrom.isFinite, quotedTo.isFinite,
+              abs(quotedFrom - amount) <= amount * 0.001 else {
+            // not this amount's quote after all: a new one is asked for, and Swap waits for it
+            rescheduleEstimate()
+            return
+        }
+        let quotedRate = quotedTo / quotedFrom
         let from = fromCoin
         let to = toCoin
         let startedOn = account
@@ -751,6 +776,10 @@ final class SwapService: ObservableObject {
         // the address Send KAS from K pays from, whatever is picked while ChangeNOW answers
         // (audit 2026-12-01-2 L8)
         let saleSource: TrestlyTarget? = from == .kas && !saleFromAnotherWallet ? kusdtFrom : nil
+        // The most that address can send in one transaction (its Max), when known: the deposit
+        // ChangeNOW asks for must fit it, or Send KAS from K would refuse (audit 2026-12-05)
+        let saleMost: UInt64? = saleSource == nil ? nil : (saleMaxSompi ?? kusdtFromKasSompi)
+        let refundAddress = saleRefundAddress(from: from, source: saleSource)
         // the payout's tag, for a coin that may need one (audit 2026-11-24 #1)
         let extraId: String? = {
             guard to.needsMemo else { return nil }
@@ -838,7 +867,7 @@ final class SwapService: ObservableObject {
                     fromAmount: amountStr,
                     address: payoutAddress,
                     extraId: extraId,
-                    refundAddress: saleRefundAddress(from: from, source: saleSource)
+                    refundAddress: refundAddress
                 )
                 guard let payinAddress = response.payinAddress?.trimmingCharacters(in: .whitespacesAndNewlines),
                       !payinAddress.isEmpty else {
@@ -854,7 +883,8 @@ final class SwapService: ObservableObject {
                 // ChangeNOW's answer must be the exchange asked for: its payout address, both
                 // coins and the amount. Otherwise its deposit address isn't shown (audit 2026-11-24 #6).
                 guard Self.answerMatches(response, from: from, to: to, amount: amount,
-                                    payoutAddress: payoutAddress, extraId: extraId) else {
+                                    payoutAddress: payoutAddress, extraId: extraId,
+                                    refundAddress: refundAddress) else {
                     guard changeNowSession == session else { return }
                     changeNowSession = nil
                     createSwapState = CreateSwapUiState(
@@ -863,12 +893,40 @@ final class SwapService: ObservableObject {
                     )
                     return
                 }
+                // What the exchange says you get, against the quote shown (audit 2026-12-05): the
+                // deposit's Review opens by itself, so ChangeNOW's own "You Get" is never read
+                // before paying. More than 2% under the quote's rate is refused, and a new quote
+                // is asked for, so Swap again goes at today's rate, shown.
+                guard Self.rateHolds(response, amount: amount, quotedRate: quotedRate) else {
+                    guard changeNowSession == session else { return }
+                    changeNowSession = nil
+                    createSwapState = CreateSwapUiState(
+                        status: .failed,
+                        errorMessage: AppLocalization.string("ChangeNOW's answer doesn't match this swap, so K didn't show its deposit address. Nothing was sent.")
+                    )
+                    if startedOn == account { rescheduleEstimate() }
+                    return
+                }
                 let payinExtraId = response.payinExtraId?.trimmingCharacters(in: .whitespacesAndNewlines)
                 // What ChangeNOW expects as the deposit (audit 2026-11-29): its own `fromAmount`,
                 // which `answerMatches` allows within 1% of the one typed. The card, Copy Amount
                 // and Send KAS from K all use this, never the typed figure.
                 let depositAmount = Self.depositAmountText(answered: response.fromAmount, typed: amountStr,
                                                            typedValue: amount, coin: from)
+                // Sold from one of K's addresses: the deposit ChangeNOW asks for (up to 1% over
+                // what was typed, rounded up to the sompi) must fit that address's Max, else Send
+                // KAS from K refuses it after the exchange is made (audit 2026-12-05).
+                if let saleMost, let depositSompi = KaspaUnit.sompi(fromUserText: depositAmount), depositSompi > saleMost {
+                    guard changeNowSession == session else { return }
+                    changeNowSession = nil
+                    let label = saleSource?.label ?? AppLocalization.string("Chatting Address")
+                    createSwapState = CreateSwapUiState(
+                        status: .failed,
+                        errorMessage: String(format: AppLocalization.string("The most %@ can send is %@, after the network fee."),
+                                             label, KaspaUnit.amount(saleMost))
+                    )
+                    return
+                }
 
                 let transaction = SwapTransaction(
                     id: response.id,
@@ -949,9 +1007,11 @@ final class SwapService: ObservableObject {
     /// Whether ChangeNOW created the exchange K asked for (audit 2026-11-24 #6): the same payout
     /// address (letter case aside: some networks write addresses either way), the same coins on
     /// the same networks where it names them, a send amount within 1% of the one asked, and the
-    /// payout tag if it echoes one. The payout address must be in the answer.
+    /// payout tag if it echoes one. The payout address must be in the answer. A refund address
+    /// it echoes must be the one K sent (audit 2026-12-05): a refund elsewhere is Kaspa lost.
     private static func answerMatches(_ response: ChangeNowTransactionResponse, from: SwapCoin, to: SwapCoin,
-                                 amount: Double, payoutAddress: String, extraId: String?) -> Bool {
+                                 amount: Double, payoutAddress: String, extraId: String?,
+                                 refundAddress: String?) -> Bool {
         func same(_ answered: String?, _ asked: String) -> Bool {
             guard let answered = answered?.trimmingCharacters(in: .whitespacesAndNewlines), !answered.isEmpty else { return true }
             return answered.caseInsensitiveCompare(asked) == .orderedSame
@@ -962,7 +1022,21 @@ final class SwapService: ObservableObject {
               same(response.fromNetwork, from.network), same(response.toNetwork, to.network) else { return false }
         if let sent = response.fromAmount, !(abs(sent - amount) <= amount * 0.01) { return false }
         if let extraId, let echoed = response.payoutExtraId, !echoed.isEmpty, echoed != extraId { return false }
+        if let refundAddress,
+           let echoed = response.refundAddress?.trimmingCharacters(in: .whitespacesAndNewlines), !echoed.isEmpty,
+           echoed.caseInsensitiveCompare(refundAddress) != .orderedSame { return false }
         return true
+    }
+
+    /// The created exchange gives at least 98% of the quote's rate for what it takes, when it
+    /// names what you get (audit 2026-12-05). Rates, not amounts: ChangeNOW's send amount may
+    /// differ from the one typed by up to 1%.
+    private static func rateHolds(_ response: ChangeNowTransactionResponse, amount: Double, quotedRate: Double) -> Bool {
+        // no figure (or a zero, which no real exchange gives) names nothing to check
+        guard let got = response.toAmount, got > 0 else { return true }
+        let sent = response.fromAmount ?? amount
+        guard got.isFinite, sent.isFinite, sent > 0, quotedRate.isFinite, quotedRate > 0 else { return false }
+        return got / sent >= quotedRate * 0.98
     }
 
     /// The last attempt's failure, said on the step that made it (`SwapFailureNote`), goes once

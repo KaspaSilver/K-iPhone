@@ -1099,6 +1099,30 @@ final class KachatNamesRegistry: ObservableObject {
         return KachatNames.Identity(address: address, label: label, names: owned.map(\.name), profile: profile)
     }
 
+    /// Whether `name` is a username `address` holds right now, checked as a typed name is before
+    /// a send (`NameServicesClient.resolveKachat`): the registry's record of exactly that name,
+    /// not lapsed, owned by exactly this address, and that record unspent on the chain
+    /// (`confirmOnChain`). An `identity` label is only a claim (an indexer's can be false, so a
+    /// scammer's address could read "alice"): anything shown as a username where money moves or
+    /// a name's owner is named goes through this. False when it can't be checked.
+    func nameBelongs(_ name: String, to address: String) async -> Bool {
+        let canonical = KachatNames.Codec.normalize(name)
+        guard KachatNamesService.isLaunched, KachatNames.Codec.isValid(canonical),
+              let found = try? await lookup(canonical),
+              case .registered(let n) = found, n.name == canonical,
+              n.status(graceMs: graceMs) != .lapsed,
+              let owner = Self.address(of: n.owner), owner.lowercased() == address.lowercased() else { return false }
+        return (try? await confirmOnChain(n)) != nil
+    }
+
+    /// The username `address` goes by (its `identity` label, bare), only once `nameBelongs`
+    /// confirms it; nil when it has none or it can't be confirmed.
+    func verifiedUsername(address: String) async -> String? {
+        guard let label = (try? await identity(address: address))?.label else { return nil }
+        let canonical = KachatNames.Codec.normalize(label)
+        return await nameBelongs(canonical, to: address) ? canonical : nil
+    }
+
     /// The address's profile with no indexer: its latest record on the chain, looked for at most
     /// every half hour. Not found (too far back in a busy address's history, or the REST API not
     /// answering) keeps the profile already saved, since that is no proof it was ever cleared.

@@ -376,18 +376,33 @@ struct AddToPortfolioSheet: View {
         guard !isSaving, let selected, let amount, amount > 0 else { return }
         isSaving = true
         Haptics.impact(.medium)
+        // No price yet (the lookup still running, or it failed) and none typed: the row carries
+        // the import's "price loading" marker, so it reads as pending, not as bought for nothing,
+        // and the background backfill prices it by its date. A typed 0 is a price.
+        let typedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
+        let priceMissing = type != .transfer && totalValue == nil
+            && priceText.trimmingCharacters(in: .whitespaces).isEmpty
+        let savedNotes: String?
+        if priceMissing {
+            savedNotes = typedNotes.isEmpty
+                ? PortfolioAddressImporter.priceUnavailableNote
+                : "\(typedNotes) · \(PortfolioAddressImporter.priceUnavailableNote)"
+        } else {
+            savedNotes = typedNotes.isEmpty ? nil : notes
+        }
         viewModel.addTransaction(
             type: type,
             amountKas: amount,
             fiatValue: totalValue ?? 0,
             timestamp: date,
-            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : notes,
+            notes: savedNotes,
             portfolioId: selected.id,
             sourceAddress: candidate.address.isEmpty ? nil : candidate.address,
             sourceTxId: candidate.sourceTxId,
             // The price was looked up in it (audit 2026-11-29).
             currency: currency
         )
+        if priceMissing { viewModel.startPriceBackfillIfNeeded() }
         onAdded?(selected)
         dismiss()
     }

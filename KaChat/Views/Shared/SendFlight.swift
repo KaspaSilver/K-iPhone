@@ -296,6 +296,12 @@ final class SendFlight {
             flights.first { $0.time == view.key.time }?.probe = view
             return
         }
+        // A second bubble of the same message (text and its link card): the first flies, and this one shows when it lands,
+        // never left hidden (audit 2026-12-05 L13).
+        if let current = probe, current !== view, current.key.time == view.key.time, current.window != nil, flown[view.key.time] == nil {
+            extras[view.key.time, default: []].append(view.onDone)
+            return
+        }
         probe = view
         // never left out of sight, whatever happens to its flight
         let key = view.key, onDone = view.onDone
@@ -304,8 +310,12 @@ final class SendFlight {
             self.flown[key.time] = Date()
             key.row.onBegin?()
             onDone()
+            self.extras.removeValue(forKey: key.time)?.forEach { $0() }
         }
     }
+
+    /// Other bubbles of a message whose first one flies.
+    private var extras: [Int64: [() -> Void]] = [:]
 
     /// Your own message is the newest now: its bubble flies in and the list goes with it. `otherwise` is the list's own
     /// scroll to the bottom, for a message with nothing to fly.
@@ -547,7 +557,7 @@ final class SendFlight {
 
         let onDone = probe.onDone
         let time = probe.key.time
-        inAir[time] = [onDone]
+        inAir[time] = [onDone] + (extras.removeValue(forKey: time) ?? [])
         DispatchQueue.main.asyncAfter(deadline: .now() + (fromField == nil ? 0.66 : 0.72)) { [weak self] in
             self?.inAir.removeValue(forKey: time)?.forEach { $0() }
             // the row is drawn again before its copy goes

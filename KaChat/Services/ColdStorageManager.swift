@@ -608,11 +608,15 @@ final class ColdStorageManager: ObservableObject {
     /// KNS has no bulk endpoint, so domain ownership is only probed this far in.
     static let knsProbeDepth: UInt32 = 200
 
+    /// A balance read that fails is never taken for "nothing funded": what it covered is left as it
+    /// was (nothing hidden, nothing matched), the sweep stops, and `onBalancesUnavailable` is
+    /// called so the screen can say the scan didn't finish rather than "nothing found".
     @discardableResult
     func discoverAddresses(
         for account: ColdStorageAccount,
         gapLimit: Int = 60,
-        onProgress: (@MainActor (DiscoveryProgress) -> Void)? = nil
+        onProgress: (@MainActor (DiscoveryProgress) -> Void)? = nil,
+        onBalancesUnavailable: (@MainActor () -> Void)? = nil
     ) async -> Int {
         guard KaspaExtendedPublicKey(kpubString: account.kpubString) != nil else {
             return account.maxAddressIndex
@@ -622,6 +626,8 @@ final class ColdStorageManager: ObservableObject {
         var lastMatchIndex = -1
         var matchCount = 0
         var matchedIndices: Set<Int> = []
+        // A balance read failed: what it covered is unknown, not empty.
+        var balancesUnavailable = false
 
         // An address is worth surfacing when it HOLDS SOMETHING: a balance, or a KNS domain.
         //
@@ -674,9 +680,15 @@ final class ColdStorageManager: ObservableObject {
             let touched = derivedWindow.filter { activity[$0.1] != nil }
 
             var funded: Set<String> = []
-            if !touched.isEmpty,
-               let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
-                funded = Set(utxos.map { $0.address })
+            if !touched.isEmpty {
+                if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
+                    funded = Set(utxos.map { $0.address })
+                } else {
+                    // Not "nothing funded": with no matches the write-back below hides nothing
+                    // and raises nothing, so what is revealed stays as it was.
+                    AppLog.log("%@", "[ColdStorage] Discovery: balances unavailable, stopping")
+                    balancesUnavailable = true
+                }
             }
             if let onProgress {
                 let snapshot = DiscoveryProgress(checkingIndex: touched.last.map { Int($0.0) } ?? 0, foundCount: funded.count)
@@ -686,7 +698,7 @@ final class ColdStorageManager: ObservableObject {
             // KNS only for touched, unfunded addresses inside the probe depth - typically none,
             // and never the two hundred sequential lookups this used to be. Concurrent, because
             // there is no longer any reason for them to wait on each other.
-            let knsCandidates = touched.filter { Int($0.0) < Int(Self.knsProbeDepth) && !funded.contains($0.1) }
+            let knsCandidates = balancesUnavailable ? [] : touched.filter { Int($0.0) < Int(Self.knsProbeDepth) && !funded.contains($0.1) }
             var domainOwners: Set<String> = []
             if !knsCandidates.isEmpty {
                 domainOwners = await withTaskGroup(of: String?.self) { group -> Set<String> in
@@ -726,7 +738,9 @@ final class ColdStorageManager: ObservableObject {
                 if derived.isEmpty { break }
 
                 guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(derived.map { $0.1 }) else {
+                    // Only batches read so far decide anything below; this one and later are unknown.
                     AppLog.log("[ColdStorage] Discovery: balances unavailable at %d, stopping", Int(index))
+                    balancesUnavailable = true
                     break
                 }
                 let funded = Set(utxos.map { $0.address })
@@ -793,6 +807,9 @@ final class ColdStorageManager: ObservableObject {
             let before = hiddenSet
             hiddenSet.subtract(matchedIndices)
             if hiddenSet != before { saveHiddenIndices(hiddenSet, accountId: account.id) }
+        }
+        if balancesUnavailable, let onBalancesUnavailable {
+            await MainActor.run { onBalancesUnavailable() }
         }
         // The COUNT of addresses worth showing - not the bound. "Found 49" for six funded
         // addresses was the old return value leaking a high-water mark into a user-facing number.
@@ -885,7 +902,7 @@ final class ColdStorageManager: ObservableObject {
             // Fail CLOSED: hiding requires a live zero-balance confirmation. A network error
             // must refuse the hide, not read as an empty balance.
             guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return false }
-            let balance = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+            let balance = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             guard balance == 0 else { return false }
         }
         return setAddressHidden(accountId: account.id, index: index, hidden: hidden, balanceSompi: 0)

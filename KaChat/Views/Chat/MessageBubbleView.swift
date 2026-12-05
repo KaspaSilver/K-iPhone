@@ -3,6 +3,7 @@ import UIKit
 import AVFoundation
 import ImageIO
 import UniformTypeIdentifiers
+import CryptoKit
 #if canImport(YbridOpus)
 import YbridOpus
 #endif
@@ -2312,11 +2313,24 @@ enum VoiceNoteInfoCache {
     }
 
     /// A one-part note's key, by what's in it: its id changes once it's sent.
-    static func key(_ data: Data) -> String { "\(data.count):\(data.suffix(24).base64EncodedString())" }
+    /// Of the whole note: two the same length share their size and often their last bytes too (audit 2026-12-05 L14).
+    static func key(_ data: Data) -> String { "\(data.count):" + SHA256.hash(data: data).prefix(12).map { String(format: "%02x", $0) }.joined() }
 
     /// A long note's key: its anchor txId and which parts (and sizes) are here.
     static func key(_ input: VoiceNotePartsInput) -> String {
-        "#\(input.count):\(input.signature):\(input.parts.last.map { key($0.data) } ?? "")"
+        "#\(input.count):\(input.signature):" + input.parts.map { key($0.data) }.joined(separator: ",")
+    }
+
+    /// The same, from the preview the composer decoded anyway, not a second decode (audit 2026-12-05 L23).
+    static func prime(_ parts: [Data], preview url: URL, duration: TimeInterval, waveform: [Float]? = nil) {
+        guard !parts.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            let key = parts.count == 1 ? key(parts[0]) : key(VoiceNotePartsInput(count: parts.count, parts: parts.enumerated().map {
+                .init(index: $0.offset + 1, txId: "", data: $0.element, mimeType: "audio/webm")
+            }))
+            guard info(forKey: key) == nil else { return }
+            store(Info(duration: duration, waveform: waveform ?? AudioPlaybackHelper.waveform(of: url)), forKey: key)
+        }
     }
 
     /// One's own note, read while it waits to be sent, so its bubble has its length and waveform from its first frame.
@@ -2450,6 +2464,8 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         try data.write(to: tempURL)
         return PlayableFile(url: tempURL, duration: nil, isTemporary: true, fileTypeHint: nil)
     }
+
+    static func waveform(of url: URL) -> [Float] { extractWaveformSamples(from: url, sampleCount: 40) }
 
     private static func extractWaveformSamples(from url: URL, sampleCount: Int) -> [Float] {
         guard let file = try? AVAudioFile(forReading: url) else {

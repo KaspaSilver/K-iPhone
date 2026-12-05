@@ -369,10 +369,13 @@ final class AddressActivityNotifier: ObservableObject {
                 continue
             }
             if balance != previous { changed = true }
-            if balance > previous, !isFirstRun {
-                await attributeAndNotifyIncrease(
+            // A drop is looked at too, but for the chatting address (every message moves it): a
+            // receive followed by sends that took more than it brought left the balance lower,
+            // and was never filed (K Android's audit). The floor keeps old receives out.
+            if balance != previous, !isFirstRun, balance > previous || address != wallet.publicAddress {
+                let settled = await attributeAndNotifyIncrease(
                     address: address,
-                    delta: balance - previous,
+                    delta: balance > previous ? balance - previous : 0,
                     coinTxIds: coinTxIds[address] ?? [],
                     rings: notifiable.contains(address),
                     walletAddress: wallet.publicAddress
@@ -380,6 +383,9 @@ final class AddressActivityNotifier: ObservableObject {
                 // Switched account meanwhile: stop, and save nothing more for this one now;
                 // the next catch-up for it starts from the saved baseline.
                 guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
+                // A transaction whose senders REST hasn't named yet: the baseline stays, so the
+                // next catch-up looks again.
+                if !settled { continue }
             }
             baselines[address] = balance
         }
@@ -417,9 +423,19 @@ final class AddressActivityNotifier: ObservableObject {
         // A transaction REST can't read stays quiet: the amounts in the node's batch are the
         // node's word alone. Left unmarked and its baseline untouched, so the catch-up still
         // finds the funds (attributed, or "Balance increased") from the chain.
-        guard let fullTx else {
+        guard var fullTx else {
             AppLog.log("[AddressActivity] Couldn't read %@, leaving it to the catch-up", String(txId.prefix(12)))
             return
+        }
+        // A transaction seconds old often has inputs REST hasn't named yet, and an input it can't
+        // name may be one of yours: your own change read as "Received" (K Android's audit). Read
+        // again for a few seconds (only complete reads are cached).
+        for _ in 0..<3 where Self.hasUnresolvedInputs(fullTx) {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            guard WalletManager.shared.currentWallet?.publicAddress == walletAddress else { return }
+            if let again = await ChatService.shared.fetchKaspaFullTransaction(txId: txId, retries: 1, delayNs: 1_000_000_000) {
+                fullTx = again
+            }
         }
         let inputAddresses = (fullTx.inputs ?? [])
             .compactMap { $0.previousOutpointAddress }
@@ -449,10 +465,12 @@ final class AddressActivityNotifier: ObservableObject {
             await refreshBaselines(for: tracked.union([walletAddress]), wallet: walletAddress)
             return
         }
-        // A readable tx whose inputs REST couldn't name still notifies: the removed-set fast
-        // path already suppressed every self-send whose inputs we watch (all of them), so it is
-        // overwhelmingly external.
-
+        // Still unnamed, and no named input of yours: unknown, not someone else's. Left unmarked
+        // with its baseline untouched, so the catch-up decides once REST has the senders.
+        if !isSelfSend, Self.hasUnresolvedInputs(fullTx) {
+            AppLog.log("[AddressActivity] Inputs of %@ not resolved yet, leaving it to the catch-up", String(txId.prefix(12)))
+            return
+        }
         guard !handledTxIds.contains(txId) else { return }
         markHandled(txId: txId, wallet: walletAddress)
 
@@ -481,23 +499,46 @@ final class AddressActivityNotifier: ObservableObject {
 
     // MARK: - Catch-up attribution
 
+    /// Whether REST left any of a transaction's inputs without an address (not resolved yet).
+    private static func hasUnresolvedInputs(_ tx: KaspaFullTransactionResponse) -> Bool {
+        (tx.inputs ?? []).contains { ($0.previousOutpointAddress ?? "").isEmpty }
+    }
+
+    /// `delta` is the rise in balance, 0 when it fell (a spending or Cold Storage address only).
+    /// False when a recent transaction paying the address still has inputs REST hasn't named:
+    /// the caller keeps the old baseline so the next catch-up looks again.
+    @discardableResult
     private func attributeAndNotifyIncrease(
         address: String,
         delta: UInt64,
         coinTxIds: Set<String>,
         rings: Bool,
         walletAddress: String
-    ) async {
+    ) async -> Bool {
         let ownAll = ownInputAddressSet(walletAddress: walletAddress)
         let isChatting = address == walletAddress
         // Three: a catch-up runs every foreground, and the chatting address's newest are mostly
         // your own photos and voice notes, each a large read (audit 2026-11-27 B6).
-        let recentTxs = await ChatService.shared.fetchFullTransactionsPaginated(
+        var recentTxs = await ChatService.shared.fetchFullTransactionsPaginated(
             for: address,
             pageSize: 3,
             maxTransactions: 3
         )
-        guard WalletManager.shared.currentWallet?.publicAddress == walletAddress else { return }
+        guard WalletManager.shared.currentWallet?.publicAddress == walletAddress else { return true }
+        // Three all newer than the floor may not be all that's new: a receive followed by three
+        // sends whose change came back here was never seen, and the change "explained" the rise
+        // (K Android's audit). Another address looks deeper, up to ten.
+        let knownFloor = catchUpFloor(address: address, wallet: walletAddress) ?? 0
+        if !isChatting, knownFloor > 0, recentTxs.count >= 3,
+           recentTxs.allSatisfy({ ($0.blockTime ?? UInt64.max) > knownFloor }) {
+            let deeper = await ChatService.shared.fetchFullTransactionsPaginated(
+                for: address,
+                pageSize: 10,
+                maxTransactions: 10
+            )
+            guard WalletManager.shared.currentWallet?.publicAddress == walletAddress else { return true }
+            if deeper.count > recentTxs.count { recentTxs = deeper }
+        }
         // Every address has a floor: only transactions newer than what was already looked at
         // count. The chatting address has had one all along. Any other address gets its own the
         // first time it's attributed (audit 2026-11-27 R2): since every own address is attributed,
@@ -512,25 +553,43 @@ final class AddressActivityNotifier: ObservableObject {
         // a block reward not accepted yet, from the last 10 minutes, may still be, so the
         // next look sees it again. An empty answer (the read failed) moves it only on the
         // first look.
-        let skippedTimes = recentTxs
-            .filter { !$0.belongsInHistory }
-            .compactMap(\.blockTime)
-            .filter { $0 > floor && nowMs - min(nowMs, $0) < 10 * 60 * 1000 }
+        // A recent payment here whose inputs REST hasn't named, with none of them yours: whether
+        // it's your own change can't be told yet, so it waits (not filed, not marked handled) and
+        // the floor stays below it. Older than ten minutes it's judged on what is named, as before.
+        let isRecent: (KaspaFullTransactionResponse) -> Bool = { tx in
+            guard let time = tx.blockTime else { return true }
+            return nowMs - min(nowMs, time) < 10 * 60 * 1000
+        }
+        let undecided = Set(recentTxs.filter { tx in
+            guard tx.belongsInHistory, !isChatting || Self.isPlainTransfer(tx), Self.hasUnresolvedInputs(tx), isRecent(tx),
+                  !handledTxIds.contains(tx.transactionId),
+                  (tx.blockTime ?? nowMs) > floor,
+                  tx.outputs.contains(where: { $0.scriptPublicKeyAddress == address }) else { return false }
+            let named = (tx.inputs ?? []).compactMap { $0.previousOutpointAddress }.filter { !$0.isEmpty }
+            return !isOwnTransfer(from: named, to: address, ownAll: ownAll)
+        }.map(\.transactionId))
+        let tenMinutes: UInt64 = 10 * 60 * 1000
+        var skippedTimes: [UInt64] = []
+        for tx in recentTxs where !tx.belongsInHistory || undecided.contains(tx.transactionId) {
+            let fallback: UInt64? = undecided.contains(tx.transactionId) ? nowMs : nil
+            guard let time = tx.blockTime ?? fallback else { continue }
+            if time > floor, nowMs - min(nowMs, time) < tenMinutes { skippedTimes.append(time) }
+        }
         var newest = recentTxs.compactMap(\.blockTime).max() ?? (floor == 0 ? nowMs : floor)
         if let held = skippedTimes.min() { newest = min(newest, held - 1) }
         setCatchUpFloor(max(newest, floor), address: address, wallet: walletAddress)
         // the first look only sets where it starts (the chatting address's always; another's
-        // while it's quiet)
-        if storedFloor == nil, isChatting || !rings { return }
+        // while it's quiet, or when its balance fell: never old receives)
+        if storedFloor == nil, isChatting || !rings || delta == 0 { return true }
 
         guard !recentTxs.isEmpty else {
             // The history read failed: the coins themselves say what came (not for the chatting
             // address, whose balance moves with every chat payment too).
-            if !isChatting {
+            if !isChatting, delta > 0 {
                 await announceUnattributedCoins(address: address, delta: delta, coinTxIds: coinTxIds, floor: floor,
                                                 ownAll: ownAll, rings: rings, walletAddress: walletAddress)
             }
-            return
+            return true
         }
 
         // Receives the push service announced while K was away (see `activeSince`).
@@ -561,6 +620,8 @@ final class AddressActivityNotifier: ObservableObject {
                 continue
             }
             attributedAny = true
+            // its senders aren't named yet: the next catch-up decides
+            if undecided.contains(tx.transactionId) { continue }
             let inputAddresses = (tx.inputs ?? [])
                 .compactMap { $0.previousOutpointAddress }
                 .filter { !$0.isEmpty }
@@ -585,12 +646,13 @@ final class AddressActivityNotifier: ObservableObject {
             }
         }
 
-        if !attributedAny, !isChatting {
+        if !attributedAny, !isChatting, delta > 0 {
             // Balance grew but none of the fetched recent txs pays this address (deep
             // history page or indexer lag): the coins themselves say what came.
             await announceUnattributedCoins(address: address, delta: delta, coinTxIds: coinTxIds, floor: floor,
                                             ownAll: ownAll, rings: rings, walletAddress: walletAddress)
         }
+        return undecided.isEmpty
     }
 
     /// An increase the address's newest history doesn't explain, checked against the coins it
@@ -1108,6 +1170,29 @@ final class AddressActivityNotifier: ObservableObject {
             baselines[address] = balance
         }
         saveBaselines(baselines, wallet: wallet)
+    }
+
+    /// A fresh, never-used address just handed out (Receive, Request Payment's Fresh Address, a
+    /// card buy, a swap payout): its baseline starts at 0 and its floor now, so the first payment
+    /// counts even when it lands before the catch-up's first look. Without this, that first look
+    /// took the paid balance as the baseline and the receive was never filed (K Android's
+    /// audit). Only for addresses with no baseline yet; one already tracked keeps its own.
+    /// Call it where the address is handed out (`WalletManager.hideWaitingReceiveAddresses`).
+    func noteFreshAddressesHandedOut(_ addresses: [String]) {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress, !addresses.isEmpty else { return }
+        var baselines = loadBaselines(wallet: wallet)
+        // a wallet's very first catch-up seeds everything silently anyway
+        guard !baselines.isEmpty else { return }
+        let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
+        var changed = false
+        for address in addresses where !address.isEmpty && address != wallet && baselines[address] == nil {
+            baselines[address] = 0
+            if catchUpFloor(address: address, wallet: wallet) == nil {
+                setCatchUpFloor(nowMs, address: address, wallet: wallet)
+            }
+            changed = true
+        }
+        if changed { saveBaselines(baselines, wallet: wallet) }
     }
 
     /// A transaction this phone sends whose KAS change lands on one of your addresses with no input

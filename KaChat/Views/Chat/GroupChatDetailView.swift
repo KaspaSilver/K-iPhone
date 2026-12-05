@@ -1927,7 +1927,7 @@ struct GroupChatDetailView: View {
                             .animation(.linear(duration: 1), value: recorder.elapsedSeconds)
                     }
                     .frame(width: 20, height: 20)
-                    Text(verbatim: "\(AppLocalization.string("Recording...")) \(Self.clock(recorder.elapsedSeconds)) / \(Self.clock(effectiveMaxRecordingDuration))")
+                    Text(verbatim: "\(AppLocalization.string(recorder.isInterrupted ? "Recording stopped" : "Recording...")) \(Self.clock(recorder.elapsedSeconds)) / \(Self.clock(effectiveMaxRecordingDuration))")
                         .monospacedDigit()
                 case .ready:
                     Button {
@@ -2055,10 +2055,11 @@ struct GroupChatDetailView: View {
         Task {
             do {
                 // its keys and sealing hold the main thread for a few frames: once the list has come to rest
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                try await groupChatService.sendShownGroupMessage(shown, feeOverride: feeOverride)
+                try await groupChatService.sendShownGroupMessage(shown, feeOverride: feeOverride, pause: 0.35)
             } catch {
                 errorMessage = UserFacingError.message(for: error)
+                // never sealed, so never sent: the text comes back to the composer (audit 2026-12-05 L9)
+                if error is GroupChatService.NotSealedError, draft.isEmpty { draft = text }
             }
         }
     }

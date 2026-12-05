@@ -44,6 +44,13 @@ final class ChatFetchStates: ObservableObject {
     private(set) var states: [String: ChatService.ChatFetchState] = [:]
     private var isAnnounced = false
 
+    /// Another account: none of the last one's marks (audit 2026-12-05 L15).
+    func reset() {
+        guard !states.isEmpty else { return }
+        states = [:]
+        objectWillChange.send()
+    }
+
     func set(_ state: ChatService.ChatFetchState?, for address: String) {
         states[address] = state
         guard !isAnnounced else { return }
@@ -935,6 +942,7 @@ final class ChatService: ObservableObject {
         replyingTo = nil
         editingMessage = nil
         conversations = []
+        ChatFetchStates.shared.reset()
         suppressChatListSnapshotPersistence = wasSuppressingSnapshotPersistence
         lastSubscribedAddressCount = 0
         lastSubscribedAddresses = []

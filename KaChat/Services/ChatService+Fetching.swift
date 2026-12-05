@@ -528,7 +528,7 @@ extension ChatService {
               let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address], allowRestFallback: false) else { return false }
         let paid = utxos
             .filter { $0.outpoint.transactionId.lowercased() == txId.lowercased() }
-            .reduce(UInt64(0)) { $0 + $1.amount }
+            .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         return paid == amount
     }
 

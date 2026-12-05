@@ -402,7 +402,7 @@ struct WalletView: View {
         // figure that vanishes because one request timed out.
         if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(all),
            walletManager.currentWallet?.publicAddress == account {
-            spendingTotalSompi = utxos.reduce(UInt64(0)) { $0 + $1.amount }
+            spendingTotalSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
     }
 

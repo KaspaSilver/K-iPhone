@@ -2003,7 +2003,27 @@ final class GroupChatService: ObservableObject {
     }
 
     /// And the rest of it.
-    func sendShownGroupMessage(_ pending: GroupMessage, feeOverride: UInt64? = nil) async throws {
+    /// A message that wasn't sealed, so nothing was sent or kept: the composer can have it back (audit 2026-12-05 L9).
+    struct NotSealedError: LocalizedError {
+        let underlying: Error
+        var errorDescription: String? { UserFacingError.message(for: underlying) }
+    }
+
+    /// Sends shown in the chat go out in the order they were shown, whatever waits before one is sealed (audit
+    /// 2026-12-05 L10); other group sends wait for them (`waitForShownSends`).
+    private var shownSends: Task<Void, Never>?
+
+    func waitForShownSends() async { await shownSends?.value }
+
+    /// `pause`: sealing holds the main thread for a few frames, so the composer's send waits for the chat to come to rest.
+    func sendShownGroupMessage(_ pending: GroupMessage, feeOverride: UInt64? = nil, pause: TimeInterval = 0) async throws {
+        let before = shownSends
+        let turn = Task {
+            await before?.value
+            if pause > 0 { try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000)) }
+        }
+        shownSends = turn
+        await turn.value
         let groupId = pending.groupId
         let prepared: PreparedGroupSend
         do {
@@ -2012,7 +2032,7 @@ final class GroupChatService: ObservableObject {
             prepared = try prepareGroupSend(pending.content, to: groupId, shown: pending)
         } catch {
             groupMessages[groupId]?.removeAll { $0.txId == pending.txId }
-            throw error
+            throw NotSealedError(underlying: error)
         }
         try await submitPreparedGroupSend(prepared, feeOverride: feeOverride)
     }
@@ -2195,6 +2215,9 @@ final class GroupChatService: ObservableObject {
                 throw error
             }
         }
+        // the check took a while: never this account's parts in another's group (audit 2026-12-05 M5)
+        try ChatService.shared.refuseOtherAccount(owner)
+        await waitForShownSends()
 
         guard let wallet = WalletManager.shared.currentWallet else { throw KasiaError.walletNotFound }
         guard try keychain.loadGroupBag(groupId: groupId) != nil else {
@@ -2439,6 +2462,7 @@ final class GroupChatService: ObservableObject {
     /// which already reaches every member via the shared group root key - no per-member fan-out
     /// needed.
     func sendGroupReaction(targetTxId: String, groupId: String, emoji: String, action: String) async throws {
+        await waitForShownSends()
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
               let gid = Data(hexString: groupId),
               let groupRootEpoch = Data(hexString: bag.groupRootEpoch),
@@ -2514,6 +2538,7 @@ final class GroupChatService: ObservableObject {
     /// (pending), then sent as an edit envelope in a group-encrypted message exactly like a
     /// reaction - one transaction, no new bubble. Sent or failed follow.
     func sendGroupEdit(targetTxId: String, groupId: String, text: String) async throws {
+        await waitForShownSends()
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
         guard var bag = try keychain.loadGroupBag(groupId: groupId),
@@ -3320,8 +3345,31 @@ final class GroupChatService: ObservableObject {
 
     private static let maxPendingGroupInvites = 50
     private static let maxPendingGroupInvitesPerAdmin = 5
+    /// Roots kept per waiting invite, newest epochs: each is the group's keys for one epoch, so
+    /// they're history if you join, but anyone can send root after root for one invite, and every
+    /// one sat in the Keychain (re-written whole on each save) and in memory without end. Once
+    /// joined, catch-up brings older roots again through the joined-group path.
+    private static let maxRootsPerPendingInvite = 8
+    /// Size limits on a root held as an invite. K makes groups of at most 50
+    /// (AddContactView.maxGroupMembers); these are well above anything a real client sends.
+    private static let maxPendingInviteMembers = 128
+    private static let maxPendingInviteFieldBytes = 256
+
+    /// Whether a root from someone you haven't accepted is small enough to hold. A stranger's
+    /// root is checked before it costs memory, Keychain space and Message Requests rows.
+    private static func pendingInviteRootIsReasonable(_ payload: GroupCipher.GroupRootPayload) -> Bool {
+        guard payload.members.count <= maxPendingInviteMembers,
+              payload.name.utf8.count <= maxPendingInviteFieldBytes,
+              payload.members.allSatisfy({ $0.utf8.count <= maxPendingInviteFieldBytes }) else { return false }
+        let fields = [payload.groupId, payload.groupRootEpoch, payload.blindingKey, payload.adminSigningPub, payload.sig, payload.rosterSig ?? ""]
+        return fields.allSatisfy { $0.utf8.count <= maxPendingInviteFieldBytes }
+    }
 
     private func holdGroupInvite(_ payload: GroupCipher.GroupRootPayload, blockTime: UInt64) {
+        guard Self.pendingInviteRootIsReasonable(payload) else {
+            AppLog.log("[GroupChatService] Refused an oversized group invite root for %@", String(payload.groupId.prefix(12)))
+            return
+        }
         guard !isGroupTombstoned(payload.groupId, adminSigningPub: payload.adminSigningPub),
               let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return }
         let includesMe = payload.members.contains { $0.lowercased() == me }
@@ -3340,6 +3388,10 @@ final class GroupChatService: ObservableObject {
                 groupInvites[index].roots.removeAll { $0.epoch == payload.epoch }
                 groupInvites[index].roots.append(payload)
                 groupInvites[index].roots.sort { $0.epoch < $1.epoch }
+                if groupInvites[index].roots.count > Self.maxRootsPerPendingInvite {
+                    // Oldest first, so the newest (`latest`) always stays.
+                    groupInvites[index].roots.removeFirst(groupInvites[index].roots.count - Self.maxRootsPerPendingInvite)
+                }
                 groupInvites[index].invitedAt = max(groupInvites[index].invitedAt, blockTime)
             }
         } else {

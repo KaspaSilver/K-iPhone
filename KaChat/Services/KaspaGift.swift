@@ -123,7 +123,13 @@ struct KaspaGiftLink: Equatable, Identifiable {
     /// One's own: worked out from the words, so they bring every link back, and nothing on chain leads to it. `sender` is
     /// the chatting address's key, which takes it back.
     init?(root: Data, sender: Data, expiresAt: UInt64) {
-        self.init(secret: CovenantKeys.derive(root, "gift:\(expiresAt)", 16), sender: sender, expiresAt: expiresAt)
+        self.init(secret: CovenantKeys.derive(root, Self.secretName(expiresAt), 16), sender: sender, expiresAt: expiresAt)
+    }
+
+    /// Testnet's are its own (audit 2026-12-05 M1): nothing else in a gift's script names the network, so a testnet link
+    /// opened the mainnet gift that ended in the same slot. Mainnet's never change: the words find what was given.
+    static func secretName(_ expiresAt: UInt64, testnet: Bool = KachatNamesService.addressPrefix != "kaspa") -> String {
+        testnet ? "gift-testnet:\(expiresAt)" : "gift:\(expiresAt)"
     }
 
     // MARK: The link: version (the network), secret, sender, expiry, in URL-safe base64
@@ -146,7 +152,12 @@ struct KaspaGiftLink: Equatable, Identifiable {
     }
 
     /// Whether a text has one in it: its secret is never shown in a list, a quote or a banner.
-    static func isIn(_ text: String) -> Bool { text.contains("/gift/open#") }
+    /// Any case (K Android's audit): `KaChatInternalLink.parse` reads the scheme, host and path in
+    /// any case, and takes a gift only where its link holds this exact path (`giftLink`), so a
+    /// hand-edited `/GIFT/Open#` that opens a gift is hidden here too.
+    static func isIn(_ text: String) -> Bool {
+        text.contains("#") && text.range(of: "/gift/open#", options: .caseInsensitive) != nil
+    }
 
     /// The line those show instead.
     static func preview(of text: String, sentYou: Bool = false) -> String? {
@@ -182,9 +193,9 @@ struct KaspaGiftDraft {
     let address: String
 
     @MainActor
-    init?(until expiry: Date) {
+    init?(until expiry: Date, excluding skipped: Set<UInt64> = []) {
         guard let root = CovenantKeys.root(), let sender = KaspaGiftManager.ownKey,
-              let expires = KaspaGiftManager.shared.freeExpiry(from: expiry),
+              let expires = KaspaGiftManager.shared.freeExpiry(from: expiry, excluding: skipped),
               let link = KaspaGiftLink(root: root, sender: sender, expiresAt: expires), let address = link.gift.address else { return nil }
         self.link = link
         self.address = address
@@ -294,6 +305,12 @@ final class KaspaGiftManager: ObservableObject {
         if let known = links[expiresAt] { return known }
         guard let root = CovenantKeys.root(), let sender = Self.ownKey else { return nil }
         var made = KaspaGiftLink(root: root, sender: sender, expiresAt: expiresAt)
+        // a testnet one given before testnet's links had their own (audit 2026-12-05 M1)
+        if let item = given.first(where: { $0.expiresAt == expiresAt }), item.address != made?.gift.address,
+           let older = KaspaGiftLink(secret: CovenantKeys.derive(root, KaspaGiftLink.secretName(expiresAt, testnet: false), 16), sender: sender, expiresAt: expiresAt),
+           older.gift.address == item.address {
+            made = older
+        }
         // one given by a test build before 2026-12-04, when links came from the chatting key
         if let item = given.first(where: { $0.expiresAt == expiresAt }), item.address != made?.gift.address, let key = WalletManager.shared.getPrivateKey() {
             let old = KaspaGiftLink(secret: CovenantKeys.derive(key, "kachat-gift-link-v1:\(expiresAt)", 16), sender: sender, expiresAt: expiresAt)
@@ -364,11 +381,11 @@ final class KaspaGiftManager: ObservableObject {
     }
 
     /// The first free slot at or after a moment.
-    func freeExpiry(from date: Date) -> UInt64? {
+    func freeExpiry(from date: Date, excluding skipped: Set<UInt64> = []) -> UInt64? {
         load()
         let step = date.timeIntervalSinceNow <= KaspaGiftSlots.shortGift ? KaspaGiftSlots.minute : KaspaGiftSlots.quarter
         var at = KaspaGiftSlots.moment(from: date, step: step)
-        let taken = Set(given.map(\.expiresAt))
+        let taken = Set(given.map(\.expiresAt)).union(skipped)
         for _ in 0..<200 {
             // any of them: another phone may be giving one for the same moment
             if let free = (0..<KaspaGiftSlots.count(at: at)).map({ at + $0 }).filter({ !taken.contains($0) }).randomElement() { return free }
@@ -507,7 +524,11 @@ final class KaspaGiftManager: ObservableObject {
         guard over[address] == nil else { return known }
         guard let coins = try? await Self.coins(at: address), owner == account else { return known }
         if let sent = recentlySent(address), !coins.isEmpty { return sent }
-        if !coins.isEmpty {
+        // a speck sent to a gift that was opened isn't the gift waiting again (audit 2026-12-05 L2): less than it was, or
+        // than a gift's least, the history says
+        let held = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let least = given.first(where: { $0.address == address }).map { $0.amountSompi / 2 } ?? 10_000_000
+        if !coins.isEmpty, held >= least {
             let sompi = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             states[address] = .waiting(sompi)
             return .waiting(sompi)
@@ -677,7 +698,7 @@ final class KaspaGiftManager: ObservableObject {
         if let coin = coins.first {
             update(item.address) {
                 $0.txId = coin.outpoint.transactionId.lowercased()
-                $0.amountSompi = coins.reduce(0) { $0.addingSaturated($1.amount) }
+                $0.amountSompi = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             }
         } else if Date().timeIntervalSince(item.createdAt) > 24 * 60 * 60 {
             update(item.address) { $0.checks += 1 }

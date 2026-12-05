@@ -1,7 +1,9 @@
 import Foundation
 
 /// Fetches a Kaspa address's on-chain transaction history and converts it into Portfolio ledger
-/// rows — every received transaction becomes a buy, every sent transaction becomes a sell, priced
+/// rows — every received transaction becomes a buy, every sent transaction becomes a sell (change
+/// to the account's own addresses left out, and Kaspa moved in from an address the portfolio
+/// already follows a transfer: see `direction(of:for:ownAddresses:)`), priced
 /// at that day's historical KAS price. Deliberately no filtering of "real trades" vs ordinary
 /// KaChat payments/protocol overhead (see `PortfolioTransaction`'s doc comment on why manual entry
 /// was originally chosen) — this is an explicit, simpler alternative the user opted into. Every
@@ -49,6 +51,11 @@ enum PortfolioAddressImporter {
         /// `fiatValue: 0` rather than dropped, and picked up by the background price backfill
         /// (the user can also fill any price in manually via the normal edit sheet).
         let missingPriceCount: Int
+        /// Transactions this address sent whose every input is one of the account's own
+        /// addresses: what reached another of them is a move, not new money. A row a portfolio
+        /// already has for one of these, from another of the account's addresses, is that move
+        /// arriving (`PortfolioViewModel.importAddress` makes it a transfer).
+        var ownMoveTxIds: Set<String> = []
         /// False when the REST history pagination gave up partway (a page kept failing after
         /// retries) — everything fetched up to that point is still imported, and re-adding the
         /// same address later resumes via the existing txId dedupe.
@@ -126,6 +133,36 @@ enum PortfolioAddressImporter {
         return result
     }
 
+    /// The first day any source had a price for, per currency: learnt from the all-time series
+    /// (CoinGecko's last year over Gate.io's daily candles since the listing). A day before it
+    /// isn't asked for again for a week: a row from then otherwise sent a request on every
+    /// backfill pass, each visit, for good. A week, not for good, in case that series came back
+    /// short (a Gate page that failed).
+    private static func firstPricedDayKey(_ currency: AppCurrency) -> String {
+        "kachat_daily_price_first_day_\(currency.rawValue)"
+    }
+
+    private static let firstPricedDayLifetime: TimeInterval = 7 * 86_400
+
+    private static func firstPricedDay(_ currency: AppCurrency) -> Date? {
+        guard let stored = UserDefaults.standard.dictionary(forKey: firstPricedDayKey(currency)),
+              let day = stored["day"] as? Date, let learnt = stored["at"] as? Date,
+              Date().timeIntervalSince(learnt) < firstPricedDayLifetime else { return nil }
+        return day
+    }
+
+    private static func storeFirstPricedDay(_ day: Date, currency: AppCurrency) {
+        UserDefaults.standard.set(["day": day, "at": Date()], forKey: firstPricedDayKey(currency))
+    }
+
+    /// CoinGecko's keyless tier serves at most the last 365 days, by range or by day.
+    private static let keylessWindowDays = 365
+
+    /// A day CoinGecko's keyless `/history` refuses: older than its year.
+    static func isOutsideKeylessWindow(_ day: Date) -> Bool {
+        Date().timeIntervalSince(day) > Double(keylessWindowDays - 1) * 86_400
+    }
+
     private static func storeDailyPrices(_ prices: [Date: Double], currency: AppCurrency) {
         guard !prices.isEmpty else { return }
         let key = dayCacheDefaultsKey(currency)
@@ -143,28 +180,44 @@ enum PortfolioAddressImporter {
     /// Resolves historical prices for a set of UTC days: persistent cache first, then ONE
     /// `market_chart` range call (through `CoinGeckoService.getPriceHistory`, which carries the
     /// Retry-After-honoring 429/5xx retry) covering every still-unpriced day within CoinGecko's
-    /// keyless 365-day window — replacing the old one-request-per-day burst that tripped the
-    /// rate limit on any import with more than a handful of trading days. Days it can't cover
-    /// (older than a year, or the range call failed) are left unresolved for the per-day
-    /// fallback / background backfill.
+    /// keyless 365-day window (the all-time series once a day is older than that) — replacing
+    /// the old one-request-per-day burst that tripped the rate limit on any import with more
+    /// than a handful of trading days. Days it can't cover (before any price, or the range call
+    /// failed) are left unresolved for the per-day fallback / background backfill.
     static func resolveDailyPrices(for days: [Date], currency: AppCurrency) async -> [Date: Double] {
         let unique = Array(Set(days)).sorted()
         guard !unique.isEmpty else { return [:] }
 
         var resolved = cachedDailyPrices(for: unique, currency: currency)
-        let missing = unique.filter { resolved[$0] == nil }
+        // a day before any price there is stays unpriced, with no request
+        let firstKnown = firstPricedDay(currency)
+        let missing = unique.filter { day in resolved[day] == nil && (firstKnown.map { day >= $0 } ?? true) }
         guard let oldestMissing = missing.first else { return resolved }
 
         let daysBack = max(1, Int(ceil(Date().timeIntervalSince(oldestMissing) / 86_400)) + 1)
-        let span = min(daysBack, 365) // keyless tier serves at most the last 365 days
-        let points = await CoinGeckoService.shared.getPriceHistory(days: span, currency: currency)
+        // Past the keyless year, the all-time series (`days: 0`): CoinGecko's year over Gate.io's
+        // daily candles since the listing. A 365-day range never reached those days, so they
+        // stayed "Price loading" for good and every pass asked again.
+        let reachesPastWindow = daysBack > keylessWindowDays
+        let points = await CoinGeckoService.shared.getPriceHistory(days: reachesPastWindow ? 0 : daysBack, currency: currency)
         guard !points.isEmpty else { return resolved }
 
-        // Last sample per UTC day = that day's close (daily-granularity ranges have exactly one
-        // sample per day; shorter ranges arrive hourly and collapse the same way).
+        // One sample per UTC day: its first, which is the day's 00:00 UTC price, as daily ranges
+        // and `/coins/kaspa/history` give it. Hourly ranges (90 days or fewer) used to keep the
+        // last, 23:00, so the same day priced differently by how far back the import reached.
+        // Today keeps its latest: it's still moving and never cached.
+        let today = utcDay(for: Date())
         var byDay: [Date: Double] = [:]
         for point in points {
-            byDay[utcDay(for: point.timestamp)] = point.value
+            let day = utcDay(for: point.timestamp)
+            if day == today || byDay[day] == nil {
+                byDay[day] = point.value
+            }
+        }
+        // only a series that reached past CoinGecko's year (Gate's part came back) says where
+        // prices begin
+        if reachesPastWindow, let first = byDay.keys.min(), isOutsideKeylessWindow(first) {
+            storeFirstPricedDay(first, currency: currency)
         }
         // Cache the WHOLE fetched range, not just the days asked for — future imports and
         // backfill passes for other addresses then price those days without any network call.
@@ -184,6 +237,10 @@ enum PortfolioAddressImporter {
         if let cached = cachedDailyPrices(for: [day], currency: currency)[day] {
             return cached
         }
+        // CoinGecko's keyless tier refuses a day past its year (error 10012) every time: asking
+        // only burnt the rate limit. Those days come from the all-time series in
+        // `resolveDailyPrices`, or not at all.
+        if isOutsideKeylessWindow(day) { return nil }
         var price = await CoinGeckoService.shared.getHistoricalPrice(date: day, currency: currency)
         if price == nil {
             try? await Task.sleep(nanoseconds: priceRequestSpacingNanoseconds)
@@ -273,11 +330,18 @@ enum PortfolioAddressImporter {
     /// - Parameters:
     ///   - existingTxIds: on-chain tx ids already present (for this address) in the active
     ///     portfolio's ledger — re-importing the same address only adds transactions not in here.
+    ///   - ownAddresses: every address of the account (lowercased): spending ones, hidden and
+    ///     quantum too, the chatting address, the Cold Storage account's. Change sent to one of
+    ///     them isn't a sale.
+    ///   - trackedOwnSources: those of `ownAddresses` this portfolio already follows. Kaspa
+    ///     arriving only from them was counted when it first came in, so it's a transfer here.
     static func importAddress(
         _ address: String,
         portfolioId: UUID,
         existingTxIds: Set<String>,
         existingFeeTxIds: Set<String> = [],
+        ownAddresses: Set<String> = [],
+        trackedOwnSources: Set<String> = [],
         currency: AppCurrency,
         onProgress: @escaping (String) -> Void
     ) async -> Result<ImportResult, ImportError> {
@@ -296,7 +360,7 @@ enum PortfolioAddressImporter {
 
         struct Candidate {
             let txId: String
-            let isOutgoing: Bool
+            let type: PortfolioTransactionType
             let amountSompi: UInt64
             let timestamp: Date
             let day: Date
@@ -311,7 +375,15 @@ enum PortfolioAddressImporter {
 
         var candidates: [Candidate] = []
         var feeCandidates: [FeeCandidate] = []
+        var ownMoveTxIds: Set<String> = []
+        let this = trimmed.lowercased()
         for tx in history.transactions {
+            let inputAddresses = (tx.inputs ?? []).map { $0.previousOutpointAddress?.lowercased() ?? "" }
+            let allInputsOwn = !inputAddresses.isEmpty
+                && inputAddresses.allSatisfy { $0 == this || ownAddresses.contains($0) }
+            if allInputsOwn, inputAddresses.contains(this) {
+                ownMoveTxIds.insert(tx.transactionId)
+            }
             // Fees first and on their own terms: a message to yourself has no buy or sell in it
             // (`direction` is nil) but it still paid a fee.
             if !existingFeeTxIds.contains(tx.transactionId),
@@ -324,12 +396,23 @@ enum PortfolioAddressImporter {
             // and it's already excluded from re-import if its txId is in existingTxIds.
             guard !existingTxIds.contains(tx.transactionId),
                   let blockTime = tx.blockTime,
-                  let direction = tx.direction(for: trimmed),
+                  let direction = Self.direction(of: tx, for: trimmed, ownAddresses: ownAddresses),
                   // more Kaspa than there is: a server's nonsense, not a ledger row
                   direction.amountSompi <= 3_000_000_000_000_000_000 else { continue }
             let timestamp = Date(timeIntervalSince1970: Double(blockTime) / 1000)
+            // Arriving only from the account's own addresses, one of which this portfolio
+            // already follows: that address's row left it out as change, and its cost is
+            // already in here. Recorded, but as a transfer, so it isn't counted twice.
+            let type: PortfolioTransactionType
+            if direction.isOutgoing {
+                type = .sell
+            } else if allInputsOwn, inputAddresses.contains(where: { trackedOwnSources.contains($0) }) {
+                type = .transfer
+            } else {
+                type = .buy
+            }
             candidates.append(
-                Candidate(txId: tx.transactionId, isOutgoing: direction.isOutgoing, amountSompi: direction.amountSompi, timestamp: timestamp, day: utcDay(for: timestamp))
+                Candidate(txId: tx.transactionId, type: type, amountSompi: direction.amountSompi, timestamp: timestamp, day: utcDay(for: timestamp))
             )
         }
 
@@ -356,7 +439,7 @@ enum PortfolioAddressImporter {
             imported.append(
                 PortfolioTransaction(
                     id: UUID().uuidString,
-                    type: candidate.isOutgoing ? .sell : .buy,
+                    type: candidate.type,
                     amountSompi: Int64(candidate.amountSompi),
                     fiatValue: amountKas * (price ?? 0),
                     timestamp: candidate.timestamp,
@@ -384,7 +467,44 @@ enum PortfolioAddressImporter {
 
         var result = ImportResult(imported: imported, missingPriceCount: missingPriceCount, historyComplete: history.complete)
         result.fees = fees
+        result.ownMoveTxIds = ownMoveTxIds
         return .success(result)
+    }
+
+    /// `tx.direction(for:)` for a ledger row, with the account's own addresses counted as
+    /// change: an output to one of `ownAddresses` (lowercased) is neither the payment nor a sale.
+    /// A send whose only other outputs went to them is a move, and nil. Without this, a send that
+    /// paid its change to a fresh address (a quantum source, or one it emptied) recorded that
+    /// change, usually the smallest output, as the sale: 990 KAS sent, a sell of 9.99.
+    static func direction(
+        of tx: KaspaFullTransactionResponse,
+        for address: String,
+        ownAddresses: Set<String>
+    ) -> (isOutgoing: Bool, amountSompi: UInt64)? {
+        let this = address.lowercased()
+        let weAreSender = (tx.inputs ?? []).contains { $0.previousOutpointAddress?.lowercased() == this }
+        var totalToUs: UInt64 = 0
+        var totalToOthers: UInt64 = 0
+        var recipientAmount: UInt64?
+        for output in tx.outputs {
+            guard let to = output.scriptPublicKeyAddress?.lowercased(), !to.isEmpty else { continue }
+            if to == this {
+                let (sum, overflow) = totalToUs.addingReportingOverflow(output.amount)
+                if overflow { return nil }
+                totalToUs = sum
+            } else if ownAddresses.contains(to) {
+                continue
+            } else {
+                let (sum, overflow) = totalToOthers.addingReportingOverflow(output.amount)
+                if overflow { return nil }
+                totalToOthers = sum
+                recipientAmount = min(recipientAmount ?? output.amount, output.amount)
+            }
+        }
+        if weAreSender {
+            return totalToOthers > 0 ? (isOutgoing: true, amountSompi: recipientAmount ?? totalToOthers) : nil
+        }
+        return totalToUs > 0 ? (isOutgoing: false, amountSompi: totalToUs) : nil
     }
 
     /// The network fee `address` paid on `tx`: everything its inputs spent minus everything its

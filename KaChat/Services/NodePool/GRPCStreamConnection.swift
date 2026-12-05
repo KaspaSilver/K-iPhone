@@ -760,6 +760,8 @@ actor GRPCStreamConnection {
     /// the time of the unexpected drop - a deliberate `disconnect()` call sets `state` to
     /// `.disconnected` itself first, so `handleStreamClosed`'s guard fails and this never fires
     /// for intentional disconnects (pool teardown, wallet switch, etc).
+    private func reconnectAfterLateAnswer() { scheduleAutoReconnect() }
+
     private func scheduleAutoReconnect() {
         reconnectAttempts += 1
         let attempt = reconnectAttempts
@@ -1077,9 +1079,16 @@ actor GRPCStreamConnection {
             return
         }
 
-        // Second firing: the grace below is over and the node never answered.
+        // Second firing: the grace below is over and the node never answered. Its answer can still come, and would be
+        // taken for the next request of its type (a balance read empty, another send's id): the stream starts again, so
+        // nothing late reaches anyone (audit 2026-12-05 L16).
         if pending.timedOut {
             forgetTimedOutRequest(pending)
+            let wasPinned = isPinned
+            Task {
+                await self.disconnect()
+                if wasPinned { await self.reconnectAfterLateAnswer() }
+            }
             return
         }
 
@@ -1318,6 +1327,8 @@ actor GRPCConnectionPool {
         // At capacity: make room (a disconnected one first, else the least recently used)
         if connections.count >= maxTotalConnections {
             await evictForRoom()
+            // another call may have made it meanwhile (audit 2026-12-05 L17)
+            if let made = connections[endpoint.key] { return made }
         }
 
         let conn = GRPCStreamConnection(endpoint: endpoint, eventLoopGroup: sharedEventLoopGroup)
@@ -1469,8 +1480,9 @@ actor GRPCConnectionPool {
                 let idleSince = lastRequest != nil ? lastRequest! : await conn.lastActivityAt
                 guard now.timeIntervalSince(idleSince) > max(maxAge, 10 * 60),
                       await !conn.hasPendingRequests else { continue }
-                await conn.disconnect()
+                // out of the pool first: a caller taking it during the close would reconnect one nobody tracks
                 connections.removeValue(forKey: key)
+                await conn.disconnect()
                 pruned += 1
                 continue
             }
@@ -1481,9 +1493,9 @@ actor GRPCConnectionPool {
                 continue
             }
 
-            // Disconnect and remove idle connections
-            await conn.disconnect()
+            // Remove from the pool, then disconnect (audit 2026-12-05 L17)
             connections.removeValue(forKey: key)
+            await conn.disconnect()
             pruned += 1
         }
 
