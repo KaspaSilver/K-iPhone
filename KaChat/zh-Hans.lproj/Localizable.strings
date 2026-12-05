@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "可用邀请：%@。续费、挂牌或转移此用户名会重新计数，所以请先把它们留好。";
 "Keep Them" = "留好";
 "Keeping…" = "正在留好…";
+"Your gift was opened" = "你的礼物已被打开";
+"%@ opened your gift: %@" = "%1$@ 打开了你的礼物：%2$@";
+"Someone opened your gift: %@" = "有人打开了你的礼物：%@";
+"%@ joined K with your invite." = "%@ 通过你的邀请加入了 K。";

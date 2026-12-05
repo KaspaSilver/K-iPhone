@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "तैयार आमंत्रण: %@। इस यूज़रनेम का नवीनीकरण, सूचीकरण या स्थानांतरण उसकी गिनती फिर से शुरू कर देता है, इसलिए पहले इन्हें अलग रख लें।";
 "Keep Them" = "अलग रखें";
 "Keeping…" = "अलग रखा जा रहा है…";
+"Your gift was opened" = "आपका उपहार खोला गया";
+"%@ opened your gift: %@" = "%1$@ ने आपका उपहार खोला: %2$@";
+"Someone opened your gift: %@" = "किसी ने आपका उपहार खोला: %@";
+"%@ joined K with your invite." = "%@ आपके निमंत्रण से K से जुड़े।";

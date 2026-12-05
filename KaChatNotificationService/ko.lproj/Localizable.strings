@@ -48,3 +48,9 @@
 "Wallet Tracker" = "지갑 추적기";
 "Price Bot" = "가격 봇";
 "Kaspa Answers" = "Kaspa 답변";
+"Your gift was opened" = "선물이 열렸어요";
+"%@ opened your gift: %@" = "%1$@ 님이 선물을 열었어요: %2$@";
+"Someone opened your gift: %@" = "누군가 선물을 열었어요: %@";
+"%@ joined K with your invite." = "%@ 님이 초대로 K에 가입했어요.";
+"Your invite was opened" = "내 초대가 열렸습니다";
+"Someone new is on K because of you." = "내 덕분에 새로운 사람이 K에 왔습니다.";

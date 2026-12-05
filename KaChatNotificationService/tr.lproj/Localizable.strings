@@ -48,3 +48,9 @@
 "Wallet Tracker" = "Cüzdan Takipçisi";
 "Price Bot" = "Fiyat Botu";
 "Kaspa Answers" = "Kaspa Cevapları";
+"Your gift was opened" = "Hediyen açıldı";
+"%@ opened your gift: %@" = "%1$@ hediyeni açtı: %2$@";
+"Someone opened your gift: %@" = "Biri hediyeni açtı: %@";
+"%@ joined K with your invite." = "%@ davetinle K'ye katıldı.";
+"Your invite was opened" = "Davetin açıldı";
+"Someone new is on K because of you." = "Senin sayende yeni biri K'de.";

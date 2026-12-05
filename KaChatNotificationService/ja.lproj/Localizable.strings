@@ -48,3 +48,9 @@
 "Wallet Tracker" = "ウォレットトラッカー";
 "Price Bot" = "価格ボット";
 "Kaspa Answers" = "Kaspa アンサー";
+"Your gift was opened" = "ギフトが開封されました";
+"%@ opened your gift: %@" = "%1$@ さんがギフトを開封しました: %2$@";
+"Someone opened your gift: %@" = "誰かがギフトを開封しました: %@";
+"%@ joined K with your invite." = "%@ さんがあなたの招待で K に参加しました。";
+"Your invite was opened" = "あなたの招待が開けられました";
+"Someone new is on K because of you." = "あなたのおかげで新しい人がKに来ました。";

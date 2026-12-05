@@ -42,6 +42,9 @@ struct WelcomeGuideView: View {
         case welcome
         case language
         case currency
+        /// A new account made from a gift or invite link (owner, 2026-12-05): the gift, to open, right after the
+        /// currency (so its worth shows in it) and before How K Uses Kaspa. Only with such a link.
+        case gift
         case fees
         // no Fund Your Chatting Address step (owner, 2026-11-26): "5 Kaspa lets you send around
         // 2,500 messages" is on the fees step. No Connect to a Node step either (owner, same
@@ -54,6 +57,10 @@ struct WelcomeGuideView: View {
     }
 
     @State private var step: Step = .welcome
+    /// The gift or invite link this account came in with, taken from `KaspaGiftLinkRouter` for the guide's own step.
+    @State private var giftLink: KaspaGiftLinkRouter.Link?
+    /// Left on the gift step without opening it: shown again once the guide is done, as any waiting link.
+    @State private var giftLeftUnopened = false
     @State private var toastMessage: String?
     /// The share step's QR of the chatting address.
     @State private var shareQRImage: UIImage?
@@ -63,16 +70,23 @@ struct WelcomeGuideView: View {
         walletManager.currentWallet?.publicAddress ?? ""
     }
 
+    /// The steps this run shows: the gift's only with a link.
+    private var order: [Step] { Step.allCases.filter { $0 != .gift || giftLink != nil } }
+
     /// One step back.
     private func goBack() {
-        let target: Step?
-        switch step {
-        case .welcome: target = nil
-        default: target = Step(rawValue: step.rawValue - 1)
-        }
-        if let target {
-            withAnimation(.easeInOut(duration: 0.2)) { step = target }
-        }
+        guard let at = order.firstIndex(of: step), at > 0 else { return }
+        let target = order[at - 1]
+        withAnimation(.easeInOut(duration: 0.2)) { step = target }
+    }
+
+    /// A link that came with this new account: the guide shows it itself, so nothing pops up over the guide or after
+    /// it (K Desktop needed a toast for that).
+    private func takeGiftLink() {
+        guard isOnboardingRun, giftLink == nil, step.rawValue <= Step.currency.rawValue,
+              let link = KaspaGiftLinkRouter.shared.pending else { return }
+        KaspaGiftLinkRouter.shared.pending = nil
+        giftLink = link
     }
 
     var body: some View {
@@ -95,6 +109,8 @@ struct WelcomeGuideView: View {
                 }
         }
         .toast(message: toastMessage)
+        .onAppear { takeGiftLink() }
+        .onReceive(KaspaGiftLinkRouter.shared.$pending) { _ in takeGiftLink() }
         // Both presenters use fullScreenCover today (no swipe-down exists), but if the guide is
         // ever hosted in a sheet this keeps drag-to-dismiss off for the whole onboarding run.
         .interactiveDismissDisabled(isOnboardingRun)
@@ -117,6 +133,14 @@ struct WelcomeGuideView: View {
 
         case .currency:
             currencyStep
+
+        case .gift:
+            if let giftLink {
+                GiftOrInviteView(link: giftLink) { leftUnopened in
+                    giftLeftUnopened = leftUnopened
+                    withAnimation(.easeInOut(duration: 0.2)) { step = .fees }
+                }
+            }
 
         case .fees:
             scaffold(
@@ -242,6 +266,8 @@ struct WelcomeGuideView: View {
     private func finishGuide() {
         walletManager.justImportedWallet = false
         Self.clearOnboardingRunPending()
+        // the gift wasn't opened on its step: it comes up again now, as a link waiting for the guide always did
+        if giftLeftUnopened, let giftLink { KaspaGiftLinkRouter.shared.pending = giftLink }
         onFinished()
     }
 
@@ -336,7 +362,7 @@ struct WelcomeGuideView: View {
                 .padding(.vertical, 4)
             }
 
-            guideBottomBar { step = .fees }
+            guideBottomBar { step = giftLink == nil ? .fees : .gift }
         }
     }
 

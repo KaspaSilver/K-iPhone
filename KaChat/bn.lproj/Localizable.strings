@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "তৈরি আমন্ত্রণ: %@। এই ইউজারনেম নবায়ন, তালিকাভুক্ত বা স্থানান্তর করলে তার গণনা নতুন করে শুরু হয়, তাই আগে এগুলো আলাদা করে রাখুন।";
 "Keep Them" = "আলাদা রাখুন";
 "Keeping…" = "আলাদা রাখা হচ্ছে…";
+"Your gift was opened" = "আপনার উপহার খোলা হয়েছে";
+"%@ opened your gift: %@" = "%1$@ আপনার উপহার খুলেছেন: %2$@";
+"Someone opened your gift: %@" = "কেউ আপনার উপহার খুলেছেন: %@";
+"%@ joined K with your invite." = "%@ আপনার আমন্ত্রণে K-তে যোগ দিয়েছেন।";

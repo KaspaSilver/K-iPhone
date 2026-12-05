@@ -42,3 +42,9 @@
 "Wallet Tracker" = "Pelacak Dompet";
 "Price Bot" = "Bot Harga";
 "Kaspa Answers" = "Jawaban Kaspa";
+"Your gift was opened" = "Hadiahmu telah dibuka";
+"%@ opened your gift: %@" = "%1$@ membuka hadiahmu: %2$@";
+"Someone opened your gift: %@" = "Seseorang membuka hadiahmu: %@";
+"%@ joined K with your invite." = "%@ bergabung dengan K lewat undanganmu.";
+"Your invite was opened" = "Undangan Anda dibuka";
+"Someone new is on K because of you." = "Ada orang baru di K berkat Anda.";

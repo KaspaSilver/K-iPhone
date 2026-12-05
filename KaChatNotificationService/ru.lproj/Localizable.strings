@@ -48,3 +48,9 @@
 "Wallet Tracker" = "Трекер кошелька";
 "Price Bot" = "Ценовой бот";
 "Kaspa Answers" = "Ответы о Kaspa";
+"Your gift was opened" = "Ваш подарок открыли";
+"%@ opened your gift: %@" = "%1$@ открыл(а) ваш подарок: %2$@";
+"Someone opened your gift: %@" = "Кто-то открыл ваш подарок: %@";
+"%@ joined K with your invite." = "%@ присоединился(-ась) к K по вашему приглашению.";
+"Your invite was opened" = "Ваше приглашение открыли";
+"Someone new is on K because of you." = "Благодаря вам в K новый человек.";

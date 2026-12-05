@@ -21,6 +21,10 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-05 - Push when a Kaspa gift or invite is opened.** `GiftLinkWatch`, `PushNotificationManager`
+  (`gift_addresses` on register and update), the extension's `describeGiftOpened`. A `gift_opened` push when a
+  device's waiting link address is spent: `tx_id`, `address`, `taken`, `outputs`. The owner's only exception to
+  gifts and invites having no indexer part. In the indexer repo as `docs/GIFT_OPENED_PUSH.md` (10f4316).
 - **2026-12-02 - Room messages kept for good.** `PublicChatStore.pruneExpiredMessages`,
   `PublicChatService.loadOlderMessages`. K no longer removes room messages for their age, and Load
   earlier messages pages past 30 days with `GET /get-broadcasts?channel=&limit=200&before=`. The

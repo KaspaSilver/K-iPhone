@@ -48,3 +48,9 @@
 "Wallet Tracker" = "متتبع المحفظة";
 "Price Bot" = "بوت السعر";
 "Kaspa Answers" = "إجابات Kaspa";
+"Your gift was opened" = "هديتك اتفتحت";
+"%@ opened your gift: %@" = "%1$@ فتح هديتك: %2$@";
+"Someone opened your gift: %@" = "حد فتح هديتك: %@";
+"%@ joined K with your invite." = "%@ دخل K بدعوتك.";
+"Your invite was opened" = "دعوتك اتفتحت";
+"Someone new is on K because of you." = "فيه حد جديد على K بسببك.";

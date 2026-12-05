@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "الدعوات الجاهزة: %@. لو جددت اسم المستخدم ده أو عرضته للبيع أو نقلته، العد بيبدأ من الأول، فخلّيها معاك الأول.";
 "Keep Them" = "خلّيها معاك";
 "Keeping…" = "بنحتفظ بيها…";
+"Your gift was opened" = "هديتك اتفتحت";
+"%@ opened your gift: %@" = "%1$@ فتح هديتك: %2$@";
+"Someone opened your gift: %@" = "حد فتح هديتك: %@";
+"%@ joined K with your invite." = "%@ دخل K بدعوتك.";

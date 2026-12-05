@@ -48,3 +48,9 @@
 "Wallet Tracker" = "ওয়ালেট ট্র্যাকার";
 "Price Bot" = "প্রাইস বট";
 "Kaspa Answers" = "Kaspa উত্তর";
+"Your gift was opened" = "আপনার উপহার খোলা হয়েছে";
+"%@ opened your gift: %@" = "%1$@ আপনার উপহার খুলেছেন: %2$@";
+"Someone opened your gift: %@" = "কেউ আপনার উপহার খুলেছেন: %@";
+"%@ joined K with your invite." = "%@ আপনার আমন্ত্রণে K-তে যোগ দিয়েছেন।";
+"Your invite was opened" = "আপনার আমন্ত্রণ খোলা হয়েছে";
+"Someone new is on K because of you." = "আপনার কারণে নতুন কেউ K-তে এসেছে।";

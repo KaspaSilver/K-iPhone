@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "준비된 초대: %@. 이 사용자 이름을 갱신하거나 등록하거나 옮기면 횟수가 처음부터 다시 계산되니, 먼저 따로 챙겨 두세요.";
 "Keep Them" = "챙겨 두기";
 "Keeping…" = "챙기는 중…";
+"Your gift was opened" = "선물이 열렸어요";
+"%@ opened your gift: %@" = "%1$@ 님이 선물을 열었어요: %2$@";
+"Someone opened your gift: %@" = "누군가 선물을 열었어요: %@";
+"%@ joined K with your invite." = "%@ 님이 초대로 K에 가입했어요.";

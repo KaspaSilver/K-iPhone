@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Готовых приглашений: %@. Продление, продажа или перенос этого имени пользователя начинают отсчёт заново, поэтому сначала отложите их.";
 "Keep Them" = "Отложить";
 "Keeping…" = "Откладываем…";
+"Your gift was opened" = "Ваш подарок открыли";
+"%@ opened your gift: %@" = "%1$@ открыл(а) ваш подарок: %2$@";
+"Someone opened your gift: %@" = "Кто-то открыл ваш подарок: %@";
+"%@ joined K with your invite." = "%@ присоединился(-ась) к K по вашему приглашению.";

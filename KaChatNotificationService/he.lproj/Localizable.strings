@@ -48,3 +48,9 @@
 "Wallet Tracker" = "מעקב ארנק";
 "Price Bot" = "בוט מחיר";
 "Kaspa Answers" = "תשובות Kaspa";
+"Your gift was opened" = "המתנה שלך נפתחה";
+"%@ opened your gift: %@" = "%1$@ פתח/ה את המתנה שלך: %2$@";
+"Someone opened your gift: %@" = "מישהו פתח את המתנה שלך: %@";
+"%@ joined K with your invite." = "%@ הצטרף/ה ל-K בזכות ההזמנה שלך.";
+"Your invite was opened" = "ההזמנה שלך נפתחה";
+"Someone new is on K because of you." = "מישהו חדש ב-K בזכותך.";

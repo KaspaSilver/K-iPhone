@@ -48,3 +48,9 @@
 "Wallet Tracker" = "Wallet-Tracker";
 "Price Bot" = "Preis-Bot";
 "Kaspa Answers" = "Kaspa-Antworten";
+"Your gift was opened" = "Dein Geschenk wurde geöffnet";
+"%@ opened your gift: %@" = "%1$@ hat dein Geschenk geöffnet: %2$@";
+"Someone opened your gift: %@" = "Jemand hat dein Geschenk geöffnet: %@";
+"%@ joined K with your invite." = "%@ ist über deine Einladung zu K gekommen.";
+"Your invite was opened" = "Deine Einladung wurde geöffnet";
+"Someone new is on K because of you." = "Dank dir ist jemand Neues bei K.";

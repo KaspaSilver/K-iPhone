@@ -48,3 +48,9 @@
 "Wallet Tracker" = "Wallet Tracker";
 "Price Bot" = "Price Bot";
 "Kaspa Answers" = "Kaspa Answers";
+"Your gift was opened" = "Your gift was opened";
+"%@ opened your gift: %@" = "%@ opened your gift: %@";
+"Someone opened your gift: %@" = "Someone opened your gift: %@";
+"%@ joined K with your invite." = "%@ joined K with your invite.";
+"Your invite was opened" = "Your invite was opened";
+"Someone new is on K because of you." = "Someone new is on K because of you.";

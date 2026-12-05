@@ -510,6 +510,7 @@ final class PushNotificationManager: ObservableObject {
             apnsEnvironment: ApnsEnvironment.current.rawValue,
             app: Self.appMarker,
             watchOnlyAddresses: collectWatchOnlyAddresses(),
+            giftAddresses: collectGiftAddresses(),
             auth: auth
         )
 
@@ -819,6 +820,7 @@ final class PushNotificationManager: ObservableObject {
             apnsEnvironment: ApnsEnvironment.current.rawValue,
             app: Self.appMarker,
             watchOnlyAddresses: collectWatchOnlyAddresses(),
+            giftAddresses: collectGiftAddresses(),
             auth: auth
         )
 
@@ -961,9 +963,10 @@ final class PushNotificationManager: ObservableObject {
         // The K marker and the Received KAS addresses too: a build that starts sending them
         // updates the registration once, and a new spending address is watched at once.
         let watchOnly = collectWatchOnlyAddresses().joined(separator: "+")
+        let gifts = collectGiftAddresses().joined(separator: "+")
         return (addrs + ["|"] + groupIds + ["|"] + aliasList + ["|", primary] + ["|", apnsEnvironment] + ["|", silentGroups]
                 + ["|"] + publicChatChannels + ["|"] + hiddenPublicChat + ["|", kapostsKey, kaPostsKinds, watchAuthors, hiddenAuthors]
-                + ["|", Self.appMarker, watchOnly]).joined(separator: ",")
+                + ["|", Self.appMarker, watchOnly] + ["|", gifts]).joined(separator: ",")
     }
 
     /// Whether there's anything for the push service to send this device: chats, groups, the
@@ -971,11 +974,16 @@ final class PushNotificationManager: ObservableObject {
     /// registration only when all four are empty (kasia-indexer push.rs "nothing to watch").
     private func hasAnythingToWatch(watchedAddresses: [String], watchedGroupIds: [String]) -> Bool {
         !watchedAddresses.isEmpty || !watchedGroupIds.isEmpty
-            || !collectWatchOnlyAddresses().isEmpty || collectPrimaryAddress() != nil
+            || !collectWatchOnlyAddresses().isEmpty || collectPrimaryAddress() != nil || !collectGiftAddresses().isEmpty
     }
 
     /// The registration's `app` field: K takes every kind of push (docs/K_ALL_IN_ONE_PUSH.md).
     static let appMarker = "k"
+
+    /// The gift and invite links waiting to be opened (`gift_addresses`), at most 100.
+    private func collectGiftAddresses() -> [String] {
+        Array(GiftLinkWatch.waiting().keys.sorted().prefix(100))
+    }
 
     /// The addresses whose Received KAS pushes this device wants (`watch_only_addresses`).
     private func collectWatchOnlyAddresses() -> [String] {
@@ -1356,6 +1364,15 @@ final class PushNotificationManager: ObservableObject {
     func handleRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> Bool {
         let settings = AppSettings.load()
         guard settings.notificationMode == .remotePush else { return false }
+
+        // a gift or invite this account gave was opened: K reads what became of it now, not on the next opening
+        if (userInfo["type"] as? String) == "gift_opened" {
+            Task { @MainActor in
+                await KaspaGiftManager.shared.run()
+                await InviteManager.shared.run()
+            }
+            return true
+        }
 
         guard let txId = userInfo["tx_id"] as? String,
               let sender = userInfo["sender"] as? String,
@@ -2484,6 +2501,10 @@ struct PushRegistrationRequest: Codable {
     /// Received KAS (`address_activity`): the spending and Cold Storage addresses whose receives
     /// notify; empty with Address Activity off. The chatting address stays in `watchedAddresses`.
     let watchOnlyAddresses: [String]
+    /// The gift and invite links this account gave that wait to be opened (owner, 2026-12-05: the
+    /// indexer's only part in gifts and invites): a `gift_opened` push when one is spent
+    /// (kachat-indexer docs/GIFT_OPENED_PUSH.md).
+    let giftAddresses: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2508,6 +2529,7 @@ struct PushRegistrationRequest: Codable {
         case apnsEnvironment = "apns_environment"
         case app
         case watchOnlyAddresses = "watch_only_addresses"
+        case giftAddresses = "gift_addresses"
         case auth
     }
 }
@@ -2548,6 +2570,10 @@ struct PushUpdateRequest: Codable {
     /// Received KAS (`address_activity`): the spending and Cold Storage addresses whose receives
     /// notify; empty with Address Activity off. The chatting address stays in `watchedAddresses`.
     let watchOnlyAddresses: [String]
+    /// The gift and invite links this account gave that wait to be opened (owner, 2026-12-05: the
+    /// indexer's only part in gifts and invites): a `gift_opened` push when one is spent
+    /// (kachat-indexer docs/GIFT_OPENED_PUSH.md).
+    let giftAddresses: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2571,6 +2597,7 @@ struct PushUpdateRequest: Codable {
         case apnsEnvironment = "apns_environment"
         case app
         case watchOnlyAddresses = "watch_only_addresses"
+        case giftAddresses = "gift_addresses"
         case auth
     }
 }

@@ -48,3 +48,9 @@
 "Wallet Tracker" = "Theo dõi ví";
 "Price Bot" = "Bot giá";
 "Kaspa Answers" = "Giải đáp Kaspa";
+"Your gift was opened" = "Quà của bạn đã được mở";
+"%@ opened your gift: %@" = "%1$@ đã mở quà của bạn: %2$@";
+"Someone opened your gift: %@" = "Ai đó đã mở quà của bạn: %@";
+"%@ joined K with your invite." = "%@ đã tham gia K nhờ lời mời của bạn.";
+"Your invite was opened" = "Lời mời của bạn đã được mở";
+"Someone new is on K because of you." = "Nhờ bạn mà có người mới trên K.";

@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Lời mời sẵn sàng: %@. Gia hạn, rao bán hoặc chuyển tên người dùng này sẽ tính lại từ đầu, nên hãy giữ chúng lại trước.";
 "Keep Them" = "Giữ lại";
 "Keeping…" = "Đang giữ lại…";
+"Your gift was opened" = "Quà của bạn đã được mở";
+"%@ opened your gift: %@" = "%1$@ đã mở quà của bạn: %2$@";
+"Someone opened your gift: %@" = "Ai đó đã mở quà của bạn: %@";
+"%@ joined K with your invite." = "%@ đã tham gia K nhờ lời mời của bạn.";

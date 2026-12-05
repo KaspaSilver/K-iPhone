@@ -48,3 +48,9 @@
 "Wallet Tracker" = "钱包追踪";
 "Price Bot" = "价格机器人";
 "Kaspa Answers" = "Kaspa 问答";
+"Your gift was opened" = "你的礼物已被打开";
+"%@ opened your gift: %@" = "%1$@ 打开了你的礼物：%2$@";
+"Someone opened your gift: %@" = "有人打开了你的礼物：%@";
+"%@ joined K with your invite." = "%@ 通过你的邀请加入了 K。";
+"Your invite was opened" = "你的邀请被打开了";
+"Someone new is on K because of you." = "因为你，有新朋友加入了 K。";

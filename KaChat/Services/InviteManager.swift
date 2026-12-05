@@ -139,6 +139,12 @@ final class InviteManager: ObservableObject {
         guard let account else { return }
         if let data = try? JSONEncoder().encode(made) { UserDefaults.standard.set(data, forKey: Self.madeKey(account)) }
         UserDefaults.standard.set(over, forKey: Self.overKey(account))
+        GiftLinkWatch.changed()
+    }
+
+    /// Made and not yet opened or back: the push service watches these (`GiftLinkWatch`).
+    var waitingAddresses: [String] {
+        made.filter { over[$0.address] == nil }.map { $0.address.lowercased() }
     }
 
     private var contracts: InviteContracts { .current }
@@ -500,15 +506,10 @@ final class InviteManager: ObservableObject {
         if isOurs, triedHere, InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), isSure: true) }
         let landed = spend.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         if !wentBack, !isOurs, made.contains(where: { $0.address == address }) {
+            // who opened it, in the bell and as a banner, unless its push (`gift_opened`) already said so (owner, 2026-12-05)
             let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
-            if Date().timeIntervalSince1970 * 1000 - at < 86_400_000 {
-                GlobalNotificationCenter.shared.record(
-                    id: "invite-opened-\(address)", source: .wallet,
-                    title: AppLocalization.string("Your invite was opened"),
-                    body: AppLocalization.string("Someone new is on K because of you."),
-                    timestamp: Int64(at), targetId: nil
-                )
-            }
+            let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
+            Task { await GiftLinkWatch.announceOpened(kind: "invite", txId: spend.transactionId, opener: opener, sompi: nil, atMs: at) }
         }
         settle(address, wentBack ? .returned(landed) : .opened(landed))
         return state(of: address)

@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "הזמנות מוכנות: %@. חידוש, פרסום למכירה או העברה של שם המשתמש הזה מתחילים את הספירה שלו מחדש, אז שמור אותן קודם.";
 "Keep Them" = "שמור אותן";
 "Keeping…" = "שומר…";
+"Your gift was opened" = "המתנה שלך נפתחה";
+"%@ opened your gift: %@" = "%1$@ פתח/ה את המתנה שלך: %2$@";
+"Someone opened your gift: %@" = "מישהו פתח את המתנה שלך: %@";
+"%@ joined K with your invite." = "%@ הצטרף/ה ל-K בזכות ההזמנה שלך.";

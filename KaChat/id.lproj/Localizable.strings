@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Undangan siap: %@. Memperpanjang, menjual, atau memindahkan nama pengguna ini mengulang hitungannya, jadi simpan dulu undangannya.";
 "Keep Them" = "Simpan";
 "Keeping…" = "Menyimpan…";
+"Your gift was opened" = "Hadiahmu telah dibuka";
+"%@ opened your gift: %@" = "%1$@ membuka hadiahmu: %2$@";
+"Someone opened your gift: %@" = "Seseorang membuka hadiahmu: %@";
+"%@ joined K with your invite." = "%@ bergabung dengan K lewat undanganmu.";

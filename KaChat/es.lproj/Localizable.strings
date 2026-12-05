@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Invitaciones listas: %@. Renovar, poner a la venta o mover este nombre de usuario reinicia su cuenta, así que guárdalas antes.";
 "Keep Them" = "Guardarlas";
 "Keeping…" = "Guardando…";
+"Your gift was opened" = "Abrieron tu regalo";
+"%@ opened your gift: %@" = "%1$@ abrió tu regalo: %2$@";
+"Someone opened your gift: %@" = "Alguien abrió tu regalo: %@";
+"%@ joined K with your invite." = "%@ se unió a K con tu invitación.";

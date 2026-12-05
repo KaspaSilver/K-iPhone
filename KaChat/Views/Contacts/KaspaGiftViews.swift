@@ -433,6 +433,9 @@ extension KaspaGiftText {
 /// before its day.
 struct KaspaGiftLinkView: View {
     let link: KaspaGiftLink
+    /// Inside the Welcome Guide (owner, 2026-12-05): its buttons go on with the guide instead of closing it. True when
+    /// it was left without being opened.
+    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
     @ObservedObject private var manager = KaspaGiftManager.shared
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
@@ -488,9 +491,9 @@ struct KaspaGiftLinkView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if case .waiting = state {
-                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { dismiss() }, action: open)
+                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) }, action: open)
             } else {
-                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { dismiss() }
+                SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { close(leftUnopened: !state.isOver) }
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
@@ -502,6 +505,10 @@ struct KaspaGiftLinkView: View {
                 try? await Task.sleep(nanoseconds: state == .unknown || state == .empty ? 3_000_000_000 : 15_000_000_000)
             }
         }
+    }
+
+    private func close(leftUnopened: Bool) {
+        if let onDone { onDone(leftUnopened) } else { dismiss() }
     }
 
     private func amount(_ state: KaspaGiftManager.State) -> String? {
@@ -551,11 +558,13 @@ struct KaspaGiftLinkView: View {
 /// What a scanned or tapped link opens.
 struct GiftOrInviteView: View {
     let link: KaspaGiftLinkRouter.Link
+    /// In the Welcome Guide: see `KaspaGiftLinkView.onDone`.
+    var onDone: ((_ leftUnopened: Bool) -> Void)? = nil
 
     var body: some View {
         switch link {
-        case .gift(let link): KaspaGiftLinkView(link: link)
-        case .invite(let link): InviteOpenView(link: link)
+        case .gift(let link): KaspaGiftLinkView(link: link, onDone: onDone)
+        case .invite(let link): InviteOpenView(link: link, onDone: onDone)
         }
     }
 }

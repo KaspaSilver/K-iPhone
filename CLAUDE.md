@@ -1684,8 +1684,16 @@ Change these pieces rather than one screen, so the screens stay matched.
   `KaspaGift` (the script, byte for byte what silverc makes of `contracts/kaspa_gift.sil`), `KaspaGiftLink` (a one-time key made from the words; its code is after the `#`, so
   the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
   from the words, finds sends whose answer was lost and takes expired ones back), Views/Contacts/KaspaGiftViews.swift, MESSAGING.md "Kaspa Gifts". What's shown is only what the node says.
-  A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
+  A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`).
+  A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
+  before How K Uses Kaspa (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
+  after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
+  **Opened notices** (owner, 2026-12-05, the indexer's only part in gifts and invites: "for this alone we can introduce the indexer to have
+  notifications when closed"): the waiting gift and invite link addresses go to the push service as `gift_addresses` (`GiftLinkWatch`, at most 100),
+  which pushes `gift_opened` when one is spent (kachat-indexer docs/GIFT_OPENED_PUSH.md); the extension words it from `shared_gift_links_v1`
+  ("alice opened your gift: 5 KAS", "alice joined K with your invite.", a take-back silent). K itself files the bell row and a banner when it sees one
+  opened (`GiftLinkWatch.announceOpened`), naming the opener by your name for them or a username confirmed on chain. Nothing else may use the indexer.
 
 - **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
   Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code

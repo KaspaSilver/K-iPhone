@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Hazır davetler: %@. Bu kullanıcı adını yenilemek, satışa koymak veya taşımak sayacını sıfırlar, o yüzden önce onları ayır.";
 "Keep Them" = "Ayır";
 "Keeping…" = "Ayrılıyor…";
+"Your gift was opened" = "Hediyen açıldı";
+"%@ opened your gift: %@" = "%1$@ hediyeni açtı: %2$@";
+"Someone opened your gift: %@" = "Biri hediyeni açtı: %@";
+"%@ joined K with your invite." = "%@ davetinle K'ye katıldı.";

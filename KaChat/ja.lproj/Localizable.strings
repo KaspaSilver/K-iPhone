@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "準備できた招待:%@。このユーザー名の更新、出品、移動をするとカウントがやり直しになるので、先に取っておいてください。";
 "Keep Them" = "取っておく";
 "Keeping…" = "保存中…";
+"Your gift was opened" = "ギフトが開封されました";
+"%@ opened your gift: %@" = "%1$@ さんがギフトを開封しました: %2$@";
+"Someone opened your gift: %@" = "誰かがギフトを開封しました: %@";
+"%@ joined K with your invite." = "%@ さんがあなたの招待で K に参加しました。";

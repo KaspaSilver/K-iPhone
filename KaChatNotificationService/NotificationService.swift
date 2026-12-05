@@ -211,6 +211,14 @@ class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // A gift or invite this account gave was opened (owner, 2026-12-05; kachat-indexer docs/GIFT_OPENED_PUSH.md):
+        // who, and how much, in the words K uses; a take-back (it paid this account) shows nothing.
+        if (userInfo["type"] as? String) == "gift_opened" {
+            if !describeGiftOpened(content, userInfo: userInfo) { silence(content) }
+            contentHandler(content)
+            return
+        }
+
         // Public Chats room pushes (thread-id `broadcast:<channel>`, PUSH_EXTENSIONS.md §2; back
         // in the app since 2026-11-21). They carry none of the tx_id/sender/type keys the 1:1
         // pipeline below needs. Room content is public and unencrypted, but it IS the raw on-chain
@@ -667,6 +675,36 @@ class NotificationService: UNNotificationServiceExtension {
             content.badge = nil
             content.interruptionLevel = .passive
         }
+    }
+
+    /// A `gift_opened` push in K's words: "alice opened your gift: 5 KAS", "alice joined K with your invite.". False for
+    /// a take-back, which paid one of this account's own addresses: nothing to announce.
+    private func describeGiftOpened(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any]) -> Bool {
+        let address = (userInfo["address"] as? String)?.lowercased() ?? ""
+        let outputs = (userInfo["outputs"] as? [[String: Any]]) ?? []
+        let paid: [(address: String, sompi: UInt64)] = outputs.compactMap { output in
+            guard let to = (output["address"] as? String)?.lowercased() else { return nil }
+            let amount = (output["amount"] as? NSNumber)?.uint64Value ?? UInt64((output["amount"] as? String) ?? "") ?? 0
+            return (to, amount)
+        }
+        if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) { return false }
+        let links = UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_gift_links_v1") as? [String: String]
+        let isInvite = links?[address] == "invite"
+        let opener = paid.filter { $0.address != address }.max { $0.sompi < $1.sompi }?.address
+        let who = opener.flatMap { knownName(of: $0) }
+        content.threadIdentifier = "gifts"
+        content.subtitle = ""
+        if isInvite {
+            content.title = localizedPushString("Your invite was opened", comment: "")
+            content.body = who.map { String(format: localizedPushString("%@ joined K with your invite.", comment: ""), $0) }
+                ?? localizedPushString("Someone new is on K because of you.", comment: "")
+        } else {
+            let amount = Self.kasText(userInfo["taken"]).map { "\($0) KAS" } ?? ""
+            content.title = localizedPushString("Your gift was opened", comment: "")
+            content.body = who.map { String(format: localizedPushString("%@ opened your gift: %@", comment: ""), $0, amount) }
+                ?? String(format: localizedPushString("Someone opened your gift: %@", comment: ""), amount)
+        }
+        return true
     }
 
     /// A push's `amount` (sompi, as number or text) in KAS without trailing zeros.

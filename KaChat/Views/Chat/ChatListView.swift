@@ -3125,14 +3125,8 @@ private struct PinnedCircleArt: View {
                         .foregroundColor(isSelected ? .accentColor : .secondary)
                         .background(Circle().fill(Color.black))
                         .offset(x: -4, y: 4)
-                } else {
-                    Image(systemName: "pin.fill")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(4)
-                        .background(Circle().fill(Color.accentColor))
-                        .offset(x: -2, y: 2)
                 }
+                // no pin badge (owner, 2026-12-05): a circle up here is pinned already
             }
             .frame(width: Self.side, height: Self.side)
     }

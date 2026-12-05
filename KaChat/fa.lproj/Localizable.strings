@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "دعوت‌های آماده: %@. تمدید، فهرست کردن یا انتقال این نام کاربری شمارشش را از اول شروع می‌کند، پس اول آن‌ها را کنار بگذارید.";
 "Keep Them" = "کنار گذاشتن";
 "Keeping…" = "در حال کنار گذاشتن…";
+"Your gift was opened" = "هدیه‌ات باز شد";
+"%@ opened your gift: %@" = "%1$@ هدیه‌ات را باز کرد: %2$@";
+"Someone opened your gift: %@" = "کسی هدیه‌ات را باز کرد: %@";
+"%@ joined K with your invite." = "%@ با دعوت تو به K پیوست.";

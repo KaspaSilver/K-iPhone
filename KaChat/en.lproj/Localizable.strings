@@ -3905,3 +3905,7 @@
 "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first." = "Invites ready: %@. Renewing, listing or moving this username starts its count over, so keep them first.";
 "Keep Them" = "Keep Them";
 "Keeping…" = "Keeping…";
+"Your gift was opened" = "Your gift was opened";
+"%@ opened your gift: %@" = "%@ opened your gift: %@";
+"Someone opened your gift: %@" = "Someone opened your gift: %@";
+"%@ joined K with your invite." = "%@ joined K with your invite.";
