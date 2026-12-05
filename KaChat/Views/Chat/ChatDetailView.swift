@@ -170,20 +170,6 @@ struct ChatDetailView: View {
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
-    /// The half sheet a choice from the + asks one more thing in: which dollars, or - with Nextcloud connected - where a camera shot / photo / voice note goes.
-    @State private var composerSheetStep: ComposerSheetStep?
-    private enum ComposerSheetStep: Equatable, Identifiable {
-        case media(ComposerMediaKind)
-        /// Send Dollars: which dollar token (kUSDT today)
-        case dollars
-
-        var id: String {
-            switch self {
-            case .dollars: return "dollars"
-            case .media(let kind): return "media-\(kind)"
-            }
-        }
-    }
     /// Send Dollars' pick: the token's send sheet, to this chat
     @State private var dollarSendToken: WalletToken?
     @State private var previousMessagesCount = 0
@@ -334,9 +320,6 @@ struct ChatDetailView: View {
     @State private var showPaymentSheet = false
     /// Opened with `startInPaymentMode`: presented once the push has landed, not mid-transition.
     @State private var openPaymentOnAppear = false
-    /// What a choice in that half sheet opens next (the photo picker, the camera...), run from its
-    /// onDismiss: a sheet presented while another is still closing can be dropped.
-    @State private var afterPlusSheet: (() -> Void)?
     /// The payment's memo, encrypted to the recipient with the payment (shown in its bubble).
     @State private var paymentNote = ""
     @State private var paymentFeeSompi: UInt64?
@@ -922,6 +905,7 @@ struct ChatDetailView: View {
                         // height is fixed, so the header has to reach up into it.
                         // Avatar and name open User Info; the space either side jumps to the
                         // first message.
+                        VStack(spacing: 0) {
                         chatTitleChip
                         .chatHeaderTapBand(
                             onChip: { showChatInfo = true },
@@ -933,6 +917,14 @@ struct ChatDetailView: View {
                             // device - going further would only eat into the bar's own buttons.
                             .padding(.top, -52)
                             .padding(.bottom, 2)
+                            // Nothing on the Chatting Address (owner, 2026-12-05): a slim banner under
+                            // the header, never a card over the chat; it stays while its Buy flow is open
+                            if !isRequest, isChattingBalanceZero || buyKaspaFlow.isOpen {
+                                ChatFundingBanner()
+                                    .transition(.move(edge: .top).combined(with: .opacity))
+                            }
+                        }
+                        .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
                     }
                     .safeAreaInset(edge: .bottom, spacing: 0) {
                         // Hosting the compose bar as a real `safeAreaInset` (rather than a
@@ -955,14 +947,6 @@ struct ChatDetailView: View {
                                 if shouldShowPrivateNotice {
                                     privateChatNotice
                                         .transition(.opacity)
-                                }
-                                // the card stays while its Buy Kaspa flow is open, or the flow closes with it
-                                if isChattingBalanceZero || buyKaspaFlow.isOpen {
-                                    // Zero-balance gate: reading messages above stays fully
-                                    // usable (the card is part of the bottom inset, never an
-                                    // overlay on the list) - only composing is blocked.
-                                    zeroBalanceGateCard
-                                        .transition(.move(edge: .bottom).combined(with: .opacity))
                                 }
                                 inputBar
                                     .disabled(isChattingBalanceZero)
@@ -1460,8 +1444,6 @@ struct ChatDetailView: View {
             showCamera = false
             showPaymentSheet = false
             dollarSendToken = nil
-            composerSheetStep = nil
-            afterPlusSheet = nil
             showPhotoQualitySheet = false
             paymentDetailMessage = nil
             plusPanel.close()
@@ -2493,13 +2475,6 @@ struct ChatDetailView: View {
         .accessibilityLabel(Text("More options"))
         // the app's panel, over the composer, as every other + (owner, 2026-12-02; a half sheet before)
         .panelMenuPress(plusPanel, placement: .above, onOpen: { isMessageFocused = false }) { plusItems }
-        .sheet(item: $composerSheetStep, onDismiss: {
-            let next = afterPlusSheet
-            afterPlusSheet = nil
-            next?()
-        }) { step in
-            composerStepSheet(step)
-        }
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
             selection: $photoPickerItem,
@@ -2556,58 +2531,49 @@ struct ChatDetailView: View {
         }
     }
 
-    /// What a choice from the + asks next.
-    @ViewBuilder
-    private func composerStepSheet(_ step: ComposerSheetStep) -> some View {
-        switch step {
-        case .media(let kind):
-            ComposerMediaRouteStep(kind: kind, onChainVoiceSeconds: Int(maxRecordingDuration), onChoose: { viaNextcloud in
-                startMedia(kind, viaNextcloud: viaNextcloud)
-            }, onCancel: { composerSheetStep = nil })
-            .fittedSheetDetent(estimate: 330)
-            .presentationDragIndicator(.visible)
-        case .dollars:
-            DollarTokenChooser(onPick: { token in
-                afterPlusStep { dollarSendToken = token }
-            }, onCancel: { composerSheetStep = nil })
-            .fittedSheetDetent(estimate: 260)
-            .presentationDragIndicator(.visible)
+    /// Camera, Photo or Voice Message in the + panel: with Nextcloud connected, on chain or via
+    /// Nextcloud is asked next in the same panel (owner, 2026-12-05; a half sheet before); without
+    /// one, it goes straight on chain.
+    private func mediaItem(_ kind: ComposerMediaKind, title: String, hint: String, icon: String) -> FloatingActionMenu.Item {
+        guard nextcloudService.isConnected else {
+            return .init(title: title, hint: hint, icon: icon) { startMedia(kind, viaNextcloud: false) }
         }
-    }
-
-    /// Runs `next` now, or once the half sheet that's up has gone.
-    private func afterPlusStep(_ next: @escaping () -> Void) {
-        guard composerSheetStep != nil else { next(); return }
-        afterPlusSheet = next
-        composerSheetStep = nil
-    }
-
-    /// A media choice: asks on chain or via Nextcloud when a server is connected, otherwise goes
-    /// straight to the on-chain path.
-    private func chooseMedia(_ kind: ComposerMediaKind) {
-        if nextcloudService.isConnected {
-            composerSheetStep = .media(kind)
-        } else {
-            startMedia(kind, viaNextcloud: false)
-        }
+        return .init(title: title, hint: hint, icon: icon,
+                     next: ComposerMediaRouteStep.choices(kind: kind, onChainVoiceSeconds: Int(maxRecordingDuration)) { viaNextcloud in
+                         startMedia(kind, viaNextcloud: viaNextcloud)
+                     })
     }
 
     private func startMedia(_ kind: ComposerMediaKind, viaNextcloud: Bool) {
         switch kind {
         case .camera:
-            afterPlusStep { takePhoto(viaNextcloud: viaNextcloud) }
+            takePhoto(viaNextcloud: viaNextcloud)
         case .photo:
             nextcloudPhotoRequested = viaNextcloud
             gifPickerRequested = false
-            afterPlusStep { showPhotoPickerFromMenu = true }
+            showPhotoPickerFromMenu = true
         case .voice:
             if MediaAccess.microphone.isDenied {
-                afterPlusStep { deniedMediaAccess = .microphone }
+                deniedMediaAccess = .microphone
                 return
             }
-            composerSheetStep = nil
             switchMode(.audio)
             startRecording(viaNextcloud: viaNextcloud)
+        }
+    }
+
+    /// Send Dollars' next step in the + panel (owner, 2026-12-05; `DollarTokenChooser`'s half sheet
+    /// before): which stablecoin, each with its balance. kUSDT only today.
+    private var dollarItems: [FloatingActionMenu.Item] {
+        let wallet = TokenWallet.shared
+        return wallet.tokens.filter(\.isDollarStable).map { token -> FloatingActionMenu.Item in
+            let balance = wallet.balance(of: token).map { TokenAmount.amount($0, token: token) } ?? "--"
+            return .init(title: token.symbol, hint: balance, icon: "dollarsign", showsHint: true) {
+                // Discover, as the half sheet did on opening (every address through 20 past the
+                // last); the From step waits on it. One that ran in the last 5 minutes counts.
+                Task { @MainActor in await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
+                dollarSendToken = token
+            }
         }
     }
 
@@ -2642,21 +2608,20 @@ struct ChatDetailView: View {
         // A bot only takes text and Kaspa.
         guard !KaChatBot.isBot(contact.address) else { return items }
         // Dollars (stablecoins): picks which one (kUSDT today), then Send Kaspa's steps.
-        items.append(.init(title: "Send Dollars", hint: "Send dollars (kUSDT) to this contact.", icon: "dollarsign") {
-            composerSheetStep = .dollars
-        })
+        items.append(.init(title: "Send Dollars", hint: "Send dollars (kUSDT) to this contact.", icon: "dollarsign",
+                           next: dollarItems, nextNote: "Which stablecoin are you sending?"))
         // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
         // straight on chain when none is.
-        items.append(.init(title: "Camera", hint: "Take a photo and send it.", icon: "camera") { chooseMedia(.camera) })
-        items.append(.init(title: "Photo", hint: "Pick an image from your library and send it.", icon: "photo") { chooseMedia(.photo) })
+        items.append(mediaItem(.camera, title: "Camera", hint: "Take a photo and send it.", icon: "camera"))
+        items.append(mediaItem(.photo, title: "Photo", hint: "Pick an image from your library and send it.", icon: "photo"))
         // Always on chain: a GIF from your library, made to fit the quality you pick.
         items.append(.init(title: "GIF", hint: "Send an animated GIF from your library.", icon: "play.rectangle.on.rectangle") {
             nextcloudPhotoRequested = false
             gifPickerRequested = true
             showPhotoPickerFromMenu = true
         })
-        items.append(.init(title: "Voice Message", hint: "Record a voice message and send it.", icon: "mic") { chooseMedia(.voice) })
+        items.append(mediaItem(.voice, title: "Voice Message", hint: "Record a voice message and send it.", icon: "mic"))
         if nextcloudService.isConnected {
             items.append(.init(title: "File", hint: "Send any file from your Nextcloud. It shows as a preview.", icon: "doc") {
                 showNextcloudPicker = true
@@ -3763,22 +3728,6 @@ struct ChatDetailView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .background(glassBackground(cornerRadius: 22))
-    }
-
-    // MARK: - Zero-Balance Chat Gate
-
-    /// Shown above the (disabled) composer when the chatting address holds a confirmed 0 KAS -
-    /// shows the address itself (QR + copy) so the user can fund it
-    /// from anywhere. Disappears automatically once `balanceSompi` goes positive (reactive via
-    /// `walletManager.currentWallet`). The card body lives in the shared
-    /// `ZeroBalanceFundingCardView` (bottom of this file), reused by group chats.
-    private var zeroBalanceGateCard: some View {
-        ZeroBalanceFundingCardView(
-            address: myAddress,
-            onCopied: { showToast($0.addressCopiedToastText) }
-        )
-        .padding(.horizontal)
-        .padding(.bottom, 4)
     }
 
     private func clearFeeEstimationState() {
@@ -6434,6 +6383,80 @@ private final class AudioRecorderDelegate: NSObject, AVAudioRecorderDelegate {
         .environmentObject(WalletManager.shared)
         .environmentObject(ContactsManager.shared)
         .environmentObject(SettingsViewModel())
+    }
+}
+
+// MARK: - Chat Funding Banner
+
+/// A chat with nothing on the Chatting Address (owner, 2026-12-05: the card over the composer gated
+/// too much): a slim banner under the chat's header, so every message above stays in view and
+/// tappable, with Show QR (the Chatting Address's full-screen QR, tap anywhere to copy) and Buy
+/// Kaspa (landing on the Chatting Address). 1:1 chats, groups and public chats; the composer stays
+/// off until there's Kaspa, and the banner goes by itself then.
+struct ChatFundingBanner: View {
+    @ObservedObject private var walletManager = WalletManager.shared
+    @State private var showQR = false
+    @State private var showBuyKaspa = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Fund your chatting address to start chatting")
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button {
+                    Haptics.impact(.light)
+                    showQR = true
+                } label: {
+                    Label("Show QR", systemImage: "qrcode")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.16)))
+                }
+                .buttonStyle(.plain)
+                Button {
+                    Haptics.impact(.light)
+                    showBuyKaspa = true
+                } label: {
+                    Label("Buy Kaspa", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 38)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(.regularMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+        )
+        .padding(.horizontal)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
+        .buyKaspaFlow(isPresented: $showBuyKaspa, toChatting: true)
+        .fullScreenCover(isPresented: $showQR) {
+            NavigationStack {
+                Group {
+                    if let address = walletManager.currentWallet?.publicAddress {
+                        ChattingAddressQRView(address: address, balanceSompi: walletManager.currentWallet?.balanceSompi)
+                    }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showQR = false }
+                    }
+                }
+            }
+        }
     }
 }
 

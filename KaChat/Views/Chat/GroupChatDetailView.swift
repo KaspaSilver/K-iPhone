@@ -209,16 +209,7 @@ struct GroupChatDetailView: View {
     @State private var showNextcloudPicker = false
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
-    /// What a choice in the half sheet after the + opens next, run from its onDismiss: a sheet
-    /// presented while another is still closing can be dropped by iOS.
-    @State private var afterPlusSheet: (() -> Void)?
-    /// The half sheet after the +: on chain or via Nextcloud.
-    @State private var plusMediaStep: PlusMediaStep?
-    private struct PlusMediaStep: Identifiable {
-        let kind: ComposerMediaKind
-        var id: String { "\(kind)" }
-    }
-    /// The sender whose avatar was tapped; non-nil presents `senderSheet`.
+    /// The sender whose avatar was tapped; non-nil shows `senderChoices` in the panel.
     @State private var senderSheetTarget: SenderSheetTarget?
     private struct SenderSheetTarget: Identifiable {
         let address: String
@@ -677,6 +668,7 @@ struct GroupChatDetailView: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     // Photo and name open Group Info; the space either side jumps to the
                     // first message.
+                    VStack(spacing: 0) {
                     groupTitleChip
                     .chatHeaderTapBand(
                         onChip: { showInfo = true },
@@ -687,6 +679,14 @@ struct GroupChatDetailView: View {
                         // is measured from BELOW the safe area, so it can never reach the notch.
                         .padding(.top, -52)
                         .padding(.bottom, 2)
+                        // Nothing on the Chatting Address: the banner under the header, as in 1:1
+                        // (owner, 2026-12-05); it stays while its Buy flow is open
+                        if isChattingBalanceZero || buyKaspaFlow.isOpen {
+                            ChatFundingBanner()
+                                .transition(.move(edge: .top).combined(with: .opacity))
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
                 }
                 // Host the compose bar as a real safeAreaInset ON the ScrollView (the mechanism
                 // SwiftUI itself uses for keyboard avoidance), rather than as a sibling below the
@@ -695,19 +695,6 @@ struct GroupChatDetailView: View {
                 // matches 1:1 chat's ChatDetailView fix exactly.
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 0) {
-                        // the card stays while its Buy Kaspa flow is open, or the flow closes with it
-                        if isChattingBalanceZero || buyKaspaFlow.isOpen {
-                            // Zero-balance gate: reading stays fully usable (the card is part
-                            // of the bottom inset, never an overlay on the message list) -
-                            // only composing is blocked. Mirrors 1:1 chat's gate exactly.
-                            ZeroBalanceFundingCardView(
-                                address: myAddress,
-                                onCopied: { showToast($0.addressCopiedToastText, style: .success) }
-                            )
-                            .padding(.horizontal)
-                            .padding(.bottom, 4)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
                         bottomComposeArea
                             .disabled(isChattingBalanceZero)
                             .allowsHitTesting(!isChattingBalanceZero)
@@ -813,6 +800,8 @@ struct GroupChatDetailView: View {
         // chain pushed the type checker past its budget and it failed the whole expression.
         .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
                        choices: PhotoQualitySheet.choices(fees: photoTierFees) { sendPendingPhoto(tier: $0) })
+        .panelQuestion(senderPanelTitle, note: senderSheetTarget?.address ?? "", isPresented: senderPanelShown,
+                       choices: senderChoices(for: senderSheetTarget))
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }
@@ -1595,15 +1584,15 @@ struct GroupChatDetailView: View {
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
         // straight on chain when none is.
         var items: [FloatingActionMenu.Item] = [
-            .init(title: "Camera", hint: "Take a photo and send it to the group.", icon: "camera") { chooseMedia(.camera) },
-            .init(title: "Photo", hint: "Pick an image from your library and send it to the group.", icon: "photo") { chooseMedia(.photo) },
+            mediaItem(.camera, title: "Camera", hint: "Take a photo and send it to the group.", icon: "camera"),
+            mediaItem(.photo, title: "Photo", hint: "Pick an image from your library and send it to the group.", icon: "photo"),
             // Always on chain: a GIF from your library, made to fit the quality you pick.
             .init(title: "GIF", hint: "Send an animated GIF from your library to the group.", icon: "play.rectangle.on.rectangle") {
                 nextcloudPhotoRequested = false
                 gifPickerRequested = true
                 showPhotoPicker = true
             },
-            .init(title: "Voice Message", hint: "Record a voice message and send it to the group.", icon: "mic") { chooseMedia(.voice) },
+            mediaItem(.voice, title: "Voice Message", hint: "Record a voice message and send it to the group.", icon: "mic"),
         ]
         if nextcloudService.isConnected {
             items.append(.init(title: "File", hint: "Send any file from your Nextcloud. It shows as a preview.", icon: "doc") {
@@ -1613,127 +1602,74 @@ struct GroupChatDetailView: View {
         return items
     }
 
-    private func chooseMedia(_ kind: ComposerMediaKind) {
-        if nextcloudService.isConnected {
-            plusMediaStep = PlusMediaStep(kind: kind)
-        } else {
-            startMedia(kind, viaNextcloud: false)
+    /// Camera, Photo or Voice Message in the + panel: with Nextcloud connected, on chain or via
+    /// Nextcloud is asked next in the same panel (owner, 2026-12-05; a half sheet before); without
+    /// one, it goes straight on chain.
+    private func mediaItem(_ kind: ComposerMediaKind, title: String, hint: String, icon: String) -> FloatingActionMenu.Item {
+        guard nextcloudService.isConnected else {
+            return .init(title: title, hint: hint, icon: icon) { startMedia(kind, viaNextcloud: false) }
         }
-    }
-
-    /// Runs `next` now, or once the half sheet that's up has gone.
-    private func afterPlusStep(_ next: @escaping () -> Void) {
-        guard plusMediaStep != nil else { next(); return }
-        afterPlusSheet = next
-        plusMediaStep = nil
+        return .init(title: title, hint: hint, icon: icon,
+                     next: ComposerMediaRouteStep.choices(kind: kind, onChainVoiceSeconds: Int(VoiceNoteRecorder.maxOnChainDuration)) { viaNextcloud in
+                         startMedia(kind, viaNextcloud: viaNextcloud)
+                     })
     }
 
     private func startMedia(_ kind: ComposerMediaKind, viaNextcloud: Bool) {
         switch kind {
         case .camera:
-            afterPlusStep { takePhoto(viaNextcloud: viaNextcloud) }
+            takePhoto(viaNextcloud: viaNextcloud)
         case .photo:
             nextcloudPhotoRequested = viaNextcloud
             gifPickerRequested = false
-            afterPlusStep { showPhotoPicker = true }
+            showPhotoPicker = true
         case .voice:
             if MediaAccess.microphone.isDenied {
-                afterPlusStep { deniedMediaAccess = .microphone }
+                deniedMediaAccess = .microphone
                 return
             }
-            plusMediaStep = nil
             feeEstimateSompi = nil
             nextcloudVoiceRequested = viaNextcloud
             recorder.start()
         }
     }
 
-    /// The sender half sheet a tapped avatar opens: what the avatar's popup menu used to offer,
-    /// with a line under each option saying what it does - the same shape as the composer's "+"
-    /// sheet and every other menu in the app that became a sheet. One sheet serves every row.
-    private func senderSheet(for target: SenderSheetTarget) -> some View {
+    /// What a tapped avatar offers (owner, 2026-12-05: the app's panel; a half sheet before), each
+    /// with a line saying what it does, Cancel last (a tap outside). The name and address are its title.
+    private func senderChoices(for target: SenderSheetTarget?) -> [FloatingActionMenu.Item] {
+        guard let target else { return [] }
         let address = target.address
         let isMuted = groupChatService.mutedMemberAddresses(for: group.id).contains(address)
-        // Dismiss first, then act: profile and chat present something of their own, and a sheet
-        // cannot present from underneath one that is still on its way out.
-        func dismissThen(_ action: @escaping () -> Void) {
-            senderSheetTarget = nil
-            DispatchQueue.main.async(execute: action)
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "View Profile", hint: "Their profile, .kachat name and address.", icon: "person.crop.circle",
+                  showsHint: true) { viewProfile(address) },
+        ]
+        if !target.isOwnMessage {
+            items.append(.init(title: "Open Chat", hint: "Message them directly, one to one.", icon: "bubble.left.and.bubble.right",
+                               showsHint: true) { openChat(with: address) })
+            items.append(.init(title: "Send Kaspa", hint: "Open your chat with them in payment mode.", icon: "k.circle",
+                               image: "KaspaLogo", showsHint: true) { openChat(with: address, paymentMode: true) })
         }
-        return VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text(target.isOwnMessage ? "You" : displayName(for: address))
-                    .font(.headline)
-                Text(address)
-                    .font(.caption.monospaced())
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: "View Profile",
-                subtitle: "Their profile, .kachat name and address.",
-                systemImage: "person.crop.circle"
-            ) {
-                dismissThen { viewProfile(address) }
-            }
-            if !target.isOwnMessage {
-                ActionSheetRow(
-                    title: "Open Chat",
-                    subtitle: "Message them directly, one to one.",
-                    systemImage: "bubble.left.and.bubble.right"
-                ) {
-                    dismissThen { openChat(with: address) }
-                }
-                ActionSheetRow(
-                    title: "Send Kaspa",
-                    subtitle: "Open your chat with them in payment mode.",
-                    systemImage: "k.circle",
-                    customIcon: Image("KaspaLogo")
-                ) {
-                    dismissThen { openChat(with: address, paymentMode: true) }
-                }
-            }
-            ActionSheetRow(
-                title: "Copy Address",
-                subtitle: "Copy their Kaspa address.",
-                systemImage: "doc.on.doc"
-            ) {
-                senderSheetTarget = nil
-                copyAddress(address)
-            }
-            if !target.isOwnMessage {
-                ActionSheetRow(
-                    title: isMuted ? "Unmute User" : "Mute User",
-                    subtitle: isMuted
-                        ? "Get notified for their messages again."
-                        : "Their messages still show, but never notify you.",
-                    systemImage: isMuted ? "speaker.wave.2" : "speaker.slash"
-                ) {
-                    senderSheetTarget = nil
-                    muteSender(address)
-                }
-                ActionSheetRow(
-                    title: "Hide User",
-                    subtitle: "Stop seeing their messages in this group. Undo it in Group Info.",
-                    systemImage: "eye.slash",
-                    tint: .red
-                ) {
-                    senderSheetTarget = nil
-                    hideSender(address)
-                }
-            }
-
-            Spacer(minLength: 0)
+        items.append(.init(title: "Copy Address", hint: "Copy their Kaspa address.", icon: "doc.on.doc",
+                           showsHint: true) { copyAddress(address) })
+        if !target.isOwnMessage {
+            items.append(.init(title: isMuted ? "Unmute User" : "Mute User",
+                               hint: isMuted ? "Get notified for their messages again." : "Their messages still show, but never notify you.",
+                               icon: isMuted ? "speaker.wave.2" : "speaker.slash", showsHint: true) { muteSender(address) })
+            items.append(.init(title: "Hide User", hint: "Stop seeing their messages in this group. Undo it in Group Info.",
+                               icon: "eye.slash", isDestructive: true, showsHint: true) { hideSender(address) })
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        items.append(.init(title: "Cancel", icon: "xmark", startsGroup: true))
+        return items
+    }
+
+    private var senderPanelTitle: String {
+        guard let target = senderSheetTarget else { return "" }
+        return target.isOwnMessage ? "You" : displayName(for: target.address)
+    }
+
+    private var senderPanelShown: Binding<Bool> {
+        Binding(get: { senderSheetTarget != nil }, set: { if !$0 { senderSheetTarget = nil } })
     }
 
     private var plusMenu: some View {
@@ -1747,18 +1683,6 @@ struct GroupChatDetailView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text("More options"))
         .panelMenuPress(plusPanel, placement: .above, onOpen: { isComposerFocused = false }) { plusItems }
-        .sheet(item: $plusMediaStep, onDismiss: {
-            let next = afterPlusSheet
-            afterPlusSheet = nil
-            next?()
-        }) { step in
-            ComposerMediaRouteStep(kind: step.kind, onChainVoiceSeconds: Int(VoiceNoteRecorder.maxOnChainDuration), onChoose: { viaNextcloud in
-                startMedia(step.kind, viaNextcloud: viaNextcloud)
-            }, onCancel: { plusMediaStep = nil })
-            .fittedSheetDetent(estimate: 330)
-            .presentationDragIndicator(.visible)
-        }
-        .sheet(item: $senderSheetTarget) { senderSheet(for: $0) }
         .photosPicker(
             isPresented: $showPhotoPicker,
             selection: $photoPickerItem,
@@ -2859,8 +2783,8 @@ private struct GroupMessageBubbleRow: View, Equatable {
     let onCopyAddress: (String) -> Void
     let onHideSender: (String) -> Void
     let onMuteSender: (String) -> Void
-    /// Tapping the avatar. The parent presents the sender half sheet for this address (see
-    /// `GroupChatDetailView.senderSheet`); the row itself no longer owns a menu.
+    /// Tapping the avatar. The parent shows the sender's choices in the panel for this address (see
+    /// `GroupChatDetailView.senderChoices`); the row itself no longer owns a menu.
     let onAvatarTap: (String) -> Void
     let onRetry: () -> Void
     let onReply: () -> Void
@@ -3966,9 +3890,8 @@ private struct AddGroupMembersView: View {
     @State private var searchText = ""
     @State private var selectedAddresses: Set<String> = []
     @State private var isAdding = false
+    /// "Add members?" in the app's panel (owner, 2026-12-05; a half sheet before).
     @State private var showAddConfirm = false
-    /// Add was tapped on the confirm sheet: the members are added once that sheet is gone.
-    @State private var addConfirmed = false
     /// The steps of adding, on their own half sheet (owner, 2026-11-24).
     @State private var addProgress: GroupActionProgress?
     @State private var addedAll = false
@@ -4044,6 +3967,17 @@ private struct AddGroupMembersView: View {
         resolvedDomainName = resolution.display
         selectedTLD = resolution.tld
         domainNotFound = nil
+    }
+
+    /// What "Add members" asks: how many, then what it costs (already localized).
+    private var addConfirmNote: String {
+        guard showAddConfirm else { return "" }
+        let k = selectedAddresses.count
+        let message = k == 1
+            ? AppLocalization.string("Add 1 member to the group?")
+            : String(format: AppLocalization.string("Add %lld members to the group?"), k)
+        let feeLine = addFeeSuffix().trimmingCharacters(in: .whitespacesAndNewlines)
+        return feeLine.isEmpty ? message : message + "\n\n" + feeLine
     }
 
     /// Estimated total fee for adding the selected members (each add rotates the group key).
@@ -4218,24 +4152,12 @@ private struct AddGroupMembersView: View {
                 }
             }
         }
-        // A half sheet, then the progress of every add (owner, 2026-11-24).
-        .sheet(isPresented: $showAddConfirm, onDismiss: {
-            if addConfirmed {
-                addConfirmed = false
-                addSelected()
-            }
-        }) {
-            let k = selectedAddresses.count
-            GroupActionConfirmSheet(
-                title: "Add members",
-                message: k == 1
-                    ? AppLocalization.string("Add 1 member to the group?")
-                    : String(format: AppLocalization.string("Add %lld members to the group?"), k),
-                feeLine: addFeeSuffix().trimmingCharacters(in: .whitespacesAndNewlines),
-                confirmTitle: "Add",
-                onConfirm: { addConfirmed = true }
-            )
-        }
+        // The app's panel (owner, 2026-12-05; a half sheet from 2026-11-24), then the progress of
+        // every add on its half sheet.
+        .panelQuestion("Add members", note: addConfirmNote, isPresented: $showAddConfirm, choices: [
+            .init(title: "Add", icon: "person.badge.plus") { addSelected() },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
         .sheet(item: $addProgress) { progress in
             GroupActionProgressSheet(progress: progress) {
                 addProgress = nil

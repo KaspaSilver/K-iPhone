@@ -14,11 +14,13 @@ struct PortfolioCardModel: Identifiable {
 }
 
 /// The portfolio whose gear was tapped, captured by value at that moment (id AND the name shown
-/// on that card). The sheet is built from this snapshot, and the destructive action only ever uses
-/// the snapshot's id, so the card whose gear was tapped is the card that gets acted on.
+/// on that card). The panel and its sheet are built from this snapshot, and the destructive action
+/// only ever uses the snapshot's id, so the card whose gear was tapped is the card that gets acted on.
 private struct PressedPortfolio: Identifiable, Equatable {
     let id: UUID
     let name: String
+    /// What its sheet is for: the gear's panel picked it.
+    var mode: PortfolioActionsSheet.Mode = .rename
 }
 
 /// Robinhood-style portfolio switcher: a horizontally-scrollable row of always-visible cards
@@ -35,11 +37,13 @@ struct PortfolioPickerHeader: View {
     let onDelete: (UUID) -> Void
     /// Commits a drag-and-drop reorder; the argument is the full list of ids in their new order.
     let onReorder: ([UUID]) -> Void
+    /// The gear's panel (2026-12-05; a half sheet before): Rename, Reorder Portfolios, Delete. The
+    /// page draws it with `PanelMenuOverlay`.
+    let menu: PanelMenu
 
     @State private var showAddSheet = false
     @State private var newPortfolioName = ""
-    /// The card whose settings sheet is open. Everything that sheet offers - rename, reorder,
-    /// delete - happens inside it, so the gear is the only presentation any card starts.
+    /// The card whose Rename or Reorder sheet is open, picked in its gear's panel.
     @State private var pressedPortfolio: PressedPortfolio?
 
     private var canAddMore: Bool { portfolios.count < PortfolioManager.maxPortfolios }
@@ -55,9 +59,9 @@ struct PortfolioPickerHeader: View {
                     showAddSheet = false
                 }
             }
-            // One half-height sheet for the whole card menu, matching the app's other choosers
-            // sheet. `.sheet(item:)` rather than a boolean: the sheet is built FROM the tapped
-            // card's own snapshot, so it can never be handed a different portfolio.
+            // Rename and Reorder, picked in the gear's panel. `.sheet(item:)` rather than a
+            // boolean: the sheet is built FROM the tapped card's own snapshot, so it can never be
+            // handed a different portfolio.
             .sheet(item: $pressedPortfolio) { target in
                 PortfolioActionsSheet(
                     target: target,
@@ -65,11 +69,40 @@ struct PortfolioPickerHeader: View {
                     formatCurrency: formatCurrency,
                     cardModel: cardModel,
                     onRename: onRename,
-                    onDelete: onDelete,
                     onReorder: onReorder
                 )
                 .presentationDetents([.medium, .large])
             }
+    }
+
+    /// A card's gear: Rename, Reorder Portfolios (with another to order it among), and Delete, which
+    /// asks in the same panel first. Built from the tapped card's own snapshot.
+    private func menuItems(for target: PressedPortfolio, hasOthers: Bool) -> [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Rename", icon: "pencil") {
+                var sheet = target
+                sheet.mode = .rename
+                pressedPortfolio = sheet
+            }
+        ]
+        if hasOthers {
+            items.append(.init(title: "Reorder Portfolios", icon: "arrow.up.arrow.down") {
+                var sheet = target
+                sheet.mode = .reorder
+                pressedPortfolio = sheet
+            })
+        }
+        let delete = String(format: AppLocalization.string("Delete '%@'"), locale: AppLocalization.locale, target.name)
+        let warning = String(format: AppLocalization.string("'%@' and its transactions will be deleted. This can't be undone."),
+                             locale: AppLocalization.locale, target.name)
+        items.append(.init(title: delete, icon: "trash", isDestructive: true, next: [
+            .init(title: "Delete Portfolio", icon: "trash", isDestructive: true) {
+                // Last line of defence: only delete if that exact id is still in the list.
+                guard PortfolioManager.shared.portfolios.contains(where: { $0.id == target.id }) else { return }
+                onDelete(target.id)
+            }
+        ], nextNote: warning))
+        return items
     }
 
     // MARK: - State A: expanded cards
@@ -105,13 +138,14 @@ struct PortfolioPickerHeader: View {
             // its context menu - the sheet only covers the lower half, so the card it belongs to
             // is still on screen and worth identifying.
             isMenuTarget: pressedPortfolio?.id == portfolio.id,
+            hasOtherPortfolios: portfolios.count > 1,
+            menu: menu,
             onTap: {
                 Haptics.impact(.light)
                 onSelect(portfolio.id)
             },
-            onEdit: {
-                Haptics.impact(.light)
-                pressedPortfolio = PressedPortfolio(id: portfolio.id, name: portfolio.name)
+            menuItems: {
+                menuItems(for: PressedPortfolio(id: portfolio.id, name: portfolio.name), hasOthers: portfolios.count > 1)
             }
         )
         // Lets SwiftUI skip the cards whose inputs did not change when one card's press state does.
@@ -168,31 +202,27 @@ struct PortfolioPickerHeader: View {
     }
 }
 
-/// Everything a portfolio card's gear offers, in one half-height sheet.
+/// Rename or Reorder, picked in a portfolio card's gear panel (Delete asks in the panel itself).
 ///
-/// Rename, reorder and delete all happen HERE rather than each opening its own presentation. That
-/// is partly the requested shape and partly a correctness property: the sheet is built from the
-/// tapped card's own snapshot, so every action inside it acts on that portfolio, with nothing in
-/// between that could resolve to another one.
+/// Built from the tapped card's own snapshot, so what it does acts on that portfolio, with nothing
+/// in between that could resolve to another one.
 private struct PortfolioActionsSheet: View {
     let target: PressedPortfolio
     let portfolios: [Portfolio]
     let formatCurrency: (Double) -> String
     let cardModel: (Portfolio) -> PortfolioCardModel
     let onRename: (UUID, String) -> Void
-    let onDelete: (UUID) -> Void
     let onReorder: ([UUID]) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
-    private enum Mode {
-        case menu, rename, reorder, confirmDelete
+    enum Mode {
+        case rename, reorder
     }
 
-    @State private var mode: Mode = .menu
     @State private var renameText: String
     /// Working copy for the drag. Seeded on appear - re-seeding every render would fight the drag.
-    @State private var reorderDraft: [Portfolio] = []
+    @State private var reorderDraft: [Portfolio]
 
     init(
         target: PressedPortfolio,
@@ -200,7 +230,6 @@ private struct PortfolioActionsSheet: View {
         formatCurrency: @escaping (Double) -> String,
         cardModel: @escaping (Portfolio) -> PortfolioCardModel,
         onRename: @escaping (UUID, String) -> Void,
-        onDelete: @escaping (UUID) -> Void,
         onReorder: @escaping ([UUID]) -> Void
     ) {
         self.target = target
@@ -208,14 +237,10 @@ private struct PortfolioActionsSheet: View {
         self.formatCurrency = formatCurrency
         self.cardModel = cardModel
         self.onRename = onRename
-        self.onDelete = onDelete
         self.onReorder = onReorder
         _renameText = State(initialValue: target.name)
+        _reorderDraft = State(initialValue: portfolios)
     }
-
-    /// There is nothing to reorder with only one card. The last one can still be deleted (owner,
-    /// 2026-12-01): Portfolio's + then asks for a new one first.
-    private var hasOtherPortfolios: Bool { portfolios.count > 1 }
 
     private var trimmedRename: String {
         renameText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -230,54 +255,22 @@ private struct PortfolioActionsSheet: View {
         }
     }
 
-    /// The portfolio's own name as typed; the other titles in the app's language.
     private var title: Text {
-        switch mode {
-        case .menu: return Text(verbatim: target.name)
+        switch target.mode {
         case .rename: return Text("Rename")
         case .reorder: return Text("Reorder")
-        case .confirmDelete: return Text("Delete Portfolio")
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        switch mode {
-        case .menu: menuList
+        switch target.mode {
         case .rename: renameForm
         case .reorder: reorderList
-        case .confirmDelete: deleteConfirmation
         }
     }
 
     // MARK: - Modes
-
-    private var menuList: some View {
-        Form {
-            Section {
-                Button {
-                    renameText = target.name
-                    mode = .rename
-                } label: {
-                    Label("Rename", systemImage: "pencil")
-                }
-                if hasOtherPortfolios {
-                    Button {
-                        reorderDraft = portfolios
-                        mode = .reorder
-                    } label: {
-                        Label("Reorder Portfolios", systemImage: "arrow.up.arrow.down")
-                    }
-                }
-                Button(role: .destructive) {
-                    mode = .confirmDelete
-                } label: {
-                    Label("Delete '\(target.name)'", systemImage: "trash")
-                }
-            }
-        }
-        .tint(.accentColor)
-    }
 
     private var renameForm: some View {
         Form {
@@ -317,40 +310,15 @@ private struct PortfolioActionsSheet: View {
         .environment(\.editMode, .constant(.active))
     }
 
-    private var deleteConfirmation: some View {
-        Form {
-            Section {
-                Button(role: .destructive) {
-                    // Last line of defence: only delete if that exact id is still in the list.
-                    guard portfolios.contains(where: { $0.id == target.id }) else {
-                        dismiss()
-                        return
-                    }
-                    onDelete(target.id)
-                    dismiss()
-                } label: {
-                    Label("Delete '\(target.name)'", systemImage: "trash")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } footer: {
-                Text("'\(target.name)' and its transactions will be deleted. This can't be undone.")
-            }
-        }
-    }
-
     // MARK: - Toolbar
 
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            // From a sub-mode this steps back to the menu rather than closing outright, so a
-            // mis-tap costs one tap instead of closing the sheet outright.
-            Button(mode == .menu ? "Cancel" : "Back") {
-                if mode == .menu { dismiss() } else { mode = .menu }
-            }
+            Button("Cancel") { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
-            switch mode {
+            switch target.mode {
             case .rename:
                 Button("Save") {
                     onRename(target.id, trimmedRename)
@@ -362,8 +330,6 @@ private struct PortfolioActionsSheet: View {
                     onReorder(reorderDraft.map(\.id))
                     dismiss()
                 }
-            case .menu, .confirmDelete:
-                EmptyView()
             }
         }
     }
@@ -380,18 +346,24 @@ private struct PortfolioCardView: View, Equatable {
     let changePercent: Double?
     let isActive: Bool
     let isMenuTarget: Bool
+    /// Its gear's panel offers Reorder Portfolios: compared, since its choices are built from it.
+    let hasOtherPortfolios: Bool
+    /// The gear's panel, drawn over the page (`PanelMenuOverlay`).
+    let menu: PanelMenu
     let onTap: () -> Void
-    let onEdit: () -> Void
+    let menuItems: () -> [FloatingActionMenu.Item]
 
     /// The closures are excluded deliberately: they are rebuilt every time the header renders and
     /// would never compare equal, which would defeat the comparison entirely. They only ever read
-    /// the header's `@State`, whose storage is stable across renders.
+    /// the header's `@State`, whose storage is stable across renders, and what is compared here.
     static func == (lhs: PortfolioCardView, rhs: PortfolioCardView) -> Bool {
         lhs.portfolio == rhs.portfolio
             && lhs.valueText == rhs.valueText
             && lhs.changePercent == rhs.changePercent
             && lhs.isActive == rhs.isActive
             && lhs.isMenuTarget == rhs.isMenuTarget
+            && lhs.hasOtherPortfolios == rhs.hasOtherPortfolios
+            && lhs.menu === rhs.menu
     }
 
     private var isPositive: Bool { (changePercent ?? 0) >= 0 }
@@ -407,17 +379,18 @@ private struct PortfolioCardView: View, Equatable {
                     .foregroundColor(isActive ? .primary : .secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
-                Button(action: onEdit) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        // A deliberately generous target: the glyph alone is far below the
-                        // comfortable minimum on a card this size.
-                        .frame(width: 26, height: 26)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Edit \(portfolio.name)"))
+                // The app's panel (2026-12-05; a half sheet before): tap it, or hold it and slide
+                // to a choice.
+                Image(systemName: "gearshape.fill")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    // A deliberately generous target: the glyph alone is far below the
+                    // comfortable minimum on a card this size.
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel(Text("Edit \(portfolio.name)"))
+                    .accessibilityAddTraits(.isButton)
+                    .panelMenuPress(menu, placement: .card, items: menuItems)
             }
             // Cancels the button's own frame padding so the title still sits where it did.
             .padding(.trailing, -6)

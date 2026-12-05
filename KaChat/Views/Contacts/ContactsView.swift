@@ -228,7 +228,7 @@ struct ChattingAddressManageView: View {
     /// (a tapped address-activity notification).
     var showsSendReceive = false
 
-    /// The tapped transaction, while its action chooser is up.
+    /// The tapped transaction, while its actions are up (`transactionActionsPanel`).
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
 
     @EnvironmentObject var chatService: ChatService
@@ -358,6 +358,8 @@ struct ChattingAddressManageView: View {
             .padding(.bottom, 16)
             }
         }
+        // a tapped transaction's actions, over the whole page
+        .transactionActionsPanel($transactionActionTarget, address: address, onOpenExplorer: { openInExplorer($0) })
         .sheet(isPresented: $showReceiveSheet) {
             NavigationStack {
                 ChattingAddressQRView(address: address, balanceSompi: balanceSompi)
@@ -457,15 +459,6 @@ struct ChattingAddressManageView: View {
             }
         }
         .listStyle(.insetGrouped)
-        // The menu is a sheet rather than a confirmation dialog so each option can say what it
-        // does, and so the transaction it applies to stays on screen while you choose.
-        .sheet(item: $transactionActionTarget) { tx in
-            TransactionActionsSheet(
-                transaction: tx,
-                address: address,
-                onOpenExplorer: { openInExplorer(tx) }
-            )
-        }
         .refreshable {
             await loadTransactions()
         }

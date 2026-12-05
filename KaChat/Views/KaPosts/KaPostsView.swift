@@ -177,16 +177,14 @@ private struct KaPostsUnavailableProfile: View {
                 .padding(.bottom, 24)
             }
             .background(Color(.systemGroupedBackground).ignoresSafeArea())
-            .sheet(isPresented: $showLogOutConfirm) {
-                ConfirmActionSheet(
-                    title: "Log Out",
-                    confirmTitle: "Log Out",
-                    confirmSubtitle: "Signs out of this account. Wallet and message data stay on this device.",
-                    confirmSystemImage: "rectangle.portrait.and.arrow.right"
-                ) {
-                    Task { await WalletManager.shared.logout() }
-                }
-            }
+            // asked in the app's panel (owner, 2026-12-05; a half sheet before)
+            .panelQuestion("Log Out", note: "Signs out of this account. Wallet and message data stay on this device.",
+                           isPresented: $showLogOutConfirm, choices: [
+                               .init(title: "Log Out", icon: "rectangle.portrait.and.arrow.right", isDestructive: true) {
+                                   Task { await WalletManager.shared.logout() }
+                               },
+                               .init(title: "Cancel", hint: "Leave everything as it is.", icon: "xmark"),
+                           ])
                 .navigationTitle("Profile")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -547,8 +545,6 @@ struct KaPostsView: View {
     /// Followers/Following list opened from the OPEN poster profile's counts.
     @State private var posterProfileFollowListKind: KaPostsFollowListView.Kind?
     @State private var isLoadingPosterProfile = false
-    /// Repost tapped on an on-chain post: choose plain repost vs quote.
-    @State private var repostDialogTarget: DraftPost?
     @State private var quoteComposerTarget: DraftPost?
     /// Quote tapped from INSIDE the poster-profile sheet, and from INSIDE an open thread.
     /// A view can only present one sheet at a time, so `feedLayer`'s `$quoteComposerTarget`
@@ -918,32 +914,6 @@ struct KaPostsView: View {
             // frame or two on every open (owner, 2026-11-25).
             postDetailSheet(postId: threadStack.contains(target.id) ? (threadStack.last ?? target.id) : target.id)
                 .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
-        }
-        // Half sheet rather than a confirmation dialog - see RepostActionsSheet.
-        .sheet(item: $repostDialogTarget) { target in
-            RepostActionsSheet(
-                onRepost: {
-                    // Held for 5s with an always-visible undo TOAST (plus the icon countdown).
-                    let key = "repost:\(target.id)"
-                    if target.repostedByMe {
-                        showUndoToast(key: key, postId: target.id, label: "Removing repost")
-                        scheduler.schedule(key: key) {
-                            clearUndoToast(key: key)
-                            // The fork's `unquote` counter-action nets the repost out on the
-                            // indexer (the chain keeps both transactions).
-                            performUnrepost(target)
-                        }
-                    } else {
-                        showUndoToast(key: key, postId: target.id, label: "Reposting")
-                        scheduler.schedule(key: key) {
-                            clearUndoToast(key: key)
-                            performRepost(target: target, text: nil, localQuoteId: nil)
-                        }
-                    }
-                },
-                onQuote: { quoteComposerTarget = target },
-                isReposted: target.repostedByMe
-            )
         }
         .fullScreenCover(item: $engagementTarget) { target in
             KaPostEngagementView(post: target)
@@ -3950,10 +3920,45 @@ struct KaPostsView: View {
     /// the demo-era local toggle.
     private func handleRepostTap(_ post: DraftPost) {
         if post.remoteId != nil, post.posterPubkey != nil {
-            repostDialogTarget = post
+            askRepost(post)
         } else {
             toggleRepost(post)
         }
+    }
+
+    /// Repost as it is (or take it back), or quote it: the app's panel in the middle of the screen
+    /// (owner, 2026-12-05; a half sheet before).
+    private func askRepost(_ target: DraftPost) {
+        let reposted = target.repostedByMe
+        KaPostPanel.shared.ask(reposted ? "Reposted" : "Repost", note: "", choices: [
+            .init(title: reposted ? "Undo Repost" : "Repost",
+                  hint: reposted ? "Removes it from your profile." : "Shares it to your followers as-is.",
+                  icon: reposted ? "arrow.uturn.backward" : "arrow.2.squarepath",
+                  isDestructive: reposted, showsHint: true) {
+                // Held for 5s with an always-visible undo TOAST (plus the icon countdown).
+                let key = "repost:\(target.id)"
+                if reposted {
+                    showUndoToast(key: key, postId: target.id, label: "Removing repost")
+                    scheduler.schedule(key: key) {
+                        clearUndoToast(key: key)
+                        // The fork's `unquote` counter-action nets the repost out on the
+                        // indexer (the chain keeps both transactions).
+                        performUnrepost(target)
+                    }
+                } else {
+                    showUndoToast(key: key, postId: target.id, label: "Reposting")
+                    scheduler.schedule(key: key) {
+                        clearUndoToast(key: key)
+                        performRepost(target: target, text: nil, localQuoteId: nil)
+                    }
+                }
+            },
+            .init(title: "Quote", hint: "Adds your own words above it.", icon: "quote.bubble", showsHint: true) {
+                quoteComposerTarget = target
+            },
+            // a tap outside is this one
+            .init(title: "Cancel", icon: "xmark"),
+        ])
     }
 
     /// X-style anchored repost menu actions (the cell shows the popover; this runs the choice).
@@ -5249,16 +5254,14 @@ struct KaPostsView: View {
                     ShareProfileSheet(address: address, shareURL: url)
                 }
             }
-            .sheet(isPresented: $showLogOutConfirm) {
-                ConfirmActionSheet(
-                    title: "Log Out",
-                    confirmTitle: "Log Out",
-                    confirmSubtitle: "Signs out of this account. Wallet and message data stay on this device.",
-                    confirmSystemImage: "rectangle.portrait.and.arrow.right"
-                ) {
-                    Task { await WalletManager.shared.logout() }
-                }
-            }
+            // asked in the app's panel (owner, 2026-12-05; a half sheet before)
+            .panelQuestion("Log Out", note: "Signs out of this account. Wallet and message data stay on this device.",
+                           isPresented: $showLogOutConfirm, choices: [
+                               .init(title: "Log Out", icon: "rectangle.portrait.and.arrow.right", isDestructive: true) {
+                                   Task { await WalletManager.shared.logout() }
+                               },
+                               .init(title: "Cancel", hint: "Leave everything as it is.", icon: "xmark"),
+                           ])
             // Comment thread for a post tapped here - presented from this profile's OWN
             // NavigationStack so it stacks above the profile sheet, exactly as the poster
             // profile does it (the top-level $detailTarget cannot present from inside a sheet).
@@ -7188,12 +7191,6 @@ private struct KaPostCellView: View {
         post.remoteId != nil && onViewEngagement != nil
     }
 
-    /// Title, rows, padding - sized to its rows so the sheet is never taller than its content.
-    private var overflowSheetHeight: CGFloat {
-        let rows = (showsPostActivityRow ? 1 : 0) + (showsEditRow ? 1 : 0) + (showsDeleteRow ? 1 : 0) + (isOwnPost ? 0 : 3)
-        return 88 + CGFloat(rows) * 78
-    }
-
     /// Reporting (App Store guideline 1.2, `ContentReport`): the post's id, author and text. Posts
     /// are on a public chain and cannot be taken down by anyone, so the remedies that act at once
     /// are the two rows under this one - Mute and Block remove the author from this reader's
@@ -7210,7 +7207,7 @@ private struct KaPostCellView: View {
 
         """)
         report.send {
-            // Let the half sheet finish dismissing before the alert goes up.
+            // Let whatever was closing finish before the alert goes up.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { unsentReport = report }
         }
     }
@@ -7225,94 +7222,89 @@ private struct KaPostCellView: View {
             : String(format: AppLocalization.string("%lldm left"), locale: AppLocalization.locale, max(minutes, 1))
     }
 
-    /// The three-dots half sheet. Same shape as Address Actions and the other half-sheet menus,
-    /// so a menu is a menu wherever it appears.
-    private var overflowSheet: some View {
-        VStack(spacing: 0) {
-            // Two Texts: a ternary with a String side made "Your post" a String, never looked up.
-            (isOwnPost ? Text("Your post") : Text(displayName))
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 16)
-
-            VStack(spacing: 12) {
-                if showsEditRow {
-                    ActionSheetRow(
-                        title: "Edit",
-                        // ActionSheetRow looks its strings up whole, so a filled-in one is
-                        // formatted here (audit 2026-11-24 #31).
-                        subtitle: String(format: AppLocalization.string("Change the text. Posts can be edited for two hours; after that they stay as they are. %@."), locale: AppLocalization.locale, editWindowText),
-                        systemImage: "pencil"
-                    ) {
-                        showOverflowSheet = false
-                        // Let the half sheet finish dismissing before the cover goes up.
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showEditComposer = true }
-                    }
-                }
-                if showsPostActivityRow {
-                    ActionSheetRow(
-                        title: "Post Activity",
-                        subtitle: "Who liked, disliked, reposted and quoted this post.",
-                        systemImage: "globe"
-                    ) {
-                        showOverflowSheet = false
-                        onViewEngagement?()
-                    }
-                }
-                if showsDeleteRow {
-                    ActionSheetRow(
-                        title: "Delete",
-                        subtitle: "Removes this post everywhere. You have five seconds to undo.",
-                        systemImage: "trash",
-                        tint: .red
-                    ) {
-                        showOverflowSheet = false
-                        onDelete?()
-                    }
-                }
-                if !isOwnPost {
-                    ActionSheetRow(
-                        title: "Report",
-                        subtitle: "Report abusive or objectionable content. Opens an email with this post attached.",
-                        systemImage: "flag",
-                        tint: .red
-                    ) {
-                        showOverflowSheet = false
-                        reportPost()
-                    }
-                    ActionSheetRow(
-                        title: String(format: AppLocalization.string("Mute %@"), locale: AppLocalization.locale, displayName),
-                        subtitle: "Hides their posts everywhere. They can still interact with you.",
-                        systemImage: "speaker.slash"
-                    ) {
-                        showOverflowSheet = false
-                        onMute()
-                    }
-                    ActionSheetRow(
-                        title: String(format: AppLocalization.string("Block %@"), locale: AppLocalization.locale, displayName),
-                        subtitle: "Hides their posts and room messages, and stops them interacting with you.",
-                        systemImage: "hand.raised",
-                        tint: .red
-                    ) {
-                        showOverflowSheet = false
-                        onBlock()
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-
-            Spacer(minLength: 0)
+    /// The ⋮'s choices, in the app's panel growing out of it (owner, 2026-12-05; a half sheet before):
+    /// tap it, or hold it and slide to one. Each says what it does under its name.
+    private var overflowItems: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if showsEditRow {
+            items.append(.init(
+                title: "Edit",
+                // The panel looks its strings up whole, so a filled-in one is formatted here
+                // (audit 2026-11-24 #31).
+                hint: String(format: AppLocalization.string("Change the text. Posts can be edited for two hours; after that they stay as they are. %@."), locale: AppLocalization.locale, editWindowText),
+                icon: "pencil", showsHint: true
+            ) {
+                // a choice runs once the panel is gone (`KaPostPanel`), so the cover can go up
+                showEditComposer = true
+            })
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.bottom, 20)
+        if showsPostActivityRow {
+            items.append(.init(title: "Post Activity", hint: "Who liked, disliked, reposted and quoted this post.",
+                               icon: "globe", showsHint: true) {
+                onViewEngagement?()
+            })
+        }
+        if showsDeleteRow {
+            items.append(.init(title: "Delete", hint: "Removes this post everywhere. You have five seconds to undo.",
+                               icon: "trash", isDestructive: true, showsHint: true) {
+                onDelete?()
+            })
+        }
+        if !isOwnPost {
+            items.append(.init(title: "Report", hint: "Report abusive or objectionable content. Opens an email with this post attached.",
+                               icon: "flag", startsGroup: !items.isEmpty, isDestructive: true, showsHint: true) {
+                reportPost()
+            })
+            items.append(.init(title: String(format: AppLocalization.string("Mute %@"), locale: AppLocalization.locale, displayName),
+                               hint: "Hides their posts everywhere. They can still interact with you.",
+                               icon: "speaker.slash", showsHint: true) {
+                onMute()
+            })
+            items.append(.init(title: String(format: AppLocalization.string("Block %@"), locale: AppLocalization.locale, displayName),
+                               hint: "Hides their posts and room messages, and stops them interacting with you.",
+                               icon: "hand.raised", isDestructive: true, showsHint: true) {
+                onBlock()
+            })
+        }
+        return items
+    }
+
+    /// Repost as it is (or take it back), or quote it: the panel growing out of the Repost button.
+    private var repostItems: [FloatingActionMenu.Item] {
+        let reposted = post.repostedByMe
+        return [
+            .init(title: reposted ? "Undo Repost" : "Repost",
+                  hint: reposted ? "Removes it from your profile." : "Shares it to your followers as-is.",
+                  icon: reposted ? "arrow.uturn.backward" : "arrow.2.squarepath",
+                  isDestructive: reposted, showsHint: true) {
+                onRepostAction?(reposted ? .removeRepost : .repost)
+            },
+            .init(title: "Quote", hint: "Adds your own words above it.", icon: "quote.bubble", showsHint: true) {
+                onRepostAction?(.quote)
+            },
+        ]
+    }
+
+    /// A link tapped in the post: where it goes, then Open or Copy, in the app's panel in the middle of
+    /// the screen (owner, 2026-12-05; a half sheet before). Deciding whether to open a link is reading it.
+    private func askAboutLink(_ url: URL) {
+        KaPostPanel.shared.ask(url.host ?? "", note: KaPostPanel.shownLink(url), choices: [
+            // One of K's links inside a post opens that post here, in-app.
+            .init(title: "Open Link", hint: "Opens in your browser.", icon: "safari") {
+                KaChatLinkRouter.openAnywhere(url)
+            },
+            .init(title: "Copy Link", hint: "Copies the address to your clipboard.", icon: "doc.on.doc") {
+                UIPasteboard.general.string = url.absoluteString
+                Haptics.success()
+            },
+            // a tap outside is this one
+            .init(title: "Cancel", icon: "xmark"),
+        ])
     }
 
     @Environment(\.openURL) private var openURL
-    /// The three-dots half sheet (Post Activity / Mute / Block). A sheet, like every other menu
-    /// in the app, so each option can say what it does; the old popover menu had room for a
-    /// verb and nothing else.
-    @State private var showOverflowSheet = false
+    /// The Repost button, for its panel to grow from.
+    @State private var repostAnchor = KaPostPanelAnchor.Reference()
     /// A report that couldn't go to Mail; non-nil shows `contentReportFallback`.
     @State private var unsentReport: ContentReport?
     /// The 5s undo countdown pills observe the scheduler in their own views
@@ -7362,10 +7354,6 @@ private struct KaPostCellView: View {
     /// did nothing at all. Opening the thread is what tapping the post itself is for.
     @State private var isExpandedInline = false
 
-    /// URL tapped in the post text - drives the Copy / Open option menu.
-    @State private var tappedLinkURL: URL?
-    /// X-style anchored Repost/Quote menu over the repost button.
-    @State private var showRepostMenu = false
     /// The PARENT's openURL handler, captured from the environment ABOVE this cell's own
     /// override - @mention taps forward straight to it (profile open), never the URL dialog.
     @Environment(\.openURL) private var parentOpenURL
@@ -7457,41 +7445,22 @@ private struct KaPostCellView: View {
                         KaPostBellButton(address: post.posterAddress, onTap: toggleBell)
                     }
                     Spacer()
-                    // X-style overflow menu, as a half sheet. Mute: their content disappears
-                    // everywhere but they can still interact with you. Block: content gone AND
-                    // they can't interact (the interaction half becomes real once wiring lands).
-                    Button {
-                        // See LazyImageBubble.setShowImagePreview - a modal-presenting boolean
-                        // flipped from inside a scrolling, gesture-heavy cell; same defensive fix.
-                        var transaction = Transaction()
-                        transaction.disablesAnimations = true
-                        withTransaction(transaction) {
-                            showOverflowSheet = true
+                    // X-style overflow menu, in the app's panel (`overflowItems`). Mute: their
+                    // content disappears everywhere but they can still interact with you. Block:
+                    // content gone AND they can't interact.
+                    KaPostMenuDots(items: { overflowItems })
+                        .frame(width: 30, height: 24)
+                        .contentReportFallback($unsentReport)
+                        .fullScreenCover(isPresented: $showEditComposer) {
+                            KaPostComposerView(
+                                onPost: { text in onEdit?(text) },
+                                editingPost: true,
+                                initialText: post.text
+                            )
                         }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .frame(width: 30, height: 24)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .sheet(isPresented: $showOverflowSheet) {
-                        overflowSheet
-                            .fittedSheetDetent(estimate: overflowSheetHeight)
-                            .presentationDragIndicator(.visible)
-                    }
-                    .contentReportFallback($unsentReport)
-                    .fullScreenCover(isPresented: $showEditComposer) {
-                        KaPostComposerView(
-                            onPost: { text in onEdit?(text) },
-                            editingPost: true,
-                            initialText: post.text
-                        )
-                    }
-                    // A fresh sentAt (an edit landed) gets its own green check even if the
-                    // original post's minute is long over.
-                    .onChange(of: post.sentAt) { _ in sentCheckExpired = false }
+                        // A fresh sentAt (an edit landed) gets its own green check even if the
+                        // original post's minute is long over.
+                        .onChange(of: post.sentAt) { _ in sentCheckExpired = false }
                 }
                 if let bellNote {
                     Text(bellNote)
@@ -7527,7 +7496,7 @@ private struct KaPostCellView: View {
                                 parentOpenURL(components?.url ?? url)
                                 return .handled
                             }
-                            tappedLinkURL = url
+                            askAboutLink(url)
                             return .handled
                         })
                         .lineLimit(parts.isFolded ? 8 : nil)
@@ -7537,21 +7506,6 @@ private struct KaPostCellView: View {
                         // selects does neither reliably - which is why holding a feed post offered
                         // copy-the-whole-thing instead of letting you highlight part of it.
                         .selectableText(isFocused)
-                        // Half sheet rather than a confirmation dialog - see LinkActionsSheet.
-                        .sheet(item: Binding(
-                            get: { tappedLinkURL.map(IdentifiedURL.init) },
-                            set: { if $0 == nil { tappedLinkURL = nil } }
-                        )) { wrapper in
-                            LinkActionsSheet(
-                                url: wrapper.url,
-                                // One of K's links inside a post opens that post here, in-app.
-                                onOpen: { KaChatLinkRouter.openAnywhere(wrapper.url) },
-                                onCopy: {
-                                    UIPasteboard.general.string = wrapper.url.absoluteString
-                                    Haptics.success()
-                                }
-                            )
-                        }
                 }
                 if truncatesLongText && parts.isLong {
                     Button {
@@ -7757,26 +7711,17 @@ private struct KaPostCellView: View {
                     count: post.reposts,
                     tint: post.repostedByMe ? .accentColor : .secondary,
                     action: {
-                        // X-style: a compact anchored menu over the tapped button.
+                        // The app's panel, growing out of the button (owner, 2026-12-05; a half
+                        // sheet before), each choice saying what it does under its name - "Repost"
+                        // and "Quote" as bare words are only obvious once you know the difference.
                         if onRepostAction != nil, post.remoteId != nil, post.posterPubkey != nil {
-                            showRepostMenu = true
+                            KaPostPanel.shared.open(repostItems, from: repostAnchor.view, placement: .card)
                         } else {
                             onRepost()
                         }
                     }
                 )
-                // A half sheet rather than an anchored popover, so the two choices get
-                // room to say what they do - "Repost" and "Quote" as bare words are only
-                // obvious once you already know the difference.
-                .sheet(isPresented: $showRepostMenu) {
-                    RepostActionsSheet(
-                        onRepost: {
-                            onRepostAction?(post.repostedByMe ? .removeRepost : .repost)
-                        },
-                        onQuote: { onRepostAction?(.quote) },
-                        isReposted: post.repostedByMe
-                    )
-                }
+                .background(KaPostPanelAnchor(reference: repostAnchor))
             } countdown: {
                 countdownButton(key: "repost:\(post.id)")
             }
@@ -9964,7 +9909,20 @@ private struct KaPostComposerView: View {
     /// What a reopened draft points at, for saving it again while its source hasn't loaded.
     var keptQuotedRemoteId: String? = nil
     var keptReplyRemoteId: String? = nil
-    @State private var showCloseOptions = false
+    /// The X, for the Save Draft / Discard panel to grow from.
+    @State private var closeAnchor = KaPostPanelAnchor.Reference()
+    /// Closing with something written: keep it in Drafts, or throw it away (a tap outside keeps writing).
+    private var closeChoices: [FloatingActionMenu.Item] {
+        [
+            .init(title: "Save Draft", hint: "Keep it in Drafts to finish later.", icon: "square.and.arrow.down", showsHint: true) {
+                saveDraft()
+                dismiss()
+            },
+            .init(title: "Discard", hint: "Throw this away.", icon: "trash", isDestructive: true, showsHint: true) {
+                dismiss()
+            },
+        ]
+    }
     @ObservedObject private var draftStore = KaPostsDraftStore.shared
     // Poll: two to four options and how long voting stays open.
     @State private var pollEnabled = false
@@ -10082,9 +10040,12 @@ private struct KaPostComposerView: View {
             HStack(spacing: 12) {
                 Button {
                     // Anything written is worth asking about - closing used to throw it away
-                    // silently, which is the whole reason drafts exist.
+                    // silently, which is the whole reason drafts exist. Asked in the app's panel,
+                    // growing out of the X (owner, 2026-12-05; a half sheet before); a tap outside
+                    // keeps writing.
                     if hasUnsavedContent, !editingPost, !editingScheduled {
-                        showCloseOptions = true
+                        KaPostPanel.shared.open(closeChoices, from: closeAnchor.view, placement: .below,
+                                                question: .init(title: "Save this post?", note: ""))
                     } else {
                         dismiss()
                     }
@@ -10096,6 +10057,7 @@ private struct KaPostComposerView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
+                .background(KaPostPanelAnchor(reference: closeAnchor))
                 composerTitle
                     .font(.title3.weight(.bold))
                 Spacer()
@@ -10116,18 +10078,6 @@ private struct KaPostComposerView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 10)
-            // Half sheet rather than a confirmation dialog, matching Android and every other
-            // chooser in the app - and it gives each option room to say what happens to what you
-            // just wrote, which a dialog of bare verbs cannot.
-            .sheet(isPresented: $showCloseOptions) {
-                ComposerCloseOptionsSheet(
-                    onSaveDraft: {
-                        saveDraft()
-                        dismiss()
-                    },
-                    onDiscard: { dismiss() }
-                )
-            }
 
             // @mention autocomplete stays PINNED between the header and the scroll view, so
             // scrolling the post text can never carry the suggestion list out of sight.
@@ -12303,23 +12253,19 @@ struct KaPostsNotificationsView: View {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Clear All") { showClearAllConfirm = true }
                             .disabled(rows(visibleItems).isEmpty)
-                            // on the button, so its popover points at it
-                            .confirmationDialog(
-                                Text("Clear All Notifications?"),
-                                isPresented: $showClearAllConfirm,
-                                titleVisibility: .visible
-                            ) {
-                                Button("Clear All", role: .destructive) { clearAll() }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("They're removed from this list on this phone. New notifications still come in.")
-                            }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }
                     }
                 }
         }
+        // asked in the app's panel (owner, 2026-12-05; the system's dialog before)
+        .panelQuestion("Clear All Notifications?",
+                       note: "They're removed from this list on this phone. New notifications still come in.",
+                       isPresented: $showClearAllConfirm, choices: [
+                           .init(title: "Clear All", icon: "trash", isDestructive: true) { clearAll() },
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
     }
 
     /// Clear All: the wallet's rows go with their ids, KaPost's up to the newest one loaded (the
@@ -13523,5 +13469,266 @@ struct KaPostQuickComposer: View {
             },
             initialText: text
         )
+    }
+}
+
+// MARK: - A post's panels
+
+/// A post's ⋮, its Repost choice, a link tapped in it and the composer's Save Draft / Discard, in the
+/// app's panel (owner, 2026-12-05; half sheets before). A post is drawn on many screens (the feeds, a
+/// post, profiles, Bookmarks, covers over sheets), so the panel is drawn over the whole window, as a held
+/// message's is (`MessageHold`): no screen holds an overlay for it.
+@MainActor
+final class KaPostPanel: ObservableObject {
+    static let shared = KaPostPanel()
+
+    /// Growing out of its button (`open`).
+    let menu = PanelMenu()
+
+    /// In the middle of the screen (`ask`): something with no button to grow from.
+    struct Question {
+        let title: String
+        let note: String
+        let choices: [FloatingActionMenu.Item]
+    }
+    @Published private(set) var question: Question?
+    @Published fileprivate private(set) var asking = false
+
+    private var host: UIHostingController<AnyView>?
+    private weak var source: UIView?
+    /// Between putting the panel over the window and opening it, a turn later.
+    private var opening = false
+    private var watch: AnyCancellable?
+
+    private init() {
+        watch = menu.$isOpen.dropFirst().removeDuplicates().sink { [weak self] open in
+            if !open { self?.closing() }
+        }
+    }
+
+    /// A panel of `items` growing out of `view` (the ⋮, Repost, the composer's X); `question` over them.
+    func open(_ items: [FloatingActionMenu.Item], from view: UIView?, placement: PanelMenu.Placement,
+              question: PanelMenu.Question? = nil) {
+        guard let view, let window = view.window, !items.isEmpty, !menu.isOpen, !asking, !opening else { return }
+        Haptics.impact(.light)
+        source = view
+        opening = true
+        install(in: window)
+        let frame = view.convert(view.bounds, to: nil)
+        let items = items.map(afterClosing)
+        // a turn later, so it grows from its button
+        DispatchQueue.main.async { [self] in
+            opening = false
+            menu.open(items, selected: nil, at: frame, placement: placement, question: question)
+        }
+    }
+
+    /// A question in the middle of the screen. A tap outside is the last choice.
+    func ask(_ title: String, note: String, choices: [FloatingActionMenu.Item]) {
+        guard let window = Self.keyWindow, !choices.isEmpty, !menu.isOpen, !asking, !opening else { return }
+        question = Question(title: title, note: note, choices: choices.map(afterClosing))
+        opening = true
+        install(in: window)
+        DispatchQueue.main.async { [self] in
+            opening = false
+            asking = true
+        }
+    }
+
+    fileprivate func answered() {
+        guard asking else { return }
+        asking = false
+        closing()
+    }
+
+    /// The button it grew from is gone (its post scrolled away, the screen closed): nothing to grow back into.
+    fileprivate func sourceLeft(_ view: UIView) {
+        guard source === view, menu.isOpen else { return }
+        menu.close()
+    }
+
+    /// A link as the panel shows it: whole up to a point, then with its middle cut out. The panel reads
+    /// its text as Markdown, so the marks in it are escaped.
+    static func shownLink(_ url: URL) -> String {
+        var text = url.absoluteString
+        if text.count > 240 { text = String(text.prefix(150)) + "\u{2026}" + String(text.suffix(80)) }
+        var shown = ""
+        for character in text {
+            if "\\*_`[]~".contains(character) { shown.append("\\") }
+            shown.append(character)
+        }
+        return shown
+    }
+
+    private static var keyWindow: UIWindow? {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+    }
+
+    private func install(in window: UIWindow) {
+        if let host, host.view.window === window {
+            host.view.isUserInteractionEnabled = true
+            window.bringSubviewToFront(host.view)
+            return
+        }
+        host?.view.removeFromSuperview()
+        let host = UIHostingController(rootView: AnyView(
+            KaPostPanelHost(panel: self).environment(\.locale, AppLocalization.locale)
+        ))
+        host.view.backgroundColor = .clear
+        host.view.frame = window.bounds
+        host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        host.view.accessibilityViewIsModal = true
+        window.addSubview(host.view)
+        host.view.layoutIfNeeded()
+        self.host = host
+    }
+
+    /// Closed: the screen takes taps again at once, and the panel leaves the window once it has faded.
+    private func closing() {
+        host?.view.isUserInteractionEnabled = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.removeIfIdle() }
+    }
+
+    private func removeIfIdle() {
+        guard !menu.isOpen, !asking, !opening else { return }
+        host?.view.removeFromSuperview()
+        host = nil
+        source = nil
+        question = nil
+    }
+
+    /// A choice runs once the panel is gone: it may open a screen that slides in over a picture of this
+    /// one, which must not have the panel in it.
+    private func afterClosing(_ item: FloatingActionMenu.Item) -> FloatingActionMenu.Item {
+        var item = item
+        let action = item.action
+        item.action = { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                self?.removeIfIdle()
+                action()
+            }
+        }
+        return item
+    }
+}
+
+/// What `KaPostPanel` lays over the window.
+private struct KaPostPanelHost: View {
+    @ObservedObject var panel: KaPostPanel
+
+    var body: some View {
+        Color.clear
+            .overlay { PanelMenuOverlay(menu: panel.menu) }
+            .panelQuestion(panel.question?.title ?? "", note: panel.question?.note ?? "",
+                           isPresented: Binding(get: { panel.asking }, set: { if !$0 { panel.answered() } }),
+                           choices: panel.question?.choices ?? [])
+    }
+}
+
+/// A post's ⋮: tap it, or hold it and slide to a choice (as a card's ⋮, `PanelMenuDots`). In UIKit for
+/// the touches: the feed still scrolls from it, and the post under it isn't opened.
+private struct KaPostMenuDots: UIViewRepresentable {
+    let items: () -> [FloatingActionMenu.Item]
+
+    func makeUIView(context: Context) -> DotsView {
+        let view = DotsView()
+        view.items = items
+        return view
+    }
+
+    func updateUIView(_ view: DotsView, context: Context) {
+        view.items = items
+    }
+
+    final class DotsView: UIView {
+        var items: () -> [FloatingActionMenu.Item] = { [] }
+        private let dots = UIImageView()
+        private var start: CGPoint = .zero
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isAccessibilityElement = true
+            accessibilityTraits = .button
+            accessibilityLabel = AppLocalization.string("More")
+            dots.image = UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(textStyle: .subheadline))
+            dots.tintColor = .secondaryLabel
+            dots.contentMode = .center
+            addSubview(dots)
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(open)))
+            let press = UILongPressGestureRecognizer(target: self, action: #selector(held(_:)))
+            press.minimumPressDuration = 0.22
+            addGestureRecognizer(press)
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            dots.frame = bounds
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil { KaPostPanel.shared.sourceLeft(self) }
+        }
+
+        override func accessibilityActivate() -> Bool {
+            open()
+            return true
+        }
+
+        @objc private func open() {
+            KaPostPanel.shared.open(items(), from: self, placement: .card)
+        }
+
+        @objc private func held(_ press: UILongPressGestureRecognizer) {
+            let menu = KaPostPanel.shared.menu
+            let point = press.location(in: nil)
+            let distance = hypot(point.x - start.x, point.y - start.y)
+            switch press.state {
+            case .began:
+                start = point
+                open()
+            case .changed: menu.slide(to: distance > 16 ? point : nil)
+            case .ended: menu.release(at: distance > 16 ? point : nil, movedAway: distance > 40)
+            // a call or the like: the menu stays, nothing picked
+            case .cancelled: menu.slide(to: nil)
+            default: break
+            }
+        }
+
+        // Not passed on: the post would take the touch as its own tap.
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 0.4 }
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 1 }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { dots.alpha = 1 }
+    }
+}
+
+/// Behind a button, taking no touches: where it is, for a `KaPostPanel` to grow from.
+struct KaPostPanelAnchor: UIViewRepresentable {
+    final class Reference {
+        weak var view: UIView?
+    }
+    let reference: Reference
+
+    func makeUIView(context: Context) -> ProbeView {
+        let view = ProbeView()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .clear
+        reference.view = view
+        return view
+    }
+
+    func updateUIView(_ view: ProbeView, context: Context) {
+        reference.view = view
+    }
+
+    final class ProbeView: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window == nil { KaPostPanel.shared.sourceLeft(self) }
+        }
     }
 }

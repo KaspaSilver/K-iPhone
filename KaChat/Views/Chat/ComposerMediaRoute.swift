@@ -20,51 +20,29 @@ enum ComposerMediaLimits {
     static let nextcloudVoiceSeconds: TimeInterval = 300
 }
 
-/// The half sheet after the + panel's Camera / Photo / Voice Message: on chain, or via Nextcloud.
+/// The + panel's next step after Camera / Photo / Voice Message: on chain, or via Nextcloud
+/// (owner, 2026-12-05: a half sheet before, now rows in the same panel, `FloatingActionMenu.Item.next`).
 /// Shown only while a Nextcloud server is connected.
-struct ComposerMediaRouteStep: View {
+struct ComposerMediaRouteStep {
     let kind: ComposerMediaKind
     /// The on-chain voice cap of the chat that opened this, in seconds: 170 in 1:1 chats, 110 in
     /// groups (`VoiceNotePolicy`). Shown as "Up to 2:50, sent on chain."
     var onChainVoiceSeconds: Int = Int(VoiceNotePolicy.oneToOne.maxSeconds)
-    let onChoose: (_ viaNextcloud: Bool) -> Void
-    let onCancel: () -> Void
 
-    var body: some View {
-        VStack(spacing: 12) {
-            Text(LocalizedStringKey(title))
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetRow(title: onChainTitle, subtitle: onChainSubtitle, systemImage: "link") {
-                onChoose(false)
-            }
-            ActionSheetRow(
-                title: nextcloudTitle,
-                subtitle: nextcloudSubtitle,
-                systemImage: "externaldrive.connected.to.line.below"
-            ) {
-                onChoose(true)
-            }
-
-            Button("Cancel", action: onCancel)
-                .font(.subheadline.weight(.semibold))
-                .padding(.top, 4)
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-
-    private var title: String {
-        switch kind {
-        case .camera: return "Camera"
-        case .photo: return "Photo"
-        case .voice: return "Voice Message"
-        }
+    /// The two choices, for the panel: `choose(true)` is via Nextcloud. The panel's own back row
+    /// (the + choice's name) goes back; a tap outside closes it.
+    static func choices(kind: ComposerMediaKind, onChainVoiceSeconds: Int,
+                        choose: @escaping (_ viaNextcloud: Bool) -> Void) -> [FloatingActionMenu.Item] {
+        let step = ComposerMediaRouteStep(kind: kind, onChainVoiceSeconds: onChainVoiceSeconds)
+        return [
+            .init(title: step.onChainTitle, hint: step.onChainSubtitle, icon: "link", startsGroup: true, showsHint: true) {
+                choose(false)
+            },
+            .init(title: step.nextcloudTitle, hint: step.nextcloudSubtitle, icon: "externaldrive.connected.to.line.below",
+                  showsHint: true) {
+                choose(true)
+            },
+        ]
     }
 
     private var onChainTitle: String {

@@ -42,9 +42,6 @@ struct SettingsView: View {
     @State private var showBackupOverDeleteWarning = false
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @State private var showWipeIncomingConfirmation = false
-    /// What a row of that sheet opens next, run from its onDismiss: a sheet presented while
-    /// another is still closing can be dropped by iOS.
-    @State private var afterResyncOptions: (() -> Void)?
     @State private var showResyncChatPicker = false
     /// Selection handed back by the chat picker sheet; the resync starts from the sheet's
     /// onDismiss so the fullScreenCover is never presented while the sheet is still animating out.
@@ -422,6 +419,11 @@ struct WhoCanMessageView: View {
             // for when messages are missing: it asks first
             Section { wipeAndResyncRow }
         }
+        // the wipe asks in the app's panel, over the whole page (a half sheet before)
+        .panelQuestion("Wipe and re-sync incoming messages?",
+                       // only while a sync is failing; it clears on its own after the next complete sync
+                       note: syncTroubleActive ? "K is having trouble syncing right now. It keeps retrying, and your messages catch up on their own once the connection is back, so you shouldn't need to wipe." : "",
+                       isPresented: $showWipeIncomingConfirmation, choices: resyncChoices)
         // its own: Settings' one is under this page (audit 2026-12-03 L21)
         .toast(message: toastMessage, style: toastStyle)
         .navigationTitle("Storage")
@@ -570,8 +572,8 @@ struct WhoCanMessageView: View {
         }
     }
 
-    /// Settings' wipe-and-resync row. Tapping only opens the half sheet that asks; nothing is wiped
-    /// until a choice there.
+    /// Settings' wipe-and-resync row. Tapping only opens the panel that asks (`storagePage`'s
+    /// `panelQuestion`); nothing is wiped until a choice there.
     private var wipeAndResyncRow: some View {
         Button {
             showWipeIncomingConfirmation = true
@@ -585,16 +587,6 @@ struct WhoCanMessageView: View {
             }
         }
         .disabled(resyncCoordinator.isRunning)
-        // Half sheet, like every other chooser in the app - and a destructive action
-        // is exactly where the consequence deserves a line of its own next to it,
-        // which a dialog of bare verbs under a grey message cannot give it.
-        .sheet(isPresented: $showWipeIncomingConfirmation, onDismiss: {
-            let next = afterResyncOptions
-            afterResyncOptions = nil
-            next?()
-        }) {
-            resyncOptionsSheet
-        }
         .sheet(isPresented: $showResyncChatPicker, onDismiss: {
             if let selection = pendingResyncSelection {
                 pendingResyncSelection = nil
@@ -650,54 +642,22 @@ struct WhoCanMessageView: View {
         messageStoreSize = formatter.string(fromByteCount: bytes)
     }
 
-    /// The re-sync chooser. Three outcomes rather than a yes/no, so it builds its own rows
-    /// instead of reusing ConfirmActionSheet - each one saying what it actually does.
-    private var resyncOptionsSheet: some View {
-        VStack(spacing: 12) {
-            Text("Wipe and re-sync incoming messages?")
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            // Only while a sync is failing. It clears on its own after the next complete sync.
-            if syncTroubleActive {
-                Label("K is having trouble syncing right now. It keeps retrying, and your messages catch up on their own once the connection is back, so you shouldn't need to wipe.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.footnote)
-                    .foregroundColor(.orange)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-
-            ActionSheetRow(
-                title: "Yes, All Chats",
-                subtitle: "Removes every incoming message locally, then re-syncs them from the blockchain. Sent messages and account info are kept.",
-                systemImage: "arrow.triangle.2.circlepath"
-            ) {
-                showWipeIncomingConfirmation = false
+    /// The re-sync question's choices. Three outcomes rather than a yes/no, each saying what it
+    /// actually does; a tap outside is Cancel.
+    private var resyncChoices: [FloatingActionMenu.Item] {
+        [
+            .init(title: "Yes, All Chats",
+                  hint: "Removes every incoming message locally, then re-syncs them from the blockchain. Sent messages and account info are kept.",
+                  icon: "arrow.triangle.2.circlepath", showsHint: true) {
                 IncomingResyncCoordinator.shared.start(scope: .all)
-            }
-            ActionSheetRow(
-                title: "Select Chats...",
-                subtitle: "Pick which chats to wipe and re-sync. Everything else is left alone.",
-                systemImage: "checklist"
-            ) {
-                afterResyncOptions = { showResyncChatPicker = true }
-                showWipeIncomingConfirmation = false
-            }
-            ActionSheetRow(
-                title: "Cancel",
-                subtitle: "Leave your messages as they are.",
-                systemImage: "xmark"
-            ) {
-                showWipeIncomingConfirmation = false
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: syncTroubleActive ? 460 : 380)
-        .presentationDragIndicator(.visible)
+            },
+            .init(title: "Select Chats...",
+                  hint: "Pick which chats to wipe and re-sync. Everything else is left alone.",
+                  icon: "checklist", showsHint: true) {
+                showResyncChatPicker = true
+            },
+            .init(title: "Cancel", hint: "Leave your messages as they are.", icon: "xmark", showsHint: true),
+        ]
     }
 
     private func exportChatHistoryArchive() async {
@@ -4843,46 +4803,43 @@ struct CacheSettingsPage: View {
                 }
             }
             .task { await measureContactPhotos() }
-            .sheet(isPresented: $confirmRemoveContactPhotos) {
-                ConfirmActionSheet(
-                    title: AppLocalization.string("Remove Contact Photos?"),
-                    confirmTitle: AppLocalization.string("Remove"),
-                    confirmSubtitle: String(
-                        format: AppLocalization.string("Frees %@. Saved addresses keep their names; they show the avatar their owner set instead."),
-                        CacheManager.formatted(contactPhotoBytes ?? 0)
-                    ),
-                    confirmSystemImage: "trash"
-                ) {
-                    AddressBookManager.shared.removeAllPhotos()
-                    Task { await measureContactPhotos() }
-                }
-            }
         }
         .navigationTitle("Cache & Photos")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await cache.refreshSizes() }
         .task { await cache.refreshSizes() }
-        .sheet(item: $pendingClear) { category in
-            ConfirmActionSheet(
-                title: String(format: AppLocalization.string("Clear %@?"), category.title),
-                confirmTitle: "Clear",
-                confirmSubtitle: String(format: AppLocalization.string("%@ freed. %@"), CacheManager.formatted(cache.sizes[category] ?? 0), category.detail),
-                confirmSystemImage: "trash"
-            ) {
-                Task { await cache.clear(category) }
-            }
-        }
-        .sheet(isPresented: $showClearAllConfirm) {
-            ConfirmActionSheet(
-                title: "Clear All Cache?",
-                confirmTitle: "Clear All",
-                confirmSubtitle: String(format: AppLocalization.string("Frees %@. Your messages, contacts and keys are not touched."), CacheManager.formatted(cache.totalBytes)),
-                confirmSystemImage: "trash"
-            ) {
-                Task { await cache.clearAll() }
-            }
-        }
+        // Each asks in the app's panel (a half sheet before): what goes, then the choice; a tap
+        // outside is Cancel.
+        .panelQuestion("Remove Contact Photos?",
+                       note: String(format: AppLocalization.string("Frees %@. Saved addresses keep their names; they show the avatar their owner set instead."),
+                                    CacheManager.formatted(contactPhotoBytes ?? 0)),
+                       isPresented: $confirmRemoveContactPhotos, choices: [
+                           .init(title: "Remove", icon: "trash", isDestructive: true) {
+                               AddressBookManager.shared.removeAllPhotos()
+                               Task { await measureContactPhotos() }
+                           },
+                           Self.cancelChoice,
+                       ])
+        .panelQuestion(pendingClear.map { String(format: AppLocalization.string("Clear %@?"), $0.title) } ?? "",
+                       note: pendingClear.map {
+                           String(format: AppLocalization.string("%@ freed. %@"), CacheManager.formatted(cache.sizes[$0] ?? 0), $0.detail)
+                       } ?? "",
+                       isPresented: Binding(get: { pendingClear != nil }, set: { if !$0 { pendingClear = nil } }),
+                       choices: [
+                           .init(title: "Clear", icon: "trash", isDestructive: true) { [category = pendingClear] in
+                               if let category { Task { await cache.clear(category) } }
+                           },
+                           Self.cancelChoice,
+                       ])
+        .panelQuestion("Clear All Cache?",
+                       note: String(format: AppLocalization.string("Frees %@. Your messages, contacts and keys are not touched."), CacheManager.formatted(cache.totalBytes)),
+                       isPresented: $showClearAllConfirm, choices: [
+                           .init(title: "Clear All", icon: "trash", isDestructive: true) { Task { await cache.clearAll() } },
+                           Self.cancelChoice,
+                       ])
     }
+
+    private static var cancelChoice: FloatingActionMenu.Item { .init(title: "Cancel", hint: "Leave everything as it is.", icon: "xmark") }
 
     private func measureContactPhotos() async {
         contactPhotoBytes = await Task.detached(priority: .utility) {

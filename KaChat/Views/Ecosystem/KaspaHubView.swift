@@ -458,9 +458,9 @@ extension Notification.Name {
 
 /// A Kaspa Hub card's link (`.../hub/<slug>`) drawn in a KaPost and its composer, in
 /// KaPost's own card style (as `KaPostPaymentRequestCard`): the card's icon, "Kaspa Hub", its name
-/// and what it holds, and Open, which opens that section in K. Holding it opens a half sheet of
-/// tiles (Copy Link, Open), as every long-press menu in the app. Chats draw the same link as their
-/// internal link card (`KaChatInternalLinkCardView`).
+/// and what it holds, and Open, which opens that section in K. Held, it lifts with the app's panel
+/// (Copy Link, Open), as a held message (`messageActions`; a half sheet of tiles before). Chats draw
+/// the same link as their internal link card (`KaChatInternalLinkCardView`).
 struct KaspaHubLinkCard: View {
     let tab: AppTab
     /// False for the composer's preview: drawn the same, but nothing opens or copies, so a tap
@@ -468,32 +468,18 @@ struct KaspaHubLinkCard: View {
     /// VoiceOver could still activate a button.
     var interactive: Bool = true
 
-    /// Held: its half sheet.
-    @State private var showsActions = false
-
     var body: some View {
         if interactive {
-            Button {
-                // A hold that opened the sheet can also end as a tap on a device; don't open the
-                // card behind its own sheet (as the chat circles guard).
-                guard !showsActions else { return }
-                open()
-            } label: {
-                card
-            }
-            .buttonStyle(.plain)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                    Haptics.impact(.medium)
-                    showsActions = true
-                }
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityHint(Text("Opens it in K."))
-            .accessibilityAction(named: Text("Copy Link")) { copyLink() }
-            .sheet(isPresented: $showsActions) {
-                actionSheet
-            }
+            // A tap opens it; a hold lifts it with its panel (the hold wins over the tap, as on a
+            // message's link card).
+            card
+                .onTapGesture { open() }
+                .messageActions(cornerRadius: 16) { holdActions }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text("Opens it in K."))
+                .accessibilityAction { open() }
+                .accessibilityAction(named: Text("Copy Link")) { copyLink() }
         } else {
             card
                 .accessibilityElement(children: .combine)
@@ -511,36 +497,12 @@ struct KaspaHubLinkCard: View {
         Haptics.success()
     }
 
-    /// The held card's half sheet, as the Hub grid's own (`KaspaHubView.cardActionSheet`).
-    private var actionSheet: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                AppTabIcon(tab: tab, size: 18)
-                Text(LocalizedStringKey(tab.label))
-                    .font(.headline)
-                    .lineLimit(1)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                ActionSheetRow(title: "Copy Link", subtitle: "A link that opens this card in K.", systemImage: "link") {
-                    showsActions = false
-                    copyLink()
-                }
-                ActionSheetRow(title: "Open", subtitle: "Opens this card.", systemImage: "arrow.up.forward.app") {
-                    showsActions = false
-                    open()
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 2))])
-        .presentationDragIndicator(.visible)
+    /// The held card's panel.
+    private var holdActions: [MessageAction] {
+        [
+            MessageAction(title: "Copy Link", subtitle: "A link that opens this card in K.", systemImage: "link") { copyLink() },
+            MessageAction(title: "Open", subtitle: "Opens this card.", systemImage: "arrow.up.forward.app") { open() },
+        ]
     }
 
     private var card: some View {

@@ -217,23 +217,24 @@ struct SwapView: View {
                     showToast(String(format: AppLocalization.string("Added to %@"), portfolio.name))
                 }
             }
-            .confirmationDialog(
-                selectedSwapIds.count == 1
-                    ? AppLocalization.string("Delete this swap?")
-                    : String(format: AppLocalization.string("Delete %lld Swaps?"), locale: AppLocalization.locale, Int64(selectedSwapIds.count)),
-                isPresented: $confirmDeleteSelected,
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
+        }
+        // Buy/Sell History's Delete asks in the app's panel (2026-12-05; an action sheet before),
+        // over the whole stack
+        .panelQuestion(
+            selectedSwapIds.count == 1
+                ? AppLocalization.string("Delete this swap?")
+                : String(format: AppLocalization.string("Delete %lld Swaps?"), locale: AppLocalization.locale, Int64(selectedSwapIds.count)),
+            note: "This only removes it from your local history - it doesn't affect the actual exchange.",
+            isPresented: $confirmDeleteSelected,
+            choices: [
+                .init(title: "Delete", icon: "trash", isDestructive: true) {
                     for id in selectedSwapIds { swapService.deleteSwap(id: id) }
                     selectedSwapIds = []
                     selectingHistory = false
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This only removes it from your local history - it doesn't affect the actual exchange.")
-            }
-        }
+                },
+                .init(title: "Cancel", icon: "xmark")
+            ]
+        )
         // An approved kUSDT trade: "Sending…" over whichever step is showing until the pool
         // answers, then Order Sent (or the order again with the error) (owner, 2026-11-30).
         .overlay {

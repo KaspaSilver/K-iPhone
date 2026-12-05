@@ -42,7 +42,7 @@ struct PortfolioTransactionsView<Header: View>: View {
     /// Bumped to raise the floating +'s choices from here (after creating the first portfolio).
     @State private var actionsRequest = 0
     @State private var showCsvImporter = false
-    /// The transaction a long press is moving to another portfolio, while its sheet is up.
+    /// The transaction a long press is moving to another portfolio, while its panel is up.
     @State private var movingTransaction: PortfolioTransaction?
     @ObservedObject private var portfolioManager = PortfolioManager.shared
     /// Export to / Import from Nextcloud - offered only while an account is connected.
@@ -137,7 +137,6 @@ struct PortfolioTransactionsView<Header: View>: View {
             PortfolioTransactionEditor(viewModel: viewModel, existing: tx)
         }
         .sheet(isPresented: $showCreateFirst) { createFirstPortfolioSheet }
-        .sheet(item: $movingTransaction) { tx in moveSheet(tx) }
         .sheet(isPresented: $showAddAddressSheet) {
             AddPortfolioAddressSheet(viewModel: viewModel) { result in
                 switch result {
@@ -180,6 +179,9 @@ struct PortfolioTransactionsView<Header: View>: View {
             }
         }
         .toast(message: toastMessage, style: toastStyle)
+        .panelQuestion("Move to Portfolio", note: moveNote,
+                       isPresented: Binding(get: { movingTransaction != nil }, set: { if !$0 { movingTransaction = nil } }),
+                       choices: moveChoices)
         .alert(
             selectedIDs.count == 1 ? LocalizedStringKey("Delete 1 Transaction?") : "Delete \(selectedIDs.count) Transactions?",
             isPresented: $showDeleteSelectedConfirm
@@ -495,62 +497,36 @@ struct PortfolioTransactionsView<Header: View>: View {
         return items
     }
 
-    /// Hold a transaction: move it to another portfolio. The row itself sits on top so it's clear
-    /// what is moving; a portfolio that already holds the same on-chain transaction is offered
-    /// but disabled, since moving it there would count it twice.
-    private func moveSheet(_ tx: PortfolioTransaction) -> some View {
+    /// Hold a transaction: move it to another portfolio, in the app's panel (2026-12-05; a half sheet
+    /// before). A portfolio that already holds the same on-chain transaction is offered but does
+    /// nothing, since moving it there would count it twice; it says so under its name.
+    private var moveChoices: [FloatingActionMenu.Item] {
+        guard let tx = movingTransaction else { return [.init(title: "Cancel", icon: "xmark")] }
         let others = portfolioManager.portfolios.filter { $0.id != tx.portfolioId }
+        guard !others.isEmpty else { return [.init(title: "OK", icon: "checkmark")] }
         let alreadyHolding = viewModel.portfolioIdsContaining(sourceTxId: tx.sourceTxId ?? "")
-        return VStack(spacing: 12) {
-            Text("Move to Portfolio")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            // The app's frosted card, as on the option rows below.
-            transactionRow(tx)
-                .padding(14)
-                .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(.regularMaterial)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                        )
-                )
-            if others.isEmpty {
-                Text("Create another portfolio first, then you can move transactions into it.")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 8)
-            } else {
-                ScrollView {
-                    VStack(spacing: 12) {
-                        ForEach(others) { portfolio in
-                            let duplicate = alreadyHolding.contains(portfolio.id)
-                            ActionSheetRow(
-                                title: portfolio.name,
-                                subtitle: duplicate ? "Already has this transaction." : "Move this transaction here.",
-                                systemImage: "folder",
-                                isDisabled: duplicate
-                            ) {
-                                viewModel.moveTransaction(id: tx.id, to: portfolio.id)
-                                movingTransaction = nil
-                                Haptics.success()
-                                showToast(localizedFormat("Moved to %@.", portfolio.name))
-                            }
-                            .opacity(duplicate ? 0.5 : 1)
-                        }
-                    }
-                }
+        let choices = others.map { portfolio -> FloatingActionMenu.Item in
+            let duplicate = alreadyHolding.contains(portfolio.id)
+            return .init(title: portfolio.name,
+                         hint: duplicate ? "Already has this transaction." : "Move this transaction here.",
+                         icon: "folder", showsHint: duplicate) {
+                guard !duplicate else { return }
+                viewModel.moveTransaction(id: tx.id, to: portfolio.id)
+                Haptics.success()
+                showToast(localizedFormat("Moved to %@.", portfolio.name))
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        // a tap outside is the last choice
+        return choices + [.init(title: "Cancel", icon: "xmark", startsGroup: true)]
+    }
+
+    /// With no other portfolio, the panel only says so.
+    private var moveNote: String {
+        guard let tx = movingTransaction,
+              portfolioManager.portfolios.contains(where: { $0.id != tx.portfolioId }) else {
+            return movingTransaction == nil ? "" : "Create another portfolio first, then you can move transactions into it."
+        }
+        return ""
     }
 
     /// No portfolio yet: name one, then the +'s choices open on it.

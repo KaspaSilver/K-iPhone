@@ -67,11 +67,13 @@ struct ChessWaitingRoomView: View {
             .safeAreaInset(edge: .bottom) { leaveButton }
         }
         .interactiveDismissDisabled()
-        .sheet(isPresented: $showLeaveWarning) {
-            leaveSheet
-                .fittedSheetDetent(estimate: 300)
-                .presentationDragIndicator(.visible)
-        }
+        // in the app's panel (a half sheet before); a tap outside keeps waiting
+        .panelQuestion("Leave the queue?",
+                       note: "Leaving means you will no longer be searching for another player. Leaving is one transaction; you can join again any time.",
+                       isPresented: $showLeaveWarning, choices: [
+                           .init(title: "Leave", icon: "figure.walk.departure", isDestructive: true) { leaveQueue() },
+                           .init(title: "Keep waiting", icon: "hourglass"),
+                       ])
         .onAppear { appearedAt = clock.now; check() }
         // An Explorer link waits for the room to close instead of opening behind it (audit 2026-12-01 L17).
         // held while it hands over to the board (`onStarted` opens it 0.4 s after this cover
@@ -156,67 +158,24 @@ struct ChessWaitingRoomView: View {
         .disabled(matchFound || isLeaving || leftByChoice)
     }
 
-    /// The half sheet behind Leave: what leaving means, then Leave or Keep waiting - the same
-    /// shape as the Resign sheet on the board.
-    private var leaveSheet: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "figure.walk.departure")
-                .font(.scaled(size: 34))
-                .foregroundColor(.red)
-                .padding(.top, 28)
-            Text("Leave the queue?")
-                .font(.title3.weight(.bold))
-            Text("Leaving means you will no longer be searching for another player. Leaving is one transaction; you can join again any time.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer(minLength: 0)
-            VStack(spacing: 10) {
-                Button {
-                    guard !isLeaving, !handedOff else { return }
-                    // No room on this phone (the join or create that made it was dropped):
-                    // there's no seat to give back - just close.
-                    guard let tournament else {
-                        showLeaveWarning = false
-                        handedOff = true
-                        onFinished(.quiet)
-                        return
-                    }
-                    isLeaving = true
-                    showLeaveWarning = false
-                    Task {
-                        // Not closed here: a leave that failed (the error shows) keeps the
-                        // player waiting, and one beaten by the last join is a game - `check`
-                        // closes the room, or opens the board, by what the chain says.
-                        if await service.leave(tournament) { leftByChoice = true }
-                        isLeaving = false
-                    }
-                } label: {
-                    Text(isLeaving ? "Leaving…" : "Leave")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.red)
-                        .foregroundColor(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    showLeaveWarning = false
-                } label: {
-                    Text("Keep waiting")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.secondary.opacity(0.15))
-                        .foregroundColor(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
+    /// Leave, picked in the panel behind the Leave button (what leaving means, then Leave or Keep
+    /// waiting - the same shape as Resign on the board): gives the seat back.
+    private func leaveQueue() {
+        guard !isLeaving, !handedOff else { return }
+        // No room on this phone (the join or create that made it was dropped):
+        // there's no seat to give back - just close.
+        guard let tournament else {
+            handedOff = true
+            onFinished(.quiet)
+            return
+        }
+        isLeaving = true
+        Task {
+            // Not closed here: a leave that failed (the error shows) keeps the
+            // player waiting, and one beaten by the last join is a game - `check`
+            // closes the room, or opens the board, by what the chain says.
+            if await service.leave(tournament) { leftByChoice = true }
+            isLeaving = false
         }
     }
 

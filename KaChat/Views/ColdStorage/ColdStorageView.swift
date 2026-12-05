@@ -2422,9 +2422,8 @@ struct ColdStorageAddressTransactionHistoryView: View {
         _transactions = State(initialValue: AddressHistoryMemory.transactions(for: entry.address) ?? [])
     }
 
-    /// The tapped transaction, while its action chooser is up.
+    /// The tapped transaction, while its actions are up (`transactionActionsPanel`).
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
-    @State private var pendingPortfolioCandidate: PortfolioCandidateTransaction?
     /// The transaction being filed into a portfolio, if any - see `AddToPortfolioSheet`.
     @State private var portfolioCandidate: PortfolioCandidateTransaction?
     /// Name of the portfolio just added to, for the confirmation capsule.
@@ -2521,6 +2520,14 @@ struct ColdStorageAddressTransactionHistoryView: View {
             }
         }
         .overlay { PanelMenuOverlay(menu: optionsMenu) }
+        // a tapped transaction's actions, over the whole page
+        .transactionActionsPanel(
+            $transactionActionTarget,
+            address: entry.address,
+            row: { .init(shown($0).info, moved: shown($0).moved) },
+            onOpenExplorer: { openInExplorer($0) },
+            onAddToPortfolio: { portfolioCandidate = $0 }
+        )
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: entry.address, note: "This is the public half of this address. It cannot spend anything.")
         }
@@ -2606,24 +2613,6 @@ struct ColdStorageAddressTransactionHistoryView: View {
             }
         }
         .listStyle(.insetGrouped)
-        // The menu is a sheet rather than a confirmation dialog so each option can say what it
-        // does, and so the transaction it applies to stays on screen while you choose.
-        .sheet(item: $transactionActionTarget, onDismiss: {
-            // Handing the portfolio sheet over only once this one is fully gone. Presenting a
-            // sheet from inside a sheet that is still dismissing drops it on the floor.
-            if let pending = pendingPortfolioCandidate {
-                pendingPortfolioCandidate = nil
-                portfolioCandidate = pending
-            }
-        }) { tx in
-            TransactionActionsSheet(
-                transaction: tx,
-                address: entry.address,
-                row: .init(shown(tx).info, moved: shown(tx).moved),
-                onOpenExplorer: { openInExplorer(tx) },
-                onAddToPortfolio: { pendingPortfolioCandidate = $0 }
-            )
-        }
         .sheet(item: $portfolioCandidate) { candidate in
             AddToPortfolioSheet(candidate: candidate) { portfolio in
                 addedPortfolioName = portfolio.name

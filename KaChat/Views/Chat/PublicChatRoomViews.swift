@@ -278,15 +278,14 @@ private struct PublicRoomNameView: View {
 /// A public chat room's link (`.../broadcast/<room>`) drawn in a post and its composer
 /// (owner, 2026-12-02), in the same card style as `KaspaHubLinkCard`: the room's name and Join, or
 /// Open once it's in your Public Chats. A room not in your list is asked about before it's added
-/// (`KaChatLinkRouter`). Holding it opens a half sheet of tiles (Copy Link, Open). Chats draw the
-/// same link as their internal link card (`KaChatInternalLinkCardView`).
+/// (`KaChatLinkRouter`). Holding it lifts it with the app's panel (Copy Link, Open; owner, 2026-12-05,
+/// `messageActions`, as a held message; a half sheet of tiles before). Chats draw the same link as
+/// their internal link card (`KaChatInternalLinkCardView`).
 struct PublicRoomLinkCard: View {
     let channel: String
     /// False for the composer's preview: drawn the same, but nothing opens or copies, so a tap
     /// there can't leave the post being written.
     var interactive: Bool = true
-
-    @State private var showsActions = false
 
     private var isJoined: Bool {
         PublicChatService.shared.channels.contains { $0.channelName == channel }
@@ -294,23 +293,13 @@ struct PublicRoomLinkCard: View {
 
     var body: some View {
         if interactive {
-            Button {
-                // a hold that opened the sheet can also end as a tap
-                guard !showsActions else { return }
-                open()
-            } label: {
-                card
-            }
-            .buttonStyle(.plain)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.4).onEnded { _ in
-                    Haptics.impact(.medium)
-                    showsActions = true
-                }
-            )
-            .accessibilityElement(children: .combine)
-            .accessibilityAction(named: Text("Copy Link")) { copyLink() }
-            .sheet(isPresented: $showsActions) { actionSheet }
+            card
+                .onTapGesture { open() }
+                .messageActions(cornerRadius: 16) { holdActions }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { open() }
+                .accessibilityAction(named: Text("Copy Link")) { copyLink() }
         } else {
             card
                 .accessibilityElement(children: .combine)
@@ -327,33 +316,12 @@ struct PublicRoomLinkCard: View {
         Haptics.success()
     }
 
-    private var actionSheet: some View {
-        VStack(spacing: 12) {
-            Text(verbatim: "#\(channel)")
-                .font(.headline)
-                .lineLimit(1)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetTiles {
-                ActionSheetRow(title: "Copy Link", subtitle: "Copies the address to your clipboard.", systemImage: "link") {
-                    showsActions = false
-                    copyLink()
-                }
-                ActionSheetRow(title: "Open", subtitle: "Opens it right here in the app.", systemImage: "arrow.up.forward.app") {
-                    showsActions = false
-                    // once the sheet is gone: joining asks in an alert, which can't go up over it
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { open() }
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: 2))])
-        .presentationDragIndicator(.visible)
+    /// What a hold offers, in the panel under the lifted card.
+    private var holdActions: [MessageAction] {
+        [
+            MessageAction(title: "Copy Link", subtitle: "Copies the address to your clipboard.", systemImage: "link") { copyLink() },
+            MessageAction(title: "Open", subtitle: "Opens it right here in the app.", systemImage: "arrow.up.forward.app") { open() },
+        ]
     }
 
     private var card: some View {

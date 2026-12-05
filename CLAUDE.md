@@ -542,6 +542,9 @@ an address to my list if I explicitly added one"):
 - Anything slow before rows are added re-checks the account (parts in 1:1, groups, rooms). Group sends shown go out in
   order (`waitForShownSends`); a message that wasn't sealed goes back to the composer.
 - The push extension applies Who Can Message even with another account's lists; K writes them on a switch and on background.
+- A chat with nothing on the Chatting Address (owner, 2026-12-05) has a slim banner under its header (`ChatFundingBanner`:
+  Show QR, the Chatting Address's full-screen QR, and Buy Kaspa), never a card over the chat; every message stays in view
+  and tappable, and only the composer waits for Kaspa. 1:1, groups and public chats.
 - From K Android's, K Desktop's and the extension's audits (same day): a failed balance read never counts as "nothing funded" (Discover,
   Cold Storage's too); handshake aliases are checked and capped (16 per chat), a held group invite's roots too (8, 128 members);
   link previews refuse names resolving to private, local or CGNAT addresses, redirects included; gift and invite links are
@@ -1222,12 +1225,12 @@ action button's panel above it, in 1:1 and groups (owner, 2026-12-03; a half she
 choice. `panelMenuPress` + `PanelMenuOverlay` with one `PanelMenu` (the title menus' too); the keyboard goes down first and the
 panel follows its button, its rows closing up when there are too many for the screen. Play Chess' time controls take the rows' place in the same
 panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMenu.Item.next`). What another choice asks next
-(which dollars, on chain or Nextcloud) is still a half sheet, with Cancel:
+(which dollars, on chain or Nextcloud) comes up in the same panel too (owner, 2026-12-05; a half sheet before):
 
 - **1:1 order:** Send Kaspa, Send Dollars, Camera, Photo, GIF, Voice Message, File (Nextcloud only), Play Chess, and Send Handshake where needed (only where first contact still needs one).
 - **No Tip and no Request Payment there** (owner, 2026-12-04: redundant). Tips are on posts and profiles, set in Settings > Chats & Posts > Tipping; a payment request is made in Wallet >
   Transact and its link pasted in a chat.
-- **Send Dollars** (2026-11-20): a half sheet after the + asks "Which stablecoin are you sending?" (`DollarTokenChooser`, every
+- **Send Dollars** (2026-11-20): the + panel's next step asks "Which stablecoin are you sending?" (`dollarItems`, every
   `isDollarStable` token: kUSDT today, so other stablecoins join the list later), then `TokenSendView`
   with the chat as the recipient (`init(token:chatRecipient:name:)`): no To step, From with a "To
   <name>" chip, How much, the review and swipe up, like the chat's Send KAS sheet. It sends to the
@@ -1241,7 +1244,7 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
   (`AnimatedImageView`, one frame decoded at a time). No GIF search: GIPHY and Klipy forbid
   storing their GIFs, which on chain is permanent (owner's call: Photos only for now).
 - **On chain or via Nextcloud:** with a Nextcloud server connected, Camera / Photo / Voice Message
-  open `ComposerMediaRouteStep` (`Views/Chat/ComposerMediaRoute.swift`) and ask every time. That
+  ask in the + panel's next step every time (`ComposerMediaRouteStep.choices`, `Views/Chat/ComposerMediaRoute.swift`). That
   choice replaced the old "Send Media via Nextcloud" setting.
   - Via Nextcloud: full-quality uploads, videos from the camera or the library, and voice notes
     up to `ComposerMediaLimits.nextcloudVoiceSeconds` (5 min, app-wide).
@@ -1430,15 +1433,14 @@ slide to a choice and let go, or tap one. One modifier for every bubble in priva
 `messageActions(cornerRadius:)` (`Views/Shared/MessageHold.swift`): the copy is a snapshot drawn over the whole window, so a screen
 needs no overlay. Pass the bubble's own corner radius. A link held in a message's text lifts it with Open Link, Copy Link and Reply.
 
-The few long-press menus left are a half sheet of square tiles, three to a row: an icon over a short
-title. The chat composers' **+** is the action button's panel (see Chat Composer).
-- Build them with `ActionSheetRow`s inside `ActionSheetTiles`. The row's `subtitle` becomes the
-  VoiceOver hint.
-- Size the sheet with `ActionSheetTileMetrics.sheetHeight(tiles:)`.
-- Other half sheets (confirmations, account menus) keep the row form. A row's title and
-  explanation always wrap in full, never "…" (owner, 2026-11-28), so a sheet of rows is sized by
-  measuring it: `fittedSheetDetent(estimate:)` (FittedSheet.swift), or `fittedSheetDetents(_:)`,
-  which now measures too at regular text sizes. Not a fixed `.presentationDetents([.height(…)])`.
+**No menu, choice or confirmation is a half sheet** (owner, 2026-12-05): each is the app's panel. One that grows
+from a button is a `PanelMenu` (`panelMenuPress` or `PanelMenuDots`, drawn by `PanelMenuOverlay`); one with nothing to
+grow from (a confirmation, a tapped avatar, a transaction row, a link) is `panelQuestion`, in the middle, Cancel last. A
+post's panels are drawn over the window (`KaPostPanel`, `KaPostMenuDots`), as a cell sits on many screens. Half sheets are
+only for content: forms, lists, details to read, QR codes, progress, receipts. Kept on purpose: Delete Account's warning
+(full height, Back Up opens over it), the chess promotion picker (the pieces' drawings), the Buy flow's sheet.
+A content sheet's rows are sized by measuring them: `fittedSheetDetent(estimate:)` (FittedSheet.swift) or
+`fittedSheetDetents(_:)`, never a fixed `.presentationDetents([.height(…)])`; titles and explanations wrap in full.
 
 ### List titles and search
 

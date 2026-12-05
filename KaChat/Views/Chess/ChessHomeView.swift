@@ -2,7 +2,7 @@ import SwiftUI
 
 /// KaPlay > Chess, laid out as the arcade's game homes (owner's call, 2026-11-24): the Play card,
 /// then the leaderboard, whose cycle button steps through every board (1v1, Tournaments, each
-/// bot), this month and all time. Play opens a half sheet to pick 1v1, a tournament (`ChessTournamentsView`) or the bots
+/// bot), this month and all time. Play opens the app's panel to pick 1v1, a tournament (`ChessTournamentsView`) or the bots
 /// (`ChessBotsView`). If the player is already waiting or playing somewhere, that is offered first.
 struct ChessHomeView: View {
     @ObservedObject private var service = ChessTournamentService.shared
@@ -14,14 +14,11 @@ struct ChessHomeView: View {
     @State private var openChallenge: ChessBotChallenge?
     /// This screen is the top of the stack (not under a pushed screen).
     @State private var isVisible = false
-    @State private var showPlaySheet = false
-    /// What the Play sheet picked, opened once the sheet is gone.
-    @State private var pickedPlay: PlayChoice?
+    /// Play's panel: which kind of game (a half sheet before).
+    @State private var playMenu = PanelMenu()
     @State private var board = ChessHomeView.boardChoices[0]
     @ObservedObject private var botBoards = ChessBotLeaderboardService.shared
     @State private var profileAddress: String?
-
-    private enum PlayChoice { case duel, tournament, bots }
 
     private var me: String? { walletManager.currentWallet?.publicAddress }
 
@@ -62,9 +59,6 @@ struct ChessHomeView: View {
         .refreshable {
             botBoards.refresh(force: true)
             await service.refreshIndexerLeaderboardsNow()
-        }
-        .sheet(isPresented: $showPlaySheet, onDismiss: openPicked) {
-            playSheet
         }
         .sheet(isPresented: Binding(
             get: { profileAddress != nil },
@@ -122,6 +116,7 @@ struct ChessHomeView: View {
         .onDisappear {
             isVisible = false
         }
+        .overlay { PanelMenuOverlay(menu: playMenu) }
     }
 
     // MARK: Play
@@ -145,18 +140,17 @@ struct ChessHomeView: View {
                             record.wins.formatted(), record.losses.formatted()))
                     .font(.headline)
             }
-            Button {
-                Haptics.impact(.medium)
-                showPlaySheet = true
-            } label: {
-                Text("Play")
-                    .font(.headline)
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Capsule().fill(Color.accentColor))
-            }
-            .buttonStyle(.plain)
+            // tap, or hold and slide to a choice
+            Text("Play")
+                .font(.headline)
+                .foregroundColor(.black)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+                .background(Capsule().fill(Color.accentColor))
+                .contentShape(Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .panelMenuPress(playMenu, placement: .card) { playChoices }
             Text("Online, five minutes a side and every move is a Kaspa transaction. Bot games stamp their result on Kaspa when they end.")
                 .font(.caption)
                 .foregroundColor(.secondary)
@@ -176,48 +170,16 @@ struct ChessHomeView: View {
         return (row.wins, row.losses)
     }
 
-    /// Play's half sheet: which kind of game.
-    private var playSheet: some View {
-        VStack(spacing: 12) {
-            Text("Choose your game")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            ActionSheetRow(
-                title: "1v1",
-                subtitle: "Play the next person who joins, or a friend by code.",
-                systemImage: "person.2.fill"
-            ) { pick(.duel) }
-            ActionSheetRow(
-                title: "Tournament",
-                subtitle: "Eight players, single elimination.",
-                systemImage: "trophy.fill"
-            ) { pick(.tournament) }
-            ActionSheetRow(
-                title: "Bots",
-                subtitle: "Five bots, level 1 to 5. Beat one to unlock the next.",
-                systemImage: "cpu"
-            ) { pick(.bots) }
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: 330)
-    }
-
-    private func pick(_ choice: PlayChoice) {
-        pickedPlay = choice
-        showPlaySheet = false
-    }
-
-    /// Opens what the sheet picked, now that it's gone (a push while it closes can be lost).
-    private func openPicked() {
-        guard let choice = pickedPlay else { return }
-        pickedPlay = nil
-        switch choice {
-        case .duel: openMode = .duel
-        case .tournament: openMode = .tournament
-        case .bots: openBots = true
-        }
+    /// Play's panel: which kind of game.
+    private var playChoices: [FloatingActionMenu.Item] {
+        [
+            .init(title: "1v1", hint: "Play the next person who joins, or a friend by code.",
+                  icon: "person.2.fill", showsHint: true) { openMode = .duel },
+            .init(title: "Tournament", hint: "Eight players, single elimination.",
+                  icon: "trophy.fill", showsHint: true) { openMode = .tournament },
+            .init(title: "Bots", hint: "Five bots, level 1 to 5. Beat one to unlock the next.",
+                  icon: "cpu", showsHint: true) { openBots = true },
+        ]
     }
 
     // MARK: Leaderboard

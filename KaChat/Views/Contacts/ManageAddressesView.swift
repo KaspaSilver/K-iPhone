@@ -2141,11 +2141,9 @@ struct SpendingAddressTransactionHistoryView: View {
     @State private var optionsMenu = PanelMenu()
     @State private var showPublicKeySheet = false
 
-    /// The tapped transaction, while its action chooser is up.
+    /// The tapped transaction, while its actions are up (`transactionActionsPanel`). Add to
+    /// Portfolio there, as Cold Storage's history has it (owner, 2026-11-30).
     @State private var transactionActionTarget: KaspaFullTransactionResponse?
-    /// Add to Portfolio, as Cold Storage's history has it (owner, 2026-11-30): picked in the
-    /// chooser, presented once the chooser is gone.
-    @State private var pendingPortfolioCandidate: PortfolioCandidateTransaction?
     /// The transaction being filed into a portfolio, if any - see `AddToPortfolioSheet`.
     @State private var portfolioCandidate: PortfolioCandidateTransaction?
     /// Name of the portfolio just added to, for the confirmation capsule.
@@ -2276,6 +2274,14 @@ struct SpendingAddressTransactionHistoryView: View {
             .padding(.bottom, 16)
             }
         }
+        // a tapped transaction's actions, over the whole page
+        .transactionActionsPanel(
+            $transactionActionTarget,
+            address: entry.address,
+            row: { .init(shown($0).info, moved: shown($0).moved) },
+            onOpenExplorer: { openInExplorer($0) },
+            onAddToPortfolio: { portfolioCandidate = $0 }
+        )
         .sheet(isPresented: $showReceiveSheet) {
             SpendingAddressQRView(entry: entry)
         }
@@ -2380,24 +2386,6 @@ struct SpendingAddressTransactionHistoryView: View {
             }
         }
         .listStyle(.insetGrouped)
-        // The menu is a sheet rather than a confirmation dialog so each option can say what it
-        // does, and so the transaction it applies to stays on screen while you choose.
-        .sheet(item: $transactionActionTarget, onDismiss: {
-            // Handing the portfolio sheet over only once this one is fully gone. Presenting a
-            // sheet from inside a sheet that is still dismissing drops it on the floor.
-            if let pending = pendingPortfolioCandidate {
-                pendingPortfolioCandidate = nil
-                portfolioCandidate = pending
-            }
-        }) { tx in
-            TransactionActionsSheet(
-                transaction: tx,
-                address: entry.address,
-                row: .init(shown(tx).info, moved: shown(tx).moved),
-                onOpenExplorer: { openInExplorer(tx) },
-                onAddToPortfolio: { pendingPortfolioCandidate = $0 }
-            )
-        }
         .sheet(item: $portfolioCandidate) { candidate in
             AddToPortfolioSheet(candidate: candidate) { portfolio in
                 addedPortfolioName = portfolio.name
@@ -3141,5 +3129,81 @@ enum AddressHistoryMemory {
         order.removeAll { $0 == key }
         order.append(key)
         while order.count > limit { lists[order.removeFirst()] = nil }
+    }
+}
+
+// MARK: - A transaction's actions
+
+extension View {
+    /// A tapped transaction in an address's history (the Chatting Address, Manage Addresses, Cold
+    /// Storage, multisig): Open in Explorer and Add to Portfolio, in the app's panel (2026-12-05; the
+    /// half sheet `TransactionActionsSheet` before). Put it on the page, over everything. `row` says what
+    /// the row shows (`TransactionActionsPanel.Row`): Add to Portfolio takes the row's own amount.
+    func transactionActionsPanel(
+        _ target: Binding<KaspaFullTransactionResponse?>,
+        address: String,
+        row: @escaping (KaspaFullTransactionResponse) -> TransactionActionsPanel.Row = { _ in .unread },
+        onOpenExplorer: @escaping (KaspaFullTransactionResponse) -> Void,
+        onAddToPortfolio: ((PortfolioCandidateTransaction) -> Void)? = nil
+    ) -> some View {
+        let tx = target.wrappedValue
+        let candidate = tx.flatMap { TransactionActionsPanel.candidate($0, address: address, row: row($0)) }
+        var choices: [FloatingActionMenu.Item] = []
+        if let tx {
+            choices.append(.init(title: "Open in Explorer", hint: "Opens this transaction on the block explorer.",
+                                 icon: "safari", showsHint: true) { onOpenExplorer(tx) })
+            if let candidate, let onAddToPortfolio {
+                choices.append(.init(title: "Add to Portfolio", hint: "Records it as a buy or a sell in a portfolio of your choosing.",
+                                     icon: "chart.pie.fill", showsHint: true) { onAddToPortfolio(candidate) })
+            }
+        }
+        // a tap outside is the last choice
+        choices.append(.init(title: "Cancel", icon: "xmark", startsGroup: true))
+        return panelQuestion(
+            "Transaction",
+            note: tx.map { TransactionActionsPanel.note($0, candidate: candidate) } ?? "",
+            isPresented: Binding(get: { target.wrappedValue != nil }, set: { if !$0 { target.wrappedValue = nil } }),
+            choices: choices
+        )
+    }
+}
+
+/// What `transactionActionsPanel` says over its choices, as `TransactionActionsSheet` did.
+enum TransactionActionsPanel {
+    /// What a history row says: the amount it shows, or that it only moved between the wallet's own
+    /// addresses. Unread, it's read from the transaction alone.
+    enum Row {
+        case unread
+        case moved
+        case amount(isOutgoing: Bool, sompi: UInt64)
+
+        init(_ info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool) {
+            self = moved ? .moved : info.map { .amount(isOutgoing: $0.isOutgoing, sompi: $0.amountSompi) } ?? .unread
+        }
+    }
+
+    /// Nil: no side involving the address that can be priced (or it only moved between the wallet's
+    /// own addresses), so there is nothing to record.
+    static func candidate(_ transaction: KaspaFullTransactionResponse, address: String,
+                          row: Row) -> PortfolioCandidateTransaction? {
+        switch row {
+        case .unread: return PortfolioCandidateTransaction(transaction: transaction, address: address)
+        case .moved: return nil
+        case .amount(let isOutgoing, let sompi):
+            return PortfolioCandidateTransaction(transaction: transaction, address: address, isOutgoing: isOutgoing, amountSompi: sompi)
+        }
+    }
+
+    /// "Received 5 KAS on …", then the transaction's id.
+    static func note(_ transaction: KaspaFullTransactionResponse, candidate: PortfolioCandidateTransaction?) -> String {
+        guard let candidate else { return transaction.transactionId }
+        let format = AppLocalization.string(candidate.isOutgoing ? "Sent %@ on %@" : "Received %@ on %@")
+        let summary = String(
+            format: format,
+            locale: AppLocalization.locale,
+            PortfolioFormat.kas(candidate.amountKas),
+            candidate.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale))
+        )
+        return summary + "\n" + transaction.transactionId
     }
 }

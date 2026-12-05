@@ -2532,6 +2532,49 @@ private struct KachatClaimOutcome: View {
 
 // MARK: - Name detail
 
+/// A name page's Manage Name: the owner's actions in the app's panel, growing out of the button (a
+/// half sheet of tiles before), with when renewal opens over them while it hasn't. A tap opens it;
+/// like a card's ⋮ with a question, a hold does nothing more.
+private struct KachatManageNameButton: View {
+    let menu: PanelMenu
+    let prominent: Bool
+    let question: PanelMenu.Question?
+    let items: () -> [FloatingActionMenu.Item]
+
+    /// The button's place in the window, for the panel to grow out of.
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        Group {
+            if prominent {
+                Button(action: open) { label(.bold) }
+                    .buttonStyle(.borderedProminent)
+            } else {
+                Button(action: open) { label(.semibold) }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { frame = geo.frame(in: .global) }
+                .onChange(of: geo.frame(in: .global)) { frame = $0 }
+        })
+    }
+
+    private func label(_ weight: Font.Weight) -> some View {
+        Label("Manage Name", systemImage: "slider.horizontal.3")
+            .font(.subheadline.weight(weight))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+    }
+
+    private func open() {
+        guard !menu.isOpen else { return }
+        Haptics.impact(.light)
+        menu.open(items(), selected: nil, at: frame, placement: .card, question: question)
+    }
+}
+
 /// A registered name, live: who owns it, its status and expiry, its price, and what the person
 /// can do with it - buy, offer or message the owner; or, for their own names, renew, list,
 /// transfer, release and make it their primary name. Offers and history below.
@@ -2562,11 +2605,8 @@ struct KachatLiveNameDetail: View {
 
     @State private var ownerCopied = false
     @State private var sheet: Sheet?
-    /// The Manage Name half sheet, and what it picked: opened once it has gone down (two
-    /// sheets can't present at once).
-    @State private var showManage = false
-    @State private var pendingSheet: Sheet?
-    @State private var pendingPrimary = false
+    /// Manage Name's panel (a half sheet of tiles before).
+    @State private var manageMenu = PanelMenu()
     /// The offer whose half sheet is open (`KachatOfferDetailSheet`).
     @State private var openOffer: KachatNames.OfferInfo?
     @State private var ownerLabel: String?
@@ -2634,22 +2674,12 @@ struct KachatLiveNameDetail: View {
         .modifier(InviteKeeping(isOwner: canActAsOwner))
         .sheet(item: $sheet) { s in sheetView(s) }
         .sheet(item: $claimTarget) { target in KachatClaimSheet(target: target) }
-        .sheet(isPresented: $showManage, onDismiss: {
-            if let next = pendingSheet {
-                pendingSheet = nil
-                sheet = next
-            } else if pendingPrimary {
-                pendingPrimary = false
-                confirmPrimary = true
-            }
-        }) {
-            manageSheet
-        }
         .sheet(item: $openOffer) { o in KachatOfferDetailSheet(state: offerState(o)) }
         .sheet(isPresented: $confirmPrimary) {
             KachatProfileSaveSheet(title: "Set as Primary", confirmTitle: "Set as Primary", doneTitle: "Primary name set",
                                    makeProfile: { await primaryProfile() })
         }
+        .overlay { PanelMenuOverlay(menu: manageMenu) }
     }
 
     // MARK: Parts
@@ -2762,8 +2792,10 @@ struct KachatLiveNameDetail: View {
                 if status != .active, let p = KachatLive.params, info.renewOpen(p) {
                     actionButton("Renew", "arrow.clockwise", prominent: true) { sheet = .renew }
                 }
-                // Every owner action lives in one half sheet of tiles.
-                actionButton("Manage Name", "slider.horizontal.3", prominent: status == .active) { showManage = true }
+                // Every owner action lives in one panel, growing out of this button.
+                KachatManageNameButton(menu: manageMenu, prominent: status == .active,
+                                       question: renewalOpensNote.map { PanelMenu.Question(title: info.display, note: $0) },
+                                       items: { manageMenuItems })
             } else if case .kasSigner? = heldBy {
                 // Read-only: the app shows that a KasSigner address holds the name (the Owner card
                 // says which); acting on it is the device's job.
@@ -2783,7 +2815,7 @@ struct KachatLiveNameDetail: View {
         .padding(.horizontal, 16)
     }
 
-    /// One tile of the Manage Name sheet.
+    /// One choice of the Manage Name panel.
     private struct ManageItem: Identifiable {
         let title: String
         let subtitle: String
@@ -2794,14 +2826,13 @@ struct KachatLiveNameDetail: View {
         var id: String { title }
     }
 
-    /// The owner's actions, as tiles. Registry v2 periods: "Extend" while the paid period holds
+    /// The owner's actions. Registry v2 periods: "Extend" while the paid period holds
     /// less than 2 years ("Extend to 2 years" when that fills it), "Renew" once the renewal
     /// window is open (10 days before the expiry, and on through grace and lapse) - otherwise the
-    /// sheet's header says when it opens.
+    /// panel's header says when it opens.
     private var manageItems: [ManageItem] {
         var items: [ManageItem] = []
-        // The picked action opens once this sheet has gone down (see the onDismiss).
-        let open: (Sheet) -> () -> Void = { s in { pendingSheet = s; showManage = false } }
+        let open: (Sheet) -> () -> Void = { s in { sheet = s } }
         if let p = KachatLive.params {
             let extendable = info.extendableYears(p)
             if extendable > 0 {
@@ -2835,8 +2866,7 @@ struct KachatLiveNameDetail: View {
         if mine {
             items.append(ManageItem(title: "Set as Primary", subtitle: "Shows you by this name across K.",
                                     icon: "person.crop.circle.badge.checkmark", disabled: status != .active) {
-                pendingPrimary = true
-                showManage = false
+                confirmPrimary = true
             })
         }
         items.append(ManageItem(title: "Release Name", subtitle: "Gives the name up and returns its deposit.",
@@ -2844,42 +2874,20 @@ struct KachatLiveNameDetail: View {
         return items
     }
 
-    /// When the renewal window opens, while it hasn't yet - shown under the sheet's title.
+    /// When the renewal window opens, while it hasn't yet - shown over the panel's choices.
     private var renewalOpensNote: String? {
         guard let p = KachatLive.params, !info.renewOpen(p) else { return nil }
         let day = KachatLive.date(info.renewOpens(p)).formatted(.dateTime.year().month().day())
         return String(format: AppLocalization.string("Renewal opens on %@"), day)
     }
 
-    private var manageSheet: some View {
-        let items = manageItems
-        let note = renewalOpensNote
-        return VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text(verbatim: info.display)
-                    .font(.headline)
-                    .lineLimit(1)
-                if let note {
-                    Text(verbatim: note)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-            ActionSheetTiles {
-                ForEach(items) { item in
-                    ActionSheetRow(title: item.title, subtitle: item.subtitle, systemImage: item.icon,
-                                   tint: item.tint, isDisabled: item.disabled, action: item.run)
-                }
-            }
-            Spacer(minLength: 0)
+    /// The panel's rows: the ones that can't be used now (a name that isn't active can't be listed
+    /// or set as primary) are left out, since a panel has no greyed-out row.
+    private var manageMenuItems: [FloatingActionMenu.Item] {
+        manageItems.filter { !$0.disabled }.map { item in
+            FloatingActionMenu.Item(title: item.title, hint: item.subtitle, icon: item.icon,
+                                    isDestructive: item.tint == .red, action: item.run)
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .presentationDetents([.height(ActionSheetTileMetrics.sheetHeight(tiles: items.count, header: note == nil ? 70 : 90))])
-        .presentationDragIndicator(.visible)
     }
 
     private func actionButton(_ title: LocalizedStringKey, _ icon: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {

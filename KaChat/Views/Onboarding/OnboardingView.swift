@@ -10,14 +10,11 @@ struct OnboardingView: View {
     @State private var showImportWallet = false
     @State private var signingInAccountId: String?
     @State private var pendingRemovalAccount: SavedAccountSummary?
-    /// The pencil's half sheet: Rename or Delete for one saved account.
-    @State private var accountActionsTarget: SavedAccountSummary?
-    /// What the half sheet's choice opens, once the half sheet has finished closing: presenting
-    /// the next sheet or alert while it is still going away can be dropped (iOS 16).
-    @State private var afterAccountActions: (() -> Void)?
+    /// The pencil's panel: Rename or Delete for one saved account (a half sheet before).
+    @State private var accountMenu = PanelMenu()
     @State private var isRemovingAccount = false
     @State private var signInErrorMessage: String?
-    /// A saved account this device has no keys for (tapped after an iPhone restore): the sheet
+    /// A saved account this device has no keys for (tapped after an iPhone restore): the panel
     /// that says so and leads into Enter Recovery Phrase.
     @State private var accountNeedingKeys: SavedAccountSummary?
     @State private var pendingRenameAccount: SavedAccountSummary?
@@ -112,13 +109,6 @@ struct OnboardingView: View {
             .navigationDestination(isPresented: $showImportWallet) {
                 ImportNameStep()
             }
-            .sheet(item: $accountActionsTarget, onDismiss: {
-                let next = afterAccountActions
-                afterAccountActions = nil
-                next?()
-            }) { account in
-                accountActionsSheet(account)
-            }
             .sheet(isPresented: Binding(
                 get: { pendingRemovalAccount != nil },
                 set: { if !$0 { pendingRemovalAccount = nil } }
@@ -157,15 +147,6 @@ struct OnboardingView: View {
             } message: {
                 Text("Enter a new name for this saved account.")
             }
-            .sheet(item: $accountNeedingKeys) { account in
-                AccountKeysNeededSheet(account: account) {
-                    accountNeedingKeys = nil
-                    // after the sheet's dismissal animation, or the push lands on nothing
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-                        showImportWallet = true
-                    }
-                }
-            }
             .alert(
                 "Sign In Failed",
                 // The manager's message too: a sign-in that reached `loadWallet` replaced this screen
@@ -196,6 +177,20 @@ struct OnboardingView: View {
                 Text(createAccountError ?? "")
             }
         }
+        // Over the whole screen, the bar too: the pencil's panel, and the question for an
+        // account whose keys aren't on this phone (half sheets before).
+        .overlay { PanelMenuOverlay(menu: accountMenu) }
+        .panelQuestion("12 or 24 Words Needed", note: accountNeedingKeys.map(keysNeededNote) ?? "",
+                       isPresented: Binding(get: { accountNeedingKeys != nil }, set: { if !$0 { accountNeedingKeys = nil } }),
+                       choices: [
+                           .init(title: "Enter 12 or 24 Words", icon: "key") { showImportWallet = true },
+                           .init(title: "Not Now", icon: "xmark"),
+                       ])
+    }
+
+    /// Why a saved account can't sign in here: its keys stayed on the phone they were made on.
+    private func keysNeededNote(_ account: SavedAccountSummary) -> String {
+        String(format: AppLocalization.string("%@ is on this iPhone, but its keys are not. That happens after restoring from a backup, because keys are locked to the phone they were made on. Enter the account's 12 or 24 words to sign in. Its history on this phone is kept."), account.displayAlias)
     }
 
     private var hasSavedAccounts: Bool { !walletManager.savedAccounts.isEmpty }
@@ -333,45 +328,17 @@ struct OnboardingView: View {
     }
 
     /// Rename or Delete for one saved account, behind the pencil.
-    private func accountActionsSheet(_ account: SavedAccountSummary) -> some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 2) {
-                Text(account.displayAlias)
-                    .font(.headline)
-                Text(account.shortPublicAddress)
-                    .font(.system(.caption, design: .monospaced))
-                    .foregroundColor(.secondary)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: "Rename",
-                subtitle: "Gives this account a name of your own.",
-                systemImage: "pencil"
-            ) {
-                afterAccountActions = {
-                    renameText = account.alias
-                    pendingRenameAccount = account
-                }
-                accountActionsTarget = nil
-            }
-            ActionSheetRow(
-                title: "Delete",
-                subtitle: "Removes this account and its local data from this device.",
-                systemImage: "trash",
-                tint: .red
-            ) {
-                afterAccountActions = { pendingRemovalAccount = account }
-                accountActionsTarget = nil
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: 280)
-        .presentationDragIndicator(.visible)
+    private func accountActions(_ account: SavedAccountSummary) -> [FloatingActionMenu.Item] {
+        [
+            .init(title: "Rename", hint: "Gives this account a name of your own.", icon: "pencil", showsHint: true) {
+                renameText = account.alias
+                pendingRenameAccount = account
+            },
+            .init(title: "Delete", hint: "Removes this account and its local data from this device.", icon: "trash",
+                  isDestructive: true, showsHint: true) {
+                pendingRemovalAccount = account
+            },
+        ]
     }
 
     private func savedAccountRow(_ account: SavedAccountSummary) -> some View {
@@ -401,19 +368,19 @@ struct OnboardingView: View {
             .buttonStyle(.plain)
             .disabled(isAccountActionRunning)
 
-            // Half sheet rather than a context menu, like every other chooser in the app - and
-            // Delete gets a line saying what it takes with it, which a menu of bare verbs cannot.
-            Button {
-                accountActionsTarget = account
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.scaled(size: 15, weight: .semibold))
-                    .foregroundColor(.accentColor)
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(isAccountActionRunning)
+            // The app's panel, growing out of the pencil (tap, or hold and slide); Delete keeps a
+            // line saying what it takes with it.
+            Image(systemName: "pencil")
+                .font(.scaled(size: 15, weight: .semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(Text("More"))
+                .panelMenuPress(accountMenu, placement: .card) { accountActions(account) }
+                .opacity(isAccountActionRunning ? 0.4 : 1)
+                .allowsHitTesting(!isAccountActionRunning)
         }
         .padding(.horizontal, 12)
         .frame(height: Self.savedAccountRowHeight)
@@ -484,77 +451,6 @@ struct OnboardingView: View {
                 pendingRemovalAccount = nil
             }
         }
-    }
-}
-
-/// "Recovery Phrase Needed" for one saved account: shown when signing in to an account whose
-/// keys are not on this phone (after an iPhone restore - keys are locked to the phone they were
-/// made on, only the active account gets the full-screen WalletRecoveryView). Explains what
-/// happened and leads straight into Enter Recovery Phrase.
-private struct AccountKeysNeededSheet: View {
-    let account: SavedAccountSummary
-    /// Closes the sheet and opens the import (seed entry) flow.
-    let onEnterPhrase: () -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 20) {
-            Image(systemName: SystemSymbol.name("key.slash", else: "key"))
-                .font(.scaled(size: 44, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .padding(.top, 28)
-            Text("12 or 24 Words Needed")
-                .font(.title3.weight(.bold))
-                .multilineTextAlignment(.center)
-            Text(String(format: AppLocalization.string("%@ is on this iPhone, but its keys are not. That happens after restoring from a backup, because keys are locked to the phone they were made on. Enter the account's 12 or 24 words to sign in. Its history on this phone is kept."), account.displayAlias))
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            VStack(spacing: 4) {
-                Text(account.displayAlias)
-                    .font(.headline)
-                Text(account.shortPublicAddress)
-                    .font(.caption.monospaced())
-                    .foregroundColor(.secondary)
-            }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.secondary.opacity(0.12))
-            )
-            Spacer()
-            VStack(spacing: 10) {
-                Button {
-                    onEnterPhrase()
-                } label: {
-                    Text("Enter 12 or 24 Words")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.accentColor)
-                        .foregroundColor(.black)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Not Now")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
-        }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
     }
 }
 

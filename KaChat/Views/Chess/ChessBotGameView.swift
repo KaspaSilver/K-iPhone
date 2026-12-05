@@ -151,16 +151,12 @@ private struct ChessBotMatchView: View {
         }
         .navigationBarBackButtonHidden(isLockedIn || winStampFailed)
         .toolbar(isLockedIn ? .hidden : .visible, for: .tabBar)
-        .sheet(isPresented: $showResignConfirm) {
-            resignSheet(leaving: false)
-                .fittedSheetDetent(estimate: 300)
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $showLeaveWarning) {
-            resignSheet(leaving: true)
-                .fittedSheetDetent(estimate: 300)
-                .presentationDragIndicator(.visible)
-        }
+        // Resign, and the back button while the game is on, ask in the app's panel (half sheets
+        // before); a tap outside stays.
+        .panelQuestion("Resign this game?", note: resignNote(leaving: false),
+                       isPresented: $showResignConfirm, choices: resignChoices(leaving: false))
+        .panelQuestion("Leave the game?", note: resignNote(leaving: true),
+                       isPresented: $showLeaveWarning, choices: resignChoices(leaving: true))
         .sheet(item: $pendingPromotion) { move in
             promotionSheet(move)
         }
@@ -530,57 +526,23 @@ private struct ChessBotMatchView: View {
 
     // MARK: - Resign
 
-    private func resignSheet(leaving: Bool) -> some View {
+    private func resignNote(leaving: Bool) -> String {
         // One whole text per case, so a translation can order it as its language needs.
-        let consequence = leaving
+        leaving
             ? ChessText.format("If you leave, you resign the game. It counts as a loss against %@, and the result goes on Kaspa in one transaction.", bot.name)
             : ChessText.format("It counts as a loss against %@, and the result goes on Kaspa in one transaction.", bot.name)
-        return VStack(spacing: 16) {
-            Image(systemName: leaving ? "rectangle.portrait.and.arrow.right" : "flag.fill")
-                .font(.scaled(size: 34))
-                .foregroundColor(.red)
-                .padding(.top, 28)
-            Text(leaving ? "Leave the game?" : "Resign this game?")
-                .font(.title3.weight(.bold))
-            Text(verbatim: consequence)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer(minLength: 0)
-            VStack(spacing: 10) {
-                Button {
-                    showResignConfirm = false
-                    showLeaveWarning = false
-                    game.resign()
-                    if leaving { dismiss() }
-                } label: {
-                    Text(leaving ? "Resign and leave" : "Resign")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.red)
-                        .foregroundColor(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    showResignConfirm = false
-                    showLeaveWarning = false
-                } label: {
-                    Text(leaving ? "Stay" : "Keep playing")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.secondary.opacity(0.15))
-                        .foregroundColor(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
-        }
+    }
+
+    /// Resign (and leave) or stay.
+    private func resignChoices(leaving: Bool) -> [FloatingActionMenu.Item] {
+        [
+            .init(title: leaving ? "Resign and leave" : "Resign", icon: leaving ? "rectangle.portrait.and.arrow.right" : "flag.fill",
+                  isDestructive: true) {
+                game.resign()
+                if leaving { dismiss() }
+            },
+            .init(title: leaving ? "Stay" : "Keep playing", icon: "xmark"),
+        ]
     }
 
     // MARK: - On chain, and the moves

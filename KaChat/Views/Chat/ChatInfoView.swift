@@ -36,15 +36,20 @@ struct ChatInfoView: View {
     @State private var shownNotificationMode: ContactNotificationMode? = nil
     /// Why a save didn't happen (the add was refused: one of your own accounts), for the alert.
     @State private var saveRefusal: String?
-    /// The same, when the Notifications sheet's choice couldn't be kept; shown over that sheet.
+    /// The same, when the Notifications choice couldn't be kept.
     @State private var notificationRefusal: String?
     /// Which section's half sheet is up.
     @State private var activeSheet: InfoSheet?
 
     private enum InfoSheet: String, Identifiable {
-        case address, kachatNames, aliases, notifications
+        case address, kachatNames, aliases
         var id: String { rawValue }
     }
+    /// The Notifications choice, in the app's panel beside its row (owner, 2026-12-05; a half
+    /// sheet with a menu picker before). Held, not observed: `PanelMenuOverlay` draws it.
+    @State private var notificationsMenu = PanelMenu()
+    /// Where the Notifications row is, in the window: the panel grows out of it.
+    @State private var notificationsCardFrame: CGRect = .zero
     /// Add to Contacts, or the Contacts entry, full screen.
     @State private var showAddressBookEditor = false
     @State private var showAvatarPreview = false
@@ -170,7 +175,12 @@ struct ChatInfoView: View {
                             infoCard(
                                 "Notifications",
                                 systemImage: notificationModeOverride == .off ? "bell.slash" : "bell"
-                            ) { activeSheet = .notifications }
+                            ) { openNotificationsMenu() }
+                            .background(GeometryReader { geo in
+                                Color.clear
+                                    .onAppear { notificationsCardFrame = geo.frame(in: .global) }
+                                    .onChange(of: geo.frame(in: .global)) { notificationsCardFrame = $0 }
+                            })
                         }
                     }
 
@@ -179,13 +189,13 @@ struct ChatInfoView: View {
                     }
                 }
             }
+            .overlay { PanelMenuOverlay(menu: notificationsMenu) }
             .toast(message: toastMessage, style: toastStyle)
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .address: addressSheet
                 case .kachatNames: kachatNamesSheet
                 case .aliases: aliasesSheet
-                case .notifications: notificationsSheet
                 }
             }
             .fullScreenCover(isPresented: $showAddressBookEditor) {
@@ -280,6 +290,17 @@ struct ChatInfoView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(verbatim: saveRefusal ?? "")
+            }
+            .alert(
+                "Not Saved",
+                isPresented: Binding(
+                    get: { notificationRefusal != nil },
+                    set: { if !$0 { notificationRefusal = nil } }
+                )
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(verbatim: notificationRefusal ?? "")
             }
             .task {
                 let stats = await MessageStore.shared.messageStats(contactAddress: contact.address)
@@ -440,39 +461,23 @@ struct ChatInfoView: View {
         .presentationDragIndicator(.visible)
     }
 
-    private var notificationsSheet: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("Incoming Notifications", selection: Binding(
-                        get: { notificationModeOverride },
-                        set: { applyNotificationMode($0) }
-                    )) {
-                        Text("Default (\(settingsViewModel.settings.defaultIncomingNotificationMode.displayName))")
-                            .tag(ContactNotificationMode?.none)
-                        Text("Off").tag(ContactNotificationMode?.some(.off))
-                        Text("No Sound").tag(ContactNotificationMode?.some(.noSound))
-                        Text("Sound").tag(ContactNotificationMode?.some(.sound))
-                    }
-                    .pickerStyle(.menu)
-                }
-            }
-            .navigationTitle("Notifications")
-            .navigationBarTitleDisplayMode(.inline)
-            .alert(
-                "Not Saved",
-                isPresented: Binding(
-                    get: { notificationRefusal != nil },
-                    set: { if !$0 { notificationRefusal = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: notificationRefusal ?? "")
-            }
+    /// Incoming Notifications for this person: the default, Off, No Sound or Sound, the one in
+    /// effect checked. Takes effect as it's picked (`applyNotificationMode`).
+    private func openNotificationsMenu() {
+        let defaultTitle = String(format: AppLocalization.string("Default (%@)"), locale: AppLocalization.locale,
+                                  settingsViewModel.settings.defaultIncomingNotificationMode.displayName)
+        let choices: [(title: String, icon: String, mode: ContactNotificationMode?)] = [
+            (defaultTitle, "gearshape", nil),
+            ("Off", "bell.slash", .off),
+            ("No Sound", "bell", .noSound),
+            ("Sound", "speaker.wave.2", .sound),
+        ]
+        let items = choices.map { choice in
+            FloatingActionMenu.Item(title: choice.title, icon: choice.icon) { applyNotificationMode(choice.mode) }
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
+        let selected = choices.first { $0.mode == notificationModeOverride }?.title
+        Haptics.impact(.light)
+        notificationsMenu.open(items, selected: selected, at: notificationsCardFrame, placement: .card)
     }
 
     private var infoSection: some View {

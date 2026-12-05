@@ -80,7 +80,7 @@ struct PublicChatChannelView: View {
     @State private var toastMessage: String?
     /// Message whose reactor list is on screen.
     @State private var reactionsSheetTarget: ReactionsSheetTarget?
-    /// The sender whose avatar was tapped; non-nil presents `senderSheet`.
+    /// The sender whose avatar was tapped; non-nil shows `senderChoices` in the panel.
     @State private var senderSheetTarget: SenderSheetTarget?
     /// Your own message picked for Delete for Everyone, waiting for the confirmation.
     @State private var deleteTarget: PublicChatMessage?
@@ -134,7 +134,7 @@ struct PublicChatChannelView: View {
     @State private var bottomSettleToken: UUID?
     @State private var showRoomInfo = false
     @State private var showOwnRoomExplainer = false
-    /// The bell in the top-right corner: the room's notifications, in a half sheet.
+    /// The bell in the top-right corner: the room's notifications, in the app's panel.
     @State private var showNotifySheet = false
     @State private var highlightedMessageID: String?
     /// Which message (if any) currently has its double-tap quick-reaction bar open - mirrors
@@ -230,9 +230,11 @@ struct PublicChatChannelView: View {
         .toast(message: toastMessage, style: .success)
         .mediaAccessAlert($deniedMediaAccess)
         .contentReportFallback($unsentReport)
-        // Extracted, like the group screen's: inline, this closure inside an already-long
-        // modifier chain is the kind of expression the type checker gives up on.
-        .sheet(item: $senderSheetTarget) { senderSheet(for: $0) }
+        // Extracted, like the group screen's: inline, these inside an already-long modifier
+        // chain are the kind of expression the type checker gives up on.
+        .panelQuestion(senderPanelTitle, note: senderSheetTarget?.address ?? "", isPresented: senderPanelShown,
+                       choices: senderChoices(for: senderSheetTarget))
+        .panelQuestion(notifyPanelTitle, note: notifyPanelNote, isPresented: $showNotifySheet, choices: notifyChoices)
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }
@@ -284,37 +286,35 @@ struct PublicChatChannelView: View {
         return publicChatService.channels.first { $0.channelName == normalized }?.notifyEnabled ?? false
     }
 
-    /// The half sheet behind the bell: what notifications do in this room, and the switch.
-    private var notifySheet: some View {
+    /// The panel behind the bell (owner, 2026-12-05; a half sheet before): what notifications do in
+    /// this room, and the switch, Cancel last (a tap outside).
+    private var notifyPanelTitle: String { "#\(PublicChatChannelName.normalize(channelName))" }
+
+    private var notifyPanelNote: String {
+        guard showNotifySheet else { return "" }
+        let isTracked = PublicChatService.isIndexerTracked(channelName)
+        return roomNotifyEnabled
+            ? (isTracked ? "You're notified of new messages here, even when the app is closed."
+                         : "You're notified of new messages here while the app is open.")
+            : "New messages here don't notify you. The room still updates when you open it."
+    }
+
+    private var notifyChoices: [FloatingActionMenu.Item] {
+        guard showNotifySheet else { return [] }
         let isTracked = PublicChatService.isIndexerTracked(channelName)
         let on = roomNotifyEnabled
-        return VStack(spacing: 14) {
-            Text("#\(PublicChatChannelName.normalize(channelName))")
-                .font(.headline)
-                .padding(.top, 24)
-            Text(on
-                 ? (isTracked ? "You're notified of new messages here, even when the app is closed."
-                              : "You're notified of new messages here while the app is open.")
-                 : "New messages here don't notify you. The room still updates when you open it.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            ActionSheetRow(
-                title: on ? "Turn Off Notifications" : "Turn On Notifications",
-                subtitle: on
-                    ? "No notification for new messages in this room."
-                    : (isTracked ? "Notifies you of new messages, even when the app is closed."
-                                 : "Notifies you of new messages while the app is open."),
-                systemImage: on ? "bell.slash" : "bell"
-            ) {
+        return [
+            .init(title: on ? "Turn Off Notifications" : "Turn On Notifications",
+                  hint: on
+                      ? "No notification for new messages in this room."
+                      : (isTracked ? "Notifies you of new messages, even when the app is closed."
+                                   : "Notifies you of new messages while the app is open."),
+                  icon: on ? "bell.slash" : "bell", showsHint: true) {
                 publicChatService.setNotifyEnabled(!on, forChannel: channelName)
                 Haptics.selection()
-                showNotifySheet = false
-            }
-            .padding(.horizontal, 16)
-            Spacer(minLength: 0)
-        }
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
     }
 
     /// Title, toolbar and everything this room can push or present onto.
@@ -342,11 +342,6 @@ struct PublicChatChannelView: View {
                 }
                 .accessibilityLabel(roomNotifyEnabled ? "Notifications on" : "Notifications off")
             }
-        }
-        .sheet(isPresented: $showNotifySheet) {
-            notifySheet
-                .fittedSheetDetent(estimate: 260)
-                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showOwnRoomExplainer) {
             VStack(alignment: .leading, spacing: 14) {
@@ -401,6 +396,7 @@ struct PublicChatChannelView: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 // Icon and name open Room Info; the space either side jumps to the first
                 // message.
+                VStack(spacing: 0) {
                 roomTitleChip
                     .chatHeaderTapBand(
                         onChip: { showRoomInfo = true },
@@ -411,6 +407,14 @@ struct PublicChatChannelView: View {
                     // is measured from BELOW the safe area, so it can never reach the notch.
                     .padding(.top, -52)
                     .padding(.bottom, 2)
+                    // Nothing on the Chatting Address: the banner under the header, as in 1:1
+                    // (owner, 2026-12-05); it stays while its Buy flow is open
+                    if isChattingBalanceZero || buyKaspaFlow.isOpen {
+                        ChatFundingBanner()
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
             }
             // Hosting the compose bar as a real `safeAreaInset` (rather than a floating ZStack
             // overlay with a manually-tracked keyboard offset) is what guarantees it always sits
@@ -419,19 +423,6 @@ struct PublicChatChannelView: View {
             // KaChat's ChatDetailView's identical fix for why the old floating approach left a gap.
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 VStack(spacing: 0) {
-                    // the card stays while its Buy Kaspa flow is open, or the flow closes with it
-                    if isChattingBalanceZero || buyKaspaFlow.isOpen {
-                        // Zero-balance gate: reading stays fully usable (the card is part of
-                        // the bottom inset, never an overlay on the message list) - only
-                        // composing is blocked. Mirrors 1:1 chat's gate exactly.
-                        ZeroBalanceFundingCardView(
-                            address: myAddress,
-                            onCopied: { showToast($0.addressCopiedToastText) }
-                        )
-                        .padding(.horizontal)
-                        .padding(.bottom, 4)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
                     composeBar
                         .disabled(isChattingBalanceZero)
                         .allowsHitTesting(!isChattingBalanceZero)
@@ -1499,101 +1490,55 @@ struct PublicChatChannelView: View {
 
         """)
         report.send {
-            // Let the half sheet that offered this finish dismissing before the alert goes up.
+            // Let the panel that offered this finish closing before the alert goes up.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { unsentReport = report }
         }
     }
 
-    /// The sender half sheet a tapped avatar opens: what the avatar's popup menu used to offer,
-    /// with a line under each option saying what it does - the same shape as the group thread's
-    /// and every other menu in the app that became a sheet. One sheet serves every row.
-    private func senderSheet(for target: SenderSheetTarget) -> some View {
+    /// What a tapped avatar offers (owner, 2026-12-05: the app's panel; a half sheet before), each
+    /// with a line saying what it does, Cancel last (a tap outside). The name and address are its title.
+    private func senderChoices(for target: SenderSheetTarget?) -> [FloatingActionMenu.Item] {
+        guard let target else { return [] }
         let address = target.address
-        // Dismiss first, then act: profile and chat present something of their own, and a sheet
-        // cannot present from underneath one that is still on its way out.
-        func dismissThen(_ action: @escaping () -> Void) {
-            senderSheetTarget = nil
-            DispatchQueue.main.async(execute: action)
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "View Profile", hint: "Their profile, .kachat name and address.", icon: "person.crop.circle",
+                  showsHint: true) { viewProfile(address) },
+        ]
+        if !target.isOwnMessage {
+            items.append(.init(title: "Send Kaspa", hint: "Send Kaspa to their address.", icon: "k.circle",
+                               image: "KaspaLogo", showsHint: true) { sendTarget = SendTarget(address: address) })
         }
-        return VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text(target.isOwnMessage ? "You" : displayName(for: address))
-                    .font(.headline)
-                Text(address)
-                    .font(.caption.monospaced())
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .padding(.top, 20)
-            .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: "View Profile",
-                subtitle: "Their profile, .kachat name and address.",
-                systemImage: "person.crop.circle"
-            ) {
-                dismissThen { viewProfile(address) }
-            }
-            if !target.isOwnMessage {
-                ActionSheetRow(
-                    title: "Send Kaspa",
-                    subtitle: "Send Kaspa to their address.",
-                    systemImage: "k.circle",
-                    customIcon: Image("KaspaLogo")
-                ) {
-                    dismissThen { sendTarget = SendTarget(address: address) }
-                }
-            }
-            ActionSheetRow(
-                title: "Copy Address",
-                subtitle: "Copy their Kaspa address.",
-                systemImage: "doc.on.doc"
-            ) {
-                senderSheetTarget = nil
-                UIPasteboard.general.string = address
-                showToast(address.addressCopiedToastText)
-            }
-            if !target.isOwnMessage {
-                ActionSheetRow(
-                    title: "Hide User",
-                    subtitle: "Stop seeing their messages in this room. Undo it in Room Info.",
-                    systemImage: "eye.slash",
-                    tint: .red
-                ) {
-                    senderSheetTarget = nil
-                    publicChatService.hideSender(address, inChannel: channelName)
-                }
-                ActionSheetRow(
-                    title: "Report",
-                    subtitle: "Report abusive or objectionable content. Opens an email with this message attached.",
-                    systemImage: "flag",
-                    tint: .red
-                ) {
-                    senderSheetTarget = nil
-                    reportMessage(target.message)
-                }
-                ActionSheetRow(
-                    // A built String isn't a key: formatted from one (audit 2026-11-24 #38).
-                    title: String(format: AppLocalization.string("Block %@"), displayName(for: address)),
-                    subtitle: "Hides their posts and room messages, and stops them interacting with you.",
-                    systemImage: "hand.raised",
-                    tint: .red
-                ) {
-                    senderSheetTarget = nil
-                    KaPostsModerationStore.shared.block(address)
-                    showToast("Blocked. Undo it in Settings > Chats & Posts > Blocked.")
-                }
-            }
-
-            Spacer(minLength: 0)
+        items.append(.init(title: "Copy Address", hint: "Copy their Kaspa address.", icon: "doc.on.doc", showsHint: true) {
+            UIPasteboard.general.string = address
+            showToast(address.addressCopiedToastText)
+        })
+        if !target.isOwnMessage {
+            items.append(.init(title: "Hide User", hint: "Stop seeing their messages in this room. Undo it in Room Info.",
+                               icon: "eye.slash", isDestructive: true, showsHint: true) {
+                publicChatService.hideSender(address, inChannel: channelName)
+            })
+            items.append(.init(title: "Report",
+                               hint: "Report abusive or objectionable content. Opens an email with this message attached.",
+                               icon: "flag", isDestructive: true, showsHint: true) { reportMessage(target.message) })
+            // A built String isn't a key: formatted from one (audit 2026-11-24 #38).
+            items.append(.init(title: String(format: AppLocalization.string("Block %@"), displayName(for: address)),
+                               hint: "Hides their posts and room messages, and stops them interacting with you.",
+                               icon: "hand.raised", isDestructive: true, showsHint: true) {
+                KaPostsModerationStore.shared.block(address)
+                showToast("Blocked. Undo it in Settings > Chats & Posts > Blocked.")
+            })
         }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Tall enough to show every row, Report and Block included.
-        .presentationDetents([.height(target.isOwnMessage ? 266 : 578), .large])
-        .presentationDragIndicator(.visible)
+        items.append(.init(title: "Cancel", icon: "xmark", startsGroup: true))
+        return items
+    }
+
+    private var senderPanelTitle: String {
+        guard let target = senderSheetTarget else { return "" }
+        return target.isOwnMessage ? "You" : displayName(for: target.address)
+    }
+
+    private var senderPanelShown: Binding<Bool> {
+        Binding(get: { senderSheetTarget != nil }, set: { if !$0 { senderSheetTarget = nil } })
     }
 
     /// Someone else's User Info (`ChatInfoView`), over the room. Your own avatar opens the dock's

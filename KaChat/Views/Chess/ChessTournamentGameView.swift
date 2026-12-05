@@ -110,13 +110,6 @@ struct ChessTournamentGameView: View {
         }
         .navigationBarBackButtonHidden(isLockedIn)
         .toolbar(isLockedIn ? .hidden : .visible, for: .tabBar)
-        .sheet(isPresented: $showLeaveWarning) {
-            if let tournament, let game {
-                resignSheet(tournament, game, leaving: true)
-                    .fittedSheetDetent(estimate: 300)
-                    .presentationDragIndicator(.visible)
-            }
-        }
         .background(ChessNavigationPopper(request: popRequest))
         .onAppear { rememberRecord() }
         // Through onScreenPresence: Kaspa Hub keeps KaPlay alive (hidden) once left, and the arena
@@ -238,11 +231,12 @@ struct ChessTournamentGameView: View {
             Spacer(minLength: 0)
         }
         .padding(.top, 8)
-        .sheet(isPresented: $showResignConfirm) {
-            resignSheet(tournament, game, leaving: false)
-                .fittedSheetDetent(estimate: 300)
-                .presentationDragIndicator(.visible)
-        }
+        // Resign, and the back button while the game is on, ask in the app's panel (half sheets
+        // before); a tap outside stays.
+        .panelQuestion("Resign this game?", note: resignNote(tournament, game, leaving: false),
+                       isPresented: $showResignConfirm, choices: resignChoices(tournament, game, leaving: false))
+        .panelQuestion("Leave the game?", note: resignNote(tournament, game, leaving: true),
+                       isPresented: $showLeaveWarning, choices: resignChoices(tournament, game, leaving: true))
         .sheet(item: $pendingPromotion) { move in
             promotionSheet(move, tournament: tournament, game: game)
         }
@@ -251,72 +245,36 @@ struct ChessTournamentGameView: View {
 
     // MARK: - Resign
 
-    /// The half sheet behind Resign - and behind the back button while the game is on, where
-    /// leaving means resigning: what it means, then Resign (and leave) or stay.
-    private func resignSheet(_ tournament: ChessTournament, _ game: ChessTournamentGame, leaving: Bool) -> some View {
+    /// What resigning means - asked behind Resign, and behind the back button while the game is
+    /// on, where leaving means resigning.
+    private func resignNote(_ tournament: ChessTournament, _ game: ChessTournamentGame, leaving: Bool) -> String {
         let opponent = name(for: game.address(of: myColor == .white ? .black : .white))
         // One whole text per case, so a translation can order it as its language needs.
-        let consequence: String = {
-            switch (tournament.isDuel, leaving) {
-            case (true, false):
-                return ChessText.format("%@ wins, and it counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
-            case (true, true):
-                return ChessText.format("If you leave, you resign the game. %@ wins, and it counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
-            case (false, false):
-                return ChessText.format("%@ goes through and you are out of the tournament. It counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
-            case (false, true):
-                return ChessText.format("If you leave, you resign the game. %@ goes through and you are out of the tournament. It counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
-            }
-        }()
-        return VStack(spacing: 16) {
-            Image(systemName: leaving ? "rectangle.portrait.and.arrow.right" : "flag.fill")
-                .font(.scaled(size: 34))
-                .foregroundColor(.red)
-                .padding(.top, 28)
-            Text(leaving ? "Leave the game?" : "Resign this game?")
-                .font(.title3.weight(.bold))
-            Text(verbatim: consequence)
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 28)
-            Spacer(minLength: 0)
-            VStack(spacing: 10) {
-                Button {
-                    showResignConfirm = false
-                    showLeaveWarning = false
-                    Task {
-                        // A resignation that did not go out leaves the game on: the player stays
-                        // on the board, and the error shows.
-                        if await service.resign(tournament, game: game), leaving { dismiss() }
-                    }
-                } label: {
-                    Text(leaving ? "Resign and leave" : "Resign")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.red)
-                        .foregroundColor(.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-                Button {
-                    showResignConfirm = false
-                    showLeaveWarning = false
-                } label: {
-                    Text(leaving ? "Stay" : "Keep playing")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(Color.secondary.opacity(0.15))
-                        .foregroundColor(.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 20)
+        switch (tournament.isDuel, leaving) {
+        case (true, false):
+            return ChessText.format("%@ wins, and it counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
+        case (true, true):
+            return ChessText.format("If you leave, you resign the game. %@ wins, and it counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
+        case (false, false):
+            return ChessText.format("%@ goes through and you are out of the tournament. It counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
+        case (false, true):
+            return ChessText.format("If you leave, you resign the game. %@ goes through and you are out of the tournament. It counts as a loss on the leaderboard. Resigning is one transaction.", opponent)
         }
+    }
+
+    /// Resign (and leave) or stay.
+    private func resignChoices(_ tournament: ChessTournament, _ game: ChessTournamentGame, leaving: Bool) -> [FloatingActionMenu.Item] {
+        [
+            .init(title: leaving ? "Resign and leave" : "Resign", icon: leaving ? "rectangle.portrait.and.arrow.right" : "flag.fill",
+                  isDestructive: true) {
+                Task {
+                    // A resignation that did not go out leaves the game on: the player stays
+                    // on the board, and the error shows.
+                    if await service.resign(tournament, game: game), leaving { dismiss() }
+                }
+            },
+            .init(title: leaving ? "Stay" : "Keep playing", icon: "xmark"),
+        ]
     }
 
     // MARK: - Header, clocks and status

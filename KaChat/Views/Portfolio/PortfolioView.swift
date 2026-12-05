@@ -8,6 +8,8 @@ struct PortfolioView: View {
     @ObservedObject private var portfolioManager = PortfolioManager.shared
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @State private var showValueChart = false
+    /// A portfolio card's gear: its panel (`PanelMenuOverlay`, over the whole page). Held, not observed.
+    @State private var cardMenu = PanelMenu()
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
 
@@ -35,7 +37,8 @@ struct PortfolioView: View {
                         onAdd: { portfolioManager.addPortfolio(name: $0) },
                         onRename: { portfolioManager.renamePortfolio($0, to: $1) },
                         onDelete: { portfolioManager.deletePortfolio($0) },
-                        onReorder: { portfolioManager.reorderPortfolios($0) }
+                        onReorder: { portfolioManager.reorderPortfolios($0) },
+                        menu: cardMenu
                     )
                 }
                 .listRowInsets(EdgeInsets())
@@ -66,6 +69,7 @@ struct PortfolioView: View {
                 .listRowSeparator(.hidden)
             }
             .pinnedTabHeader("Portfolio")
+            .overlay { PanelMenuOverlay(menu: cardMenu) }
             // Landing here after a while: a fresh price without the whole launch burst.
             .onAppear {
                 // ties Portfolio to the account; a wallet whose portfolios were all deleted stays

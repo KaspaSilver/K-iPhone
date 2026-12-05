@@ -488,9 +488,9 @@ struct ChatListView: View {
             publicChats.pendingPublicChatNavigation = nil
             openRoomFromHandoff(channel)
         }
-        .sheet(isPresented: Binding(get: { roomToLeave != nil }, set: { if !$0 { roomToLeave = nil } })) {
-            if let name = roomToLeave { leaveRoomSheet(name) }
-        }
+        .panelQuestion(leaveRoomTitle, note: roomToLeave == nil ? "" : leaveRoomNote,
+                       isPresented: Binding(get: { roomToLeave != nil }, set: { if !$0 { roomToLeave = nil } }),
+                       choices: leaveRoomChoices)
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 selectionActionBar
@@ -947,34 +947,29 @@ struct ChatListView: View {
             : "Notifications are off for this public chat"))
     }
 
-    private func leaveRoomSheet(_ name: String) -> some View {
-        VStack(spacing: 14) {
-            Image(systemName: "trash")
-                .font(.scaled(size: 30))
-                .foregroundColor(.red)
-                .padding(.top, 26)
-            Text("Delete #\(name)?")
-                .font(.title3.weight(.bold))
-            Text("Every message cached for this room on this device is deleted. This cannot be undone - rejoining later starts with no history.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            ActionSheetRow(title: "Delete", subtitle: "Removes this room and its messages from this device.", systemImage: "trash", tint: .red) {
+    /// Deleting a room you made, asked in the app's panel (owner, 2026-12-05; a half sheet before).
+    /// Keep is last: a tap outside keeps it.
+    private var leaveRoomTitle: String {
+        guard let name = roomToLeave else { return "" }
+        return String(format: AppLocalization.string("Delete #%@?"), locale: AppLocalization.locale, name)
+    }
+
+    private var leaveRoomNote: String {
+        "Every message cached for this room on this device is deleted. This cannot be undone - rejoining later starts with no history."
+    }
+
+    private var leaveRoomChoices: [FloatingActionMenu.Item] {
+        guard let name = roomToLeave else { return [] }
+        return [
+            .init(title: "Delete", hint: "Removes this room and its messages from this device.", icon: "trash",
+                  isDestructive: true, showsHint: true) {
                 publicChats.leaveChannel(name)
                 dropRoomPin(name)
                 roomSummaries.recompute()
                 if selectedPublicRoom == name { selectedPublicRoom = nil }
-                roomToLeave = nil
-            }
-            ActionSheetRow(title: "Keep", subtitle: "Leave the room as it is.", systemImage: "xmark") {
-                roomToLeave = nil
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
-        .fittedSheetDetent(estimate: 360)
-        .presentationDragIndicator(.visible)
+            },
+            .init(title: "Keep", hint: "Leave the room as it is.", icon: "xmark", startsGroup: true, showsHint: true),
+        ]
     }
 
     /// The Group Chats filter with no groups, as Public Chats' empty page.
