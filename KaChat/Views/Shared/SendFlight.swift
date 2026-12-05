@@ -510,23 +510,27 @@ final class SendFlight {
         window.addSubview(box)
 
         if let fromField {
-            // its text starts right on the text that was typed: the bubble's own margins are the field's
+            // As iMessage (owner, 2026-12-05, from a recording of it): the text field turns into the bubble the moment Send is
+            // tapped, as wide as the field; it narrows toward its side, then rises to its place. Its text starts right on the
+            // text that was typed: the bubble's own margins are the field's.
             let across = fromField.frame.minX - 12 - final.minX, up = fromField.frame.maxY + 8 - final.maxY
-            var flying: [UIView] = [bubble]
-            if let typed = fromField.text {
-                // which goes along, and gives way to it
-                typed.frame = fromField.frame.offsetBy(dx: -across, dy: -up)
-                box.addSubview(typed)
-                flying.append(typed)
-                typed.layer.opacity = 0
-                fade(typed, from: 1, to: 0, over: 0.12)
+            fromField.text?.removeFromSuperview()
+            let wide = max(final.width, fromField.frame.maxX + 12 - (final.minX + across))
+            let fill = UIView(frame: final)
+            fill.backgroundColor = UIColor(OutgoingBubble.color)
+            fill.layer.cornerRadius = min(16, final.height / 2)
+            fill.layer.cornerCurve = .circular
+            box.addSubview(fill)
+            let narrow = Self.spring("bounds.size.width", response: 0.22, damping: 1)
+            narrow.fromValue = wide
+            narrow.toValue = final.width
+            fill.layer.add(narrow, forKey: "narrow")
+            animate(fill, "position.x", by: final.minX + across + wide / 2 - final.midX, response: 0.22, damping: 1)
+            animate(bubble, "position.x", by: across, response: 0.22, damping: 1)
+            // a short hop lands with a little give, a long way up without passing its place
+            for view in [fill, bubble] {
+                animate(view, "position.y", by: up, response: 0.44, damping: min(0.92, 0.76 + abs(up) / 1_800), after: 0.06)
             }
-            for view in flying {
-                animate(view, "position.x", by: across, response: 0.40, damping: 0.86)
-                // a short hop lands with a little give, a long way up without passing its place
-                animate(view, "position.y", by: up, response: 0.46, damping: min(0.92, 0.76 + abs(up) / 1_800))
-            }
-            fade(bubble, from: 0.15, to: 1, over: 0.12)
         } else {
             animate(bubble, "position.y", by: 56, response: 0.46, damping: 0.76)
             let grow = Self.spring("transform.scale", response: 0.42, damping: 0.74)
@@ -544,7 +548,7 @@ final class SendFlight {
         let onDone = probe.onDone
         let time = probe.key.time
         inAir[time] = [onDone]
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.66) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (fromField == nil ? 0.66 : 0.72)) { [weak self] in
             self?.inAir.removeValue(forKey: time)?.forEach { $0() }
             // the row is drawn again before its copy goes
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
@@ -555,8 +559,12 @@ final class SendFlight {
         return true
     }
 
-    private func animate(_ view: UIView, _ path: String, by distance: CGFloat, response: Double, damping: Double) {
+    private func animate(_ view: UIView, _ path: String, by distance: CGFloat, response: Double, damping: Double, after delay: Double = 0) {
         let spring = Self.spring(path, response: response, damping: damping)
+        if delay > 0 {
+            spring.beginTime = CACurrentMediaTime() + delay
+            spring.fillMode = .backwards
+        }
         spring.isAdditive = true
         spring.fromValue = distance
         spring.toValue = 0

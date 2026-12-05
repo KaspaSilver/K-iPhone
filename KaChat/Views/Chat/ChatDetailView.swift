@@ -1233,19 +1233,8 @@ struct ChatDetailView: View {
         .sheet(item: $paymentDetailMessage) { message in
             paymentDetailSheet(for: message)
         }
-        .sheet(isPresented: $showPhotoQualitySheet) {
-            PhotoQualitySheet(
-                title: pendingPhotoIsGIF ? LocalizedStringKey("GIF Quality") : LocalizedStringKey("Photo Quality"),
-                fees: photoTierFees,
-                onChoose: { tier in
-                    showPhotoQualitySheet = false
-                    sendPendingPhoto(tier: tier)
-                },
-                onCancel: { showPhotoQualitySheet = false }
-            )
-            .fittedSheetDetent(estimate: PhotoQualitySheet.height)
-            .presentationDragIndicator(.visible)
-        }
+        .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
+                       choices: PhotoQualitySheet.choices(fees: photoTierFees) { sendPendingPhoto(tier: $0) })
         .sheet(item: $reactionsSheetTarget) { target in
             // In a 1:1 chat there are only ever two people, so the name is either yours or
             // theirs - no roster lookup needed.

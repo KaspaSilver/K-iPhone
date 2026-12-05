@@ -1893,9 +1893,11 @@ struct FloatingActionPanel: View {
                     Text(LocalizedStringKey(question.title))
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
-                    Text(LocalizedStringKey(question.note))
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                    if !question.note.isEmpty {
+                        Text(LocalizedStringKey(question.note))
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 12)

@@ -1204,7 +1204,7 @@ struct ChatListView: View {
                 .map(\.element.slot)
             entriesMemo.key = key
         }
-        return entriesMemo.order.compactMap { slot in
+        var ordered: [ChatListEntry] = entriesMemo.order.compactMap { slot in
             switch slot {
             case .chat(let index): return index < chats.count ? .chat(chats[index]) : nil
             case .group(let index): return index < groups.count ? .group(groups[index]) : nil
@@ -1212,6 +1212,11 @@ struct ChatListView: View {
             case .bot(let index): return index < bots.count ? .bot(bots[index]) : nil
             }
         }
+        // Your own chat is always first (owner, 2026-12-04), whatever came in since; not in search results
+        if searchText.isEmpty, let own = ordered.firstIndex(where: { if case .chat(let c) = $0 { return isOwnChat(c.contact) } else { return false } }), own > 0 {
+            ordered.insert(ordered.remove(at: own), at: 0)
+        }
+        return ordered
     }
 
     /// What the list's entries are built from (`allEntries`).

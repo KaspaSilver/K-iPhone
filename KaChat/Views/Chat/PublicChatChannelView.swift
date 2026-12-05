@@ -22,13 +22,14 @@ struct PublicChatChannelView: View {
     // (`PublicChatMessageRow.senderHasKachatName`) through `contactsManager`: the registry sends
     // ContactsManager's objectWillChange when identities change (once per burst, a second
     // after it starts). Observing the registry itself redrew the room on every one of its flags.
-    @StateObject private var recorder = PublicChatAudioRecorder()
+    /// The same recorder as groups' (stop, listen, send), with public chats' limits.
+    @StateObject private var recorder = VoiceNoteRecorder(policy: VoiceNotePolicy.publicChat)
     /// Translations: each row gets its own state as values from here, so a translation redraws
     /// only its row (audit 2026-11-27 C8).
     @ObservedObject private var translation = PostTranslationService.shared
 
     /// Voice notes go on chain, so the payload cap is the length cap.
-    private var effectiveMaxRecordingDuration: TimeInterval { PublicChatAudioRecorder.maxDuration }
+    private var effectiveMaxRecordingDuration: TimeInterval { VoiceNotePolicy.publicChat.maxSeconds }
 
     private func startVoiceMessage() {
         recorder.start()
@@ -188,7 +189,7 @@ struct PublicChatChannelView: View {
             ChatService.shared.setDraft(messageText, for: "room:\(PublicChatChannelName.normalize(channelName))")
             // Leaving the room mid-recording: nothing is sent, the file goes, and the audio
             // session is given back.
-            if recorder.state == .recording { recorder.cancel() }
+            if isVoiceNoteActive { recorder.cancel() }
             publicChatService.release(channelName)
         }
         .task {
@@ -205,6 +206,11 @@ struct PublicChatChannelView: View {
                 updateRecordingFeeEstimate(elapsedSeconds: 0)
             case .idle:
                 feeEstimateSompi = nil
+            case .ready:
+                // the exact fee of the parts it goes as
+                if let sizes = recorder.readyPartSizes {
+                    feeEstimateSompi = publicChatService.estimatePublicChatVoiceFee(channel: channelName, partSizes: sizes)
+                }
             case .encoding:
                 break
             }
@@ -1006,7 +1012,7 @@ struct PublicChatChannelView: View {
                 replyBanner(for: reply)
             }
             ZStack(alignment: .topLeading) {
-                if recorder.state == .recording || recorder.state == .encoding {
+                if isVoiceNoteActive {
                     recordingBar
                 } else {
                     HStack(spacing: 12) {
@@ -1059,9 +1065,10 @@ struct PublicChatChannelView: View {
             scheduleFeeEstimate(for: messageText, force: true)
         }
         .onChange(of: recorder.elapsedSeconds) { elapsed in
-            updateRecordingFeeEstimate(elapsedSeconds: elapsed)
+            if recorder.state == .recording { updateRecordingFeeEstimate(elapsedSeconds: elapsed) }
+            // at the limit it stops into its preview, as in 1:1; it isn't sent
             guard elapsed >= effectiveMaxRecordingDuration, recorder.state == .recording else { return }
-            stopAndSendRecording()
+            recorder.stop(viaNextcloud: false)
         }
     }
 
@@ -1124,7 +1131,7 @@ struct PublicChatChannelView: View {
 
     private var shouldShowFeeBubble: Bool {
         guard settingsViewModel.settings.showFeeEstimate else { return false }
-        if recorder.state == .recording || recorder.state == .encoding { return true }
+        if isVoiceNoteActive { return true }
         return composerHasText
     }
 
@@ -1220,10 +1227,19 @@ struct PublicChatChannelView: View {
             // Laid out as KaChat's 1:1 recording bar: a ring filling toward the limit, the time
             // against it, the trash at the end.
             HStack {
-                if recorder.state == .encoding {
-                    ProgressView()
-                    Text("Encoding…")
-                } else {
+                switch recorder.state {
+                case .ready:
+                    Button {
+                        recorder.togglePreview()
+                    } label: {
+                        Image(systemName: recorder.previewIsPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .foregroundColor(.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(recorder.previewIsPlaying ? Text("Pause") : Text("Play"))
+                    Text(verbatim: "\(AppLocalization.string("Audio ready")) • \(recorder.previewLabel)")
+                        .monospacedDigit()
+                case .recording:
                     ZStack {
                         Circle()
                             .stroke(Color.secondary.opacity(0.25), lineWidth: 3)
@@ -1234,10 +1250,11 @@ struct PublicChatChannelView: View {
                             .animation(.linear(duration: 1), value: recorder.elapsedSeconds)
                     }
                     .frame(width: 20, height: 20)
-                    // After a call or another app took the microphone: stopped where it got to,
-                    // still there to send or throw away.
-                    Text(verbatim: "\(AppLocalization.string(recorder.wasInterrupted ? "Recording stopped" : "Recording...")) \(formatRecordingTime(recorder.elapsedSeconds)) / \(formatRecordingTime(effectiveMaxRecordingDuration))")
+                    Text(verbatim: "\(AppLocalization.string("Recording...")) \(formatRecordingTime(recorder.elapsedSeconds)) / \(formatRecordingTime(effectiveMaxRecordingDuration))")
                         .monospacedDigit()
+                default:
+                    ProgressView()
+                    Text("Encoding…")
                 }
                 Spacer()
                 Button {
@@ -1255,9 +1272,14 @@ struct PublicChatChannelView: View {
             .background(glassBackground(cornerRadius: 20))
 
             Button {
-                stopAndSendRecording()
+                switch recorder.state {
+                case .recording: recorder.stop(viaNextcloud: false)
+                case .ready: sendRecording()
+                default: break
+                }
             } label: {
-                Image(systemName: "arrow.up.circle.fill")
+                // while recording it stops, and once there's a preview it sends (as 1:1 and groups)
+                Image(systemName: recorder.state == .recording ? "stop.circle.fill" : "arrow.up.circle.fill")
                     .font(.title)
                     .foregroundColor(recorder.state == .encoding ? .secondary : .accentColor)
                     .frame(width: 44, height: 44)
@@ -1265,7 +1287,16 @@ struct PublicChatChannelView: View {
             }
             .buttonStyle(.plain)
             .disabled(recorder.state == .encoding)
-            .accessibilityLabel(Text("Send Voice Message"))
+            .opacity(recorder.state == .encoding ? 0.5 : 1.0)
+            .accessibilityLabel(recorder.state == .recording ? Text("Stop Recording") : Text("Send Voice Message"))
+        }
+    }
+
+    /// A voice note is being recorded, encoded or waiting to be sent.
+    private var isVoiceNoteActive: Bool {
+        switch recorder.state {
+        case .recording, .encoding, .ready: return true
+        case .idle, .failed: return false
         }
     }
 
@@ -1276,10 +1307,10 @@ struct PublicChatChannelView: View {
         return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
 
-    private func stopAndSendRecording() {
+    private func sendRecording() {
+        guard case .onChain(let parts) = recorder.takeRecording() else { return }
         Task {
             do {
-                let parts = try await recorder.stopAndEncodeParts()
                 if parts.count > 1 {
                     // Longer than one part: tagged parts, one transaction each (2:50 at most).
                     try await publicChatService.sendPublicChatVoiceParts(channel: channelName, parts: parts)

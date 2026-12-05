@@ -71,7 +71,11 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         return parts.map(\.count)
     }
 
-    override init() {
+    /// Groups' limits, or public chats' (owner, 2026-12-05: rooms record, listen and send as 1:1 and groups do).
+    let limits: VoiceNotePolicy.Path
+
+    init(policy: VoiceNotePolicy.Path = VoiceNotePolicy.group) {
+        limits = policy
         super.init()
         NotificationCenter.default.addObserver(self, selector: #selector(handleInterruption(_:)),
                                                name: AVAudioSession.interruptionNotification, object: nil)
@@ -208,6 +212,7 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
         state = .encoding
         let token = UUID()
         encodeToken = token
+        let limits = limits
         encodeTask = Task { [weak self] in
             var preview: URL?
             do {
@@ -225,9 +230,9 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
                         bitrate: Self.partBitrate,
                         sampleRate: Self.sampleRate,
                         frameMs: Self.partFrameMs,
-                        partSeconds: Self.policy.partSeconds,
+                        partSeconds: limits.partSeconds,
                         maxParts: VoicePartTag.maxParts,
-                        maxBytes: Self.partMaxBytes
+                        maxBytes: limits.maxBytes
                     )
                     defer { for url in urls { try? FileManager.default.removeItem(at: url) } }
                     let parts = try urls.map { try Data(contentsOf: $0) }

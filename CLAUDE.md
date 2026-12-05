@@ -130,7 +130,7 @@ the "Chats" title is its filter (`ListFilter`: All, Private Chats, Group Chats (
 Posts: the action button's own panel under the title, never the system's glass menu, drawn by `PanelMenuOverlay`; tap, or hold and slide, a tab beside it naming what's shown). Search is an icon beside the title that opens the
 field (`showsSearch`); the top left icon opens Contacts (`showContacts`: pushed; a chat asked for from it waits for it to close). **Bots** are always there as rows (the last message, or what the bot does), and can be
 pinned, silenced and marked, never deleted, and never renamed (owner, 2026-12-04: `BotNames` in MessageNotification.swift, read by the app and the
-notification extension before any contact, Address Book or username; a new bot's name goes there and in the extension's strings too). **Pins** are circles above the list in a grid, 4 across and 2 down, at
+notification extension before any contact, Address Book or username; a new bot's name goes there and in the extension's strings too). Your own chat (Your Address) is always the first row (owner, 2026-12-04), except in search results. **Pins** are circles above the list in a grid, 4 across and 2 down, at
 most 8 of any kind (`PinnedGrid`, `resolvedPins`, `maxPins`; a ninth is refused with a toast, and one saved past 8
 by an older build stays in the list); the filter applies to them too, and a held circle lifts with its menu, like an app on the Home Screen (below).
 Select (`selectionButtons`) marks read / unread, silences, pins and deletes any mix, the pinned circles too (a tap picks one there; owner, 2026-12-03), leaving out of Delete the bots
@@ -1273,6 +1273,7 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
 ### Sending and receiving a message (2026-12-04)
 
 Your own message flies in as iMessage's do, in every chat: private, group, public, bots and a chess game's (owner: "very beautiful").
+As in the owner's recording of iMessage (2026-12-05): the text field turns into the bubble, field-wide, the moment Send is tapped, narrows to its side, then rises.
 One piece, `Views/Shared/SendFlight.swift`: the bubble lifts out of the text field where it was typed and flies to its place on a spring,
 the list moves up with it frame by frame, and the row's name, time and picture fade in as it lands. A photo, voice note or payment rises from
 just above the composer instead. For a new chat screen:

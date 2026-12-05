@@ -811,19 +811,8 @@ struct GroupChatDetailView: View {
         // Body extracted to a method with an explicit return type: inline, the nested
         // optional-chained dictionary lookup inside a closure inside this already-long modifier
         // chain pushed the type checker past its budget and it failed the whole expression.
-        .sheet(isPresented: $showPhotoQualitySheet) {
-            PhotoQualitySheet(
-                title: pendingPhotoIsGIF ? LocalizedStringKey("GIF Quality") : LocalizedStringKey("Photo Quality"),
-                fees: photoTierFees,
-                onChoose: { tier in
-                    showPhotoQualitySheet = false
-                    sendPendingPhoto(tier: tier)
-                },
-                onCancel: { showPhotoQualitySheet = false }
-            )
-            .fittedSheetDetent(estimate: PhotoQualitySheet.height)
-            .presentationDragIndicator(.visible)
-        }
+        .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
+                       choices: PhotoQualitySheet.choices(fees: photoTierFees) { sendPendingPhoto(tier: $0) })
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }

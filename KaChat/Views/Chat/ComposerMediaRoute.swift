@@ -142,6 +142,14 @@ struct PhotoQualitySheet: View {
         .frame(maxWidth: .infinity, alignment: .top)
     }
 
+    /// The same choices in the app's panel (owner, 2026-12-05: it was a half sheet), Cancel last.
+    static func choices(fees: [PhotoTier: UInt64], choose: @escaping (PhotoTier) -> Void) -> [FloatingActionMenu.Item] {
+        let sheet = PhotoQualitySheet(fees: fees, onChoose: choose, onCancel: {})
+        return PhotoTier.allCases.map { tier in
+            FloatingActionMenu.Item(title: tier.title, hint: sheet.subtitle(for: tier), icon: sheet.icon(for: tier), showsHint: true) { choose(tier) }
+        } + [FloatingActionMenu.Item(title: "Cancel", icon: "xmark", startsGroup: true)]
+    }
+
     private func icon(for tier: PhotoTier) -> String {
         switch tier {
         case .high: return "photo.fill"
