@@ -448,13 +448,16 @@ struct ChessGameView: View {
         .onDisappear { GameCoverPresence.set("chess-1v1", up: false) }
     }
 
+    @State private var arrivals = ChatArrivals()
+
     private var chatHistorySection: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 6) {
+                    let _ = arrivals.see(chatMessages.suffix(12).map { ($0.txId, !$0.isOutgoing) })
                     ForEach(chatMessages, id: \.id) { message in
                         compactMessageRow(message)
-                            .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
+                            .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing, arrivals: arrivals)
                             .id(message.id)
                     }
                 }

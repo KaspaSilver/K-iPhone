@@ -1055,7 +1055,14 @@ final class NodePoolService: ObservableObject {
     /// `answerLost` is set only around the request itself: a node that couldn't be connected to
     /// never saw the transaction, and one that rejected it has answered.
     private func hedgedSubmit(_ rpcTransaction: Protowire_RpcTransaction, allowOrphan: Bool, answerLost: SubmitAnswerLostFlag, answers: SubmitAnswers? = nil) async throws -> (txId: String, endpoint: String) {
-        try await executeHedged(op: .submitTransaction) { conn in
+        #if DEBUG
+        if FakeSends.stopsAtSubmit {
+            let txId = Self.recomputedTransactionId(rpcTransaction) ?? UUID().uuidString
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            return (txId: txId, endpoint: "nowhere")
+        }
+        #endif
+        return try await executeHedged(op: .submitTransaction) { conn in
             var msg = Protowire_KaspadMessage()
             var req = Protowire_SubmitTransactionRequestMessage()
             req.transaction = rpcTransaction

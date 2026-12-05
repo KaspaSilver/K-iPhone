@@ -3094,6 +3094,23 @@ final class PublicChatService: ObservableObject {
     /// signed by the next account.
     @discardableResult
     func sendPublicChat(channel rawChannel: String, content: String, feeOverride: UInt64? = nil, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
+        guard let shown = try showPublicChat(channel: rawChannel, content: content, expectedSender: expectedSender) else { return nil }
+        return try await sendShownPublicChat(shown, feeOverride: feeOverride, deferNoInputRetry: deferNoInputRetry, expectedSender: expectedSender)
+    }
+
+    /// A message in its room as Sending, with nothing done for it yet.
+    struct ShownPublicChat {
+        fileprivate let channel: String
+        fileprivate let payload: String
+        fileprivate let pendingId: String
+        fileprivate let walletAddress: String
+        fileprivate let privateKey: Data
+        fileprivate let usedReply: PublicChatMessage?
+    }
+
+    /// The first half of a send, done within the tap: the room draws the emptied text field and the new message in one go
+    /// (`SendFlight`). Nil when there's nothing to send.
+    func showPublicChat(channel rawChannel: String, content: String, expectedSender: String? = nil) throws -> ShownPublicChat? {
         let channel = PublicChatChannelName.normalize(rawChannel)
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard PublicChatChannelName.isValid(channel) else {
@@ -3136,6 +3153,14 @@ final class PublicChatService: ObservableObject {
                 id: pendingId, channelName: channel, senderAddress: wallet.publicAddress, content: payload,
                 blockTime: Int64(Date().timeIntervalSince1970 * 1000), deliveryStatus: .sent
             ))
+            if let other = messagesByChannel[channel]?.last(where: { $0.senderAddress != wallet.publicAddress })?.senderAddress {
+                FakeSends.answer {
+                    self.messagesByChannel[channel, default: []].append(PublicChatMessage(
+                        id: "pending_\(UUID().uuidString)", channelName: channel, senderAddress: other, content: trimmed,
+                        blockTime: Int64(Date().timeIntervalSince1970 * 1000), deliveryStatus: .sent
+                    ))
+                }
+            }
             return nil
         }
         #endif
@@ -3149,8 +3174,25 @@ final class PublicChatService: ObservableObject {
             blockTime: pendingBlockTime,
             deliveryStatus: .pending
         )
+        // on screen at once: reading it back from the store showed as lag between Send and the bubble's flight
+        if let shown = messagesByChannel[channel], !Self.serviceChannels.contains(channel) {
+            let message = PublicChatMessage(
+                id: pendingId, channelName: channel, senderAddress: wallet.publicAddress, content: payload,
+                blockTime: pendingBlockTime, deliveryStatus: .pending
+            )
+            messagesByIdByChannel[channel, default: [:]][pendingId] = message
+            messagesByChannel[channel] = shown + [message]
+        }
         loadMessages(for: channel)
+        return ShownPublicChat(
+            channel: channel, payload: payload, pendingId: pendingId, walletAddress: wallet.publicAddress, privateKey: privateKey, usedReply: usedReply
+        )
+    }
 
+    /// And the rest of it: the transaction id, nil when the send was put off.
+    @discardableResult
+    func sendShownPublicChat(_ shown: ShownPublicChat, feeOverride: UInt64? = nil, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
+        let channel = shown.channel, payload = shown.payload, pendingId = shown.pendingId, privateKey = shown.privateKey, usedReply = shown.usedReply
         do {
             let txId = try await ChatService.shared.enqueueOutgoingTxOperation {
                 // Its turn came after other sends: the account may have switched meanwhile.
@@ -3160,7 +3202,7 @@ final class PublicChatService: ObservableObject {
                 return try await self.sendPublicChatInternal(
                     channel: channel,
                     content: payload,
-                    walletAddress: wallet.publicAddress,
+                    walletAddress: shown.walletAddress,
                     privateKey: privateKey,
                     pendingId: pendingId,
                     feeOverride: feeOverride
@@ -3175,7 +3217,7 @@ final class PublicChatService: ObservableObject {
                 error,
                 channel: channel,
                 content: payload,
-                walletAddress: wallet.publicAddress,
+                walletAddress: shown.walletAddress,
                 privateKey: privateKey,
                 pendingId: pendingId,
                 deferRetry: deferNoInputRetry
@@ -3548,7 +3590,15 @@ final class PublicChatService: ObservableObject {
             let blockTime = Int64(Date().timeIntervalSince1970 * 1000)
             if Self.serviceChannels.contains(channel) { trackLocalStamp(txId) }
             store.resolvePendingMessage(pendingId: pendingId, realId: txId, blockTime: blockTime)
-            loadMessages(for: channel)
+            // its row is made again under the new id: not while its bubble is on the way there
+            if SendFlight.shared.isResting {
+                loadMessages(for: channel)
+            } else {
+                Task {
+                    await SendFlight.shared.rest()
+                    loadMessages(for: channel)
+                }
+            }
             return txId
         } catch let unknown as SendOutcomeUnknownError {
             guard Self.serviceChannels.contains(channel) else {
@@ -4111,7 +4161,13 @@ final class PublicChatRoomSummaries: ObservableObject {
         // objectWillChange fires before the change lands: the debounce reads after it.
         service.objectWillChange
             .debounce(for: .milliseconds(150), scheduler: DispatchQueue.main)
-            .sink { [weak self] _ in self?.recompute() }
+            .sink { [weak self] _ in
+                Task {
+                    // a room's row in the Chats list can wait for what's on its way in the room
+                    await SendFlight.shared.rest()
+                    self?.recompute()
+                }
+            }
             .store(in: &cancellables)
         service.$pendingPublicChatNavigation
             .receive(on: DispatchQueue.main)

@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "This invite wasn't opened in time, so it went back.";
 "This is your own invite. Send it to someone new." = "This is your own invite. Send it to someone new.";
 "An invite was already opened on this phone. They're for people who are new." = "An invite was already opened on this phone. They're for people who are new.";
+"Invites are for people who are new. You already have a username." = "Invites are for people who are new. You already have a username.";
 "For someone new. The first to open it gets it." = "For someone new. The first to open it gets it.";
 "Your invite was opened" = "Your invite was opened";
 "Someone new is on K because of you." = "Someone new is on K because of you.";

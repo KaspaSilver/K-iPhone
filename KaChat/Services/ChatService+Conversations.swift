@@ -1405,11 +1405,28 @@ extension ChatService {
     }
 
     /// `replyTo`: what the composer is replying to; every other send (a notification's Reply, Siri, a share) has none. `owner`:
-    /// the account it was sent from, where something slow came first.
+    /// the account it was sent from, where something slow came first. `onShown`: it's in the chat, so the composer lets it go.
     func sendMessage(to contact: Contact, content: String, messageType: ChatMessage.MessageType = .contextual, feeOverride: UInt64? = nil,
-                     replyTo reply: ChatMessage? = nil, owner: String? = nil) async throws {
+                     replyTo reply: ChatMessage? = nil, owner: String? = nil, onShown: (@MainActor () -> Void)? = nil) async throws {
+        guard let shown = try showMessage(to: contact, content: content, messageType: messageType, replyTo: reply, owner: owner) else { return }
+        onShown?()
+        try await sendShownMessage(shown, feeOverride: feeOverride)
+    }
+
+    /// A message in its chat as Sending, with nothing done for it yet.
+    struct ShownMessage {
+        fileprivate let contact: Contact
+        fileprivate let message: ChatMessage
+        fileprivate let walletAddress: String
+        fileprivate let privateKey: Data
+    }
+
+    /// The first half of a send, done within the tap: the chat draws the emptied text field and the new message in one go
+    /// (`SendFlight`). Nil when there's nothing to send.
+    func showMessage(to contact: Contact, content: String, messageType: ChatMessage.MessageType = .contextual,
+                     replyTo reply: ChatMessage? = nil, owner: String? = nil) throws -> ShownMessage? {
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
         // an upload or a photo being made smaller can outlast the account that sent it
         try refuseOtherAccount(owner)
         // Writing to someone is consent: their chat is accepted, and a block on them lifts.
@@ -1443,7 +1460,13 @@ extension ChatService {
                 txId: pendingTxId, senderAddress: wallet.publicAddress, receiverAddress: contact.address, content: payload, timestamp: pendingTimestamp,
                 blockTime: UInt64(pendingTimestamp.timeIntervalSince1970 * 1000), isOutgoing: true, messageType: messageType, deliveryStatus: .sent
             ), contactAddress: contact.address)
-            return
+            FakeSends.answer {
+                self.addMessageToConversation(ChatMessage(
+                    txId: "pending_\(UUID().uuidString)", senderAddress: contact.address, receiverAddress: wallet.publicAddress, content: payload, timestamp: Date(),
+                    blockTime: UInt64(Date().timeIntervalSince1970 * 1000), isOutgoing: false, messageType: messageType, deliveryStatus: .sent
+                ), contactAddress: contact.address)
+            }
+            return nil
         }
         #endif
         let pendingMessage = ChatMessage(
@@ -1460,13 +1483,22 @@ extension ChatService {
         addMessageToConversation(pendingMessage, contactAddress: contact.address)
         enqueuePendingOutgoing(contactAddress: contact.address, pendingTxId: pendingTxId, messageType: messageType, timestamp: pendingTimestamp)
         saveMessages()
+        return ShownMessage(contact: contact, message: pendingMessage, walletAddress: wallet.publicAddress, privateKey: privateKey)
+    }
+
+    /// And the rest of it.
+    func sendShownMessage(_ shown: ShownMessage, feeOverride: UInt64? = nil) async throws {
+        let contact = shown.contact, pendingMessage = shown.message
+        let pendingTxId = pendingMessage.txId, payload = pendingMessage.content
+        // between the tap and here the account can't have changed, but nothing is signed for another one
+        try refuseOtherAccount(shown.walletAddress)
 
         do {
             try await ensureSufficientBalanceForMessageSend(
                 to: contact,
                 content: payload,
-                walletAddress: wallet.publicAddress,
-                privateKey: privateKey
+                walletAddress: shown.walletAddress,
+                privateKey: shown.privateKey
             )
         } catch {
             if isInsufficientBalancePopupError(error) {
@@ -1486,11 +1518,11 @@ extension ChatService {
             try await self.sendMessageInternal(
                 to: contact,
                 content: payload,
-                messageType: messageType,
+                messageType: pendingMessage.messageType,
                 pendingTxId: pendingTxId,
                 pendingMessageId: pendingMessage.id,
                 feeOverride: feeOverride,
-                ownerAddress: wallet.publicAddress
+                ownerAddress: shown.walletAddress
             )
         }
 
@@ -1545,7 +1577,8 @@ extension ChatService {
         fileName: String = "audio.webm",
         mimeType: String = "audio/webm",
         replyTo reply: ChatMessage? = nil,
-        owner: String? = nil
+        owner: String? = nil,
+        onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         guard !audioData.isEmpty else {
             throw KasiaError.networkError("Audio file is empty")
@@ -1567,7 +1600,7 @@ extension ChatService {
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
 
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner, onShown: onShown)
     }
 
     /// A long on-chain voice note (MESSAGING.md, "Long voice notes (multi-part)"): each of
@@ -1587,9 +1620,10 @@ extension ChatService {
         to contact: Contact,
         parts: [Data],
         mimeType: String = "audio/webm",
-        owner: String? = nil
+        owner: String? = nil,
+        onShown: (@MainActor () -> Void)? = nil
     ) async throws {
-        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType, owner: owner)
+        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType, owner: owner, onShown: onShown)
     }
 
     /// Nothing one account was sending goes out from another.
@@ -1605,7 +1639,8 @@ extension ChatService {
         to contact: Contact,
         parts: [Data],
         mimeType: String,
-        owner: String? = nil
+        owner: String? = nil,
+        onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         try refuseOtherAccount(owner)
         guard parts.count >= 2, parts.count <= VoicePartTag.maxParts, !parts.contains(where: \.isEmpty) else {
@@ -1677,6 +1712,7 @@ extension ChatService {
             enqueuePendingOutgoing(contactAddress: contact.address, pendingTxId: pendingTxId, messageType: .audio, timestamp: timestamp)
             pending.append((pendingTxId, message.id, content))
         }
+        onShown?()
         saveMessages()
 
         for (offset, part) in pending.enumerated() {
@@ -1779,16 +1815,18 @@ extension ChatService {
         fileName: String = "photo.jpg",
         mimeType: String = "image/jpeg",
         replyTo reply: ChatMessage? = nil,
-        owner: String? = nil
+        owner: String? = nil,
+        onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         guard !imageData.isEmpty else {
             throw KasiaError.networkError("Image is empty")
         }
+        if onShown != nil { await MediaFile.prime(imageData, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType) }
         // Bigger than one transaction carries (a Medium or High photo): its chunks, as one
         // multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: false)
         if chunks.count > 1 {
-            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType, owner: owner)
+            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType, owner: owner, onShown: onShown)
             return
         }
 
@@ -1806,7 +1844,7 @@ extension ChatService {
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
 
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner, onShown: onShown)
     }
 
     /// `asPart`: one part of a long voice note or photo, so an error fails it rather than

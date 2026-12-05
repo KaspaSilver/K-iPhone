@@ -722,6 +722,14 @@ final class MessageStore {
         onConversationProgress: (@Sendable (Int, Int) -> Void)? = nil
     ) async -> Bool {
         guard ensureStoreLoaded() else { return false }
+        #if DEBUG
+        // made-up messages are never saved
+        let conversations = !FakeSends.isOn ? conversations : conversations.map { conversation in
+            var conversation = conversation
+            conversation.messages.removeAll { $0.txId.hasPrefix("pending_") && $0.deliveryStatus == .sent }
+            return conversation
+        }
+        #endif
         let walletAddr = currentWalletAddress
         return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             container.performBackgroundTask { context in

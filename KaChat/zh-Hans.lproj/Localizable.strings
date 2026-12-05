@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "这份邀请没有及时打开，已经回到共享池。";
 "This is your own invite. Send it to someone new." = "这是你自己的邀请。发给新朋友吧。";
 "An invite was already opened on this phone. They're for people who are new." = "这部手机上已经打开过一份邀请。邀请是给新朋友的。";
+"Invites are for people who are new. You already have a username." = "邀请是给新朋友的。你已经有用户名了。";
 "For someone new. The first to open it gets it." = "给新朋友的。第一个打开的人得到它。";
 "Your invite was opened" = "你的邀请被打开了";
 "Someone new is on K because of you." = "因为你，有新朋友加入了 K。";

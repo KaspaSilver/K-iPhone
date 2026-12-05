@@ -444,6 +444,8 @@ struct PublicChatChannelView: View {
         pendingJumpToStart = true
     }
 
+    @State private var arrivals = ChatArrivals()
+
     private var messageList: some View {
         let messages = publicChatService.messages(forChannel: channelName)
         // A long voice note is one bubble at its first part; its other parts aren't drawn.
@@ -493,12 +495,13 @@ struct PublicChatChannelView: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
+                                let _ = arrivals.see(shownMessages.suffix(12).map { ($0.id, $0.senderAddress != myAddress) })
                                 ForEach(Array(shownMessages.enumerated()), id: \.element.id) { index, message in
                                     if shouldShowDateDivider(at: index, in: shownMessages) {
                                         dateDivider(for: message.blockTime)
                                     }
                                     messageRow(message, voiceNote: voiceNotes.notesByAnchorId[message.id])
-                                        .sentFlight(id: message.id, time: message.blockTime, isOutgoing: message.senderAddress == myAddress)
+                                        .sentFlight(id: message.id, time: message.blockTime, isOutgoing: message.senderAddress == myAddress, arrivals: arrivals)
                                 }
                                 // Debounced rather than setting `isBottomAnchorVisible` directly:
                                 // this 1pt marker can appear/disappear many times per second
@@ -538,6 +541,8 @@ struct PublicChatChannelView: View {
                                 proxy.scrollTo(anchor, anchor: .top)
                             } else if newest.map({ $0.senderAddress == myAddress && $0.id.hasPrefix("pending_") }) == true {
                                 // just sent: its flight moves the list
+                            } else if isBottomAnchorVisible, arrivals.hasNew {
+                                SendFlight.shared.arrive { scrollToBottom(using: proxy, animated: true) }
                             } else if isBottomAnchorVisible {
                                 // History paging in above a freshly opened room: someone at the
                                 // bottom stays there instead of being left in the history.
@@ -561,6 +566,8 @@ struct PublicChatChannelView: View {
                                 SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
                             } else if isOwn, let time = newest?.blockTime, SendFlight.shared.hasJustFlown(time) {
                                 // only its id changed, as it went out
+                            } else if arrivals.hasNew {
+                                SendFlight.shared.arrive { scrollToBottom(using: proxy, animated: true) }
                             } else {
                                 scrollToBottom(using: proxy, animated: true)
                             }
@@ -1381,9 +1388,22 @@ struct PublicChatChannelView: View {
             }
             return
         }
+        let shown: PublicChatService.ShownPublicChat
+        do {
+            // in the room with this very tap, drawn once with the emptied text field
+            guard let message = try publicChatService.showPublicChat(channel: channelName, content: trimmed) else {
+                isSending = false
+                return
+            }
+            shown = message
+        } catch {
+            showToast(String(format: AppLocalization.string("Failed to send: %@"), UserFacingError.message(for: error)))
+            isSending = false
+            return
+        }
         Task {
             do {
-                try await publicChatService.sendPublicChat(channel: channelName, content: trimmed, feeOverride: feeOverride)
+                try await publicChatService.sendShownPublicChat(shown, feeOverride: feeOverride)
             } catch {
                 showToast(String(format: AppLocalization.string("Failed to send: %@"), UserFacingError.message(for: error)))
             }

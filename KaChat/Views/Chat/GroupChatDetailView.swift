@@ -352,6 +352,7 @@ struct GroupChatDetailView: View {
     @State private var cachedVoiceGroups = VoicePartGrouping.Result<GroupMessage>()
 
     private var messages: [GroupMessage] { cachedMessages }
+    @State private var arrivals = ChatArrivals()
 
     private var computedMessages: [GroupMessage] {
         let hidden = groupChatService.hiddenMemberAddresses(for: group.id)
@@ -498,6 +499,7 @@ struct GroupChatDetailView: View {
                         Color.clear
                             .frame(height: 1)
                             .id("top_anchor")
+                        let _ = arrivals.see(messages.suffix(12).map { ($0.txId, !$0.isOutgoing && $0.senderAddress != GroupChatService.systemSender) })
                         ForEach(cachedTimelineItems) { item in
                             switch item {
                             case .daySeparator(let day):
@@ -515,7 +517,7 @@ struct GroupChatDetailView: View {
                                         .id(message.id)
                                 } else {
                                 groupMessageRow(message)
-                                    .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
+                                    .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing, arrivals: arrivals)
                                     .id(message.id)
                                     .background(
                                         RoundedRectangle(cornerRadius: 12)
@@ -612,7 +614,8 @@ struct GroupChatDetailView: View {
                         landNearBottomIfFar(using: proxy)
                         SendFlight.shared.land { scrollToBottom(using: proxy, animated: true) }
                     } else if messages.last?.isOutgoing == true || isBottomAnchorVisible {
-                        scrollToBottom(using: proxy, animated: true)
+                        let scroll = { scrollToBottom(using: proxy, animated: true) }
+                        if arrivals.hasNew { SendFlight.shared.arrive(otherwise: scroll) } else { scroll() }
                     }
                     // Reactive read-marking, same as ChatDetailView: a notification tap can
                     // open this group before its messages have loaded (cold start /
@@ -2050,9 +2053,21 @@ struct GroupChatDetailView: View {
         feeOverrideSompi = nil
         feeEstimateSompi = nil
         let reply = groupChatService.takeReply(in: group.id)
+        let shown: GroupMessage
+        do {
+            // in the chat with this very tap, drawn once with the emptied text field
+            guard let message = try groupChatService.showGroupMessage(text, to: group.id, replyTo: reply) else { return rebuildTimelineIfNeeded() }
+            shown = message
+        } catch {
+            errorMessage = UserFacingError.message(for: error)
+            return
+        }
+        rebuildTimelineIfNeeded()
         Task {
             do {
-                try await groupChatService.sendGroupMessage(text, to: group.id, feeOverride: feeOverride, replyTo: reply)
+                // its keys and sealing hold the main thread for a few frames: once the list has come to rest
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                try await groupChatService.sendShownGroupMessage(shown, feeOverride: feeOverride)
             } catch {
                 errorMessage = UserFacingError.message(for: error)
             }
@@ -2105,6 +2120,14 @@ struct GroupChatDetailView: View {
         // whose it is: making it smaller can outlast the account (audit 2026-12-04 M9)
         let owner = walletManager.currentWallet?.publicAddress
         let reply = groupChatService.takeReply(in: group.id)
+        // Out of the composer as soon as it's in the chat, not once the network has all of it.
+        var isShown = false
+        let shown: @MainActor () -> Void = {
+            guard !isShown else { return }
+            isShown = true
+            clearPendingPhoto()
+            isSendingPhoto = false
+        }
         Task {
             // "Via Nextcloud": the upload ran while the photo or video waited in the composer
             // (`startNextcloudUpload`), and send stays disabled until it finishes. The share link
@@ -2118,17 +2141,13 @@ struct GroupChatDetailView: View {
                     return
                 case .ready(let shareURL):
                     do {
-                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner)
-                        await MainActor.run {
-                            self.clearPendingPhoto()
-                            self.isSendingPhoto = false
-                        }
+                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner, onShown: shown)
                     } catch {
                         // The chain send itself failed - an on-chain image envelope would fail
                         // the same way, so surface the error instead of falling back.
                         await MainActor.run {
                             self.errorMessage = UserFacingError.message(for: error)
-                            self.isSendingPhoto = false
+                            if !isShown { self.isSendingPhoto = false }
                         }
                     }
                     return
@@ -2170,16 +2189,13 @@ struct GroupChatDetailView: View {
                     fileName: gifData != nil ? "animation.gif" : "photo.jpg",
                     mimeType: gifData != nil ? "image/gif" : "image/jpeg",
                     replyTo: reply,
-                    owner: owner
+                    owner: owner,
+                    onShown: shown
                 )
-                await MainActor.run {
-                    self.clearPendingPhoto()
-                    self.isSendingPhoto = false
-                }
             } catch {
                 await MainActor.run {
                     self.errorMessage = UserFacingError.message(for: error)
-                    self.isSendingPhoto = false
+                    if !isShown { self.isSendingPhoto = false }
                 }
             }
         }
@@ -2655,8 +2671,11 @@ struct GroupChatDetailView: View {
         // The row standing for a whole long voice note: every part present, and the note's
         // combined status. Reply and react target this, its first part.
         let voiceGroup = cachedVoiceGroups.groupsByAnchorId[message.id]
+        let reactions = groupChatService.reactionsByGroupId[group.id]?[message.txId] ?? []
         let bubble = GroupMessageBubbleRow(
             message: voiceGroup?.displayMessage ?? message,
+            autoLoadsLinkPreviews: GroupMessageBubbleRow.autoLoadsLinkPreviews(message),
+            namesRevision: GroupDisplayNamesRevision.shared.value &+ KachatNamesRegistry.shared.identityRevision,
             group: group,
             avatarURLString: nil,
             senderDisplayName: message.senderAddress.map { $0 == myAddress ? "You" : displayName(for: $0) } ?? "Unknown",
@@ -2673,7 +2692,7 @@ struct GroupChatDetailView: View {
             onRetry: { retry(message) },
             onReply: { groupChatService.startReplyTo(message) },
             onSelect: { enterSelectMode(with: message.txId) },
-            reactions: groupChatService.reactionsByGroupId[group.id]?[message.txId] ?? [],
+            reactions: reactions,
             myReactorAddress: myAddress ?? "",
             onRetryReaction: { reaction in
                 Task {
@@ -2690,12 +2709,15 @@ struct GroupChatDetailView: View {
             },
             onMoreReactions: { emojiPickerTarget = IdentifiedTxId(id: message.txId) },
             activeQuickReactionMessageId: $activeQuickReactionMessageId,
+            showQuickReactionBar: activeQuickReactionMessageId == (voiceGroup?.displayMessage ?? message).id,
+            shownReactionStatus: GroupMessageBubbleRow.reactionStatus(reactions, of: myAddress ?? ""),
             onJumpToReply: { pendingJumpToTxId = $0 },
             isEdited: edit != nil,
             onEdit: canEdit ? { beginEdit(message) } : nil,
             voiceParts: voiceGroup.flatMap { InlineFileSniff.isImage($0.anchor.content) ? nil : groupVoicePartsInput(for: $0) },
             photoParts: voiceGroup.flatMap { InlineFileSniff.isImage($0.anchor.content) ? groupPhotoPartsInput(for: $0) : nil }
         )
+        .equatable()
         .allowsHitTesting(!isSelectingMessages)
         .padding(.leading, isSelectingMessages ? 28 : 0)
 
@@ -2813,19 +2835,22 @@ struct GroupChatDetailView: View {
     }
 }
 
-private struct GroupMessageBubbleRow: View {
+private struct GroupMessageBubbleRow: View, Equatable {
     let message: GroupMessage
 
     /// Same rule as 1:1 chats (`ChatDetailView` passes `isAcceptedContact`): a link preview
     /// loads by itself only for your own messages and for senders you have accepted as
     /// contacts. Any group member's link auto-fetched, contacting their server from your phone
     /// (your IP address) without a tap; the rest stay tap-to-load.
-    private var autoLoadsLinkPreviews: Bool {
+    static func autoLoadsLinkPreviews(_ message: GroupMessage) -> Bool {
         if message.isOutgoing { return true }
         guard let sender = message.senderAddress,
               let contact = ContactsManager.shared.getContact(byAddress: sender) else { return false }
         return ContactsManager.shared.isAcceptedContact(contact)
     }
+    let autoLoadsLinkPreviews: Bool
+    /// Moves when a name the text may show does.
+    let namesRevision: Int
     let group: GroupChat
     let avatarURLString: String?
     /// Resolved by `GroupChatDetailView` (which has live `contactsManager`/`knsService` access,
@@ -2870,8 +2895,21 @@ private struct GroupMessageBubbleRow: View {
     /// Shared across every bubble in the conversation (not per-bubble `@State`) - mirrors 1:1
     /// chat's identical `MessageBubbleView.activeQuickReactionMessageId` binding.
     var activeQuickReactionMessageId: Binding<UUID?> = .constant(nil)
-    private var showQuickReactionBar: Bool {
-        activeQuickReactionMessageId.wrappedValue == message.id
+    /// As values, so `==` sees them change.
+    var showQuickReactionBar = false
+    var shownReactionStatus: ChatMessage.DeliveryStatus? = nil
+
+    /// As `MessageBubbleView`'s: the screen redraws for anything, and drew every bubble in view again with it.
+    static func == (a: Self, b: Self) -> Bool {
+        guard a.message == b.message, a.group == b.group, a.autoLoadsLinkPreviews == b.autoLoadsLinkPreviews, a.namesRevision == b.namesRevision else { return false }
+        guard a.senderDisplayName == b.senderDisplayName, a.replySenderDisplayName == b.replySenderDisplayName, a.avatarURLString == b.avatarURLString,
+              a.myAvatarURLString == b.myAvatarURLString, a.isEdited == b.isEdited, (a.onEdit == nil) == (b.onEdit == nil) else { return false }
+        guard a.reactions == b.reactions, a.myReactorAddress == b.myReactorAddress, a.shownReactionStatus == b.shownReactionStatus,
+              a.showQuickReactionBar == b.showQuickReactionBar else { return false }
+        guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
+              a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
+        // a card for one of K's own links shows things from elsewhere
+        return KaChatInternalLink.match(in: MessageReplyCodec.unwrappedText(b.message.content)) == nil
     }
     /// Called with the original message's txId when the reply quote (if any) is tapped -
     /// `GroupChatDetailView` scrolls to and highlights it.
@@ -2925,8 +2963,10 @@ private struct GroupMessageBubbleRow: View {
     /// Status to show on the reaction pill. Same as `localReaction`'s status, except the green
     /// "sent" checkmark is dropped once the reaction is older than 10 minutes - it's a recent
     /// confirmation, not a permanent badge (pending/failed are always shown).
-    private var pillReactionStatus: ChatMessage.DeliveryStatus? {
-        guard let localReaction else { return nil }
+    private var pillReactionStatus: ChatMessage.DeliveryStatus? { shownReactionStatus }
+
+    static func reactionStatus(_ reactions: [GroupStore.ReactionSnapshot], of address: String) -> ChatMessage.DeliveryStatus? {
+        guard let localReaction = reactions.first(where: { $0.reactorAddress == address }) else { return nil }
         guard localReaction.deliveryStatus == .sent else { return localReaction.deliveryStatus }
         let ageMs = Int64(Date().timeIntervalSince1970 * 1000) - localReaction.blockTime
         return ageMs < 600_000 ? .sent : nil

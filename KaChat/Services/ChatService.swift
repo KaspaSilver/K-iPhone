@@ -36,6 +36,25 @@ enum CatchUpSyncTrigger: String {
     case indexerRecovered = "indexer-recovered"
 }
 
+/// Which chats are being fetched, for the Chats list's rows. Its own object: on `ChatService` a sync redrew the open chat twice
+/// for every contact it got to.
+@MainActor
+final class ChatFetchStates: ObservableObject {
+    static let shared = ChatFetchStates()
+    private(set) var states: [String: ChatService.ChatFetchState] = [:]
+    private var isAnnounced = false
+
+    func set(_ state: ChatService.ChatFetchState?, for address: String) {
+        states[address] = state
+        guard !isAnnounced else { return }
+        isAnnounced = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
+            self?.isAnnounced = false
+            self?.objectWillChange.send()
+        }
+    }
+}
+
 @MainActor
 final class ChatService: ObservableObject {
     static let shared = ChatService()
@@ -93,7 +112,7 @@ final class ChatService: ObservableObject {
         case loading
         case failed
     }
-    @Published var chatFetchStates: [String: ChatFetchState] = [:]
+    var chatFetchStates: [String: ChatFetchState] { ChatFetchStates.shared.states }
 
     /// Sets (or clears, with nil) a contact's fetch state, publishing only when it changes.
     /// Every chat list row reads this dictionary, and a same-value write - removing a key that
@@ -102,9 +121,9 @@ final class ChatService: ObservableObject {
     func setChatFetchState(_ state: ChatFetchState?, for address: String) {
         guard chatFetchStates[address] != state else { return }
         if let state {
-            chatFetchStates[address] = state
+            ChatFetchStates.shared.set(state, for: address)
         } else {
-            chatFetchStates.removeValue(forKey: address)
+            ChatFetchStates.shared.set(nil, for: address)
         }
     }
 
@@ -513,7 +532,7 @@ final class ChatService: ObservableObject {
     var chatListSnapshotPersistTask: Task<Void, Never>?
     var pendingLastMessageUpdates: [UUID: Date] = [:]
     var pendingLastMessageUpdateWorkItem: DispatchWorkItem?
-    let lastMessageBatchDelay: TimeInterval = 0.8
+    let lastMessageBatchDelay: TimeInterval = 2
 
     // Serialize all outgoing tx sends to avoid UTXO contention/orphan errors.
     var outgoingTxTail: Task<Void, Never>?

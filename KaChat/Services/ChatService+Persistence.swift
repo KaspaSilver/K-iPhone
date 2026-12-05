@@ -108,6 +108,7 @@ extension ChatService {
         chatListSnapshotPersistTask?.cancel()
         chatListSnapshotPersistTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 300_000_000)
+            await SendFlight.shared.rest()
             guard !Task.isCancelled else { return }
             persistChatListSnapshotIfPossible(offMain: true)
             // Written: nothing is pending, so backgrounding has nothing to flush (audit
@@ -1276,6 +1277,8 @@ extension ChatService {
         badgeUpdateTask?.cancel()
         badgeUpdateTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 200_000_000)
+            await SendFlight.shared.rest()
+            guard !Task.isCancelled else { return }
             updateAppBadge()
         }
     }
@@ -1363,6 +1366,7 @@ extension ChatService {
             // stale Core Data reloads before save completes
             try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
             guard let self else { return }
+            await SendFlight.shared.rest()
             if isTrailing { self.messageStoreSyncTrailingPending = false }
             await self.writeDirtyConversations(owner: scheduledOwner, allowMaintenance: true)
         }

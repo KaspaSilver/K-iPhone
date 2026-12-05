@@ -436,6 +436,8 @@ struct InviteOpenView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
     @State private var justOpened = false
+    /// From the tap on: what comes before the send takes a moment too.
+    @State private var isOpening = false
 
     var body: some View {
         let address = link.address ?? ""
@@ -487,7 +489,8 @@ struct InviteOpenView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
-            if case .waiting = state, !isOwn {
+            if case .waiting = state, !isOwn, !manager.isNotNew {
+                let isBusy = isBusy || isOpening
                 SendContinueButton(title: isBusy ? "Opening…" : "Open", isEnabled: !isBusy, onCancel: { dismiss() }, action: open)
             } else if isOurs {
                 SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill", onSecondary: sayHi) { dismiss() }
@@ -496,8 +499,9 @@ struct InviteOpenView: View {
             }
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
-        .interactiveDismissDisabled(isBusy)
+        .interactiveDismissDisabled(isBusy || isOpening)
         .task {
+            manager.checkIsNew()
             // every few seconds while one on its way could land; a dead link isn't asked about for ever
             var looks: UInt64 = 0
             while !Task.isCancelled {
@@ -516,6 +520,7 @@ struct InviteOpenView: View {
         case .empty: return AppLocalization.string("This invite is still on its way. Give it a moment.")
         case .waiting:
             if isOwn { return AppLocalization.string("This is your own invite. Send it to someone new.") }
+            if manager.isNotNew { return AppLocalization.string("Invites are for people who are new. You already have a username.") }
             let given = "\(KaspaUnit.plain(InviteContracts.givenSompi)) \(KaspaUnit.symbol)"
             if let inviter { return String(format: AppLocalization.string("%@ invited you to K, with %@ to start with."), "@" + inviter, given) }
             return String(format: AppLocalization.string("You're invited to K, with %@ to start with."), given)
@@ -527,9 +532,12 @@ struct InviteOpenView: View {
     }
 
     private func open() {
+        guard !isOpening else { return }
+        isOpening = true
         problem = nil
         Haptics.impact(.medium)
         Task {
+            defer { isOpening = false }
             do {
                 try await manager.open(link)
                 Haptics.success()
@@ -538,7 +546,8 @@ struct InviteOpenView: View {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.7)) { justOpened = false }
             } catch {
                 Haptics.error()
-                problem = UserFacingError.message(for: error)
+                // the screen itself says that one
+                if case InviteManager.Failure.notNew = error {} else { problem = UserFacingError.message(for: error) }
                 await manager.refresh(link)
             }
         }

@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "이 초대는 제때 열리지 않아 풀로 돌아갔습니다.";
 "This is your own invite. Send it to someone new." = "내 초대입니다. 새로운 사람에게 보내세요.";
 "An invite was already opened on this phone. They're for people who are new." = "이 휴대폰에서 이미 초대가 열렸습니다. 초대는 새로운 사람을 위한 것입니다.";
+"Invites are for people who are new. You already have a username." = "초대는 새로운 사람을 위한 것입니다. 이미 사용자 이름이 있습니다.";
 "For someone new. The first to open it gets it." = "새로운 사람을 위한 초대입니다. 가장 먼저 연 사람이 받습니다.";
 "Your invite was opened" = "내 초대가 열렸습니다";
 "Someone new is on K because of you." = "내 덕분에 새로운 사람이 K에 왔습니다.";

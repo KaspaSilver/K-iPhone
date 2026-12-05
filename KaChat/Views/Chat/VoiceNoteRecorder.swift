@@ -253,6 +253,7 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
                 self.previewLabel = Self.clock(duration)
                 self.encodeTask = nil
                 self.state = .ready
+                if case .onChain(let parts) = self.encoded { VoiceNoteInfoCache.prime(parts, mimeType: "audio/webm") }
             } catch {
                 if let preview, preview != pcmURL { try? FileManager.default.removeItem(at: preview) }
                 guard let self, self.encodeToken == token, !Task.isCancelled else { return }

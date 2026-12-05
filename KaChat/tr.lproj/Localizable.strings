@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "Bu davet zamanında açılmadı, bu yüzden geri döndü.";
 "This is your own invite. Send it to someone new." = "Bu senin kendi davetin. Yeni birine gönder.";
 "An invite was already opened on this phone. They're for people who are new." = "Bu telefonda zaten bir davet açıldı. Davetler yeni olanlar için.";
+"Invites are for people who are new. You already have a username." = "Davetler yeni olanlar için. Zaten bir kullanıcı adınız var.";
 "For someone new. The first to open it gets it." = "Yeni biri için. İlk açan alır.";
 "Your invite was opened" = "Davetin açıldı";
 "Someone new is on K because of you." = "Senin sayende yeni biri K'de.";

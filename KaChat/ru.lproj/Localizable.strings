@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "Это приглашение не открыли вовремя, и оно вернулось в копилку.";
 "This is your own invite. Send it to someone new." = "Это ваше собственное приглашение. Отправьте его новичку.";
 "An invite was already opened on this phone. They're for people who are new." = "На этом телефоне уже открывали приглашение. Они для новичков.";
+"Invites are for people who are new. You already have a username." = "Приглашения — для новичков. У вас уже есть имя пользователя.";
 "For someone new. The first to open it gets it." = "Для новичка. Получит тот, кто откроет первым.";
 "Your invite was opened" = "Ваше приглашение открыли";
 "Someone new is on K because of you." = "Благодаря вам в K новый человек.";

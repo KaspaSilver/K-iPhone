@@ -3899,6 +3899,7 @@
 "This invite wasn't opened in time, so it went back." = "Diese Einladung wurde nicht rechtzeitig geöffnet und ist zurückgegangen.";
 "This is your own invite. Send it to someone new." = "Das ist deine eigene Einladung. Schick sie an jemanden Neuen.";
 "An invite was already opened on this phone. They're for people who are new." = "Auf diesem Telefon wurde schon eine Einladung geöffnet. Sie sind für Neue.";
+"Invites are for people who are new. You already have a username." = "Einladungen sind für Neue. Du hast schon einen Benutzernamen.";
 "For someone new. The first to open it gets it." = "Für einen Neuen. Wer zuerst öffnet, bekommt sie.";
 "Your invite was opened" = "Deine Einladung wurde geöffnet";
 "Someone new is on K because of you." = "Dank dir ist jemand Neues bei K.";

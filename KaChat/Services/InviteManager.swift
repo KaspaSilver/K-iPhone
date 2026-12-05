@@ -31,7 +31,7 @@ final class InviteManager: ObservableObject {
     }
 
     enum Failure: LocalizedError {
-        case signedOut, noneReady, potLow, slow, gone, own, openedOne
+        case signedOut, noneReady, potLow, slow, gone, own, openedOne, notNew
 
         var errorDescription: String? {
             switch self {
@@ -41,6 +41,7 @@ final class InviteManager: ObservableObject {
             case .slow: return AppLocalization.string("The network is busy. Your invites are safe. Try again in a moment.")
             case .gone: return AppLocalization.string("This invite isn't there any more. It may have been opened or gone back.")
             case .own: return AppLocalization.string("This is your own invite. Send it to someone new.")
+            case .notNew: return AppLocalization.string("Invites are for people who are new. You already have a username.")
             case .openedOne: return AppLocalization.string("An invite was already opened on this phone. They're for people who are new.")
             }
         }
@@ -110,6 +111,8 @@ final class InviteManager: ObservableObject {
         savedLookedAt = nil
         expectedSaved = nil
         ownsUsername = false
+        isOwner = nil
+        ownerCheck = nil
     }
 
     func load() {
@@ -493,6 +496,30 @@ final class InviteManager: ObservableObject {
 
     // MARK: Opening one
 
+    /// This account holds a username, on any of its addresses, so it isn't new (owner, 2026-12-04). Nil while that isn't known.
+    @Published private var isOwner: Bool?
+    private var ownerCheck: Task<Void, Never>?
+    var isNotNew: Bool { isOwner ?? KachatExpiredNamesModel.shared.ownsAny }
+
+    /// Asked as an invite's screen opens, so Open needn't wait for it.
+    func checkIsNew() {
+        load()
+        guard let owner = account, ownerCheck == nil else { return }
+        isOwner = nil
+        ownerCheck = Task {
+            var answer: Bool? = false
+            let keys = await KachatNamesActions.shared.ownNameKeys()
+            if keys.isEmpty { answer = nil }
+            for key in keys {
+                guard let names = try? await KachatNamesRegistry.shared.heldNames(owner: key) else { answer = nil; continue }
+                if !names.isEmpty { answer = true; break }
+            }
+            guard owner == account else { return }
+            isOwner = answer
+            ownerCheck = nil
+        }
+    }
+
     func isOwn(_ link: InviteLink) -> Bool { link.inviterAddress == WalletManager.shared.currentWallet?.publicAddress.lowercased() }
 
     /// Its Kaspa to the Chatting Address. The network's fee comes out of it, so an empty wallet can.
@@ -504,6 +531,12 @@ final class InviteManager: ObservableObject {
         guard owner == account, let address = link.address else { throw Failure.signedOut }
         // the same one again: the network dropped it the first time
         if let mark = InviteOpenedHere.mark, mark.link != address { throw Failure.openedOne }
+        // usernames that can't be looked up never keep someone new waiting, or out
+        if isOwner == nil { checkIsNew() }
+        let limit = Date().addingTimeInterval(8)
+        while owner == account, ownerCheck != nil, Date() < limit { try await Task.sleep(nanoseconds: 100_000_000) }
+        guard owner == account else { throw Failure.signedOut }
+        if isNotNew { throw Failure.notNew }
         guard try await spend(link, to: owner, state: .opened(nil)) else { return }
         InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased())
         if owner == account { setOpened(address, true) }

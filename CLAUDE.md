@@ -1270,17 +1270,31 @@ panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMe
   details half sheet: amount, memo, time, View in Explorer (the Settings explorer) and Copy
   Transaction ID. A payment that isn't on chain yet says so instead.
 
-### Sending a message (2026-12-04)
+### Sending and receiving a message (2026-12-04)
 
 Your own message flies in as iMessage's do, in every chat: private, group, public, bots and a chess game's (owner: "very beautiful").
 One piece, `Views/Shared/SendFlight.swift`: the bubble lifts out of the text field where it was typed and flies to its place on a spring,
 the list moves up with it frame by frame, and the row's name, time and picture fade in as it lands. A photo, voice note or payment rises from
 just above the composer instead. For a new chat screen:
-- its rows have `.sentFlight(id:time:isOutgoing:)`, its bubbles `messageActions` (or `.flies()`), and its own-message scroll goes through
+- its rows have `.sentFlight(id:time:isOutgoing:arrivals:)`, its bubbles `messageActions` (or `.flies()`), and its own-message scroll goes through
   `SendFlight.shared.land { its usual scroll }`;
 - `SendFlight.shared.expect()` right before the composer is emptied for a send, never for an edit;
 - the service adds the pending row without `withAnimation`, whose fade would hide the bubble.
-Reduce Motion keeps the plain scroll. Debug builds launched with `KACHAT_FAKE_SENDS=1` show texts as sent and send nothing, to look at it.
+- the row goes in within the tap itself, and the screen rebuilds its list right there (`showMessage` / `showGroupMessage` / `showPublicChat`, then
+  `sendShown…` in a Task): anything awaited, read back or signed first shows as lag (owner, 2026-12-04: tap to takeoff 220 ms, now 75).
+
+One that comes in grows out of its bottom left corner as the list rises to it, only with that chat open and in front, at its newest message; more
+than three at once (catching up) just appear. The screen has a `ChatArrivals`, shows it the end of its list right before its rows (`arrivals.see`),
+and when `arrivals.hasNew` its scroll goes through `SendFlight.shared.arrive { its usual scroll }`.
+
+Reduce Motion keeps the plain scroll. Debug builds launched with `KACHAT_FAKE_SENDS=1` show texts as sent and send nothing, and a made-up answer
+comes in two seconds later, to look at both.
+**Nothing else runs while something is on its way** (owner, 2026-12-04: "as smooth as possible"): badges, saving, the push service's lists and rooms' summaries
+wait for `SendFlight.shared.rest()`; do the same with any new work a message sets off. Bubbles are `Equatable` in all three kinds of chat: a value a
+bubble shows has to be in its `==`. The Chats list under a chat is frozen (`CoveredListFreeze`) and catches up a second after things are quiet. What's
+only for the list isn't on `ChatService`, which redraws the open chat (`ChatFetchStates`). Photos and voice notes leave the composer as they show
+(`onShown`), not once sent, and are decoded before that (`MediaFile.prime`, `VoiceNoteInfoCache.prime`), remembered by content: the id changes when sent.
+`KACHAT_FAKE_SENDS=2` does everything a send does but submit, to see it with the phone as busy as it really is; what it shows as sent stays in the chats.
 
 ### Smooth scrolling (2026-11-24)
 

@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UserNotifications
 import UIKit
@@ -86,6 +87,7 @@ struct ChatListView: View {
     /// service itself isn't observed: it publishes for every room event, chess moves included,
     /// and each of those re-merged and sorted the whole list.
     @ObservedObject private var roomSummaries = PublicChatRoomSummaries.shared
+    @ObservedObject private var fetchStates = ChatFetchStates.shared
     /// For actions only (join, mute, mark read): never read for drawing.
     private var publicChats: PublicChatService { PublicChatService.shared }
     @State private var selectedPublicRoom: String?
@@ -139,6 +141,8 @@ struct ChatListView: View {
     /// Today, for the rows' "Yesterday" / day labels; moved on at midnight (release audit C2).
     @State private var rowDayStamp = ConversationRowContent.todayStamp()
     @State private var hasAppearedOnce = false
+    /// Bumped when the list may redraw under what covers it (`CoveredListFreeze`).
+    @State private var coveredRevision = 0
     @State private var searchFilterTask: Task<Void, Never>?
     /// True for the duration of a pull-to-refresh. While set, conversation/contact changes DON'T
     /// rebuild the visible list — reloading the underlying List mid-spin resets the native refresh
@@ -400,7 +404,7 @@ struct ChatListView: View {
     @ViewBuilder
     private var chatListContent: some View {
         // Everything in one list, with what's pinned as circles above it (`PinnedGrid`).
-        chatsTabContent
+        shownList
         .onAppear {
             // Cold start from a profile link.
             if chatService.pendingProfileAddress != nil { openPendingProfile() }
@@ -532,7 +536,7 @@ struct ChatListView: View {
             // (audit 2026-11-27 C4: the trim's publish and the list rebuild ran during the slide).
             // The paging is kept, so rows past the first page don't vanish mid-slide. The first
             // appearance builds the list at once.
-            if !hasAppearedOnce {
+            if !hasAppearedOnce || refreshClock.isBehind {
                 hasAppearedOnce = true
                 refreshFilteredConversations()
             }
@@ -2194,13 +2198,47 @@ struct ChatListView: View {
         }
     }
 
+    /// Under a chat it catches up once things are quiet, so it's current when that chat is swiped away.
+    private var shownList: some View {
+        CoveredListFreeze(isShown: listOnScreen || shouldUseSplitLayout || !hasAppearedOnce, revision: coveredRevision) { chatsTabContent }
+            .equatable()
+            .onReceive(Self.coveredChanges) { _ in
+                guard !listOnScreen, !shouldUseSplitLayout, hasAppearedOnce else { return }
+                if !isPullRefreshing { refreshFilteredConversations() }
+                coveredRevision &+= 1
+            }
+    }
+
+    /// Anything the rows show, a moment after the last change.
+    private static let coveredChanges: AnyPublisher<Void, Never> = {
+        let all: [AnyPublisher<Void, Never>] = [
+            ChatService.shared.objectWillChange.eraseToAnyPublisher(),
+            GroupChatService.shared.objectWillChange.eraseToAnyPublisher(),
+            PublicChatRoomSummaries.shared.objectWillChange.eraseToAnyPublisher(),
+            ChatFetchStates.shared.objectWillChange.eraseToAnyPublisher(),
+            IdentityChangeTicker.shared.objectWillChange.eraseToAnyPublisher(),
+            ContactsManager.shared.objectWillChange.eraseToAnyPublisher(),
+        ]
+        return Publishers.MergeMany(all).debounce(for: .seconds(1.2), scheduler: RunLoop.main).share().eraseToAnyPublisher()
+    }()
+
     /// When the list was last rebuilt, held by reference so noting it redraws nothing.
-    private final class RefreshClock { var at = Date.distantPast }
+    private final class RefreshClock {
+        var at = Date.distantPast
+        /// A chat changed while the list was covered, and it hasn't caught up.
+        var isBehind = false
+    }
 
     private func scheduleFilteredConversationsRefresh(debounce: Bool) {
         searchFilterTask?.cancel()
         // Coalesced, but never held longer than a second: a long sync changes the chats more
         // often than every 180 ms and kept the list stale until it paused (audit 2026-11-24 #27).
+        // Under a chat nobody sees it, and each message there redrew it several times.
+        // `shownList` catches it up.
+        if debounce, !listOnScreen, !shouldUseSplitLayout, hasAppearedOnce {
+            refreshClock.isBehind = true
+            return
+        }
         if debounce, Date().timeIntervalSince(refreshClock.at) > 1 {
             refreshFilteredConversations()
             return
@@ -2224,6 +2262,7 @@ struct ChatListView: View {
 
     private func refreshFilteredConversations() {
         refreshClock.at = Date()
+        refreshClock.isBehind = false
         let next = filteredConversations()
         // An unchanged list isn't written back: each write redraws the whole list a second time.
         if next != filteredConversationsCache { filteredConversationsCache = next }
@@ -2437,6 +2476,7 @@ struct ConversationRow: View {
     @EnvironmentObject var walletManager: WalletManager
     /// Names and pictures, batched (the registry and the Address Book, a quarter second at a time).
     @ObservedObject private var identityTicker = IdentityChangeTicker.shared
+    @ObservedObject private var fetchStates = ChatFetchStates.shared
 
     var body: some View {
         let myAddress = walletManager.currentWallet?.publicAddress
@@ -3757,4 +3797,15 @@ struct SilencedPill: View {
 extension Notification.Name {
     /// The dock's Chats tapped while it's already showing (`MainTabView`).
     static let chatsTabReselected = Notification.Name("chatsTabReselected")
+}
+
+/// The list while a chat or another tab covers it: drawn again only when `revision` says so.
+private struct CoveredListFreeze<Content: View>: View, Equatable {
+    let isShown: Bool
+    let revision: Int
+    @ViewBuilder let content: () -> Content
+
+    static func == (lhs: Self, rhs: Self) -> Bool { !lhs.isShown && !rhs.isShown && lhs.revision == rhs.revision }
+
+    var body: some View { content() }
 }

@@ -1669,13 +1669,19 @@ final class PushNotificationManager: ObservableObject {
     }
 
     private func observeConversationVisibilityChanges() {
+        // Every message changes the chats, and the list is worked out from all of them: not on each one, right as it's sent or
+        // comes in, but at most every 2 seconds and once nothing moves in the chat.
         conversationsCancellable = ChatService.shared.$conversations
-            .receive(on: RunLoop.main)
+            .map { _ in () }
+            .throttle(for: .seconds(2), scheduler: RunLoop.main, latest: true)
             .sink { [weak self] _ in
                 guard let self else { return }
                 let settings = AppSettings.load()
                 guard settings.notificationMode == .remotePush else { return }
-                Task { await self.updateWatchedAddresses() }
+                Task {
+                    await SendFlight.shared.rest()
+                    await self.updateWatchedAddresses()
+                }
             }
 
         declinedContactsCancellable = ChatService.shared.$declinedContacts

@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "この招待は期限内に開けられなかったため、プールに戻りました。";
 "This is your own invite. Send it to someone new." = "これはあなた自身の招待です。新しい人に送ってください。";
 "An invite was already opened on this phone. They're for people who are new." = "この電話ではすでに招待が開けられています。招待は新しい人向けです。";
+"Invites are for people who are new. You already have a username." = "招待は新しい人向けです。あなたはすでにユーザー名を持っています。";
 "For someone new. The first to open it gets it." = "新しい人向け。最初に開けた人がもらえます。";
 "Your invite was opened" = "あなたの招待が開けられました";
 "Someone new is on K because of you." = "あなたのおかげで新しい人がKに来ました。";

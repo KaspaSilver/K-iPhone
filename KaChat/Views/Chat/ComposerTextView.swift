@@ -220,6 +220,9 @@ struct ComposerTextView: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: ComposerUITextView, context: Context) -> CGSize? {
         let width = proposal.width ?? UIScreen.main.bounds.width
+        // asked several times for every redraw of the chat, and measuring turns scrolling off and on
+        let asked = Coordinator.Measure(text: uiView.text ?? "", width: width, font: uiView.font)
+        if let known = context.coordinator.measured, known.asked == asked { return known.size }
         let lineHeight = uiView.font?.lineHeight ?? 20
         let maxHeight = lineHeight * CGFloat(maxLines)
 
@@ -234,7 +237,9 @@ struct ComposerTextView: UIViewRepresentable {
         let fittingSize = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         let clampedHeight = min(fittingSize.height, maxHeight)
         uiView.isScrollEnabled = fittingSize.height > maxHeight
-        return CGSize(width: width, height: clampedHeight)
+        let size = CGSize(width: width, height: clampedHeight)
+        context.coordinator.measured = (asked, size)
+        return size
     }
 
     // MARK: - Coordinator
@@ -243,6 +248,12 @@ struct ComposerTextView: UIViewRepresentable {
         var parent: ComposerTextView
         var isProgrammaticChange = false
         var lastHandledInsertionID: UUID?
+        struct Measure: Equatable {
+            let text: String
+            let width: CGFloat
+            let font: UIFont?
+        }
+        var measured: (asked: Measure, size: CGSize)?
 
         init(parent: ComposerTextView) {
             self.parent = parent

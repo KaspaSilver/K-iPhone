@@ -3896,6 +3896,7 @@
 "This invite wasn't opened in time, so it went back." = "این دعوت به‌موقع باز نشد و به صندوق برگشت.";
 "This is your own invite. Send it to someone new." = "این دعوت خودتان است. آن را برای یک تازه‌وارد بفرستید.";
 "An invite was already opened on this phone. They're for people who are new." = "روی این گوشی قبلاً یک دعوت باز شده است. دعوت‌ها برای تازه‌واردهاست.";
+"Invites are for people who are new. You already have a username." = "دعوت‌ها برای تازه‌واردهاست. شما از قبل نام کاربری دارید.";
 "For someone new. The first to open it gets it." = "برای یک تازه‌وارد. اولین کسی که باز کند آن را می‌گیرد.";
 "Your invite was opened" = "دعوت شما باز شد";
 "Someone new is on K because of you." = "به‌خاطر شما یک نفر تازه در K است.";

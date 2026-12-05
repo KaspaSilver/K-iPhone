@@ -9,7 +9,7 @@ import YbridOpus
 
 private let kaspaBubbleColor = OutgoingBubble.color
 
-struct MessageBubbleView: View {
+struct MessageBubbleView: View, Equatable {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     let message: ChatMessage
     let onCopy: ((String, ToastStyle) -> Void)?
@@ -48,9 +48,9 @@ struct MessageBubbleView: View {
     /// tap-anywhere-to-dismiss gesture can close whichever bubble's bar is open from outside this
     /// view entirely - see `ChatDetailView`'s `activeQuickReactionMessageId`.
     @Binding var activeQuickReactionMessageId: UUID?
-    private var showQuickReactionBar: Bool {
-        activeQuickReactionMessageId == message.id
-    }
+    /// As values, so `==` sees them change.
+    private let showQuickReactionBar: Bool
+    private let shownReactionStatus: ChatMessage.DeliveryStatus?
     /// Tapping the reply quote (if any) jumps to and highlights the original message - nil
     /// when `replyQuote` is nil, since there's nothing to jump to.
     let onJumpToReply: (() -> Void)?
@@ -144,6 +144,8 @@ struct MessageBubbleView: View {
         self.isEdited = isEdited
         self.onEdit = onEdit
         self._activeQuickReactionMessageId = activeQuickReactionMessageId
+        self.showQuickReactionBar = activeQuickReactionMessageId.wrappedValue == message.id
+        self.shownReactionStatus = Self.reactionStatus(reactions, of: myReactorAddress)
         self.onJumpToReply = onJumpToReply
         self.avatarURLString = avatarURLString
         self.avatarDisplayName = avatarDisplayName
@@ -155,6 +157,23 @@ struct MessageBubbleView: View {
         self.onRespondToChessInvite = onRespondToChessInvite
         self.onOpenChessGame = onOpenChessGame
         self.onOpenPayment = onOpenPayment
+    }
+
+    /// A chat redraws for anything (a status, a name, the keyboard), and every bubble in view was drawn again with it, in the
+    /// middle of a message's flight too. What its closures do depends on these same values. Games and cards for K's own links
+    /// also show things from elsewhere, so they always redraw.
+    static func == (a: Self, b: Self) -> Bool {
+        guard a.chessEnvelope == nil, b.chessEnvelope == nil, a.message == b.message else { return false }
+        guard a.reactions == b.reactions, a.myReactorAddress == b.myReactorAddress, a.shownReactionStatus == b.shownReactionStatus,
+              a.showQuickReactionBar == b.showQuickReactionBar else { return false }
+        guard a.replyQuote == b.replyQuote, a.replySenderDisplayName == b.replySenderDisplayName, a.isEdited == b.isEdited,
+              (a.onEdit == nil) == (b.onEdit == nil), (a.onReact == nil) == (b.onReact == nil),
+              (a.onAcceptHandshake == nil) == (b.onAcceptHandshake == nil) else { return false }
+        guard a.avatarURLString == b.avatarURLString, a.avatarDisplayName == b.avatarDisplayName, a.photosBlocked == b.photosBlocked,
+              a.linkPreviewsAutoLoad == b.linkPreviewsAutoLoad else { return false }
+        guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
+              a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
+        return b.internalLink == nil
     }
 
     /// The reply's own text, or the raw content when this isn't a reply.
@@ -527,8 +546,10 @@ struct MessageBubbleView: View {
     /// Status to show on the reaction pill. Same as `localReaction`'s status, except the green
     /// "sent" checkmark is dropped once the reaction is older than 10 minutes - it's a recent
     /// confirmation, not a permanent badge (pending/failed are always shown).
-    private var pillReactionStatus: ChatMessage.DeliveryStatus? {
-        guard let localReaction else { return nil }
+    private var pillReactionStatus: ChatMessage.DeliveryStatus? { shownReactionStatus }
+
+    private static func reactionStatus(_ reactions: [MessageStore.ReactionSnapshot], of address: String) -> ChatMessage.DeliveryStatus? {
+        guard let localReaction = reactions.first(where: { $0.reactorAddress == address }) else { return nil }
         guard localReaction.deliveryStatus == .sent else { return localReaction.deliveryStatus }
         let ageMs = Int64(Date().timeIntervalSince1970 * 1000) - localReaction.blockTime
         return ageMs < 600_000 ? .sent : nil
@@ -1713,9 +1734,11 @@ struct LazyImageBubble: View {
         return CGSize(width: max(w, 80), height: max(h, 80))
     }
 
+    private var photo: String { media.photoKey }
+
     /// Aspect size once the thumbnail is loaded, else the fixed placeholder size.
     private var currentDisplaySize: CGSize {
-        (thumbnailState?.txId == txId) ? thumbnailAspectSize : Self.thumbnailDisplaySize
+        (thumbnailState?.photo == photo) ? thumbnailAspectSize : Self.thumbnailDisplaySize
     }
 
     let media: MediaFile
@@ -1735,9 +1758,10 @@ struct LazyImageBubble: View {
     /// the "Select" context-menu action entirely, matching `onReply`'s nil-disables convention.
     let onSelect: (() -> Void)?
 
-    @State private var thumbnailState: (txId: String, image: UIImage)?
+    /// By the photo itself, not the message's id: that changes once it's sent, and the placeholder flashed up in its place.
+    @State private var thumbnailState: (photo: String, image: UIImage)?
     /// A GIF's bytes, once its first frame is in: the bubble plays them (`AnimatedImageView`).
-    @State private var animatedState: (txId: String, data: Data)?
+    @State private var animatedState: (photo: String, data: Data)?
     @State private var previewImage: UIImage?
     @State private var previewAnimates = false
     @State private var sharePayload: MessageImageSharePayload?
@@ -1774,7 +1798,7 @@ struct LazyImageBubble: View {
         // drew every photo at the placeholder's size and then resized it, so rows jumped as they
         // came back on screen (2026-11-25 smoothness sweep).
         if let cached = media.cachedThumbnail(cacheKey: imageCacheKey ?? txId) {
-            _thumbnailState = State(initialValue: (txId, cached))
+            _thumbnailState = State(initialValue: (media.photoKey, cached))
         }
     }
 
@@ -1791,7 +1815,7 @@ struct LazyImageBubble: View {
             return data
         }.value
         guard !Task.isCancelled else { return }
-        if let animated { animatedState = (txId, animated) }
+        if let animated { animatedState = (media.photoKey, animated) }
     }
 
     var body: some View {
@@ -1816,10 +1840,10 @@ struct LazyImageBubble: View {
         // swipe-to-reply drag. Attaching both tap counts directly to this same view lets SwiftUI
         // properly wait to see whether a second tap follows before firing the single-tap action.
         ZStack {
-            if let thumbnailState, thumbnailState.txId == txId {
+            if let thumbnailState, thumbnailState.photo == photo {
                 // Fill the aspect-sized frame exactly (frame already matches the image ratio), so
                 // there are no gray letterbox bars — the bubble is the shape of the picture.
-                if let animatedState, animatedState.txId == txId {
+                if let animatedState, animatedState.photo == photo {
                     AnimatedImageView(data: animatedState.data)
                 } else {
                     Image(uiImage: thumbnailState.image)
@@ -1864,18 +1888,18 @@ struct LazyImageBubble: View {
             return actions
         }
         .tint(.accentColor)
-        .task(id: txId) {
-            guard thumbnailState?.txId != txId else { return }
+        .task(id: photo) {
+            guard thumbnailState?.photo != photo else { return }
             guard let loadedThumbnail = await media.thumbnailImage(cacheKey: imageCacheKey),
                   !Task.isCancelled else {
                 return
             }
-            thumbnailState = (txId, loadedThumbnail)
+            thumbnailState = (photo, loadedThumbnail)
             await loadAnimationIfGIF()
         }
         // A thumbnail found at once (`init`) still plays if it's a GIF.
-        .task(id: "gif|\(txId)") {
-            guard animatedState?.txId != txId, thumbnailState?.txId == txId else { return }
+        .task(id: "gif|\(photo)") {
+            guard animatedState?.photo != photo, thumbnailState?.photo == photo else { return }
             await loadAnimationIfGIF()
         }
 
@@ -2120,15 +2144,23 @@ struct MediaFile: Codable {
     /// The thumbnail if it's already decoded in memory, without waiting (a bubble's first frame).
     func cachedThumbnail(cacheKey: String?, maxPixelSize: CGFloat = 440) -> UIImage? {
         guard isImage, let key = Self.thumbnailCacheKey(from: cacheKey, maxPixelSize: maxPixelSize) else { return nil }
-        return Self.thumbnailCache.object(forKey: key)
+        if let image = Self.thumbnailCache.object(forKey: key) { return image }
+        // one's own: decoded before it was sent, under an id it no longer has
+        return Self.thumbnailCacheKey(from: photoKey, maxPixelSize: maxPixelSize).flatMap { Self.thumbnailCache.object(forKey: $0) }
+    }
+
+    /// The same for the same photo, whatever its message's id.
+    var photoKey: String { "photo|\(content.utf8.count)|\(content.suffix(48))" }
+
+    /// One's own photo, decoded before its bubble shows, so that's what flies in and not the placeholder.
+    static func prime(_ data: Data, mimeType: String) async {
+        let media = await Task.detached(priority: .userInitiated) { MediaFile(name: "", mimeType: mimeType, data: data) }.value
+        _ = await media.thumbnailImage(cacheKey: media.photoKey)
     }
 
     func thumbnailImage(cacheKey: String?, maxPixelSize: CGFloat = 440) async -> UIImage? {
         guard isImage else { return nil }
-        if let key = Self.thumbnailCacheKey(from: cacheKey, maxPixelSize: maxPixelSize),
-           let cached = Self.thumbnailCache.object(forKey: key) {
-            return cached
-        }
+        if let cached = cachedThumbnail(cacheKey: cacheKey, maxPixelSize: maxPixelSize) { return cached }
 
         await ImageDecodeLimiter.shared.wait()
         defer { Task { await ImageDecodeLimiter.shared.signal() } }
@@ -2279,16 +2311,31 @@ enum VoiceNoteInfoCache {
         cache.setObject(info, forKey: key as NSString)
     }
 
-    /// A one-part note's key; nil without a txId (nothing to tell two notes apart by).
-    static func key(txId: String, data: Data) -> String? {
-        guard !txId.isEmpty else { return nil }
-        return "\(txId):\(data.count)"
-    }
+    /// A one-part note's key, by what's in it: its id changes once it's sent.
+    static func key(_ data: Data) -> String { "\(data.count):\(data.suffix(24).base64EncodedString())" }
 
     /// A long note's key: its anchor txId and which parts (and sizes) are here.
-    static func key(txId: String, input: VoiceNotePartsInput) -> String? {
-        guard !txId.isEmpty else { return nil }
-        return "\(txId)#\(input.count):\(input.signature)"
+    static func key(_ input: VoiceNotePartsInput) -> String {
+        "#\(input.count):\(input.signature):\(input.parts.last.map { key($0.data) } ?? "")"
+    }
+
+    /// One's own note, read while it waits to be sent, so its bubble has its length and waveform from its first frame.
+    static func prime(_ parts: [Data], mimeType: String) {
+        guard let first = parts.first else { return }
+        Task.detached(priority: .utility) {
+            if parts.count == 1 {
+                let key = key(first)
+                guard info(forKey: key) == nil, let info = try? AudioPlaybackHelper.loadAudioInfo(data: first, mimeType: mimeType) else { return }
+                store(info, forKey: key)
+            } else {
+                let input = VoiceNotePartsInput(count: parts.count, parts: parts.enumerated().map {
+                    .init(index: $0.offset + 1, txId: "", data: $0.element, mimeType: mimeType)
+                })
+                guard info(forKey: key(input)) == nil, let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: parts) else { return }
+                try? FileManager.default.removeItem(at: decoded.url)
+                store(Info(duration: decoded.duration, waveform: decoded.waveform), forKey: key(input))
+            }
+        }
     }
 }
 
@@ -2337,7 +2384,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
     /// Length and waveform for the bubble: from `VoiceNoteInfoCache` when this note was read
     /// before, otherwise decoded once off the main thread and cached.
     func preloadDuration(data: Data, mimeType: String, txId: String) {
-        let key = VoiceNoteInfoCache.key(txId: txId, data: data) ?? "hash:\(data.count):\(data.hashValue)"
+        let key = VoiceNoteInfoCache.key(data)
         if loadedKey == key, cachedDuration != nil { return }
         loadedKey = key
         if let info = VoiceNoteInfoCache.info(forKey: key) {
@@ -2346,10 +2393,9 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         }
 
         isLoading = true
-        let cacheable = !txId.isEmpty
         Task.detached(priority: .utility) { [weak self] in
             let info = try? Self.loadAudioInfo(data: data, mimeType: mimeType)
-            if let info, cacheable { VoiceNoteInfoCache.store(info, forKey: key) }
+            if let info { VoiceNoteInfoCache.store(info, forKey: key) }
             await MainActor.run {
                 guard let self, self.loadedKey == key else { return }
                 if let info {
@@ -2370,7 +2416,7 @@ private final class AudioPlaybackHelper: NSObject, ObservableObject, AVAudioPlay
         isLoading = false
     }
 
-    private static func loadAudioInfo(data: Data, mimeType: String) throws -> VoiceNoteInfoCache.Info {
+    fileprivate static func loadAudioInfo(data: Data, mimeType: String) throws -> VoiceNoteInfoCache.Info {
         let decoded = try decodeForPlayback(data: data, mimeType: mimeType)
         defer { if decoded.isTemporary { try? FileManager.default.removeItem(at: decoded.url) } }
         let samples = extractWaveformSamples(from: decoded.url, sampleCount: 40)
@@ -2875,8 +2921,8 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
         let signature = input.signature
         guard loadedSignature != signature, !isPlaying else { return }
         loadedSignature = signature
-        let key = VoiceNoteInfoCache.key(txId: txId, input: input)
-        if let key, let info = VoiceNoteInfoCache.info(forKey: key) {
+        let key = VoiceNoteInfoCache.key(input)
+        if let info = VoiceNoteInfoCache.info(forKey: key) {
             cachedDuration = info.duration
             durationText = Self.formatted(info.duration)
             waveformSamples = info.waveform
@@ -2889,7 +2935,7 @@ private final class MultipartAudioPlaybackHelper: NSObject, ObservableObject, AV
             let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: datas)
             if let url = decoded?.url { try? FileManager.default.removeItem(at: url) }
             let info = decoded.map { VoiceNoteInfoCache.Info(duration: $0.duration, waveform: $0.waveform) }
-            if let info, let key { VoiceNoteInfoCache.store(info, forKey: key) }
+            if let info { VoiceNoteInfoCache.store(info, forKey: key) }
             await MainActor.run {
                 guard let self, self.loadedSignature == signature else { return }
                 if let info {

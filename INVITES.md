@@ -14,7 +14,8 @@ other clients, is MESSAGING.md, "Invites".
 - **Not opened in 30 days**, it goes back to the pot, never to whoever made it. So do saved ones not used for half a year. Cancelling one sends it back too.
 - The network fees come out of the pot and the invite: neither side needs any Kaspa.
 - **Renewing, extending, listing or moving a username starts its count over.** Its page says so while it has invites ready, and Keep Them sets them aside first.
-- K opens one invite per phone, and nobody their own. That stops people, not programs.
+- K opens one invite per phone, nobody their own, and none for an account that holds a username (owner, 2026-12-04: whoever has one isn't new;
+  `InviteManager.isNotNew`). When usernames can't be looked up within 8 seconds, it opens: that must never keep someone new out. All this stops people, not programs.
 
 ## In K
 

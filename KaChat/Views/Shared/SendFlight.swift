@@ -5,6 +5,76 @@ import UIKit
 // where it was typed and flies to its place, and the chat moves up with it on a spring. One piece for every chat: a row
 // says which message it is (`sentFlight`), its bubble carries the flight (`messageActions`, or `flies()` without one),
 // and the chat's list hands over the scroll (`SendFlight.shared.land`).
+// One that comes in (owner, the same day) grows out of its corner while the chat rises to it: the screen's `ChatArrivals`
+// says which rows just came, and its scroll goes through `SendFlight.shared.arrive`.
+
+/// Which messages came in while a chat was open and in front. One for each chat screen, shown every list it draws.
+@MainActor
+final class ChatArrivals {
+    private var known: Set<String> = []
+    private var fresh: [String: Date] = [:]
+    private var openedAt: Date?
+
+    /// The end of the list, oldest first, as it's drawn. More than three at once is catching up, not someone writing.
+    func see(_ tail: [(id: String, isIncoming: Bool)]) {
+        guard !tail.isEmpty else { return }
+        defer { known = Set(tail.map(\.id)) }
+        guard let openedAt else {
+            self.openedAt = Date()
+            return
+        }
+        // what the chat's opening brings in is there, not arriving
+        guard Date().timeIntervalSince(openedAt) > 1.2, let first = tail.firstIndex(where: { known.contains($0.id) }) else { return }
+        let new = tail[first...].filter { !known.contains($0.id) && fresh[$0.id] == nil }
+        guard !new.isEmpty else { return }
+        fresh = fresh.filter { Date().timeIntervalSince($0.value) < 30 }
+        guard new.count <= 3, UIApplication.shared.applicationState == .active, !UIAccessibility.isReduceMotionEnabled else { return }
+        for item in new where item.isIncoming { fresh[item.id] = Date() }
+    }
+
+    fileprivate func isArriving(_ id: String) -> Bool { fresh[id].map { Date().timeIntervalSince($0) < 1 } ?? false }
+
+    /// One of them came just now: the list goes to it with `SendFlight.shared.arrive`.
+    var hasNew: Bool { fresh.values.contains { Date().timeIntervalSince($0) < 0.6 } }
+}
+
+private struct ArrivingEnvironment: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    /// The row's bubble is still small, about to grow.
+    var isArriving: Bool {
+        get { self[ArrivingEnvironment.self] }
+        set { self[ArrivingEnvironment.self] = newValue }
+    }
+}
+
+private struct ArrivingRowModifier: ViewModifier {
+    let id: String
+    let arrivals: ChatArrivals
+    @State private var isIn = false
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        let arrives = arrivals.isArriving(id)
+        content
+            .environment(\.isArriving, arrives && !isIn)
+            .opacity(arrives && !isShown ? 0 : 1)
+            .onAppear {
+                guard arrives else {
+                    isIn = true
+                    isShown = true
+                    return
+                }
+                DispatchQueue.main.async {
+                    withAnimation(.easeOut(duration: 0.2)) { isShown = true }
+                    // once it's out from behind the composer
+                    withAnimation(.spring(response: 0.46, dampingFraction: 0.62).delay(0.07)) { isIn = true }
+                }
+            }
+    }
+}
 
 /// The message a row shows, for its bubble's flight. Nil: not one of yours.
 struct SentFlightKey: Equatable {
@@ -34,9 +104,10 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// On a chat's row: what its bubble needs to fly in when it's sent.
-    func sentFlight(id: String, time: Int64, isOutgoing: Bool) -> some View {
+    /// On a chat's row: what its bubble needs to fly in when it's sent, or grow when it comes in.
+    func sentFlight(id: String, time: Int64, isOutgoing: Bool, arrivals: ChatArrivals) -> some View {
         modifier(SentRowModifier(time: time, isNew: id.hasPrefix("pending_"), isOutgoing: isOutgoing))
+            .modifier(ArrivingRowModifier(id: id, arrivals: arrivals))
     }
 
     /// On a bubble with no `messageActions`, which brings this itself.
@@ -72,14 +143,16 @@ private struct SentRowModifier: ViewModifier {
 
 struct SentFlightModifier: ViewModifier {
     @Environment(\.sentFlight) private var key
+    @Environment(\.isArriving) private var isArriving
     @State private var isDone = false
     /// Out of sight, but drawn: the flying copy is taken from it.
     private static let aside: CGFloat = 3_000
 
     func body(content: Content) -> some View {
         let key = key
-        let waits = !isDone && key.map { SendFlight.shared.isWaiting($0) } == true
+        let waits = !isDone && key.map { SendFlight.shared.isWaiting($0) || SendFlight.shared.isInAir($0.time) } == true
         content
+            .scaleEffect(isArriving ? 0.35 : 1, anchor: .bottomLeading)
             .offset(x: waits ? Self.aside : 0)
             .background {
                 if waits, let key { SentFlightProbe(key: key, aside: Self.aside) { isDone = true } }
@@ -146,6 +219,8 @@ final class SendFlight {
     private var field: Field?
     private var expectedAt = Date.distantPast
     private var flown: [Int64: Date] = [:]
+    /// What shows each bubble's row once its copy has landed.
+    private var inAir: [Int64: [() -> Void]] = [:]
     private weak var probe: SentFlightProbe.ProbeView?
     private var flights: [Flight] = []
 
@@ -157,11 +232,34 @@ final class SendFlight {
         return abs(Date().timeIntervalSince1970 * 1000 - Double(key.time)) < 1_500
     }
 
+    /// Its copy is on the way: the row stays out of sight even when its id becomes the real one meanwhile, or the row is
+    /// made again for it.
+    func isInAir(_ time: Int64) -> Bool { inAir[time] != nil }
+
     /// Its row was made again under its real id: nothing new to scroll for.
     func hasJustFlown(_ time: Int64) -> Bool { flown[time].map { Date().timeIntervalSince($0) < 30 } ?? false }
 
+    private var restsAt = Date.distantPast
+
+    private func isMoving(for seconds: Double) { restsAt = max(restsAt, Date().addingTimeInterval(seconds)) }
+
+    var isResting: Bool { restsAt.timeIntervalSinceNow <= 0 }
+
+    /// Once nothing is on its way in the chat, at once when nothing is. Work nobody waits for (badges, saving, the push
+    /// service's lists) starts after it: on a phone with many chats it took frames out of the middle of a flight.
+    func rest() async {
+        while true {
+            let left = restsAt.timeIntervalSinceNow
+            guard left > 0 else { return }
+            do { try await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) } catch { return }
+        }
+    }
+
     /// Right before a chat's composer empties for a message on its way (not an edit, or another chat's draft).
-    func expect() { expectedAt = Date() }
+    func expect() {
+        expectedAt = Date()
+        isMoving(for: 0.8)
+    }
 
     /// The composer's text went, with its last look still on screen.
     func fieldEmptied(_ view: UIView) {
@@ -192,6 +290,12 @@ final class SendFlight {
     }
 
     fileprivate func arrived(_ view: SentFlightProbe.ProbeView) {
+        // its row again, while its copy flies to it
+        if inAir[view.key.time] != nil {
+            inAir[view.key.time]?.append(view.onDone)
+            flights.first { $0.time == view.key.time }?.probe = view
+            return
+        }
         probe = view
         // never left out of sight, whatever happens to its flight
         let key = view.key, onDone = view.onDone
@@ -207,6 +311,7 @@ final class SendFlight {
     /// scroll to the bottom, for a message with nothing to fly.
     func land(otherwise: @escaping () -> Void) {
         guard !UIAccessibility.isReduceMotionEnabled else { return otherwise() }
+        isMoving(for: 0.7)
         if let list, list.window != nil {
             // sent from something over the chat (Send Kaspa, a photo's quality): nothing flies across it
             guard !isCovered(list) else {
@@ -215,15 +320,36 @@ final class SendFlight {
             }
             if !list.isTracking { hold(list) }
         }
-        attempt(left: 16, otherwise: otherwise)
+        attempt(left: 17, otherwise: otherwise)
+    }
+
+    /// Someone's message came in at the end of the list, which rises to it. `otherwise` is the list's own scroll there.
+    func arrive(otherwise: @escaping () -> Void) {
+        guard !UIAccessibility.isReduceMotionEnabled, let list, list.window != nil, !list.isTracking, !isCovered(list) else { return otherwise() }
+        // held already: it sets off with what holds it
+        if let ride, ride.scroller === list, ride.began == nil { return }
+        isMoving(for: 0.6)
+        hold(list)
+        let held = ride
+        // a frame later the row is laid out
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in
+            guard let self, let held, self.ride === held, held.began == nil else { return }
+            self.push(with: held)
+            held.began = CACurrentMediaTime()
+        }
+    }
+
+    /// Bubbles still in the air go up with the list, by what the new row added.
+    private func push(with ride: Ride) {
+        for flight in flights { flight.pushedFrom = flight.box.transform.ty }
     }
 
     /// The chat on screen, from the last bubble that came into it.
     weak var list: UIScrollView?
 
     private func attempt(left: Int, otherwise: @escaping () -> Void) {
-        // a frame later the row is laid out and drawn
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) { [weak self] in
+        // the row is there as soon as this redraw is done, or a frame later
+        DispatchQueue.main.asyncAfter(deadline: .now() + (left == 17 ? 0.003 : 1.0 / 60)) { [weak self] in
             guard let self else { return }
             if let probe = self.probe, self.flown[probe.key.time] == nil, probe.window != nil, probe.bounds.width > 1, self.fly(probe) { return }
             if left > 0 {
@@ -242,10 +368,23 @@ final class SendFlight {
 
     private final class Flight {
         let box: UIView
-        /// How far the messages sent after it have pushed it up, and will.
+        /// Where it was to come to rest when it left, and how far that has moved since: later messages push it up, the composer
+        /// gets smaller as it's emptied, and a list's length is a guess until its new row has been measured.
         var pushedFrom: CGFloat = 0
         var pushedTo: CGFloat = 0
-        init(box: UIView) { self.box = box }
+        let rest: CGFloat
+        let time: Int64
+        /// With no text field to come from.
+        let rises: Bool
+        /// In its row, which may be made again under its real id meanwhile.
+        weak var probe: SentFlightProbe.ProbeView?
+        init(box: UIView, rest: CGFloat, rises: Bool, probe: SentFlightProbe.ProbeView) {
+            self.rises = rises
+            self.box = box
+            self.rest = rest
+            self.probe = probe
+            time = probe.key.time
+        }
     }
 
     /// The list on its way to its end, a frame at a time: its rows are made as they come in, as with any scroll.
@@ -253,7 +392,6 @@ final class SendFlight {
         weak var scroller: UIScrollView?
         /// Where the list was, and how long, before the message came.
         let from: CGFloat
-        let length: CGFloat
         /// Nil: held still until the bubble is ready.
         var began: CFTimeInterval?
         var link: CADisplayLink?
@@ -263,7 +401,6 @@ final class SendFlight {
         init(scroller: UIScrollView) {
             self.scroller = scroller
             from = scroller.contentOffset.y
-            length = scroller.contentSize.height
         }
 
         /// What's left of the way, 1 to 0.
@@ -327,6 +464,12 @@ final class SendFlight {
         // the bubbles in the air stay on their rows when the list is scrolled away under them
         let strayed = ride.isLetGo ? bottom(of: scroller) - scroller.contentOffset.y : 0
         for flight in flights {
+            if let probe = flight.probe, probe.window != nil, probe.bounds.width > 1 {
+                let now = probe.convert(probe.bounds, to: nil).minY - (bottom(of: scroller) - scroller.contentOffset.y) - flight.rest
+                // it starts from its own place, not from the text field's: there at once when that was still a guess
+                if flight.rises, link.targetTimestamp - began < 0.1 { flight.pushedFrom += now - flight.pushedTo }
+                flight.pushedTo = now
+            }
             flight.box.transform = CGAffineTransform(translationX: 0, y: flight.pushedTo + (flight.pushedFrom - flight.pushedTo) * left + strayed)
         }
         if link.targetTimestamp - began > 0.75 { stopRide() }
@@ -353,12 +496,7 @@ final class SendFlight {
         let isOff = ride.began != nil
         if !isOff { place(ride, left: 1) }
         let moved = bottom(of: scroller) - scroller.contentOffset.y
-        // ones still on their way go up with it, by what the new row added
-        let grown = max(0, scroller.contentSize.height - ride.length)
-        for flight in flights {
-            flight.pushedFrom = flight.box.transform.ty
-            flight.pushedTo -= grown
-        }
+        push(with: ride)
         if !isOff { ride.began = CACurrentMediaTime() }
         // its row is still aside
         let final = probe.convert(probe.bounds, to: nil).offsetBy(dx: probe.key.row.onBegin == nil ? 0 : -SentRowModifier.aside, dy: -moved)
@@ -395,16 +533,19 @@ final class SendFlight {
             grow.fromValue = 0.72
             grow.toValue = 1
             bubble.layer.add(grow, forKey: "grow")
-            fade(bubble, from: 0, to: 1, over: 0.16)
+            // a frame or two late, once its row has been measured and it starts from the right place
+            fade(bubble, from: 0, to: 1, over: 0.16, after: 0.035)
         }
         box.addSubview(bubble)
 
-        let flight = Flight(box: box)
+        let flight = Flight(box: box, rest: final.minY, rises: fromField == nil, probe: probe)
         flights.append(flight)
 
         let onDone = probe.onDone
+        let time = probe.key.time
+        inAir[time] = [onDone]
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.66) { [weak self] in
-            onDone()
+            self?.inAir.removeValue(forKey: time)?.forEach { $0() }
             // the row is drawn again before its copy goes
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
                 flight.box.removeFromSuperview()
@@ -422,11 +563,13 @@ final class SendFlight {
         view.layer.add(spring, forKey: path)
     }
 
-    private func fade(_ view: UIView, from alpha: Double, to end: Double, over duration: Double) {
+    private func fade(_ view: UIView, from alpha: Double, to end: Double, over duration: Double, after delay: Double = 0) {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = alpha
         fade.toValue = end
         fade.duration = duration
+        fade.beginTime = delay > 0 ? CACurrentMediaTime() + delay : 0
+        fade.fillMode = .backwards
         fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
         view.layer.add(fade, forKey: "fade")
     }
@@ -464,7 +607,30 @@ final class SendFlight {
         format.opaque = false
         return UIGraphicsImageRenderer(size: place.size, format: format).image { context in
             context.cgContext.translateBy(x: -place.minX, y: -place.minY)
-            content.layer.render(in: context.cgContext)
+            Self.draw(content.layer, only: place, in: context.cgContext)
+        }
+    }
+
+    /// The layers in `place` and no others: the whole chat hangs off one layer, and drawing all of it for one bubble held the
+    /// flight up.
+    private static func draw(_ layer: CALayer, only place: CGRect, in context: CGContext) {
+        let isPlain = type(of: layer) == CALayer.self && layer.contents == nil && layer.backgroundColor == nil && layer.mask == nil
+            && layer.cornerRadius == 0 && layer.borderWidth == 0 && layer.shadowOpacity == 0 && layer.opacity == 1 && !layer.masksToBounds
+        guard isPlain, !place.contains(layer.bounds), let inner = layer.sublayers, !inner.isEmpty else {
+            layer.render(in: context)
+            return
+        }
+        for sub in inner where !sub.isHidden && sub.opacity > 0 && sub.frame.intersects(place) {
+            guard CATransform3DIsIdentity(sub.transform) else {
+                // drawn by what holds it, with its transform
+                layer.render(in: context)
+                return
+            }
+            let dx = sub.frame.minX - sub.bounds.minX, dy = sub.frame.minY - sub.bounds.minY
+            context.saveGState()
+            context.translateBy(x: dx, y: dy)
+            draw(sub, only: place.offsetBy(dx: -dx, dy: -dy), in: context)
+            context.restoreGState()
         }
     }
 }
@@ -474,5 +640,13 @@ final class SendFlight {
 /// look at the send animation.
 enum FakeSends {
     static let isOn = ProcessInfo.processInfo.environment["KACHAT_FAKE_SENDS"] == "1"
+    /// `KACHAT_FAKE_SENDS=2`: everything a send does but its last step, so the phone is as busy as with a real one. No transaction at
+    /// all leaves the phone. What it shows as sent stays in the simulator's chats.
+    static let stopsAtSubmit = ProcessInfo.processInfo.environment["KACHAT_FAKE_SENDS"] == "2"
+
+    /// And a made-up answer comes in two seconds later, to look at that one's.
+    static func answer(_ add: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { MainActor.assumeIsolated { add() } }
+    }
 }
 #endif

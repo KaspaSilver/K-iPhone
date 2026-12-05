@@ -1801,14 +1801,16 @@ final class GroupChatService: ObservableObject {
     /// exact envelope shape means `MediaFile`/`LazyImageBubble` (`MessageBubbleView.swift`) render
     /// it with no changes.
     func sendGroupImage(_ imageData: Data, to groupId: String, fileName: String = "photo.jpg", mimeType: String = "image/jpeg",
-                        replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
+                        replyTo reply: GroupMessage? = nil, owner: String? = nil,
+                        onShown: (@MainActor () -> Void)? = nil) async throws {
         guard !imageData.isEmpty else {
             throw KasiaError.networkError("Image is empty")
         }
+        if onShown != nil { await MediaFile.prime(imageData, mimeType: mimeType) }
         // Bigger than one transaction carries (Medium, High): its chunks, as one multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: true)
         if chunks.count > 1 {
-            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType, owner: owner)
+            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType, owner: owner, onShown: onShown)
             return
         }
         let base64 = imageData.base64EncodedString()
@@ -1819,7 +1821,7 @@ final class GroupChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner)
+        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner, onShown: onShown)
     }
 
     /// Sends a voice message to the group - same envelope/reuse rationale as `sendGroupImage`,
@@ -1943,7 +1945,20 @@ final class GroupChatService: ObservableObject {
         )
     }
 
-    func sendGroupMessage(_ text: String, to groupId: String, feeOverride: UInt64? = nil, replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
+    func sendGroupMessage(_ text: String, to groupId: String, feeOverride: UInt64? = nil, replyTo reply: GroupMessage? = nil, owner: String? = nil,
+                          onShown: (@MainActor () -> Void)? = nil) async throws {
+        guard let shown = try showGroupMessage(text, to: groupId, replyTo: reply, owner: owner) else { return }
+        if let onShown {
+            onShown()
+            // sealing a photo holds the main thread: once the chat has come to rest
+            try? await Task.sleep(nanoseconds: 350_000_000)
+        }
+        try await sendShownGroupMessage(shown, feeOverride: feeOverride)
+    }
+
+    /// The first half of a send, done within the tap: the chat draws the emptied text field and the new message in one go
+    /// (`SendFlight`). Its keys, sealing and signing take long enough to show as lag, so they come after.
+    func showGroupMessage(_ text: String, to groupId: String, replyTo reply: GroupMessage? = nil, owner: String? = nil) throws -> GroupMessage? {
         try ChatService.shared.refuseOtherAccount(owner)
         // If replying, wrap the content in the shared reply envelope (matches
         // ChatService.sendMessage) so the quote survives even if
@@ -1964,10 +1979,41 @@ final class GroupChatService: ObservableObject {
                 id: UUID(), groupId: groupId, txId: "pending_\(UUID().uuidString)", senderAddress: wallet.publicAddress, senderIdHex: "", content: payload,
                 timestamp: now, blockTime: Int64(now.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .sent
             ))
-            return
+            if let other = groupMessages[groupId]?.last(where: { !$0.isOutgoing && $0.senderAddress != Self.systemSender })?.senderAddress {
+                FakeSends.answer {
+                    self.groupMessages[groupId, default: []].append(GroupMessage(
+                        id: UUID(), groupId: groupId, txId: "pending_\(UUID().uuidString)", senderAddress: other, senderIdHex: "", content: payload,
+                        timestamp: Date(), blockTime: Int64(Date().timeIntervalSince1970 * 1000), isOutgoing: false, deliveryStatus: .sent
+                    ))
+                }
+            }
+            return nil
         }
         #endif
-        let prepared = try prepareGroupSend(payload, to: groupId)
+        guard let wallet = WalletManager.shared.currentWallet else { throw KasiaError.walletNotFound }
+        let now = Date()
+        let pending = GroupMessage(
+            id: UUID(), groupId: groupId, txId: "pending_\(UUID().uuidString)", senderAddress: wallet.publicAddress,
+            senderIdHex: GroupCipher.deriveSenderId(senderAddress: wallet.publicAddress).hexString, content: payload, timestamp: now,
+            blockTime: Int64(now.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .pending
+        )
+        // not animated here: the chat flies its bubble in (`SendFlight`)
+        groupMessages[groupId, default: []].append(pending)
+        return pending
+    }
+
+    /// And the rest of it.
+    func sendShownGroupMessage(_ pending: GroupMessage, feeOverride: UInt64? = nil) async throws {
+        let groupId = pending.groupId
+        let prepared: PreparedGroupSend
+        do {
+            // never sealed or stored as another account's
+            guard let address = WalletManager.shared.currentWallet?.publicAddress, address == pending.senderAddress else { throw KasiaError.walletNotFound }
+            prepared = try prepareGroupSend(pending.content, to: groupId, shown: pending)
+        } catch {
+            groupMessages[groupId]?.removeAll { $0.txId == pending.txId }
+            throw error
+        }
         try await submitPreparedGroupSend(prepared, feeOverride: feeOverride)
     }
 
@@ -1997,7 +2043,7 @@ final class GroupChatService: ObservableObject {
     }
 
     /// Seals `payload` under a fresh msg_id and adds its pending row - the first half of a send.
-    private func prepareGroupSend(_ payload: String, to groupId: String, timestamp: Date = Date()) throws -> PreparedGroupSend {
+    private func prepareGroupSend(_ payload: String, to groupId: String, timestamp: Date = Date(), shown: GroupMessage? = nil) throws -> PreparedGroupSend {
         guard store.group(id: groupId) != nil else {
             throw KasiaError.networkError("Unknown group.")
         }
@@ -2035,15 +2081,14 @@ final class GroupChatService: ObservableObject {
             msgId: msgId, ciphertext: ciphertext, signature: signature
         )
 
-        let pendingId = "pending_\(UUID().uuidString)"
+        let pendingId = shown?.txId ?? "pending_\(UUID().uuidString)"
         let pendingTimestamp = timestamp
-        let pendingMessage = GroupMessage(
+        let pendingMessage = shown ?? GroupMessage(
             id: UUID(), groupId: groupId, txId: pendingId, senderAddress: wallet.publicAddress,
             senderIdHex: senderId.hexString, content: payload, timestamp: pendingTimestamp,
             blockTime: Int64(pendingTimestamp.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .pending
         )
-        // not animated here: the chat flies its bubble in (`SendFlight`)
-        groupMessages[groupId, default: []].append(pendingMessage)
+        if shown == nil { groupMessages[groupId, default: []].append(pendingMessage) }
         store.insertMessage(
             txId: pendingId, groupId: groupId, senderAddress: wallet.publicAddress, senderIdHex: senderId.hexString,
             epoch: bag.currentEpoch, msgIdHex: msgId.hexString, contentEncrypted: ciphertext,
@@ -2114,7 +2159,8 @@ final class GroupChatService: ObservableObject {
     /// The parts of one long voice note or one multi-part photo (`mediaPart` tag on JPEG
     /// chunks; MESSAGING.md "Photos: quality tiers and multi-part photos"), sent as described on
     /// `sendGroupVoiceNoteParts`.
-    func sendGroupMediaParts(_ parts: [Data], to groupId: String, mimeType: String, owner: String? = nil) async throws {
+    func sendGroupMediaParts(_ parts: [Data], to groupId: String, mimeType: String, owner: String? = nil,
+                             onShown: (@MainActor () -> Void)? = nil) async throws {
         try ChatService.shared.refuseOtherAccount(owner)
         guard parts.count >= 2, parts.count <= VoicePartTag.maxParts, !parts.contains(where: \.isEmpty) else {
             throw KasiaError.networkError("Audio file is empty")
@@ -2150,14 +2196,39 @@ final class GroupChatService: ObservableObject {
             }
         }
 
+        guard let wallet = WalletManager.shared.currentWallet else { throw KasiaError.walletNotFound }
+        guard try keychain.loadGroupBag(groupId: groupId) != nil else {
+            throw KasiaError.networkError("Missing group secrets - try rejoining this group.")
+        }
+        // The whole of it on screen at once, then sealed behind its bubble: each part's sealing takes a moment, and the chat
+        // keeps moving between them.
         let start = Date()
+        let senderIdHex = GroupCipher.deriveSenderId(senderAddress: wallet.publicAddress).hexString
+        let shown = contents.enumerated().map { offset, content in
+            let timestamp = start.addingTimeInterval(Double(offset) / 1000)
+            return GroupMessage(
+                id: UUID(), groupId: groupId, txId: "pending_\(UUID().uuidString)", senderAddress: wallet.publicAddress, senderIdHex: senderIdHex,
+                content: content, timestamp: timestamp, blockTime: Int64(timestamp.timeIntervalSince1970 * 1000), isOutgoing: true, deliveryStatus: .pending
+            )
+        }
+        groupMessages[groupId, default: []].append(contentsOf: shown)
+        if let onShown {
+            onShown()
+            try? await Task.sleep(nanoseconds: 350_000_000)
+        }
         var prepared: [PreparedGroupSend] = []
         do {
-            for (offset, content) in contents.enumerated() {
-                prepared.append(try prepareGroupSend(content, to: groupId, timestamp: start.addingTimeInterval(Double(offset) / 1000)))
+            for message in shown {
+                guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { throw KasiaError.walletNotFound }
+                prepared.append(try prepareGroupSend(message.content, to: groupId, shown: message))
+                try? await Task.sleep(nanoseconds: 5_000_000)
             }
         } catch {
             for part in prepared { markPreparedGroupSend(part, status: .failed) }
+            // never sealed, so never stored: nothing of them stays
+            let sealed = Set(prepared.map(\.pendingId))
+            let unsealed = Set(shown.map(\.txId)).subtracting(sealed)
+            groupMessages[groupId]?.removeAll { unsealed.contains($0.txId) }
             throw error
         }
 

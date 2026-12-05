@@ -786,7 +786,7 @@ No indexer or server has a part in it. Three SilverScript contracts, the same fo
    banners never show its text.
 5. **What became of it**: coins on the link's address, waiting. None, and a spend of it: to the pot, returned (or cancelled by whoever made it, who can open it to the pot); anywhere else, opened.
 
-K lets a phone open one, and never its own maker: the network can't tell who is new. `InviteSelfTest` and `scripts/invite_check` put every transaction K makes through Kaspa's own rules, and
+K lets a phone open one, never its own maker, and never an account holding a username: the network can't tell who is new. `InviteSelfTest` and `scripts/invite_check` put every transaction K makes through Kaspa's own rules, and
 `contracts/invite_test.rs` everything a thief could try.
 
 ## Covenants: Waiting Period

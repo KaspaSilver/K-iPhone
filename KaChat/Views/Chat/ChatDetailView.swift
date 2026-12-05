@@ -217,6 +217,9 @@ struct ChatDetailView: View {
         }
         var key: Key?
         var messages: [ChatMessage] = []
+        var lastRebuildAt = Date.distantPast
+        var sourceCount = 0
+        var lastImmediateId: UUID?
         var displayedMessages: [ChatMessage] = []
         var timelineItems: [ChatTimelineItem] = []
         var photosUnlockDate: Date?
@@ -520,6 +523,7 @@ struct ChatDetailView: View {
     }
 
     private var messages: [ChatMessage] { derived().messages }
+    @State private var arrivals = ChatArrivals()
 
     private func computeMessages() -> [ChatMessage] {
         // "📤 Sent via another device" placeholders never render: they carry no readable
@@ -616,8 +620,28 @@ struct ChatDetailView: View {
         return hasher.finalize()
     }
 
-    private func scheduleMessageSnapshotRebuild() {
+    /// At once for a message of one's own, or one that comes by itself: waiting showed as lag between Send and the bubble's
+    /// flight (owner, 2026-12-04). A burst (a sync catching up) is put together.
+    private func scheduleMessageSnapshotRebuild(from changed: [ChatMessage]? = nil) {
         snapshotRebuildTask?.cancel()
+        let last = (changed ?? conversation?.messages ?? []).last
+        let isOwnNew = last.map { $0.isOutgoing && $0.txId.hasPrefix("pending_") && abs($0.timestamp.timeIntervalSinceNow) < 1 } == true
+            && last?.id != derivedCache.lastImmediateId
+        let count = (changed ?? conversation?.messages ?? []).count
+        // only a status (Sent): once the bubble it belongs to has landed
+        if !isOwnNew, count == derivedCache.sourceCount, !SendFlight.shared.isResting {
+            snapshotRebuildTask = Task { @MainActor in
+                await SendFlight.shared.rest()
+                guard !Task.isCancelled else { return }
+                rebuildMessageSnapshotIfNeeded(force: false)
+            }
+            return
+        }
+        if isOwnNew || Date().timeIntervalSince(derivedCache.lastRebuildAt) > 0.4 {
+            if isOwnNew { derivedCache.lastImmediateId = last?.id }
+            rebuildMessageSnapshotIfNeeded(force: false, from: changed)
+            return
+        }
         snapshotRebuildTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 90_000_000)
             guard !Task.isCancelled else { return }
@@ -625,13 +649,15 @@ struct ChatDetailView: View {
         }
     }
 
-    private func rebuildMessageSnapshotIfNeeded(force: Bool) {
-        let source = conversation?.messages ?? []
+    private func rebuildMessageSnapshotIfNeeded(force: Bool, from changed: [ChatMessage]? = nil) {
+        let source = changed ?? conversation?.messages ?? []
         let digest = messageSnapshotDigest(for: source)
         if !force, lastMessageSnapshotDigest == digest {
             return
         }
         lastMessageSnapshotDigest = digest
+        derivedCache.lastRebuildAt = Date()
+        derivedCache.sourceCount = source.count
 
         let sorted = source.sorted(by: isMessageOrderedBefore)
         var byId: [UUID: ChatMessage] = [:]
@@ -657,8 +683,15 @@ struct ChatDetailView: View {
             }
         }
         let deduped = byTxId.values.sorted(by: isMessageOrderedBefore)
+        let before = derivedCache.messages
         normalizedMessages = deduped
         normalizedMessagesVersion &+= 1
+        // The window grows with the new message in this same redraw. Left to the count's change, the chat was drawn twice for
+        // each message, the first time with its topmost row gone.
+        if initialViewportPositioned, loadedMessageCount > 0, messages.count > before.count, !before.isEmpty,
+           let startId = renderedWindowStartMessageId, let start = messages.firstIndex(where: { $0.id == startId }) {
+            loadedMessageCount = min(max(messages.count - start, messagePageSize), max(messages.count, messagePageSize))
+        }
 
         if let myAddress {
             // Only messages holding a chess type's bytes are unwrapped and parsed, and each game
@@ -811,13 +844,14 @@ struct ChatDetailView: View {
                             // `displayedTimelineItems` (see `ChatTimelineLayout`) already computes
                             // `displayedMessages` exactly once internally, so day separators are
                             // resolved up front rather than re-checked per row.
+                            let _ = arrivals.see(displayedMessages.suffix(12).map { ($0.txId, !$0.isOutgoing) })
                             ForEach(displayedTimelineItems) { item in
                                 switch item {
                                 case .daySeparator(let day):
                                     daySeparator(day)
                                 case .message(let index, let message):
                                     messageRow(message)
-                                        .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing)
+                                        .sentFlight(id: message.txId, time: Int64(message.timestamp.timeIntervalSince1970 * 1000), isOutgoing: message.isOutgoing, arrivals: arrivals)
                                         .id(message.id)
                                         .background(
                                             RoundedRectangle(cornerRadius: 12)
@@ -1016,7 +1050,8 @@ struct ChatDetailView: View {
                             let now = Date()
                             if now.timeIntervalSince(lastAutoBottomScrollAt) > 0.12 {
                                 lastAutoBottomScrollAt = now
-                                scrollToBottom(using: proxy, animated: true)
+                                let scroll = { scrollToBottom(using: proxy, animated: true) }
+                                if arrivals.hasNew { SendFlight.shared.arrive(otherwise: scroll) } else { scroll() }
                             }
                         } else {
                             newMessagesWhileScrolledUp += 1
@@ -1334,6 +1369,12 @@ struct ChatDetailView: View {
             Task {
                 await contactsManager.refreshBalance(for: contact.address)
             }
+        }
+        // As the chats change, not after the redraw that brings it: each change drew the chat twice.
+        .onReceive(chatService.$conversations) { changed in
+            guard initialLayoutReady, let now = changed.first(where: { $0.contact.address == contact.address })?.messages,
+                  now != conversation?.messages else { return }
+            scheduleMessageSnapshotRebuild(from: now)
         }
         .onChange(of: conversation?.messages) { _ in
             scheduleMessageSnapshotRebuild()
@@ -2856,9 +2897,19 @@ struct ChatDetailView: View {
         isEstimatingFee = false
         let reply = chatService.takeReply(in: contact.address)
 
+        let shown: ChatService.ShownMessage
+        do {
+            // in the chat with this very tap, drawn once with the emptied text field
+            guard let message = try chatService.showMessage(to: contact, content: text, replyTo: reply) else { return rebuildMessageSnapshotIfNeeded(force: false) }
+            shown = message
+        } catch {
+            self.error = displayErrorMessage(error)
+            return
+        }
+        rebuildMessageSnapshotIfNeeded(force: false)
         Task {
             do {
-                try await chatService.sendMessage(to: contact, content: text, feeOverride: feeOverride, replyTo: reply)
+                try await chatService.sendShownMessage(shown, feeOverride: feeOverride)
             } catch {
                 let errorMsg = error.localizedDescription
                 AppLog.log("[ChatDetailView] Send message failed: %@", errorMsg)
@@ -4186,6 +4237,7 @@ struct ChatDetailView: View {
             photoParts: photoParts
         )
         let bubble = rawBubble
+            .equatable()
             .allowsHitTesting(!isSelectingMessages)
             .padding(.leading, isSelectingMessages ? 28 : 0)
 
@@ -4928,9 +4980,20 @@ struct ChatDetailView: View {
         let reply = chatService.takeReply(in: contact.address)
         isCompressingPhoto = true
         isSending = true
-        defer {
+        // Out of the composer as soon as it's in the chat, not once the network has all of it: by then another may be in there.
+        var isShown = false
+        let shown: @MainActor () -> Void = {
+            guard !isShown else { return }
+            isShown = true
+            clearSentPhoto()
             isCompressingPhoto = false
             isSending = false
+        }
+        defer {
+            if !isShown {
+                isCompressingPhoto = false
+                isSending = false
+            }
         }
 
         // "Via Nextcloud": the upload ran while the photo or video waited in the composer
@@ -4943,8 +5006,7 @@ struct ChatDetailView: View {
                 return
             case .ready(let shareURL):
                 do {
-                    try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner)
-                    await MainActor.run { clearSentPhoto() }
+                    try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner, onShown: shown)
                 } catch {
                     // The chain send itself failed; an on-chain image envelope would fail the
                     // same way, so surface the error instead of falling back.
@@ -4987,16 +5049,14 @@ struct ChatDetailView: View {
                 fileName: gifData != nil ? "animation.gif" : "photo.jpg",
                 mimeType: gifData != nil ? "image/gif" : "image/jpeg",
                 replyTo: reply,
-                owner: owner
+                owner: owner,
+                onShown: shown
             )
-            await MainActor.run {
-                clearSentPhoto()
-            }
         } catch let partsError as MediaPartsSendError {
             // A multi-part photo already in the chat, its unsent parts on Retry: clear it here so
             // a second Send can't pay for the whole photo again.
             await MainActor.run {
-                clearSentPhoto()
+                shown()
                 self.error = displayErrorMessage(partsError.underlying) + "\n\n"
                     + AppLocalization.string("Tap Retry on the photo to send the rest.")
             }
@@ -5040,12 +5100,13 @@ struct ChatDetailView: View {
             let decoded: (url: URL, duration: TimeInterval)
             if recordedAudioPartURLs.count > 1 {
                 // A long note: every part, joined as the recipient's bubble plays it.
-                let parts = try WebMOpusDecoder.decodePartsToPCMFile(
-                    parts: recordedAudioPartURLs.map { try Data(contentsOf: $0) }
-                )
+                let datas = try recordedAudioPartURLs.map { try Data(contentsOf: $0) }
+                VoiceNoteInfoCache.prime(datas, mimeType: mimeType(for: audioURL))
+                let parts = try WebMOpusDecoder.decodePartsToPCMFile(parts: datas)
                 decoded = (parts.url, parts.duration)
             } else {
                 let audioData = try Data(contentsOf: audioURL)
+                VoiceNoteInfoCache.prime([audioData], mimeType: mimeType(for: audioURL))
                 decoded = try decodeWebMForPreview(data: audioData)
             }
 
@@ -5568,10 +5629,18 @@ struct ChatDetailView: View {
             let partDatas = try readEncodedParts()
             recordingFeeTask?.cancel()
             isSending = true
+            // out of the composer as soon as it's in the chat, as a photo
+            var isShown = false
+            let shown: @MainActor () -> Void = {
+                guard !isShown else { return }
+                isShown = true
+                clearSentRecording()
+                isSending = false
+            }
             Task {
                 do {
                     if partDatas.count > 1 {
-                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime, owner: owner)
+                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime, owner: owner, onShown: shown)
                     } else {
                         try await chatService.sendAudio(
                             to: contact,
@@ -5579,18 +5648,16 @@ struct ChatDetailView: View {
                             fileName: url.lastPathComponent,
                             mimeType: mime,
                             replyTo: reply,
-                            owner: owner
+                            owner: owner,
+                            onShown: shown
                         )
-                    }
-                    await MainActor.run {
-                        clearSentRecording()
                     }
                 } catch let partsError as MediaPartsSendError {
                     // The note is already in the chat, its unsent parts marked Failed with
                     // Retry. Keeping it here would invite sending the whole note (and its fee)
                     // a second time, so clear the composer and point to Retry.
                     await MainActor.run {
-                        clearSentRecording()
+                        shown()
                         self.error = displayErrorMessage(partsError.underlying) + "\n\n"
                             + AppLocalization.string("Tap Retry on the voice message to send the rest.")
                     }
@@ -5599,9 +5666,7 @@ struct ChatDetailView: View {
                         self.error = displayErrorMessage(error)
                     }
                 }
-                await MainActor.run {
-                    isSending = false
-                }
+                if !isShown { isSending = false }
             }
         } catch {
             self.error = String(format: AppLocalization.string("Failed to prepare audio: %@"), UserFacingError.message(for: error))
