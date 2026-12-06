@@ -113,11 +113,6 @@ struct MoneyRulesView: View {
                             Text("Waiting Period")
                                 .font(.headline)
                                 .foregroundColor(.primary)
-                            Text("A send waits before it leaves, so you have time to cancel it.")
-                                .font(.subheadline)
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
                             if total > 0 {
                                 Text(verbatim: WaitingPeriodText.amount(total))
                                     .font(.subheadline.weight(.semibold))

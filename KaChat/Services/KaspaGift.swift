@@ -330,8 +330,12 @@ final class KaspaGiftManager: ObservableObject {
     }
 
     /// Given and sent, not yet opened or back: the push service watches these (`GiftLinkWatch`).
+    /// Given and sent, not over; newest first (the push registration keeps the newest 100, audit 2026-12-05-2 L10).
     var waitingAddresses: [String] {
-        given.filter { ($0.txId != nil || $0.isUnsure) && over[$0.address] == nil }.map { $0.address.lowercased() }
+        load()
+        return given.filter { ($0.txId != nil || $0.isUnsure) && over[$0.address] == nil }
+            .sorted { $0.createdAt > $1.createdAt }
+            .map { $0.address.lowercased() }
     }
 
     /// Still on their addresses, waiting to be opened or to come back.
@@ -574,7 +578,7 @@ final class KaspaGiftManager: ObservableObject {
             if !wentHome, !isOurs, given.contains(where: { $0.address == address }) {
                 let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
                 let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
-                Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at) }
+                Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at, owner: owner) }
             }
             settle(address, wentHome ? .returned(sompi) : .opened(sompi))
         } else if recentlySent(address) == nil, known == .unknown {
@@ -742,11 +746,14 @@ final class KaspaGiftLinkRouter: ObservableObject {
     enum Link: Equatable, Identifiable {
         case gift(KaspaGiftLink)
         case invite(InviteLink)
+        /// Someone's gift request link (the look only, `GiftRequests`).
+        case ask(GiftAskLink)
 
         var id: Data {
             switch self {
             case .gift(let link): return link.id
             case .invite(let link): return link.id
+            case .ask(let link): return link.id
             }
         }
     }
@@ -766,6 +773,13 @@ final class KaspaGiftLinkRouter: ObservableObject {
 @MainActor
 enum GiftLinkWatch {
     static let sharedKey = "shared_gift_links_v1"
+    /// The shared invite pot's address, for the extension: an invite paid back to it was cancelled or went back, never
+    /// opened (audit 2026-12-05-2 M1).
+    static let invitePotKey = "shared_invite_pot_v1"
+    /// A bell row's target that opens Kaspa Gifts (`GlobalNotificationCenter.open`).
+    static let bellTarget = "route:gifts"
+    /// What the push registration last got, so a save that changed nothing sends nothing (audit 2026-12-05-2 L10).
+    private static var lastSent: [String]?
 
     static func waiting() -> [String: String] {
         var links: [String: String] = [:]
@@ -774,10 +788,24 @@ enum GiftLinkWatch {
         return links
     }
 
-    /// After gifts or invites change: the extension's list, then the push registration (sent only when it changed).
+    /// The waiting links newest first, gifts and invites together: the push registration's `gift_addresses`.
+    static func waitingNewestFirst() -> [String] {
+        var seen = Set<String>()
+        let gifts = KaspaGiftManager.shared.waitingAddresses
+        let invites = InviteManager.shared.waitingAddresses
+        var out: [String] = []
+        for index in 0..<max(gifts.count, invites.count) {
+            for list in [gifts, invites] where index < list.count && seen.insert(list[index]).inserted { out.append(list[index]) }
+        }
+        return out
+    }
+
+    /// After gifts or invites change: the extension's list, then the push registration, only when what it watches changed.
     static func changed() {
         let now = waiting()
         if let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) {
+            let pot = InviteManager.shared.potAddress
+            if defaults.string(forKey: invitePotKey) != pot { defaults.set(pot, forKey: invitePotKey) }
             let before = (defaults.dictionary(forKey: sharedKey) as? [String: String]) ?? [:]
             var known = before.merging(now) { _, new in new }
             if known.count > 300 {
@@ -788,7 +816,17 @@ enum GiftLinkWatch {
             }
             if known != before { defaults.set(known, forKey: sharedKey) }
         }
+        let watched = Array(waitingNewestFirst().prefix(100))
+        guard watched != lastSent else { return }
+        lastSent = watched
         Task { await PushNotificationManager.shared.updateWatchedAddresses() }
+    }
+
+    /// Delete Account: the extension's list goes with it (audit 2026-12-05-2 L11).
+    static func forget() {
+        lastSent = nil
+        let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)
+        defaults?.removeObject(forKey: sharedKey)
     }
 
     /// What K calls whoever opened it: your name for them, else a username confirmed on chain to be theirs, else nil.
@@ -804,11 +842,13 @@ enum GiftLinkWatch {
 
     /// Someone opened a gift or an invite this account gave: a row in the bell, and a banner while K is open when it's
     /// news (under 3 minutes old) and its push didn't already show it.
-    static func announceOpened(kind: String, txId: String, opener: String?, sompi: UInt64?, atMs: Double) async {
-        let account = WalletManager.shared.currentWallet?.publicAddress
+    static func announceOpened(kind: String, txId: String, opener: String?, sompi: UInt64?, atMs: Double,
+                               owner: String? = nil) async {
+        let account = owner ?? WalletManager.shared.currentWallet?.publicAddress
+        guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
         let who = await name(of: opener)
         guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
-        let amount = sompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" } ?? ""
+        let amount = sompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" }
         let title: String
         let body: String
         if kind == "invite" {
@@ -817,12 +857,16 @@ enum GiftLinkWatch {
                 ?? AppLocalization.string("Someone new is on K because of you.")
         } else {
             title = AppLocalization.string("Your gift was opened")
-            body = who.map { String(format: AppLocalization.string("%@ opened your gift: %@"), locale: AppLocalization.locale, $0, amount) }
-                ?? String(format: AppLocalization.string("Someone opened your gift: %@"), locale: AppLocalization.locale, amount)
+            switch (who, amount) {
+            case let (who?, amount?): body = String(format: AppLocalization.string("%@ opened your gift: %@"), locale: AppLocalization.locale, who, amount)
+            case let (nil, amount?): body = String(format: AppLocalization.string("Someone opened your gift: %@"), locale: AppLocalization.locale, amount)
+            case let (who?, nil): body = String(format: AppLocalization.string("%@ opened your gift."), locale: AppLocalization.locale, who)
+            case (nil, nil): body = AppLocalization.string("Someone opened your gift.")
+            }
         }
         let id = "\(kind)-opened-\(txId.lowercased())"
         if Date().timeIntervalSince1970 * 1000 - atMs < 86_400_000 {
-            GlobalNotificationCenter.shared.record(id: id, source: .wallet, title: title, body: body, timestamp: Int64(atMs), targetId: nil)
+            GlobalNotificationCenter.shared.record(id: id, source: .wallet, title: title, body: body, timestamp: Int64(atMs), targetId: bellTarget)
         }
         if InAppBanner.isRecent(blockTimeMs: Int64(atMs)) {
             InAppBanner.post(txId: txId, title: title, body: body, threadIdentifier: "gifts", sound: true)

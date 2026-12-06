@@ -43,6 +43,7 @@ struct KaChatApp: App {
         MultisigSelfTest.runIfAsked()
         KaspaGiftSelfTest.runIfAsked()
         InviteSelfTest.runIfAsked()
+        GiftRequestSelfTest.runIfAsked()
         WaitingPeriodSelfTest.runIfAsked()
         #endif
         // Warm up audio session and crypto on background thread to avoid first-interaction lag
@@ -1157,6 +1158,27 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
+        // A gift or invite of yours was opened: Wallet > Kaspa Gifts (audit 2026-12-05-2 M2: it fell through to the
+        // 1:1 branch below as a chat with "gifts").
+        if threadIdentifier == "gifts" {
+            GiftsRoute.pending = true
+            PendingTabRoute.pending = .wallet
+            NotificationCenter.default.post(name: .openProfile, object: nil)
+            NotificationCenter.default.post(name: .openGifts, object: nil)
+            completionHandler()
+            return
+        }
+
+        // Someone asked for a gift: Wallet > Kaspa Gifts > Gift Requests.
+        if threadIdentifier == GiftRequestManager.threadId {
+            GiftRequestRoute.pending = true
+            PendingTabRoute.pending = .wallet
+            NotificationCenter.default.post(name: .openProfile, object: nil)
+            NotificationCenter.default.post(name: .openGiftRequests, object: nil)
+            completionHandler()
+            return
+        }
+
         // A send on hold that can leave, or one nobody started here: Wallet > Covenants.
         if threadIdentifier == WaitingPeriodManager.threadId {
             MoneyRulesRoute.pending = true
@@ -1332,6 +1354,16 @@ enum TokenRoute {
 
 /// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
 /// the tab opens it once it shows.
+/// Gift Requests asked for (a request's notification) before Wallet was there to open it.
+enum GiftRequestRoute {
+    static var pending = false
+}
+
+/// Kaspa Gifts asked for (a gift or invite opened) before Wallet was there to open it.
+enum GiftsRoute {
+    static var pending = false
+}
+
 enum MoneyRulesRoute {
     /// Covenants asked for before Wallet was there to open it.
     static var pending = false
@@ -1489,6 +1521,8 @@ enum KaChatLinkRouter {
             KaspaGiftLinkRouter.shared.pending = .gift(link)
         case .invite(let link):
             KaspaGiftLinkRouter.shared.pending = .invite(link)
+        case .giftAsk(let link):
+            KaspaGiftLinkRouter.shared.pending = .ask(link)
         }
     }
 
@@ -1698,6 +1732,10 @@ extension Notification.Name {
     static let openProfile = Notification.Name("openProfile")
     /// Wallet > Covenants (`MoneyRulesRoute`), after Wallet itself is asked for.
     static let openMoneyRules = Notification.Name("openMoneyRules")
+    /// Wallet > Gift Requests (`GiftRequestRoute`).
+    static let openGiftRequests = Notification.Name("openGiftRequests")
+    /// Wallet > Kaspa Gifts (`GiftsRoute`).
+    static let openGifts = Notification.Name("openGifts")
     /// A "Received" notification for one of your addresses was tapped: `OwnAddressRoute.pending`.
     static let openOwnAddress = Notification.Name("openOwnAddress")
     /// A token's Manage screen (a "Received kUSDT" notification): `TokenRoute.pending` names it.

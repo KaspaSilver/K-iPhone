@@ -1695,6 +1695,27 @@ Change these pieces rather than one screen, so the screens stay matched.
   ("alice opened your gift: 5 KAS", "alice joined K with your invite.", a take-back silent). K itself files the bell row and a banner when it sees one
   opened (`GiftLinkWatch.announceOpened`), naming the opener by your name for them or a username confirmed on chain. Nothing else may use the indexer.
 
+- **Gift Requests** (owner, 2026-12-05): a permanent "request a gift" link for a bio (`https://share.kdigitalfreedom.app/ask/<chatting address>`,
+  `kachat://ask/`, `GiftAskLink`). Someone new taps it, makes an account and asks (`GiftAskView`, also the Welcome Guide's gift step); the owner
+  sees each request with what K knows (New Account, Username, Asked Before) and gifts with Send Kaspa (any address, any amount) or ignores it
+  (`GiftRequestsView`: Kaspa Gifts > Create or View Your Gift Request Link). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`,
+  `GiftRequestPot` in Services/GiftRequestPot.swift): its address comes from the owner's chatting key alone (a deliberate exception to the
+  covenant key rule, as gifts: the link is just the address); `ask` needs no key and must send the coin straight back to the pot, less at
+  most 0.0025 KAS, at most once every **ten minutes** per coin, never below 0.1 KAS, carrying the note sealed to the owner and **signed by the
+  asker's chatting key** (`GiftRequestNote`, `kchat:1:giftask:`, payload at most 700 bytes so a request always fits the fee cap); only the
+  owner's `takeOut` moves it anywhere, and the owner's K merges the pot into **one coin** (spam can burn at most 0.36 KAS a day; audit
+  2026-12-05-2 H1). The link takes requests while the pot can pay for one. A request that comes during a wait counts down to its turn and is
+  kept (`GiftRequestAsker.pending`), going out the next time K opens if K closed (`resumePending`, on every activation).
+  The owner's K reads the pot's history from the Kaspa REST API and opens each note (`GiftRequestManager`); someone new asks with
+  `GiftRequestAsker` (a phone mark per pot and the pots asked are in the Keychain, `GiftRequestPhone`). No indexer or server. **Check any
+  change to the contract or its spends** with `GiftRequestSelfTest` and `scripts/gift_request_check` (Kaspa's own rules; thieves' cases must
+  fail). On in every build since 2026-12-05 (owner: mainnet, while K is in TestFlight; `GiftRequests.isPreview` is the one switch), in
+  all 19 languages. The site serves `/ask/` (links repo 47e73cd). Histories and the Explorer call a request Gift Request
+  (`CovenantReader`). With K closed, the push service sends `gift_request` for the pot (`gift_request_pots`, registered once the pot
+  held Kaspa; indexer docs/GIFT_REQUEST_PUSH.md, open); a tap opens Gift Requests (`GiftRequestRoute`). A gift or invite opened
+  (thread `gifts`, and its bell row) opens Kaspa Gifts (`GiftsRoute`); every Wallet route clears what's pushed (`clearPushed`). An invite
+  paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). K Desktop and Android don't read `/ask/` links yet.
+
 - **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
   Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code
   (`KaspaGiftLinkRouter.Link.invite`, `InviteOpenView`: Open, then Say Hi to whoever sent it). **No indexer or server may have a part in it.** `InviteContracts.swift` is written by `scripts/invite_check/compile.py`: **once a pot holds

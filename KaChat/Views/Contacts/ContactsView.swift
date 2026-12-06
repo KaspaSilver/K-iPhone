@@ -359,7 +359,9 @@ struct ChattingAddressManageView: View {
             }
         }
         // a tapped transaction's actions, over the whole page
-        .transactionActionsPanel($transactionActionTarget, address: address, onOpenExplorer: { openInExplorer($0) })
+        .transactionActionsPanel($transactionActionTarget, address: address,
+                                 row: { .init(shown($0).info, moved: shown($0).moved) },
+                                 onOpenExplorer: { openInExplorer($0) })
         .sheet(isPresented: $showReceiveSheet) {
             NavigationStack {
                 ChattingAddressQRView(address: address, balanceSompi: balanceSompi)
@@ -563,7 +565,9 @@ struct ChattingAddressManageView: View {
         isLoadingUtxos = false
     }
 
-    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
+    /// What a transaction did to this address, as its row shows it and its panel tells it (audit 2026-12-05-2 M9: the
+    /// panel had worked it out its own way, from the smallest outside output).
+    private func shown(_ tx: KaspaFullTransactionResponse) -> (info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool, change: [(label: String, sompi: UInt64)]) {
         var info = tx.direction(for: address)
         // As Manage Addresses' history (owner, 2026-11-22): Sent counts what went to other
         // people, each of this wallet's other addresses that got change has its own line, and
@@ -603,6 +607,11 @@ struct ChattingAddressManageView: View {
         if info?.isOutgoing == true {
             info!.amountSompi = moved ? changeTotal : toOthers
         }
+        return (info, moved, change)
+    }
+
+    private func transactionRow(_ tx: KaspaFullTransactionResponse) -> some View {
+        let (info, moved, change) = shown(tx)
         let row = AddressHistoryKind(kind: tx.kind, isOutgoing: info?.isOutgoing, isMoved: moved, tint: info?.isOutgoing == true ? .red : .green)
         return HStack(spacing: 12) {
             row.icon

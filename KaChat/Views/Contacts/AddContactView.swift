@@ -49,8 +49,6 @@ struct AddContactView: View {
     @State private var groupPhotoHex: String?
     @State private var isCreatingGroup = false
     @State private var showCreateGroupConfirm = false
-    /// Create was tapped on the confirm sheet: the group is made once that sheet is gone.
-    @State private var createConfirmed = false
     /// The steps of creating the group, on their own half sheet.
     @State private var groupProgress: GroupActionProgress?
     /// The group just made, opened when its progress sheet's Done is tapped.
@@ -273,29 +271,11 @@ struct AddContactView: View {
                     }
                 }
             }
-            // A half sheet, then the progress of every step (owner, 2026-11-24).
-            .sheet(isPresented: $showCreateGroupConfirm, onDismiss: {
-                if createConfirmed {
-                    createConfirmed = false
-                    createGroupChat()
-                }
-            }) {
-                // one key per sentence and plural form (audit 2026-11-24 #34)
-                let k = selectedMemberAddresses.count
-                let txCount = k + 1
-                let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
-                GroupActionConfirmSheet(
-                    title: "Create group",
-                    message: k == 1
-                        ? String(format: AppLocalization.string("Create \"%@\" and invite 1 member?"), name)
-                        : String(format: AppLocalization.string("Create \"%@\" and invite %lld members?"), name, k),
-                    feeLine: groupChatService.estimateGroupActionFeeKas(groupId: "", controlTx: txCount, photoTx: 0)
-                        .map { String(format: AppLocalization.string("Estimated network fee ≈ %@ %@ across %lld transactions."), $0, KaspaUnit.symbol, txCount) }
-                        ?? String(format: AppLocalization.string("(%lld network transactions.)"), txCount),
-                    confirmTitle: "Create",
-                    onConfirm: { createConfirmed = true }
-                )
-            }
+            // The app's panel (L18; a half sheet before), then the progress of every step (owner, 2026-11-24).
+            .panelQuestion("Create group", note: createGroupNote, isPresented: $showCreateGroupConfirm, choices: [
+                .init(title: "Create", icon: "person.3") { createGroupChat() },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
             .sheet(item: $groupProgress) { progress in
                 GroupActionProgressSheet(progress: progress) {
                     groupProgress = nil
@@ -847,6 +827,21 @@ struct AddContactView: View {
 
     private var canCreateGroup: Bool {
         !groupName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !selectedMemberAddresses.isEmpty
+    }
+
+    /// Create group's question: the name, the members, and the fee (one key per sentence and plural form,
+    /// audit 2026-11-24 #34).
+    private var createGroupNote: String {
+        let k = selectedMemberAddresses.count
+        let txCount = k + 1
+        let name = groupName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let message = k == 1
+            ? String(format: AppLocalization.string("Create \"%@\" and invite 1 member?"), name)
+            : String(format: AppLocalization.string("Create \"%@\" and invite %lld members?"), name, k)
+        let feeLine = groupChatService.estimateGroupActionFeeKas(groupId: "", controlTx: txCount, photoTx: 0)
+            .map { String(format: AppLocalization.string("Estimated network fee ≈ %@ %@ across %lld transactions."), $0, KaspaUnit.symbol, txCount) }
+            ?? String(format: AppLocalization.string("(%lld network transactions.)"), txCount)
+        return message + "\n\n" + feeLine
     }
 
     private func createGroupChat() {

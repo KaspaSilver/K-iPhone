@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ הצטרף/ה ל-K בזכות ההזמנה שלך.";
 "Your invite was opened" = "ההזמנה שלך נפתחה";
 "Someone new is on K because of you." = "מישהו חדש ב-K בזכותך.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "בקשת מתנה";
+"Someone new asked you for a gift." = "מישהו חדש ביקש ממכם מתנה.";
+"%@ opened your gift." = "%@ פתח/ה את המתנה שלך.";
+"Someone opened your gift." = "מישהו פתח את המתנה שלך.";

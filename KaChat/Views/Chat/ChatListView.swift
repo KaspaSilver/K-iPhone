@@ -2770,6 +2770,8 @@ struct ConversationRowContent: View, Equatable {
                 result = AppLocalization.string("Kaspa gift")
             case .invite:
                 result = AppLocalization.string("Invite to K")
+            case .giftAsk:
+                result = AppLocalization.string("Gift request link")
             case .hubSection(let tab):
                 result = tab.home == .hub
                     ? String(format: AppLocalization.string("Kaspa Hub: %@"), AppLocalization.string(tab.label))

@@ -1156,6 +1156,45 @@ extension View {
     }
 }
 
+extension View {
+    /// A `PanelMenu`'s button inside a scroll view (Arcade > Chess's Play, audit M13): a tap, or a hold,
+    /// opens the panel and a tap picks. No press gesture of its own, so a scroll or a pull to refresh that
+    /// starts on it is the scroll's.
+    func panelMenuTap(_ menu: PanelMenu, placement: PanelMenu.Placement,
+                      items: @escaping () -> [FloatingActionMenu.Item]) -> some View {
+        modifier(PanelMenuTap(menu: menu, placement: placement, items: items))
+    }
+}
+
+private struct PanelMenuTap: ViewModifier {
+    let menu: PanelMenu
+    let placement: PanelMenu.Placement
+    let items: () -> [FloatingActionMenu.Item]
+
+    @State private var frame: CGRect = .zero
+
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { geo in
+                Color.clear
+                    .onAppear { frame = geo.frame(in: .global) }
+                    .onChange(of: geo.frame(in: .global)) { moved in
+                        frame = moved
+                        menu.follow(moved)
+                    }
+            })
+            .onTapGesture { open() }
+            .onLongPressGesture(minimumDuration: 0.3) { open() }
+            .accessibilityAction { open() }
+    }
+
+    private func open() {
+        guard !menu.isOpen else { return }
+        Haptics.impact(.light)
+        menu.open(items(), selected: nil, at: frame, placement: placement)
+    }
+}
+
 private struct PanelMenuPress: ViewModifier {
     let menu: PanelMenu
     let placement: PanelMenu.Placement
@@ -1238,6 +1277,48 @@ private struct PanelMenuPress: ViewModifier {
     }
 }
 
+/// One panel at a time, app-wide (audit 2026-12-05-2 M11): a question doesn't cover the navigation bar, so
+/// without this a bar button's panel could open over another one already up. A panel menu or question
+/// that tries to open while another is up is refused (its binding put back); a notice still shows.
+@MainActor
+final class PanelPresence {
+    static let shared = PanelPresence()
+
+    private weak var holder: AnyObject?
+    private var holderIsUp: () -> Bool = { false }
+
+    /// True when `who` may show its panel: nothing else is up (or it's `who`'s own).
+    func claim(_ who: AnyObject, isUp: @escaping () -> Bool) -> Bool {
+        if let holder, holder !== who, holderIsUp() { return false }
+        holder = who
+        holderIsUp = isUp
+        return true
+    }
+
+    func release(_ who: AnyObject) {
+        guard holder === who else { return }
+        holder = nil
+        holderIsUp = { false }
+    }
+}
+
+/// What a panel drawn by a SwiftUI value (a question, an action button) holds its place with.
+final class PanelSlot {
+    var isUp = false
+}
+
+/// A panel's title, note or row: a localization key is translated, anything else (a name someone chose)
+/// is drawn as it is, never read as Markdown or as another string's key (audit 2026-12-05-2 L16).
+func panelText(_ text: String) -> Text {
+    guard !text.isEmpty else { return Text(verbatim: "") }
+    let missing = "\u{1}panel-missing"
+    let found = AppLocalization.bundle.localizedString(forKey: text, value: missing, table: nil)
+    if found == missing, Bundle.main.localizedString(forKey: text, value: missing, table: nil) == missing {
+        return Text(verbatim: text)
+    }
+    return Text(LocalizedStringKey(text))
+}
+
 /// An open panel menu, shared by its button (`panelMenuPress`: a title, a message's +) and the overlay
 /// that draws it. Hold it in `@State`: only the overlay follows it, so opening it redraws nothing behind.
 @MainActor
@@ -1254,6 +1335,8 @@ final class PanelMenu: ObservableObject {
     struct Question: Equatable {
         let title: String
         let note: String
+        /// Orange, with a warning sign, under the note (Storage's sync trouble).
+        var warning = ""
     }
     @Published private(set) var question: Question?
     @Published private(set) var placement: Placement = .below
@@ -1270,6 +1353,8 @@ final class PanelMenu: ObservableObject {
     private var steppedAt = Date.distantPast
 
     func open(_ items: [FloatingActionMenu.Item], selected: String?, at frame: CGRect, placement: Placement, question: Question? = nil) {
+        // another panel is up: this one waits its turn (M11)
+        guard PanelPresence.shared.claim(self, isUp: { [weak self] in self?.isOpen ?? false }) else { return }
         self.items = items
         self.question = question
         self.selected = selected
@@ -1290,10 +1375,26 @@ final class PanelMenu: ObservableObject {
         guard isOpen else { return }
         highlighted = nil
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = false }
+        PanelPresence.shared.release(self)
+    }
+
+    /// The screen's choices changed while the panel is up (a balance came in, audit M10): the rows on show
+    /// are drawn again from them, a choice's next step too.
+    func refresh(_ newItems: [FloatingActionMenu.Item]) {
+        guard isOpen, question == nil else { return }
+        if before != nil {
+            guard let back = items.first(where: \.isBack),
+                  let parent = newItems.first(where: { $0.title == back.title }),
+                  let next = parent.next else { return }
+            before = newItems
+            items = [back] + next
+        } else {
+            items = newItems
+        }
     }
 
     func slide(to point: CGPoint?) {
-        let under = point.flatMap { item(at: $0)?.id }
+        let under = point.flatMap { item(at: $0) }.flatMap { $0.isDisabled ? nil : $0.id }
         guard under != highlighted else { return }
         if under != nil { Haptics.selection() }
         highlighted = under
@@ -1305,7 +1406,7 @@ final class PanelMenu: ObservableObject {
     }
 
     func pick(_ item: FloatingActionMenu.Item) {
-        guard Date().timeIntervalSince(steppedAt) > 0.4 else { return }
+        guard !item.isDisabled, Date().timeIntervalSince(steppedAt) > 0.4 else { return }
         Haptics.impact(.light)
         if item.isBack {
             step(to: before ?? items)
@@ -1384,6 +1485,9 @@ struct PanelMenuOverlay: View {
                     .opacity(menu.isOpen ? 1 : 0)
                     .offset(x: x, y: y)
                     .accessibilityHidden(!menu.isOpen)
+                    // VoiceOver stays in the open panel, and the two-finger scrub closes it (L22)
+                    .accessibilityAddTraits(menu.isOpen ? .isModal : [])
+                    .accessibilityAction(.escape) { menu.close() }
             }
             .frame(width: area.width, height: area.height, alignment: .topLeading)
         }
@@ -1523,15 +1627,17 @@ struct PanelMenuDots: View {
 extension View {
     /// An alert in the app's panel (owner, 2026-12-03), in the middle of the screen: for a question or a notice no
     /// button on screen asks for. A tap outside is the last choice. `note` is a localization key, or text as it is.
-    func panelQuestion(_ title: String, note: String, isPresented: Binding<Bool>, choices: [FloatingActionMenu.Item]) -> some View {
-        modifier(PanelQuestion(question: .init(title: title, note: note), isPresented: isPresented, choices: choices))
+    func panelQuestion(_ title: String, note: String, warning: String = "", isPresented: Binding<Bool>,
+                       choices: [FloatingActionMenu.Item]) -> some View {
+        modifier(PanelQuestion(question: .init(title: title, note: note, warning: warning), isPresented: isPresented,
+                               choices: choices, waitsItsTurn: false))
     }
 
-    /// Something went wrong: what, and OK.
+    /// Something went wrong: what, and OK. Shown even with another panel up: it isn't asked for by a tap.
     func panelNotice(_ title: String, _ message: Binding<String?>) -> some View {
-        panelQuestion(title, note: message.wrappedValue ?? "",
-                      isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
-                      choices: [.init(title: "OK", icon: "checkmark")])
+        modifier(PanelQuestion(question: .init(title: title, note: message.wrappedValue ?? ""),
+                               isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
+                               choices: [.init(title: "OK", icon: "checkmark")], waitsItsTurn: true))
     }
 }
 
@@ -1539,14 +1645,19 @@ private struct PanelQuestion: ViewModifier {
     let question: PanelMenu.Question
     @Binding var isPresented: Bool
     let choices: [FloatingActionMenu.Item]
+    /// A notice: shown whatever else is up. A question asked while another panel is up is refused (M11).
+    let waitsItsTurn: Bool
+
+    @State private var slot = PanelSlot()
+    @State private var shown = false
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(isPresented)
+            .accessibilityHidden(shown)
             .overlay {
                 GeometryReader { geo in
                     ZStack {
-                        if isPresented {
+                        if shown {
                             Color.black.opacity(0.45)
                                 .ignoresSafeArea()
                                 .contentShape(Rectangle())
@@ -1555,21 +1666,48 @@ private struct PanelQuestion: ViewModifier {
                                 .transition(.opacity)
                             FloatingActionPanel(items: choices, width: min(320, geo.size.width - 40), maxHeight: geo.size.height - 40,
                                                 question: question) { pick($0) }
-                                .accessibilityAddTraits(.isModal)
-                                .accessibilityAction(.escape) { if let last = choices.last { pick(last) } }
                                 .transition(.scale(scale: 0.85).combined(with: .opacity))
                         }
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: isPresented)
+                    // VoiceOver stays in the question (L22)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(shown ? .isModal : [])
+                    .accessibilityAction(.escape) { if shown, let last = choices.last { pick(last) } }
+                    .animation(.spring(response: 0.3, dampingFraction: 0.85), value: shown)
                 }
             }
+            .onAppear { if isPresented { present() } }
+            .onChange(of: isPresented) { up in
+                if up { present() } else { withdraw() }
+            }
+            .onDisappear { withdraw() }
+    }
+
+    private func present() {
+        guard !shown else { return }
+        let slot = slot
+        let claimed = PanelPresence.shared.claim(slot, isUp: { [weak slot] in slot?.isUp ?? false })
+        guard claimed || waitsItsTurn else {
+            // another panel is up (a bar button beside it): this one is refused, its binding put back
+            DispatchQueue.main.async { isPresented = false }
+            return
+        }
+        slot.isUp = true
+        shown = true
+    }
+
+    private func withdraw() {
+        slot.isUp = false
+        PanelPresence.shared.release(slot)
+        if shown { shown = false }
     }
 
     private func pick(_ choice: FloatingActionMenu.Item) {
-        guard isPresented else { return }
+        guard isPresented, shown, !choice.isDisabled else { return }
         Haptics.impact(.light)
         isPresented = false
+        withdraw()
         choice.action()
     }
 }
@@ -1604,8 +1742,13 @@ struct FloatingActionMenu: View {
         var nextNote = ""
         /// The row that goes back from those.
         var isBack = false
+        /// Dimmed and can't be picked: shown so it's plain the choice exists (Manage Name's, L20).
+        var isDisabled = false
+        /// What tells it apart from the others, when its title may not (a portfolio's name): the title
+        /// by default (L15).
+        var key: String? = nil
         var action: () -> Void = {}
-        var id: String { isBack ? "back" : title }
+        var id: String { isBack ? "back" : key ?? title }
     }
 
     var icon = "plus"
@@ -1644,6 +1787,8 @@ struct FloatingActionMenu: View {
     /// Each row's place in the panel, measured inside its scaling so opening doesn't skew it.
     @State private var rowFrames: [String: CGRect] = [:]
     @Environment(\.hubSectionHidden) private var hubHidden
+    /// Its place among the app's panels: one up at a time (M11).
+    @State private var slot = PanelSlot()
 
     private static let panelTrailing: CGFloat = 20
     private static let panelBottom: CGFloat = 84
@@ -1686,10 +1831,11 @@ struct FloatingActionMenu: View {
             holdTask?.cancel()
             holdTask = nil
             isOpen = false
+            releaseSlot()
             highlighted = nil
             sliding = false
         }
-        .onChange(of: hubHidden) { hidden in if hidden { isOpen = false } }
+        .onChange(of: hubHidden) { hidden in if hidden { isOpen = false; releaseSlot() } }
         .onChange(of: openRequest) { _ in setOpen(true) }
         .onChange(of: pressing) { down in
             guard !down else { return }
@@ -1790,7 +1936,10 @@ struct FloatingActionMenu: View {
                 pressHandled = true
                 return
             }
-            setOpen(true)
+            guard setOpen(true) else {
+                pressHandled = true
+                return
+            }
         }
         sliding = true
     }
@@ -1817,10 +1966,12 @@ struct FloatingActionMenu: View {
     }
 
     private func pick(_ item: Item) {
+        guard !item.isDisabled else { return }
         Haptics.impact(.light)
         // Closed first, quickly: Posts' screens slide in over a picture of this one, which must not
         // have the panel in it.
         withAnimation(.easeOut(duration: 0.12)) { isOpen = false }
+        releaseSlot()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { item.action() }
     }
 
@@ -1834,8 +1985,23 @@ struct FloatingActionMenu: View {
             })
     }
 
-    private func setOpen(_ open: Bool) {
+    /// False when another panel is up and this one couldn't open.
+    @discardableResult
+    private func setOpen(_ open: Bool) -> Bool {
+        if open, !isOpen {
+            // another panel is up: this one waits its turn
+            let slot = slot
+            guard PanelPresence.shared.claim(slot, isUp: { [weak slot] in slot?.isUp ?? false }) else { return false }
+            slot.isUp = true
+        }
         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isOpen = open }
+        if !open { releaseSlot() }
+        return true
+    }
+
+    private func releaseSlot() {
+        slot.isUp = false
+        PanelPresence.shared.release(slot)
     }
 }
 
@@ -1890,13 +2056,18 @@ struct FloatingActionPanel: View {
         VStack(alignment: .leading, spacing: 2) {
             if let question {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(LocalizedStringKey(question.title))
+                    panelText(question.title)
                         .font(.headline)
                         .accessibilityAddTraits(.isHeader)
                     if !question.note.isEmpty {
-                        Text(LocalizedStringKey(question.note))
+                        panelText(question.note)
                             .font(.footnote)
                             .foregroundColor(.secondary)
+                    }
+                    if !question.warning.isEmpty {
+                        Label { panelText(question.warning) } icon: { Image(systemName: "exclamationmark.triangle.fill") }
+                            .font(.footnote)
+                            .foregroundColor(.orange)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -1956,13 +2127,13 @@ struct FloatingActionPanel: View {
                         .background(Circle().fill(tint.opacity(0.18)))
                 }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LocalizedStringKey(item.title))
+                    panelText(item.title)
                         .font(.body.weight(.medium))
                         .foregroundColor(item.isDestructive ? .red : .primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                     if item.showsHint {
-                        Text(LocalizedStringKey(item.hint))
+                        panelText(item.hint)
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.leading)
@@ -1986,12 +2157,14 @@ struct FloatingActionPanel: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(item.isDisabled)
+        .opacity(item.isDisabled ? 0.4 : 1)
         .background(GeometryReader { geo in
             Color.clear.preference(key: FloatingActionRowFrames.self,
                                    value: [item.id: geo.frame(in: .named(Self.space))])
         })
-        .accessibilityLabel(item.isBack ? Text("Back") : Text(LocalizedStringKey(item.title)))
-        .accessibilityHint(item.hint.isEmpty ? Text(verbatim: "") : Text(LocalizedStringKey(item.hint)))
+        .accessibilityLabel(item.isBack ? Text("Back") : panelText(item.title))
+        .accessibilityHint(panelText(item.hint))
         .accessibilityAddTraits(selected == item.id ? .isSelected : [])
     }
 }

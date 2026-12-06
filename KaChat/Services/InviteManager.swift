@@ -144,7 +144,8 @@ final class InviteManager: ObservableObject {
 
     /// Made and not yet opened or back: the push service watches these (`GiftLinkWatch`).
     var waitingAddresses: [String] {
-        made.filter { over[$0.address] == nil }.map { $0.address.lowercased() }
+        load()
+        return made.filter { over[$0.address] == nil }.sorted { $0.createdAt > $1.createdAt }.map { $0.address.lowercased() }
     }
 
     private var contracts: InviteContracts { .current }
@@ -509,7 +510,7 @@ final class InviteManager: ObservableObject {
             // who opened it, in the bell and as a banner, unless its push (`gift_opened`) already said so (owner, 2026-12-05)
             let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
             let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
-            Task { await GiftLinkWatch.announceOpened(kind: "invite", txId: spend.transactionId, opener: opener, sompi: nil, atMs: at) }
+            Task { await GiftLinkWatch.announceOpened(kind: "invite", txId: spend.transactionId, opener: opener, sompi: nil, atMs: at, owner: owner) }
         }
         settle(address, wentBack ? .returned(landed) : .opened(landed))
         return state(of: address)

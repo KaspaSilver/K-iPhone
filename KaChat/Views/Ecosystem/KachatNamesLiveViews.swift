@@ -2882,11 +2882,11 @@ struct KachatLiveNameDetail: View {
     }
 
     /// The panel's rows: the ones that can't be used now (a name that isn't active can't be listed
-    /// or set as primary) are left out, since a panel has no greyed-out row.
+    /// or set as primary) are dimmed, as the half sheet's tiles were (L20).
     private var manageMenuItems: [FloatingActionMenu.Item] {
-        manageItems.filter { !$0.disabled }.map { item in
+        manageItems.map { item in
             FloatingActionMenu.Item(title: item.title, hint: item.subtitle, icon: item.icon,
-                                    isDestructive: item.tint == .red, action: item.run)
+                                    isDestructive: item.tint == .red, isDisabled: item.disabled, action: item.run)
         }
     }
 

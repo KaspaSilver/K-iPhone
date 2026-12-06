@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ davetinle K'ye katıldı.";
 "Your invite was opened" = "Davetin açıldı";
 "Someone new is on K because of you." = "Senin sayende yeni biri K'de.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Hediye İsteği";
+"Someone new asked you for a gift." = "Yeni biri senden hediye istedi.";
+"%@ opened your gift." = "%@ hediyeni açtı.";
+"Someone opened your gift." = "Biri hediyeni açtı.";

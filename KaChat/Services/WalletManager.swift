@@ -905,6 +905,9 @@ final class WalletManager: ObservableObject {
         }
         // who it wrote to, as iOS's share sheet suggests them; the other accounts' come back as they write
         INInteraction.deleteAll { _ in }
+        // the push extension's list of gift and invite links, and a gift request still waiting its turn (audit 2026-12-05-2 L11)
+        GiftLinkWatch.forget()
+        if GiftRequestAsker.pending?.account == address.lowercased() { GiftRequestAsker.pending = nil }
         let previous = previousChattingAddresses(ofAccount: address)
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.
@@ -989,6 +992,8 @@ final class WalletManager: ObservableObject {
                     InviteManager.overKey(variant),
                     InviteManager.openedKey(variant),
                     InviteManager.lookedKey(variant),
+                    GiftRequestManager.key(variant),
+                    GiftRequestManager.potKey(variant),
                     KachatExpiredNamesModel.ownsKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last
                     // notification already surfaced (`KaPostsNotificationService.lastSeenKey`)
@@ -1421,6 +1426,7 @@ final class WalletManager: ObservableObject {
         WaitingPeriodManager.shared.reset()
         KaspaGiftManager.shared.reset()
         InviteManager.shared.reset()
+        GiftRequestManager.shared.reset()
     }
 
     /// Delivered banners (decrypted message text), pending requests and the badge, when the

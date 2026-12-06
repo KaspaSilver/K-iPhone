@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ আপনার আমন্ত্রণে K-তে যোগ দিয়েছেন।";
 "Your invite was opened" = "আপনার আমন্ত্রণ খোলা হয়েছে";
 "Someone new is on K because of you." = "আপনার কারণে নতুন কেউ K-তে এসেছে।";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "উপহার অনুরোধ";
+"Someone new asked you for a gift." = "নতুন কেউ আপনার কাছে উপহার চেয়েছে।";
+"%@ opened your gift." = "%@ আপনার উপহার খুলেছেন।";
+"Someone opened your gift." = "কেউ আপনার উপহার খুলেছেন।";

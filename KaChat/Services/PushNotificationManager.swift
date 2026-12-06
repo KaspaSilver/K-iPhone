@@ -511,6 +511,7 @@ final class PushNotificationManager: ObservableObject {
             app: Self.appMarker,
             watchOnlyAddresses: collectWatchOnlyAddresses(),
             giftAddresses: collectGiftAddresses(),
+            giftRequestPots: collectGiftRequestPots(),
             auth: auth
         )
 
@@ -821,6 +822,7 @@ final class PushNotificationManager: ObservableObject {
             app: Self.appMarker,
             watchOnlyAddresses: collectWatchOnlyAddresses(),
             giftAddresses: collectGiftAddresses(),
+            giftRequestPots: collectGiftRequestPots(),
             auth: auth
         )
 
@@ -964,9 +966,10 @@ final class PushNotificationManager: ObservableObject {
         // updates the registration once, and a new spending address is watched at once.
         let watchOnly = collectWatchOnlyAddresses().joined(separator: "+")
         let gifts = collectGiftAddresses().joined(separator: "+")
+        let pots = collectGiftRequestPots().joined(separator: "+")
         return (addrs + ["|"] + groupIds + ["|"] + aliasList + ["|", primary] + ["|", apnsEnvironment] + ["|", silentGroups]
                 + ["|"] + publicChatChannels + ["|"] + hiddenPublicChat + ["|", kapostsKey, kaPostsKinds, watchAuthors, hiddenAuthors]
-                + ["|", Self.appMarker, watchOnly] + ["|", gifts]).joined(separator: ",")
+                + ["|", Self.appMarker, watchOnly] + ["|", gifts] + ["|", pots]).joined(separator: ",")
     }
 
     /// Whether there's anything for the push service to send this device: chats, groups, the
@@ -975,14 +978,21 @@ final class PushNotificationManager: ObservableObject {
     private func hasAnythingToWatch(watchedAddresses: [String], watchedGroupIds: [String]) -> Bool {
         !watchedAddresses.isEmpty || !watchedGroupIds.isEmpty
             || !collectWatchOnlyAddresses().isEmpty || collectPrimaryAddress() != nil || !collectGiftAddresses().isEmpty
+            || !collectGiftRequestPots().isEmpty
     }
 
     /// The registration's `app` field: K takes every kind of push (docs/K_ALL_IN_ONE_PUSH.md).
     static let appMarker = "k"
 
-    /// The gift and invite links waiting to be opened (`gift_addresses`), at most 100.
+    /// The gift and invite links waiting to be opened (`gift_addresses`), the newest 100.
     private func collectGiftAddresses() -> [String] {
-        Array(GiftLinkWatch.waiting().keys.sorted().prefix(100))
+        Array(GiftLinkWatch.waitingNewestFirst().prefix(100))
+    }
+
+    /// This account's gift request pot, once it has held Kaspa (`gift_request_pots`): a `gift_request` push for each
+    /// request while K is closed (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
+    private func collectGiftRequestPots() -> [String] {
+        GiftRequestManager.registeredPot().map { [$0] } ?? []
     }
 
     /// The addresses whose Received KAS pushes this device wants (`watch_only_addresses`).
@@ -1371,6 +1381,11 @@ final class PushNotificationManager: ObservableObject {
                 await KaspaGiftManager.shared.run()
                 await InviteManager.shared.run()
             }
+            return true
+        }
+        // someone asked this account for a gift: the list reads it now
+        if (userInfo["type"] as? String) == "gift_request" {
+            Task { @MainActor in await GiftRequestManager.shared.refresh(force: true) }
             return true
         }
 
@@ -2505,6 +2520,9 @@ struct PushRegistrationRequest: Codable {
     /// indexer's only part in gifts and invites): a `gift_opened` push when one is spent
     /// (kachat-indexer docs/GIFT_OPENED_PUSH.md).
     let giftAddresses: [String]
+    /// This account's gift request pot (owner, 2026-12-05): a `gift_request` push for each request
+    /// (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
+    let giftRequestPots: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2530,6 +2548,7 @@ struct PushRegistrationRequest: Codable {
         case app
         case watchOnlyAddresses = "watch_only_addresses"
         case giftAddresses = "gift_addresses"
+        case giftRequestPots = "gift_request_pots"
         case auth
     }
 }
@@ -2574,6 +2593,9 @@ struct PushUpdateRequest: Codable {
     /// indexer's only part in gifts and invites): a `gift_opened` push when one is spent
     /// (kachat-indexer docs/GIFT_OPENED_PUSH.md).
     let giftAddresses: [String]
+    /// This account's gift request pot (owner, 2026-12-05): a `gift_request` push for each request
+    /// (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
+    let giftRequestPots: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2598,6 +2620,7 @@ struct PushUpdateRequest: Codable {
         case app
         case watchOnlyAddresses = "watch_only_addresses"
         case giftAddresses = "gift_addresses"
+        case giftRequestPots = "gift_request_pots"
         case auth
     }
 }

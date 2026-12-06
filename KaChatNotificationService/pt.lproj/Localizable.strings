@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ entrou no K com seu convite.";
 "Your invite was opened" = "Seu convite foi aberto";
 "Someone new is on K because of you." = "Alguém novo está no K por sua causa.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Pedido de presente";
+"Someone new asked you for a gift." = "Alguém novo pediu um presente a você.";
+"%@ opened your gift." = "%@ abriu seu presente.";
+"Someone opened your gift." = "Alguém abriu seu presente.";

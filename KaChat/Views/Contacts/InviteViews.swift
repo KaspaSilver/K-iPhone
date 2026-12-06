@@ -496,8 +496,12 @@ struct InviteOpenView: View {
                 SendContinueButton(title: isBusy ? "Opening…" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) }, action: open)
             } else if isOurs {
                 if onDone != nil {
-                    // in the guide: a chat can't open over it; their chat is in Chats once the guide is done
-                    SendContinueButton(title: "Done", isEnabled: true) { close(leftUnopened: false) }
+                    // in the guide: a chat can't open over it, so Say Hi opens it once the guide is done (audit 2026-12-05-2 M14)
+                    SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill",
+                                       onSecondary: {
+                                           InviteSayHi.pending = link.inviterAddress
+                                           close(leftUnopened: false)
+                                       }) { close(leftUnopened: false) }
                 } else {
                     SendContinueButton(title: "Done", isEnabled: true, secondaryTitle: "Say Hi", secondaryIcon: "bubble.left.fill", onSecondary: sayHi) { dismiss() }
                 }
@@ -568,4 +572,10 @@ struct InviteOpenView: View {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { KaChatLinkRouter.openChat(address: link.inviterAddress) }
     }
+}
+
+/// An invite opened in the Welcome Guide whose Say Hi was tapped: the inviter's chat opens once the guide is done.
+@MainActor
+enum InviteSayHi {
+    static var pending: String?
 }

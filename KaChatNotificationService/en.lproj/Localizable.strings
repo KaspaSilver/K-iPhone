@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ joined K with your invite.";
 "Your invite was opened" = "Your invite was opened";
 "Someone new is on K because of you." = "Someone new is on K because of you.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Gift Request";
+"Someone new asked you for a gift." = "Someone new asked you for a gift.";
+"%@ opened your gift." = "%@ opened your gift.";
+"Someone opened your gift." = "Someone opened your gift.";

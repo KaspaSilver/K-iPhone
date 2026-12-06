@@ -32,6 +32,8 @@ struct WalletView: View {
     @State private var showGifts = false
     /// The Covenants square, tapped: the rules, pushed.
     @State private var showRules = false
+    /// A request's notification, tapped: Gift Requests, pushed.
+    @State private var showGiftRequests = false
     /// A token a notification named: Manage kUSDT (`TokenManageView`), pushed.
     @State private var openToken: WalletToken?
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
@@ -101,11 +103,16 @@ struct WalletView: View {
                 ColdStorageListView()
             }
             .navigationDestination(isPresented: $showGifts) {
-                KaspaGiftsView()
+                if GiftRequests.isPreview { KaspaGiftsHomeView() } else { KaspaGiftsView() }
             }
             .navigationDestination(isPresented: $showRules) {
                 MoneyRulesView()
             }
+            .navigationDestination(isPresented: $showGiftRequests) {
+                GiftRequestsView()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in takeGiftRequestRoute() }
+            .onReceive(NotificationCenter.default.publisher(for: .openGifts)) { _ in takeGiftsRoute() }
             // a notification about a send on hold (`MoneyRulesRoute`)
             .onReceive(NotificationCenter.default.publisher(for: .openMoneyRules)) { _ in takeRulesRoute() }
             .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
@@ -134,6 +141,8 @@ struct WalletView: View {
                 takeTokenRoute()
                 takeInsideRoute()
                 takeRulesRoute()
+                takeGiftRequestRoute()
+                takeGiftsRoute()
                 priceModel.refreshIfStale()
                 // Decided before the tap, so Receive opens on a code rather than a spinner.
                 Task { await warmReceiveAddress() }
@@ -229,13 +238,7 @@ struct WalletView: View {
             guard let id = TokenRoute.pending else { return }
             TokenRoute.pending = nil
             // whatever else was pushed here makes room (audit 2026-12-03 L9)
-            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart || showGifts || showRules
-            showGifts = false
-            showRules = false
-            showAssets = false
-            showPortfolio = false
-            showColdStorage = false
-            showPriceChart = false
+            let wasPushed = clearPushed()
             let token = TokenWallet.shared.tokens.first(where: { $0.id == id }) ?? .kusdt
             guard !wasPushed else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { openToken = token }
@@ -250,18 +253,56 @@ struct WalletView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             guard MoneyRulesRoute.pending else { return }
             MoneyRulesRoute.pending = false
-            let wasPushed = showAssets || showPortfolio || showColdStorage || showPriceChart || showGifts || openToken != nil
-            showAssets = false
-            showPriceChart = false
-            showPortfolio = false
-            showColdStorage = false
-            showGifts = false
-            openToken = nil
+            let wasPushed = clearPushed()
             guard !wasPushed else {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showRules = true }
                 return
             }
             showRules = true
+        }
+    }
+
+    /// Whatever was pushed here makes room for what a route opens (audit 2026-12-05-2 L9: every flag, so two
+    /// destinations are never on at once). True when something was.
+    private func clearPushed() -> Bool {
+        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || showGifts || showRules || showGiftRequests || openToken != nil
+        showAssets = false
+        showPriceChart = false
+        showPortfolio = false
+        showColdStorage = false
+        showGifts = false
+        showRules = false
+        showGiftRequests = false
+        openToken = nil
+        return was
+    }
+
+    /// Kaspa Gifts from a gift or invite opened (its notification or bell row).
+    private func takeGiftsRoute() {
+        guard GiftsRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard GiftsRoute.pending else { return }
+            GiftsRoute.pending = false
+            guard !clearPushed() else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showGifts = true }
+                return
+            }
+            showGifts = true
+        }
+    }
+
+    /// Gift Requests from a request's notification, the same way.
+    private func takeGiftRequestRoute() {
+        guard GiftRequestRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard GiftRequestRoute.pending else { return }
+            GiftRequestRoute.pending = false
+            let wasPushed = clearPushed()
+            guard !wasPushed else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showGiftRequests = true }
+                return
+            }
+            showGiftRequests = true
         }
     }
 
@@ -276,6 +317,7 @@ struct WalletView: View {
             openToken = nil
             showGifts = false
             showRules = false
+            showGiftRequests = false
             showPortfolio = tab == .portfolio
             showColdStorage = tab == .coldStorage
         }

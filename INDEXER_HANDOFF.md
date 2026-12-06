@@ -21,6 +21,11 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-05 - Push when someone asks for a gift.** `GiftRequestManager` (the pot address once it held Kaspa),
+  `PushNotificationManager` (`gift_request_pots` on register and update), the extension's `gift_request` branch. A
+  `gift_request` push (`tx_id`, `address`) when an accepted transaction spends a registered pot with the `ask` tag
+  (`04030e3147`) and a `kchat:1:giftask:` payload; at most one a minute per pot. In the indexer repo as
+  `docs/GIFT_REQUEST_PUSH.md` (55816f7).
 - **2026-12-05 - Push when a Kaspa gift or invite is opened.** `GiftLinkWatch`, `PushNotificationManager`
   (`gift_addresses` on register and update), the extension's `describeGiftOpened`. A `gift_opened` push when a
   device's waiting link address is spent: `tx_id`, `address`, `taken`, `outputs`. The owner's only exception to

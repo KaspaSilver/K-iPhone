@@ -74,6 +74,8 @@ struct OnboardingView: View {
                     Group {
                         if case .invite = waiting {
                             Label("You're invited to K, with some Kaspa to start with. Create an account to open it.", systemImage: "envelope.fill")
+                        } else if case .ask = waiting {
+                            Label(AppLocalization.string("Create a new account to ask for a gift. Only brand-new accounts can ask."), systemImage: "hand.raised.fill")
                         } else {
                             Label("A Kaspa gift is waiting for you. Create an account or sign in to open it.", systemImage: "gift.fill")
                         }

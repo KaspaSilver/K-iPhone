@@ -389,6 +389,7 @@ struct KaspaGiftReceiveView: View {
         switch KaChatInternalLink.match(in: text.trimmingCharacters(in: .whitespacesAndNewlines))?.link {
         case .gift(let link): return .gift(link)
         case .invite(let link): return .invite(link)
+        case .giftAsk(let link): return .ask(link)
         default: return nil
         }
     }
@@ -565,6 +566,7 @@ struct GiftOrInviteView: View {
         switch link {
         case .gift(let link): KaspaGiftLinkView(link: link, onDone: onDone)
         case .invite(let link): InviteOpenView(link: link, onDone: onDone)
+        case .ask(let link): GiftAskView(link: link, onDone: onDone)
         }
     }
 }

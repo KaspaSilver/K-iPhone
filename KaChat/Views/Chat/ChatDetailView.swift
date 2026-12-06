@@ -71,6 +71,8 @@ struct ChatDetailView: View {
     @EnvironmentObject var walletManager: WalletManager
     /// The funding card's Buy Kaspa flow is open: the card stays until it closes.
     @ObservedObject private var buyKaspaFlow = BuyKaspaFlowPresence.shared
+    /// The funding banner's QR is up: the banner stays (L21).
+    @ObservedObject private var fundingQR = ChatFundingQRPresence.shared
     @EnvironmentObject var contactsManager: ContactsManager
     /// Closes the chat after a Message Request is rejected.
     @Environment(\.dismiss) private var dismiss
@@ -170,6 +172,8 @@ struct ChatDetailView: View {
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
+    /// The + panel's dollar balance look-up is running (not observed: the panel is drawn again when it ends).
+    @State private var dollarLookup = DollarBalanceLookup()
     /// Send Dollars' pick: the token's send sheet, to this chat
     @State private var dollarSendToken: WalletToken?
     @State private var previousMessagesCount = 0
@@ -918,8 +922,8 @@ struct ChatDetailView: View {
                             .padding(.top, -52)
                             .padding(.bottom, 2)
                             // Nothing on the Chatting Address (owner, 2026-12-05): a slim banner under
-                            // the header, never a card over the chat; it stays while its Buy flow is open
-                            if !isRequest, isChattingBalanceZero || buyKaspaFlow.isOpen {
+                            // the header, never a card over the chat; it stays while its Buy flow or QR is open
+                            if !isRequest, isChattingBalanceZero || buyKaspaFlow.isOpen || fundingQR.isOpen {
                                 ChatFundingBanner()
                                     .transition(.move(edge: .top).combined(with: .opacity))
                             }
@@ -2052,15 +2056,16 @@ struct ChatDetailView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(glassBackground(cornerRadius: 0).ignoresSafeArea(edges: .bottom))
-        .alert("Reject this request?", isPresented: $showRejectRequestConfirm) {
-            Button("Reject", role: .destructive) {
+        // the app's panel (L18; a system alert before)
+        .panelQuestion("Reject this request?",
+                       note: "Their messages are deleted from this device, and this address can't reach you again until you write to them.",
+                       isPresented: $showRejectRequestConfirm, choices: [
+            .init(title: "Reject", icon: "hand.raised", isDestructive: true) {
                 chatService.rejectChat(contact)
                 dismiss()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Their messages are deleted from this device, and this address can't reach you again until you write to them.")
-        }
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
     }
 
     /// A Private chat that hasn't heard back yet: why the other person isn't notified.
@@ -2474,7 +2479,10 @@ struct ChatDetailView: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(Text("More options"))
         // the app's panel, over the composer, as every other + (owner, 2026-12-02; a half sheet before)
-        .panelMenuPress(plusPanel, placement: .above, onOpen: { isMessageFocused = false }) { plusItems }
+        .panelMenuPress(plusPanel, placement: .above, onOpen: {
+            isMessageFocused = false
+            lookUpDollarBalances()
+        }) { plusItems }
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
             selection: $photoPickerItem,
@@ -2567,13 +2575,33 @@ struct ChatDetailView: View {
     private var dollarItems: [FloatingActionMenu.Item] {
         let wallet = TokenWallet.shared
         return wallet.tokens.filter(\.isDollarStable).map { token -> FloatingActionMenu.Item in
-            let balance = wallet.balance(of: token).map { TokenAmount.amount($0, token: token) } ?? "--"
+            // the live balance; "Checking…" until the look-up the + started has answered (M10)
+            let balance = wallet.balance(of: token).map { TokenAmount.amount($0, token: token) }
+                ?? (dollarLookup.isRunning || wallet.isDiscovering || wallet.isRefreshing ? "Checking…" : "--")
             return .init(title: token.symbol, hint: balance, icon: "dollarsign", showsHint: true) {
                 // Discover, as the half sheet did on opening (every address through 20 past the
                 // last); the From step waits on it. One that ran in the last 5 minutes counts.
                 Task { @MainActor in await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
                 dollarSendToken = token
             }
+        }
+    }
+
+    /// The + panel opened: Discover for each dollar token, as `DollarTokenChooser` did on opening (one that
+    /// ran in the last 5 minutes counts), and the panel's Send Dollars rows are drawn again with what it
+    /// found (M10: they copied the balance once, before anything had looked kUSDT up, and read "--").
+    private func lookUpDollarBalances() {
+        guard !KaChatBot.isBot(contact.address) else { return }
+        let tokens = TokenWallet.shared.tokens.filter(\.isDollarStable)
+        guard !tokens.isEmpty, !dollarLookup.isRunning else { return }
+        dollarLookup.isRunning = true
+        let lookup = dollarLookup
+        let panel = plusPanel
+        let view = self
+        Task { @MainActor in
+            for token in tokens { await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
+            lookup.isRunning = false
+            panel.refresh(view.plusItems)
         }
     }
 
@@ -6393,6 +6421,14 @@ private final class AudioRecorderDelegate: NSObject, AVAudioRecorderDelegate {
 /// tappable, with Show QR (the Chatting Address's full-screen QR, tap anywhere to copy) and Buy
 /// Kaspa (landing on the Chatting Address). 1:1 chats, groups and public chats; the composer stays
 /// off until there's Kaspa, and the banner goes by itself then.
+/// The funding banner's full-screen QR is up: the banner (and so the QR) stays when Kaspa lands under it
+/// (L21), as it does while its Buy flow is open.
+@MainActor
+final class ChatFundingQRPresence: ObservableObject {
+    static let shared = ChatFundingQRPresence()
+    @Published var isOpen = false
+}
+
 struct ChatFundingBanner: View {
     @ObservedObject private var walletManager = WalletManager.shared
     @State private var showQR = false
@@ -6456,6 +6492,9 @@ struct ChatFundingBanner: View {
                     }
                 }
             }
+            // however it goes (Done, or the chat itself closing)
+            .onAppear { ChatFundingQRPresence.shared.isOpen = true }
+            .onDisappear { ChatFundingQRPresence.shared.isOpen = false }
         }
     }
 }
@@ -6695,4 +6734,10 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
             true
         }
     }
+}
+
+/// Whether the chat's + panel is looking up the dollar balances (`lookUpDollarBalances`). A class, so
+/// changing it redraws nothing.
+final class DollarBalanceLookup {
+    var isRunning = false
 }

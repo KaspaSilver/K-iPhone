@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ さんがあなたの招待で K に参加しました。";
 "Your invite was opened" = "あなたの招待が開けられました";
 "Someone new is on K because of you." = "あなたのおかげで新しい人がKに来ました。";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "ギフトリクエスト";
+"Someone new asked you for a gift." = "新しい人があなたにギフトをリクエストしました。";
+"%@ opened your gift." = "%@があなたのギフトを開封しました。";
+"Someone opened your gift." = "誰かがあなたのギフトを開封しました。";

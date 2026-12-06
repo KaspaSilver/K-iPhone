@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ 님이 초대로 K에 가입했어요.";
 "Your invite was opened" = "내 초대가 열렸습니다";
 "Someone new is on K because of you." = "내 덕분에 새로운 사람이 K에 왔습니다.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "선물 요청";
+"Someone new asked you for a gift." = "새로 온 사람이 선물을 요청했습니다.";
+"%@ opened your gift." = "%@님이 선물을 열었어요.";
+"Someone opened your gift." = "누군가 선물을 열었어요.";

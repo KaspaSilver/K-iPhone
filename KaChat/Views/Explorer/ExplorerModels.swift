@@ -39,6 +39,9 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     case inviteMade
     case inviteOpened
     case inviteReturned
+    /// Gift Requests (`GiftRequestPot`): someone new asking through a request pot, and its owner taking it out.
+    case giftRequest
+    case giftRequestTakenOut
     case coinbase
     case other
 
@@ -66,6 +69,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .inviteMade: return "Invite Made"
         case .inviteOpened: return "Invite Opened"
         case .inviteReturned: return "Invite Returned"
+        case .giftRequest: return "Gift Request"
+        case .giftRequestTakenOut: return "Taken Out of a Request Pot"
         case .coinbase: return "Mining Reward"
         case .other: return "Transaction"
         }
@@ -96,6 +101,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .inviteMade: return "Invites Made"
         case .inviteOpened: return "Invites Opened"
         case .inviteReturned: return "Invites Returned"
+        case .giftRequest: return "Gift Requests"
+        case .giftRequestTakenOut: return "Taken Out of Request Pots"
         case .coinbase: return "Mining Rewards"
         case .other: return "Transactions"
         }
@@ -122,6 +129,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .inviteAdded: return "plus"
         case .inviteMade, .inviteOpened: return "envelope.fill"
         case .inviteReturned: return "arrow.uturn.backward"
+        case .giftRequest: return "hand.raised.fill"
+        case .giftRequestTakenOut: return "arrow.uturn.backward"
         case .coinbase: return "hammer.fill"
         case .other: return "cube.fill"
         }
@@ -163,6 +172,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .inviteMade: return "A username's owner took invites out of the shared pot, or put one behind a link for someone new."
         case .inviteOpened: return "Someone new opened an invite, and has their first Kaspa."
         case .inviteReturned: return "An invite nobody used went back into the shared pot."
+        case .giftRequest: return "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it."
+        case .giftRequestTakenOut: return "A request pot's owner took its Kaspa out. Only they can."
         case .coinbase: return "New KAS paid to miners for the blocks they found."
         case .other: return "A Kaspa transaction."
         }
@@ -849,6 +860,8 @@ struct AddressHistoryKind {
         case .inviteAdded: return "history.kind.inviteAdded"
         case .inviteMade, .inviteReturned: return "Invites"
         case .inviteOpened: return "history.kind.inviteOpened"
+        case .giftRequest: return "Gift Request"
+        case .giftRequestTakenOut: return "Taken Out of a Request Pot"
         case .payment, .other, .waitingSent:
             guard let isOutgoing else { return kind == .other ? "Transaction" : "Moved" }
             return isMoved ? "Moved" : (isOutgoing ? "Sent" : "Received")

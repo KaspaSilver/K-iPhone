@@ -48,3 +48,9 @@
 "%@ joined K with your invite." = "%@ bergabung dengan K lewat undanganmu.";
 "Your invite was opened" = "Undangan Anda dibuka";
 "Someone new is on K because of you." = "Ada orang baru di K berkat Anda.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Permintaan Hadiah";
+"Someone new asked you for a gift." = "Orang baru meminta hadiah kepada Anda.";
+"%@ opened your gift." = "%@ membuka hadiahmu.";
+"Someone opened your gift." = "Seseorang membuka hadiahmu.";

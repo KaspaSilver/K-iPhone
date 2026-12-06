@@ -122,12 +122,12 @@ struct ChessTournamentView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .confirmationDialog("Cancel this tournament?", isPresented: $showCancelConfirm, titleVisibility: .visible) {
-            Button("Cancel tournament", role: .destructive) { Task { await service.cancel(tournament) } }
-            Button("Keep it", role: .cancel) {}
-        } message: {
-            Text("Everyone who joined is released. This is one transaction.")
-        }
+        // the app's panel (L18; a system dialog before)
+        .panelQuestion("Cancel this tournament?", note: "Everyone who joined is released. This is one transaction.",
+                       isPresented: $showCancelConfirm, choices: [
+            .init(title: "Cancel tournament", icon: "xmark.circle", isDestructive: true) { Task { await service.cancel(tournament) } },
+            .init(title: "Keep it", icon: "checkmark", startsGroup: true),
+        ])
         .toast(message: service.lastError, style: .error)
     }
 

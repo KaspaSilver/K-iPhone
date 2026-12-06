@@ -309,6 +309,8 @@ extension ChatService {
         Task { @MainActor in await KNSRevealRecovery.resumeIfNeeded() }
         // Kaspa Gifts nobody opened come back, and one whose message is owed gets it.
         Task { @MainActor in await KaspaGiftManager.shared.run() }
+        // A gift request that was waiting its turn when K closed goes out now.
+        Task { @MainActor in GiftRequestAsker.resumePending() }
         // Invites nobody opened go back to the shared pot.
         Task { @MainActor in await InviteManager.shared.run() }
         // Covenants: sends on hold whose time is over leave.

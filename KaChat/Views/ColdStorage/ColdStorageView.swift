@@ -472,7 +472,7 @@ struct ColdStorageListView: View {
 /// A card's red trash: its question and Remove in the app's panel beside it.
 struct ColdStorageRemoveButton: View {
     let menu: PanelMenu
-    /// Localization keys.
+    /// Localization keys, or text as it is (a name).
     let title: String
     let note: String
     let onRemove: () -> Void
@@ -527,8 +527,10 @@ private struct ColdStorageAccountCard: View {
                     Spacer(minLength: 0)
                     // Remove, on the card with the account's other actions (owner, 2026-11-27)
                     ColdStorageRemoveButton(
-                        menu: removeMenu, title: "Remove Cold Storage Account",
-                        note: "This only removes it from K's watch list. It has no effect on the KasSigner device or any funds it holds.",
+                        // a question, naming the account (L19)
+                        menu: removeMenu, title: "Remove Cold Storage Account?",
+                        note: account.label + "\n\n"
+                            + AppLocalization.string("This only removes it from K's watch list. It has no effect on the KasSigner device or any funds it holds."),
                         onRemove: onRemove
                     )
                 }

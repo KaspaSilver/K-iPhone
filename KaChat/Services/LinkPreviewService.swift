@@ -45,6 +45,9 @@ enum KaChatInternalLink: Equatable {
     case gift(KaspaGiftLink)
     /// An invite for someone new (`InviteLink`): the gift's link and page, told apart by its code.
     case invite(InviteLink)
+    /// Someone's gift request link (`GiftAskLink`): someone new asks them for a gift. The look only for now
+    /// (`GiftRequests.isPreview`). `https://share.kdigitalfreedom.app/ask/<address>`.
+    case giftAsk(GiftAskLink)
 
     /// The universal-link host - the only host the app ever writes into a share (owner, 2026-12-04;
     /// `kachat.app` before). With K installed iOS opens these links in the app; without it, the site shows the profile or
@@ -82,6 +85,8 @@ enum KaChatInternalLink: Equatable {
         case .gift(let link):
             return link.url?.absoluteString ?? ""
         case .invite(let link):
+            return link.url?.absoluteString ?? ""
+        case .giftAsk(let link):
             return link.url?.absoluteString ?? ""
         }
     }
@@ -129,6 +134,7 @@ enum KaChatInternalLink: Equatable {
             case "broadcast": return publicChatLink(rawChannel: payload)
             case "hub": return AppTab(linkSlug: payload).map { .hubSection($0) }
             case "gift": return giftLink(url)
+            case "ask": return giftAskLink(rawAddress: payload)
             default: return nil
             }
         case "kapay", "kachatwallet":
@@ -161,11 +167,17 @@ enum KaChatInternalLink: Equatable {
             case "broadcast": return publicChatLink(rawChannel: parts[1])
             case "hub": return AppTab(linkSlug: parts[1]).map { .hubSection($0) }
             case "gift": return giftLink(url)
+            case "ask": return giftAskLink(rawAddress: parts[1])
             default: return nil
             }
         default:
             return nil
         }
+    }
+
+    private static func giftAskLink(rawAddress: String) -> KaChatInternalLink? {
+        guard GiftRequests.isPreview else { return nil }
+        return GiftAskLink(rawAddress: rawAddress).map { .giftAsk($0) }
     }
 
     private static func giftLink(_ url: URL) -> KaChatInternalLink? {
@@ -274,7 +286,7 @@ enum KaChatInternalLink: Equatable {
     /// universal form is matched here too so it is claimed as INTERNAL before the generic
     /// preview path can fetch it over the network.
     private static let pattern =
-        #"(?:kachat://(?:profile|pay|kapost|broadcast|hub|gift)/|kapay://(?:profile|pay)/|kaposts://(?:kapost|broadcast)/|https?://(?:(?:www\.)?kachat\.app|share\.kdigitalfreedom\.app)/(?:u|pay|post|broadcast|hub|gift)/)[^\s<>"']+"#
+        #"(?:kachat://(?:profile|pay|kapost|broadcast|hub|gift|ask)/|kapay://(?:profile|pay)/|kaposts://(?:kapost|broadcast)/|https?://(?:(?:www\.)?kachat\.app|share\.kdigitalfreedom\.app)/(?:u|pay|post|broadcast|hub|gift|ask)/)[^\s<>"']+"#
 
     private static let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive)
 

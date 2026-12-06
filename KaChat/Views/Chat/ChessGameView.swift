@@ -432,9 +432,10 @@ struct ChessGameView: View {
                 .init(title: "Resign", icon: "flag", isDestructive: true) { resign() },
                 .init(title: "Cancel", icon: "xmark", startsGroup: true),
             ])
-            .panelQuestion("Promote pawn to:", note: "",
-                           isPresented: Binding(get: { pendingPromotionMove != nil }, set: { if !$0 { pendingPromotionMove = nil } }),
-                           choices: promotionChoices(pendingPromotionMove))
+            // kept a sheet on purpose, for the pieces' drawings (as the bot and tournament games; M12)
+            .sheet(item: $pendingPromotionMove) { move in
+                promotionPicker(move)
+            }
             .alert(
                 "Something Went Wrong",
                 isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
@@ -878,16 +879,26 @@ struct ChessGameView: View {
         }
     }
 
-    /// The piece a pawn on the last rank becomes, Cancel last (a tap outside: no move, as the half
-    /// sheet's swipe down was).
-    private func promotionChoices(_ move: ChessMove?) -> [FloatingActionMenu.Item] {
-        guard let move else { return [] }
-        return [ChessPieceType.queen, .rook, .bishop, .knight].map { type in
-            // already localized; the panel shows it as it is
-            FloatingActionMenu.Item(title: ChessText.pieceName(type), icon: "", isChess: true) {
-                send(ChessMove(from: move.from, to: move.to, promotion: type))
+    /// The piece a pawn on the last rank becomes, drawn as the pieces (a swipe down: no move).
+    private func promotionPicker(_ move: ChessMove) -> some View {
+        VStack(spacing: 20) {
+            Text("Promote pawn to:")
+                .font(.headline)
+            HStack(spacing: 24) {
+                ForEach([ChessPieceType.queen, .rook, .bishop, .knight], id: \.self) { type in
+                    Button {
+                        pendingPromotionMove = nil
+                        send(ChessMove(from: move.from, to: move.to, promotion: type))
+                    } label: {
+                        ChessPieceGlyphView(piece: ChessPiece(type: type, color: myColor ?? .white), fontSize: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(verbatim: ChessText.pieceName(type)))
+                }
             }
-        } + [FloatingActionMenu.Item(title: "Cancel", icon: "xmark", startsGroup: true)]
+        }
+        .padding(30)
+        .fittedSheetDetent(estimate: 180)
     }
 
     private func send(_ move: ChessMove) {

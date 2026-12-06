@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ đã tham gia K nhờ lời mời của bạn.";
 "Your invite was opened" = "Lời mời của bạn đã được mở";
 "Someone new is on K because of you." = "Nhờ bạn mà có người mới trên K.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Yêu cầu quà";
+"Someone new asked you for a gift." = "Một người mới đã xin bạn một món quà.";
+"%@ opened your gift." = "%@ đã mở quà của bạn.";
+"Someone opened your gift." = "Ai đó đã mở quà của bạn.";

@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ با دعوت تو به K پیوست.";
 "Your invite was opened" = "دعوت شما باز شد";
 "Someone new is on K because of you." = "به‌خاطر شما یک نفر تازه در K است.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "درخواست هدیه";
+"Someone new asked you for a gift." = "فردی تازه‌وارد از شما هدیه خواست.";
+"%@ opened your gift." = "%@ هدیه‌ات را باز کرد.";
+"Someone opened your gift." = "کسی هدیه‌ات را باز کرد.";

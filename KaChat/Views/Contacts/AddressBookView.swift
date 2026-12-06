@@ -394,16 +394,16 @@ struct AddressBookEntryDetail: View {
                         )
                     }
                 }
-                .confirmationDialog(
-                    Text("Delete \(entry.customName ?? ContactsManager.shared.displayName(for: entry.address)) from your contacts?"),
-                    isPresented: $confirmDelete,
-                    titleVisibility: .visible
-                ) {
-                    Button("Delete", role: .destructive) {
+                // the app's panel (L18; a system dialog before)
+                .panelQuestion(String(format: AppLocalization.string("Delete %@ from your contacts?"),
+                                      entry.customName ?? ContactsManager.shared.displayName(for: entry.address)),
+                               note: "", isPresented: $confirmDelete, choices: [
+                    .init(title: "Delete", icon: "trash", isDestructive: true) {
                         book.remove(address: entry.address)
                         dismiss()
-                    }
-                }
+                    },
+                    .init(title: "Cancel", icon: "xmark", startsGroup: true),
+                ])
             } else {
                 // Deleted (here or by a backup restore) while open.
                 Text("Not in your contacts")

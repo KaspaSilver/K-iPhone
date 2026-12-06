@@ -335,7 +335,14 @@ final class GlobalNotificationCenter: ObservableObject {
             // before receipts carried their address fall back to Wallet.
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                if !target.isEmpty {
+                // Gift Requests and Kaspa Gifts rows (audit 2026-12-05-2 L8)
+                if target == GiftRequestManager.bellTarget || target == GiftLinkWatch.bellTarget {
+                    let requests = target == GiftRequestManager.bellTarget
+                    if requests { GiftRequestRoute.pending = true } else { GiftsRoute.pending = true }
+                    PendingTabRoute.pending = .wallet
+                    NotificationCenter.default.post(name: .openProfile, object: nil)
+                    NotificationCenter.default.post(name: requests ? .openGiftRequests : .openGifts, object: nil)
+                } else if !target.isEmpty {
                     OwnAddressRoute.pending = target
                     NotificationCenter.default.post(name: .openOwnAddress, object: nil)
                 } else {

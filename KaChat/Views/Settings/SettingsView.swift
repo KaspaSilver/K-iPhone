@@ -422,7 +422,9 @@ struct WhoCanMessageView: View {
         // the wipe asks in the app's panel, over the whole page (a half sheet before)
         .panelQuestion("Wipe and re-sync incoming messages?",
                        // only while a sync is failing; it clears on its own after the next complete sync
-                       note: syncTroubleActive ? "K is having trouble syncing right now. It keeps retrying, and your messages catch up on their own once the connection is back, so you shouldn't need to wipe." : "",
+                       // orange, with its warning sign, as on the half sheet before (L20)
+                       note: "",
+                       warning: syncTroubleActive ? "K is having trouble syncing right now. It keeps retrying, and your messages catch up on their own once the connection is back, so you shouldn't need to wipe." : "",
                        isPresented: $showWipeIncomingConfirmation, choices: resyncChoices)
         // its own: Settings' one is under this page (audit 2026-12-03 L21)
         .toast(message: toastMessage, style: toastStyle)

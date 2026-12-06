@@ -17,6 +17,8 @@ struct PublicChatChannelView: View {
     @EnvironmentObject var walletManager: WalletManager
     /// The funding card's Buy Kaspa flow is open: the card stays until it closes.
     @ObservedObject private var buyKaspaFlow = BuyKaspaFlowPresence.shared
+    /// The funding banner's QR is up: the banner stays (L21).
+    @ObservedObject private var fundingQR = ChatFundingQRPresence.shared
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     // A sender's `.kachat` name landing turns on their link previews
     // (`PublicChatMessageRow.senderHasKachatName`) through `contactsManager`: the registry sends
@@ -247,25 +249,11 @@ struct PublicChatChannelView: View {
                 avatarURL: { _ in nil }
             )
         }
-        .alert(
-            "Delete for Everyone?",
-            isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } })
-        ) {
-            Button("Delete", role: .destructive) {
-                guard let target = deleteTarget else { return }
-                deleteTarget = nil
-                Task {
-                    do {
-                        try await publicChatService.deletePublicChatMessage(target)
-                    } catch {
-                        showToast(AppLocalization.string("Couldn't delete the message. Try again."))
-                    }
-                }
-            }
-            Button("Cancel", role: .cancel) { deleteTarget = nil }
-        } message: {
-            Text("It goes from this room for everyone using K. It stays on the Kaspa network, where anyone reading the chain can still find it. Deleting costs a small network fee.")
-        }
+        // the app's panel (L18; a system alert before)
+        .panelQuestion("Delete for Everyone?",
+                       note: "It goes from this room for everyone using K. It stays on the Kaspa network, where anyone reading the chain can still find it. Deleting costs a small network fee.",
+                       isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+                       choices: deleteForEveryoneChoices)
         .alert("Adjust Network Fee", isPresented: $showFeeEditor) {
             TextField(KaspaUnit.label(AppLocalization.string("Fee (KAS)")), text: $feeEditorText)
                 .keyboardType(.decimalPad)
@@ -409,7 +397,7 @@ struct PublicChatChannelView: View {
                     .padding(.bottom, 2)
                     // Nothing on the Chatting Address: the banner under the header, as in 1:1
                     // (owner, 2026-12-05); it stays while its Buy flow is open
-                    if isChattingBalanceZero || buyKaspaFlow.isOpen {
+                    if isChattingBalanceZero || buyKaspaFlow.isOpen || fundingQR.isOpen {
                         ChatFundingBanner()
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
@@ -1459,6 +1447,25 @@ struct PublicChatChannelView: View {
         } else {
             showToast(String(format: AppLocalization.string("Failed to edit: %@"), UserFacingError.message(for: error)))
         }
+    }
+
+    /// Delete for Everyone's choices, the message captured as it is now: picking one clears `deleteTarget`
+    /// before its action runs.
+    private var deleteForEveryoneChoices: [FloatingActionMenu.Item] {
+        let target = deleteTarget
+        return [
+            .init(title: "Delete", icon: "trash", isDestructive: true) {
+                guard let target else { return }
+                Task {
+                    do {
+                        try await publicChatService.deletePublicChatMessage(target)
+                    } catch {
+                        showToast(AppLocalization.string("Couldn't delete the message. Try again."))
+                    }
+                }
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
     }
 
     private func showToast(_ message: String) {

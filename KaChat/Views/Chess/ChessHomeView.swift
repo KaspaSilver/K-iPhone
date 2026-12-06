@@ -140,7 +140,7 @@ struct ChessHomeView: View {
                             record.wins.formatted(), record.losses.formatted()))
                     .font(.headline)
             }
-            // tap, or hold and slide to a choice
+            // a tap (or a hold) opens the panel: no press gesture, so the scroll view keeps its scrolls (M13)
             Text("Play")
                 .font(.headline)
                 .foregroundColor(.black)
@@ -150,7 +150,7 @@ struct ChessHomeView: View {
                 .contentShape(Capsule())
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
-                .panelMenuPress(playMenu, placement: .card) { playChoices }
+                .panelMenuTap(playMenu, placement: .card) { playChoices }
             Text("Online, five minutes a side and every move is a Kaspa transaction. Bot games stamp their result on Kaspa when they end.")
                 .font(.caption)
                 .foregroundColor(.secondary)

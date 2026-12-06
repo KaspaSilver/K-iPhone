@@ -70,20 +70,21 @@ struct NFCCardBackupView: View {
             } message: {
                 Text(errorMessage ?? "")
             }
-            .confirmationDialog("Erase the backup on this card?", isPresented: $showEraseConfirmation, titleVisibility: .visible) {
-                Button("Erase Backup", role: .destructive) {
+            // the app's panel (L18; system dialogs before)
+            .panelQuestion("Erase the backup on this card?", note: "This can't be undone.",
+                           isPresented: $showEraseConfirmation, choices: [
+                .init(title: "Erase Backup", icon: "trash", isDestructive: true) {
                     Task { @MainActor in await eraseBackup() }
-                }
-            } message: {
-                Text("This can't be undone.")
-            }
-            .confirmationDialog("Replace the backup on this card?", isPresented: $showReplaceConfirmation, titleVisibility: .visible) {
-                Button("Replace Backup", role: .destructive) {
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
+            .panelQuestion("Replace the backup on this card?", note: "The old backup is removed once the new one is confirmed.",
+                           isPresented: $showReplaceConfirmation, choices: [
+                .init(title: "Replace Backup", icon: "arrow.triangle.2.circlepath", isDestructive: true) {
                     Task { @MainActor in await save() }
-                }
-            } message: {
-                Text("The old backup is removed once the new one is confirmed.")
-            }
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
         }
         .interactiveDismissDisabled(busy)
         .onDisappear(perform: clearSecrets)

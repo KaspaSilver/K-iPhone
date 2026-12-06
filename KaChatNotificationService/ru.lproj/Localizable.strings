@@ -54,3 +54,9 @@
 "%@ joined K with your invite." = "%@ присоединился(-ась) к K по вашему приглашению.";
 "Your invite was opened" = "Ваше приглашение открыли";
 "Someone new is on K because of you." = "Благодаря вам в K новый человек.";
+
+/* Gift Requests (2026-12-05) */
+"Gift Request" = "Запрос подарка";
+"Someone new asked you for a gift." = "Новичок попросил у вас подарок.";
+"%@ opened your gift." = "%@ открыл(а) ваш подарок.";
+"Someone opened your gift." = "Кто-то открыл ваш подарок.";

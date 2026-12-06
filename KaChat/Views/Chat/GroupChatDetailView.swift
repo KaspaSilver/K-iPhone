@@ -49,6 +49,8 @@ struct GroupChatDetailView: View {
     @EnvironmentObject var walletManager: WalletManager
     /// The funding card's Buy Kaspa flow is open: the card stays until it closes.
     @ObservedObject private var buyKaspaFlow = BuyKaspaFlowPresence.shared
+    /// The funding banner's QR is up: the banner stays (L21).
+    @ObservedObject private var fundingQR = ChatFundingQRPresence.shared
     @EnvironmentObject var contactsManager: ContactsManager
     /// Not observed: the group screen only keeps its draft there, and observing it redrew the
     /// whole group thread on every 1:1 sync and sweep.
@@ -681,7 +683,7 @@ struct GroupChatDetailView: View {
                         .padding(.bottom, 2)
                         // Nothing on the Chatting Address: the banner under the header, as in 1:1
                         // (owner, 2026-12-05); it stays while its Buy flow is open
-                        if isChattingBalanceZero || buyKaspaFlow.isOpen {
+                        if isChattingBalanceZero || buyKaspaFlow.isOpen || fundingQR.isOpen {
                             ChatFundingBanner()
                                 .transition(.move(edge: .top).combined(with: .opacity))
                         }
@@ -3482,6 +3484,23 @@ struct GroupChatInfoView: View {
 
     /// Explicitly typed bindings keep the inline `Binding(get:set:)` closures out of the
     /// modifier chain, which is what was pushing the type-checker past its budget.
+    /// Remove member's question, for the member as it is now.
+    private var removeMemberNote: String {
+        let afterN = max(0, otherMemberCount - 1)
+        let hasPhoto = groupChatService.groupPhotos[group.id] != nil
+        return String(format: AppLocalization.string("Remove %@ from the group chat? A fresh group key is issued to everyone who stays.%@"),
+                      memberName(memberToRemove), groupFeeSuffix(controlTx: 2 * afterN + 1, photoTx: hasPhoto ? afterN : 0))
+    }
+
+    /// The member captured now: picking a choice clears `memberToRemove` before its action runs.
+    private var removeMemberChoices: [FloatingActionMenu.Item] {
+        let member = memberToRemove
+        return [
+            .init(title: "Yes", icon: "person.badge.minus", isDestructive: true) { if let member { removeMember(member) } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
+    }
+
     private var isRemoveMemberPresented: Binding<Bool> {
         Binding(get: { memberToRemove != nil }, set: { if !$0 { memberToRemove = nil } })
     }
@@ -3704,14 +3723,8 @@ struct GroupChatInfoView: View {
             } message: {
                 Text("Resend the group invite to \(memberName(memberToResend))?\(groupFeeSuffix(controlTx: 1))")
             }
-            .alert("Remove member", isPresented: isRemoveMemberPresented) {
-                Button("Yes", role: .destructive) { if let m = memberToRemove { removeMember(m) }; memberToRemove = nil }
-                Button("Cancel", role: .cancel) { memberToRemove = nil }
-            } message: {
-                let afterN = max(0, otherMemberCount - 1)
-                let hasPhoto = groupChatService.groupPhotos[group.id] != nil
-                Text("Remove \(memberName(memberToRemove)) from the group chat? A fresh group key is issued to everyone who stays.\(groupFeeSuffix(controlTx: 2 * afterN + 1, photoTx: hasPhoto ? afterN : 0))")
-            }
+            // the app's panel (L18; a system alert before)
+            .panelQuestion("Remove member", note: removeMemberNote, isPresented: isRemoveMemberPresented, choices: removeMemberChoices)
             .alert("Resend invites to all", isPresented: $showResendAllConfirm) {
                 Button("Send") { resendInvites(to: nil) }
                 Button("Cancel", role: .cancel) {}
@@ -3749,29 +3762,30 @@ struct GroupChatInfoView: View {
             } message: {
                 Text("Set this as the group photo for everyone?\(groupPhotoFeeSuffix(hexLength: pendingPhotoHex?.count ?? 0))")
             }
-            .alert("Remove group photo", isPresented: $showRemovePhotoConfirm) {
-                Button("Remove", role: .destructive) {
+            .panelQuestion("Remove group photo",
+                           note: String(format: AppLocalization.string("Remove the group photo for everyone?%@"),
+                                        groupFeeSuffix(controlTx: otherMemberCount)),
+                           isPresented: $showRemovePhotoConfirm, choices: [
+                .init(title: "Remove", icon: "trash", isDestructive: true) {
                     Task { try? await groupChatService.setGroupPhoto(group.id, photoHex: "") }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Remove the group photo for everyone?\(groupFeeSuffix(controlTx: otherMemberCount))")
-            }
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
             .alert("Couldn't Rename Group", isPresented: isRenameErrorPresented) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(renameError ?? "")
             }
-            .alert("Delete \"\(group.name)\"", isPresented: $showDeleteConfirmation) {
-                Button("Delete", role: .destructive) {
+            .panelQuestion(String(format: AppLocalization.string("Delete \"%@\""), group.name),
+                           note: "This removes the group and its messages from this device. This cannot be undone, and other members won't be notified.",
+                           isPresented: $showDeleteConfirmation, choices: [
+                .init(title: "Delete", icon: "trash", isDestructive: true) {
                     groupChatService.deleteGroup(group.id)
                     dismiss()
                     onDeleted?()
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This removes the group and its messages from this device. This cannot be undone, and other members won't be notified.")
-            }
+                },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
     }
 
     // MARK: Typed bindings + small helpers (kept out of the view expressions on purpose)

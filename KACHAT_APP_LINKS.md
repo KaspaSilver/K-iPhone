@@ -15,6 +15,7 @@ Every link K hands out is `https://share.kdigitalfreedom.app/...`:
 | `https://share.kdigitalfreedom.app/pay/<address>?amount=<KAS>&memo=<text>[&chat=1]&by=<address>&sig=<hex>` | Wallet > Transact > Request Payment (Copy / Share) | Send Kaspa with the address (locked), amount and memo filled in, and who asked |
 | `https://share.kdigitalfreedom.app/hub/<card>` | a hold on a Kaspa Hub card > Copy Link (`contacts`, `portfolio`, `cold-storage`, `usernames`, `kapost`, `kaplay`, `websites`, `explorer`: `AppTab.linkSlug`) | that card, opened in Kaspa Hub. Chats and KaPost draw it as a card (`KaspaHubLinkCard` in KaPost) |
 | `https://share.kdigitalfreedom.app/gift/open#<code>` | Wallet > Send > Gift Kaspa, as a QR code and Copy Link | the gift, with Open (`KaspaGiftLinkView`); a new account's waits for its Welcome Guide. `<code>` opens the gift and is after the `#`, which browsers never send: the site can't see it, and only passes it to `kachat://gift/open#<code>` in the person's own browser (MESSAGING.md, "Kaspa Gifts"). An **invite** (Chats > Invite > Invite Someone) has the same link and page, told apart by its code (MESSAGING.md, "Invites") |
+| `https://share.kdigitalfreedom.app/ask/<chatting address>` | Wallet > Kaspa Gifts > Create or View Your Gift Request Link, Copy Link and QR Code | Ask for a Gift (`GiftAskView`) for someone new: a new account's waits for its Welcome Guide. The site's page names the owner by username and says to get K, create an account and come back (MESSAGING.md, "Gift Requests") |
 
 One link, three behaviours:
 
@@ -100,9 +101,10 @@ Environment (`server/.env`):
   for the rest). Each account's answer is cached 24 h (1 min when it couldn't be reached) and a
   lookup never holds a page more than 7 s. The name is `<label>.kachat`, else the shortened
   address. No avatar shows the app's empty-avatar glyph.
+- `GET /ask/<address>` - someone without K: whose gift request link it is, get K, create an account, come back and tap Ask for a Gift
 - `GET /gift/open` - someone without K: what it is, get K, create an account, come back and tap Open My Gift. No Safari app
   banner (it would open K without the code).
-- `GET /.well-known/apple-app-site-association` - `applinks` for `/post/*`, `/broadcast/*`, `/u/*`, `/pay/*`, `/hub/*` and `/gift/*`
+- `GET /.well-known/apple-app-site-association` - `applinks` for `/post/*`, `/broadcast/*`, `/u/*`, `/pay/*`, `/hub/*`, `/gift/*` and `/ask/*`
   for every `IOS_APP_IDS` entry. Served as `application/json`, no redirect - exactly what Apple
   requires. The iOS app carries `applinks:kachat.app` only (the old `kachat.duckdns.org` links
   were dropped 2026-10-28).

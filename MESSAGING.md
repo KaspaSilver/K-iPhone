@@ -764,6 +764,38 @@ indexer or server has a part in it. Gifts are by link only (owner, 2026-12-03): 
 5. **Coming back.** The giver's app takes an expired gift back by itself when it's open. It knows its gifts from what it
    saved before paying and from those notes.
 
+## Gift Requests (`kchat:1:giftask:`)
+
+Owner, 2026-12-05. A permanent link for a bio, `https://share.kdigitalfreedom.app/ask/<chatting address without "kaspa:">`
+(`kachat://ask/<address>` in the app). Someone new asks its owner for a gift; the owner decides. Built in K for iOS
+(owner, 2026-12-05); no indexer has a part in it but the push of `GIFT_REQUEST_PUSH.md`.
+
+**The pot.** `contracts/gift_request_pot.sil` with the owner's x-only chatting key as its one argument; its P2SH address
+is worked out from the link's address alone. Two entries (silverc dispatch tags):
+- `ask` (`030e3147`), no key: exactly one input and one output; the output pays the pot's own script, is an ordinary
+  coin (covenant id zero), holds at least the input minus 250,000 sompi and at least 10,000,000 sompi; the input is at
+  least 6,000 DAA old (its `sequence` is 6,000): one request every ten minutes per coin. Signature script: push of the tag, then the redeem script.
+- `takeOut` (`8e53bef6`): the owner's Schnorr signature; anything goes. Signature script: the 65-byte signature push,
+  the tag, the redeem script.
+
+Anyone adds to the pot with an ordinary send. A link takes requests while some ordinary pot coin holds at least
+10,250,000 sompi. The owner's client merges the pot's coins into one (a `takeOut` to the pot itself), since each coin
+also multiplies what spam can burn (at most 250,000 sompi per coin every ten minutes).
+
+**The request.** An `ask` transaction whose payload is `kchat:1:giftask:` followed by the raw bytes of a KasiaCipher
+message (nonce, ephemeral key, ciphertext) sealed to the owner's chatting key, sent with the asker's chatting key as
+`senderPrivateKey` so their words read it back. The plaintext is JSON: `a` the asker's chatting address (where a gift
+goes), `m` a message of at most 100 characters and 300 UTF-8 bytes (the whole payload at most 700 bytes, so a request
+always costs less than the cap), `d` a 16-hex mark of the phone for this pot (SHA-256 of a secret kept
+in the phone's Keychain and the pot's address, first 8 bytes), so the owner sees the same phone asking again, and `s`
+the asker's Schnorr signature (hex) over SHA-256 of `kachat-giftask-v1|<pot address>|<a>|<m>|<d>`, which the owner
+checks against `a`'s key: a note `a` didn't sign is dropped. JSON without escaped slashes. A
+request costs the pot its network fee (about 0.0011 KAS for a short note).
+
+**Reading.** The owner's client lists the pot address's transactions (the Kaspa REST API), takes those whose input from
+the pot has the `ask` tag, opens each payload with its chatting key and drops anything that doesn't open. A gift is an
+ordinary payment to `a`.
+
 ## Invites
 
 Whoever owns a .kachat username gives someone new about 0.2 KAS to start with, out of a shared pot (INVITES.md has the reasons and the numbers).

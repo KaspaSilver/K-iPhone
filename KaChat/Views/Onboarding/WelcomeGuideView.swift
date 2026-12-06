@@ -82,9 +82,11 @@ struct WelcomeGuideView: View {
 
     /// A link that came with this new account: the guide shows it itself, so nothing pops up over the guide or after
     /// it (K Desktop needed a toast for that).
-    private func takeGiftLink() {
+    /// `incoming` is the publisher's new value: `@Published` sends before it changes, so reading the router there saw
+    /// the old one (audit 2026-12-05-2 L14).
+    private func takeGiftLink(_ incoming: KaspaGiftLinkRouter.Link?? = nil) {
         guard isOnboardingRun, giftLink == nil, step.rawValue <= Step.currency.rawValue,
-              let link = KaspaGiftLinkRouter.shared.pending else { return }
+              let link = incoming ?? KaspaGiftLinkRouter.shared.pending else { return }
         KaspaGiftLinkRouter.shared.pending = nil
         giftLink = link
     }
@@ -110,7 +112,7 @@ struct WelcomeGuideView: View {
         }
         .toast(message: toastMessage)
         .onAppear { takeGiftLink() }
-        .onReceive(KaspaGiftLinkRouter.shared.$pending) { _ in takeGiftLink() }
+        .onReceive(KaspaGiftLinkRouter.shared.$pending) { takeGiftLink($0) }
         // Both presenters use fullScreenCover today (no swipe-down exists), but if the guide is
         // ever hosted in a sheet this keeps drag-to-dismiss off for the whole onboarding run.
         .interactiveDismissDisabled(isOnboardingRun)
@@ -266,9 +268,14 @@ struct WelcomeGuideView: View {
     private func finishGuide() {
         walletManager.justImportedWallet = false
         Self.clearOnboardingRunPending()
-        // the gift wasn't opened on its step: it comes up again now, as a link waiting for the guide always did
-        if giftLeftUnopened, let giftLink { KaspaGiftLinkRouter.shared.pending = giftLink }
+        // the gift wasn't opened on its step: it comes up again now, as a link waiting for the guide always did (unless
+        // another link came in during the guide, which keeps its place)
+        if giftLeftUnopened, let giftLink, KaspaGiftLinkRouter.shared.pending == nil { KaspaGiftLinkRouter.shared.pending = giftLink }
+        // an invite opened in the guide, whose Say Hi was tapped: their chat, now the guide is out of the way
+        let hi = InviteSayHi.pending
+        InviteSayHi.pending = nil
         onFinished()
+        if let hi { DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { KaChatLinkRouter.openChat(address: hi) } }
     }
 
     // MARK: - Language step

@@ -1185,6 +1185,7 @@ struct KaChatInternalLinkCardView: View {
         case .hubSection(let tab): return tab.icon
         case .gift: return "gift.fill"
         case .invite: return "envelope.fill"
+        case .giftAsk: return "hand.raised.fill"
         }
     }
 
@@ -1197,6 +1198,7 @@ struct KaChatInternalLinkCardView: View {
         case .hubSection(let tab): return AppLocalization.string(tab.homeName)
         case .gift: return AppLocalization.string("Gift Link")
         case .invite: return AppLocalization.string("Invite Link")
+        case .giftAsk: return AppLocalization.string("Gift Request Link")
         }
     }
 
@@ -1220,6 +1222,8 @@ struct KaChatInternalLinkCardView: View {
             return AppLocalization.string("Kaspa Gift")
         case .invite:
             return AppLocalization.string("Invite to K")
+        case .giftAsk(let link):
+            return ContactsManager.shared.displayName(for: link.address)
         }
     }
 
@@ -1254,6 +1258,8 @@ struct KaChatInternalLinkCardView: View {
             return AppLocalization.string("The first to open it gets it.")
         case .invite:
             return AppLocalization.string("For someone new. The first to open it gets it.")
+        case .giftAsk:
+            return AppLocalization.string("New to K? Ask them for a gift.")
         }
     }
 

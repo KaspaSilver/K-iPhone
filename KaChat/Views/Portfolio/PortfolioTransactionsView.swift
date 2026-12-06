@@ -182,17 +182,12 @@ struct PortfolioTransactionsView<Header: View>: View {
         .panelQuestion("Move to Portfolio", note: moveNote,
                        isPresented: Binding(get: { movingTransaction != nil }, set: { if !$0 { movingTransaction = nil } }),
                        choices: moveChoices)
-        .alert(
-            selectedIDs.count == 1 ? LocalizedStringKey("Delete 1 Transaction?") : "Delete \(selectedIDs.count) Transactions?",
-            isPresented: $showDeleteSelectedConfirm
-        ) {
-            Button("Delete", role: .destructive) {
-                deleteSelected()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This can't be undone.")
-        }
+        // the app's panel (L18; a system alert before)
+        .panelQuestion(selectedIDs.count == 1 ? "Delete 1 Transaction?" : localizedFormat("Delete %lld Transactions?", selectedIDs.count),
+                       note: "This can't be undone.", isPresented: $showDeleteSelectedConfirm, choices: [
+            .init(title: "Delete", icon: "trash", isDestructive: true) { deleteSelected() },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
     }
 
     private func showToast(_ message: String, style: ToastStyle = .success) {
@@ -507,9 +502,11 @@ struct PortfolioTransactionsView<Header: View>: View {
         let alreadyHolding = viewModel.portfolioIdsContaining(sourceTxId: tx.sourceTxId ?? "")
         let choices = others.map { portfolio -> FloatingActionMenu.Item in
             let duplicate = alreadyHolding.contains(portfolio.id)
+            // told apart by its id: two portfolios may share a name, or be called "Cancel" (L15)
             return .init(title: portfolio.name,
                          hint: duplicate ? "Already has this transaction." : "Move this transaction here.",
-                         icon: "folder", showsHint: duplicate) {
+                         icon: "folder", showsHint: duplicate, isDisabled: duplicate,
+                         key: "portfolio:\(portfolio.id)") {
                 guard !duplicate else { return }
                 viewModel.moveTransaction(id: tx.id, to: portfolio.id)
                 Haptics.success()
@@ -520,13 +517,23 @@ struct PortfolioTransactionsView<Header: View>: View {
         return choices + [.init(title: "Cancel", icon: "xmark", startsGroup: true)]
     }
 
-    /// With no other portfolio, the panel only says so.
+    /// Which transaction is moving (its type, amount and date, as its row shows them; L17), and with no
+    /// other portfolio, that there's nowhere to move it.
     private var moveNote: String {
-        guard let tx = movingTransaction,
-              portfolioManager.portfolios.contains(where: { $0.id != tx.portfolioId }) else {
-            return movingTransaction == nil ? "" : "Create another portfolio first, then you can move transactions into it."
+        guard let tx = movingTransaction else { return "" }
+        let typeName: String
+        switch tx.type {
+        case .buy: typeName = AppLocalization.string("Buy")
+        case .sell: typeName = AppLocalization.string("Sell")
+        case .transfer: typeName = AppLocalization.string("Transfer")
         }
-        return ""
+        let amount = viewModel.valuesHidden ? PortfolioFormat.masked : Self.formatKasAmount(tx.amountKas)
+        let date = tx.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale))
+        let what = "\(typeName) · \(amount) \(KaspaUnit.symbol) · \(date)"
+        guard portfolioManager.portfolios.contains(where: { $0.id != tx.portfolioId }) else {
+            return what + "\n\n" + AppLocalization.string("Create another portfolio first, then you can move transactions into it.")
+        }
+        return what
     }
 
     /// No portfolio yet: name one, then the +'s choices open on it.

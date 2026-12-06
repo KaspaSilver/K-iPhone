@@ -219,6 +219,29 @@ class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // Someone new asked this account for a gift through its request pot (owner, 2026-12-05;
+        // kachat-indexer docs/GIFT_REQUEST_PUSH.md). Who and what they said is sealed in the request: K shows it.
+        if (userInfo["type"] as? String) == "gift_request" {
+            content.threadIdentifier = "gift-requests"
+            content.subtitle = ""
+            content.title = localizedPushString("Gift Request", comment: "")
+            content.body = localizedPushString("Someone new asked you for a gift.", comment: "")
+            // The push carries the request's sealed note: one this account can't open, or its asker didn't sign, is
+            // spam K won't list, so it doesn't ring either (audit 2026-12-05-2 M4). A push without it (an older
+            // push service) shows as it came.
+            if let payloadHex = userInfo["payload"] as? String {
+                let pot = (userInfo["address"] as? String)?.lowercased() ?? ""
+                guard let message = openGiftRequest(payloadHex: payloadHex, pot: pot) else {
+                    silence(content)
+                    contentHandler(content)
+                    return
+                }
+                if !message.isEmpty { content.body = "\u{201C}\(message)\u{201D}" }
+            }
+            contentHandler(content)
+            return
+        }
+
         // Public Chats room pushes (thread-id `broadcast:<channel>`, PUSH_EXTENSIONS.md §2; back
         // in the app since 2026-11-21). They carry none of the tx_id/sender/type keys the 1:1
         // pipeline below needs. Room content is public and unencrypted, but it IS the raw on-chain
@@ -688,8 +711,11 @@ class NotificationService: UNNotificationServiceExtension {
             return (to, amount)
         }
         if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) { return false }
-        let links = UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_gift_links_v1") as? [String: String]
+        let shared = UserDefaults(suiteName: "group.com.kachat.app")
+        let links = shared?.dictionary(forKey: "shared_gift_links_v1") as? [String: String]
         let isInvite = links?[address] == "invite"
+        // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1)
+        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let opener = paid.filter { $0.address != address }.max { $0.sompi < $1.sompi }?.address
         let who = opener.flatMap { knownName(of: $0) }
         content.threadIdentifier = "gifts"
@@ -699,10 +725,16 @@ class NotificationService: UNNotificationServiceExtension {
             content.body = who.map { String(format: localizedPushString("%@ joined K with your invite.", comment: ""), $0) }
                 ?? localizedPushString("Someone new is on K because of you.", comment: "")
         } else {
-            let amount = Self.kasText(userInfo["taken"]).map { "\($0) KAS" } ?? ""
+            // the network's unit (audit 2026-12-05-2 L13), and no ": " with nothing after it when the push has no amount
+            let unit = getWalletAddress().flatMap { Self.addressNetwork($0) } == "kaspatest" ? "TKAS" : "KAS"
+            let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" }
             content.title = localizedPushString("Your gift was opened", comment: "")
-            content.body = who.map { String(format: localizedPushString("%@ opened your gift: %@", comment: ""), $0, amount) }
-                ?? String(format: localizedPushString("Someone opened your gift: %@", comment: ""), amount)
+            switch (who, amount) {
+            case let (who?, amount?): content.body = String(format: localizedPushString("%@ opened your gift: %@", comment: ""), who, amount)
+            case let (nil, amount?): content.body = String(format: localizedPushString("Someone opened your gift: %@", comment: ""), amount)
+            case let (who?, nil): content.body = String(format: localizedPushString("%@ opened your gift.", comment: ""), who)
+            case (nil, nil): content.body = localizedPushString("Someone opened your gift.", comment: "")
+            }
         }
         return true
     }
@@ -1291,6 +1323,47 @@ class NotificationService: UNNotificationServiceExtension {
         }
         defaults.set(rung, forKey: key)
         return true
+    }
+
+    /// A gift request's note (`kchat:1:giftask:`, the app's `GiftRequestNote`): opened with this account's key and its
+    /// signature checked against the address it names. Its message, or nil when it doesn't open or check out.
+    private func openGiftRequest(payloadHex: String, pot: String) -> String? {
+        let prefix = Data("kchat:1:giftask:".utf8).map { String(format: "%02x", $0) }.joined()
+        let hex = payloadHex.lowercased()
+        guard hex.hasPrefix(prefix), hex.count <= 2_800, let privateKey = loadPrivateKey(),
+              let text = try? NotificationCipher.decryptHex(String(hex.dropFirst(prefix.count)), privateKey: privateKey),
+              let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              let a = (json["a"] as? String)?.lowercased(), let m = json["m"] as? String, let d = json["d"] as? String,
+              let s = json["s"] as? String, let signature = Data(hexString: s),
+              let key = Self.xOnlyKey(ofAddress: a),
+              let schnorr = try? P256K.Schnorr.SchnorrSignature(dataRepresentation: signature) else { return nil }
+        var digest = [UInt8](SHA256.hash(data: Data("kachat-giftask-v1|\(pot)|\(a)|\(m)|\(d)".utf8)))
+        guard P256K.Schnorr.XonlyKey(dataRepresentation: key).isValid(schnorr, for: &digest) else { return nil }
+        return String(m.prefix(100))
+    }
+
+    /// The x-only key of a schnorr Kaspa address, checked by encoding it back.
+    private static func xOnlyKey(ofAddress address: String) -> Data? {
+        let parts = address.split(separator: ":")
+        guard parts.count == 2, parts[1].count > 8 else { return nil }
+        let charset = Array("qpzry9x8gf2tvdw0s3jn54khce6mua7l")
+        var accumulator: UInt32 = 0
+        var bits = 0
+        var bytes: [UInt8] = []
+        for char in parts[1].dropLast(8) {
+            guard let value = charset.firstIndex(of: char) else { return nil }
+            accumulator = (accumulator << 5) | UInt32(value)
+            bits += 5
+            while bits >= 8 {
+                bits -= 8
+                bytes.append(UInt8((accumulator >> UInt32(bits)) & 0xff))
+            }
+        }
+        guard bytes.count >= 33, bytes[0] == 0 else { return nil }
+        let key = Data(bytes[1..<33])
+        let keyHex = key.map { String(format: "%02x", $0) }.joined()
+        guard kaspaAddress(xOnlyPublicKeyHex: keyHex, hrp: String(parts[0])) == address else { return nil }
+        return key
     }
 
     /// A schnorr public key's Kaspa address (version 0, then the key, in Kaspa's bech32). The
