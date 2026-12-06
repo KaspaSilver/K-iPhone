@@ -2647,7 +2647,7 @@ struct GroupChatDetailView: View {
     /// Memoized per set of parts (`PartsInputMemo`): every redraw of the row parsed each part's
     /// envelope and decoded its bytes again (2026-11-25 smoothness sweep).
     private func groupVoicePartsInput(for group: GroupVoicePartGroup) -> VoiceNotePartsInput {
-        PartsInputMemo.voice(count: group.count, txIds: group.parts.map(\.txId)) { groupVoicePartsInputUncached(for: group) }
+        PartsInputMemo.voice(count: group.count, txIds: group.parts.map { PartsInputMemo.stamp(txId: $0.txId, content: $0.content) }) { groupVoicePartsInputUncached(for: group) }
     }
 
     private func groupVoicePartsInputUncached(for group: GroupVoicePartGroup) -> VoiceNotePartsInput {
@@ -2666,7 +2666,7 @@ struct GroupChatDetailView: View {
     /// Memoized per set of parts (`PartsInputMemo`): every redraw of the row parsed each part's
     /// envelope and decoded its bytes again (2026-11-25 smoothness sweep).
     private func groupPhotoPartsInput(for group: GroupVoicePartGroup) -> PhotoPartsInput {
-        PartsInputMemo.photo(count: group.count, txIds: group.parts.map(\.txId)) { groupPhotoPartsInputUncached(for: group) }
+        PartsInputMemo.photo(count: group.count, txIds: group.parts.map { PartsInputMemo.stamp(txId: $0.txId, content: $0.content) }) { groupPhotoPartsInputUncached(for: group) }
     }
 
     private func groupPhotoPartsInputUncached(for group: GroupVoicePartGroup) -> PhotoPartsInput {

@@ -2154,6 +2154,8 @@ struct OwnAddressList: View {
     /// Each quantum address's tag, worked out once when the list loads (release audit: the
     /// quantum #0 showed beside the regular #0 with nothing to tell them apart).
     @State private var quantumTags: [String: QuantumProtection] = [:]
+    /// Quantum addresses whose chain check is under way.
+    @State private var quantumChecking: Set<String> = []
 
     var body: some View {
         // Lazy: an account can have hundreds of addresses (smoothness audit L2).
@@ -2214,6 +2216,18 @@ struct OwnAddressList: View {
         }
         if tags != quantumTags { quantumTags = tags }
         if shown != entries { entries = shown }
+        // Then the chain's word, as Manage Addresses asks it: a spend made on another device or
+        // before a restore put the key on chain too, and this list read Quantum Protected for it
+        // (owner, 2026-12-06). "Not spent" answers are reused for 10 minutes, spends for good.
+        for entry in shown where entry.isQuantum && tags[entry.address] == .protected
+            && quantumChecking.insert(entry.address).inserted {
+            Task {
+                let spent = await ChatService.shared.quantumAddressSpentState(entry.address)
+                quantumChecking.remove(entry.address)
+                guard spent == true, quantumTags[entry.address] == .protected else { return }
+                quantumTags[entry.address] = entry.balanceSompi > 0 ? .revealedWithFunds : .notProtected
+            }
+        }
     }
 
     private func sectionTitle(_ text: LocalizedStringKey) -> some View {

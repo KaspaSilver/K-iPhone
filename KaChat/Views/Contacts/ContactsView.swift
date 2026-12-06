@@ -1140,7 +1140,8 @@ struct WithdrawKaspaView: View {
     /// is fixed).
     private var initialStep: Step {
         if isCompoundMode || siteHost != nil || isSwapDeposit { return .review }
-        if isGift { return .amount }
+        // a gift starts on where it comes from (owner, 2026-12-06), then the amount
+        if isGift { return .from }
         if paymentRequest != nil || prefillAddress != nil { return afterRecipient }
         return .recipient
     }
@@ -1163,9 +1164,9 @@ struct WithdrawKaspaView: View {
         switch step {
         case .recipient: return nil
         case .expiry: return .amount
-        case .from: return isGift ? .amount : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
+        case .from: return isGift ? nil : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
         case .amount:
-            if isGift { return nil }
+            if isGift { return .from }
             if lockedSource == nil, rule == nil { return .from }
             return (isCompoundMode || paymentRequest != nil) ? nil : .recipient
         case .review: return (isCompoundMode || siteHost != nil || isSwapDeposit) ? nil : .amount
@@ -1185,9 +1186,9 @@ struct WithdrawKaspaView: View {
             fiatAmountState.reset()
             usedMax = false
         }
-        // a gift's From and its calendar are opened from the amount, and go back to it
-        stepForward = isGift && (next == .from || next == .expiry) ? true
-            : isGift && (currentStep == .from || currentStep == .expiry) ? false : next.rawValue > currentStep.rawValue
+        // a gift's calendar is opened from the amount, and goes back to it
+        stepForward = isGift && next == .expiry ? true
+            : isGift && currentStep == .expiry ? false : next.rawValue > currentStep.rawValue
         // The leaving step re-renders with the new direction before it animates out.
         DispatchQueue.main.async {
             withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = next }

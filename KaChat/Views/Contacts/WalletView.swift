@@ -516,9 +516,17 @@ private struct WalletAssetsRow: View {
                         TokenIcon(token: token, size: 36)
                     }
                 }
-                Text("Assets")
-                    .font(.headline)
-                    .foregroundColor(.primary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Assets")
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    // what a tap leads to (owner, 2026-12-06)
+                    Text("Tap to Manage Addresses")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
                 Spacer(minLength: 8)
                 if let worth {
                     Text(verbatim: worth)

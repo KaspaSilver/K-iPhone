@@ -670,14 +670,21 @@ struct ChatInfoView: View {
                     .lineLimit(1)
                     .hidden()
                     .overlay(alignment: .leading) {
-                        // their name in full white until you type one of your own, as on Profile
+                        // their name in full white until you type one of your own, as on Profile;
+                        // gone while you edit, so the field is plainly empty to type in (owner,
+                        // 2026-12-06: the address stayed there and read as text to delete)
                         TextField(
                             "",
                             text: $editedAlias,
-                            prompt: Text(verbatim: contactsManager.displayName(for: contact)).foregroundColor(.primary)
+                            prompt: Text(verbatim: isEditing ? "" : contactsManager.displayName(for: contact)).foregroundColor(.primary)
                         )
                         .font(.title3.weight(.bold))
                         .focused($isEditing)
+                        .onChange(of: isEditing) { editing in
+                            // a name that is only their address isn't one to edit around
+                            guard editing, editedAlias.trimmingCharacters(in: .whitespaces).lowercased() == contact.address.lowercased() else { return }
+                            editedAlias = ""
+                        }
                     }
                     .layoutPriority(1)
                 Button {

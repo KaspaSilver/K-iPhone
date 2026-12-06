@@ -2110,7 +2110,9 @@ struct MediaFile: Codable {
         fileData(cacheKey: nil)
     }
 
-    func fileData(cacheKey: String?) -> Data? {
+    func fileData(cacheKey token: String?) -> Data? {
+        // keyed with the content's length too, as `from` is
+        let cacheKey = token.map { "\($0)#\(content.utf8.count)" }
         if let key = Self.cacheKey(from: cacheKey),
            let cached = Self.dataCache.object(forKey: key) {
             return cached as Data
@@ -2197,7 +2199,12 @@ struct MediaFile: Codable {
         }.value
     }
 
-    static func from(_ text: String, cacheKey cacheToken: String? = nil) -> MediaFile? {
+    static func from(_ text: String, cacheKey token: String? = nil) -> MediaFile? {
+        // The content's length is part of the key: a message can come in first as something else
+        // (a placeholder, a part not read yet) and then as the file under the same txid, and a
+        // remembered "not a file" left a multi-part photo at "Receiving… 10 of 12" for good
+        // (owner, 2026-12-06). `utf8.count` is O(1) on a native string.
+        let cacheToken = token.map { "\($0)#\(text.utf8.count)" }
         if let key = cacheKey(from: cacheToken),
            let cached = parsedCache.object(forKey: key) {
             return cached.value
@@ -2855,6 +2862,10 @@ enum PartsInputMemo {
         cache.totalCostLimit = 32 * 1024 * 1024
         return cache
     }()
+
+    /// What a part is in a memo key: its txid and its content's length, so a part whose
+    /// content changed under the same txid (it came in as something else first) is read again.
+    static func stamp(txId: String, content: String) -> String { "\(txId):\(content.utf8.count)" }
 
     private static func key(_ kind: String, _ count: Int, _ txIds: [String]) -> NSString {
         "\(kind)|\(count)|\(txIds.joined(separator: ","))" as NSString

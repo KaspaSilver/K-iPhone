@@ -1677,7 +1677,7 @@ to it (`KaspaRpcTransaction.pays(to:)`): a Max send leaves no empty quantum addr
 Change these pieces rather than one screen, so the screens stay matched.
 
 - **Gift Kaspa** (owner, 2026-12-04; link only since 2026-12-03's "strictly just be link based": nothing in a chat's + or as a chat card): K's first hot-wallet covenant.
-  Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on the amount with From (a tap changes it) and how long there is to open it (5 minutes to a year, a week to start
+  Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on From (owner, 2026-12-06), then the amount with From still on it (a tap goes back to change it) and how long there is to open it (5 minutes to a year, a week to start
   with) on one screen, then the Review, then straight to its QR code with Copy Link under it (`KaspaGiftQR`), no Sent screen. Someone with K scans it with Receive's **Receive Kaspa
   Gift** (`KaspaGiftReceiveView`, Paste too); anyone else opens the link, which says how to get K. The first to open it gets it, on their Chatting Address. Not opened in time, it
   comes back the next time K is open. **No indexer may have a part in it** (owner).
