@@ -1363,7 +1363,8 @@ The 2026-11-27 smoothness audit (AUDIT_SMOOTHNESS_2026-11-27.md):
   stack, so Continue never rides the keyboard while sliding. The App struct observes only
   WalletManager and SettingsViewModel.
 Opening a post uses the cover's own id on its first frame (it flashed "This post could not be
-loaded"); the slide's picture beneath is a full-resolution `snapshotView`; a swipe back that
+loaded"); the post a screen opens on is pinned in `chainResolvedPosts` (`pinOpenedPost`): the feed's reload as the Posts
+tab came up dropped it, and a notification's first tap read "could not be loaded" (2026-12-06); the slide's picture beneath is a full-resolution `snapshotView`; a swipe back that
 closes the post is never put back on screen (the pop check waits 0.15 s); a list's pan waits for
 the edge swipe to fail.
 
@@ -1432,7 +1433,7 @@ a choice and let go, or tap one.
 chat with the action button's panel under it (it moves up, or shrinks, when there's no room; above the keyboard when that's up);
 slide to a choice and let go, or tap one. One modifier for every bubble in private chats, groups, public chats and posts' link cards,
 `messageActions(cornerRadius:)` (`Views/Shared/MessageHold.swift`): the copy is a snapshot drawn over the whole window, so a screen
-needs no overlay. Pass the bubble's own corner radius. A link held in a message's text lifts it with Open Link, Copy Link and Reply.
+needs no overlay. Pass the bubble's own corner radius. A link in a message's text, tapped or held, lifts it with Open Link, Copy Link and Reply; a tap never opens it by itself (owner, 2026-12-06), in private, group and public chats alike.
 
 **No menu, choice or confirmation is a half sheet** (owner, 2026-12-05): each is the app's panel. One that grows
 from a button is a `PanelMenu` (`panelMenuPress` or `PanelMenuDots`, drawn by `PanelMenuOverlay`); one with nothing to
@@ -1688,7 +1689,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`).
   A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
   before How K Uses Kaspa (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
-  after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
+  after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). `KaspaGiftLinkPresenter` leaves the link alone while
+  `justCreatedNewWallet` or the guide's pending mark is set: it ran first and took it, and the guide skipped its step (2026-12-06). It needs the site's `/gift/*` page (KACHAT_APP_LINKS.md).
   **Check any change to the script or its spends** with `KaspaGiftSelfTest` and `scripts/kaspa_gift_check` (Kaspa's own script engine).
   **Opened notices** (owner, 2026-12-05, the indexer's only part in gifts and invites: "for this alone we can introduce the indexer to have
   notifications when closed"): the waiting gift and invite link addresses go to the push service as `gift_addresses` (`GiftLinkWatch`, at most 100),

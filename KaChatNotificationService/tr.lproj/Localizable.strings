@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "Yeni biri senden hediye istedi.";
 "%@ opened your gift." = "%@ hediyeni açtı.";
 "Someone opened your gift." = "Biri hediyeni açtı.";
+"Your gift has returned" = "Hediyen geri döndü";
+"Nobody opened your gift link, so %@ is yours again." = "Hediye bağlantını kimse açmadı, %@ yeniden senin.";

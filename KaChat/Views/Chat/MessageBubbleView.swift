@@ -1347,14 +1347,13 @@ struct LinkifiedMessageTextView: UIViewRepresentable {
     let text: String
     let isOutgoing: Bool
     let isSingleEmojiOnly: Bool
+    /// A link tapped or held: the chat lifts the message with Open Link, Copy Link and Reply
+    /// (owner, 2026-12-06: a tap never opens a link by itself).
     let onLinkLongPress: (URL) -> Void
     /// Double-tapping a link should still open the quick-reaction bar, matching the rest of the
     /// bubble - without this, the link's own tap recognizer (which `cancelsTouchesInView`)
     /// silently swallowed the touch before the bubble's ancestor double-tap gesture ever saw it.
     var onLinkDoubleTap: () -> Void = {}
-    /// When false, tapping a link does nothing - only the long-press menu can open it, so opening
-    /// one requires a deliberate long-press rather than a single accidental tap.
-    var tapOpensLink: Bool = true
 
     func makeUIView(context: Context) -> UITextView {
         let textView = UITextView()
@@ -1580,14 +1579,10 @@ struct LinkifiedMessageTextView: UIViewRepresentable {
         @objc
         private func handleTap(_ gesture: UITapGestureRecognizer) {
             guard gesture.state == .ended, let textView else { return }
-            guard parent.tapOpensLink else { return }
             let point = gesture.location(in: textView)
             guard let url = url(at: point, in: textView) else { return }
-            // A link that points back into KaChat routes in-app. Handing our own universal link
-            // to `UIApplication.shared.open` would bounce the user out to Safari instead - iOS
-            // deliberately does not re-enter the app that opened it.
-            // `openAnywhere` also keeps any non-web scheme from running on a tap.
-            KaChatLinkRouter.openAnywhere(url, fromChat: true)
+            // the same choices as a hold, never opened straight away (owner, 2026-12-06)
+            parent.onLinkLongPress(url)
         }
 
         @objc

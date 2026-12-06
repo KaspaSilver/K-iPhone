@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "Someone new asked you for a gift.";
 "%@ opened your gift." = "%@ opened your gift.";
 "Someone opened your gift." = "Someone opened your gift.";
+"Your gift has returned" = "Your gift has returned";
+"Nobody opened your gift link, so %@ is yours again." = "Nobody opened your gift link, so %@ is yours again.";

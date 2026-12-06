@@ -514,7 +514,16 @@ private struct LinkWaitingCard: View {
         }
         .task(id: link.id) {
             guard case .ask(let ask) = link else { return }
-            askName = await KachatNamesRegistry.shared.verifiedUsername(address: ask.address)
+            // asked again a few times: nil is both "no username" and "couldn't check" (K opening from the link, the
+            // network not up yet), so one miss doesn't leave the card nameless (K Desktop's finding, 2026-12-05)
+            for attempt in 0..<6 {
+                if let name = await KachatNamesRegistry.shared.verifiedUsername(address: ask.address) {
+                    askName = name
+                    return
+                }
+                try? await Task.sleep(nanoseconds: UInt64(5 + attempt * 5) * 1_000_000_000)
+                if Task.isCancelled { return }
+            }
         }
     }
 }

@@ -123,7 +123,29 @@ extension UsernameMention {
         if cursor < ns.length {
             out += AttributedString(ns.substring(from: cursor))
         }
+        linkWebAddresses(in: &out, isOutgoing: isOutgoing)
         return out
+    }
+
+    /// Web links in a mention message, tappable as in any other message (owner, 2026-12-06).
+    private static func linkWebAddresses(in out: inout AttributedString, isOutgoing: Bool) {
+        guard let detector = SharedDetectors.link else { return }
+        let plain = String(out.characters)
+        let ns = plain as NSString
+        for match in detector.matches(in: plain, options: [], range: NSRange(location: 0, length: ns.length)) {
+            guard let url = match.url,
+                  let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  let range = Range(match.range, in: plain) else { continue }
+            let startOffset = plain.distance(from: plain.startIndex, to: range.lowerBound)
+            let length = plain.distance(from: range.lowerBound, to: range.upperBound)
+            let start = out.characters.index(out.startIndex, offsetBy: startOffset)
+            let end = out.characters.index(start, offsetBy: length)
+            // never over an @username run
+            guard out[start..<end].runs.allSatisfy({ $0.link == nil }) else { continue }
+            out[start..<end].link = url
+            out[start..<end].underlineStyle = .single
+            out[start..<end].foregroundColor = isOutgoing ? .white : .blue
+        }
     }
 
     /// Opens a `linkScheme` URL's profile; false for any other URL.

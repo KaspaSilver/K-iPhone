@@ -128,7 +128,9 @@ struct PortfolioView: View {
             icon: Image(systemName: "chart.line.uptrend.xyaxis"),
             title: "Value",
             value: hidden ? PortfolioFormat.masked : worth(viewModel.summary.currentValue),
-            changePercent: PortfolioViewModel.computeRangeChange(history)?.percent,
+            // at 24 hours, the cards' own figure: the value shown against 24 hours ago (they disagreed before)
+            changePercent: (viewModel.priceRangeDays == 1 ? PortfolioManager.shared.activePortfolioId.flatMap { viewModel.todayChange(for: $0)?.percent } : nil)
+                ?? PortfolioViewModel.computeRangeChange(history)?.percent,
             rangeLabel: viewModel.priceRangeLabel,
             points: history,
             placeholder: "Not enough history yet - check back after a few days of activity."

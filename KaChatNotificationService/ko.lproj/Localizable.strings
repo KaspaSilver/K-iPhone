@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "새로 온 사람이 선물을 요청했습니다.";
 "%@ opened your gift." = "%@님이 선물을 열었어요.";
 "Someone opened your gift." = "누군가 선물을 열었어요.";
+"Your gift has returned" = "선물이 돌아왔어요";
+"Nobody opened your gift link, so %@ is yours again." = "아무도 선물 링크를 열지 않아 %@이(가) 다시 내 것이 되었습니다.";

@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "فردی تازه‌وارد از شما هدیه خواست.";
 "%@ opened your gift." = "%@ هدیه‌ات را باز کرد.";
 "Someone opened your gift." = "کسی هدیه‌ات را باز کرد.";
+"Your gift has returned" = "هدیهٔ شما برگشت";
+"Nobody opened your gift link, so %@ is yours again." = "کسی لینک هدیه شما را باز نکرد، پس %@ دوباره مال شماست.";

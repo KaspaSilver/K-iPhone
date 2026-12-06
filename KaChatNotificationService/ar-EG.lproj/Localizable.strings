@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "حد جديد طلب منك هدية.";
 "%@ opened your gift." = "%@ فتح هديتك.";
 "Someone opened your gift." = "حد فتح هديتك.";
+"Your gift has returned" = "هديتك رجعت";
+"Nobody opened your gift link, so %@ is yours again." = "محدش فتح لينك هديتك، فـ %@ رجعتلك.";

@@ -3166,9 +3166,8 @@ private struct GroupMessageBubbleRow: View, Equatable {
                                             if !addr.isEmpty { onOpenChat(addr) }
                                             return .handled
                                         }
-                                        // Through the router: in-app for KaChat links, and only
-                                        // web/email outside it.
-                                        KaChatLinkRouter.openAnywhere(url, fromChat: true)
+                                        // a link: its choices, as a tap on any link
+                                        linkMenuURL = url
                                         return .handled
                                     })
                             } else if MessageTextRenderPlan.prefersUIKitTextView(displayContent) {

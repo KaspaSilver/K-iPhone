@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "מישהו חדש ביקש ממכם מתנה.";
 "%@ opened your gift." = "%@ פתח/ה את המתנה שלך.";
 "Someone opened your gift." = "מישהו פתח את המתנה שלך.";
+"Your gift has returned" = "המתנה שלך חזרה";
+"Nobody opened your gift link, so %@ is yours again." = "אף אחד לא פתח את קישור המתנה, ולכן %@ שוב שלך.";

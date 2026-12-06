@@ -710,10 +710,21 @@ class NotificationService: UNNotificationServiceExtension {
             let amount = (output["amount"] as? NSNumber)?.uint64Value ?? UInt64((output["amount"] as? String) ?? "") ?? 0
             return (to, amount)
         }
-        if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) { return false }
         let shared = UserDefaults(suiteName: "group.com.kachat.app")
         let links = shared?.dictionary(forKey: "shared_gift_links_v1") as? [String: String]
         let isInvite = links?[address] == "invite"
+        if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) {
+            // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never
+            // comes back here.
+            guard !isInvite else { return false }
+            let unit = getWalletAddress().flatMap { Self.addressNetwork($0) } == "kaspatest" ? "TKAS" : "KAS"
+            let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" } ?? unit
+            content.threadIdentifier = "gifts"
+            content.subtitle = ""
+            content.title = localizedPushString("Your gift has returned", comment: "")
+            content.body = String(format: localizedPushString("Nobody opened your gift link, so %@ is yours again.", comment: ""), amount)
+            return true
+        }
         // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1)
         if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let opener = paid.filter { $0.address != address }.max { $0.sompi < $1.sompi }?.address

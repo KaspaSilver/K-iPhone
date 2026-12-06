@@ -54,3 +54,5 @@
 "Someone new asked you for a gift." = "Orang baru meminta hadiah kepada Anda.";
 "%@ opened your gift." = "%@ membuka hadiahmu.";
 "Someone opened your gift." = "Seseorang membuka hadiahmu.";
+"Your gift has returned" = "Hadiahmu sudah kembali";
+"Nobody opened your gift link, so %@ is yours again." = "Tidak ada yang membuka tautan hadiah Anda, jadi %@ kembali menjadi milik Anda.";

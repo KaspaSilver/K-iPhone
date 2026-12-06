@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "有新人向你申请了礼物。";
 "%@ opened your gift." = "%@ 打开了你的礼物。";
 "Someone opened your gift." = "有人打开了你的礼物。";
+"Your gift has returned" = "你的礼物已退回";
+"Nobody opened your gift link, so %@ is yours again." = "没有人打开你的礼物链接，%@ 重新归你。";

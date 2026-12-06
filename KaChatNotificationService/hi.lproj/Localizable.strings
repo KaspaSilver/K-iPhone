@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "किसी नए व्यक्ति ने आपसे उपहार माँगा।";
 "%@ opened your gift." = "%@ ने आपका उपहार खोला।";
 "Someone opened your gift." = "किसी ने आपका उपहार खोला।";
+"Your gift has returned" = "आपका उपहार वापस आ गया";
+"Nobody opened your gift link, so %@ is yours again." = "आपका उपहार लिंक किसी ने नहीं खोला, इसलिए %@ फिर आपका है।";

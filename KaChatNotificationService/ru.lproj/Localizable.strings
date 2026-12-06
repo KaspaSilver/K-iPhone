@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "Новичок попросил у вас подарок.";
 "%@ opened your gift." = "%@ открыл(а) ваш подарок.";
 "Someone opened your gift." = "Кто-то открыл ваш подарок.";
+"Your gift has returned" = "Ваш подарок вернулся";
+"Nobody opened your gift link, so %@ is yours again." = "Никто не открыл вашу ссылку на подарок, и %@ снова ваши.";

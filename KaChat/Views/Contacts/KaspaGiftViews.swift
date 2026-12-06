@@ -586,7 +586,10 @@ struct KaspaGiftLinkPresenter: ViewModifier {
     }
 
     private func take() {
-        guard !isHeld, let link = router.pending else { return }
+        // read live, not only from `isHeld`: this can run before MainTabView puts the guide up, and the guide of a new
+        // account made from the link is where it opens (it took it from the guide, which then skipped its step)
+        guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
+              let link = router.pending else { return }
         router.pending = nil
         // a post, profile or search over the tabs would sit on top of it (audit 2026-12-04 M11)
         NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)

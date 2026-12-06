@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "Un nouveau vous a demandé un cadeau.";
 "%@ opened your gift." = "%@ a ouvert votre cadeau.";
 "Someone opened your gift." = "Quelqu'un a ouvert votre cadeau.";
+"Your gift has returned" = "Votre cadeau est revenu";
+"Nobody opened your gift link, so %@ is yours again." = "Personne n'a ouvert votre lien cadeau : %@ sont de nouveau à vous.";

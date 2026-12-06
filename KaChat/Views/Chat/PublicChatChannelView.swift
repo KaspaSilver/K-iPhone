@@ -1691,10 +1691,8 @@ private struct PublicChatMessageRow: View, Equatable {
     var voiceNote: PublicChatVoiceNoteInput? = nil
 
     @State private var showFullText = false
-    /// The link whose actions sheet is up. Public Chat keeps tap-to-open disabled (see
-    /// `LinkifiedMessageTextView.tapOpensLink`) - a room's senders are anonymous, so opening a
-    /// link stays a deliberate long-press. The CHOOSER is a half sheet now, matching 1:1 and
-    /// group; the gesture that summons it is unchanged.
+    /// The link whose choices are up: a tap or a hold on it lifts the message with Open Link and
+    /// Copy Link, as in every chat (owner, 2026-12-06).
     @State private var linkMenuURL: URL?
 
     private var showQuickReactionBar: Bool { isQuickReactionBarShown }
@@ -1939,8 +1937,7 @@ private struct PublicChatMessageRow: View, Equatable {
     }
 
     /// The first link in the message, if any - offered as "Open Link"/"Copy Link" entries in the
-    /// same long-press menu as the rest of the message's actions, rather than a separate gesture
-    /// competing with that menu (a plain tap never opens a link here; only this menu can).
+    /// same long-press menu as the rest of the message's actions.
     private var firstLink: URL? {
         MessageTextRenderPlan.firstHTTPLink(in: displayText)
     }
@@ -1971,7 +1968,10 @@ private struct PublicChatMessageRow: View, Equatable {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
                 .environment(\.openURL, OpenURLAction { url in
-                    UsernameMention.handle(url: url) ? .handled : .discarded
+                    if UsernameMention.handle(url: url) { return .handled }
+                    // a link beside the @username: its choices, as a tap on any link
+                    linkMenuURL = url
+                    return .handled
                 })
         } else if MessageTextRenderPlan.prefersUIKitTextView(shownText) {
             LinkifiedMessageTextView(
@@ -1979,7 +1979,7 @@ private struct PublicChatMessageRow: View, Equatable {
                 isOutgoing: isOwnMessage,
                 isSingleEmojiOnly: false,
                 onLinkLongPress: { linkMenuURL = $0 },
-                tapOpensLink: false
+                onLinkDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : {}
             )
             .padding(.horizontal, 14)
             .padding(.vertical, 10)

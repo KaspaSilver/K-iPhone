@@ -563,13 +563,17 @@ final class KaspaGiftManager: ObservableObject {
             }
             if entry == .takeBack, given.contains(where: { $0.address == address }) {
                 let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+                // its time ran out and it came home (owner, 2026-12-05): in the bell, and as a notification while it's news,
+                // unless its push (`gift_opened`, worded by the extension) already said so
+                let title = AppLocalization.string("Your gift has returned")
+                let body = String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."),
+                                  locale: AppLocalization.locale, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
                 if Date().timeIntervalSince1970 * 1000 - at < 86_400_000 {
-                    GlobalNotificationCenter.shared.record(
-                        id: "gift-back-\(address)", source: .wallet,
-                        title: AppLocalization.string("Your gift came back"),
-                        body: String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."), "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
-                        timestamp: Int64(at), targetId: nil
-                    )
+                    GlobalNotificationCenter.shared.record(id: "gift-back-\(address)", source: .wallet, title: title, body: body,
+                                                           timestamp: Int64(at), targetId: GiftLinkWatch.bellTarget)
+                }
+                if InAppBanner.isRecent(blockTimeMs: Int64(at)) {
+                    InAppBanner.post(txId: spend.transactionId, title: title, body: body, threadIdentifier: "gifts", sound: true)
                 }
             }
             // someone else opened one this account gave (owner, 2026-12-05): who, in the bell and as a banner, unless its
@@ -614,10 +618,12 @@ final class KaspaGiftManager: ObservableObject {
     /// open one. For the one who made it, that's taking it back before its day.
     func open(_ link: KaspaGiftLink) async throws { try await spend(link.gift, .open, key: link.claimKey) }
 
-    private func spend(_ gift: KaspaGift, _ entry: KaspaGift.Entry, key linkKey: Data? = nil) async throws {
+    /// The spend's transaction id once it's out; nil when there was nothing to do.
+    @discardableResult
+    private func spend(_ gift: KaspaGift, _ entry: KaspaGift.Entry, key linkKey: Data? = nil) async throws -> String? {
         load()
         guard let address = gift.address, let owner = account, let key = linkKey ?? WalletManager.shared.getPrivateKey() else { throw Failure.signedOut }
-        guard busy.insert(address).inserted else { return }
+        guard busy.insert(address).inserted else { return nil }
         defer { busy.remove(address) }
         let coins = try await Self.coins(at: address)
         guard owner == account else { throw Failure.signedOut }
@@ -626,8 +632,9 @@ final class KaspaGiftManager: ObservableObject {
             throw Failure.gone
         }
         let transaction = try gift.spend(entry, coins: coins, to: owner, privateKey: key)
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction)
         // known before the network says so: never "Received Kaspa" of its own
-        AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
+        AddressActivityNotifier.shared.markOwnTransaction(txId)
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
         } catch {
@@ -635,7 +642,7 @@ final class KaspaGiftManager: ObservableObject {
             // the same coins
             guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
         }
-        guard owner == account else { return }
+        guard owner == account else { return txId }
         let sompi = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let state: State = entry == .open && gift.senderAddress != owner ? .opened(sompi) : .returned(sompi)
         justSent[address] = (state, Date())
@@ -651,6 +658,7 @@ final class KaspaGiftManager: ObservableObject {
             guard owner == self.account else { return }
             await self.refresh(gift)
         }
+        return txId
     }
 
     /// On opening K and coming back to it: notes still owed, sends whose outcome was lost, what became of the ones out
@@ -731,7 +739,18 @@ final class KaspaGiftManager: ObservableObject {
 
     private func takeBack(_ gift: KaspaGift) async {
         do {
-            try await spend(gift, .takeBack)
+            // nobody opened it in time, and it's home (owner, 2026-12-05): said at once, keyed by its transaction, so the
+            // later read of the chain and its push don't say it again
+            guard let txId = try await spend(gift, .takeBack), let address = gift.address,
+                  case .returned(let held) = state(of: address), let sompi = held else { return }
+            let title = AppLocalization.string("Your gift has returned")
+            let body = String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."),
+                              locale: AppLocalization.locale, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
+            GlobalNotificationCenter.shared.record(id: "gift-back-\(address)", source: .wallet, title: title, body: body,
+                                                   timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: GiftLinkWatch.bellTarget)
+            if !InAppBanner.pushArrived(txId) {
+                InAppBanner.post(txId: txId, title: title, body: body, threadIdentifier: "gifts", sound: true)
+            }
         } catch {
             AppLog.log("[Gift] taking one back: %@", error.localizedDescription)
         }

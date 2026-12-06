@@ -285,7 +285,8 @@ final class PortfolioViewModel: ObservableObject {
         if let cached = cardChangeCache[portfolioId] { return cached }
         let scoped = transactions.filter { $0.portfolioId == portfolioId }
         let history = Self.computeValueHistory(transactions: scoped, priceHistory: sevenDayPriceHistory)
-        let change = Self.computeTodayChange(valueHistory: history)
+        // against the value shown now, at the live price (owner, 2026-12-05: the card and the Value chart disagreed)
+        let change = Self.computeTodayChange(valueHistory: history, currentValue: currentPriceUsd == nil ? nil : currentValue(for: portfolioId))
         cardChangeCache[portfolioId] = .some(change)
         return change
     }
@@ -1923,11 +1924,13 @@ final class PortfolioViewModel: ObservableObject {
         return (amount, percent)
     }
 
-    static func computeTodayChange(valueHistory: [PricePoint]) -> (amount: Double, percent: Double)? {
-        guard let latest = valueHistory.last else { return nil }
-        let dayAgo = latest.timestamp.addingTimeInterval(-86400)
+    /// The last 24 hours: what it's worth now (`currentValue`, at the live price; else the history's last point) against
+    /// what it was worth 24 hours ago. The one figure for the portfolio cards and the Value chart at 24 hours, so they agree.
+    static func computeTodayChange(valueHistory: [PricePoint], currentValue: Double? = nil, now: Date = Date()) -> (amount: Double, percent: Double)? {
+        guard let latest = currentValue ?? valueHistory.last?.value else { return nil }
+        let dayAgo = now.addingTimeInterval(-86400)
         guard let basePoint = valueHistory.last(where: { $0.timestamp <= dayAgo }), basePoint.value > 0 else { return nil }
-        let amount = latest.value - basePoint.value
+        let amount = latest - basePoint.value
         let percent = (amount / basePoint.value) * 100.0
         return (amount, percent)
     }

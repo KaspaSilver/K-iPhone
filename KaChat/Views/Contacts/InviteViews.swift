@@ -440,6 +440,8 @@ struct InviteOpenView: View {
     @State private var justOpened = false
     /// From the tap on: what comes before the send takes a moment too.
     @State private var isOpening = false
+    /// Still "Checking…" after a while: the network didn't answer yet, and the screen says so.
+    @State private var isSlow = false
 
     var body: some View {
         let address = link.address ?? ""
@@ -477,6 +479,13 @@ struct InviteOpenView: View {
                     .foregroundColor(isOurs ? .secondary : .primary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                if state == .unknown, isSlow, problem == nil {
+                    Text("Still checking. If this doesn't change, check your connection.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let problem {
                     Text(verbatim: problem)
                         .font(.footnote)
@@ -511,6 +520,10 @@ struct InviteOpenView: View {
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
         .interactiveDismissDisabled(isBusy || isOpening)
+        .task {
+            try? await Task.sleep(nanoseconds: 15_000_000_000)
+            isSlow = true
+        }
         .task {
             manager.checkIsNew()
             // every few seconds while one on its way could land; a dead link isn't asked about for ever

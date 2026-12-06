@@ -459,10 +459,20 @@ final class InviteManager: ObservableObject {
             return state(of: address)
         }
         #endif
-        guard let address = link.address, let owner = account else { return .unknown }
+        guard let address = link.address, let owner = account else {
+            AppLog.log("[Invites] check: no account signed in")
+            return .unknown
+        }
         let known = state(of: address)
         guard over[address] == nil else { return known }
-        guard let coins = try? await coins(at: contracts.linkScript(key: link.key)), owner == account else { return known }
+        let coins: [UTXO]
+        do {
+            coins = try await self.coins(at: contracts.linkScript(key: link.key))
+        } catch {
+            AppLog.log("[Invites] check: couldn't read the link's coins: %@", error.localizedDescription)
+            return known
+        }
+        guard owner == account else { return known }
         if let recent = justSent[address], Date().timeIntervalSince(recent.at) < 90 {
             if !coins.isEmpty || recent.state.isOver { return recent.state }
         }
@@ -474,7 +484,10 @@ final class InviteManager: ObservableObject {
         if openedHere.contains(address) || tried.contains(address) {
             earlier = await linkSpend(of: address)
             // unreadable says nothing: what was opened here stays opened until the chain can say
-            guard owner == account, earlier != nil else { return known }
+            guard owner == account, earlier != nil else {
+                if earlier == nil { AppLog.log("[Invites] check: couldn't read the link's history (opened or tried here)") }
+                return known
+            }
         }
         var spentEarlier = false
         if case .found? = earlier { spentEarlier = true }
@@ -491,7 +504,10 @@ final class InviteManager: ObservableObject {
         }
         let read: LinkSpend?
         if let earlier { read = earlier } else { read = await linkSpend(of: address) }
-        guard owner == account, let found = read else { return known }
+        guard owner == account, let found = read else {
+            if read == nil { AppLog.log("[Invites] check: couldn't read the link's history") }
+            return known
+        }
         // the one that took the most: specks can be sent to its address after it
         guard case .found(let spend) = found else {
             if justSent[address] == nil, known == .unknown { states[address] = .empty }

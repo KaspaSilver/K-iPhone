@@ -2541,6 +2541,16 @@ struct KaPostsView: View {
     /// sits BEFORE its parent in the newest-first feed), so a like/dislike/repost/bookmark
     /// made inside an open thread landed on the twin and the thread kept rendering the
     /// untouched node until it was closed and reopened.
+    /// The post a screen is opened on stays findable while it shows. It was found in a feed or
+    /// profile list, and the feed's reload as the Posts tab came up replaced that list, so the
+    /// screen read "This post could not be loaded" on the first tap of a notification (owner,
+    /// 2026-12-06; the second tap found the copy the first had fetched). `chainResolvedPosts`
+    /// is emptied only on an account switch, and `mutatePosts` keeps every copy current.
+    private func pinOpenedPost(_ post: DraftPost) {
+        guard !chainResolvedPosts.contains(where: { $0.id == post.id }) else { return }
+        chainResolvedPosts.append(post)
+    }
+
     private func mutatePost(id: UUID, _ transform: (inout DraftPost) -> Void) {
         mutatePosts(where: { $0.id == id }, transform)
     }
@@ -4946,6 +4956,7 @@ struct KaPostsView: View {
         // nil on every normal open, so a stale pending scroll target from an earlier
         // notification landing can never yank a later thread around.
         pendingThreadScrollRemoteId = scrollToCommentRemoteId
+        pinOpenedPost(post)
         // Already reading a thread: push, so Back returns here rather than closing everything.
         // Re-opening the post already on top is a no-op, so a double tap cannot stack it twice.
         //
@@ -5019,6 +5030,7 @@ struct KaPostsView: View {
     /// puts a known reply into the comments immediately, so the scroll target exists even before
     /// the reply page that contains it has loaded (same trick as `openDetail`).
     private func presentProfileDetail(_ post: DraftPost, ensureComment: DraftPost? = nil) {
+        pinOpenedPost(post)
         // Seeds this surface's stack; everything deeper pushes onto it (see openDetail).
         profileThreadStack = [post.id]
         kaPostsPresent { profileDetailTarget = PostDetailTarget(id: post.id) }

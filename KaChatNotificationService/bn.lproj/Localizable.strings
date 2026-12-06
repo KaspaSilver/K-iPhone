@@ -60,3 +60,5 @@
 "Someone new asked you for a gift." = "নতুন কেউ আপনার কাছে উপহার চেয়েছে।";
 "%@ opened your gift." = "%@ আপনার উপহার খুলেছেন।";
 "Someone opened your gift." = "কেউ আপনার উপহার খুলেছেন।";
+"Your gift has returned" = "আপনার উপহার ফিরে এসেছে";
+"Nobody opened your gift link, so %@ is yours again." = "আপনার উপহারের লিংক কেউ খোলেনি, তাই %@ আবার আপনার।";

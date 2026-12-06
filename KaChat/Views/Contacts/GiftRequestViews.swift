@@ -419,6 +419,7 @@ struct GiftRequestsView: View {
                                 } label: {
                                     Label("Delete", systemImage: "trash.fill")
                                 }
+                                .tint(.red)
                             }
                         }
                 }
@@ -687,6 +688,13 @@ struct GiftAskView: View {
         status = open
         if phase != .sending { turnAt = next }
         username = await name
+        // nil is both "no username" and "couldn't check": a few more tries before the address alone stands
+        var attempt = 0
+        while username == nil, attempt < 5, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(5 + attempt * 5) * 1_000_000_000)
+            attempt += 1
+            username = await KachatNamesRegistry.shared.verifiedUsername(address: link.address)
+        }
     }
 
     @ViewBuilder
