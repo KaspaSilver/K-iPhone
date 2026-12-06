@@ -71,21 +71,7 @@ struct OnboardingView: View {
             // someone new who came from a gift link: it's still there, and what to do for it
             .safeAreaInset(edge: .top) {
                 if let waiting = giftLinks.pending {
-                    Group {
-                        if case .invite = waiting {
-                            Label("You're invited to K, with some Kaspa to start with. Create an account to open it.", systemImage: "envelope.fill")
-                        } else if case .ask = waiting {
-                            Label(AppLocalization.string("Create a new account to ask for a gift. Only brand-new accounts can ask."), systemImage: "hand.raised.fill")
-                        } else {
-                            Label("A Kaspa gift is waiting for you. Create an account or sign in to open it.", systemImage: "gift.fill")
-                        }
-                    }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.accentColor)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.accentColor.opacity(0.14)))
+                    LinkWaitingCard(link: waiting)
                         .padding(.horizontal, 20)
                 }
             }
@@ -459,4 +445,76 @@ struct OnboardingView: View {
 #Preview {
     OnboardingView()
         .environmentObject(WalletManager.shared)
+}
+
+/// The sign-in screen's notice for someone who came from a gift, invite or gift request link (owner, 2026-12-05: the
+/// tinted line could be missed): a solid card in the Create New Account button's color, with a title and what to do.
+private struct LinkWaitingCard: View {
+    let link: KaspaGiftLinkRouter.Link
+    @State private var askName: String?
+    @State private var pulse = false
+
+    private var icon: String {
+        switch link {
+        case .gift: return "gift.fill"
+        case .invite: return "envelope.fill"
+        case .ask: return "hand.raised.fill"
+        }
+    }
+
+    private var title: String {
+        switch link {
+        case .gift: return AppLocalization.string("A Kaspa Gift Is Waiting")
+        case .invite: return AppLocalization.string("You're Invited to K")
+        case .ask:
+            return askName.map { String(format: AppLocalization.string("Ask %@ for a Gift"), locale: AppLocalization.locale, "@\($0)") }
+                ?? AppLocalization.string("Ask for a Gift")
+        }
+    }
+
+    private var detail: String {
+        switch link {
+        case .gift: return AppLocalization.string("A Kaspa gift is waiting for you. Create an account or sign in to open it.")
+        case .invite: return AppLocalization.string("You're invited to K, with some Kaspa to start with. Create an account to open it.")
+        case .ask: return AppLocalization.string("Create a new account to ask for a gift. Only brand-new accounts can ask.")
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .bold))
+                .foregroundColor(.accentColor)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.black.opacity(0.85)))
+                .scaleEffect(pulse ? 1.08 : 1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: title)
+                    .font(.headline.weight(.bold))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                Text(verbatim: detail)
+                    .font(.subheadline)
+                    .opacity(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundColor(.black)
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(Color.accentColor)
+                .shadow(color: Color.accentColor.opacity(0.45), radius: 18, x: 0, y: 6)
+        )
+        .accessibilityElement(children: .combine)
+        .onAppear {
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+        }
+        .task(id: link.id) {
+            guard case .ask(let ask) = link else { return }
+            askName = await KachatNamesRegistry.shared.verifiedUsername(address: ask.address)
+        }
+    }
 }

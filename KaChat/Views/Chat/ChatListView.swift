@@ -3744,7 +3744,13 @@ struct MessageRequestsView: View {
                 Section {
                     ForEach(requests) { conversation in
                         NavigationLink {
+                            // Accepted, it's an ordinary chat (owner, 2026-12-05): this sheet closes and the chat
+                            // opens in Chats, as any other does.
                             ChatDetailView(contact: conversation.contact, startInPaymentMode: false)
+                                .environment(\.requestAccepted) { address in
+                                    dismiss()
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { KaChatLinkRouter.openChat(address: address) }
+                                }
                         } label: {
                             ConversationRow(conversation: conversation)
                         }

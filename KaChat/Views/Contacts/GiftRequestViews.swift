@@ -212,8 +212,10 @@ struct GiftRequestsView: View {
                        note: L("They aren't told. It moves to Ignored, where you can still gift them."),
                        isPresented: Binding(get: { asksIgnore != nil }, set: { if !$0 { asksIgnore = nil } }),
                        choices: [
-                           .init(title: "Ignore", icon: "hand.raised.slash", isDestructive: true) {
-                               if let id = asksIgnore?.id { withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.answer(id, .ignored) } }
+                           .init(title: "Ignore", icon: "hand.raised.slash", isDestructive: true) { [id = asksIgnore?.id] in
+                               // the request as the panel opened: closing it clears `asksIgnore` before this runs
+                               guard let id else { return }
+                               withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.answer(id, .ignored) }
                            },
                            .init(title: "Cancel", icon: "xmark"),
                        ])
@@ -673,7 +675,10 @@ struct GiftAskView: View {
         couldntCheck = false
         async let name = KachatNamesRegistry.shared.verifiedUsername(address: link.address)
         async let state = GiftRequestAsker.status(of: link)
-        if let me = walletManager.currentWallet?.publicAddress {
+        if onDone != nil, !walletManager.justImportedWallet {
+            // made a moment ago in this Welcome Guide: nothing to ask the network
+            isNew = true
+        } else if let me = walletManager.currentWallet?.publicAddress {
             let unused = await GiftRequestAsker.isUnused(me)
             isNew = unused
             couldntCheck = unused == nil

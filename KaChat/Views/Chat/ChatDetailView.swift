@@ -495,6 +495,9 @@ struct ChatDetailView: View {
 
     /// A chat someone else started that you haven't accepted: the whole thread is readable, and
     /// Accept / Reject replace the composer (NO_HANDSHAKE_MESSAGING.md).
+    /// Set by Message Requests: what Accept does after accepting (close the sheet, open the chat in Chats).
+    @Environment(\.requestAccepted) private var requestAccepted
+
     private var isRequest: Bool {
         conversation.map { chatService.isMessageRequest($0) } ?? false
     }
@@ -2043,6 +2046,8 @@ struct ChatDetailView: View {
                 Button {
                     Haptics.success()
                     chatService.acceptChat(contact.address)
+                    // opened from Message Requests: on to the chat in Chats
+                    requestAccepted?(contact.address)
                 } label: {
                     Text("Accept")
                         .font(.subheadline.weight(.bold))
@@ -6740,4 +6745,16 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
 /// changing it redraws nothing.
 final class DollarBalanceLookup {
     var isRunning = false
+}
+
+private struct RequestAcceptedKey: EnvironmentKey {
+    static let defaultValue: ((String) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    /// A chat opened from Message Requests: called with its address once it's accepted.
+    var requestAccepted: ((String) -> Void)? {
+        get { self[RequestAcceptedKey.self] }
+        set { self[RequestAcceptedKey.self] = newValue }
+    }
 }

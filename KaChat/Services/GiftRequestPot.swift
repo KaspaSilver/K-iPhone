@@ -265,11 +265,15 @@ enum GiftRequestAsker {
         return wait == 0 ? nil : Date().addingTimeInterval(Double(wait) / 10)
     }
 
-    /// Whether an address has never received or sent anything: only those can ask (nil: couldn't tell).
+    /// Whether an address has never received or sent anything: only those can ask (nil: couldn't tell). Its history
+    /// from the Kaspa REST API; when that can't be read (a slow or blocked connection), the node: an address holding
+    /// nothing counts as new, as the owner's K still tags it by its history.
     static func isUnused(_ address: String) async -> Bool? {
         let history = await ChatService.shared.fetchFullTransactionsResult(for: address, pageSize: 5, maxTransactions: 5)
         if !history.transactions.isEmpty { return false }
-        return history.complete ? true : nil
+        if history.complete { return true }
+        guard let coins = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return nil }
+        return coins.isEmpty
     }
 
     /// The request, from this account's Chatting Address, waiting for the pot's turn (`onWait` hears when it's

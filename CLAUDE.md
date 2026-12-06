@@ -144,7 +144,8 @@ extension silent for them (`chat_who_can_message` in the App Group, checked agai
 `shared_identity_names`). The extension files the senders it silenced for want of a known name
 (`chat_hidden_request_addresses`); once the app knows their name the request rings once from the
 app (`ChatService.announceNamedHiddenRequests`, audit 2026-11-24 #13). Accepted chats and group
-invites aren't affected. Being added to a group
+invites aren't affected. Accept on a request opened from Message Requests closes the sheet and opens the chat in Chats
+(owner, 2026-12-05: `requestAccepted`). Being added to a group
 is only a request: it waits in Message Requests (`GroupChatService.groupInvites`, its keys in the
 Keychain) and you aren't in the group until you accept. Your answer goes on chain, encrypted, so
 your other devices, a restore of your words and the group all know (MESSAGING.md, "Group invites");
@@ -1714,7 +1715,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   (`CovenantReader`). With K closed, the push service sends `gift_request` for the pot (`gift_request_pots`, registered once the pot
   held Kaspa; indexer docs/GIFT_REQUEST_PUSH.md, open); a tap opens Gift Requests (`GiftRequestRoute`). A gift or invite opened
   (thread `gifts`, and its bell row) opens Kaspa Gifts (`GiftsRoute`); every Wallet route clears what's pushed (`clearPushed`). An invite
-  paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). K Desktop and Android don't read `/ask/` links yet.
+  paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). The sign-in screen shows a waiting gift, invite or
+  gift request link as a solid teal card (`LinkWaitingCard`, owner 2026-12-05: the tinted line could be missed). An account made in the
+  Welcome Guide counts as new without asking; otherwise REST, then the node. K Desktop and Android don't read `/ask/` links yet.
 
 - **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
   Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code
