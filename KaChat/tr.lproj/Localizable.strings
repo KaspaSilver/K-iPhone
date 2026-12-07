@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Hediyeni açtı.";
 "Joined K with your invite." = "Davetinle K'ya katıldı.";
 "Invited you to K." = "Seni K'ya davet etti.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "Standart bir Kaspa adresi.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Biri gönderilerini beğendiğinde, yanıtladığında veya paylaştığında ya da cüzdanına Kaspa geldiğinde burada görünür.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Takas, K'nin işletmediği bir hizmeti kullanır. Devam etmeden önce oku ve kabul et.";
+"Pay with another coin, like Bitcoin or USDT." = "Bitcoin veya USDT gibi başka bir coin ile ödeyin.";

@@ -3108,13 +3108,11 @@ extension ChatService {
         }
 
         // Payment-pool envelopes are never bubbles. A payment_notice may file the payment it
-        // names in this chat (a chat payment sent From a spending address); addr_pool and
-        // addr_pool_request are retired and dropped.
+        // names in this chat (a chat payment sent From a spending address); addr_pool,
+        // addr_pool_request and token_payment_notice (kUSDT, gone with Trestly) are dropped.
         if let envelope = PaymentPoolCodec.parse(message.content) {
             if case .notice(let notice) = envelope {
                 handlePaymentNotice(notice, message: message, contactAddress: contactAddress)
-            } else if case .tokenNotice(let notice) = envelope {
-                handleTokenPaymentNotice(notice, message: message, contactAddress: contactAddress)
             }
             return
         }
@@ -3630,7 +3628,7 @@ extension ChatService {
         // A KaPost tip is one notice, "Received a tip", opening this chat (its KaPost push says
         // the same and is held back as the same txid).
         if message.messageType == .payment, !message.isOutgoing,
-           let amount = MessageBubbleView.paymentCardParts(for: message), amount.token == nil {
+           let amount = MessageBubbleView.paymentCardParts(for: message), amount.tokenSymbol == nil {
             Task { @MainActor in
                 let isTip = await KaPostTipLedger.shared.tipPostId(txId: message.txId) != nil
                 InAppBanner.post(

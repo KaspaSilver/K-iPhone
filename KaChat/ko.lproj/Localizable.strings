@@ -4050,3 +4050,9 @@
 "Opened your gift." = "선물을 열었어요.";
 "Joined K with your invite." = "내 초대로 K에 가입했어요.";
 "Invited you to K." = "K에 초대했어요.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "일반 Kaspa 주소.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "누군가 내 게시물에 좋아요, 답글, 공유를 하거나 지갑에 Kaspa가 들어오면 여기에 표시됩니다.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "스왑은 K가 운영하지 않는 서비스를 사용합니다. 계속하기 전에 읽고 동의하세요.";
+"Pay with another coin, like Bitcoin or USDT." = "비트코인이나 USDT 같은 다른 코인으로 결제하세요.";

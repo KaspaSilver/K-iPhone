@@ -91,7 +91,7 @@ struct ShareProfileSheet: View {
                 title: ContactsManager.shared.displayName(for: address),
                 address: address,
                 addressLabel: AppLocalization.string("Chatting Address"),
-                notes: [ReceiveNotes.kaspaAndKusdt],
+                notes: [ReceiveNotes.kaspaOnly],
                 icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
             )
             .safeAreaInset(edge: .bottom) {
@@ -913,7 +913,7 @@ struct ChattingAddressQRView: View {
             balanceLine: showsBalance ? balanceSompi.map(KaspaUnit.groupedAmount) : nil,
             privacyNote: ReceiveNotes.chattingAddress,
             notes: [
-                ReceiveNotes.kaspaAndKusdt,
+                ReceiveNotes.kaspaOnly,
                 // Looked up, not shown verbatim - it read English in every language.
                 ReceiveNote(kind: .info, text: AppLocalization.string(subtitle)),
             ],
@@ -2410,8 +2410,8 @@ enum ProfileQRCodeCache {
 // MARK: - Profile Help screen
 
 /// All the app's guides in one place, reached from Settings > Help & About: the first-run Welcome
-/// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names and kUSDT
-/// guides (back 2026-11-21).
+/// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names
+/// guide (back 2026-11-21; its kUSDT Guide went with Trestly, 2026-12-07).
 struct HelpGuidesSection: View {
     let onWelcomeGuide: () -> Void
     /// KaPay's .kachat Names Guide (back 2026-11-21 with the .kachat market), full screen.
@@ -2426,7 +2426,7 @@ struct HelpGuidesSection: View {
                 ) {
                     onWelcomeGuide()
                 }
-                // KaPay's two guides (2026-11-21, all-in-one)
+                // KaPay's guide (2026-11-21, all-in-one)
                 helpRow(
                     icon: "person.text.rectangle",
                     title: ".kachat Names Guide",
@@ -2436,13 +2436,6 @@ struct HelpGuidesSection: View {
                 }
                 .fullScreenCover(isPresented: $showKachatSetupGuide) {
                     KachatSetupGuideView { showKachatSetupGuide = false }
-                }
-                NavigationLink {
-                    TokenGuideView()
-                } label: {
-                    helpRowLabel(icon: "dollarsign.circle", title: "kUSDT Guide",
-                                 subtitle: "What kUSDT is, where it lives, and how sending and swapping work.",
-                                 showsChevron: false)
                 }
             }
     }
@@ -2609,8 +2602,8 @@ struct TestnetFaucetClaimButton: View {
 }
 
 /// The page's reload, for the refresh button at the top right of every in-app website (owner,
-/// 2026-11-26): `InAppBrowserScreen` (Websites, Kasshi, the explorer, the faucet) and
-/// `TrestlyWebView` (Trestly, Buy Kaspa). The web view registers itself when it's made.
+/// 2026-11-26): `InAppBrowserScreen` (Websites, Kasshi, the explorer, the faucet). The web view
+/// registers itself when it's made.
 @MainActor
 final class WebPageReloader: ObservableObject {
     weak var webView: WKWebView?

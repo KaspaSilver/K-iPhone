@@ -685,8 +685,12 @@ final class InviteManager: ObservableObject {
             throw Failure.gone
         }
         let transaction = try contracts.open(coins: Array(held.prefix(10)), linkKey: link.claimKey, to: target)
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction)
         // known before the network says so: never "Received Kaspa" of its own
-        AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
+        AddressActivityNotifier.shared.markOwnTransaction(txId)
+        // cancelled back to the shared pot by this phone: its push (`gift_opened`) is no news, never "opened"
+        // (owner, 2026-12-07)
+        if target == potAddress { GiftLinkWatch.noteTakenBack(txId) }
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
         } catch {
@@ -759,7 +763,10 @@ final class InviteManager: ObservableObject {
         guard let old = try? await coins(at: contracts.linkScript(key: link.key)).first(where: { $0.amount >= InviteContracts.givenSompi && $0.blockDaaScore + contracts.linkBack < now }),
               let address = link.address else { return }
         do {
-            _ = try await NodePoolService.shared.submitTransaction(try contracts.linkGoesBack(coin: old, key: link.key), allowOrphan: false, escalateOrphan: false)
+            let back = try contracts.linkGoesBack(coin: old, key: link.key)
+            // gone back to the pot on its own: no "opened" for it (owner, 2026-12-07)
+            GiftLinkWatch.noteTakenBack(KasiaTransactionBuilder.computeTransactionId(back))
+            _ = try await NodePoolService.shared.submitTransaction(back, allowOrphan: false, escalateOrphan: false)
             spent[Self.id(old)] = Date()
             justSent[address] = (.returned(old.amount), Date())
             states[address] = .returned(old.amount)

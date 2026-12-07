@@ -92,8 +92,6 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
         .toast(message: toastMessage)
         .task(id: address) {
             guard !address.isEmpty else { qrImage = nil; return }
-            // a token sent here is noticed by kUSDT's regular look (it watches shown addresses)
-            TokenWallet.shared.noteReceiveAddressShown(address)
             // drawn off the main thread, so the sheet slides up without a hitch
             let text = address
             let image = await Task.detached(priority: .userInitiated) { Self.qrImage(for: text) }.value
@@ -309,13 +307,7 @@ enum ReceiveNotes {
     static var quantumAddress: ReceiveNote {
         ReceiveNote(kind: .quantum, text: AppLocalization.string("A quantum-resistant address: its key stays hidden until it spends."))
     }
-    static var kaspaAndKusdt: ReceiveNote {
-        ReceiveNote(kind: .allowed, text: AppLocalization.string("Kaspa, and kUSDT on Kaspa, can be sent here."))
-    }
     static var kaspaOnly: ReceiveNote {
         ReceiveNote(kind: .allowed, text: AppLocalization.string("Only Kaspa can be sent here."))
-    }
-    static var noKusdtOnQuantum: ReceiveNote {
-        ReceiveNote(kind: .warning, text: AppLocalization.string("Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one."))
     }
 }

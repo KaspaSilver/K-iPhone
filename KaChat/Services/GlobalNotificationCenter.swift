@@ -23,7 +23,8 @@ final class GlobalNotificationCenter: ObservableObject {
             /// offer, a sale. In the bell since 2026-11-27 (owner: "make sure no one misses it");
             /// `targetId` is the name, and a tap opens it.
             case kachat
-            /// A token received (kUSDT); `targetId` is the token's id.
+            /// A token received (kUSDT, until Trestly closed on 2026-12-07): no longer recorded,
+            /// kept so rows saved before still decode and show.
             case token
             /// Someone @'d you in a public chat or a group (owner, 2026-11-25: every mention is in
             /// the bell). `targetId` is "room:<name>|<txid>" or "group:<id>|<txid>".
@@ -376,12 +377,11 @@ final class GlobalNotificationCenter: ObservableObject {
                 }
             }
         case .token:
-            // the token's Manage screen, on the Wallet tab
+            // kUSDT has no screen any more: the Wallet tab
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                TokenRoute.pending = target.isEmpty ? WalletToken.kusdt.id : target
+                PendingTabRoute.pending = .wallet
                 NotificationCenter.default.post(name: .openProfile, object: nil)
-                NotificationCenter.default.post(name: .openToken, object: nil)
             }
         }
     }

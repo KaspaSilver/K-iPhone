@@ -718,6 +718,10 @@ class NotificationService: UNNotificationServiceExtension {
         // only a link this phone's account gave: another account's registration (an unregister that timed out after a
         // switch) says nothing under this one (audit 2026-12-07 L13)
         guard links?[address] != nil else { return false }
+        // Sent back by this phone (a gift taken back, an invite cancelled or gone back), or paid into the shared invite
+        // pot: never "opened", checked before anything else (owner, 2026-12-07: a cancelled invite read as opened)
+        if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) { return false }
+        if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let isInvite = links?[address] == "invite"
         // the largest output going home, never any: the opener picks the outputs (Desktop's audit 2026-12-07 L8)
         if let own = getWalletAddress()?.lowercased(), paid.max(by: { $0.sompi < $1.sompi })?.address == own {
@@ -2254,8 +2258,6 @@ class NotificationService: UNNotificationServiceExtension {
         let type: String
         let amountSompi: UInt64?
         let address: String?
-        /// `token_payment_notice` only: which token ("kusdt").
-        let token: String?
     }
 
     private func parsePoolEnvelope(_ content: String) -> PushPoolEnvelope? {
@@ -2273,8 +2275,8 @@ class NotificationService: UNNotificationServiceExtension {
 
     private func isSilentPoolEnvelope(_ content: String) -> Bool {
         guard let parsed = parsePoolEnvelope(content) else { return false }
-        // a token payment's notice (Send Dollars) is announced the same way
-        if parsed.type == "payment_notice" || parsed.type == "token_payment_notice" {
+        // a token payment's notice (kUSDT, gone with Trestly on 2026-12-07) is silent: K drops it
+        if parsed.type == "payment_notice" {
             return !isNoticeForOurChattingAddress(parsed)
         }
         return true
@@ -2288,14 +2290,7 @@ class NotificationService: UNNotificationServiceExtension {
     /// No amount: it is only what the sender claims, and the app checks it against the chain
     /// before the chat shows one (IOS-080).
     private func paymentNoticePreviewText(for content: String) -> String? {
-        guard let parsed = parsePoolEnvelope(content),
-              parsed.type == "payment_notice" || parsed.type == "token_payment_notice" else { return nil }
-        // A dollar payment in a chat (Send Dollars) reads like a Kaspa one, under the sender's
-        // name: "Sent you kUSDT". No amount: it is only the sender's claim until the app checks
-        // the coin on chain (its own banner then says the amount).
-        if parsed.type == "token_payment_notice", parsed.token?.lowercased() == "kusdt" {
-            return String(format: localizedPushString("Sent you %@", comment: "Push body for a token payment in a chat; the title is who sent it"), "kUSDT")
-        }
+        guard let parsed = parsePoolEnvelope(content), parsed.type == "payment_notice" else { return nil }
         return localizedPushString("Received payment", comment: "Push body for incoming payment")
     }
 

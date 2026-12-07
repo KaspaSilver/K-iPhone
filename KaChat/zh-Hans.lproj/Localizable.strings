@@ -4050,3 +4050,9 @@
 "Opened your gift." = "打开了你的礼物。";
 "Joined K with your invite." = "通过你的邀请加入了 K。";
 "Invited you to K." = "邀请你加入了 K。";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "一个普通的 Kaspa 地址。";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "当有人点赞、回复或分享你的帖子，或有 Kaspa 到达你的钱包时，会显示在这里。";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "兑换使用一项并非由 K 运营的服务。继续之前，请阅读并同意。";
+"Pay with another coin, like Bitcoin or USDT." = "用其他币付款，例如比特币或 USDT。";

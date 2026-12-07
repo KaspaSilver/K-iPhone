@@ -1234,7 +1234,7 @@ struct ColdStorageDetailView: View {
 /// White-background QR display for a single Cold Storage address, matching the same visual
 /// treatment as ManageAddressesView's SpendingAddressQRView.
 /// A Cold Storage address's receive page, on the shared receive screen (`AddressReceiveView`). Its
-/// key is on the KasSigner, which signs Kaspa only, so kUSDT isn't for here.
+/// key is on the KasSigner.
 private struct ColdStorageAddressQRView: View {
     let entry: ColdStorageAddressEntry
     @Environment(\.dismiss) private var dismiss
@@ -1249,7 +1249,6 @@ private struct ColdStorageAddressQRView: View {
                 privacyNote: ReceiveNote(kind: .info, text: AppLocalization.string("A Cold Storage address: its key is on your KasSigner, never on this phone.")),
                 notes: [
                     ReceiveNotes.kaspaOnly,
-                    ReceiveNote(kind: .warning, text: AppLocalization.string("Don't send kUSDT here: Cold Storage can't move it.")),
                 ],
                 icon: { KaspaLogoIcon() }
             )

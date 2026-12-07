@@ -1256,16 +1256,12 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // contact-address branch below (it would stage a bogus pendingChatNavigation). A receipt
         // lands on Wallet, which shows the addresses and balances. `PendingTabRoute`
         // covers the cold start, where the post below has no observer yet.
-        // A "Received kUSDT" notification: that token's Manage screen, on the Wallet tab.
-        // `TokenRoute` and `PendingTabRoute` cover the cold start, where the posts have no
-        // observer yet.
-        if threadIdentifier == TokenWallet.notificationThread {
-            let token = response.notification.request.content.userInfo["token"] as? String
+        // A "Received kUSDT" notification an older build left (kUSDT left K with Trestly,
+        // 2026-12-07): the Wallet tab, never a chat. `PendingTabRoute` covers the cold start.
+        if threadIdentifier == "token-received" {
             Task { @MainActor in
-                TokenRoute.pending = token ?? WalletToken.kusdt.id
                 PendingTabRoute.pending = .wallet
                 NotificationCenter.default.post(name: .openProfile, object: nil)
-                NotificationCenter.default.post(name: .openToken, object: nil)
             }
             completionHandler()
             return
@@ -1372,12 +1368,6 @@ enum PendingTabRoute {
     static var pending: AppTab?
 }
 
-/// The token a tapped "Received" token notification opens (`TokenManageView`), for the Wallet tab
-/// to take. Survives a cold start, where the post has no observer yet.
-enum TokenRoute {
-    static var pending: String?
-}
-
 /// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
 /// the tab opens it once it shows.
 /// Gift Requests asked for (a request's notification) before Wallet was there to open it.
@@ -1411,7 +1401,6 @@ enum PendingRoutes {
         GiftsRoute.pending = false
         GiftRequestRoute.pending = false
         MoneyRulesRoute.pending = false
-        TokenRoute.pending = nil
         PendingTabRoute.pending = nil
         OwnAddressRoute.pending = nil
         PublicChatJumpRoute.pending = nil
@@ -1783,8 +1772,6 @@ extension Notification.Name {
     static let openGifts = Notification.Name("openGifts")
     /// A "Received" notification for one of your addresses was tapped: `OwnAddressRoute.pending`.
     static let openOwnAddress = Notification.Name("openOwnAddress")
-    /// A token's Manage screen (a "Received kUSDT" notification): `TokenRoute.pending` names it.
-    static let openToken = Notification.Name("openToken")
     /// A screen inside a dock tab (`InsideTabRoute`).
     static let openInsideTab = Notification.Name("openInsideTab")
     static let openGroup = Notification.Name("openGroup")

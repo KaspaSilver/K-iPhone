@@ -205,12 +205,12 @@ enum ExplorerAPI {
 
     // MARK: Reading what a transaction is
 
-    /// kUSDT's and its pool's covenant ids as hex, made once per network rather than for every
-    /// transaction (audit 2026-11-25 E1).
-    private static let mainnetKusdt = (pool: Kusdt.deployment(for: .mainnet).poolId.hexString,
-                                       token: Kusdt.deployment(for: .mainnet).covenantId.hexString)
-    private static let testnetKusdt = (pool: Kusdt.deployment(for: .testnet).poolId.hexString,
-                                       token: Kusdt.deployment(for: .testnet).covenantId.hexString)
+    /// kUSDT's and its pool's covenant ids as hex (kusdt-open's deployments), so past kUSDT
+    /// transactions keep their label after kUSDT left K with Trestly (2026-12-07).
+    private static let mainnetKusdt = (pool: "28e7758e6fc0e2054cceb7f87f9da44a53accfa0a1795c8075c80fb99c83aaad",
+                                       token: "50b3477e7368d0c5bfbd64483b4607350ec411377972f33e40b2d4b6d1513fd3")
+    private static let testnetKusdt = (pool: "99445008e36139d0a57040f562414e298a3022fb739c0e9374b1dbb9f4c42171",
+                                       token: "a1d9fd1347128011ad0036b077949d63274d5d3b8ac8351776c30c945ef2c2fb")
 
     /// How much of a payload the lists read for its kind: K's prefixes, an action and a room's
     /// name all fit in its first 128 bytes, so a 100 KB photo isn't decoded to label a row.
@@ -455,7 +455,6 @@ enum ExplorerAPI {
         async let balance = get(BalanceAnswer.self, "/addresses/\(address)/balance")
         async let count = try? get(CountAnswer.self, "/addresses/\(address)/transactions-count")
         async let page = addressPage(address, before: nil, limit: firstAddressPage)
-        async let kusdt = try? KusdtBalances.fetch(address: address).units
         async let identity = KachatNamesRegistry.shared.refreshIdentity(address: address)
         let (txs, next) = try await page
         // received and sent over the last 30 days, from the history page (complete when it
@@ -472,7 +471,6 @@ enum ExplorerAPI {
             address: address,
             username: (await identity)?.label.map(KachatNameLabel.display),
             balance: try await balance.balance,
-            kusdtUnits: await kusdt,
             received30d: received,
             sent30d: sent,
             summaryCoversMonth: coversMonth,

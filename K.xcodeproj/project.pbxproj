@@ -14,22 +14,9 @@
 		MSGN00000000000000000001 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
 		MSGN00000000000000000002 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
 		KUSDTBFIL000000000000902 /* AddressBalanceCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000901 /* AddressBalanceCard.swift */; };
-		KUSDTBFIL000000000000003 /* Kusdt.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000002 /* Kusdt.swift */; };
-		KUSDTBFIL000000000000005 /* KusdtBalances.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000004 /* KusdtBalances.swift */; };
-		KUSDTBFIL000000000000007 /* KusdtCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000006 /* KusdtCore.swift */; };
-		KUSDTBFIL000000000000009 /* KusdtTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000008 /* KusdtTransfer.swift */; };
-		KUSDTBFIL000000000000012 /* WalletTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000011 /* WalletTokens.swift */; };
-		KUSDTBFIL000000000000014 /* TokenViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000013 /* TokenViews.swift */; };
-		KUSDTBFIL000000000000016 /* TokenManageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000015 /* TokenManageViews.swift */; };
-		KUSDTBFIL000000000000018 /* TokenSendView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000017 /* TokenSendView.swift */; };
-		KUSDTBFIL000000000000020 /* TokenCombineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000019 /* TokenCombineView.swift */; };
 		KUSDTBFIL000000000000022 /* SendAssetChooser.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000021 /* SendAssetChooser.swift */; };
 		KUSDTBFIL000000000000024 /* TokenSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000023 /* TokenSupport.swift */; };
-		KUSDTBFIL000000000000027 /* kusdt-core.html in Resources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000026 /* kusdt-core.html */; };
-		KUSDTBFIL000000000000029 /* kusdt_wasm.js.txt in Resources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000028 /* kusdt_wasm.js.txt */; };
-		KUSDTBFIL000000000000031 /* kusdt_wasm_bg.wasm in Resources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000030 /* kusdt_wasm_bg.wasm */; };
 		KUSDTBFIL000000000000033 /* AddressReceiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000032 /* AddressReceiveView.swift */; };
-		KUSDTBFIL000000000000035 /* kusdt-kcc20-template.json in Resources */ = {isa = PBXBuildFile; fileRef = KUSDTFREF000000000000034 /* kusdt-kcc20-template.json */; };
 		AB0B00042E8F000100000001 /* AddressBookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0B00032E8F000100000001 /* AddressBookView.swift */; };
 		AB0B00022E8F000100000001 /* AddressBookManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB0B00012E8F000100000001 /* AddressBookManager.swift */; };
 		KCM0002B000000000000001 /* KachatNamesLiveViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KCM0002A000000000000001 /* KachatNamesLiveViews.swift */; };
@@ -107,7 +94,6 @@
 		E81000232D4C000100000012 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000222D4C000100000012 /* MainTabView.swift */; };
 		E81000292D4C000100000015 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000282D4C000100000015 /* SettingsViewModel.swift */; };
 		E810002F2D4C000100000018 /* CryptoUtils.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810002E2D4C000100000018 /* CryptoUtils.swift */; };
-		KBUY0001B00000000000001 /* EthereumCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBUY0001A00000000000001 /* EthereumCrypto.swift */; };
 		E81000332D4C00010000001A /* AddContactView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000322D4C00010000001A /* AddContactView.swift */; };
 		E81000352D4C00010000001B /* MessageBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000342D4C00010000001B /* MessageBubbleView.swift */; };
 		GFTB00000000000000000003 /* KaspaGiftViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = GFTF00000000000000000003 /* KaspaGiftViews.swift */; };
@@ -226,15 +212,6 @@
 		KNMSBF8F2039F10BDDE6F76E /* KachatHelpView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KNMSFBA3EADB34641D367F2B /* KachatHelpView.swift */; };
 		KFEE0STATS0BUILDFILE0001 /* KachatFeeStatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KFEE0STATS0FILEREF000001 /* KachatFeeStatsView.swift */; };
 		KPEDB0BE524EFF38D05C5C68 /* KachatProfileEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPEDF10D994711C9A1C5B292 /* KachatProfileEditorView.swift */; };
-		TRSTB546979518F5194AF697 /* KusdtWalletRelays.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTF11678887B12CB3FE87D /* KusdtWalletRelays.swift */; };
-		TRSTBE271E75C8A92F78F886 /* TrestlyProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTFE5E6C7543C38BAE7D55 /* TrestlyProvider.swift */; };
-		KBUY0003B00000000000001 /* CardBuy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBUY0003A00000000000001 /* CardBuy.swift */; };
-		KBUY0002B00000000000001 /* EthereumAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBUY0002A00000000000001 /* EthereumAccount.swift */; };
-		TRSTB6269077EC0D7E09A604 /* BuyStablecoinsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTF033EB52A30BC16CD96E /* BuyStablecoinsSheet.swift */; };
-		KBUY0004B00000000000001 /* BuyKaspaViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = KBUY0004A00000000000001 /* BuyKaspaViews.swift */; };
-		TRSTB3E82952E5005BC87DA0 /* TrestlyApprovalSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTFC7BC3004B39D3EBBE63 /* TrestlyApprovalSheet.swift */; };
-		TRSTBF96D14850519233B14F /* TokenGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = TRSTF39FAE3B81E73982BEF8 /* TokenGuideView.swift */; };
-		TRSTBB65F64C8D27858EEF36 /* kusdt-wallet.js.txt in Resources */ = {isa = PBXBuildFile; fileRef = TRSTF2DAAE2617D5C8CCE81B /* kusdt-wallet.js.txt */; };
 		KPSTB62B6BA64F3F4C8866EC /* KaPostsDockCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTFEF2C55E85C025092A5C /* KaPostsDockCopy.swift */; };
 		KPSTB72BDAD0A332924CAADB /* KaPostsSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF7CED3C2EC37D16B1885 /* KaPostsSearchView.swift */; };
 		KPSTB296BB91B40809636E13 /* KaPostsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = KPSTF3E1EDD9B8461789C47E /* KaPostsSettingsView.swift */; };
@@ -290,7 +267,6 @@
 		SWPB6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift */; };
 		SWPB7D656481ADC6CE7FDE26 /* SwapService.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7D656481ADC6CE7FDE26 /* SwapService.swift */; };
 		SWPB640915434456890E959D /* SwapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF640915434456890E959D /* SwapView.swift */; };
-		SWPB02F40588D5EF1BF904D3 /* TrestlyTrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF02F40588D5EF1BF904D3 /* TrestlyTrade.swift */; };
 		SWPB69C1DF314D4C7C529F68 /* ArcadeEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */; };
 		SWPB33C72D4CF80939A90C29 /* ArcadeServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF33C72D4CF80939A90C29 /* ArcadeServices.swift */; };
 		SWPB7A02603BDE2024404229 /* ArcadeViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7A02603BDE2024404229 /* ArcadeViews.swift */; };
@@ -353,22 +329,9 @@
 		RULF00000000000000000001 /* WaitingPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriod.swift; sourceTree = "<group>"; };
 		MSGNF0000000000000000001 /* MessageNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageNotification.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000901 /* AddressBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBalanceCard.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000002 /* Kusdt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Kusdt.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000004 /* KusdtBalances.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtBalances.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000006 /* KusdtCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtCore.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000008 /* KusdtTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtTransfer.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000011 /* WalletTokens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletTokens.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000013 /* TokenViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenViews.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000015 /* TokenManageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenManageViews.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000017 /* TokenSendView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenSendView.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000019 /* TokenCombineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenCombineView.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000021 /* SendAssetChooser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SendAssetChooser.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000023 /* TokenSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenSupport.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000026 /* kusdt-core.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = "kusdt-core.html"; sourceTree = "<group>"; };
-		KUSDTFREF000000000000028 /* kusdt_wasm.js.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = kusdt_wasm.js.txt; sourceTree = "<group>"; };
-		KUSDTFREF000000000000030 /* kusdt_wasm_bg.wasm */ = {isa = PBXFileReference; lastKnownFileType = file; path = kusdt_wasm_bg.wasm; sourceTree = "<group>"; };
 		KUSDTFREF000000000000032 /* AddressReceiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressReceiveView.swift; sourceTree = "<group>"; };
-		KUSDTFREF000000000000034 /* kusdt-kcc20-template.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "kusdt-kcc20-template.json"; sourceTree = "<group>"; };
 		AB0B00032E8F000100000001 /* AddressBookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBookView.swift; sourceTree = "<group>"; };
 		AB0B00012E8F000100000001 /* AddressBookManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBookManager.swift; sourceTree = "<group>"; };
 		KCM0002A000000000000001 /* KachatNamesLiveViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatNamesLiveViews.swift; sourceTree = "<group>"; };
@@ -449,7 +412,6 @@
 		E81000222D4C000100000012 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 		E81000282D4C000100000015 /* SettingsViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsViewModel.swift; sourceTree = "<group>"; };
 		E810002E2D4C000100000018 /* CryptoUtils.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoUtils.swift; sourceTree = "<group>"; };
-		KBUY0001A00000000000001 /* EthereumCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EthereumCrypto.swift; sourceTree = "<group>"; };
 		E81000322D4C00010000001A /* AddContactView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddContactView.swift; sourceTree = "<group>"; };
 		E81000342D4C00010000001B /* MessageBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageBubbleView.swift; sourceTree = "<group>"; };
 		GFTF00000000000000000003 /* KaspaGiftViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaGiftViews.swift; sourceTree = "<group>"; };
@@ -601,15 +563,6 @@
 		KNMSFBA3EADB34641D367F2B /* KachatHelpView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatHelpView.swift; sourceTree = "<group>"; };
 		KFEE0STATS0FILEREF000001 /* KachatFeeStatsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatFeeStatsView.swift; sourceTree = "<group>"; };
 		KPEDF10D994711C9A1C5B292 /* KachatProfileEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KachatProfileEditorView.swift; sourceTree = "<group>"; };
-		TRSTF11678887B12CB3FE87D /* KusdtWalletRelays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KusdtWalletRelays.swift; sourceTree = "<group>"; };
-		TRSTFE5E6C7543C38BAE7D55 /* TrestlyProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrestlyProvider.swift; sourceTree = "<group>"; };
-		KBUY0003A00000000000001 /* CardBuy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardBuy.swift; sourceTree = "<group>"; };
-		KBUY0002A00000000000001 /* EthereumAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EthereumAccount.swift; sourceTree = "<group>"; };
-		TRSTF033EB52A30BC16CD96E /* BuyStablecoinsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuyStablecoinsSheet.swift; sourceTree = "<group>"; };
-		KBUY0004A00000000000001 /* BuyKaspaViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BuyKaspaViews.swift; sourceTree = "<group>"; };
-		TRSTFC7BC3004B39D3EBBE63 /* TrestlyApprovalSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrestlyApprovalSheet.swift; sourceTree = "<group>"; };
-		TRSTF39FAE3B81E73982BEF8 /* TokenGuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenGuideView.swift; sourceTree = "<group>"; };
-		TRSTF2DAAE2617D5C8CCE81B /* kusdt-wallet.js.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = kusdt-wallet.js.txt; sourceTree = "<group>"; };
 		KPSTFEF2C55E85C025092A5C /* KaPostsDockCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsDockCopy.swift; sourceTree = "<group>"; };
 		KPSTF7CED3C2EC37D16B1885 /* KaPostsSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsSearchView.swift; sourceTree = "<group>"; };
 		KPSTF3E1EDD9B8461789C47E /* KaPostsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaPostsSettingsView.swift; sourceTree = "<group>"; };
@@ -665,7 +618,6 @@
 		SWPF6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeNowAPIClient.swift; sourceTree = "<group>"; };
 		SWPF7D656481ADC6CE7FDE26 /* SwapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapService.swift; sourceTree = "<group>"; };
 		SWPF640915434456890E959D /* SwapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapView.swift; sourceTree = "<group>"; };
-		SWPF02F40588D5EF1BF904D3 /* TrestlyTrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrestlyTrade.swift; sourceTree = "<group>"; };
 		SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeEngines.swift; sourceTree = "<group>"; };
 		SWPF33C72D4CF80939A90C29 /* ArcadeServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeServices.swift; sourceTree = "<group>"; };
 		SWPF7A02603BDE2024404229 /* ArcadeViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeViews.swift; sourceTree = "<group>"; };
@@ -741,50 +693,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		KUSDTGRUP000000000000001 /* Tokens */ = {
-			isa = PBXGroup;
-			children = (
-				SWPF02F40588D5EF1BF904D3 /* TrestlyTrade.swift */,
-				TRSTFE5E6C7543C38BAE7D55 /* TrestlyProvider.swift */,
-				KBUY0003A00000000000001 /* CardBuy.swift */,
-				KBUY0002A00000000000001 /* EthereumAccount.swift */,
-				TRSTF11678887B12CB3FE87D /* KusdtWalletRelays.swift */,
-				KUSDTFREF000000000000002 /* Kusdt.swift */,
-				KUSDTFREF000000000000004 /* KusdtBalances.swift */,
-				KUSDTFREF000000000000006 /* KusdtCore.swift */,
-				KUSDTFREF000000000000008 /* KusdtTransfer.swift */,
-			);
-			path = Tokens;
-			sourceTree = "<group>";
-		};
 		KUSDTGRUP000000000000010 /* Tokens */ = {
 			isa = PBXGroup;
 			children = (
 				SWPF640915434456890E959D /* SwapView.swift */,
-				TRSTF39FAE3B81E73982BEF8 /* TokenGuideView.swift */,
-				TRSTFC7BC3004B39D3EBBE63 /* TrestlyApprovalSheet.swift */,
-				TRSTF033EB52A30BC16CD96E /* BuyStablecoinsSheet.swift */,
-				KBUY0004A00000000000001 /* BuyKaspaViews.swift */,
-				KUSDTFREF000000000000011 /* WalletTokens.swift */,
-				KUSDTFREF000000000000013 /* TokenViews.swift */,
-				KUSDTFREF000000000000015 /* TokenManageViews.swift */,
-				KUSDTFREF000000000000017 /* TokenSendView.swift */,
-				KUSDTFREF000000000000019 /* TokenCombineView.swift */,
 				KUSDTFREF000000000000021 /* SendAssetChooser.swift */,
 				KUSDTFREF000000000000023 /* TokenSupport.swift */,
 			);
 			path = Tokens;
-			sourceTree = "<group>";
-		};
-		KUSDTGRUP000000000000025 /* KusdtCore */ = {
-			isa = PBXGroup;
-			children = (
-				TRSTF2DAAE2617D5C8CCE81B /* kusdt-wallet.js.txt */,
-				KUSDTFREF000000000000026 /* kusdt-core.html */,
-				KUSDTFREF000000000000028 /* kusdt_wasm.js.txt */,
-				KUSDTFREF000000000000030 /* kusdt_wasm_bg.wasm */,
-			);
-			path = KusdtCore;
 			sourceTree = "<group>";
 		};
 		KCNMGRP00000000000000001 /* KachatNames */ = {
@@ -959,7 +875,6 @@
 				CH0002A0000000000000001 /* ChessGameService.swift */,
 				LPRVA0000000000000001 /* LinkPreviewService.swift */,
 				KCNMGRP00000000000000001 /* KachatNames */,
-				KUSDTGRUP000000000000001 /* Tokens */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -1012,7 +927,6 @@
 				PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */,
 				PORTF28275F65F6ECD47C84C /* Base58.swift */,
 				E810002E2D4C000100000018 /* CryptoUtils.swift */,
-				KBUY0001A00000000000001 /* EthereumCrypto.swift */,
 				APLC00010000000000000BF2 /* AppLocalization.swift */,
 				DA0001A0000000000000001 /* DeviceAuth.swift */,
 				IMGP00010001000000000001 /* ImagePrep.swift */,
@@ -1043,8 +957,6 @@
 				GEOIP00012F90000100000001 /* geoip-lite.json */,
 				KCNMRES00000000000000001 /* kachat-names-testnet-10.json */,
 				KCNMRES00000000000000003 /* kachat-names-mainnet.json */,
-				KUSDTFREF000000000000034 /* kusdt-kcc20-template.json */,
-				KUSDTGRUP000000000000025 /* KusdtCore */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -1436,17 +1348,12 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				TRSTBB65F64C8D27858EEF36 /* kusdt-wallet.js.txt in Resources */,
 				E81000052D4C000100000003 /* Assets.xcassets in Resources */,
 				PRIV00010001000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 				ENGL00012F70000100000002 /* english.txt in Resources */,
 				GEOIP00012F90000100000002 /* geoip-lite.json in Resources */,
 				KCNMRES00000000000000002 /* kachat-names-testnet-10.json in Resources */,
 				KCNMRES00000000000000004 /* kachat-names-mainnet.json in Resources */,
-				KUSDTBFIL000000000000027 /* kusdt-core.html in Resources */,
-				KUSDTBFIL000000000000029 /* kusdt_wasm.js.txt in Resources */,
-				KUSDTBFIL000000000000031 /* kusdt_wasm_bg.wasm in Resources */,
-				KUSDTBFIL000000000000035 /* kusdt-kcc20-template.json in Resources */,
 				L10N000300000001 /* Localizable.strings in Resources */,
 				IPLS000300000001 /* InfoPlist.strings in Resources */,
 			);
@@ -1584,7 +1491,6 @@
 				SWPB7A02603BDE2024404229 /* ArcadeViews.swift in Sources */,
 				SWPB33C72D4CF80939A90C29 /* ArcadeServices.swift in Sources */,
 				SWPB69C1DF314D4C7C529F68 /* ArcadeEngines.swift in Sources */,
-				SWPB02F40588D5EF1BF904D3 /* TrestlyTrade.swift in Sources */,
 				SWPB640915434456890E959D /* SwapView.swift in Sources */,
 				SWPB7D656481ADC6CE7FDE26 /* SwapService.swift in Sources */,
 				SWPB6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift in Sources */,
@@ -1640,14 +1546,6 @@
 				KPSTB296BB91B40809636E13 /* KaPostsSettingsView.swift in Sources */,
 				KPSTB72BDAD0A332924CAADB /* KaPostsSearchView.swift in Sources */,
 				KPSTB62B6BA64F3F4C8866EC /* KaPostsDockCopy.swift in Sources */,
-				TRSTBF96D14850519233B14F /* TokenGuideView.swift in Sources */,
-				TRSTB3E82952E5005BC87DA0 /* TrestlyApprovalSheet.swift in Sources */,
-				TRSTB6269077EC0D7E09A604 /* BuyStablecoinsSheet.swift in Sources */,
-				KBUY0004B00000000000001 /* BuyKaspaViews.swift in Sources */,
-				TRSTBE271E75C8A92F78F886 /* TrestlyProvider.swift in Sources */,
-				KBUY0003B00000000000001 /* CardBuy.swift in Sources */,
-				KBUY0002B00000000000001 /* EthereumAccount.swift in Sources */,
-				TRSTB546979518F5194AF697 /* KusdtWalletRelays.swift in Sources */,
 				KPEDB0BE524EFF38D05C5C68 /* KachatProfileEditorView.swift in Sources */,
 				KNMSBF8F2039F10BDDE6F76E /* KachatHelpView.swift in Sources */,
 				KFEE0STATS0BUILDFILE0001 /* KachatFeeStatsView.swift in Sources */,
@@ -1765,7 +1663,6 @@
 				E81000292D4C000100000015 /* SettingsViewModel.swift in Sources */,
 				DTAL00010001000100000001 /* DeterministicAlias.swift in Sources */,
 				E810002F2D4C000100000018 /* CryptoUtils.swift in Sources */,
-				KBUY0001B00000000000001 /* EthereumCrypto.swift in Sources */,
 				APLC00010000000000000BF1 /* AppLocalization.swift in Sources */,
 				DA0001B0000000000000001 /* DeviceAuth.swift in Sources */,
 				IMGP00010001000100000001 /* ImagePrep.swift in Sources */,
@@ -1823,15 +1720,6 @@
 				BCAR00010001000100000001 /* VoiceNoteRecorder.swift in Sources */,
 				CMRS00010001000100000001 /* ComposerMediaRoute.swift in Sources */,
 				KUSDTBFIL000000000000902 /* AddressBalanceCard.swift in Sources */,
-				KUSDTBFIL000000000000003 /* Kusdt.swift in Sources */,
-				KUSDTBFIL000000000000005 /* KusdtBalances.swift in Sources */,
-				KUSDTBFIL000000000000007 /* KusdtCore.swift in Sources */,
-				KUSDTBFIL000000000000009 /* KusdtTransfer.swift in Sources */,
-				KUSDTBFIL000000000000012 /* WalletTokens.swift in Sources */,
-				KUSDTBFIL000000000000014 /* TokenViews.swift in Sources */,
-				KUSDTBFIL000000000000016 /* TokenManageViews.swift in Sources */,
-				KUSDTBFIL000000000000018 /* TokenSendView.swift in Sources */,
-				KUSDTBFIL000000000000020 /* TokenCombineView.swift in Sources */,
 				KUSDTBFIL000000000000022 /* SendAssetChooser.swift in Sources */,
 				KUSDTBFIL000000000000024 /* TokenSupport.swift in Sources */,
 				KUSDTBFIL000000000000033 /* AddressReceiveView.swift in Sources */,

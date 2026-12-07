@@ -823,7 +823,7 @@ final class ColdStorageManager: ObservableObject {
     }
 
     /// "Generate More Addresses" - a SEQUENCE, not a single answer (mirrors
-    /// WalletManager.lowestUnusedRegularAddress): every press yields the NEXT fresh address,
+    /// WalletManager.freshReceiveAddress): every press yields the NEXT fresh address,
     /// forever. The chosen index is the lowest one that is truly unused (zero balance, no
     /// on-chain history) AND currently hidden - i.e. not already sitting in the visible list.
     /// Recycling un-hides it. An index that is already visible is never picked (that was the

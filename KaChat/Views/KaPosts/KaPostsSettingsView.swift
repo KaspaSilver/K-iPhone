@@ -64,8 +64,6 @@ struct KaPostsSettingsView: View {
     /// The default tip is typed in `tipCurrency` rather than KAS.
     @State private var tipInFiat = false
     @State private var tipCurrency: AppCurrency = .usDollar
-    /// Tip In: Kaspa, kUSDT, or nil to ask each time.
-    @State private var tipAsset: KaPostsTipAsset?
 
     /// What the amount starts at when the switch goes on: the smallest tip the network takes.
     private static var fallbackTipKas: Double { Double(instantTipMinimumSompi) / 100_000_000.0 }
@@ -135,25 +133,6 @@ struct KaPostsSettingsView: View {
     var body: some View {
             Form {
                 Section {
-                    Picker("Tip In", selection: $tipAsset) {
-                        Text("Ask Each Time").tag(KaPostsTipAsset?.none)
-                        Text(verbatim: "Kaspa").tag(KaPostsTipAsset?.some(.kaspa))
-                        Text(verbatim: WalletToken.kusdt.symbol).tag(KaPostsTipAsset?.some(.kusdt))
-                    }
-                    .onChange(of: tipAsset) { asset in
-                        guard asset != settingsViewModel.settings.kaPostsTipAssetInUse else { return }
-                        Haptics.selection()
-                        settingsViewModel.settings.kaPostsTipAsset = asset
-                        // an instant tip is always Kaspa: Ask Each Time and kUSDT turn it off
-                        if asset != .kaspa {
-                            instantTipEnabled = false
-                            settingsViewModel.settings.kaPostsDefaultTipSompi = nil
-                            settingsViewModel.settings.kaPostsDefaultTipFiat = nil
-                            settingsViewModel.settings.kaPostsDefaultTipFiatCurrency = nil
-                        }
-                        settingsViewModel.saveSettings()
-                    }
-                    if tipAsset == .kaspa {
                     Toggle("Send a default tip instantly", isOn: $instantTipEnabled)
                         .onChange(of: instantTipEnabled) { enabled in
                             if enabled {
@@ -244,8 +223,6 @@ struct KaPostsSettingsView: View {
                         // a full-width line under the amount, not one starting at the unit button
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     }
-                    }
-                    if tipAsset != .kusdt {
                     NavigationLink {
                         TipSourcePage()
                     } label: {
@@ -257,15 +234,10 @@ struct KaPostsSettingsView: View {
                                 .lineLimit(1)
                         }
                     }
-                    }
                 } header: {
                     Text("Tipping")
                 } footer: {
-                    if tipAsset == nil {
-                        Text("Tip asks whether to send Kaspa or kUSDT each time.")
-                    } else if tipAsset == .kusdt {
-                        Text("Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post.")
-                    } else if instantTipEnabled {
+                    if instantTipEnabled {
                         VStack(alignment: .leading, spacing: 6) {
                             if tipBelowMinimum {
                                 Text(verbatim: String(format: AppLocalization.string("The smallest tip the network takes is %@."),
@@ -282,7 +254,6 @@ struct KaPostsSettingsView: View {
             .onAppear {
                 let settings = settingsViewModel.settings
                 tipCurrency = settings.currency
-                tipAsset = settings.kaPostsTipAssetInUse
                 if settings.kaPostsDefaultTipFiat ?? 0 > 0 || settings.kaPostsDefaultTipSompi ?? 0 > 0 {
                     instantTipEnabled = true
                     showSavedTip()

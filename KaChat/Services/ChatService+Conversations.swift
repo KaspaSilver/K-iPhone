@@ -2609,8 +2609,8 @@ extension ChatService {
         return held
     }
 
-    /// Holds coins by "txid:index" (a Trestly swap's inputs, which aren't `UTXO`s here) for as
-    /// long as a send's own, so the next send can't pick them.
+    /// Holds coins by "txid:index" (inputs that aren't `UTXO`s here) for as long as a send's own,
+    /// so the next send can't pick them.
     func reserveOutpoints(_ keys: [String]) {
         let expiration = Date().addingTimeInterval(reservedOutpointTTL)
         for key in keys {
@@ -2619,8 +2619,7 @@ extension ChatService {
         }
     }
 
-    /// Every "txid:index" a send from this app is holding right now (kUSDT's coins aren't `UTXO`s,
-    /// so they're filtered by key: `TokenWallet.apply`, `KusdtTransfer.prepare`).
+    /// Every "txid:index" a send from this app is holding right now, by key.
     func heldOutpointKeys() -> Set<String> {
         let now = Date()
         return Set(reservedMessageOutpoints.filter { $0.value > now }.keys)

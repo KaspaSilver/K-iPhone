@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Abriu seu presente.";
 "Joined K with your invite." = "Entrou no K com seu convite.";
 "Invited you to K." = "Convidou você para o K.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "Um endereço Kaspa comum.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Quando alguém curte, responde ou compartilha suas publicações, ou chega Kaspa na sua carteira, aparece aqui.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "A troca usa um serviço que o K não opera. Leia e aceite antes de continuar.";
+"Pay with another coin, like Bitcoin or USDT." = "Pague com outra moeda, como Bitcoin ou USDT.";

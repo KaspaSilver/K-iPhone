@@ -5729,8 +5729,7 @@ struct KaPostsView: View {
                             if address != WalletManager.shared.currentWallet?.publicAddress {
                                 Button {
                                     Haptics.impact(.light)
-                                    profileTipTarget = TipTarget(address: address, tip: nil,
-                                                                 asset: settingsViewModel.settings.kaPostsTipAssetInUse)
+                                    profileTipTarget = TipTarget(address: address, tip: nil)
                                 } label: {
                                     Label {
                                         Text("Tip")
@@ -5899,7 +5898,7 @@ struct KaPostsView: View {
                 title: posterDisplayName(address),
                 address: address,
                 addressLabel: AppLocalization.string("Chatting Address"),
-                notes: [ReceiveNotes.kaspaAndKusdt],
+                notes: [ReceiveNotes.kaspaOnly],
                 icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
             )
             .safeAreaInset(edge: .bottom) {
@@ -5945,8 +5944,6 @@ struct KaPostsView: View {
         var tip: KaPostTip? = nil
         /// Why the instant tip that opened this didn't go out, shown in the sheet.
         var failure: String? = nil
-        /// What the tip is in (Tip In): nil asks Kaspa or kUSDT first.
-        var asset: KaPostsTipAsset? = .kaspa
         var id: String { address }
     }
 
@@ -5956,7 +5953,7 @@ struct KaPostsView: View {
     /// The tip sheet, the same on every surface. A tip naming a post counts on it once sent.
     private func tipSheet(_ target: TipTarget) -> some View {
         KaPostTipFlow(address: target.address, displayName: posterDisplayName(target.address), tip: target.tip,
-                      initialError: target.failure, asset: target.asset, onTipped: { countTip(target.tip) })
+                      initialError: target.failure, onTipped: { countTip(target.tip) })
     }
 
     /// Shows the tip sheet from the surface the tap came from: only the hierarchy on screen can
@@ -6014,14 +6011,6 @@ struct KaPostsView: View {
         // A tip names the post it is for, so the post counts it (KAPOSTS_INDEXER.md 5.11).
         let target = post.remoteId.flatMap { id in post.posterPubkey.map { KaPostTip(postId: id, authorPubkey: $0) } }
         let settings = settingsViewModel.settings
-        // Tip In (KaPost > Settings): kUSDT opens its send, Ask Each Time asks first. Only a
-        // Kaspa tip can be instant.
-        switch settings.kaPostsTipAssetInUse {
-        case .kaspa: break
-        case .kusdt, nil:
-            presentTip(TipTarget(address: address, tip: target, asset: settings.kaPostsTipAssetInUse), level: level)
-            return
-        }
         // A default tip set in a currency sends what it is worth in KAS right now.
         if let fiat = settings.kaPostsDefaultTipFiat, fiat > 0 {
             let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
@@ -9068,11 +9057,7 @@ final class KaPostsActionHolds {
     func endRepost(_ remoteId: String) { reposting.remove(remoteId) }
 }
 
-/// Tip, by Tip In (KaPost > Settings): Kaspa opens `KaPostTipSheet`; kUSDT opens the kUSDT send
-/// (`TokenSendView`) to the poster's chatting address; Ask Each Time (nil) asks "What are you
-/// tipping in?" first, as the Wallet's Send asks what you are sending. A kUSDT tip is a plain
-/// kUSDT send and isn't counted on the post: Trestly's builder sets the transaction's payload,
-/// so it can't carry KaPost's tip record (KAPOSTS_INDEXER.md 5.11).
+/// Tip: `KaPostTipSheet` (Kaspa; a kUSDT choice went with Trestly, 2026-12-07).
 struct KaPostTipFlow: View {
     let address: String
     let displayName: String
@@ -9080,126 +9065,9 @@ struct KaPostTipFlow: View {
     var initialError: String? = nil
     var onTipped: (() -> Void)? = nil
 
-    @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var walletManager = WalletManager.shared
-    @ObservedObject private var tokens = TokenWallet.shared
-    @State private var choice: KaPostsTipAsset?
-
-    init(address: String, displayName: String, tip: KaPostTip?, initialError: String?,
-         asset: KaPostsTipAsset?, onTipped: (() -> Void)?) {
-        self.address = address
-        self.displayName = displayName
-        self.tip = tip
-        self.initialError = initialError
-        self.onTipped = onTipped
-        _choice = State(initialValue: asset)
-    }
-
     var body: some View {
-        ZStack {
-            switch choice {
-            case .none:
-                chooser.transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)))
-            case .kaspa:
-                KaPostTipSheet(address: address, displayName: displayName, tip: tip,
-                               initialError: initialError, onTipped: onTipped)
-                    .transition(.move(edge: .trailing))
-            case .kusdt:
-                TokenSendView(token: .kusdt, tipRecipient: address, name: displayName)
-                    .environmentObject(walletManager)
-                    .transition(.move(edge: .trailing))
-            }
-        }
-    }
-
-    private var chooser: some View {
-        VStack(spacing: 0) {
-            SendStepHeader(titleText: Text("Tip"))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    SendStepQuestion(text: "What are you tipping in?")
-                    option(
-                        icon: AnyView(
-                            Image("KaspaLogo")
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 44, height: 44)
-                                .clipShape(Circle())
-                        ),
-                        title: Text(verbatim: "Kaspa"),
-                        subtitle: KaspaUnit.symbol,
-                        amount: walletManager.currentWallet?.balanceSompi.map(KaspaUnit.amount)
-                    ) { pick(.kaspa) }
-                    option(
-                        icon: AnyView(TokenIcon(token: .kusdt, size: 44)),
-                        title: Text(verbatim: WalletToken.kusdt.symbol),
-                        subtitle: tip == nil ? WalletToken.kusdt.symbol : AppLocalization.string("Not counted on the post"),
-                        amount: tokens.balance(of: .kusdt).map { TokenAmount.amount($0, token: .kusdt) }
-                    ) { pick(.kusdt) }
-                    Text("Set what Tip sends in Settings > Chats & Posts > Tipping.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
-                        .padding(.top, 4)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-        }
-        .background(Color(.systemBackground))
-        .task { await tokens.refreshIfStale() }
-        .safeAreaInset(edge: .bottom) {
-            Button { dismiss() } label: {
-                Text("Cancel")
-                    .font(.headline)
-                    .foregroundColor(.primary)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 56)
-                    .background(Capsule().fill(.regularMaterial))
-                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
-            }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .background(.bar)
-        }
-    }
-
-    private func pick(_ next: KaPostsTipAsset) {
-        Haptics.impact(.light)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = next }
-    }
-
-    private func option(icon: AnyView, title: Text, subtitle: String, amount: String?,
-                        action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                icon
-                VStack(alignment: .leading, spacing: 3) {
-                    title
-                        .font(.headline)
-                        .foregroundColor(.primary)
-                    Text(verbatim: subtitle)
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                Spacer(minLength: 8)
-                Text(verbatim: amount ?? "--")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.primary)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(sendKaspaGlass(cornerRadius: 20))
-            .contentShape(RoundedRectangle(cornerRadius: 20))
-        }
-        .buttonStyle(.plain)
+        KaPostTipSheet(address: address, displayName: displayName, tip: tip,
+                       initialError: initialError, onTipped: onTipped)
     }
 }
 
@@ -12679,7 +12547,7 @@ struct KaPostsNotificationsView: View {
     /// fresh style per call, and this runs for every notification row on every render.
     private static let relativeTimeFormat = Date.RelativeFormatStyle(presentation: .named)
 
-    /// A wallet notification (Kaspa or kUSDT received), drawn like the KaPosts rows; it opens
+    /// A wallet notification (Kaspa received), drawn like the KaPosts rows; it opens
     /// the address or token it is about (`GlobalNotificationCenter.open`).
     private func walletRow(_ entry: GlobalNotificationCenter.Entry) -> some View {
         HStack(alignment: .top, spacing: 12) {
@@ -12784,7 +12652,7 @@ struct KaPostsNotificationsView: View {
                 .foregroundColor(.secondary)
             Text("Nothing yet")
                 .font(.headline)
-            Text("When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here.")
+            Text("When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

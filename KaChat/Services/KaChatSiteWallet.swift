@@ -89,7 +89,7 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
     /// The page K opened on has finished loading once.
     private var initialLoadDone = false
     /// A site send whose answer was lost may still land: no new send from this site for ten
-    /// minutes (audit 2026-11-27 M3), as `TrestlyTrade` holds a "maybe sent" trade. Kept by K
+    /// minutes (audit 2026-11-27 M3). Kept by K
     /// account and site, outside the browser, so closing Kasshi and opening it again doesn't
     /// lift it (release audit 2026-11-27, Low).
     private static var sendHolds: [String: Date] = [:]

@@ -189,8 +189,8 @@ extension WalletManager {
         }
     }
 
-    /// A fresh receive address handed out (Kaspa or kUSDT Receive, a card buy): revealed, so it's
-    /// watched for payments, but hidden until something lands on it.
+    /// A fresh receive address handed out (Receive, a payment request, a swap's payout): revealed,
+    /// so it's watched for payments, but hidden until something lands on it.
     func hideWaitingReceiveAddress(index: Int, owner: String? = nil) {
         hideWaitingReceiveAddresses([index], owner: owner)
     }
@@ -209,12 +209,11 @@ extension WalletManager {
         if owner == currentWallet?.publicAddress, indices.count <= 50 {
             AddressActivityNotifier.shared.noteFreshAddressesHandedOut(indices.compactMap { spendingAddress(at: $0) })
         }
-        // the handed-out set keeps regular slots from being recycled; quantum slots never are
-        let regular = indices.filter { !Self.isQuantumIndex($0) }
-        guard !regular.isEmpty else { return }
+        // the handed-out set keeps these slots from being recycled (Generate's hidden unused
+        // rows), on both chains: Receive hands out quantum slots too
         var handedOut = handedOutReceiveIndices(owner: owner)
         let before = handedOut.count
-        handedOut.formUnion(regular)
+        handedOut.formUnion(indices)
         if handedOut.count != before { setHandedOutReceiveIndices(handedOut, owner: owner) }
     }
 
@@ -704,23 +703,24 @@ extension WalletManager {
     /// The address to show on the Receive QR: one that has never been used.
     ///
     /// Reusing an address across payments links them to each other and to you, so the QR must
-    /// never hand out one that has already appeared on chain. Three rules, in order:
+    /// never hand out one that has already appeared on chain. Two rules, in order, both on the
+    /// quantum chain:
     ///
     /// 1. The address it handed out last time, while that is still unused, its key unrevealed and
     ///    no send's change has been given it. It does NOT mint a new
     ///    address per tap - an unused address is still unused the second time you open the sheet,
     ///    and minting one per tap would balloon the address list and lengthen every future
     ///    gap-limit scan for no privacy gained.
-    /// 2. Otherwise the primary, while THAT is unused - a fresh wallet should not reveal a second
-    ///    slot before the first one has seen anything.
-    /// 3. Otherwise a newly revealed slot, remembered as the receive pointer for next time.
+    /// 2. Otherwise a fresh quantum slot past everything handed out, remembered as the receive
+    ///    pointer for next time. Until it's revealed, `nextFreshQuantumIndex` keeps change and
+    ///    requests off it.
     ///
     /// The primary is never changed. Receiving and spending are separate jobs: which address a
     /// payment comes out of is not the QR's business, and moving it would make the balance under
     /// Spending mean something different from one tap to the next. Funds that arrive here are
     /// covered by the Total line on the same screen and by Manage Addresses.
     ///
-    /// Returns nil only when the keychain cannot derive an address at all. A probe that FAILS
+    /// Returns nil when the keychain cannot derive an address at all. A probe that FAILS
     /// (used-ness unknown) keeps the current answer rather than rotating on a guess: rotating
     /// every time the network hiccups is how an address list fills with empty slots.
     ///
@@ -733,25 +733,25 @@ extension WalletManager {
         // belongs to the other account and is dropped, nothing written (IOS-109).
         guard let owner = currentWallet?.publicAddress else { return nil }
         let chosen: (index: Int, address: String)
-        // Receive hands out REGULAR addresses (owner's call, 2026-11-19, as in KaPay): a regular
-        // address takes kUSDT as well as Kaspa, and a quantum-resistant one can't trade it, so
-        // nobody ends up with tokens on one by mistake. Quantum-resistant addresses are made on
-        // purpose, in Manage Addresses' Address Actions. (Before, the QR moved to the quantum
-        // chain.) Change only ever goes to quantum slots, so a regular one is never a send's change.
-        // Rule 1: the pointer from last time, while it is still untouched - and regular.
-        if let index = receiveAddressIndex, !Self.isQuantumIndex(index), let address = spendingAddress(at: index),
+        // Receive hands out QUANTUM-PROTECTED addresses (owner, 2026-12-07: with kUSDT gone,
+        // nothing needs a regular one): the key stays hidden until the address spends (KIP-22).
+        // Regular addresses are made on purpose, in Manage Addresses.
+        // Rule 1: the pointer from last time, while it is still untouched, quantum, not a send's
+        // change and its key never revealed.
+        if let index = receiveAddressIndex, Self.isQuantumIndex(index), let address = spendingAddress(at: index),
+           !isFreshChangeInFlight(address), !isQuantumAddressSpentLocally(address),
            // kept unless it's known used: an answer the busy API couldn't give moved it on, under a camera pointed at it,
            // and the one copied was later handed out again (audit 2026-12-05 M2)
            await ChatService.shared.spendingAddressUsedState(address) != true {
             chosen = (index, address)
         } else {
-            // Rule 2: the lowest regular slot never used (recycling a hidden unused one), else a
-            // brand-new slot past the chain's end.
-            let index = await lowestUnusedRegularAddress()
-            guard currentWallet?.publicAddress == owner else { return nil }
-            guard let address = spendingAddress(at: index) else { return currentSpendingAddress() }
-            receiveAddressIndex = index
-            chosen = (index, address)
+            // Rule 2: a new slot past the quantum chain's end and past every slot handed out
+            // (a send's change, a request's), checked on chain. Never a recycled one.
+            retireRegularReceivePointer(owner: owner)
+            guard let slot = await verifiedFreshQuantumSlot(skippingHandedOut: true, holdAsChange: false),
+                  currentWallet?.publicAddress == owner else { return nil }
+            receiveAddressIndex = slot.index
+            chosen = slot
         }
         guard currentWallet?.publicAddress == owner else { return nil }
         if revealing {
@@ -762,43 +762,30 @@ extension WalletManager {
         return chosen.address
     }
 
-    /// On the regular (legacy, P2PK) chain: the lowest hidden regular slot confirmed unused
-    /// (recycling un-hides it), else one past the chain's end.
-    func lowestUnusedRegularAddress() async -> Int {
-        let entries = await getSpendingAddressList().filter { !$0.isQuantum }.sorted { $0.index < $1.index }
-        let unknown = unknownSpendingBalances()
-        for entry in entries {
-            guard entry.hidden else { continue }
-            if entry.isCurrent { continue }
-            if entry.balanceSompi > 0 { continue }
-            // a balance the read couldn't learn may not be 0 (audit 2026-11-29)
-            if unknown.contains(entry.address) { continue }
-            // handed out elsewhere and not yet paid: a waiting receive address, the Receive QR's
-            // slot, a fresh slot a screen shows (audit 2026-11-29)
-            if isFreshRegularIndexTaken(entry.index) { continue }
-            if await ChatService.shared.spendingAddressUsedState(entry.address) == false {
-                // the probe awaited: something may have taken it meanwhile
-                if isFreshRegularIndexTaken(entry.index) { continue }
-                return entry.index
-            }
-        }
-        return nextFreshRegularIndex()
+    /// The Receive pointer of a build that handed out regular addresses: kept as handed out when
+    /// it moves to the quantum chain, so a regular address once shown is never given out again.
+    private func retireRegularReceivePointer(owner: String) {
+        guard let key = spendingDefaultsKey("receiveIndex", owner: owner),
+              let pointer = UserDefaults.standard.object(forKey: key) as? Int,
+              !Self.isQuantumIndex(pointer) else { return }
+        var handedOut = handedOutReceiveIndices(owner: owner)
+        guard handedOut.insert(pointer).inserted else { return }
+        setHandedOutReceiveIndices(handedOut, owner: owner)
     }
 
-    // MARK: - Fresh regular slots handed out (audit 2026-11-29)
+    // MARK: - Fresh slots handed out (audit 2026-11-29)
 
-    // A "fresh" regular address could be handed out twice: Receive's QR, a card buy's or kUSDT
-    // Receive's fresh address, a swap's payout and Manage Addresses' Generate each took the
-    // lowest hidden unused slot or one past the chain's end on their own, so two of them could
-    // give out the same address before either was paid. Every hand-out now skips the slots the
-    // others hold: receive addresses waiting for their first payment, the Receive QR's pointer,
-    // and the slots held below (shown on a screen, not yet revealed). Holds are in memory, one
-    // per purpose and account: reopening the same screen gets the same address while it is
-    // still past the chain's end.
+    // A "fresh" address could be handed out twice: Receive's QR, a swap's payout and Manage
+    // Addresses' Generate each took the lowest hidden unused slot or one past the chain's end on
+    // their own, so two of them could give out the same address before either was paid. Every
+    // hand-out now skips the slots the others hold: receive addresses waiting for their first
+    // payment (either chain), the Receive QR's pointer, and the regular slots held below (shown
+    // on a screen, not yet revealed). Holds are in memory, one per purpose and account:
+    // reopening the same screen gets the same address while it is still past the chain's end.
 
-    /// Who holds a fresh slot: one at a time per purpose.
+    /// Who holds a fresh regular slot: one at a time per purpose.
     enum FreshSlotPurpose: String {
-        case cardBuy, kusdtReceive, trestlyOpen, swapPayout
+        case swapPayout
     }
 
     private static var freshRegularHolds: [String: Int] = [:]
@@ -807,10 +794,10 @@ extension WalletManager {
         "\(owner)|\(purpose.rawValue)"
     }
 
-    /// Whether a regular slot is already handed out: waiting for its first payment, the Receive
-    /// QR's pointer, or held for a purpose (other than `except`).
-    func isFreshRegularIndexTaken(_ index: Int, owner: String? = nil, except purpose: FreshSlotPurpose? = nil) -> Bool {
-        guard !Self.isQuantumIndex(index), let owner = owner ?? currentWallet?.publicAddress else { return false }
+    /// Whether a slot (either chain) is already handed out: waiting for its first payment, the
+    /// Receive QR's pointer, or held for a purpose (other than `except`).
+    func isFreshIndexTaken(_ index: Int, owner: String? = nil, except purpose: FreshSlotPurpose? = nil) -> Bool {
+        guard let owner = owner ?? currentWallet?.publicAddress else { return false }
         if waitingReceiveIndices(owner: owner).contains(index) { return true }
         if handedOutReceiveIndices(owner: owner).contains(index) { return true }
         if let key = spendingDefaultsKey("receiveIndex", owner: owner),
@@ -829,7 +816,7 @@ extension WalletManager {
         guard let owner = currentWallet?.publicAddress else { return index }
         // bounded, so a corrupt pointer or hold can never spin here
         for _ in 0..<1000 {
-            guard excluding.contains(index) || isFreshRegularIndexTaken(index, owner: owner, except: purpose) else { break }
+            guard excluding.contains(index) || isFreshIndexTaken(index, owner: owner, except: purpose) else { break }
             index += 1
         }
         return index
@@ -842,7 +829,7 @@ extension WalletManager {
         guard let owner = currentWallet?.publicAddress else { return nil }
         let key = Self.freshHoldKey(owner: owner, purpose: purpose)
         if let held = Self.freshRegularHolds[key], held > maxSpendingAddressIndex, !excluding.contains(held),
-           !isFreshRegularIndexTaken(held, owner: owner, except: purpose) {
+           !isFreshIndexTaken(held, owner: owner, except: purpose) {
             return held
         }
         let index = nextFreshRegularIndex(excluding: excluding, except: purpose)
@@ -864,7 +851,7 @@ extension WalletManager {
     func extendRegularChain(to index: Int) async {
         guard let owner = currentWallet?.publicAddress, !Self.isQuantumIndex(index),
               index > maxSpendingAddressIndex else { return }
-        let passed = ((maxSpendingAddressIndex + 1)..<index).filter { isFreshRegularIndexTaken($0, owner: owner) }
+        let passed = ((maxSpendingAddressIndex + 1)..<index).filter { isFreshIndexTaken($0, owner: owner) }
         await updateSpendingBounds(maxIndex: index)
         guard currentWallet?.publicAddress == owner else { return }
         for skipped in passed { hideWaitingReceiveAddress(index: skipped, owner: owner) }
@@ -880,6 +867,17 @@ extension WalletManager {
         guard let spendingIndex else { return wallet.publicAddress.lowercased() == wanted }
         guard !Self.isQuantumIndex(spendingIndex), let derived = spendingAddress(at: spendingIndex) else { return false }
         return derived.lowercased() == wanted
+    }
+
+    /// A held fresh regular slot handed out (a swap's payout): revealed, so it's watched, and kept
+    /// off Manage Addresses until something lands on it. A slot already revealed stays as it was.
+    func revealFreshRegularAddress(_ index: Int) async {
+        guard let owner = currentWallet?.publicAddress, !Self.isQuantumIndex(index) else { return }
+        let newlyRevealed = index > maxSpendingAddressIndex
+        // up to that slot; any it passes that are handed out elsewhere stay hidden as waiting
+        await extendRegularChain(to: index)
+        guard currentWallet?.publicAddress == owner, newlyRevealed, index <= maxSpendingAddressIndex else { return }
+        hideWaitingReceiveAddress(index: index, owner: owner)
     }
 
     /// Manage Addresses' Generate (regular): a new slot past the chain's end and past every slot
@@ -1324,9 +1322,8 @@ extension WalletManager {
     /// was sent from (`owner`), never on an unknown outcome. The Chatting Address is never a
     /// spending index, so it's never hidden here.
     ///
-    /// The old one stays shown (audit 2026-12-01-3 S3) when it holds a .kachat name or kUSDT
-    /// (covenant coins, never in its own UTXO list, so the send's "emptied" can't see them), when
-    /// that can't be told (kUSDT for an account that isn't the active one), or when a fresh read
+    /// The old one stays shown (audit 2026-12-01-3 S3) when it holds a .kachat name (covenant
+    /// coins, never in its own UTXO list, so the send's "emptied" can't see them), or when a fresh read
     /// of `oldAddress` still finds Kaspa on it beyond `spentOutpoints` and the coins sends from
     /// this app hold (a coin that arrived meanwhile). A read that fails leaves the hide to the
     /// waiting set: a reserved coin whose send never lands is unreserved after its time and
@@ -1386,13 +1383,11 @@ extension WalletManager {
     }
 
     /// Whether a source a send emptied must stay on Manage Addresses (audit 2026-12-01-3 S3), as
-    /// Manage Addresses' one-time tidy keeps them: it holds a .kachat name, or it holds or is
-    /// listed for kUSDT. Only what's on the phone is read, no lookup: the name from the saved
-    /// identity and Your Usernames' saved names (an in-grace or just-lapsed one keeps it too),
-    /// kUSDT from Manage kUSDT's list, the last balances and the token history. kUSDT is known
-    /// only for the active account, so for another one the address is kept.
+    /// Manage Addresses' one-time tidy keeps them: it holds a .kachat name. Only what's on the
+    /// phone is read, no lookup: the name from the saved identity and Your Usernames' saved names
+    /// (an in-grace or just-lapsed one keeps it too).
     private func mustKeepReplacedAddressShown(_ index: Int, address: String?, owner: String) -> Bool {
-        // only a regular (P2PK) address holds a name or kUSDT
+        // only a regular (P2PK) address holds a name
         guard !Self.isQuantumIndex(index) else { return false }
         if let address, let key = KachatNamesRegistry.keyOf(address) {
             if KachatNamesRegistry.shared.cachedIdentityLabelWithoutLookup(for: address) != nil { return true }
@@ -1400,8 +1395,7 @@ extension WalletManager {
                 if saved?.names.contains(where: { $0.owner == key }) == true { return true }
             }
         }
-        guard currentWallet?.publicAddress == owner else { return true }
-        return TokenWallet.shared.possibleHoldingIndices(of: .kusdt).contains(index)
+        return false
     }
 
     // MARK: - One-time tidy of empty used addresses (owner, 2026-12-01)
@@ -1414,8 +1408,7 @@ extension WalletManager {
 
     /// Once per account (owner, 2026-12-01): Manage Addresses had filled with addresses K added by
     /// itself (old send change, old requests). Every shown spending address that is used and
-    /// holds nothing is hidden, except `keep` (the primary, Tips From, anything holding or listed
-    /// for kUSDT: the caller's). `entries` must carry known balances and used states: the caller
+    /// holds nothing is hidden, except `keep` (the primary, Tips From: the caller's). `entries` must carry known balances and used states: the caller
     /// leaves out every row whose balance or use it couldn't learn. Reversible in Address
     /// Visibility. Returns the indices hidden; marks the tidy done for `owner` either way.
     @discardableResult

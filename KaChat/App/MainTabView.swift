@@ -135,8 +135,6 @@ struct MainTabView: View {
             KaPostsDockRouter.shared.selectedTab = AppTab.allCases.first { $0.tag == selectedTab } ?? .chats
             installHubTabInterceptor()
             chatService.startPolling()
-            // kUSDT is checked while the app is open, so a token that arrives is announced
-            TokenWallet.shared.startPolling()
             // people's pictures, for their messages' notifications
             SenderPictureSync.shared.start()
             // Posts notifications for the account just signed in: a fresh launch or a launch

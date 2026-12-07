@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Opened your gift.";
 "Joined K with your invite." = "Joined K with your invite.";
 "Invited you to K." = "Invited you to K.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "A standard Kaspa address.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Swap uses a service K doesn't run. Read and agree to it before you continue.";
+"Pay with another coin, like Bitcoin or USDT." = "Pay with another coin, like Bitcoin or USDT.";

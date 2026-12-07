@@ -4050,3 +4050,9 @@
 "Opened your gift." = "هدیه‌تان را باز کرد.";
 "Joined K with your invite." = "با دعوت شما به K پیوست.";
 "Invited you to K." = "شما را به K دعوت کرد.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "یک آدرس معمولی Kaspa.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "وقتی کسی پست‌های شما را می‌پسندد، به آن‌ها پاسخ می‌دهد یا همرسانی می‌کند، یا Kaspa به کیف پول شما می‌رسد، اینجا نشان داده می‌شود.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "سوآپ از سرویسی استفاده می‌کند که K آن را اداره نمی‌کند. پیش از ادامه، آن را بخوانید و بپذیرید.";
+"Pay with another coin, like Bitcoin or USDT." = "با ارز دیگری مثل بیت‌کوین یا USDT پرداخت کنید.";

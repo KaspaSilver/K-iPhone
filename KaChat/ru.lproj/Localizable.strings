@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Открыл(а) ваш подарок.";
 "Joined K with your invite." = "Присоединился(ась) к K по вашему приглашению.";
 "Invited you to K." = "Пригласил(а) вас в K.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "Обычный адрес Kaspa.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Когда кто-то лайкает, отвечает на ваши посты или делится ими, или в ваш кошелёк приходит Kaspa, это появится здесь.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Обмен использует сервис, которым K не управляет. Прочитайте и примите его условия, прежде чем продолжить.";
+"Pay with another coin, like Bitcoin or USDT." = "Заплатите другой монетой, например Bitcoin или USDT.";

@@ -1331,16 +1331,6 @@ struct ExplorerAddressView: View {
                 Text(verbatim: ExplorerFormat.usd(info.balance))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
-                if let kusdt = info.kusdtUnits {
-                    Divider().padding(.vertical, 4)
-                    HStack {
-                        TokenIcon(token: .kusdt, size: 20)
-                        Text(verbatim: ExplorerFormat.kusdt(kusdt))
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                        Spacer()
-                    }
-                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -1382,18 +1372,11 @@ struct ExplorerAddressView: View {
             }
             .padding(.horizontal, 16)
         case .assets:
-            // Kaspa and kUSDT, always both: kUSDT shows at 0 too (owner, 2026-11-25)
+            // Kaspa (kUSDT was beside it until Trestly closed, 2026-12-07)
             ExplorerCard {
                 assetRow(name: "Kaspa", detail: "Kaspa's own coin",
                          amount: KaspaUnit.amount(info.balance), value: ExplorerFormat.usd(info.balance)) {
                     Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)
-                }
-                Divider().padding(.leading, 62)
-                let units = info.kusdtUnits ?? 0
-                assetRow(name: "kUSDT", detail: "A dollar token on Kaspa",
-                         amount: ExplorerFormat.kusdt(units),
-                         value: (Double(units) / 1_000_000).formatted(.currency(code: "USD"))) {
-                    TokenIcon(token: .kusdt, size: 36)
                 }
             }
             .padding(.horizontal, 16)
@@ -2462,14 +2445,13 @@ enum ExplorerFormat {
         return "\(text) \(KaspaUnit.symbol)"
     }
 
-    /// kUSDT to the cent ("2.66 kUSDT"), as the app's dollar amounts read; an amount under a
-    /// cent keeps its digits rather than reading 0 (release audit: "2.659812").
+    /// kUSDT (6 decimals) to the cent ("2.66 kUSDT"); an amount under a cent keeps its digits
+    /// rather than reading 0 (release audit: "2.659812"). Past kUSDT transactions only.
     static func kusdt(_ units: UInt64) -> String {
-        let token = WalletToken.kusdt
-        guard token.decimals > 2 else { return TokenAmount.amount(units, token: token) }
-        let step = TokenAmount.pow10(token.decimals - 2)
+        let step: UInt64 = 10_000
         let cents = units / step + (units % step >= step / 2 ? 1 : 0)
-        guard cents > 0 else { return TokenAmount.amount(units, token: token) }
-        return TokenAmount.amount(cents * step, token: token)
+        let value = cents > 0 ? Double(cents) / 100 : Double(units) / 1_000_000
+        let digits = cents > 0 ? 2 : 6
+        return "\(value.formatted(.number.precision(.fractionLength(cents > 0 ? 2...2 : 0...digits)))) kUSDT"
     }
 }

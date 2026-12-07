@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Membuka hadiahmu.";
 "Joined K with your invite." = "Bergabung ke K dengan undanganmu.";
 "Invited you to K." = "Mengundangmu ke K.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "Alamat Kaspa biasa.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Saat seseorang menyukai, membalas, atau membagikan postinganmu, atau Kaspa masuk ke dompetmu, itu muncul di sini.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Tukar memakai layanan yang tidak dijalankan K. Baca dan setujui sebelum melanjutkan.";
+"Pay with another coin, like Bitcoin or USDT." = "Bayar dengan koin lain, seperti Bitcoin atau USDT.";

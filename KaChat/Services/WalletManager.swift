@@ -899,6 +899,18 @@ final class WalletManager: ObservableObject {
     /// encodings - one list, so no removal path leaves a different part behind. Nextcloud's app
     /// password is revoked with the stored login before that login is deleted. Covers each
     /// chatting address the account used before this one (`setChattingAddress`).
+    /// What kUSDT kept for an account before Trestly closed (2026-12-07): its activity, seen coins
+    /// and list choices, and Trestly's own wallet store (shared by every account, so all of it).
+    private static func removeLegacyTokenData(account: String) {
+        for kind in ["activity", "seen", "hidden", "shown", "receivewatch"] {
+            UserDefaults.standard.removeObject(forKey: "token_\(kind)_kusdt_\(account)")
+        }
+        UserDefaults.standard.removeObject(forKey: "kusdt_wallet_store")
+        if let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent("kusdt-wallet-store.json"))
+        }
+    }
+
     private func removeLocalData(forAccount address: String) async {
         // its picture on the sign-in screen and in the account switcher
         if let publicKey = savedAccounts.first(where: { Self.isSameAccount($0.publicAddress, address) })?.publicKey
@@ -916,13 +928,6 @@ final class WalletManager: ObservableObject {
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.
             let spendingAddresses = cachedSpendingAddresses(ofAccount: owned)
-            // Trestly's wallet store (`KusdtStoreRelay`): what its code kept for each owner key of
-            // this account - the chatting address's and every spending address's.
-            var ownerKeys = Set<String>()
-            for ownAddress in Self.accountAddressVariants(owned) + spendingAddresses {
-                if let key = Kusdt.schnorrOwner(of: ownAddress) { ownerKeys.insert(Kusdt.hex(key)) }
-            }
-            for key in ownerKeys { KusdtStoreRelay.forget(ownerHex: key) }
             removeSpendingData(forAccount: owned)
             // which chat payments were KaPost tips: shared by every account on the phone, so only with the last of them
             // (audit 2026-12-05 L22)
@@ -937,7 +942,7 @@ final class WalletManager: ObservableObject {
                 SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)
                 DeletedMessageLog.forget(wallet: variant)
-                TokenWallet.shared.forgetLocalData(account: variant)
+                Self.removeLegacyTokenData(account: variant)
                 keychainService.deleteAllKachatCommitSalts(walletAddress: variant)
                 ContactsManager.shared.deletePersistedContacts(forWalletAddress: variant)
                 await NextcloudService.shared.revokeAndPurgeStoredState(forWalletAddress: variant)
@@ -1022,8 +1027,8 @@ final class WalletManager: ObservableObject {
                     "kachat_rooms_opt_in_v1_\(lowered)",
                     // the address each website in K's browser last connected (`KaChatSiteWallet`)
                     "kachat_site_connections_\(lowered)",
-                    // Buy Kaspa with Debit Card's order being followed (`CardBuyTracker`)
-                    "\(CardBuyTracker.storagePrefix)\(lowered)",
+                    // Buy Kaspa with Debit Card's order being followed (until Trestly closed)
+                    "kachat_card_buy_v1_\(lowered)",
                     // rooms' deletes for everyone (`PublicChatStore.recordDelete`)
                     "kachat_room_deletes_v2_\(lowered)",
                     "kachat_broadcast_last_read_\(lowered)",

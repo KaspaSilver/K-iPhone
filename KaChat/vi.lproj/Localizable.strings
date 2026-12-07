@@ -4050,3 +4050,9 @@
 "Opened your gift." = "Đã mở quà của bạn.";
 "Joined K with your invite." = "Đã tham gia K bằng lời mời của bạn.";
 "Invited you to K." = "Đã mời bạn tham gia K.";
+
+/* Trestly closed (2026-12-07): kUSDT left K */
+"A standard Kaspa address." = "Một địa chỉ Kaspa thông thường.";
+"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Khi ai đó thích, trả lời hoặc chia sẻ bài viết của bạn, hoặc Kaspa đến ví của bạn, nó sẽ hiện ở đây.";
+"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Hoán đổi dùng một dịch vụ không do K vận hành. Hãy đọc và đồng ý trước khi tiếp tục.";
+"Pay with another coin, like Bitcoin or USDT." = "Thanh toán bằng đồng coin khác, như Bitcoin hoặc USDT.";

@@ -179,10 +179,6 @@ struct ChatDetailView: View {
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
-    /// The + panel's dollar balance look-up is running (not observed: the panel is drawn again when it ends).
-    @State private var dollarLookup = DollarBalanceLookup()
-    /// Send Dollars' pick: the token's send sheet, to this chat
-    @State private var dollarSendToken: WalletToken?
     @State private var previousMessagesCount = 0
     @State private var lastMessageSnapshotDigest: Int?
     @State private var snapshotRebuildTask: Task<Void, Never>?
@@ -1222,16 +1218,6 @@ struct ChatDetailView: View {
         }) {
             paymentSheet
         }
-        .sheet(item: $dollarSendToken) { token in
-            // the account this chat belongs to: a late report after a switch is dropped (R5)
-            let owner = WalletManager.shared.currentWallet?.publicAddress
-            TokenSendView(token: token, chatRecipient: contact.address,
-                          name: contactsManager.displayName(for: contact)) { txId, index, amount in
-                // the bubble here, and the notice that puts it in their chat too
-                chatService.recordTokenPayment(to: contact, token: token, txId: txId, index: index, amount: amount,
-                                               owner: owner)
-            }
-        }
         .sheet(item: $paymentDetailMessage) { message in
             paymentDetailSheet(for: message)
         }
@@ -1462,7 +1448,6 @@ struct ChatDetailView: View {
             showCamera = false
             showPaymentSheet = false
             giftingRequestId = nil
-            dollarSendToken = nil
             showPhotoQualitySheet = false
             paymentDetailMessage = nil
             plusPanel.close()
@@ -2498,7 +2483,6 @@ struct ChatDetailView: View {
         // the app's panel, over the composer, as every other + (owner, 2026-12-02; a half sheet before)
         .panelMenuPress(plusPanel, placement: .above, onOpen: {
             isMessageFocused = false
-            lookUpDollarBalances()
         }) { plusItems }
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
@@ -2587,41 +2571,6 @@ struct ChatDetailView: View {
         }
     }
 
-    /// Send Dollars' next step in the + panel (owner, 2026-12-05; `DollarTokenChooser`'s half sheet
-    /// before): which stablecoin, each with its balance. kUSDT only today.
-    private var dollarItems: [FloatingActionMenu.Item] {
-        let wallet = TokenWallet.shared
-        return wallet.tokens.filter(\.isDollarStable).map { token -> FloatingActionMenu.Item in
-            // the live balance; "Checking…" until the look-up the + started has answered (M10)
-            let balance = wallet.balance(of: token).map { TokenAmount.amount($0, token: token) }
-                ?? (dollarLookup.isRunning || wallet.isDiscovering || wallet.isRefreshing ? "Checking…" : "--")
-            return .init(title: token.symbol, hint: balance, icon: "dollarsign", showsHint: true) {
-                // Discover, as the half sheet did on opening (every address through 20 past the
-                // last); the From step waits on it. One that ran in the last 5 minutes counts.
-                Task { @MainActor in await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
-                dollarSendToken = token
-            }
-        }
-    }
-
-    /// The + panel opened: Discover for each dollar token, as `DollarTokenChooser` did on opening (one that
-    /// ran in the last 5 minutes counts), and the panel's Send Dollars rows are drawn again with what it
-    /// found (M10: they copied the balance once, before anything had looked kUSDT up, and read "--").
-    private func lookUpDollarBalances() {
-        guard !KaChatBot.isBot(contact.address) else { return }
-        let tokens = TokenWallet.shared.tokens.filter(\.isDollarStable)
-        guard !tokens.isEmpty, !dollarLookup.isRunning else { return }
-        dollarLookup.isRunning = true
-        let lookup = dollarLookup
-        let panel = plusPanel
-        let view = self
-        Task { @MainActor in
-            for token in tokens { await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
-            lookup.isRunning = false
-            panel.refresh(view.plusItems)
-        }
-    }
-
     /// Play Chess' time controls, in the + panel itself (owner, 2026-12-03; a half sheet before).
     private var chessItems: [FloatingActionMenu.Item] {
         [
@@ -2652,9 +2601,6 @@ struct ChatDetailView: View {
         ]
         // A bot only takes text and Kaspa.
         guard !KaChatBot.isBot(contact.address) else { return items }
-        // Dollars (stablecoins): picks which one (kUSDT today), then Send Kaspa's steps.
-        items.append(.init(title: "Send Dollars", hint: "Send dollars (kUSDT) to this contact.", icon: "dollarsign",
-                           next: dollarItems, nextNote: "Which stablecoin are you sending?"))
         // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
         // straight on chain when none is.
@@ -3174,8 +3120,8 @@ struct ChatDetailView: View {
         let explorerURL = isOnChain ? settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) : nil
         return VStack(spacing: 12) {
             VStack(spacing: 6) {
-                if let token = parts?.token {
-                    TokenIcon(token: token, size: 40)
+                if parts?.tokenSymbol != nil {
+                    LegacyTokenPaymentIcon(size: 40)
                 } else {
                     Image("KaspaLogo")
                         .resizable()
@@ -6783,12 +6729,6 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
             true
         }
     }
-}
-
-/// Whether the chat's + panel is looking up the dollar balances (`lookUpDollarBalances`). A class, so
-/// changing it redraws nothing.
-final class DollarBalanceLookup {
-    var isRunning = false
 }
 
 private struct RequestAcceptedKey: EnvironmentKey {

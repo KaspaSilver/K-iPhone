@@ -1436,7 +1436,7 @@ private struct MultisigReceiveView: View {
                     privacyNote: ReceiveNote(kind: .info, text: String(
                         format: AppLocalization.string("A multisig address: %lld of its %lld KasSigners have to sign to spend from it."),
                         locale: AppLocalization.locale, Int64(wallet.group.required), Int64(wallet.group.total))),
-                    notes: [ReceiveNotes.kaspaOnly, ReceiveNote(kind: .warning, text: AppLocalization.string("Don't send kUSDT here: Cold Storage can't move it."))],
+                    notes: [ReceiveNotes.kaspaOnly],
                     icon: { KaspaLogoIcon() }
                 )
                 .navigationBarTitleDisplayMode(.inline)

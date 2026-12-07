@@ -281,7 +281,6 @@ struct ExplorerAddress: Hashable {
     let address: String
     let username: String?
     let balance: UInt64
-    let kusdtUnits: UInt64?
     let received30d: UInt64
     let sent30d: UInt64
     /// Whether the history loaded reaches back 30 days, so received / sent are complete.
@@ -772,7 +771,6 @@ enum ExplorerDemo {
             address: address,
             username: isOwn ? nil : (r.int(0...2) == 0 ? r.pick(["alice", "dag", "satoshi"]) : nil),
             balance: coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
-            kusdtUnits: r.int(0...1) == 0 ? UInt64(r.int(1...900)) * 1_000_000 + 500_000 : nil,
             received30d: UInt64(r.int(100...90_000)) * 10_000_000,
             sent30d: UInt64(r.int(50...60_000)) * 10_000_000,
             transactions: txs,
