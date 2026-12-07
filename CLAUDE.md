@@ -541,7 +541,9 @@ an address to my list if I explicitly added one"):
 - A gift request on the owner's side lands in **Message Requests** first (owner, 2026-12-07): an auto-added contact, not
   accepted, shown there even with Who Can Message on usernames only (askers are new); Send a Gift, a reply or Accept moves it
   to Chats. Until then a stranger to the push extension and the push registration (`isUnansweredGiftRequestChat`). A request never brings back a deleted or blocked chat. The card shows who asked (New Account ·
-  @name · Asked Before) and has Ignore. Gifted only from Send a Gift, with a transaction.
+  @name · Asked Before) and has Ignore. Gifted from Send a Gift with a transaction, or read from the chain (owner, 2026-12-07,
+  `findGifts`, as K Desktop d8f1b44): a payment from any of this account's addresses to the asker after the request, so another
+  device's gift shows here too; at most every 10 minutes. Ignored stays per device.
 - The pot: a lone coin is never re-spent into one coin; a split at most once in 6 hours per pot (an older K merges it back).
 - Cold Storage sends are priced at their own per-gram rate (base × tier, or the typed fee over the mass it was typed for);
   a preview's fee is never turned back into a rate.

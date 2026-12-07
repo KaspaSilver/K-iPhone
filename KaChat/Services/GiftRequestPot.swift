@@ -651,6 +651,7 @@ final class GiftRequestManager: ObservableObject {
         isTakingOut = false
         isMerging = false
         lastBackgroundCheck = nil
+        lastGiftScan = nil
         GiftRequestChat.reset()
         GiftRequestCards.shared.reset()
     }
@@ -671,6 +672,7 @@ final class GiftRequestManager: ObservableObject {
     }
 
     private var lastBackgroundCheck: Date?
+    private var lastGiftScan: Date?
     /// Accounts checked once since K opened, whether or not their link has held Kaspa on this phone: a new install, a
     /// restore or a second device finds its requests without Referral Link opened first (audit 2026-12-07 L10).
     private var checkedOnce = Set<String>()
@@ -777,6 +779,12 @@ final class GiftRequestManager: ObservableObject {
             GiftRequestChat.post(txId: request.id, with: request.address, message: request.message, at: request.at, isOutgoing: false)
         }
         await lookUpFacts(owner: owner)
+        // up to 10 reads of people's histories: every 10 minutes at most, on a pot read every 2 (a forced read, as the
+        // Referral Link screen or a push, looks at once)
+        if force || lastGiftScan.map({ Date().timeIntervalSince($0) > 600 }) ?? true {
+            lastGiftScan = Date()
+            await findGifts(owner: owner)
+        }
     }
 
     /// The pot's coins into one, back to the pot, with the owner's key (`takeOut` to its own address).
@@ -842,6 +850,52 @@ final class GiftRequestManager: ObservableObject {
         if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)) != nil, parts > 1 {
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: splitKey)
         }
+    }
+
+    /// Gifted on another device (K Desktop, another phone): read from the chain, so every device's card says so (owner,
+    /// 2026-12-07, "on both", as K Desktop d8f1b44). For requests still waiting and under 30 days old, at most 10 people a
+    /// read: their newest 20 transactions, and a payment is one spending any of this account's addresses with something
+    /// paid to them. Oldest first, each payment answers the newest still-waiting request of theirs made before it, once.
+    /// Ignored stays per device: nothing on the network says it.
+    private func findGifts(owner: String) async {
+        let used = Set(requests.compactMap { request -> String? in
+            if case .gifted(_, let txId?) = request.answer { return txId.lowercased() }
+            return nil
+        })
+        var people: [String] = []
+        for request in requests where request.isWaiting && Date().timeIntervalSince(request.at) < 30 * 86_400 {
+            let address = request.address.lowercased()
+            if !people.contains(address) { people.append(address) }
+            if people.count == 10 { break }
+        }
+        guard !people.isEmpty else { return }
+        let mine = WalletManager.shared.ownAddressSetLowercased()
+        guard !mine.isEmpty else { return }
+        var gifted: [String] = []
+        for person in people {
+            let history = await ChatService.shared.fetchFullTransactionsResult(for: person, pageSize: 20, maxTransactions: 20)
+            guard owner == account else { return }
+            let payments: [(txId: String, sompi: UInt64, at: Date)] = history.transactions.compactMap { tx in
+                guard tx.isAccepted != false, !used.contains(tx.transactionId.lowercased()),
+                      (tx.inputs ?? []).contains(where: { mine.contains($0.previousOutpointAddress?.lowercased() ?? "") }) else { return nil }
+                let sompi = tx.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() == person }
+                    .reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                guard sompi > 0, let ms = tx.blockTime else { return nil }
+                return (tx.transactionId.lowercased(), sompi, Date(timeIntervalSince1970: Double(ms) / 1000))
+            }.sorted { $0.at < $1.at }
+            for payment in payments {
+                // the newest still-waiting request of theirs made before this payment
+                guard let at = requests.indices
+                    .filter({ requests[$0].isWaiting && requests[$0].address.lowercased() == person && requests[$0].at <= payment.at })
+                    .max(by: { requests[$0].at < requests[$1].at }) else { continue }
+                requests[at].answer = .gifted(sompi: payment.sompi, txId: payment.txId)
+                gifted.append(person)
+            }
+        }
+        guard !gifted.isEmpty, owner == account else { return }
+        save()
+        // gifted: their chat leaves Message & Gift Requests, as a gift from this device does
+        for person in Set(gifted) { ChatService.shared.acceptChat(person) }
     }
 
     /// Who asked: a username confirmed on chain, and whether the address had anything before asking. Once per request.
