@@ -1740,7 +1740,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   time K opens if K closed (`resumePending`, on every activation, through the same countdown); a failed read during the wait waits
   and asks again.
   The owner's K reads the pot's history from the Kaspa REST API and opens each note (`GiftRequestManager`); someone new asks with
-  `GiftRequestAsker` (a phone mark per pot and the pots asked are in the Keychain, `GiftRequestPhone`). No indexer or server. **Check any
+  `GiftRequestAsker` (a phone mark per pot and the pots asked are in the Keychain, `GiftRequestPhone`; every phone forgot them once on 2026-12-07, `resetVersion`, kept in that record so a reinstall doesn't reset it). No indexer or server. **Check any
   change to the contract or its spends** with `GiftRequestSelfTest` and `scripts/gift_request_check` (Kaspa's own rules; thieves' cases must
   fail). On in every build since 2026-12-05 (owner: mainnet, while K is in TestFlight; `GiftRequests.isPreview` is the one switch), in
   all 19 languages. The site serves `/ask/` (links repo 47e73cd). Histories and the Explorer call a request Gift Request

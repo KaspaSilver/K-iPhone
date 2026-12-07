@@ -195,22 +195,34 @@ enum GiftRequestPhone {
     private struct Saved: Codable {
         var secret: Data
         var asked: [String] = []
+        /// The reset this record was made after (`resetVersion`); nil for one from before any.
+        var reset: Int? = nil
     }
 
     private static var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.kachat.app.giftask", kSecAttrAccount as String: "phone"]
     }
 
+    /// Bump to make every phone forget once which links it asked through and start a new mark (owner, 2026-12-07: 1
+    /// reset the phones that tested before the referral link went out). Kept in the Keychain record itself, so it
+    /// happens once per phone and a reinstall doesn't reset it again.
+    private static let resetVersion = 1
+
     private static func read() -> Saved? {
         var item = query
         item[kSecReturnData as String] = true
         var found: CFTypeRef?
         let status = SecItemCopyMatching(item as CFDictionary, &found)
-        if status == errSecSuccess, let data = found as? Data { return try? JSONDecoder().decode(Saved.self, from: data) }
-        guard status == errSecItemNotFound else { return nil }
+        if status == errSecSuccess, let data = found as? Data {
+            guard let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
+            if (saved.reset ?? 0) >= resetVersion { return saved }
+            // from before the reset: a new mark and nothing asked, once
+        } else if status != errSecItemNotFound {
+            return nil
+        }
         var secret = Data(count: 32)
         guard secret.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, 32, $0.baseAddress!) }) == errSecSuccess else { return nil }
-        let made = Saved(secret: secret)
+        let made = Saved(secret: secret, reset: resetVersion)
         return write(made) ? made : nil
     }
 
