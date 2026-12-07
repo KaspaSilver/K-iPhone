@@ -1749,7 +1749,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   (thread `gifts`, and its bell row) opens Kaspa Gifts (`GiftsRoute`); every Wallet route clears what's pushed (`clearPushed`). An invite
   paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). The sign-in screen shows a waiting gift, invite or
   gift request link as a solid teal card (`LinkWaitingCard`, owner 2026-12-05: the tinted line could be missed). An account made in the
-  Welcome Guide counts as new without asking; otherwise REST, then the node. K Desktop and Android don't read `/ask/` links yet.
+  Welcome Guide counts as new without asking; otherwise REST, then the node. K Desktop reads them since 5.5 (51) (`https://desktop.kachat.app/#ask/<address>`, the share page's Open K Desktop on a computer); K Android doesn't yet, so the page leaves out Google Play.
 
 - **Invites** (owner, 2026-12-04, INVITES.md; on chain in MESSAGING.md, "Invites"): whoever owns a username gives someone new 0.2 KAS out of a shared pot anyone can add to and nobody can take from: one a week, up to 5 saved.
   Chats' **Invite**, under Select, for username owners and nowhere else (owner, 2026-12-04, `InviteChatsButton`, `KachatExpiredNamesModel.ownsAny`; `InvitesView`: Invites Ready, Shared Pot with Add, Your Invites, Invite Someone, then its QR code and Copy Link). A link is a gift's link with another code
