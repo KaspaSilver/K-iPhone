@@ -1169,6 +1169,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 if let txId {
                     await KaspaGiftManager.shared.run()
                     await InviteManager.shared.run()
+                    // the history may not have the opening yet: read again over the next minutes (`followOpened`)
+                    GiftLinkWatch.followOpened()
                     if let chat = ChatService.shared.conversations.first(where: { $0.messages.contains { $0.txId.lowercased() == txId } }) {
                         KaChatLinkRouter.openChat(address: chat.contact.address)
                         return

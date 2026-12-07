@@ -4058,3 +4058,4 @@
 "Pay with another coin, like Bitcoin or USDT." = "BitcoinやUSDTなど、別のコインで支払います。";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Kaspaのネットワーク自体が守る、あなたのKaspaのためのルール。誰もすり抜けられません。";
 "Send Kaspa or a Kaspa Gift." = "KaspaまたはKaspaギフトを送ります。";
+"%@ sent you a Kaspa gift." = "%@ からKaspaギフトが届きました。";

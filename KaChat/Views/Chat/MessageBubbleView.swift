@@ -261,7 +261,11 @@ struct MessageBubbleView: View, Equatable {
                 if message.messageType == .handshake && !message.isOutgoing && onAcceptHandshake != nil {
                     handshakeRequestBubble
                 } else if let giftRequest {
-                    giftRequestBubble(giftRequest)
+                    if case .note(let icon) = giftRequest {
+                        giftNoteCard(icon: icon)
+                    } else {
+                        giftRequestBubble(giftRequest)
+                    }
                 } else if let chessEnvelope {
                     chessBubble(chessEnvelope)
                 } else {
@@ -842,6 +846,60 @@ struct MessageBubbleView: View, Equatable {
         .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .frame(maxWidth: 300, alignment: isOutgoing ? .trailing : .leading)
+    }
+
+    /// A gift or invite between two people (owner, 2026-12-07: like a payment card, with a gift on it): the emoji in a
+    /// circle, what happened small, and the amount large ("Opened your gift" / "1 KAS"); an invite's line large.
+    private func giftNoteCard(icon: String) -> some View {
+        let isInvite = icon != "gift.fill"
+        let text = message.content
+        // "Opened your gift: 1 KAS" (or "：" in Chinese and Japanese): what happened, then the amount
+        let split: (head: String, amount: String)? = {
+            guard let cut = text.lastIndex(where: { $0 == ":" || $0 == "：" }) else { return nil }
+            let amount = text[text.index(after: cut)...].trimmingCharacters(in: .whitespaces)
+            let head = text[..<cut].trimmingCharacters(in: .whitespaces)
+            guard amount.contains(KaspaUnit.symbol), !head.isEmpty else { return nil }
+            return (head, amount)
+        }()
+        return HStack(spacing: 12) {
+            Text(verbatim: isInvite ? "🎉" : "🎁")
+                .font(.system(size: 28))
+                .frame(width: 46, height: 46)
+                .background(Circle().fill(Color.accentColor.opacity(0.16)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if let split {
+                    Text(verbatim: split.head)
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                    Text(verbatim: split.amount)
+                        .font(.title3.weight(.bold))
+                        .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                } else {
+                    Text(verbatim: AppLocalization.string(isInvite ? "Invite" : "Kaspa Gift"))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.secondary)
+                    Text(verbatim: text)
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .frame(minWidth: 170, alignment: .leading)
+        .background(Rectangle().fill(.regularMaterial))
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .stroke(Color.accentColor.opacity(0.35), lineWidth: 0.8)
+        )
+        .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: text))
     }
 
     /// "New Account · @alice · Asked Before", what's known of whoever asked.

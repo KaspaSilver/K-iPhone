@@ -486,6 +486,9 @@ struct KaspaGiftLinkView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
     @State private var justOpened = false
+    /// Who gave it (owner, 2026-12-07: never just "Someone"): your name for them, else "@name" once the registry
+    /// confirms the giver's address holds it. The giver's address is in the gift's own script.
+    @State private var giverName: String?
 
     private var isOwn: Bool { link.gift.senderAddress == WalletManager.shared.currentWallet?.publicAddress }
 
@@ -510,6 +513,14 @@ struct KaspaGiftLinkView: View {
                     }
                 }
                 .scaleEffect(justOpened ? 1.1 : 1)
+                // the giver's picture on the gift, their own or the default one
+                .overlay(alignment: .bottomTrailing) {
+                    if !isOwn {
+                        KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 56, contactAddress: link.gift.senderAddress)
+                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 4))
+                            .offset(x: 6, y: 6)
+                    }
+                }
                 if let amount = amount(state) {
                     Text(verbatim: amount)
                         .font(.system(size: 40, weight: .bold, design: .rounded))
@@ -544,6 +555,13 @@ struct KaspaGiftLinkView: View {
         }
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
         .interactiveDismissDisabled(isBusy)
+        .task(id: link.gift.senderAddress) {
+            guard !isOwn else { return }
+            let giver = link.gift.senderAddress
+            // opening someone's gift counts as looking at them: their picture may be looked up
+            KachatSocialImageResolver.shared.noteProfileOpened(giver)
+            giverName = await Self.giverName(giver)
+        }
         .task {
             while !Task.isCancelled {
                 let state = await manager.refresh(link.gift)
@@ -574,12 +592,25 @@ struct KaspaGiftLinkView: View {
         case .empty: return AppLocalization.string("This gift is still on its way. Give it a moment.")
         case .waiting:
             if isOwn { return AppLocalization.string("This is your own gift link. Nobody has opened it yet.") }
+            if let giverName {
+                return String(format: AppLocalization.string("%@ sent you a Kaspa gift."), locale: AppLocalization.locale, giverName)
+            }
             return AppLocalization.string("Someone sent you a Kaspa gift.")
         case .opened:
             if isOwn { return AppLocalization.string("Opened") }
             return AppLocalization.string(manager.openedHere.contains(link.gift.address ?? "") ? "It's yours. It's on your Chatting Address." : "This gift has already been opened.")
         case .returned: return AppLocalization.string(isOwn ? "It's yours again." : "This gift wasn't opened in time, so it went back.")
         }
+    }
+
+    /// Your own name for the giver, else their username as "@name", only once confirmed on chain.
+    private static func giverName(_ address: String) async -> String? {
+        let saved = ContactsManager.shared.getContact(byAddress: address)?.assignedName
+            ?? AddressBookManager.shared.entry(for: address)?.customName
+        if let saved = saved?.trimmingCharacters(in: .whitespacesAndNewlines), !saved.isEmpty { return saved }
+        guard KachatNamesService.isEnabled,
+              let username = await KachatNamesRegistry.shared.verifiedUsername(address: address) else { return nil }
+        return "@" + KachatNameLabel.display(username)
     }
 
     private func open() {

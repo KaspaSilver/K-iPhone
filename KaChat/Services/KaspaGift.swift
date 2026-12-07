@@ -362,6 +362,8 @@ final class KaspaGiftManager: ObservableObject {
     private var over: [String: String] = [:]
     /// What this phone has just sent, until the chain shows it: the coins stay listed a few seconds, and someone
     /// opening one at the very moment it goes back settles who got it.
+    /// Gifts whose Kaspa was seen gone before the history showed the spend, followed once (`refresh`).
+    private var followedGone = Set<String>()
     private var justSent: [String: (state: State, at: Date)] = [:]
     private var runningFor: String?
     /// Until the next gift ends, while K is open.
@@ -588,8 +590,14 @@ final class KaspaGiftManager: ObservableObject {
                 Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at, owner: owner) }
             }
             settle(address, wentHome ? .returned(sompi) : .opened(sompi))
-        } else if recentlySent(address) == nil, known == .unknown {
-            states[address] = .empty
+        } else {
+            // its Kaspa left, and the history doesn't say how yet: read again over the next minutes, once per gift
+            // (a funded one: `known` is nothing yet right after K opens)
+            if coins.isEmpty, given.contains(where: { $0.address == address && $0.txId != nil }),
+               followedGone.insert(address).inserted {
+                GiftLinkWatch.followOpened(restart: false)
+            }
+            if recentlySent(address) == nil, known == .unknown { states[address] = .empty }
         }
         return state(of: address)
     }
@@ -680,6 +688,7 @@ final class KaspaGiftManager: ObservableObject {
         guard let owner = account, runningFor != owner else { return }
         runningFor = owner
         defer { if runningFor == owner { runningFor = nil } }
+        GiftRequestChat.redateEpochNotes()
         await discover()
         guard owner == account else { return }
         for item in given {
@@ -808,6 +817,25 @@ enum GiftLinkWatch {
     static let bellTarget = "route:gifts"
     /// What the push registration last got, so a save that changed nothing sends nothing (audit 2026-12-05-2 L10).
     private static var lastSent: [String]?
+    private static var follow: Task<Void, Never>?
+
+    /// A `gift_opened` push came, or was tapped: the gifts and invites are read now and again over the next few minutes.
+    /// The push leaves as soon as the spend is seen, before the Kaspa REST API's history has it, so one read right then
+    /// found no spend, filed nothing and never looked again until K's next opening: the opener never reached Message &
+    /// Gift Requests (owner, 2026-12-07). A read in flight also turned the next one away (`runningFor`).
+    static func followOpened(restart: Bool = true) {
+        if !restart, follow != nil { return }
+        follow?.cancel()
+        follow = Task { @MainActor in
+            defer { if !Task.isCancelled { follow = nil } }
+            for wait in [0, 4, 10, 20, 40, 75, 150, 300] as [UInt64] {
+                if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+                guard !Task.isCancelled else { return }
+                await KaspaGiftManager.shared.run()
+                await InviteManager.shared.run()
+            }
+        }
+    }
 
     static func waiting() -> [String: String] {
         var links: [String: String] = [:]
@@ -900,6 +928,8 @@ enum GiftLinkWatch {
     /// news (under 3 minutes old) and its push didn't already show it.
     static func announceOpened(kind: String, txId: String, opener: String?, sompi: UInt64?, atMs: Double,
                                owner: String? = nil) async {
+        // a spend not yet in a block reads 0 from the REST API: now, never Dec 31, 1969 (owner, 2026-12-07)
+        let atMs = atMs > 1_262_304_000_000 ? atMs : Date().timeIntervalSince1970 * 1000
         let account = owner ?? WalletManager.shared.currentWallet?.publicAddress
         guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
         let who = await name(of: opener)

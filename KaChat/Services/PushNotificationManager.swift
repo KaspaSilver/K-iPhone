@@ -1438,10 +1438,7 @@ final class PushNotificationManager: ObservableObject {
 
         // a gift or invite this account gave was opened: K reads what became of it now, not on the next opening
         if (userInfo["type"] as? String) == "gift_opened" {
-            Task { @MainActor in
-                await KaspaGiftManager.shared.run()
-                await InviteManager.shared.run()
-            }
+            Task { @MainActor in GiftLinkWatch.followOpened() }
             return true
         }
         // someone asked this account for a gift: the list reads it now

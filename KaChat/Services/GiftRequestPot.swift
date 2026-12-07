@@ -1209,6 +1209,13 @@ enum GiftRequestChat {
         }
     }
 
+    /// Notes filed at the epoch by an earlier build (a spend's 0 block time): dated now, once K has the chats.
+    static func redateEpochNotes() {
+        load()
+        guard !notes.isEmpty else { return }
+        ChatService.shared.redateEpochRows(Set(notes.keys))
+    }
+
     /// A stable row id for something with no transaction of its own here (an invite opened on this phone).
     static func noteId(_ text: String) -> String {
         SHA256.hash(data: Data("kachat-gift-note:\(text.lowercased())".utf8)).map { String(format: "%02x", $0) }.joined()
@@ -1220,6 +1227,8 @@ enum GiftRequestChat {
         let id = txId.lowercased()
         let address = address.lowercased()
         guard !ids.contains(id), address != account else { return }
+        // a time from before K existed is a missing one (the REST API's 0): now
+        let at = at.timeIntervalSince1970 > 1_262_304_000 ? at : Date()
         let ms = UInt64(max(0, at.timeIntervalSince1970) * 1000)
         guard !ChatService.shared.isChatBlocked(address), !ContactsManager.shared.isAddressDeleted(address),
               !ContactsManager.shared.isDeletedAsOf(address, txId: id, blockTime: Int64(ms)) else { return }

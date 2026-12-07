@@ -71,6 +71,8 @@ final class InviteManager: ObservableObject {
     private var over: [String: String] = [:]
     /// What this phone just spent or sent, until every node shows it.
     private var spent: [String: Date] = [:]
+    /// Links whose Kaspa was seen gone before the history showed the spend, followed once (`refresh`).
+    private var followedGone = Set<String>()
     private var justSent: [String: (state: State, at: Date)] = [:]
     private var runningFor: String?
     private var loadingFor: String?
@@ -525,6 +527,12 @@ final class InviteManager: ObservableObject {
         }
         // the one that took the most: specks can be sent to its address after it
         guard case .found(let spend) = found else {
+            // its Kaspa left, and the history doesn't say how yet: read again over the next minutes, once per link
+            // (a funded one: `known` is nothing yet right after K opens)
+            if held.isEmpty, made.contains(where: { $0.address == address && $0.txId != nil }),
+               followedGone.insert(address).inserted {
+                GiftLinkWatch.followOpened(restart: false)
+            }
             if justSent[address] == nil, known == .unknown { states[address] = .empty }
             return state(of: address)
         }

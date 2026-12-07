@@ -1719,8 +1719,8 @@ Change these pieces rather than one screen, so the screens stay matched.
   **A gift or invite makes a chat on both sides** (owner, 2026-12-07; `GiftRequestChat.postNote`, a `.note` card): whoever opens it
   gets the giver's chat in Chats, accepted, with "Sent you a gift: 5 KAS" / "Invited you to K." (the giver is in the gift's script,
   the inviter in the link); the giver gets the opener's chat in Message & Gift Requests with "Opened your gift: 5 KAS" / "Joined K
-  with your invite." (`GiftLinkWatch.announceOpened`), moved to Chats by a reply or Accept. Rows are this phone's only; a deleted or
-  blocked chat never comes back for one.
+  with your invite." (`GiftLinkWatch.announceOpened`); the push comes before the REST history has the spend, so K reads again over 5 minutes (`GiftLinkWatch.followOpened`, also when a funded link's Kaspa is seen gone with no spend in the history yet), moved to Chats by a reply or Accept. Rows are this phone's only; a deleted or
+  blocked chat never comes back for one. They're drawn as a payment card with a 🎁 (🎉 for an invite) and the amount large (`giftNoteCard`); a spend's 0 block time is now, never 1969 (`redateEpochRows` fixes older rows).
   A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
   before How K Uses Kaspa (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
   after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). `KaspaGiftLinkPresenter` leaves the link alone while

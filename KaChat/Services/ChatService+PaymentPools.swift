@@ -478,6 +478,36 @@ extension ChatService {
         }
     }
 
+    /// Local rows (`ids`, lowercased) dated before K existed (a gift note given the REST API's 0 block time): dated now,
+    /// and saved so.
+    func redateEpochRows(_ ids: Set<String>) {
+        guard !ids.isEmpty, let key = messageEncryptionKey() else { return }
+        let floor: TimeInterval = 1_262_304_000
+        for index in conversations.indices {
+            guard conversations[index].messages.contains(where: { ids.contains($0.txId.lowercased()) && $0.timestamp.timeIntervalSince1970 < floor })
+            else { continue }
+            let address = conversations[index].contact.address
+            var fixed: [ChatMessage] = []
+            updateConversation(at: index) { conversation in
+                for row in conversation.messages.indices {
+                    let old = conversation.messages[row]
+                    guard ids.contains(old.txId.lowercased()), old.timestamp.timeIntervalSince1970 < floor else { continue }
+                    let now = Date()
+                    let new = ChatMessage(
+                        id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
+                        content: old.content, timestamp: now, blockTime: UInt64(now.timeIntervalSince1970 * 1000),
+                        acceptingBlock: old.acceptingBlock, isOutgoing: old.isOutgoing,
+                        messageType: old.messageType, deliveryStatus: old.deliveryStatus
+                    )
+                    conversation.messages[row] = new
+                    fixed.append(new)
+                }
+                conversation.messages.sort { $0.timestamp < $1.timestamp }
+            }
+            for row in fixed { messageStore.upsertMessage(row, contactAddress: address, encryptionKey: key, refile: true) }
+        }
+    }
+
     private func paymentNoticeText(amountSompi: UInt64, memo: String, isOutgoing: Bool) -> String {
         let amount = formatKasAmount(amountSompi)
         if memo.isEmpty {
