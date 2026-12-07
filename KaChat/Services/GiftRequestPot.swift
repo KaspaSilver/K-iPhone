@@ -883,19 +883,42 @@ final class GiftRequestManager: ObservableObject {
                 guard sompi > 0, let ms = tx.blockTime else { return nil }
                 return (tx.transactionId.lowercased(), sompi, Date(timeIntervalSince1970: Double(ms) / 1000))
             }.sorted { $0.at < $1.at }
-            for payment in payments {
-                // the newest still-waiting request of theirs made before this payment
-                guard let at = requests.indices
-                    .filter({ requests[$0].isWaiting && requests[$0].address.lowercased() == person && requests[$0].at <= payment.at })
-                    .max(by: { requests[$0].at < requests[$1].at }) else { continue }
-                requests[at].answer = .gifted(sompi: payment.sompi, txId: payment.txId)
-                gifted.append(person)
-            }
+            if answer(person, with: payments) { gifted.append(person) }
         }
         guard !gifted.isEmpty, owner == account else { return }
         save()
         // gifted: their chat leaves Message & Gift Requests, as a gift from this device does
         for person in Set(gifted) { ChatService.shared.acceptChat(person) }
+    }
+
+    /// Payments to `person`, oldest first: each answers the newest still-waiting request of theirs made before it, and a
+    /// transaction already answering one is never used again. True when something was marked (not saved).
+    private func answer(_ person: String, with payments: [(txId: String, sompi: UInt64, at: Date)]) -> Bool {
+        let person = person.lowercased()
+        var used = Set(requests.compactMap { request -> String? in
+            if case .gifted(_, let txId?) = request.answer { return txId.lowercased() }
+            return nil
+        })
+        var marked = false
+        for payment in payments.sorted(by: { $0.at < $1.at }) where used.insert(payment.txId.lowercased()).inserted {
+            guard let at = requests.indices
+                .filter({ requests[$0].isWaiting && requests[$0].address.lowercased() == person && requests[$0].at <= payment.at })
+                .max(by: { requests[$0].at < requests[$1].at }) else { continue }
+            requests[at].answer = .gifted(sompi: payment.sompi, txId: payment.txId.lowercased())
+            marked = true
+        }
+        return marked
+    }
+
+    /// A payment of this account's to `person` was just filed in their chat (a gift from another device, read back): their
+    /// waiting request reads Gifted at once rather than at the next scan (K Desktop 14055b4). Its amount, when not known,
+    /// comes from their history (`fillGiftAmounts`).
+    func noteGift(to person: String, txId: String, sompi: UInt64 = 0, at: Date) {
+        load()
+        guard account != nil, requests.contains(where: { $0.isWaiting && $0.address.lowercased() == person.lowercased() }) else { return }
+        guard answer(person, with: [(txId, sompi, at)]) else { return }
+        save()
+        ChatService.shared.acceptChat(person.lowercased())
     }
 
     /// Who asked: a username confirmed on chain, and whether the address had anything before asking. Once per request.

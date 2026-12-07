@@ -3277,6 +3277,12 @@ extension ChatService {
         // While the app is open, a new incoming message gets its banner from here at once
         // (`InAppBanner`), unless that very chat is on screen.
         let isBackfilledHistory = message.blockTime > 0 && Int64(message.blockTime) <= historyFloorMs
+        // our payment to someone with a gift request waiting (made on another device, read back): Gifted at once
+        // (K Desktop 14055b4)
+        if isNewMessage, message.isOutgoing, message.messageType == .payment, message.deliveryStatus == .sent,
+           message.txId.count == 64, message.txId.allSatisfy(\.isHexDigit), GiftRequestChat.hasAny {
+            GiftRequestManager.shared.noteGift(to: contactAddress, txId: message.txId, at: message.timestamp)
+        }
         if isNewMessage && !message.isOutgoing && !isUserViewing && !isBackfilledHistory && !isLaterVoicePart {
             postInAppBanner(for: message, from: contact)
         }
