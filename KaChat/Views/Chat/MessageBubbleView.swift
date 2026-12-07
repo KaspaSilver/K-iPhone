@@ -348,7 +348,7 @@ struct MessageBubbleView: View, Equatable {
                             // bubble entirely (matches iMessage) instead of showing both. `fallbackText`
                             // keeps the raw link visible/tappable if no preview data is ever found,
                             // rather than the message rendering as nothing at all.
-                            LinkPreviewCardView(url: linkURL, txId: message.txId, fallbackText: displayText, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil, isOutgoing: message.isOutgoing, autoFetch: linkPreviewsAutoLoad || message.isOutgoing, photosBlocked: photosBlocked && !message.isOutgoing, blockedSenderName: avatarDisplayName)
+                            LinkPreviewCardView(url: linkURL, txId: message.txId, fallbackText: displayText, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil, onReply: onReply, isOutgoing: message.isOutgoing, autoFetch: linkPreviewsAutoLoad || message.isOutgoing, photosBlocked: photosBlocked && !message.isOutgoing, blockedSenderName: avatarDisplayName)
                         } else if message.messageType == .payment, let paymentParts = paymentCardParts {
                             // Rich Apple-Pay-in-iMessage style card replacing the plain
                             // "Sent/Received X KAS" text bubble. Unparseable/legacy payment
@@ -384,7 +384,7 @@ struct MessageBubbleView: View, Equatable {
                        internalLink == nil,
                        !MessageTextRenderPlan.isEntirelyLink(displayText),
                        let linkURL = MessageTextRenderPlan.firstHTTPLink(in: displayText) {
-                        LinkPreviewCardView(url: linkURL, txId: message.txId, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil, isOutgoing: message.isOutgoing, autoFetch: linkPreviewsAutoLoad || message.isOutgoing, photosBlocked: photosBlocked && !message.isOutgoing, blockedSenderName: avatarDisplayName)
+                        LinkPreviewCardView(url: linkURL, txId: message.txId, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId = message.id } : nil, onReply: onReply, isOutgoing: message.isOutgoing, autoFetch: linkPreviewsAutoLoad || message.isOutgoing, photosBlocked: photosBlocked && !message.isOutgoing, blockedSenderName: avatarDisplayName)
                     }
                 }
 
@@ -580,9 +580,12 @@ struct MessageBubbleView: View, Equatable {
                         } else {
                             KaChatLinkRouter.openAnywhere(url, fromChat: true)
                         }
-                    },
-                    .copyLink { handleCopy(url.absoluteString, toast: "Link copied to clipboard.") }
+                    }
                 ]
+                // never a Nextcloud share's address, as the message menu (audit 2026-12-06 L16)
+                if LinkPreviewService.nextcloudShareEndpoints(for: url) == nil {
+                    actions.append(.copyLink { handleCopy(url.absoluteString, toast: "Link copied to clipboard.") })
+                }
                 if let onReply { actions.append(.reply(onReply)) }
                 return actions
             }) {

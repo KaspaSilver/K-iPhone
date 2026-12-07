@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "Hadiahmu sudah kembali";
 "Still checking. If this doesn't change, check your connection." = "Masih memeriksa. Jika ini tidak berubah, periksa koneksi Anda.";
 "Tap to Manage Addresses" = "Ketuk untuk Kelola Alamat";
+"Sending your gift request…" = "Mengirim permintaan hadiahmu…";
+"Gift request sent" = "Permintaan hadiah terkirim";
+"Your gift request goes out the next time you open K." = "Permintaan hadiahmu terkirim saat kamu membuka K lagi.";
+"Request your gift in %@" = "Minta hadiahmu dalam %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K tidak bisa membuat alamat baru untuk hadiah ini, jadi tidak ada yang dikirim. Pilih waktu lain.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "Permintaan hadiahmu yang lain masih menunggu gilirannya. Coba lagi setelah terkirim.";

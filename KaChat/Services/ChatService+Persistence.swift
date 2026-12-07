@@ -533,11 +533,40 @@ extension ChatService {
             .suffix(inMemoryUnsentStickyLimit)
         let sticky = handshakes + unsent
         let stickyIds = Set(sticky.map(\.id))
-        let recent = messages
-            .filter { !stickyIds.contains($0.id) }
-            .suffix(inMemoryConversationWindowSize)
+        let rest = messages.filter { !stickyIds.contains($0.id) }
+        let cut = cutKeepingPartGroups(rest, cut: max(0, rest.count - inMemoryConversationWindowSize))
+        let recent = rest[cut...]
 
         return Array((sticky + recent).sorted(by: isMessageOrderedBefore))
+    }
+
+    /// How far back a cut may move to keep a multi-part photo or voice note whole.
+    nonisolated static let partGroupCutReach = 200
+
+    /// The cut moved back so every part of a multi-part photo or voice note crossing it stays: a
+    /// group cut in two showed "Receiving… 10 of 12" for good, since grouping only sees what's in
+    /// memory (audit 2026-12-06 H1). Only rows that open with "{" are sniffed, and the reach is
+    /// bounded, so this stays cheap.
+    nonisolated static func cutKeepingPartGroups(_ rows: [ChatMessage], cut: Int) -> Int {
+        guard cut > 0, cut < rows.count else { return cut }
+        func partKey(_ message: ChatMessage) -> String? {
+            guard message.canBeVoicePart, message.content.first == "{",
+                  let tag = VoicePartTag.sniff(message.content) else { return nil }
+            return VoicePartGroup.key(owner: message.voicePartOwner, tag: tag)
+        }
+        var keptKeys = Set<String>()
+        for message in rows[cut...] {
+            if let key = partKey(message) { keptKeys.insert(key) }
+        }
+        guard !keptKeys.isEmpty else { return cut }
+        var newCut = cut
+        let floor = max(0, cut - partGroupCutReach)
+        var index = cut - 1
+        while index >= floor {
+            if let key = partKey(rows[index]), keptKeys.contains(key) { newCut = index }
+            index -= 1
+        }
+        return newCut
     }
 
     /// A send still pending from before this run started stays on Sending for good with nothing left
@@ -1423,6 +1452,10 @@ extension ChatService {
 
         if didWrite {
             recordLocalSave()
+        } else if !dirtyAddresses.isEmpty, isActiveWallet(owner), !messageStore.isStoreLoaded {
+            // The store wasn't open: nothing was written, so these chats are still owed a write
+            // (audit 2026-12-06 L27).
+            dirtyConversationAddresses.formUnion(dirtyAddresses)
         }
     }
 

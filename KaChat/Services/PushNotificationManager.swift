@@ -41,6 +41,11 @@ final class PushNotificationManager: ObservableObject {
     private var deviceToken: String?
     private var pendingRegistration = false
     private var registrationInFlight = false
+    /// Woken when the registration in flight ends (`waitForRegistrationToSettle`).
+    private var registrationSettledWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Bumped by every `unregister()` (Log Out, an account switch, push off): a registration
+    /// begun before it belongs to what was left and is never applied (audit 2026-12-06 M10).
+    private var accountEpoch = 0
     private var lastDeviceTokenHandledAt: Date?
     private var registrationContinuation: CheckedContinuation<Void, Error>?
     private var registrationTimeoutTask: Task<Void, Never>?
@@ -384,6 +389,11 @@ final class PushNotificationManager: ObservableObject {
 
     /// Register device with indexer, including watched addresses
     func registerWithIndexer() async throws {
+        // Whose registration this is, before the first await: an account switch or Log Out while
+        // it runs makes it stale (audit 2026-12-06 M10).
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        let epoch = accountEpoch
+        var isStale: Bool { accountEpoch != epoch || WalletManager.shared.currentWallet?.publicAddress != owner }
         guard hasPushService else {
             await leavePushServiceOfOtherNetworkIfNeeded()
             throw PushError.noPushService
@@ -400,8 +410,15 @@ final class PushNotificationManager: ObservableObject {
         guard !registrationInFlight else {
             return
         }
+        // The account changed while this waited: the new one's sign-in registers it.
+        guard !isStale else { return }
         registrationInFlight = true
-        defer { registrationInFlight = false }
+        defer {
+            registrationInFlight = false
+            let waiters = registrationSettledWaiters
+            registrationSettledWaiters = []
+            waiters.forEach { $0.resume() }
+        }
 
         let settings = AppSettings.load()
         let watchedAddresses = collectWatchedAddresses()
@@ -429,6 +446,14 @@ final class PushNotificationManager: ObservableObject {
                 aliases: aliases,
                 primaryAddress: primaryAddress
             )
+            if isStale {
+                // The account this was for has gone (Log Out, a switch): nothing of its answer is
+                // kept, and the account now signed in registers itself, since its own call may
+                // have been skipped while this was in flight (audit 2026-12-06 M10).
+                AppLog.log("[Push] Registration answered (status %d) after the account changed; not applied", statusCode)
+                registerAgainForCurrentAccount()
+                return
+            }
             if statusCode == 200 {
                 applySuccessfulRegistration(
                     watchedAddresses: watchedAddresses,
@@ -452,6 +477,31 @@ final class PushNotificationManager: ObservableObject {
                 activateWalletBindingConflictCooldown(reason: reason)
             }
             throw PushError.registrationFailed(statusCode: statusCode, reason: reason)
+        }
+    }
+
+    /// After a stale registration: register the account signed in now, once this one has ended.
+    private func registerAgainForCurrentAccount() {
+        guard WalletManager.shared.currentWallet != nil, deviceToken != nil,
+              AppSettings.load().notificationMode == .remotePush else { return }
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.waitForRegistrationToSettle()
+            do {
+                try await self.registerWithIndexer()
+            } catch {
+                self.lastError = error.localizedDescription
+                AppLog.log("[Push] Registration for the new account failed: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    /// Returns once no registration is in flight.
+    private func waitForRegistrationToSettle() async {
+        while registrationInFlight {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                registrationSettledWaiters.append(continuation)
+            }
         }
     }
 
@@ -1107,6 +1157,8 @@ final class PushNotificationManager: ObservableObject {
         // Not registered as far as this device is concerned from now on: the next sign-in
         // registers in full (replacing whatever the service still holds) instead of updating.
         UserDefaults.standard.set(true, forKey: pendingUnregisterDefaultsKey)
+        // a registration still in flight belongs to the account being left (audit 2026-12-06 M10)
+        accountEpoch += 1
         isRegistered = false
         persistRegistrationStatus(false)
         let task = startUnregisterTask()
@@ -1137,6 +1189,10 @@ final class PushNotificationManager: ObservableObject {
         let generation = registrationGeneration
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
+            // A registration in flight goes first, so this DELETE lands after its POST, and the
+            // next account's registration (which waits for this task) isn't skipped as in flight
+            // (audit 2026-12-06 M10).
+            await self.waitForRegistrationToSettle()
             await self.performUnregister(generation: generation)
             self.unregisterTask = nil
         }

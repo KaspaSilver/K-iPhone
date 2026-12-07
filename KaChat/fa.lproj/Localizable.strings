@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "هدیهٔ شما برگشت";
 "Still checking. If this doesn't change, check your connection." = "هنوز در حال بررسی است. اگر تغییری نکرد، اتصال خود را بررسی کنید.";
 "Tap to Manage Addresses" = "برای مدیریت آدرس‌ها ضربه بزنید";
+"Sending your gift request…" = "در حال فرستادن درخواست هدیه…";
+"Gift request sent" = "درخواست هدیه فرستاده شد";
+"Your gift request goes out the next time you open K." = "درخواست هدیهٔ شما دفعهٔ بعد که K را باز کنید فرستاده می‌شود.";
+"Request your gift in %@" = "هدیه‌تان را تا %@ دیگر درخواست کنید";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K نتوانست برای این هدیه نشانی تازه‌ای بسازد، پس چیزی فرستاده نشد. زمان دیگری انتخاب کنید.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "درخواست هدیهٔ دیگر شما هنوز منتظر نوبتش است. وقتی فرستاده شد دوباره امتحان کنید.";

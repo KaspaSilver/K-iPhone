@@ -423,7 +423,9 @@ extension KaspaGiftText {
         case .empty: return AppLocalization.string("On its way…")
         case .waiting:
             if KaspaGiftManager.shared.isExpired(gift.expiresAt) { return AppLocalization.string("Not opened. It's coming back to you.") }
-            return String(format: AppLocalization.string("Not opened yet. Yours again on %@."), shortDay(gift.expiresAt))
+            // when it can really come back: the network's clock runs 3 minutes behind (`isExpired`), so
+            // "7:48" left a gift unreturned at 7:50 (owner, 2026-12-06)
+            return String(format: AppLocalization.string("Not opened yet. Yours again on %@."), shortDay(gift.expiresAt + 180_000))
         case .opened: return AppLocalization.string("Opened")
         case .returned: return AppLocalization.string("Yours again")
         }
@@ -590,10 +592,34 @@ struct KaspaGiftLinkPresenter: ViewModifier {
         // account made from the link is where it opens (it took it from the guide, which then skipped its step)
         guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
               let link = router.pending else { return }
-        router.pending = nil
         // a post, profile or search over the tabs would sit on top of it (audit 2026-12-04 M11)
         NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
-        // whatever is closing has gone by then
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { shown = link }
+        // whatever is closing has gone by then. The link stays pending until it's shown (audit 2026-12-06 M14).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            let router = KaspaGiftLinkRouter.shared
+            guard router.pending == link else { return }
+            router.pending = nil
+            // a sheet already up (a link tapped in Message Requests): SwiftUI shows nothing over it, and the link was
+            // lost. Over the top one instead.
+            if let top = Self.sheetOnTop() {
+                let host = UIHostingController(rootView: GiftOrInviteView(link: link)
+                    .environmentObject(WalletManager.shared)
+                    .preferredColorScheme(.dark))
+                top.present(host, animated: true)
+            } else {
+                shown = link
+            }
+        }
+    }
+
+    /// The top of whatever is presented over the app's window: nil when nothing is.
+    private static func sheetOnTop() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+        let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first(where: { !$0.isHidden && $0.windowLevel == .normal })
+        guard let root = window?.rootViewController else { return nil }
+        var top = root
+        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
+        return top === root ? nil : top
     }
 }

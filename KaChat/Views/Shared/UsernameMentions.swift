@@ -49,13 +49,31 @@ enum UsernameMention {
     private static func scanTokens(in text: String) -> [Token] {
         guard let regex = tokenRegex else { return [] }
         let ns = text as NSString
-        return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
+        let found: [Token] = regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { match in
             let nameRange = match.range(at: 2)
             let name = ns.substring(with: nameRange).lowercased()
             guard KachatNames.Codec.isValid(name) else { return nil }
             let start = nameRange.location - 1  // the "@"
             let end = match.range(at: 3).location != NSNotFound ? NSMaxRange(match.range(at: 3)) : NSMaxRange(nameRange)
             return Token(range: NSRange(location: start, length: end - start), name: name)
+        }
+        guard !found.isEmpty else { return found }
+        // Links first: an @name inside a web address (mastodon.social/@bob) is part of the link,
+        // not a mention (audit 2026-12-06 L19). Memoized with the tokens, so it runs once per text.
+        let links = webLinkRanges(in: text)
+        guard !links.isEmpty else { return found }
+        return found.filter { token in
+            !links.contains { NSIntersectionRange($0, token.range).length > 0 }
+        }
+    }
+
+    /// Where http(s) links sit in `text`, as the link detector finds them.
+    private static func webLinkRanges(in text: String) -> [NSRange] {
+        guard let detector = SharedDetectors.link else { return [] }
+        let ns = text as NSString
+        return detector.matches(in: text, options: [], range: NSRange(location: 0, length: ns.length)).compactMap { match in
+            guard let scheme = match.url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return nil }
+            return match.range
         }
     }
 
@@ -99,9 +117,34 @@ extension UsernameMention {
     /// The URL scheme a mention run links to; `UsernameMention.handle(url:)` opens it.
     static let linkScheme = "kachat-username"
 
+    private final class AttributedBox {
+        let value: AttributedString?
+        init(_ value: AttributedString?) { self.value = value }
+    }
+
+    /// Per text and side: a room's rows build this on every redraw, and it runs the link detector
+    /// (audit 2026-12-06 M8). NSCache is thread-safe.
+    private static let attributedMemo: [Bool: NSCache<NSString, AttributedBox>] = {
+        func make() -> NSCache<NSString, AttributedBox> {
+            let cache = NSCache<NSString, AttributedBox>()
+            cache.countLimit = 500
+            return cache
+        }
+        return [true: make(), false: make()]
+    }()
+
     /// Public text (a room message) with each @username styled and tappable (opens the
     /// profile through `linkScheme`). nil when the text mentions nobody, so plain text stays plain.
     static func attributed(_ text: String, isOutgoing: Bool) -> AttributedString? {
+        guard text.contains("@") else { return nil }
+        let key = text as NSString
+        if let cached = attributedMemo[isOutgoing]?.object(forKey: key) { return cached.value }
+        let built = buildAttributed(text, isOutgoing: isOutgoing)
+        attributedMemo[isOutgoing]?.setObject(AttributedBox(built), forKey: key)
+        return built
+    }
+
+    private static func buildAttributed(_ text: String, isOutgoing: Bool) -> AttributedString? {
         let found = tokens(in: text)
         guard !found.isEmpty else { return nil }
         let ns = text as NSString
@@ -145,6 +188,33 @@ extension UsernameMention {
             out[start..<end].link = url
             out[start..<end].underlineStyle = .single
             out[start..<end].foregroundColor = isOutgoing ? .white : .blue
+        }
+    }
+
+    /// A web link tapped in mention text waits a moment, so the double-tap that opens the
+    /// reactions doesn't open the link's choices on its first tap (audit 2026-12-06 L18).
+    @MainActor
+    enum LinkTapDelay {
+        private static var pending: Task<Void, Never>?
+        private static var lastDoubleTap = Date.distantPast
+
+        /// Runs `action` in 0.3 s unless a double-tap comes first.
+        static func schedule(_ action: @escaping @MainActor () -> Void) {
+            pending?.cancel()
+            pending = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                guard !Task.isCancelled else { return }
+                pending = nil
+                guard Date().timeIntervalSince(lastDoubleTap) > 0.5 else { return }
+                action()
+            }
+        }
+
+        /// The bubble was double-tapped: a link tap waiting is dropped.
+        static func noteDoubleTap() {
+            lastDoubleTap = Date()
+            pending?.cancel()
+            pending = nil
         }
     }
 

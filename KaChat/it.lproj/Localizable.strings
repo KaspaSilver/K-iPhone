@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "Il tuo regalo è tornato";
 "Still checking. If this doesn't change, check your connection." = "Ancora in verifica. Se non cambia, controlla la connessione.";
 "Tap to Manage Addresses" = "Tocca per gestire gli indirizzi";
+"Sending your gift request…" = "Invio della richiesta di regalo…";
+"Gift request sent" = "Richiesta di regalo inviata";
+"Your gift request goes out the next time you open K." = "La tua richiesta di regalo parte la prossima volta che apri K.";
+"Request your gift in %@" = "Richiedi il tuo regalo tra %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K non è riuscito a creare un nuovo indirizzo per questo regalo, quindi non è stato inviato nulla. Scegli un altro orario.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "L'altra tua richiesta di regalo sta ancora aspettando il suo turno. Riprova quando sarà partita.";

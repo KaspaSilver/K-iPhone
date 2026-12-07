@@ -240,6 +240,7 @@ struct GiftRequestsView: View {
             if let wallet = walletManager.currentWallet, let pot = store.pot?.address {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
                                   prefillAddress: pot, prefillName: L("Gift Request Pot"), recipientIsFixed: true,
+                                  fixedRecipient: .giftRequestPot,
                                   onSent: { _ in store.addedToPot() })
             }
         }
@@ -248,7 +249,7 @@ struct GiftRequestsView: View {
             if let wallet = walletManager.currentWallet {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
                                   prefillAddress: request.address, prefillName: request.username.map { "@\($0)" } ?? L("Someone New"),
-                                  recipientIsFixed: true,
+                                  recipientIsFixed: true, fixedRecipient: .person,
                                   onSent: { txId in
                                       withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
                                           store.answer(request.id, .gifted(sompi: 0, txId: txId))
@@ -620,6 +621,8 @@ struct GiftAskView: View {
     /// When the pot's next turn is, while this request waits for it.
     @State private var turnAt: Date?
     @State private var checks = 0
+    /// Following a request that went on waiting without this screen, for as long as the screen is up.
+    @State private var following = false
     @FocusState private var typing: Bool
 
     private enum Phase { case ready, sending, sent }
@@ -668,6 +671,12 @@ struct GiftAskView: View {
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: phase)
         .interactiveDismissDisabled(phase == .sending)
         .task(id: checks) { await check() }
+        // ends with the screen (audit 2026-12-06 M4)
+        .task(id: following) {
+            guard following else { return }
+            await followWaiting()
+            following = false
+        }
     }
 
     /// Whose link it is, whether its pot is open (and when its next turn is), and whether this account is brand new:
@@ -687,6 +696,14 @@ struct GiftAskView: View {
         let (open, next) = await state
         status = open
         if phase != .sending { turnAt = next }
+        // A request of this account to this link is already waiting (K left or closed mid-wait): the screen shows it
+        // going out, not the form again.
+        if phase == .ready, let waiting = GiftRequestAsker.pending, waiting.owner == link.address,
+           waiting.account == walletManager.currentWallet?.publicAddress.lowercased() {
+            phase = .sending
+            turnAt = next
+            following = true
+        }
         username = await name
         // nil is both "no username" and "couldn't check": a few more tries before the address alone stands
         var attempt = 0
@@ -791,11 +808,37 @@ struct GiftAskView: View {
     private func ask() {
         typing = false
         problem = nil
+        // checked and sealed before anything closes, so what's wrong is said here (audit 2026-12-06 M2, M3)
+        let request: GiftRequestAsker.Prepared
+        do {
+            request = try GiftRequestAsker.prepare(link, message: message)
+        } catch {
+            Haptics.error()
+            problem = UserFacingError.message(for: error)
+            return
+        }
         Haptics.impact(.medium)
+        // The pot's turn is a while off: nobody sits on this screen for it (owner, 2026-12-06). It waits by itself, with
+        // a countdown over every screen (`GiftRequestCountdown`), and the Welcome Guide goes on.
+        if let turnAt, turnAt.timeIntervalSinceNow > 5 {
+            guard GiftRequestCountdown.shared.start(request, turnAt: turnAt) else {
+                problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
+                return
+            }
+            close(leftUnopened: false)
+            return
+        }
+        guard let sending = GiftRequestAsker.start(request, onWait: { next in turnAt = next }) else {
+            problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
+            return
+        }
         phase = .sending
+        // a little time from iOS if K is left in the middle of the wait (what's left goes the next time K opens)
+        let background = GiftRequestBackgroundTime()
         Task {
+            defer { background.end() }
             do {
-                _ = try await GiftRequestAsker.ask(link, message: message) { next in turnAt = next }
+                _ = try await sending.value
                 Haptics.success()
                 turnAt = nil
                 phase = .sent
@@ -808,7 +851,202 @@ struct GiftAskView: View {
         }
     }
 
+    /// A request that went on waiting without this screen: on with it if nothing is sending it, and the screen follows it.
+    private func followWaiting() async {
+        if !GiftRequestAsker.isRunning { GiftRequestAsker.resumePending() }
+        while phase == .sending, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            guard GiftRequestAsker.pending != nil else {
+                phase = askedBefore ? .sent : .ready
+                return
+            }
+            // nothing is sending it (its wait ran out, or the account changed): kept for the next time K opens, and the
+            // screen doesn't sit on "Waiting for Its Turn…" for good (audit 2026-12-06 M4)
+            guard GiftRequestAsker.isRunning else {
+                phase = .ready
+                problem = L("Your gift request goes out the next time you open K.")
+                return
+            }
+            turnAt = await GiftRequestAsker.status(of: link).readyAt
+        }
+    }
+
     private func close(leftUnopened: Bool) {
         if let onDone { onDone(leftUnopened) } else { dismiss() }
+    }
+}
+
+
+// MARK: - A request waiting for its turn, counted down over every screen
+
+/// A gift request waiting for the pot's next turn (one request every 10 minutes), sent by itself when it comes: a
+/// toast at the top of every screen, the Welcome Guide's too, says when (owner, 2026-12-06). In a window of its own
+/// that takes no touches, so it sits above full-screen screens and never in the way.
+@MainActor
+final class GiftRequestCountdown: ObservableObject {
+    static let shared = GiftRequestCountdown()
+
+    enum Phase: Equatable {
+        /// When it goes out; nil while it's being sent.
+        case waiting(Date?)
+        case sent
+        /// It couldn't go out yet: it's kept, and goes the next time K opens.
+        case later
+        /// It can't go: why, in a few words (audit 2026-12-06 M2).
+        case failed(String)
+    }
+
+    @Published private(set) var phase: Phase?
+    private var window: UIWindow?
+    private var hiding: Task<Void, Never>?
+
+    /// A prepared request on its way, counted down: false when one is already going, and then the toast is left as it
+    /// is (audit 2026-12-06 L5).
+    @discardableResult
+    func start(_ request: GiftRequestAsker.Prepared, turnAt: Date? = nil) -> Bool {
+        guard let sending = GiftRequestAsker.start(request, onWait: { [weak self] next in self?.phase = .waiting(next) }) else {
+            return false
+        }
+        hiding?.cancel()
+        phase = .waiting(turnAt)
+        show()
+        // a little time from iOS if K is left; what's left goes the next time K opens
+        let background = GiftRequestBackgroundTime()
+        Task {
+            defer { background.end() }
+            do {
+                _ = try await sending.value
+                Haptics.success()
+                phase = .sent
+                hide(after: 4)
+            } catch {
+                if GiftRequestAsker.pending(for: request.account) != nil {
+                    phase = .later
+                } else {
+                    // the screen has closed: said here, or nobody hears it (audit 2026-12-06 M2)
+                    Haptics.error()
+                    phase = .failed(UserFacingError.message(for: error))
+                }
+                hide(after: 6)
+            }
+        }
+        return true
+    }
+
+    private func hide(after seconds: Double) {
+        hiding?.cancel()
+        hiding = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            withAnimation(.easeOut(duration: 0.25)) { self.phase = nil }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, self.phase == nil else { return }
+            self.window?.isHidden = true
+            self.window = nil
+        }
+    }
+
+    private func show() {
+        guard window == nil else { return }
+        // At launch (a request resumed as K opens) the app's scene isn't up yet: try again shortly, while there's
+        // still something to show.
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+                .first(where: { $0.activationState == .foregroundActive }) else {
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, self.phase != nil else { return }
+                self.show()
+            }
+            return
+        }
+        let window = TouchlessWindow(windowScene: scene)
+        window.windowLevel = .alert - 1
+        let host = UIHostingController(rootView: GiftRequestCountdownToast().preferredColorScheme(.dark))
+        host.view.backgroundColor = .clear
+        window.rootViewController = host
+        window.isHidden = false
+        self.window = window
+    }
+
+    /// Takes no touches: everything under it works as if it weren't there.
+    private final class TouchlessWindow: UIWindow {
+        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
+    }
+}
+
+private struct GiftRequestCountdownToast: View {
+    @ObservedObject private var countdown = GiftRequestCountdown.shared
+
+    var body: some View {
+        VStack {
+            Spacer()
+            if let phase = countdown.phase {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    HStack(spacing: 8) {
+                        Image(systemName: icon(phase))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.accentColor)
+                        Text(verbatim: text(phase, now: context.date))
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundColor(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(Capsule().fill(Color(white: 0.13)))
+                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+                }
+                .padding(.horizontal, 20)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        // just above the dock (owner, 2026-12-06), and above the Welcome Guide's buttons
+        .padding(.bottom, 76)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: countdown.phase)
+    }
+
+    private func icon(_ phase: GiftRequestCountdown.Phase) -> String {
+        switch phase {
+        case .waiting: return "hourglass"
+        case .sent: return "checkmark.circle.fill"
+        case .later: return "clock.arrow.circlepath"
+        case .failed: return "exclamationmark.circle.fill"
+        }
+    }
+
+    private func text(_ phase: GiftRequestCountdown.Phase, now: Date) -> String {
+        switch phase {
+        case .waiting(let at):
+            guard let at, at > now else { return L("Sending your gift request…") }
+            let left = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
+            return Lf("Request your gift in %@", String(format: "%d:%02d", left / 60, left % 60))
+        case .sent: return L("Gift request sent")
+        case .later: return L("Your gift request goes out the next time you open K.")
+        case .failed(let why): return why
+        }
+    }
+}
+
+/// A little time from iOS when K is left in the middle of a wait, given back when the wait ends or when iOS asks for it,
+/// whichever comes first, and only once: with no expiration handler iOS ended K (audit 2026-12-06 H3).
+@MainActor
+private final class GiftRequestBackgroundTime {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init() {
+        id = UIApplication.shared.beginBackgroundTask(withName: "gift-request") { [weak self] in
+            // on the main thread, and ended before this returns
+            MainActor.assumeIsolated { self?.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

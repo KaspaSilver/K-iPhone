@@ -23,9 +23,11 @@ struct LinkPreviewCardView: View {
     /// the "Select" context-menu action entirely, matching every other bubble type's convention.
     var onSelect: (() -> Void)?
     /// Double-tapping the preview card opens the owning message's quick-reaction menu (reactions +
-    /// reply), exactly like double-tapping a normal message bubble. Nil disables it. Single tap
-    /// still opens the link.
+    /// reply), exactly like double-tapping a normal message bubble. Nil disables it. A single tap
+    /// shows the link's choices, as holding it does (audit 2026-12-06 M9).
     var onDoubleTap: (() -> Void)?
+    /// Reply among the card's choices, as a link's choices have it in a text bubble. Nil leaves it out.
+    var onReply: (() -> Void)?
     /// Whether the owning message is ours - only the inline voice-note bubble cares (it takes
     /// the sent/received bubble colours like an on-chain voice note); the cards are neutral.
     var isOutgoing: Bool = false
@@ -57,11 +59,18 @@ struct LinkPreviewCardView: View {
     }
     /// Non-nil while the full-screen Nextcloud media viewer is up (tap on a Nextcloud card).
     @State private var nextcloudViewerTarget: NextcloudViewerTarget?
+    /// Set by a tap on a link card: its choices lift, as a hold's do, instead of the link opening
+    /// straight away (the owner's rule, audit 2026-12-06 M9).
+    @State private var linkMenuURL: URL?
+    /// Chats show a link's choices on a tap (owner, 2026-12-06); Posts open it, as the feed always has.
+    var tapShowsChoices = true
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
-    init(url: URL, txId: String, fallbackText: String? = nil, onSelect: (() -> Void)? = nil, onDoubleTap: (() -> Void)? = nil, isOutgoing: Bool = false, autoFetch: Bool = true, photosBlocked: Bool = false, blockedSenderName: String = "", fillsWidth: Bool = false) {
+    init(url: URL, txId: String, fallbackText: String? = nil, onSelect: (() -> Void)? = nil, onDoubleTap: (() -> Void)? = nil, onReply: (() -> Void)? = nil, isOutgoing: Bool = false, autoFetch: Bool = true, photosBlocked: Bool = false, blockedSenderName: String = "", fillsWidth: Bool = false, tapShowsChoices: Bool = true) {
         self.fillsWidth = fillsWidth
+        self.tapShowsChoices = tapShowsChoices
+        self.onReply = onReply
         self.url = url
         self.txId = txId
         self.fallbackText = fallbackText
@@ -137,23 +146,30 @@ struct LinkPreviewCardView: View {
     }
 
     /// Tapping a Nextcloud media card opens the in-app full-quality viewer (photo zoom /
-    /// streaming video) instead of bouncing out to Safari; every other link opens as before.
+    /// streaming video) instead of bouncing out to Safari; any other link shows its choices, as
+    /// holding it does, and opens only from there (audit 2026-12-06 M9).
     private func handleTap(_ data: LinkPreviewData) {
-        if let kind = data.nextcloudMedia,
-           kind != .file, // Office docs & co. have no native renderer — Nextcloud's web viewer does
-           let downloadString = data.mediaDownloadURLString,
-           let downloadURL = URL(string: downloadString) {
-            nextcloudViewerTarget = NextcloudViewerTarget(kind: kind, downloadURL: downloadURL, shareURL: url, title: data.title ?? "Nextcloud")
-        } else {
-            openURL(url)
+        if !openViewer(data) {
+            if tapShowsChoices { linkMenuURL = url } else { openURL(url) }
         }
+    }
+
+    /// The in-app viewer for a Nextcloud photo, video or PDF; false for anything else.
+    private func openViewer(_ data: LinkPreviewData) -> Bool {
+        guard let kind = data.nextcloudMedia,
+              kind != .file, // Office docs & co. have no native renderer — Nextcloud's web viewer does
+              let downloadString = data.mediaDownloadURLString,
+              let downloadURL = URL(string: downloadString) else { return false }
+        nextcloudViewerTarget = NextcloudViewerTarget(kind: kind, downloadURL: downloadURL, shareURL: url, title: data.title ?? "Nextcloud")
+        return true
     }
 
     @ViewBuilder
     private func cardBody(_ data: LinkPreviewData) -> some View {
         // A plain tappable view rather than a Button, so a double-tap can open the quick-reaction
-        // menu while a single tap opens the link. The double-tap (`onDoubleTapIfSet`) is listed first
-        // so a double-tap is claimed by that handler instead of also firing the single-tap open.
+        // menu while a single tap shows the link's choices (audit 2026-12-06 M9). The double-tap
+        // (`onDoubleTapIfSet`) is listed first so a double-tap is claimed by that handler instead
+        // of also firing the single tap.
         // Matches a normal message bubble's double-tap. Only installed when there is one: a
         // waiting double-tap holds every single tap back about 300 ms.
         if data.nextcloudShareRevoked {
@@ -170,7 +186,7 @@ struct LinkPreviewCardView: View {
             nextcloudMediaBubble(data, kind: kind)
                 .onDoubleTapIfSet(onDoubleTap)
                 .onTapGesture { handleTap(data) }
-                .messageActions(cornerRadius: 18) { menuActions() }
+                .messageActions(cornerRadius: 18, link: $linkMenuURL, linkActions: { _ in menuActions() }) { menuActions() }
         } else if data.nextcloudMedia == .audio,
                   let downloadString = data.mediaDownloadURLString,
                   let downloadURL = URL(string: downloadString) {
@@ -190,12 +206,16 @@ struct LinkPreviewCardView: View {
             .messageActions { menuActions() }
         } else if let kind = data.nextcloudMedia {
             // PDF/other files: an attachment card (icon, filename, type · size). PDF opens the
-            // in-app viewer; everything else opens Nextcloud's own web viewer, the only thing
-            // that can actually render an Office doc.
+            // in-app viewer; anything else shows its choices, whose Open Link is Nextcloud's own
+            // web viewer, the only thing that can actually render an Office doc.
             nextcloudAttachmentCard(data, kind: kind)
                 .onDoubleTapIfSet(onDoubleTap)
                 .onTapGesture { handleTap(data) }
-                .messageActions { menuActions() }
+                .messageActions(link: $linkMenuURL, linkActions: { _ in
+                    menuActions(open: { if !openViewer(data) { openURL(url) } })
+                }) {
+                    menuActions(open: { if !openViewer(data) { openURL(url) } })
+                }
         } else {
             cardContent(data)
                 .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -203,7 +223,11 @@ struct LinkPreviewCardView: View {
                 .onTapGesture { handleTap(data) }
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .frame(maxWidth: fillsWidth ? .infinity : 260, alignment: .leading)
-                .messageActions(cornerRadius: 14) { menuActions() }
+                .messageActions(cornerRadius: 14, link: $linkMenuURL, linkActions: { _ in
+                    menuActions(open: { openURL(url) })
+                }) {
+                    menuActions(open: { openURL(url) })
+                }
         }
     }
 
@@ -369,8 +393,13 @@ struct LinkPreviewCardView: View {
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .contentShape(RoundedRectangle(cornerRadius: 16))
             .onDoubleTapIfSet(onDoubleTap)
-            .onTapGesture { openURL(url) }
-            .messageActions { menuActions() }
+            // its choices, never the link straight away (audit 2026-12-06 M9)
+            .onTapGesture { if tapShowsChoices { linkMenuURL = url } else { openURL(url) } }
+            .messageActions(link: $linkMenuURL, linkActions: { _ in
+                menuActions(open: { openURL(url) })
+            }) {
+                menuActions(open: { openURL(url) })
+            }
     }
 
     /// Shown instead of an automatic fetch when `autoFetch` is false (non-accepted 1:1 senders):
@@ -409,7 +438,7 @@ struct LinkPreviewCardView: View {
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onDoubleTapIfSet(onDoubleTap)
         .onTapGesture { loadRequested = true }
-        .messageActions(cornerRadius: 14) { menuActions() }
+        .messageActions(cornerRadius: 14) { menuActions(open: { openURL(url) }) }
     }
 
     /// `hideLink` drops Copy Link, for a share the server says is revoked - the whole point of
@@ -421,11 +450,19 @@ struct LinkPreviewCardView: View {
     /// that hands them the URL to forward defeats the sender's choice to share it in one place.
     /// The check is a pure URL classification, so it holds for the tap-to-load placeholder too,
     /// before anything about the share has been fetched.
-    private func menuActions(hideLink: Bool = false) -> [MessageAction] {
+    ///
+    /// `open` adds Open Link first: the only way a link card opens since a tap shows these
+    /// choices (audit 2026-12-06 M9). Nextcloud photos, videos and voice notes leave it out;
+    /// their own tap is the viewer.
+    private func menuActions(hideLink: Bool = false, open: (() -> Void)? = nil) -> [MessageAction] {
         var actions: [MessageAction] = []
+        if !hideLink, let open {
+            actions.append(.openLink(open))
+        }
         if !hideLink, LinkPreviewService.nextcloudShareEndpoints(for: url) == nil {
             actions.append(.copyLink { UIPasteboard.general.string = url.absoluteString })
         }
+        if let onReply { actions.append(.reply(onReply)) }
         if let explorerURL = settingsViewModel.settings.kaspaExplorer.txURL(for: txId) {
             actions.append(.explorer(explorerURL))
         }

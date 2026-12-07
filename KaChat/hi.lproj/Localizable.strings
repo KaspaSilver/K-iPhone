@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "आपका उपहार वापस आ गया";
 "Still checking. If this doesn't change, check your connection." = "अभी भी जाँच हो रही है। अगर यह नहीं बदलता, तो अपना कनेक्शन जाँचें।";
 "Tap to Manage Addresses" = "पते प्रबंधित करने के लिए टैप करें";
+"Sending your gift request…" = "आपका उपहार अनुरोध भेजा जा रहा है…";
+"Gift request sent" = "उपहार अनुरोध भेजा गया";
+"Your gift request goes out the next time you open K." = "अगली बार K खोलने पर आपका उपहार अनुरोध जाएगा।";
+"Request your gift in %@" = "%@ में अपना उपहार मांगें";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K इस उपहार के लिए नया पता नहीं बना सका, इसलिए कुछ नहीं भेजा गया। कोई और समय चुनें।";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "आपका दूसरा उपहार अनुरोध अभी भी अपनी बारी का इंतज़ार कर रहा है। उसके जाने के बाद फिर से कोशिश करें।";

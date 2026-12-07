@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "আপনার উপহার ফিরে এসেছে";
 "Still checking. If this doesn't change, check your connection." = "এখনও যাচাই করা হচ্ছে। এটি না বদলালে, আপনার সংযোগ পরীক্ষা করুন।";
 "Tap to Manage Addresses" = "ঠিকানা পরিচালনা করতে ট্যাপ করুন";
+"Sending your gift request…" = "আপনার উপহারের অনুরোধ পাঠানো হচ্ছে…";
+"Gift request sent" = "উপহারের অনুরোধ পাঠানো হয়েছে";
+"Your gift request goes out the next time you open K." = "পরের বার K খুললে আপনার উপহারের অনুরোধ যাবে।";
+"Request your gift in %@" = "%@ পরে আপনার উপহার চান";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K এই উপহারের জন্য নতুন ঠিকানা তৈরি করতে পারেনি, তাই কিছুই পাঠানো হয়নি। অন্য একটি সময় বেছে নিন।";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "আপনার অন্য উপহারের অনুরোধটি এখনও তার পালার অপেক্ষায় আছে। সেটি পাঠানো হলে আবার চেষ্টা করুন।";

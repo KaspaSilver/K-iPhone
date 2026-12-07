@@ -66,7 +66,9 @@ struct Endpoint: Hashable, Codable, Identifiable {
             // The public nodes' resolver hands out Borsh URLs; K speaks the JSON encoding, which
             // the same node serves next to it (as Trestly's node code does).
             if path.hasSuffix("/wrpc/borsh") { path = String(path.dropLast("/wrpc/borsh".count)) + "/wrpc/json" }
-            self.init(webSocketHost: host, port: parts.port ?? (secure ? 443 : 80), secure: secure, path: path)
+            let port = parts.port ?? (secure ? 443 : 80)
+            guard Self.isValidPort(port) else { return nil }
+            self.init(webSocketHost: host, port: port, secure: secure, path: path)
             return
         }
 
@@ -86,6 +88,7 @@ struct Endpoint: Hashable, Codable, Identifiable {
 
         if let lastColon = cleanUrl.lastIndex(of: ":"),
            let port = Int(cleanUrl[cleanUrl.index(after: lastColon)...]) {
+            guard Self.isValidPort(port) else { return nil }
             self.init(host: String(cleanUrl[..<lastColon]), port: port, secure: secure)
         } else if secure, !cleanUrl.isEmpty {
             // Secure links may omit the port, matching Kaspium's own default-to-443 inference.
@@ -95,6 +98,9 @@ struct Endpoint: Hashable, Codable, Identifiable {
         }
     }
 
+    /// A TCP port: anything else would trap where it becomes a `UInt16` (audit 2026-12-06 L27).
+    static func isValidPort(_ port: Int) -> Bool { (1...65535).contains(port) }
+
     private enum CodingKeys: String, CodingKey {
         case host, port, secure, transport, path
     }
@@ -102,6 +108,8 @@ struct Endpoint: Hashable, Codable, Identifiable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         host = try container.decode(String.self, forKey: .host)
+        // A bad port isn't refused here: the saved list decodes in one piece, so one record would lose them all. The
+        // ping checks it instead (`tcpPingMeasured`).
         port = try container.decode(Int.self, forKey: .port)
         // Absent in records persisted before this field existed - default to the plaintext
         // behavior every existing endpoint (seeds, discovered, prior manual entries) used.

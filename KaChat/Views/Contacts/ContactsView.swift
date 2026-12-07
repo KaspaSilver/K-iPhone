@@ -973,8 +973,14 @@ struct WithdrawKaspaView: View {
     /// Covenants: what's sent leaves from this rule, which puts it on hold first. There is no From to pick, and the
     /// fee is the network's.
     var rule: Int? = nil
-    /// The pre-filled recipient can't be changed (Kaspa put under a rule).
+    /// The pre-filled recipient can't be changed (Kaspa put under a rule, a pot, a requester).
     var recipientIsFixed = false
+    /// What a fixed recipient is. Only Kaspa put under a waiting period gets that rule's minimum,
+    /// title and warning; a gift for someone who asked had all three by mistake ("Add at least
+    /// 0.5 KAS" for a 0.2 KAS gift, owner 2026-12-06).
+    /// No default: each caller says which, and nil (the invite pot) gets none of them (audit 2026-12-06 L6).
+    enum FixedRecipient { case waitingPeriod, giftRequestPot, person }
+    var fixedRecipient: FixedRecipient? = nil
     /// The fixed recipient is everyone's invite pot (`InvitesView`).
     var isForInvites = false
     /// Opened from one address's history (its Send button): the Kaspa leaves from that address
@@ -1068,6 +1074,8 @@ struct WithdrawKaspaView: View {
 
     /// The step on screen; nil until the first move (then `initialStep`).
     @State private var step: Step?
+    /// A gift's amount step has been on screen: From has a Back to it.
+    @State private var giftAmountSeen = false
     /// The last move went forward: the next step comes in from the right.
     @State private var stepForward = true
     /// The amount is Max: a fee or coin change works it out again.
@@ -1154,7 +1162,7 @@ struct WithdrawKaspaView: View {
     private var screenTitle: String {
         if isGift { return "Gift Kaspa" }
         if isForInvites { return "Add to the Pot" }
-        if recipientIsFixed { return "Add Kaspa" }
+        if recipientIsFixed { return fixedRecipient == .person ? "Gift Kaspa" : "Add Kaspa" }
         return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil && !isSwapDeposit ? "Payment Request" : "Send Kaspa")
     }
 
@@ -1164,7 +1172,8 @@ struct WithdrawKaspaView: View {
         switch step {
         case .recipient: return nil
         case .expiry: return .amount
-        case .from: return isGift ? nil : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
+        // a gift's From opened from its amount goes back to it (audit 2026-12-06 L12)
+        case .from: return isGift ? (giftAmountSeen ? .amount : nil) : (paymentRequest != nil || recipientIsFixed ? nil : .recipient)
         case .amount:
             if isGift { return .from }
             if lockedSource == nil, rule == nil { return .from }
@@ -1186,6 +1195,7 @@ struct WithdrawKaspaView: View {
             fiatAmountState.reset()
             usedMax = false
         }
+        if isGift, next == .amount { giftAmountSeen = true }
         // a gift's calendar is opened from the amount, and goes back to it
         stepForward = isGift && next == .expiry ? true
             : isGift && currentStep == .expiry ? false : next.rawValue > currentStep.rawValue
@@ -1213,8 +1223,11 @@ struct WithdrawKaspaView: View {
 
     /// Too little to be given as a gift, or put under a rule.
     private var giftProblem: String? {
-        let least = isForInvites ? InviteContracts.leastAddedSompi : WaitingPeriod.minimumDepositSompi
-        if recipientIsFixed, let amountSompi, amountSompi < least {
+        let least: UInt64? = isForInvites ? InviteContracts.leastAddedSompi
+            : fixedRecipient == .waitingPeriod ? WaitingPeriod.minimumDepositSompi
+            // what takes requests: a coin's least plus one request's fee (audit 2026-12-06 L3)
+            : fixedRecipient == .giftRequestPot ? GiftRequestPot.least + GiftRequestPot.maxFee : nil
+        if recipientIsFixed, let least, let amountSompi, amountSompi < least {
             return String(format: AppLocalization.string("Add at least %@."), WaitingPeriodText.amount(least))
         }
         guard isGift, let amountSompi, amountSompi < KaspaGift.minimumSompi else { return nil }
@@ -1573,7 +1586,7 @@ struct WithdrawKaspaView: View {
                         .background(sendKaspaGlass(cornerRadius: 16))
                     // the calendar is when it ends, not now
                     if let ends = KaspaGiftManager.shared.freeExpiry(from: pickedGiftDay) {
-                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(ends)))
+                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(Self.yoursAgain(ends))))
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1595,6 +1608,10 @@ struct WithdrawKaspaView: View {
         giftDay > Date().addingTimeInterval(KaspaGift.shortest / 2) ? giftDay : Self.earliestGiftDay
     }
 
+    /// When an unopened gift is yours again: its end plus the network clock's lag, as Kaspa Gifts
+    /// says it (`KaspaGiftManager.isExpired`; audit 2026-12-06 L4).
+    private static func yoursAgain(_ expiresAt: UInt64) -> UInt64 { expiresAt + 180_000 }
+
     /// The first quarter of an hour at least five minutes away.
     private static var earliestGiftDay: Date {
         Date(timeIntervalSince1970: Double(KaspaGiftSlots.quarter(from: Date().addingTimeInterval(KaspaGift.shortest))) / 1000)
@@ -1615,7 +1632,7 @@ struct WithdrawKaspaView: View {
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.5)
                             }
-                            Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(gift.link.expiresAt)))
+                            Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(Self.yoursAgain(gift.link.expiresAt))))
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                                 .multilineTextAlignment(.center)
@@ -1790,7 +1807,7 @@ struct WithdrawKaspaView: View {
 
                 if let gift {
                     Label {
-                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(gift.link.expiresAt)))
+                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(Self.yoursAgain(gift.link.expiresAt))))
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "gift.fill").foregroundColor(.accentColor)
@@ -1804,7 +1821,7 @@ struct WithdrawKaspaView: View {
                     ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule)))
                 } else if isForInvites {
                     ruleNote(AppLocalization.string("It becomes invites for new people. Nobody can take it out again, and that goes for you too."))
-                } else if recipientIsFixed {
+                } else if recipientIsFixed, fixedRecipient == .waitingPeriod {
                     ruleNote(AppLocalization.string("From then on it can only be sent from Covenants, and always waits first. That goes for you too."))
                 }
 
@@ -2169,6 +2186,12 @@ struct WithdrawKaspaView: View {
         guard let amountSompi, !isSending else { return }
         // a gift only ever goes to the address made for it
         guard !isGift || gift != nil else { return }
+        // left on the Review until a gift for a few minutes was nearly over: its time starts again, before the check
+        // below, so the new address is checked too (audit 2026-12-06 L13)
+        if !giftAddressChecked, let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2,
+           !makeGift() {
+            return
+        }
         // and never to one with a history (audit 2026-12-05 M1, L1): another phone of this account, or a reinstall, may have
         // given one for the same moment. Checked once, then the send goes on with it, or a new one.
         if let draft = gift, !giftAddressChecked {
@@ -2177,15 +2200,34 @@ struct WithdrawKaspaView: View {
             Task {
                 var draft = draft
                 var skipped: Set<UInt64> = []
-                for _ in 0..<4 {
-                    guard await ChatService.shared.spendingAddressUsedState(draft.address, skipSessionCache: true) == true else { break }
+                // a read that fails is never "unused", and the last draft made is checked too (audit 2026-12-06 L13)
+                var problem: String?
+                for attempt in 0..<5 {
+                    var used = await ChatService.shared.spendingAddressUsedState(draft.address, skipSessionCache: true)
+                    if used == nil {
+                        try? await Task.sleep(nanoseconds: 1_500_000_000)
+                        used = await ChatService.shared.spendingAddressUsedState(draft.address, skipSessionCache: true)
+                    }
+                    guard let used else {
+                        problem = AppLocalization.string("Couldn't reach the network. Try again in a moment.")
+                        break
+                    }
+                    if !used { break }
                     skipped.insert(draft.link.expiresAt)
-                    guard let next = KaspaGiftDraft(until: giftExpiry, excluding: skipped) else { break }
+                    guard attempt < 4, let next = KaspaGiftDraft(until: giftExpiry, excluding: skipped) else {
+                        problem = AppLocalization.string("K couldn't make a new address for this gift, so nothing was sent. Pick another time.")
+                        break
+                    }
                     draft = next
+                }
+                isSending = false
+                if let problem {
+                    Haptics.error()
+                    errorMessage = problem
+                    return
                 }
                 gift = draft
                 giftAddressChecked = true
-                isSending = false
                 send()
             }
             return
@@ -2201,9 +2243,11 @@ struct WithdrawKaspaView: View {
         }
         isSending = true
         errorMessage = nil
-        // left on the Review until a gift for a few minutes was nearly over: its time starts again
-        if let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2, !makeGift() {
+        // left on the Review until a gift for a few minutes was nearly over: its time starts again, and the new
+        // address goes through the check above first (audit 2026-12-06 L13)
+        if let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2 {
             isSending = false
+            if makeGift() { send() }
             return
         }
         let recipient = effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines)

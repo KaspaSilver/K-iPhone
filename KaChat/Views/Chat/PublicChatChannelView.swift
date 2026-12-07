@@ -1969,8 +1969,9 @@ private struct PublicChatMessageRow: View, Equatable {
                 .padding(.vertical, 10)
                 .environment(\.openURL, OpenURLAction { url in
                     if UsernameMention.handle(url: url) { return .handled }
-                    // a link beside the @username: its choices, as a tap on any link
-                    linkMenuURL = url
+                    // a link beside the @username: its choices, as a tap on any link, once it's
+                    // clear the tap wasn't the start of a double-tap (audit 2026-12-06 L18)
+                    UsernameMention.LinkTapDelay.schedule { linkMenuURL = url }
                     return .handled
                 })
         } else if MessageTextRenderPlan.prefersUIKitTextView(shownText) {
@@ -2029,6 +2030,7 @@ private struct PublicChatMessageRow: View, Equatable {
                 url: linkURL,
                 txId: message.id,
                 onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil,
+                onReply: onReply,
                 isOutgoing: isOwnMessage
             )
         }
@@ -2122,6 +2124,7 @@ private struct PublicChatMessageRow: View, Equatable {
                     txId: message.id,
                     fallbackText: displayText,
                     onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil,
+                    onReply: onReply,
                     isOutgoing: isOwnMessage
                 )
             } else {
@@ -2139,10 +2142,14 @@ private struct PublicChatMessageRow: View, Equatable {
                     // Extracted: this menu's branches inside `bubble`'s already-long
                     // chain is what the type checker gives up on.
                     .messageActions(link: $linkMenuURL, linkActions: { url in
-                        [
-                            .openLink { KaChatLinkRouter.openAnywhere(url) },
-                            .copyLink { UIPasteboard.general.string = url.absoluteString }
-                        ]
+                        var actions: [MessageAction] = [.openLink { KaChatLinkRouter.openAnywhere(url) }]
+                        // never a Nextcloud share's address, as the message menu (audit 2026-12-06 L16)
+                        if LinkPreviewService.nextcloudShareEndpoints(for: url) == nil {
+                            actions.append(.copyLink { UIPasteboard.general.string = url.absoluteString })
+                        }
+                        // Reply, as 1:1 and groups have it (audit 2026-12-06 L15)
+                        actions.append(.reply(onReply))
+                        return actions
                     }) {
                         bubbleActions(voicePayload: voicePayload)
                     }
@@ -2183,6 +2190,7 @@ private struct PublicChatMessageRow: View, Equatable {
             // Double-tap opens the quick-reaction bar (reactions + a reply shortcut) instead of
             // jumping straight into reply mode - matching 1:1/group bubbles' identical change.
             .simultaneousGesture(TapGesture(count: 2).onEnded {
+                UsernameMention.LinkTapDelay.noteDoubleTap()
                 if onReact != nil {
                     activeQuickReactionMessageId.wrappedValue = message.id
                 } else {

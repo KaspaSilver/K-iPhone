@@ -479,6 +479,7 @@ struct WaitingPeriodAddView: View {
             if let wallet = walletManager.currentWallet, case .address(let address)? = deposit {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
                                   prefillAddress: address, prefillName: WaitingPeriodText.title(wait), recipientIsFixed: true,
+                                  fixedRecipient: .waitingPeriod,
                                   // before it leaves: K closed in the middle of it still shows where it went
                                   onWillSend: { WaitingPeriodManager.shared.add(wait: wait) })
             } else if deposit == nil {

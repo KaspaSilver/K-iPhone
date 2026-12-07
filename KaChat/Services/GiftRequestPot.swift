@@ -213,7 +213,7 @@ enum GiftRequestAsker {
     enum Status: Equatable { case checking, open, closed, unknown }
 
     enum Failure: LocalizedError {
-        case closed, busy, signedOut, ownLink, alreadyAsked, phoneRecords
+        case closed, busy, signedOut, ownLink, alreadyAsked, phoneRecords, anotherWaiting
 
         var errorDescription: String? {
             switch self {
@@ -223,6 +223,7 @@ enum GiftRequestAsker {
             case .ownLink: return AppLocalization.string("This is your own gift request link.")
             case .alreadyAsked: return AppLocalization.string("You've already asked for a gift with this link.")
             case .phoneRecords: return AppLocalization.string("K couldn't read this phone's records. Unlock your phone and try again.")
+            case .anotherWaiting: return AppLocalization.string("Your other gift request is still waiting for its turn. Try again once it's sent.")
             }
         }
     }
@@ -235,14 +236,47 @@ enum GiftRequestAsker {
         let since: Date
     }
 
-    private static let pendingKey = "kachat_gift_request_pending_v1"
-    private static var running = false
+    /// A request checked and sealed, ready to go: the screen closes only once this is made, so what's wrong is said
+    /// there (audit 2026-12-06 M2).
+    struct Prepared {
+        let link: GiftAskLink
+        let message: String
+        let pot: GiftRequestPot
+        let potAddress: String
+        let account: String
+        let payload: Data
+    }
 
+    /// One key for every account before (audit 2026-12-06 L8): read once, then moved to its account's own key.
+    private static let legacyPendingKey = "kachat_gift_request_pending_v1"
+    private static func pendingKey(_ account: String) -> String { "kachat_gift_request_pending_v2_\(account.lowercased())" }
+    private static var running = false
+    /// A request is going out from this phone right now (the screen joins it when it's opened again).
+    static var isRunning: Bool { running }
+
+    /// The waiting request of an account.
+    static func pending(for account: String) -> Pending? {
+        let defaults = UserDefaults.standard
+        if let old = defaults.data(forKey: legacyPendingKey) {
+            defaults.removeObject(forKey: legacyPendingKey)
+            if let saved = try? JSONDecoder().decode(Pending.self, from: old), defaults.data(forKey: pendingKey(saved.account)) == nil {
+                defaults.set(old, forKey: pendingKey(saved.account))
+            }
+        }
+        return defaults.data(forKey: pendingKey(account)).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) }
+    }
+
+    static func setPending(_ value: Pending?, for account: String) {
+        if let value, let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: pendingKey(account)) }
+        else { UserDefaults.standard.removeObject(forKey: pendingKey(account)) }
+    }
+
+    /// The signed-in account's waiting request; set to nil, it's that account's that goes.
     static var pending: Pending? {
-        get { UserDefaults.standard.data(forKey: pendingKey).flatMap { try? JSONDecoder().decode(Pending.self, from: $0) } }
+        get { WalletManager.shared.currentWallet.flatMap { pending(for: $0.publicAddress.lowercased()) } }
         set {
-            if let newValue, let data = try? JSONEncoder().encode(newValue) { UserDefaults.standard.set(data, forKey: pendingKey) }
-            else { UserDefaults.standard.removeObject(forKey: pendingKey) }
+            if let newValue { setPending(newValue, for: newValue.account) }
+            else if let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() { setPending(nil, for: me) }
         }
     }
 
@@ -276,32 +310,70 @@ enum GiftRequestAsker {
         return coins.isEmpty
     }
 
-    /// The request, from this account's Chatting Address, waiting for the pot's turn (`onWait` hears when it's
-    /// expected) for up to about twelve minutes; past that it stays `pending`. The transaction id once sent.
-    static func ask(_ link: GiftAskLink, message: String, onWait: @escaping (Date?) -> Void = { _ in }) async throws -> String {
+    /// Everything that can be told before anything waits: whose link, which account, asked before, the note sealed.
+    static func prepare(_ link: GiftAskLink, message: String) throws -> Prepared {
         guard let pot = GiftRequestPot(ownerAddress: link.address), let potAddress = pot.address else { throw Failure.closed }
         guard let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(), let key = WalletManager.shared.getPrivateKey() else {
             throw Failure.signedOut
         }
         guard me != pot.ownerAddress.lowercased() else { throw Failure.ownLink }
         guard !GiftRequestPhone.hasAsked(potAddress) else { throw Failure.alreadyAsked }
+        // one at a time: a second one while another waits was dropped, or took its place (audit 2026-12-06 M3)
+        if running { throw Failure.anotherWaiting }
+        if let waiting = pending(for: me), waiting.owner != link.address, Date().timeIntervalSince(waiting.since) < 86_400 {
+            throw Failure.anotherWaiting
+        }
         guard let mark = GiftRequestPhone.mark(for: potAddress) else { throw Failure.phoneRecords }
         let note = try GiftRequestNote.make(pot: potAddress, address: me, message: message, mark: mark, key: key)
         let payload = try note.sealed(to: pot.owner, senderKey: key)
-        guard !running else { throw Failure.busy }
+        return Prepared(link: link, message: message, pot: pot, potAddress: potAddress, account: me, payload: payload)
+    }
+
+    /// The request goes out, waiting for the pot's turn (`onWait` hears when it's expected): nil when one is already
+    /// going. Marked as going before this returns, so two started in one turn can't both go (audit 2026-12-06 L5).
+    static func start(_ request: Prepared, onWait: @escaping (Date?) -> Void = { _ in }) -> Task<String, Error>? {
+        guard !running else { return nil }
         running = true
-        defer { running = false }
-        pending = Pending(account: me, owner: link.address, message: message, since: Date())
+        return Task { @MainActor in
+            defer { running = false }
+            return try await send(request, onWait: onWait)
+        }
+    }
+
+    /// The request, from this account's Chatting Address, waiting for the pot's turn for up to about twelve minutes;
+    /// past that it stays `pending`. The transaction id once sent.
+    private static func send(_ request: Prepared, onWait: @escaping (Date?) -> Void) async throws -> String {
+        let pot = request.pot
+        let potAddress = request.potAddress
+        let me = request.account
+        let payload = request.payload
+        // the first time it was asked stays: a resume doesn't start its day over (audit 2026-12-06 L10)
+        let since = pending(for: me).flatMap { $0.owner == request.link.address ? $0.since : nil } ?? Date()
+        setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since), for: me)
         var lost = Set<String>()
         let deadline = Date().addingTimeInterval(12 * 60)
         while Date() < deadline {
-            let coins = try await NodePoolService.shared.getUtxosByAddresses([potAddress]).filter(GiftRequestPot.takesRequests)
+            // A failed read waits and asks again: leaving K closes its connections, and that ended the wait with an
+            // error, so the screen went back to the start (owner's tester, 2026-12-06).
+            let read: [UTXO]
+            do {
+                read = try await NodePoolService.shared.getUtxosByAddresses([potAddress])
+            } catch {
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+                continue
+            }
+            let coins = read.filter(GiftRequestPot.takesRequests)
             guard !coins.isEmpty else {
-                pending = nil
+                setPending(nil, for: me)
                 throw Failure.closed
             }
             guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == me else { throw Failure.signedOut }
-            let daa = await NodePoolService.shared.currentVirtualDaaScore() ?? 0
+            // no DAA score: no countdown worked out from 0, which read "500000:00" (audit 2026-12-06 L9)
+            guard let daa = await NodePoolService.shared.currentVirtualDaaScore() else {
+                onWait(nil)
+                try await Task.sleep(nanoseconds: 3_000_000_000)
+                continue
+            }
             let fresh = coins.filter { !lost.contains($0.outpoint.transactionId + ":\($0.outpoint.index)") }
             // the largest coin old enough for the network: the contract asks GAP, the sequence lock the same
             let ready = fresh.filter { daa >= $0.blockDaaScore + GiftRequestPot.gap + 1 }.sorted { $0.amount > $1.amount }
@@ -321,7 +393,11 @@ enum GiftRequestAsker {
                 if ChatService.shared.acceptedTransactionId(from: error) == nil {
                     // A lost answer isn't a lost race (audit 2026-12-05-2 M5): the pot says whether ours went in.
                     try await Task.sleep(nanoseconds: 2_000_000_000)
-                    let after = (try? await NodePoolService.shared.getUtxosByAddresses([potAddress])) ?? []
+                    // unreadable says nothing: look again, and never count the coin as someone else's
+                    guard let after = try? await NodePoolService.shared.getUtxosByAddresses([potAddress]) else {
+                        try await Task.sleep(nanoseconds: 3_000_000_000)
+                        continue
+                    }
                     if !after.contains(where: { $0.outpoint.transactionId.lowercased() == id.lowercased() }) {
                         // the coin is still there: try it again; gone to someone else: the next one
                         if !after.contains(where: { $0.outpoint.transactionId == coin.outpoint.transactionId && $0.outpoint.index == coin.outpoint.index }) {
@@ -333,30 +409,43 @@ enum GiftRequestAsker {
                 }
             }
             GiftRequestPhone.noteAsked(potAddress)
-            pending = nil
+            setPending(nil, for: me)
+            addOwnersChat(request.link.address, account: me)
             return id
         }
         throw Failure.busy
     }
 
+    /// Whoever's link it was joins the chat list, accepted, as New Chat does it (owner, 2026-12-06): once Kaspa comes,
+    /// the asker can write to them at once, and what they send isn't held as a stranger's.
+    private static func addOwnersChat(_ owner: String, account: String) {
+        guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == account else { return }
+        // someone blocked, or a chat deleted, stays that way (audit 2026-12-06 L11)
+        guard !ChatService.shared.isChatBlocked(owner), !ContactsManager.shared.isAddressDeleted(owner) else { return }
+        let existed = ContactsManager.shared.getContact(byAddress: owner) != nil
+        guard let contact = try? ContactsManager.shared.addContact(address: owner, alias: "") else { return }
+        ChatService.shared.acceptChat(contact.address)
+        if !existed {
+            Task { await ChatService.shared.syncContactHistoryFromGenesis(contact.address) }
+        }
+    }
+
     /// A request that was waiting its turn when K closed: on with it now (on every activation).
     static func resumePending() {
-        guard let saved = pending, !running else { return }
-        guard saved.account == WalletManager.shared.currentWallet?.publicAddress.lowercased(),
-              Date().timeIntervalSince(saved.since) < 86_400 else {
-            if Date().timeIntervalSince(saved.since) >= 86_400 { pending = nil }
+        guard !running, let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(), let saved = pending(for: me) else { return }
+        guard Date().timeIntervalSince(saved.since) < 86_400 else {
+            setPending(nil, for: me)
             return
         }
-        Task {
-            do {
-                let id = try await ask(GiftAskLink(address: saved.owner), message: saved.message)
-                InAppBanner.post(txId: id, title: AppLocalization.string("Gift Request Sent"),
-                                 body: AppLocalization.string("Your gift request went out. If they send you Kaspa, you'll get a notification."),
-                                 threadIdentifier: GiftRequestManager.threadId, sound: true)
-            } catch {
-                if case Failure.closed = error { pending = nil }
-                if case Failure.alreadyAsked = error { pending = nil }
-            }
+        do {
+            // with its countdown at the top of the screen, as when it was asked (owner, 2026-12-06)
+            let request = try prepare(GiftAskLink(address: saved.owner), message: saved.message)
+            GiftRequestCountdown.shared.start(request)
+        } catch {
+            // signed out, another going, or the phone's records locked: it waits for the next time; anything else
+            // (asked already, its own link, a message that can't go) has nothing left to send
+            if let failure = error as? Failure, [.signedOut, .anotherWaiting, .phoneRecords].contains(failure) { return }
+            setPending(nil, for: me)
         }
     }
 }
@@ -510,10 +599,12 @@ final class GiftRequestManager: ObservableObject {
         let stop = newest.map { UInt64(max(0, $0.timeIntervalSince1970 - 900) * 1000) } ?? 0
         let history = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 1_000)
         guard owner == account, let key = WalletManager.shared.getPrivateKey() else { return }
-        lastRefresh = Date()
         var known = Set(requests.map(\.id))
         var found: [Request] = []
-        for tx in history.transactions where tx.isAccepted != false && !known.contains(tx.transactionId) && !deletedSet.contains(tx.transactionId) {
+        // a read that failed part way adds nothing and isn't counted: a request in the part it missed would be older
+        // than the newest one added, and never read again (audit 2026-12-06 M5)
+        if history.complete { lastRefresh = Date() }
+        for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId) && !deletedSet.contains(tx.transactionId) {
             guard let input = (tx.inputs ?? []).first(where: { $0.previousOutpointAddress?.lowercased() == address }),
                   GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask,
                   let note = GiftRequestNote.open(payloadHex: tx.payload ?? "", privateKey: key, pot: address),
@@ -545,7 +636,7 @@ final class GiftRequestManager: ObservableObject {
                     )
                     // just now, with K open: a banner too, unless its push already showed
                     if Date().timeIntervalSince(request.at) < 180, !InAppBanner.pushArrived(request.id) {
-                        InAppBanner.post(txId: request.id, title: title, body: body, threadIdentifier: Self.threadId, sound: true)
+                        GiftLinkWatch.banner(txId: request.id, title: title, body: body, thread: Self.threadId)
                     }
                 }
             }

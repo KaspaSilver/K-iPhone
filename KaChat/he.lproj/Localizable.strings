@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "המתנה שלך חזרה";
 "Still checking. If this doesn't change, check your connection." = "עדיין בודקים. אם זה לא משתנה, בדקו את החיבור.";
 "Tap to Manage Addresses" = "הקישו לניהול כתובות";
+"Sending your gift request…" = "שולחים את בקשת המתנה שלך…";
+"Gift request sent" = "בקשת המתנה נשלחה";
+"Your gift request goes out the next time you open K." = "בקשת המתנה שלך תישלח בפעם הבאה שתפתחו את K.";
+"Request your gift in %@" = "בקשו את המתנה שלכם בעוד %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K לא הצליח ליצור כתובת חדשה למתנה הזו, ולכן שום דבר לא נשלח. בחרו זמן אחר.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "בקשת המתנה האחרת שלך עדיין מחכה לתורה. נסו שוב אחרי שהיא תישלח.";

@@ -3193,6 +3193,14 @@ extension ChatService {
             if !alreadyPresent && !message.isOutgoing {
                 isLaterVoicePart = VoicePartGrouping.isLaterPart(message, among: conversations[index].messages)
             }
+            // A copy that once failed to decrypt was kept as the hidden placeholder, and a txId
+            // already present was never touched again, so a part dropped out of its photo for good.
+            // A readable copy now replaces it, in memory and on disk (audit 2026-12-06 H2).
+            if alreadyPresent, !message.isHiddenPlaceholder,
+               Self.ingestUnreadableTxIds.contains(message.txId) {
+                replaceUnreadableMessage(with: message, at: index, contactAddress: contactAddress)
+                return
+            }
             updateConversation(at: index) { conversation in
                 if !alreadyPresent {
                     conversation.messages.append(message)
@@ -3222,6 +3230,9 @@ extension ChatService {
                 // insert, not `union`: that would copy the whole set per message.
                 Self.ingestTxIdIndex.txIds.insert(message.txId)
                 Self.ingestTxIdIndex.messages = conversations[index].messages
+                if message.content == ChatMessage.unreadablePlaceholder {
+                    Self.ingestUnreadableTxIds.insert(message.txId)
+                }
             }
             // Mark for batched save if sync in progress
             if isSyncInProgress && isNewMessage {
@@ -3254,6 +3265,9 @@ extension ChatService {
             // A reply to a message this device never received is the one signal that a message
             // was missed; act on it rather than leave a quote that opens onto nothing.
             recoverMissingReplyOriginalIfNeeded(for: message, contactAddress: contactAddress)
+            if !message.isOutgoing {
+                scheduleIncompletePartGroupRecheck(for: message, contactAddress: contactAddress)
+            }
         }
 
         // While the app is open, a new incoming message gets its banner from here at once
@@ -3270,6 +3284,56 @@ extension ChatService {
                 contactAddress: contactAddress,
                 lastReadTxId: message.txId,
                 lastReadBlockTime: message.blockTime
+            )
+        }
+    }
+
+    // MARK: - Incomplete multi-part recovery
+
+    /// Multi-part photos and voice notes this session has already scheduled a re-check for.
+    private static var partGroupRecheckScheduled: Set<String> = []
+
+    /// A multi-part photo or voice note still missing parts a minute after one arrived is
+    /// re-fetched once per session: the contact's cursors go back to a few minutes before its
+    /// earliest part, so a part a read skipped comes again (txId dedupe makes the overlap free).
+    /// Only for parts mined within a week, so an old note that's truly incomplete never rewinds
+    /// far (audit 2026-12-06 L20).
+    private func scheduleIncompletePartGroupRecheck(for message: ChatMessage, contactAddress: String) {
+        guard message.canBeVoicePart, message.content.first == "{",
+              let tag = VoicePartTag.sniff(message.content) else { return }
+        let nowMs = UInt64(max(0, Date().timeIntervalSince1970 * 1000))
+        let weekMs: UInt64 = 7 * 24 * 60 * 60 * 1000
+        guard message.blockTime > 0, nowMs < message.blockTime + weekMs else { return }
+        let key = VoicePartGroup.key(owner: message.voicePartOwner, tag: tag)
+        guard Self.partGroupRecheckScheduled.insert("\(contactAddress.lowercased())|\(key)").inserted else { return }
+        guard let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
+        Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 60_000_000_000)
+            guard let self, self.isActiveWallet(owner),
+                  let conversation = self.conversations.first(where: { $0.contact.address == contactAddress }) else { return }
+            var indices = Set<Int>()
+            var earliest = message.blockTime
+            for row in conversation.messages where row.canBeVoicePart && row.content.first == "{" {
+                guard let rowTag = VoicePartTag.sniff(row.content),
+                      VoicePartGroup.key(owner: row.voicePartOwner, tag: rowTag) == key else { continue }
+                indices.insert(rowTag.index)
+                if row.blockTime > 0 { earliest = min(earliest, row.blockTime) }
+            }
+            guard indices.count < tag.count else { return }
+            // Not while a sync is running: its fetches read the cursors this is about to move.
+            var waited = 0
+            while self.isSyncInProgress, waited < 60 {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                waited += 1
+            }
+            guard self.isActiveWallet(owner), let privateKey = WalletManager.shared.getPrivateKey() else { return }
+            let marginMs: UInt64 = 5 * 60 * 1000
+            let floor = earliest > marginMs ? earliest - marginMs : 0
+            AppLog.log("[ChatService] A multi-part message from %@ is still missing %d part(s) - rewinding to fetch them",
+                       String(contactAddress.suffix(10)), tag.count - indices.count)
+            self.rewindSyncCursors(forContact: contactAddress, to: floor)
+            _ = await self.fetchContextualMessagesFromContact(
+                contactAddress: contactAddress, myAddress: owner, privateKey: privateKey
             )
         }
     }
@@ -3364,6 +3428,9 @@ extension ChatService {
     /// contents, and a mismatch just rebuilds. `addMessageToConversation` re-points it at the
     /// array it wrote back after each append, so a batch for one contact rebuilds once.
     private static var ingestTxIdIndex: (messages: [ChatMessage], txIds: Set<String>) = ([], [])
+    /// The txIds in `ingestTxIdIndex.messages` stored as the unreadable placeholder, rebuilt and
+    /// kept with it, so a readable copy can replace one without scanning the thread (audit 2026-12-06 H2).
+    private static var ingestUnreadableTxIds: Set<String> = []
 
     /// Address -> position in `conversations`, filled lazily. Every hit is spot-checked against
     /// the live array before use, so a stale entry (conversation removed, list reordered) is
@@ -3385,7 +3452,34 @@ extension ChatService {
         }
         let txIds = Set(messages.map(\.txId))
         Self.ingestTxIdIndex = (messages, txIds)
+        Self.ingestUnreadableTxIds = Set(messages.lazy
+            .filter { $0.content == ChatMessage.unreadablePlaceholder }
+            .map(\.txId))
         return txIds
+    }
+
+    /// A readable copy of a message stored as the unreadable placeholder takes its content and
+    /// type, keeping its id and place; written with `refile`, since the store keeps content it
+    /// already has (audit 2026-12-06 H2). Never unread or a banner: it may be old history.
+    private func replaceUnreadableMessage(with message: ChatMessage, at index: Int, contactAddress: String) {
+        Self.ingestUnreadableTxIds.remove(message.txId)
+        var replaced: ChatMessage?
+        updateConversation(at: index) { conversation in
+            guard let row = conversation.messages.lastIndex(where: { $0.txId == message.txId }) else { return }
+            let old = conversation.messages[row]
+            guard old.content == ChatMessage.unreadablePlaceholder else { return }
+            let fixed = ChatMessage(
+                id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
+                content: message.content, timestamp: old.timestamp, blockTime: old.blockTime,
+                acceptingBlock: old.acceptingBlock ?? message.acceptingBlock, isOutgoing: old.isOutgoing,
+                messageType: message.messageType, deliveryStatus: old.deliveryStatus
+            )
+            conversation.messages[row] = fixed
+            replaced = fixed
+        }
+        guard let replaced, let key = messageEncryptionKey() else { return }
+        AppLog.log("%@", "[ChatService] Replaced an unreadable copy of \(message.txId.prefix(16))... with a readable one")
+        messageStore.upsertMessage(replaced, contactAddress: contactAddress, encryptionKey: key, refile: true)
     }
 
     private func conversationIndexForIngest(contactAddress: String) -> Int? {

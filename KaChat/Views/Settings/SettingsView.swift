@@ -3027,11 +3027,14 @@ struct FundChattingAddressButton: View {
                 Text("Tap To Fund Your Chatting Address")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(.accentColor)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                    // wraps to a second line rather than cutting "Address" off (owner, 2026-12-06)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             // a real button to aim at (owner, 2026-11-28): a tinted capsule, the whole of it tappable
             .padding(.horizontal, 16)
+            .padding(.vertical, 6)
             .frame(minHeight: 40)
             .background(Capsule().fill(Color.accentColor.opacity(0.16)))
             .overlay(Capsule().stroke(Color.accentColor.opacity(0.45), lineWidth: 1))

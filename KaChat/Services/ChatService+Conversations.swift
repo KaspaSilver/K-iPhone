@@ -1719,6 +1719,10 @@ extension ChatService {
         onShown?()
         saveMessages()
 
+        // Leaving K mid-note: iOS gives the remaining parts time to go out, ended once whichever
+        // comes first, the loop or the expiry (audit 2026-12-06 M7).
+        let background = MediaPartsBackgroundTask(name: "kachat.media-parts")
+        defer { background.end() }
         for (offset, part) in pending.enumerated() {
             do {
                 try await enqueueOutgoingTxOperation {
@@ -6232,5 +6236,24 @@ final class KaPostTipLedger: ObservableObject {
         tipsCache = nil
         notTip = []
         revision += 1
+    }
+}
+
+/// A background task held while a multi-part photo or voice note sends, ended exactly once:
+/// by `end()` or by iOS's expiry, whichever comes first (audit 2026-12-06 M7).
+@MainActor
+final class MediaPartsBackgroundTask {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            self?.end()
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }

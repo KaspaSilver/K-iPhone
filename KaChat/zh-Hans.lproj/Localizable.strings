@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "你的礼物已退回";
 "Still checking. If this doesn't change, check your connection." = "仍在检查。如果一直没有变化，请检查你的网络连接。";
 "Tap to Manage Addresses" = "轻点以管理地址";
+"Sending your gift request…" = "正在发送你的礼物请求…";
+"Gift request sent" = "礼物请求已发出";
+"Your gift request goes out the next time you open K." = "下次打开 K 时，你的礼物请求就会发出。";
+"Request your gift in %@" = "%@ 后请求你的礼物";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K 无法为这份礼物创建新地址，因此没有发送任何内容。请选择其他时间。";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "你的另一个礼物请求仍在等待轮到它。发出后再试一次。";

@@ -3150,7 +3150,7 @@ private struct GroupMessageBubbleRow: View, Equatable {
                         // bubble entirely (matches iMessage) instead of showing both. `fallbackText`
                         // keeps the raw link visible/tappable if no preview data is ever found,
                         // rather than the message rendering as nothing at all.
-                        LinkPreviewCardView(url: linkURL, txId: message.txId, fallbackText: displayContent, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil, isOutgoing: message.isOutgoing, autoFetch: autoLoadsLinkPreviews)
+                        LinkPreviewCardView(url: linkURL, txId: message.txId, fallbackText: displayContent, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil, onReply: onReply, isOutgoing: message.isOutgoing, autoFetch: autoLoadsLinkPreviews)
                     } else {
                         Group {
                             if !mentionedMembers.isEmpty {
@@ -3166,8 +3166,9 @@ private struct GroupMessageBubbleRow: View, Equatable {
                                             if !addr.isEmpty { onOpenChat(addr) }
                                             return .handled
                                         }
-                                        // a link: its choices, as a tap on any link
-                                        linkMenuURL = url
+                                        // a link: its choices, as a tap on any link, once it's clear
+                                        // the tap wasn't the start of a double-tap (audit 2026-12-06 L18)
+                                        UsernameMention.LinkTapDelay.schedule { linkMenuURL = url }
                                         return .handled
                                     })
                             } else if MessageTextRenderPlan.prefersUIKitTextView(displayContent) {
@@ -3190,16 +3191,21 @@ private struct GroupMessageBubbleRow: View, Equatable {
                         .padding(.vertical, 8)
                         .background(message.isOutgoing ? Self.bubbleColor : Color(.systemGray5))
                         .clipShape(RoundedRectangle(cornerRadius: 16))
-                        .simultaneousGesture(TapGesture(count: 2).onEnded { activeQuickReactionMessageId.wrappedValue = message.id })
+                        .simultaneousGesture(TapGesture(count: 2).onEnded {
+                            UsernameMention.LinkTapDelay.noteDoubleTap()
+                            activeQuickReactionMessageId.wrappedValue = message.id
+                        })
                         .messageActions(link: $linkMenuURL, linkActions: { url in
-                            [
-                                .openLink { KaChatLinkRouter.openAnywhere(url, fromChat: true) },
-                                .copyLink {
+                            var actions: [MessageAction] = [.openLink { KaChatLinkRouter.openAnywhere(url, fromChat: true) }]
+                            // never a Nextcloud share's address, as the message menu (audit 2026-12-06 L16)
+                            if LinkPreviewService.nextcloudShareEndpoints(for: url) == nil {
+                                actions.append(.copyLink {
                                     onCopy(url.absoluteString, .success)
                                     UIPasteboard.general.string = url.absoluteString
-                                },
-                                .reply(onReply)
-                            ]
+                                })
+                            }
+                            actions.append(.reply(onReply))
+                            return actions
                         }) {
                             var actions: [MessageAction] = [.reply(onReply)]
                             if let onEdit { actions.append(.edit(onEdit)) }
@@ -3236,7 +3242,7 @@ private struct GroupMessageBubbleRow: View, Equatable {
                    internalLink == nil,
                    !MessageTextRenderPlan.isEntirelyLink(displayContent),
                    let linkURL = MessageTextRenderPlan.firstHTTPLink(in: displayContent) {
-                    LinkPreviewCardView(url: linkURL, txId: message.txId, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil, isOutgoing: message.isOutgoing, autoFetch: autoLoadsLinkPreviews)
+                    LinkPreviewCardView(url: linkURL, txId: message.txId, onSelect: onSelect, onDoubleTap: onReact != nil ? { activeQuickReactionMessageId.wrappedValue = message.id } : nil, onReply: onReply, isOutgoing: message.isOutgoing, autoFetch: autoLoadsLinkPreviews)
                 }
 
                 // The time under every message, and your own messages' status after it. The

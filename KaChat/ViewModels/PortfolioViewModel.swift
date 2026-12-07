@@ -63,6 +63,9 @@ final class PortfolioViewModel: ObservableObject {
     /// (1/7/30d) — the portfolio picker header's "today's change" per-card figures need a
     /// stable window that doesn't shift just because the user toggled the visible chart.
     @Published private(set) var sevenDayPriceHistory: [PricePoint] = []
+    /// The currency `sevenDayPriceHistory` is in: the 24h figure uses it only when it's the app's
+    /// currency now, so a switch never sets one currency against another (audit 2026-12-06 M1).
+    private var sevenDayCurrency: AppCurrency?
 
     /// The currency `currentPriceUsd`/`priceHistory` are actually denominated in - re-read from
     /// `AppSettings` on every `.settingsDidChange` notification, refetching both if it changed.
@@ -281,6 +284,8 @@ final class PortfolioViewModel: ObservableObject {
     /// a value-history sample at least 24h old (e.g. a portfolio created today) — callers should
     /// show a neutral/no-data state rather than a misleading number.
     func todayChange(for portfolioId: UUID) -> (amount: Double, percent: Double)? {
+        // the 7-day series in another currency than the live value: no figure (audit 2026-12-06 M1)
+        guard sevenDayCurrency == currentCurrency else { return nil }
         refreshCardCacheKey()
         if let cached = cardChangeCache[portfolioId] { return cached }
         let scoped = transactions.filter { $0.portfolioId == portfolioId }
@@ -627,6 +632,9 @@ final class PortfolioViewModel: ObservableObject {
         let newCurrency = SettingsViewModel.loadSettings().currency
         guard newCurrency != currentCurrency else { return }
         currentCurrency = newCurrency
+        // the old currency's 7-day series goes with it (audit 2026-12-06 M1)
+        sevenDayPriceHistory = []
+        sevenDayCurrency = nil
         resetAlternateChart()
         priceRetryTask?.cancel()
         priceRetryTask = nil
@@ -768,11 +776,13 @@ final class PortfolioViewModel: ObservableObject {
             let sevenDays = Self.downsample(Self.cut(base, toDays: 7))
             if sevenDays.count >= 2 {
                 sevenDayPriceHistory = sevenDays
+                sevenDayCurrency = currency
                 return
             }
         }
         if let persisted = readPersistedHistory(days: 7, currency: currency) {
             sevenDayPriceHistory = persisted.points
+            sevenDayCurrency = currency
             if !force, Date().timeIntervalSince(persisted.fetchedAt) < Self.historyCacheTTL {
                 return
             }
@@ -794,7 +804,10 @@ final class PortfolioViewModel: ObservableObject {
             }
             guard let self, !Task.isCancelled, self.priceHistoryEpoch == epoch, !result.isEmpty else { return }
             self.persistHistory(result, days: 7, currency: currency)
+            // a fetch started before a currency switch answers in the old one (audit 2026-12-06 M1)
+            guard currency == self.currentCurrency else { return }
             self.sevenDayPriceHistory = result
+            self.sevenDayCurrency = currency
         }
     }
 
@@ -1012,6 +1025,7 @@ final class PortfolioViewModel: ObservableObject {
             if sevenDays.count >= 2 {
                 persistHistory(sevenDays, days: 7, currency: currency)
                 sevenDayPriceHistory = sevenDays
+                sevenDayCurrency = currency
             }
         }
     }
@@ -1930,6 +1944,8 @@ final class PortfolioViewModel: ObservableObject {
         guard let latest = currentValue ?? valueHistory.last?.value else { return nil }
         let dayAgo = now.addingTimeInterval(-86400)
         guard let basePoint = valueHistory.last(where: { $0.timestamp <= dayAgo }), basePoint.value > 0 else { return nil }
+        // a series that stops well before 24 hours ago (an old saved copy) has no 24h base (audit 2026-12-06 M1)
+        guard dayAgo.timeIntervalSince(basePoint.timestamp) <= 2 * 3600 else { return nil }
         let amount = latest - basePoint.value
         let percent = (amount / basePoint.value) * 100.0
         return (amount, percent)

@@ -214,7 +214,7 @@ class NotificationService: UNNotificationServiceExtension {
         // A gift or invite this account gave was opened (owner, 2026-12-05; kachat-indexer docs/GIFT_OPENED_PUSH.md):
         // who, and how much, in the words K uses; a take-back (it paid this account) shows nothing.
         if (userInfo["type"] as? String) == "gift_opened" {
-            if !describeGiftOpened(content, userInfo: userInfo) { silence(content) }
+            if !describeGiftOpened(content, userInfo: userInfo, txId: (userInfo["tx_id"] as? String) ?? request.identifier) { silence(content) }
             contentHandler(content)
             return
         }
@@ -231,12 +231,13 @@ class NotificationService: UNNotificationServiceExtension {
             // push service) shows as it came.
             if let payloadHex = userInfo["payload"] as? String {
                 let pot = (userInfo["address"] as? String)?.lowercased() ?? ""
-                guard let message = openGiftRequest(payloadHex: payloadHex, pot: pot) else {
+                // someone this account blocked rings nothing, as K lists their request as ignored (audit 2026-12-06 L7)
+                guard let asked = openGiftRequest(payloadHex: payloadHex, pot: pot), !isBlockedAddress(asked.address) else {
                     silence(content)
                     contentHandler(content)
                     return
                 }
-                if !message.isEmpty { content.body = "\u{201C}\(message)\u{201D}" }
+                if !asked.message.isEmpty { content.body = "\u{201C}\(asked.message)\u{201D}" }
             }
             contentHandler(content)
             return
@@ -702,7 +703,7 @@ class NotificationService: UNNotificationServiceExtension {
 
     /// A `gift_opened` push in K's words: "alice opened your gift: 5 KAS", "alice joined K with your invite.". False for
     /// a take-back, which paid one of this account's own addresses: nothing to announce.
-    private func describeGiftOpened(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any]) -> Bool {
+    private func describeGiftOpened(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any], txId: String) -> Bool {
         let address = (userInfo["address"] as? String)?.lowercased() ?? ""
         let outputs = (userInfo["outputs"] as? [[String: Any]]) ?? []
         let paid: [(address: String, sompi: UInt64)] = outputs.compactMap { output in
@@ -717,6 +718,12 @@ class NotificationService: UNNotificationServiceExtension {
             // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never
             // comes back here.
             guard !isInvite else { return false }
+            // taken back by hand, on this phone or before its time ran out: no news, and nobody "didn't open" it (audit
+            // 2026-12-06 M11). The network takes a gift back on its own only from its end on, so earlier is by hand; a
+            // couple of minutes' room for this phone's clock.
+            if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) { return false }
+            if let ends = (shared?.dictionary(forKey: "shared_gift_expiries_v1") as? [String: Double])?[address],
+               Date().timeIntervalSince1970 * 1000 < ends - 120_000 { return false }
             let unit = getWalletAddress().flatMap { Self.addressNetwork($0) } == "kaspatest" ? "TKAS" : "KAS"
             let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" } ?? unit
             content.threadIdentifier = "gifts"
@@ -1338,7 +1345,7 @@ class NotificationService: UNNotificationServiceExtension {
 
     /// A gift request's note (`kchat:1:giftask:`, the app's `GiftRequestNote`): opened with this account's key and its
     /// signature checked against the address it names. Its message, or nil when it doesn't open or check out.
-    private func openGiftRequest(payloadHex: String, pot: String) -> String? {
+    private func openGiftRequest(payloadHex: String, pot: String) -> (address: String, message: String)? {
         let prefix = Data("kchat:1:giftask:".utf8).map { String(format: "%02x", $0) }.joined()
         let hex = payloadHex.lowercased()
         guard hex.hasPrefix(prefix), hex.count <= 2_800, let privateKey = loadPrivateKey(),
@@ -1350,7 +1357,7 @@ class NotificationService: UNNotificationServiceExtension {
               let schnorr = try? P256K.Schnorr.SchnorrSignature(dataRepresentation: signature) else { return nil }
         var digest = [UInt8](SHA256.hash(data: Data("kachat-giftask-v1|\(pot)|\(a)|\(m)|\(d)".utf8)))
         guard P256K.Schnorr.XonlyKey(dataRepresentation: key).isValid(schnorr, for: &digest) else { return nil }
-        return String(m.prefix(100))
+        return (a, String(m.prefix(100)))
     }
 
     /// The x-only key of a schnorr Kaspa address, checked by encoding it back.

@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "Hediyen geri döndü";
 "Still checking. If this doesn't change, check your connection." = "Hâlâ kontrol ediliyor. Bu değişmezse bağlantınızı kontrol edin.";
 "Tap to Manage Addresses" = "Adresleri yönetmek için dokunun";
+"Sending your gift request…" = "Hediye isteğin gönderiliyor…";
+"Gift request sent" = "Hediye isteği gönderildi";
+"Your gift request goes out the next time you open K." = "Hediye isteğin K'yi bir sonraki açışında gönderilecek.";
+"Request your gift in %@" = "Hediyeni %@ içinde iste";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K bu hediye için yeni bir adres oluşturamadı, bu yüzden hiçbir şey gönderilmedi. Başka bir zaman seçin.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "Diğer hediye isteğin hâlâ sırasını bekliyor. Gönderildikten sonra tekrar dene.";

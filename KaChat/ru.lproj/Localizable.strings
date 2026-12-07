@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "Ваш подарок вернулся";
 "Still checking. If this doesn't change, check your connection." = "Всё ещё проверяем. Если ничего не изменится, проверьте подключение.";
 "Tap to Manage Addresses" = "Нажмите, чтобы управлять адресами";
+"Sending your gift request…" = "Отправляем запрос подарка…";
+"Gift request sent" = "Запрос подарка отправлен";
+"Your gift request goes out the next time you open K." = "Запрос подарка уйдёт, когда вы снова откроете K.";
+"Request your gift in %@" = "Запрос подарка через %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K не удалось создать новый адрес для этого подарка, поэтому ничего не отправлено. Выберите другое время.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "Другой ваш запрос подарка ещё ждёт своей очереди. Попробуйте снова, когда он уйдёт.";

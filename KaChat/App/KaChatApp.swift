@@ -1373,6 +1373,25 @@ enum InsideTabRoute {
     static var pending: AppTab?
 }
 
+/// Routes a notification or link left waiting for a screen belong to the account that was signed
+/// in: Log Out, an account switch and Delete Account drop them, or the next account opened them
+/// (audit 2026-12-06 L23). Hub sections (`InsideTabRoute`) and gift or invite links, which wait for
+/// a sign-in on purpose, stay.
+enum PendingRoutes {
+    @MainActor
+    static func clearForSignOut() {
+        KaPostsDeepLink.clearPending()
+        NotificationsRoute.pending = false
+        GiftsRoute.pending = false
+        GiftRequestRoute.pending = false
+        MoneyRulesRoute.pending = false
+        TokenRoute.pending = nil
+        PendingTabRoute.pending = nil
+        OwnAddressRoute.pending = nil
+        PublicChatJumpRoute.pending = nil
+    }
+}
+
 /// Public Chats and KaPosts left the app on 2026-10-24 (`runOnce`), then the wallet features
 /// (`runOnceV2`). What Public Chats and KaPosts kept on this phone - each
 /// account's public room history (its own SQLite file) and the KaPosts drafts, follows, mutes and

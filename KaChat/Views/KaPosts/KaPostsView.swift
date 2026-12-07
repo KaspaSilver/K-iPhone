@@ -363,6 +363,12 @@ struct KaPostsView: View {
     /// sheet resolves it against these collections; a post that was in none of them presented as
     /// a blank sheet.
     @State private var chainResolvedPosts: [DraftPost] = []
+    /// Ids in `chainResolvedPosts` only because a screen was opened on them (`pinOpenedPost`).
+    @State private var pinnedOpenedIds: Set<UUID> = []
+    /// The thread cover (`detailTarget`) is actually up (audit 2026-12-06 M17).
+    @State private var detailCoverOnScreen = false
+    /// When the feed tab's `.task` last finished its loads (audit 2026-12-06 L27).
+    @State private var feedTaskLoadedAt: Date?
     /// Endless-scroll state for the feed currently on screen (see `feedSource`).
     @State private var feedPage = KaPostsPageState()
     /// Which endpoint `remotePosts` was filled from. Feed and Popular share the global feed, so
@@ -794,6 +800,7 @@ struct KaPostsView: View {
             profileDetailTarget = nil
         }
         KaPostsSlideSnapshot.reset()
+        releaseClosedPins()
     }
 
     /// The bell, from a notification: over Profile itself, so Settings or a follow list open on it goes first
@@ -914,6 +921,8 @@ struct KaPostsView: View {
             // frame or two on every open (owner, 2026-11-25).
             postDetailSheet(postId: threadStack.contains(target.id) ? (threadStack.last ?? target.id) : target.id)
                 .kaPostsSlideCover(closes: { popThreadCloses }) { popThread() }
+                // set once it has appeared, not cleared by a screen over it: that isn't a dropped cover
+                .onAppear { detailCoverOnScreen = true }
         }
         .fullScreenCover(item: $engagementTarget) { target in
             KaPostEngagementView(post: target)
@@ -954,29 +963,41 @@ struct KaPostsView: View {
             // Posts, an @mention): this view mounts after `.openKaPostsProfile` was posted, so it
             // was missed and the feed stayed up (owner, 2026-12-02).
             presentPendingProfile()
+            // Cold-start shared-post link: consume whatever arrived before this view existed,
+            // first and in its own Task, so it neither waits on the feed nor ends with this task
+            // cancelled (audit 2026-12-06 L24). After the tab switch has landed, as the other links.
+            if let pending = KaPostsDeepLink.pendingPostTxId {
+                KaPostsDeepLink.pendingPostTxId = nil
+                Task {
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    await openSharedPost(txId: pending)
+                }
+            }
             if let myAddress = WalletManager.shared.currentWallet?.publicAddress {
                 followStore.removeIfPresent(myAddress)
             }
-            // Coming back to the tab keeps the pages already scrolled in (a reset threw them
-            // away, and the reader's place with them): page one is re-pulled only when nothing is
-            // loaded or it has gone stale, otherwise just the newer posts are looked for.
-            if remotePosts.isEmpty || !FeedLoadGates.isFresh(loadGates.feedLoadedAt) {
-                // Restore the local follow set from the on-chain graph (survives reinstalls).
-                followStore.syncFromChain()
-                await loadFeed()
-            } else {
-                await checkForNewPosts()
-            }
-            // Popular ranked in the background (on Wi-Fi, or with Popular open), so switching to
-            // it shows the finished order.
-            Task { await deepenPopularRanking() }
-            scheduledStore.reloadForCurrentWallet()
-            await scheduledStore.sendDueLocally()
-            await scheduledStore.refreshFromServer()
-            // Cold-start shared-post link: consume whatever arrived before this view existed.
-            if let pending = KaPostsDeepLink.pendingPostTxId {
-                KaPostsDeepLink.pendingPostTxId = nil
-                await openSharedPost(txId: pending)
+            // Closing a post (any full-screen cover) brings the feed back on screen and runs this
+            // task again: the loads below run at most every 30 s while the feed has posts
+            // (audit 2026-12-06 L27).
+            let loadedMoment = feedTaskLoadedAt.map { Date().timeIntervalSince($0) < 30 } ?? false
+            if remotePosts.isEmpty || !loadedMoment {
+                // Coming back to the tab keeps the pages already scrolled in (a reset threw them
+                // away, and the reader's place with them): page one is re-pulled only when nothing is
+                // loaded or it has gone stale, otherwise just the newer posts are looked for.
+                if remotePosts.isEmpty || !FeedLoadGates.isFresh(loadGates.feedLoadedAt) {
+                    // Restore the local follow set from the on-chain graph (survives reinstalls).
+                    followStore.syncFromChain()
+                    await loadFeed()
+                } else {
+                    await checkForNewPosts()
+                }
+                // Popular ranked in the background (on Wi-Fi, or with Popular open), so switching to
+                // it shows the finished order.
+                Task { await deepenPopularRanking() }
+                scheduledStore.reloadForCurrentWallet()
+                await scheduledStore.sendDueLocally()
+                await scheduledStore.refreshFromServer()
+                if !Task.isCancelled { feedTaskLoadedAt = Date() }
             }
             if KaPostsDeepLink.pendingOpenScheduled {
                 KaPostsDeepLink.pendingOpenScheduled = false
@@ -986,8 +1007,11 @@ struct KaPostsView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openKaPost)) { notification in
             guard rootMode == .feed else { return }
             // Open over a thread it's the next page of it; over a profile, Search or Bookmarks it can't come up
-            // from under them, so those close first (audit 2026-12-03 M8).
-            let wait: UInt64 = detailTarget == nil && profileDetailTarget == nil && closedCoversForLink() ? 350_000_000 : 0
+            // from under them, so those close first (audit 2026-12-03 M8). With no thread open it waits as the
+            // other links do: a cover presented from a tab still coming on screen is dropped (audit 2026-12-06 M17).
+            let threadOpen = detailTarget != nil || profileDetailTarget != nil
+            if !threadOpen { _ = closedCoversForLink() }
+            let wait: UInt64 = threadOpen ? 0 : 350_000_000
             if let txId = notification.userInfo?["txId"] as? String {
                 KaPostsDeepLink.pendingPostTxId = nil
                 Task {
@@ -1091,6 +1115,8 @@ struct KaPostsView: View {
             loadGates.reset()
             pendingNewPosts = []
             chainResolvedPosts = []
+            pinnedOpenedIds = []
+            feedTaskLoadedAt = nil
             feedPage.reset()
             myPostsPage.reset()
             myRepliesPage.reset()
@@ -2549,6 +2575,24 @@ struct KaPostsView: View {
     private func pinOpenedPost(_ post: DraftPost) {
         guard !chainResolvedPosts.contains(where: { $0.id == post.id }) else { return }
         chainResolvedPosts.append(post)
+        pinnedOpenedIds.insert(post.id)
+    }
+
+    /// The pins `pinOpenedPost` added, let go once their post is off both thread stacks, so
+    /// `chainResolvedPosts` doesn't keep every post opened this session (audit 2026-12-06 L22).
+    /// A beat later, after the cover's own close, and checked again then: a post opened again
+    /// meanwhile is on a stack and stays.
+    private func releaseClosedPins() {
+        guard !pinnedOpenedIds.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            let shown = Set(threadStack).union(profileThreadStack)
+            // A bookmarked one may be all the Bookmarks screen has of it.
+            let bookmarked = Set(chainResolvedPosts.filter(\.bookmarkedByMe).map(\.id))
+            let released = pinnedOpenedIds.subtracting(shown).subtracting(bookmarked)
+            guard !released.isEmpty else { return }
+            pinnedOpenedIds.subtract(released)
+            chainResolvedPosts.removeAll { released.contains($0.id) }
+        }
     }
 
     private func mutatePost(id: UUID, _ transform: (inout DraftPost) -> Void) {
@@ -2603,6 +2647,13 @@ struct KaPostsView: View {
                 if let hit = search(post.comments) { return hit }
             }
             return nil
+        }
+        // A post on screen in a thread is read from its pinned copy, which holds the replies
+        // fetched for it: a feed reload puts a copy with none in front of it in `remotePosts`,
+        // and the notified reply and its scroll target went with it (audit 2026-12-06 M15).
+        if threadStack.contains(id) || profileThreadStack.contains(id),
+           let pinned = chainResolvedPosts.first(where: { $0.id == id }) {
+            return pinned
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
             ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
@@ -4518,6 +4569,7 @@ struct KaPostsView: View {
         // findPost(byRemoteId:) both resolve it afterwards and a like lands on one node.
         chainResolvedPosts.removeAll { $0.remoteId == txId }
         chainResolvedPosts.append(mapped)
+        pinnedOpenedIds.remove(mapped.id)
         return mapped
     }
 
@@ -4532,7 +4584,10 @@ struct KaPostsView: View {
         guard let thread = try? await KaPostsAPIClient.shared.fetchThread(id: remoteId) else { return }
         let mapped = thread.ancestors.compactMap { Self.mapRemotePost($0) }
         guard !mapped.isEmpty else { return }
-        for ancestor in mapped where !chainResolvedPosts.contains(where: { $0.remoteId == ancestor.remoteId }) {
+        for ancestor in mapped {
+            // An ancestor kept here stays for good, a pinned copy too (audit 2026-12-06 L22).
+            pinnedOpenedIds.remove(ancestor.id)
+            guard !chainResolvedPosts.contains(where: { $0.remoteId == ancestor.remoteId }) else { continue }
             chainResolvedPosts.append(ancestor)
         }
         fetchedAncestors[remoteId] = mapped
@@ -4583,6 +4638,7 @@ struct KaPostsView: View {
         // node, so a like made in the thread does not land on a stale twin.
         chainResolvedPosts.removeAll { $0.remoteId == txId }
         chainResolvedPosts.append(post)
+        pinnedOpenedIds.remove(post.id)
         return post
     }
 
@@ -4824,15 +4880,17 @@ struct KaPostsView: View {
         let memo = ancestorChainMemo
         let searched = [posts, remotePosts, posterProfilePosts, posterProfileReplies,
                         myProfileRemotePosts, myProfileRemoteReplies, chainResolvedPosts]
+        // The stack of the surface on screen: a profile's thread keeps its own (audit 2026-12-06 L27).
+        let stack = visibleThreadStack
         if memo.post == post,
-           memo.threadStack == threadStack,
+           memo.threadStack == stack,
            memo.searched == searched,
            memo.threadChains == threadChains {
             return memo.result
         }
         let result = walkAncestorChain(for: post)
         memo.post = post
-        memo.threadStack = threadStack
+        memo.threadStack = stack
         memo.searched = searched
         memo.threadChains = threadChains
         memo.result = result
@@ -4851,8 +4909,13 @@ struct KaPostsView: View {
     }
     @State private var ancestorChainMemo = AncestorChainMemo()
 
+    /// The thread stack the visible cover reads (same surface rule as `openDetail`).
+    private var visibleThreadStack: [UUID] {
+        profileDetailTarget != nil ? profileThreadStack : threadStack
+    }
+
     private func walkAncestorChain(for post: DraftPost) -> [DraftPost] {
-        var walked = threadStack.dropLast().compactMap { findPost(id: $0) }
+        var walked = visibleThreadStack.dropLast().compactMap { findPost(id: $0) }
         // Guard against a stack that has drifted from the post actually on screen (a deep link
         // landing mid-thread): only trust it when its tail really is this post's ancestor.
         if let last = walked.last, findParent(ofCommentId: post.id)?.id != last.id,
@@ -4873,21 +4936,30 @@ struct KaPostsView: View {
     }
 
     /// Jump to a post in the chain: unwind the stack to it when it is on the path already,
-    /// otherwise start a fresh stack there - the rungs above what you walked were resolved from
-    /// the loaded tree, not navigated to.
+    /// otherwise push it - the rungs above what you walked were resolved from the loaded tree,
+    /// not navigated to.
     private func jumpToAncestor(_ ancestor: DraftPost) {
         pendingThreadScrollRemoteId = nil
         // Same surface rule as openDetail: unwind the stack the visible cover actually reads.
+        // A rung not on the stack is pushed: the cover draws its first post until the stack's
+        // last is one it holds, so starting a fresh stack there did nothing (audit 2026-12-06 M16).
+        pinOpenedPost(ancestor)
         if profileDetailTarget != nil {
             if let index = profileThreadStack.firstIndex(of: ancestor.id) {
                 profileThreadStack = Array(profileThreadStack.prefix(index + 1))
+                releaseClosedPins()
             } else {
-                profileThreadStack = [ancestor.id]
+                KaPostsSlideSnapshot.capture()
+                profileThreadStack.append(ancestor.id)
+                KaPostsSlideHandle.topmost?.slideIn()
             }
         } else if let index = threadStack.firstIndex(of: ancestor.id) {
             threadStack = Array(threadStack.prefix(index + 1))
+            releaseClosedPins()
         } else {
-            threadStack = [ancestor.id]
+            KaPostsSlideSnapshot.capture()
+            threadStack.append(ancestor.id)
+            KaPostsSlideHandle.topmost?.slideIn()
         }
         Task {
             await loadThreadReplies(for: ancestor, reset: true)
@@ -4910,6 +4982,7 @@ struct KaPostsView: View {
             }
             pendingThreadScrollRemoteId = nil
             profileThreadStack.removeLast()
+            releaseClosedPins()
             return
         }
         guard threadStack.count > 1 else {
@@ -4922,6 +4995,25 @@ struct KaPostsView: View {
         // on every Back - a full modal transition to move one level up a thread. The cover's
         // body reads threadStack.last, so popping the stack swaps what it draws in place.
         threadStack.removeLast()
+        releaseClosedPins()
+    }
+
+    /// A cover SwiftUI dropped (presented while the tab was still coming on screen) left
+    /// `detailTarget` set with nothing up, and every later open pushed onto a thread nobody
+    /// could see. Cleared when the cover hasn't appeared a beat later (audit 2026-12-06 M17).
+    private func clearIfDetailDropped(_ id: UUID) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            guard detailTarget?.id == id, !detailCoverOnScreen else { return }
+            AppLog.log("[KaPosts] Thread cover was dropped; cleared")
+            KaPostsSlideSnapshot.pop()
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                threadStack = []
+                detailTarget = nil
+            }
+            releaseClosedPins()
+        }
     }
 
     /// Out of the thread entirely, however deep it went.
@@ -4931,6 +5023,7 @@ struct KaPostsView: View {
         profileThreadStack = []
         detailTarget = nil
         profileDetailTarget = nil
+        releaseClosedPins()
     }
 
     /// Expands a comment's reply chain inline, fetching its first page of replies from the
@@ -4979,7 +5072,9 @@ struct KaPostsView: View {
             }
         } else {
             threadStack = [post.id]
+            detailCoverOnScreen = false
             kaPostsPresent { detailTarget = PostDetailTarget(id: post.id) }
+            clearIfDetailDropped(post.id)
         }
         // Remote post: pull its real reply thread from the indexer into the comments array,
         // then walk the author's own continuation so the Thread section can render.
@@ -7557,13 +7652,13 @@ private struct KaPostCellView: View {
                 }
                 // A link to KaChat's site: its preview, or the link itself if that can't load.
                 if let link = parts.siteLink {
-                    LinkPreviewCardView(url: link.url, txId: post.remoteId ?? "", fallbackText: link.matchedText, fillsWidth: true)
+                    LinkPreviewCardView(url: link.url, txId: post.remoteId ?? "", fallbackText: link.matchedText, fillsWidth: true, tapShowsChoices: false)
                         .padding(.top, 4)
                 }
                 // Another site's link from a poster with a .kachat name: its preview in place of
                 // the link, or the link itself if the preview can't load.
                 if let link = parts.webLink {
-                    LinkPreviewCardView(url: link.url, txId: post.remoteId ?? "", fallbackText: link.matchedText, fillsWidth: true)
+                    LinkPreviewCardView(url: link.url, txId: post.remoteId ?? "", fallbackText: link.matchedText, fillsWidth: true, tapShowsChoices: false)
                         .padding(.top, 4)
                 }
                 translateAffordance
@@ -10544,10 +10639,10 @@ private struct KaPostComposerView: View {
             removablePreview(PublicRoomLinkCard(channel: room.channel, interactive: false)) { removeFromText(room.match.matchedText) }
         }
         if let site = previews.site {
-            removablePreview(LinkPreviewCardView(url: site.url, txId: "", fallbackText: site.matchedText, fillsWidth: true)) { removeFromText(site.matchedText) }
+            removablePreview(LinkPreviewCardView(url: site.url, txId: "", fallbackText: site.matchedText, fillsWidth: true, tapShowsChoices: false)) { removeFromText(site.matchedText) }
         }
         if let web = previews.web {
-            removablePreview(LinkPreviewCardView(url: web.url, txId: "", fallbackText: web.matchedText, fillsWidth: true)) { removeFromText(web.matchedText) }
+            removablePreview(LinkPreviewCardView(url: web.url, txId: "", fallbackText: web.matchedText, fillsWidth: true, tapShowsChoices: false)) { removeFromText(web.matchedText) }
         }
         if let link = attachedChallenge {
             ZStack(alignment: .topTrailing) {

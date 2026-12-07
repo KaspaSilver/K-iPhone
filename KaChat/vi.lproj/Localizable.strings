@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "Món quà của bạn đã quay về";
 "Still checking. If this doesn't change, check your connection." = "Vẫn đang kiểm tra. Nếu không thay đổi, hãy kiểm tra kết nối của bạn.";
 "Tap to Manage Addresses" = "Chạm để quản lý địa chỉ";
+"Sending your gift request…" = "Đang gửi yêu cầu quà…";
+"Gift request sent" = "Đã gửi yêu cầu quà";
+"Your gift request goes out the next time you open K." = "Yêu cầu quà sẽ được gửi khi bạn mở K lần tới.";
+"Request your gift in %@" = "Yêu cầu quà của bạn sau %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K không thể tạo địa chỉ mới cho món quà này nên chưa gửi gì. Hãy chọn thời điểm khác.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "Yêu cầu quà khác của bạn vẫn đang chờ đến lượt. Hãy thử lại khi nó đã được gửi.";

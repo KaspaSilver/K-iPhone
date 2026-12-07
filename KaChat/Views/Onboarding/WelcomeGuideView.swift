@@ -87,8 +87,12 @@ struct WelcomeGuideView: View {
     private func takeGiftLink(_ incoming: KaspaGiftLinkRouter.Link?? = nil) {
         guard isOnboardingRun, giftLink == nil, step.rawValue <= Step.currency.rawValue,
               let link = incoming ?? KaspaGiftLinkRouter.shared.pending else { return }
-        KaspaGiftLinkRouter.shared.pending = nil
         giftLink = link
+        // on the next turn: cleared inside `$pending`'s own send, the link was stored right after and showed again once
+        // the guide was done (audit 2026-12-06 L14)
+        DispatchQueue.main.async {
+            if KaspaGiftLinkRouter.shared.pending == link { KaspaGiftLinkRouter.shared.pending = nil }
+        }
     }
 
     var body: some View {

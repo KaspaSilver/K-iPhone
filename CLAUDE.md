@@ -537,6 +537,21 @@ an address to my list if I explicitly added one"):
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
 
+**Rules from the 2026-12-06 audit (fixed 2026-12-06, AUDIT_2026-12-06.md):**
+- A multi-part photo or voice note is never cut in two in memory: the trim and the launch read keep a group whole
+  (`cutKeepingPartGroups`, `fetchConversationWindows`); one still incomplete after a minute rewinds that chat's cursors once.
+  A readable copy replaces a stored "[Encrypted message]" (`replaceUnreadableMessage`).
+- Every `beginBackgroundTask` has an expiration handler and ends exactly once (iOS kills an app that overstays).
+- A tap on a link in a chat, in text or a card, shows its choices; Posts' cards still open on a tap (`tapShowsChoices`).
+- Gift requests are checked and sealed (`GiftRequestAsker.prepare`) before their screen closes; the waiting one is per
+  account. Gift banners honor K's notification and sound switches (`GiftLinkWatch.banner`); a take-back this phone made is
+  silent in the push; "Your gift has returned" only once the chain shows it.
+- A push registration answered after Log Out or a switch is never applied (`accountEpoch`); unregister waits for it.
+- Pending routes are cleared at Log Out (`PendingRoutes.clearForSignOut`). The open post's pinned copy wins while it's
+  on a thread stack; pins go when it closes.
+- A full indexer page that can't move its cursor grows the page, else the read is incomplete; an unreadable REST answer
+  is a failed read, never "no history".
+
 **Rules from the 2026-12-05 audit (fixed 2026-12-05, AUDIT_2026-12-05.md):**
 - A node's submit answer counts only with this transaction's id; a request unanswered past its grace restarts the stream.
 - Testnet gifts derive their own secret (`KaspaGiftLink.secretName`); mainnet's never changes. No gift goes to an address with history.
@@ -1707,8 +1722,12 @@ Change these pieces rather than one screen, so the screens stay matched.
   most 0.0025 KAS, at most once every **ten minutes** per coin, never below 0.1 KAS, carrying the note sealed to the owner and **signed by the
   asker's chatting key** (`GiftRequestNote`, `kchat:1:giftask:`, payload at most 700 bytes so a request always fits the fee cap); only the
   owner's `takeOut` moves it anywhere, and the owner's K merges the pot into **one coin** (spam can burn at most 0.36 KAS a day; audit
-  2026-12-05-2 H1). The link takes requests while the pot can pay for one. A request that comes during a wait counts down to its turn and is
-  kept (`GiftRequestAsker.pending`), going out the next time K opens if K closed (`resumePending`, on every activation).
+  2026-12-05-2 H1). The link takes requests while the pot can pay for one. A request that comes during a wait doesn't hold the screen (owner, 2026-12-06):
+  Ask closes it (the Welcome Guide goes on) and `GiftRequestCountdown` counts down to its turn in a toast just above the dock on every screen ("Request your gift in 1:42", then "Gift request sent")
+  (its own touchless window, above full-screen covers), then sends it. Once it goes out, the link's owner joins the asker's chat list, accepted, as New Chat adds someone
+  (`addOwnersChat`). It's kept (`GiftRequestAsker.pending`), going out the next
+  time K opens if K closed (`resumePending`, on every activation, through the same countdown); a failed read during the wait waits
+  and asks again.
   The owner's K reads the pot's history from the Kaspa REST API and opens each note (`GiftRequestManager`); someone new asks with
   `GiftRequestAsker` (a phone mark per pot and the pots asked are in the Keychain, `GiftRequestPhone`). No indexer or server. **Check any
   change to the contract or its spends** with `GiftRequestSelfTest` and `scripts/gift_request_check` (Kaspa's own rules; thieves' cases must

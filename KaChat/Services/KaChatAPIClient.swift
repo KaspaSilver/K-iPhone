@@ -695,6 +695,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         let baseLimit = limit
         var currentLimit = baseLimit
         var endedOnShortPage = false
+        var stalledRetries = 0
         defer { reachedEnd?(endedOnShortPage) }
 
         while pageCount < maxPages {
@@ -732,8 +733,23 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             // Find the maximum blockTime in results for next page cursor
             let maxBlockTime = results.compactMap { getBlockTime($0) }.max()
             guard let nextBlockTime = maxBlockTime, nextBlockTime > currentBlockTime else {
-                // No valid blockTime found or no progress - stop pagination
-                break
+                // A full page that can't move the cursor: every row at the cursor's own block
+                // time (`block_time` is inclusive), e.g. 12 messages in one block with the page
+                // stepped down to 10 on DPI. Ask again with a bigger page; if that can't get past
+                // it either, the read is incomplete and throws, so no cursor moves past the rows
+                // it never saw (audit 2026-12-06 M6).
+                if stalledRetries < Self.maxStalledPageRetries, currentLimit < Self.maxStalledPageLimit {
+                    stalledRetries += 1
+                    allResults.removeLast(results.count)
+                    let grown = min(max(currentLimit * 4, baseLimit), Self.maxStalledPageLimit)
+                    AppLog.log("[KasiaAPI] Pagination: no progress at %llu for %@, growing limit from %d to %d",
+                               currentBlockTime, endpoint, currentLimit, grown)
+                    currentLimit = grown
+                    continue
+                }
+                AppLog.log("[KasiaAPI] Pagination: stuck at %llu for %@ with limit %d, read incomplete",
+                           currentBlockTime, endpoint, currentLimit)
+                throw KasiaAPIClientError.dpiPaginationExhausted(endpoint: endpoint)
             }
 
             currentBlockTime = nextBlockTime
@@ -825,6 +841,11 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
 
         return allResults
     }
+
+    /// A page stuck on one block time is asked again at most this often, up to this size, before
+    /// the read counts as incomplete (`getPaginated`, audit 2026-12-06 M6).
+    private static let maxStalledPageRetries = 3
+    private static let maxStalledPageLimit = 500
 
     private func nextDpiLimit(after limit: Int, fallbackBase: Int) -> Int {
         if limit > 10 {
@@ -1287,7 +1308,11 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
                     if status == 429 || status >= 500 { await chainHistoryCache.backOff() }
                     throw KasiaError.networkError("The Kaspa REST API answered \(status)")
                 }
-                return Self.parseChainRows(data)
+                // a 200 that isn't a JSON array is no answer, never "no history" (audit 2026-12-06 L26)
+                guard let rows = Self.parseChainRows(data) else {
+                    throw KasiaError.networkError("The Kaspa REST API sent an unreadable answer")
+                }
+                return rows
             }
             found.append(contentsOf: parsed.transactions)
             if parsed.rows < Self.chainPageSize || (since > 0 && parsed.transactions.contains { $0.blockTime < since }) {
@@ -1301,8 +1326,9 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         return inOrder.filter { $0.blockTime >= since }
     }
 
-    private static func parseChainRows(_ data: Data) -> (transactions: [ChainHistoryTx], rows: Int) {
-        guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return ([], 0) }
+    /// Nil when the body isn't a JSON array of rows (audit 2026-12-06 L26).
+    private static func parseChainRows(_ data: Data) -> (transactions: [ChainHistoryTx], rows: Int)? {
+        guard let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
         func number(_ value: Any?) -> UInt64? {
             if let n = value as? NSNumber { return n.uint64Value }
             if let s = value as? String { return UInt64(s) }
@@ -1633,6 +1659,11 @@ private actor HTTP1Client {
 
             if let headers {
                 if let lengthStr = headers["content-length"], let length = Int(lengthStr) {
+                    // the length comes off the wire: a negative or huge one is a broken (or
+                    // hostile) peer, and `bodyStart + length` would overflow (audit 2026-12-06 L25)
+                    guard length >= 0, length <= Self.maxResponseSize - bodyStart else {
+                        throw HTTP1ClientError.invalidResponse
+                    }
                     if buffer.count >= bodyStart + length {
                         let full = buffer.prefix(bodyStart + length)
                         return try parseHTTPResponse(data: Data(full), url: url)

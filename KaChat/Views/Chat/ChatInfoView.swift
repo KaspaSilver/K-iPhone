@@ -905,7 +905,14 @@ struct ChatInfoView: View {
     }
 
     private var nameChanged: Bool {
-        editedAlias.trimmingCharacters(in: .whitespaces) != shownAlias.trimmingCharacters(in: .whitespaces)
+        comparableName(editedAlias) != comparableName(shownAlias)
+    }
+
+    /// A name that is only their address counts as no name: focusing the field clears it, and
+    /// that alone isn't a change for Save to write (audit 2026-12-06 L17).
+    private func comparableName(_ name: String) -> String {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        return trimmed.lowercased() == contact.address.lowercased() ? "" : trimmed
     }
 
     /// Something for Save to write: the name, as the Notifications choice is kept when it's picked

@@ -2154,8 +2154,8 @@ struct OwnAddressList: View {
     /// Each quantum address's tag, worked out once when the list loads (release audit: the
     /// quantum #0 showed beside the regular #0 with nothing to tell them apart).
     @State private var quantumTags: [String: QuantumProtection] = [:]
-    /// Quantum addresses whose chain check is under way.
-    @State private var quantumChecking: Set<String> = []
+    /// Addresses whose balance the last read couldn't learn: "--", never 0 (audit 2026-12-06 L2).
+    @State private var unknownBalances: Set<String> = []
 
     var body: some View {
         // Lazy: an account can have hundreds of addresses (smoothness audit L2).
@@ -2175,7 +2175,8 @@ struct OwnAddressList: View {
                     // where quantum ones can't be used, one holding Kaspa still shows (owner,
                     // 2026-11-28: every address with a balance is listed), just not pickable
                     let blocked = excludeQuantum && entry.isQuantum
-                    row(title: entry.displayLabel, address: entry.address, balance: entry.balanceSompi,
+                    row(title: entry.displayLabel, address: entry.address,
+                        balance: unknownBalances.contains(entry.address) ? nil : entry.balanceSompi,
                         blockedNote: blocked ? AppLocalization.string("A quantum-protected address can't be used here.") : nil) {
                         .spending(index: entry.index, address: entry.address, label: entry.displayLabel)
                     }
@@ -2191,8 +2192,13 @@ struct OwnAddressList: View {
             let saved = WalletManager.shared.cachedSpendingAddressList()
             if entries == nil, !saved.isEmpty { apply(shownEntries(saved)) }
             let shown = shownEntries(await WalletManager.shared.recentSpendingAddressList())
+            let unknown = WalletManager.shared.unknownSpendingBalances()
+            if unknown != unknownBalances { unknownBalances = unknown }
             apply(shown)
+            // the chain checks belong to this step: leaving it cancels them (audit 2026-12-06 L1)
+            async let quantum: Void = checkQuantum(shown)
             await checkUsed(shown)
+            await quantum
         }
     }
 
@@ -2216,16 +2222,29 @@ struct OwnAddressList: View {
         }
         if tags != quantumTags { quantumTags = tags }
         if shown != entries { entries = shown }
-        // Then the chain's word, as Manage Addresses asks it: a spend made on another device or
-        // before a restore put the key on chain too, and this list read Quantum Protected for it
-        // (owner, 2026-12-06). "Not spent" answers are reused for 10 minutes, spends for good.
-        for entry in shown where entry.isQuantum && tags[entry.address] == .protected
-            && quantumChecking.insert(entry.address).inserted {
-            Task {
-                let spent = await ChatService.shared.quantumAddressSpentState(entry.address)
-                quantumChecking.remove(entry.address)
-                guard spent == true, quantumTags[entry.address] == .protected else { return }
-                quantumTags[entry.address] = entry.balanceSompi > 0 ? .revealedWithFunds : .notProtected
+    }
+
+    /// Then the chain's word, as Manage Addresses asks it: a spend made on another device or
+    /// before a restore put the key on chain too, and this list read Quantum Protected for it
+    /// (owner, 2026-12-06). "Not spent" answers are reused for 10 minutes, spends for good.
+    /// At most 4 walks at once, in the view's task (audit 2026-12-06 L1).
+    private func checkQuantum(_ shown: [SpendingAddressEntry]) async {
+        let chat = ChatService.shared
+        let toCheck = shown.filter { $0.isQuantum && quantumTags[$0.address] == .protected }
+        guard !toCheck.isEmpty else { return }
+        let funded = Dictionary(toCheck.map { ($0.address, $0.balanceSompi > 0) }, uniquingKeysWith: { first, _ in first })
+        var pending = Array(funded.keys).makeIterator()
+        await withTaskGroup(of: (String, Bool?).self) { group in
+            for _ in 0..<4 {
+                guard let address = pending.next() else { break }
+                group.addTask { (address, await chat.quantumAddressSpentState(address)) }
+            }
+            while let (address, spent) = await group.next() {
+                if spent == true, quantumTags[address] == .protected {
+                    quantumTags[address] = funded[address] == true ? .revealedWithFunds : .notProtected
+                }
+                guard !Task.isCancelled, let next = pending.next() else { continue }
+                group.addTask { (next, await chat.quantumAddressSpentState(next)) }
             }
         }
     }
@@ -2321,8 +2340,9 @@ struct OwnAddressList: View {
                     HStack(spacing: 6) {
                         Text(verbatim: title)
                             .font(.subheadline.weight(.semibold))
-                        // only an empty address says Used / Unused (owner, 2026-12-06)
-                        if (balance ?? 0) == 0 { usedTag(address) }
+                        // only an empty address says Used / Unused (owner, 2026-12-06); an
+                        // unknown balance says neither (audit 2026-12-06 L2)
+                        if balance == 0 { usedTag(address) }
                     }
                     if let quantum = quantumTags[address] {
                         QuantumProtectionTag(state: quantum)
@@ -2336,6 +2356,11 @@ struct OwnAddressList: View {
                     Text(verbatim: "\(KaspaUnit.plain(balance)) \(KaspaUnit.symbol)")
                         .font(.subheadline.monospacedDigit())
                         .foregroundColor(balance > 0 ? .primary : .secondary)
+                } else {
+                    // unknown, never 0 (audit 2026-12-06 L2)
+                    Text(verbatim: "-- \(KaspaUnit.symbol)")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundColor(.secondary)
                 }
                 Image(systemName: blockedNote != nil ? "lock.fill" : (isSelected ? "checkmark.circle.fill" : "circle"))
                     .foregroundColor(isSelected ? .accentColor : .secondary)

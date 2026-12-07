@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "ギフトが戻ってきました";
 "Still checking. If this doesn't change, check your connection." = "まだ確認しています。変わらない場合は、接続を確認してください。";
 "Tap to Manage Addresses" = "タップしてアドレスを管理";
+"Sending your gift request…" = "ギフトリクエストを送信中…";
+"Gift request sent" = "ギフトリクエストを送信しました";
+"Your gift request goes out the next time you open K." = "次に K を開いたときにギフトリクエストが送られます。";
+"Request your gift in %@" = "あと %@ でギフトをリクエスト";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K はこのギフト用の新しいアドレスを作れなかったため、何も送信されていません。別の時間を選んでください。";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "もう一つのギフトリクエストがまだ順番を待っています。送られてからもう一度お試しください。";

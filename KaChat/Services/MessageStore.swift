@@ -396,17 +396,31 @@ final class MessageStore {
 
                     // The newest `window` rows of each conversation. Duplicate txIds across rows
                     // still come through, as before; the caller's `preferMessage` settles them.
+                    // A few rows past the window too: a multi-part photo or voice note the window cuts keeps its
+                    // older parts, or it read "Receiving… 10 of 12" until history was paged in (audit 2026-12-06 H1).
+                    func partKey(_ message: ChatMessage) -> String? {
+                        guard message.canBeVoicePart, message.content.first == "{",
+                              let tag = VoicePartTag.sniff(message.content) else { return nil }
+                        return VoicePartGroup.key(owner: message.voicePartOwner, tag: tag)
+                    }
+                    let partReach = 24
                     for address in addresses {
                         let request = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
                         request.predicate = scoped(NSPredicate(format: "contactAddress == %@", address))
                         request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: false)]
-                        request.fetchLimit = window
+                        request.fetchLimit = window + partReach
                         request.includesPendingChanges = true
-                        for record in try context.fetch(request) where !seen.contains(record.objectID) {
-                            seen.insert(record.objectID)
-                            if let message = self.decodeMessage(record, key: decryptionKey) {
-                                results.append(StoredMessage(contactAddress: record.contactAddress, message: message))
+                        var keptKeys = Set<String>()
+                        for (position, record) in try context.fetch(request).enumerated() where !seen.contains(record.objectID) {
+                            guard let message = self.decodeMessage(record, key: decryptionKey) else { continue }
+                            let key = partKey(message)
+                            if position < window {
+                                if let key { keptKeys.insert(key) }
+                            } else if key.map({ !keptKeys.contains($0) }) ?? true {
+                                continue
                             }
+                            seen.insert(record.objectID)
+                            results.append(StoredMessage(contactAddress: record.contactAddress, message: message))
                         }
                     }
                 } catch {
@@ -735,6 +749,12 @@ final class MessageStore {
             container.performBackgroundTask { context in
                 var didWrite = false
                 defer { continuation.resume(returning: didWrite) }
+                // An account switch since this was asked: the file attached now is the next
+                // account's, and this one's rows never go in it (audit 2026-12-06 L27).
+                guard self.isAttachedStore(for: walletAddr, in: context) else {
+                    self.logInfo("[MessageStore] Sync skipped: the store attached isn't this account's")
+                    return
+                }
                 context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
 
                 // Performance optimizations for batch writes
@@ -879,7 +899,7 @@ final class MessageStore {
                 }
 
                 if performMaintenance {
-                    let didPrune = self.pruneStalePendingMessages(keeping: currentTxIds, in: context)
+                    let didPrune = self.pruneStalePendingMessages(keeping: currentTxIds, walletAddress: walletAddr, in: context)
                     let didRetain = self.applyRetention(retention, in: context)
                     let didDedupe = self.dedupeMessagesIfNeeded(in: context, walletAddr: walletAddr)
                     if didPrune || didRetain || didDedupe {
@@ -2185,12 +2205,25 @@ final class MessageStore {
         NSPersistentContainer.defaultDirectoryURL().appendingPathComponent("KasiaMessages.sqlite")
     }
 
+    /// Whether the only store attached to `context`'s coordinator is `walletAddress`'s own file.
+    /// A background task that runs after an account switch would otherwise write or prune one
+    /// account's rows in the next one's file (audit 2026-12-06 L27).
+    private func isAttachedStore(for walletAddress: String?, in context: NSManagedObjectContext) -> Bool {
+        if inMemoryMode { return true }
+        guard let stores = context.persistentStoreCoordinator?.persistentStores, !stores.isEmpty else { return false }
+        let expected = storeURLForWallet(walletAddress).lastPathComponent
+        return stores.allSatisfy { $0.url?.lastPathComponent == expected }
+    }
+
+    /// `walletAddress` is the one captured with the sync, never the live `currentWalletAddress`,
+    /// read off the main thread here (audit 2026-12-06 L27).
     @discardableResult
-    private func pruneStalePendingMessages(keeping currentTxIds: Set<String>, in context: NSManagedObjectContext) -> Bool {
+    private func pruneStalePendingMessages(keeping currentTxIds: Set<String>, walletAddress: String?, in context: NSManagedObjectContext) -> Bool {
         guard !currentTxIds.isEmpty else { return false }
+        guard isAttachedStore(for: walletAddress, in: context) else { return false }
         let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: CDMessage.entityName)
-        // Filter by current wallet for safety
-        if let walletAddr = currentWalletAddress {
+        // Filter by the sync's wallet for safety
+        if let walletAddr = walletAddress {
             fetch.predicate = NSPredicate(
                 format: "txId BEGINSWITH %@ AND NOT (txId IN %@) AND (walletAddress == %@ OR walletAddress == nil)",
                 "pending_",

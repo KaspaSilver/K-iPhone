@@ -2014,10 +2014,14 @@ actor NodeProfiler {
     /// Quick TCP ping to check if host:port is reachable
     /// Returns connection RTT in milliseconds when succeeded, nil otherwise.
     private func tcpPingMeasured(host: String, port: Int, timeout: TimeInterval) async -> Double? {
-        await withCheckedContinuation { continuation in
+        // `UInt16(port)` traps on a port outside 0-65535 (audit 2026-12-06 L27)
+        guard port >= 1, let rawPort = UInt16(exactly: port), let nwPort = NWEndpoint.Port(rawValue: rawPort) else {
+            return nil
+        }
+        return await withCheckedContinuation { continuation in
             let connection = NWConnection(
                 host: NWEndpoint.Host(host),
-                port: NWEndpoint.Port(integerLiteral: UInt16(port)),
+                port: nwPort,
                 using: .tcp
             )
 

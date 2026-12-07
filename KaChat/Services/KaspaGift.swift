@@ -573,7 +573,7 @@ final class KaspaGiftManager: ObservableObject {
                                                            timestamp: Int64(at), targetId: GiftLinkWatch.bellTarget)
                 }
                 if InAppBanner.isRecent(blockTimeMs: Int64(at)) {
-                    InAppBanner.post(txId: spend.transactionId, title: title, body: body, threadIdentifier: "gifts", sound: true)
+                    GiftLinkWatch.banner(txId: spend.transactionId, title: title, body: body, thread: "gifts")
                 }
             }
             // someone else opened one this account gave (owner, 2026-12-05): who, in the bell and as a banner, unless its
@@ -635,6 +635,9 @@ final class KaspaGiftManager: ObservableObject {
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction)
         // known before the network says so: never "Received Kaspa" of its own
         AddressActivityNotifier.shared.markOwnTransaction(txId)
+        // one's own gift taken back by hand: its push (`gift_opened`) isn't news, and isn't "Nobody opened your gift
+        // link" either (audit 2026-12-06 M11)
+        if entry == .open, gift.senderAddress == owner { GiftLinkWatch.noteTakenBack(txId) }
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
         } catch {
@@ -739,18 +742,10 @@ final class KaspaGiftManager: ObservableObject {
 
     private func takeBack(_ gift: KaspaGift) async {
         do {
-            // nobody opened it in time, and it's home (owner, 2026-12-05): said at once, keyed by its transaction, so the
-            // later read of the chain and its push don't say it again
-            guard let txId = try await spend(gift, .takeBack), let address = gift.address,
-                  case .returned(let held) = state(of: address), let sompi = held else { return }
-            let title = AppLocalization.string("Your gift has returned")
-            let body = String(format: AppLocalization.string("Nobody opened your gift link, so %@ is yours again."),
-                              locale: AppLocalization.locale, "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
-            GlobalNotificationCenter.shared.record(id: "gift-back-\(address)", source: .wallet, title: title, body: body,
-                                                   timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: GiftLinkWatch.bellTarget)
-            if !InAppBanner.pushArrived(txId) {
-                InAppBanner.post(txId: txId, title: title, body: body, threadIdentifier: "gifts", sound: true)
-            }
+            // nobody opened it in time, and it goes home: "Your gift has returned" only once the chain says it did
+            // (`refresh`, keyed by its address, and its push's transaction): the one it was given to can still open it at
+            // that very moment (audit 2026-12-06 M13)
+            try await spend(gift, .takeBack)
         } catch {
             AppLog.log("[Gift] taking one back: %@", error.localizedDescription)
         }
@@ -795,6 +790,11 @@ enum GiftLinkWatch {
     /// The shared invite pot's address, for the extension: an invite paid back to it was cancelled or went back, never
     /// opened (audit 2026-12-05-2 M1).
     static let invitePotKey = "shared_invite_pot_v1"
+    /// When each gift ends (address -> ms), for the extension: one back on the giver's address before then was taken
+    /// back by hand, never "Nobody opened your gift link" (audit 2026-12-06 M11).
+    static let expiriesKey = "shared_gift_expiries_v1"
+    /// Gifts this phone took back by hand (their spends' txids, newest last), which the extension leaves silent.
+    static let takenBackKey = "shared_gift_taken_back_v1"
     /// A bell row's target that opens Kaspa Gifts (`GlobalNotificationCenter.open`).
     static let bellTarget = "route:gifts"
     /// What the push registration last got, so a save that changed nothing sends nothing (audit 2026-12-05-2 L10).
@@ -834,6 +834,13 @@ enum GiftLinkWatch {
                 }
             }
             if known != before { defaults.set(known, forKey: sharedKey) }
+            let endsBefore = (defaults.dictionary(forKey: expiriesKey) as? [String: Double]) ?? [:]
+            var ends = endsBefore
+            for item in KaspaGiftManager.shared.given where known[item.address.lowercased()] != nil {
+                ends[item.address.lowercased()] = Double(item.expiresAt)
+            }
+            ends = ends.filter { known[$0.key] != nil }
+            if ends != endsBefore { defaults.set(ends, forKey: expiriesKey) }
         }
         let watched = Array(waitingNewestFirst().prefix(100))
         guard watched != lastSent else { return }
@@ -846,6 +853,26 @@ enum GiftLinkWatch {
         lastSent = nil
         let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)
         defaults?.removeObject(forKey: sharedKey)
+        defaults?.removeObject(forKey: expiriesKey)
+        defaults?.removeObject(forKey: takenBackKey)
+    }
+
+    /// Before its spend goes out: a gift taken back by hand on this phone.
+    static func noteTakenBack(_ txId: String) {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let id = txId.lowercased()
+        var ids = defaults.stringArray(forKey: takenBackKey) ?? []
+        guard !ids.contains(id) else { return }
+        ids.append(id)
+        defaults.set(Array(ids.suffix(100)), forKey: takenBackKey)
+    }
+
+    /// K's own banner for gifts, invites and gift requests, as its other banners: only with notifications on, and a
+    /// sound only with Play Sound on (audit 2026-12-06 M12).
+    static func banner(txId: String, title: String, body: String, thread: String) {
+        let settings = AppSettings.load()
+        guard settings.notificationsEnabled else { return }
+        InAppBanner.post(txId: txId, title: title, body: body, threadIdentifier: thread, sound: settings.incomingNotificationSoundEnabled)
     }
 
     /// What K calls whoever opened it: your name for them, else a username confirmed on chain to be theirs, else nil.
@@ -888,7 +915,7 @@ enum GiftLinkWatch {
             GlobalNotificationCenter.shared.record(id: id, source: .wallet, title: title, body: body, timestamp: Int64(atMs), targetId: bellTarget)
         }
         if InAppBanner.isRecent(blockTimeMs: Int64(atMs)) {
-            InAppBanner.post(txId: txId, title: title, body: body, threadIdentifier: "gifts", sound: true)
+            GiftLinkWatch.banner(txId: txId, title: title, body: body, thread: "gifts")
         }
     }
 }

@@ -650,6 +650,7 @@ final class WalletManager: ObservableObject {
         // must not find them, and a banner's Reply would send from that account.
         ChatService.shared.discardDrafts(forWallet: wallet.publicAddress)
         Self.clearNotificationsForSignedOutAccount()
+        PendingRoutes.clearForSignOut()
         resetInMemoryChatStateForAccountSwitch()
 
         updateSavedAccounts(from: wallet)
@@ -845,6 +846,7 @@ final class WalletManager: ObservableObject {
         // Decrypted banners would outlive the account, and Reply on one sends from whichever
         // account signs in next.
         Self.clearNotificationsForSignedOutAccount()
+        PendingRoutes.clearForSignOut()
 
         // Remove local message DB for the stored wallet, then clear local key material - on both
         // networks, since mainnet and testnet keep this account's data under different addresses,
@@ -907,7 +909,8 @@ final class WalletManager: ObservableObject {
         INInteraction.deleteAll { _ in }
         // the push extension's list of gift and invite links, and a gift request still waiting its turn (audit 2026-12-05-2 L11)
         GiftLinkWatch.forget()
-        if GiftRequestAsker.pending?.account == address.lowercased() { GiftRequestAsker.pending = nil }
+        // per account since audit 2026-12-06 L8: this account's, signed in or not
+        GiftRequestAsker.setPending(nil, for: address.lowercased())
         let previous = previousChattingAddresses(ofAccount: address)
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.

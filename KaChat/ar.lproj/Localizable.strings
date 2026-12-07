@@ -4018,3 +4018,9 @@
 "Your gift has returned" = "عادت هديتك";
 "Still checking. If this doesn't change, check your connection." = "لا يزال التحقق جاريًا. إذا لم يتغير ذلك، فتحقق من اتصالك.";
 "Tap to Manage Addresses" = "اضغط لإدارة العناوين";
+"Sending your gift request…" = "جارٍ إرسال طلب هديتك…";
+"Gift request sent" = "أُرسل طلب الهدية";
+"Your gift request goes out the next time you open K." = "يُرسَل طلب هديتك في المرة القادمة التي تفتح فيها K.";
+"Request your gift in %@" = "اطلب هديتك خلال %@";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "لم يتمكن K من إنشاء عنوان جديد لهذه الهدية، لذا لم يُرسَل شيء. اختر وقتًا آخر.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "طلب الهدية الآخر الخاص بك لا يزال ينتظر دوره. حاول مرة أخرى بعد إرساله.";

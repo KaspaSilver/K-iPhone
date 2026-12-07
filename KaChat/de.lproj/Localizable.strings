@@ -4021,3 +4021,9 @@
 "Your gift has returned" = "Dein Geschenk ist zurück";
 "Still checking. If this doesn't change, check your connection." = "Wird noch geprüft. Wenn sich nichts ändert, prüfe deine Verbindung.";
 "Tap to Manage Addresses" = "Tippen, um Adressen zu verwalten";
+"Sending your gift request…" = "Deine Geschenkanfrage wird gesendet…";
+"Gift request sent" = "Geschenkanfrage gesendet";
+"Your gift request goes out the next time you open K." = "Deine Geschenkanfrage geht raus, wenn du K das nächste Mal öffnest.";
+"Request your gift in %@" = "Fordere dein Geschenk in %@ an";
+"K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K konnte für dieses Geschenk keine neue Adresse erstellen, daher wurde nichts gesendet. Wähle eine andere Zeit.";
+"Your other gift request is still waiting for its turn. Try again once it's sent." = "Deine andere Geschenkanfrage wartet noch, bis sie an der Reihe ist. Versuch es erneut, sobald sie raus ist.";
