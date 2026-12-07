@@ -458,33 +458,34 @@ private struct WalletAssetsRow: View {
             Haptics.impact(.light)
             onOpen()
         } label: {
+            // the amount on a line of its own, the width of the card: a long balance beside the name and "Tap to Manage
+            // Addresses" cut both short (owner, 2026-12-07)
             HStack(spacing: 14) {
                 Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Kaspa")
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Kaspa")
+                            .font(.headline)
+                            .foregroundColor(.primary)
+                        Spacer(minLength: 8)
+                        if let worth {
+                            Text(verbatim: worth)
+                                .font(.subheadline.monospacedDigit())
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    Text(verbatim: kaspaSompi.map(KaspaUnit.groupedAmount) ?? "--")
+                        .font(.title3.weight(.semibold).monospacedDigit())
                         .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     // what a tap leads to (owner, 2026-12-06)
                     Text("Tap to Manage Addresses")
                         .font(.caption)
                         .foregroundColor(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: kaspaSompi.map(KaspaUnit.groupedAmount) ?? "--")
-                        .font(.headline.monospacedDigit())
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if let worth {
-                        Text(verbatim: worth)
-                            .font(.subheadline.monospacedDigit())
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
                 }
                 Image(systemName: "chevron.right")
                     .font(.caption)

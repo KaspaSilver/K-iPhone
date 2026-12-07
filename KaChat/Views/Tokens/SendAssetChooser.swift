@@ -61,7 +61,7 @@ struct SendAssetChooser: View {
                                 .frame(width: 44, height: 44)
                                 .background(Circle().fill(Color.accentColor.opacity(0.18)))
                         ),
-                        title: "Gift Kaspa",
+                        title: "Kaspa Gift",
                         subtitle: AppLocalization.string("A QR code or link anyone can open. Yours again if they don't."),
                         amount: ""
                     ) { pick(.gift) }

@@ -1160,7 +1160,7 @@ struct WithdrawKaspaView: View {
     private var currentStep: Step { step ?? initialStep }
 
     private var screenTitle: String {
-        if isGift { return "Gift Kaspa" }
+        if isGift { return "Kaspa Gift" }
         if isForInvites { return "Add to the Pot" }
         if recipientIsFixed { return fixedRecipient == .person ? "Gift Kaspa" : "Add Kaspa" }
         return isCompoundMode ? "Compound UTXOs" : (activeRequest != nil && siteHost == nil && !isSwapDeposit ? "Payment Request" : "Send Kaspa")
