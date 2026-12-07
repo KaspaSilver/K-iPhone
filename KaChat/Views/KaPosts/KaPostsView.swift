@@ -5243,7 +5243,7 @@ struct KaPostsView: View {
                         NavigationLink {
                             GiftRequestsView()
                         } label: {
-                            profileHeaderButtonLabel("Referral Link", systemImage: "hand.raised.fill")
+                            profileHeaderButtonLabel("Referral Link", systemImage: "link")
                         }
                         .buttonStyle(.plain)
                         .padding(.top, 10)
