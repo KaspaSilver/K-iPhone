@@ -1004,6 +1004,7 @@ final class WalletManager: ObservableObject {
                     // requests again (audit 2026-12-07 M4)
                     GiftRequestChat.key(variant),
                     GiftRequestChat.failedKey(variant),
+                    GiftRequestChat.notesKey(variant),
                     "kachat_gift_request_pot_split_at_\(variant.lowercased())",
                     KachatExpiredNamesModel.ownsKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last

@@ -655,6 +655,12 @@ final class KaspaGiftManager: ObservableObject {
         if case .opened = state {
             openedHere.insert(address)
             UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(owner))
+            // whoever gave it joins Chats, with the gift in it, so a thank-you is one tap away (owner, 2026-12-07); the
+            // giver is in the gift's own script
+            GiftRequestChat.postNote(id: txId, with: gift.senderAddress,
+                                     text: String(format: AppLocalization.string("Sent you a gift: %@"), locale: AppLocalization.locale,
+                                                  "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
+                                     icon: "gift.fill", at: Date(), accepted: true)
         }
         states[address] = state
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
@@ -913,6 +919,20 @@ enum GiftLinkWatch {
             case let (who?, nil): body = String(format: AppLocalization.string("%@ opened your gift."), locale: AppLocalization.locale, who)
             case (nil, nil): body = AppLocalization.string("Someone opened your gift.")
             }
+        }
+        // whoever opened it, in Message & Gift Requests with what they opened (owner, 2026-12-07): a reply or Accept moves
+        // them to Chats
+        if let opener, KaspaAddress.isValidOnActiveNetwork(opener.lowercased()) {
+            let text: String
+            if kind == "invite" {
+                text = AppLocalization.string("Joined K with your invite.")
+            } else if let amount {
+                text = String(format: AppLocalization.string("Opened your gift: %@"), locale: AppLocalization.locale, amount)
+            } else {
+                text = AppLocalization.string("Opened your gift.")
+            }
+            GiftRequestChat.postNote(id: txId, with: opener, text: text, icon: kind == "invite" ? "person.badge.plus" : "gift.fill",
+                                     at: Date(timeIntervalSince1970: atMs / 1000), accepted: false)
         }
         let id = "\(kind)-opened-\(txId.lowercased())"
         if Date().timeIntervalSince1970 * 1000 - atMs < 86_400_000 {

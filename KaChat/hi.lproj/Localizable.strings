@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "अनुरोध पर उपहार भेजें दबाएँ, चुनें कि यह आपके किस पते से जाए और कितना, फिर भेजने के लिए ऊपर स्वाइप करें। यह उनके साथ आपकी चैट में दिखता है। या अनदेखा करें दबाएँ: उन्हें बताया नहीं जाता, और आप बाद में भी उन्हें कैस्पा भेज सकते हैं।";
 "This request couldn't go out. Ask again from the link." = "यह अनुरोध नहीं भेजा जा सका। लिंक से फिर से माँगें।";
 "Message & Gift Requests" = "मैसेज और उपहार अनुरोध";
+"Sent you a gift: %@" = "आपको उपहार भेजा: %@";
+"Opened your gift: %@" = "आपका उपहार खोला: %@";
+"Opened your gift." = "आपका उपहार खोला।";
+"Joined K with your invite." = "आपके आमंत्रण से K से जुड़े।";
+"Invited you to K." = "आपको K पर आमंत्रित किया।";

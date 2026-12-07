@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Chạm Gửi quà trên yêu cầu, chọn gửi từ địa chỉ nào của bạn và bao nhiêu, rồi vuốt lên để gửi. Quà hiện trong cuộc trò chuyện của bạn với họ. Hoặc chạm Bỏ qua: họ không được báo, và bạn vẫn có thể gửi Kaspa cho họ sau.";
 "This request couldn't go out. Ask again from the link." = "Không gửi được yêu cầu này. Hãy xin lại từ liên kết.";
 "Message & Gift Requests" = "Yêu cầu nhắn tin & quà";
+"Sent you a gift: %@" = "Đã gửi bạn một món quà: %@";
+"Opened your gift: %@" = "Đã mở quà của bạn: %@";
+"Opened your gift." = "Đã mở quà của bạn.";
+"Joined K with your invite." = "Đã tham gia K bằng lời mời của bạn.";
+"Invited you to K." = "Đã mời bạn tham gia K.";

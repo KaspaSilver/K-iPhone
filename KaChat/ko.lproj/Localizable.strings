@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "요청에서 선물 보내기를 탭하고, 어느 주소에서 얼마를 보낼지 고른 다음 위로 밀어 보내세요. 그 사람과의 채팅에 표시됩니다. 또는 무시를 탭하세요: 상대에게 알려지지 않으며, 나중에 Kaspa를 보낼 수도 있습니다.";
 "This request couldn't go out. Ask again from the link." = "이 요청을 보내지 못했습니다. 링크에서 다시 요청하세요.";
 "Message & Gift Requests" = "메시지 및 선물 요청";
+"Sent you a gift: %@" = "선물을 보냈어요: %@";
+"Opened your gift: %@" = "선물을 열었어요: %@";
+"Opened your gift." = "선물을 열었어요.";
+"Joined K with your invite." = "내 초대로 K에 가입했어요.";
+"Invited you to K." = "K에 초대했어요.";

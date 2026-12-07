@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "İstekte Hediye Gönder'e dokun, hangi adresinden ve ne kadar gideceğini seç, sonra göndermek için yukarı kaydır. Onunla olan sohbetinde görünür. Ya da Yoksay'a dokun: ona söylenmez ve daha sonra yine de Kaspa gönderebilirsin.";
 "This request couldn't go out. Ask again from the link." = "Bu istek gönderilemedi. Bağlantıdan yeniden iste.";
 "Message & Gift Requests" = "Mesaj ve Hediye İstekleri";
+"Sent you a gift: %@" = "Sana hediye gönderdi: %@";
+"Opened your gift: %@" = "Hediyeni açtı: %@";
+"Opened your gift." = "Hediyeni açtı.";
+"Joined K with your invite." = "Davetinle K'ya katıldı.";
+"Invited you to K." = "Seni K'ya davet etti.";

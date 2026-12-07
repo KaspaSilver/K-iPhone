@@ -613,7 +613,13 @@ final class InviteManager: ObservableObject {
         }
         guard went else { return }
         InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased())
-        if owner == account { setOpened(address, true) }
+        if owner == account {
+            setOpened(address, true)
+            // whoever invited them joins Chats, with the invite in it (owner, 2026-12-07)
+            GiftRequestChat.postNote(id: GiftRequestChat.noteId("invite:\(address)"), with: link.inviterAddress,
+                                     text: AppLocalization.string("Invited you to K."), icon: "person.badge.plus",
+                                     at: Date(), accepted: true)
+        }
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
     }
 

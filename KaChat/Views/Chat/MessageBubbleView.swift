@@ -721,9 +721,22 @@ struct MessageBubbleView: View, Equatable {
     private func giftRequestBubble(_ card: GiftRequestChat.Card) -> some View {
         let isOutgoing = message.isOutgoing
         let text = message.content
-        let isBare = text == GiftRequestChat.bareText(isOutgoing: isOutgoing)
+        // a gift or invite between two people: its symbol and the line saying what happened
+        let noteIcon: String? = { if case .note(let icon) = card { return icon } else { return nil } }()
+        let isBare = noteIcon != nil || text == GiftRequestChat.bareText(isOutgoing: isOutgoing)
         let ink: Color = isOutgoing ? .white : .primary
         return VStack(alignment: .leading, spacing: 10) {
+            if let noteIcon {
+                HStack(spacing: 8) {
+                    Image(systemName: noteIcon)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                    Text(verbatim: text)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
             HStack(spacing: 8) {
                 Image(systemName: "gift.fill")
                     .font(.subheadline.weight(.semibold))
@@ -819,6 +832,9 @@ struct MessageBubbleView: View, Equatable {
                 Text("Ignored")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+            case .note:
+                EmptyView()
+            }
             }
         }
         .padding(12)

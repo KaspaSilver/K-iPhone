@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "在请求上点按“发送礼物”，选择从你的哪个地址发送以及金额，然后上滑发送。它会显示在你和对方的聊天中。或者点按“忽略”：对方不会收到通知，你之后仍可以给他们发送 Kaspa。";
 "This request couldn't go out. Ask again from the link." = "这个请求没能发出。请从链接再请求一次。";
 "Message & Gift Requests" = "消息和礼物请求";
+"Sent you a gift: %@" = "给你送了礼物：%@";
+"Opened your gift: %@" = "打开了你的礼物：%@";
+"Opened your gift." = "打开了你的礼物。";
+"Joined K with your invite." = "通过你的邀请加入了 K。";
+"Invited you to K." = "邀请你加入了 K。";

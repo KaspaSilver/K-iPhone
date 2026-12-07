@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later.";
 "This request couldn't go out. Ask again from the link." = "This request couldn't go out. Ask again from the link.";
 "Message & Gift Requests" = "Message & Gift Requests";
+"Sent you a gift: %@" = "Sent you a gift: %@";
+"Opened your gift: %@" = "Opened your gift: %@";
+"Opened your gift." = "Opened your gift.";
+"Joined K with your invite." = "Joined K with your invite.";
+"Invited you to K." = "Invited you to K.";

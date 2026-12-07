@@ -1050,6 +1050,9 @@ enum GiftRequestChat {
         case waiting(Facts)
         case gifted(sompi: UInt64)
         case ignored
+        /// A gift or invite between two people, on either side (owner, 2026-12-07): "Sent you a gift: 5 KAS",
+        /// "Opened your gift: 5 KAS", "Invited you to K.", "Joined K with your invite." Its symbol; the row's text says it.
+        case note(String)
     }
 
     /// What K knows of who asked, shown on the owner's card.
@@ -1067,9 +1070,12 @@ enum GiftRequestChat {
     private static var failures: [String: String] = [:]
     /// The asker's row whose request waits for the next time K opens.
     private static var laterRow: String?
+    /// Gift and invite rows (`postNote`): their symbol, by row id.
+    private static var notes: [String: String] = [:]
 
     static func key(_ wallet: String) -> String { "kachat_gift_request_rows_v1_\(wallet.lowercased())" }
     static func failedKey(_ wallet: String) -> String { "kachat_gift_request_rows_failed_v1_\(wallet.lowercased())" }
+    static func notesKey(_ wallet: String) -> String { "kachat_gift_rows_notes_v1_\(wallet.lowercased())" }
 
     private static func load() {
         let wallet = WalletManager.shared.currentWallet?.publicAddress.lowercased()
@@ -1081,6 +1087,7 @@ enum GiftRequestChat {
         laterRow = wallet.flatMap { me in
             GiftRequestAsker.pending(for: me).map { askId(account: me, owner: $0.owner, message: $0.message) }
         }
+        notes = wallet.flatMap { UserDefaults.standard.dictionary(forKey: notesKey($0)) as? [String: String] } ?? [:]
     }
 
     /// Log Out, a switch and Delete Account: read again for whoever signs in next (audit 2026-12-07 M4).
@@ -1090,6 +1097,7 @@ enum GiftRequestChat {
         order = []
         failures = [:]
         laterRow = nil
+        notes = [:]
     }
 
     /// Some chat of this account holds one.
@@ -1144,6 +1152,7 @@ enum GiftRequestChat {
     static func card(for message: ChatMessage) -> Card? {
         guard contains(message.txId) else { return nil }
         let id = message.txId.lowercased()
+        if let icon = notes[id] { return .note(icon) }
         if message.isOutgoing {
             let countdown = GiftRequestCountdown.shared
             if countdown.rowId == id, countdown.account == loadedFor, let phase = countdown.phase {
@@ -1184,7 +1193,28 @@ enum GiftRequestChat {
 
     /// The request in `address`'s chat, once. Someone blocked, or a chat deleted (ever: a request never brings one back,
     /// audit 2026-12-07 M1), stays that way.
-    static func post(txId: String, with address: String, message: String, at: Date, isOutgoing: Bool) {
+    /// A gift or invite in the chat with whoever gave it or opened it (owner, 2026-12-07): `accepted` for the one who
+    /// opened it (they chose to: the giver's chat joins Chats), not for the giver (whoever opened it lands in Message & Gift
+    /// Requests, as a request does). `id` is the opening's transaction, or a stable hash of it.
+    static func postNote(id: String, with address: String, text: String, icon: String, at: Date, accepted: Bool) {
+        load()
+        guard let account = loadedFor, !ids.contains(id.lowercased()) else { return }
+        notes[id.lowercased()] = icon
+        UserDefaults.standard.set(notes, forKey: notesKey(account))
+        post(txId: id, with: address, message: text, at: at, isOutgoing: false, accepted: accepted)
+        // not posted after all (a deleted or blocked chat): no stray symbol kept
+        if !ids.contains(id.lowercased()) {
+            notes[id.lowercased()] = nil
+            UserDefaults.standard.set(notes, forKey: notesKey(account))
+        }
+    }
+
+    /// A stable row id for something with no transaction of its own here (an invite opened on this phone).
+    static func noteId(_ text: String) -> String {
+        SHA256.hash(data: Data("kachat-gift-note:\(text.lowercased())".utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func post(txId: String, with address: String, message: String, at: Date, isOutgoing: Bool, accepted: Bool? = nil) {
         load()
         guard let me = WalletManager.shared.currentWallet?.publicAddress, let account = loadedFor else { return }
         let id = txId.lowercased()
@@ -1200,8 +1230,9 @@ enum GiftRequestChat {
         }
         // the owner's side is an auto-added stranger, never a deliberate add (which lifts tombstones) and never accepted;
         // the asker's side is the chat they chose to ask in
-        guard (try? ContactsManager.shared.addContact(address: address, alias: "", isAutoAdded: !isOutgoing)) != nil else { return }
-        if isOutgoing { ChatService.shared.acceptChat(address) }
+        let accept = accepted ?? isOutgoing
+        guard (try? ContactsManager.shared.addContact(address: address, alias: "", isAutoAdded: !accept)) != nil else { return }
+        if accept { ChatService.shared.acceptChat(address) }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         let row = ChatMessage(
             txId: id,

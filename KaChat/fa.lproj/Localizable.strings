@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "روی درخواست، ارسال هدیه را بزنید، انتخاب کنید از کدام نشانی‌تان و چه مقدار، سپس برای ارسال به بالا بکشید. در گفتگوی شما با او نشان داده می‌شود. یا نادیده گرفتن را بزنید: به او گفته نمی‌شود و همچنان می‌توانید بعداً برایش کسپا بفرستید.";
 "This request couldn't go out. Ask again from the link." = "این درخواست ارسال نشد. دوباره از طریق لینک درخواست دهید.";
 "Message & Gift Requests" = "درخواست‌های پیام و هدیه";
+"Sent you a gift: %@" = "برایتان هدیه فرستاد: %@";
+"Opened your gift: %@" = "هدیه‌تان را باز کرد: %@";
+"Opened your gift." = "هدیه‌تان را باز کرد.";
+"Joined K with your invite." = "با دعوت شما به K پیوست.";
+"Invited you to K." = "شما را به K دعوت کرد.";

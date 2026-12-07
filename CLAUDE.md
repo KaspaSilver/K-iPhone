@@ -1716,6 +1716,11 @@ Change these pieces rather than one screen, so the screens stay matched.
   the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
   from the words, finds sends whose answer was lost and takes expired ones back), Views/Contacts/KaspaGiftViews.swift, MESSAGING.md "Kaspa Gifts". What's shown is only what the node says.
   A tapped link waits for sign-in and the Welcome Guide (`KaspaGiftLinkRouter`, `KaspaGiftLinkPresenter`).
+  **A gift or invite makes a chat on both sides** (owner, 2026-12-07; `GiftRequestChat.postNote`, a `.note` card): whoever opens it
+  gets the giver's chat in Chats, accepted, with "Sent you a gift: 5 KAS" / "Invited you to K." (the giver is in the gift's script,
+  the inviter in the link); the giver gets the opener's chat in Message & Gift Requests with "Opened your gift: 5 KAS" / "Joined K
+  with your invite." (`GiftLinkWatch.announceOpened`), moved to Chats by a reply or Accept. Rows are this phone's only; a deleted or
+  blocked chat never comes back for one.
   A new account made from a gift or invite link gets it as a Welcome Guide step (owner, 2026-12-05), after Choose Your Currency and
   before How K Uses Kaspa (`WelcomeGuideView.Step.gift`, the gift's own screen with `onDone`); left unopened there, it comes up again
   after the guide. Nothing pops up over the guide (K Desktop's toast for this isn't needed here). `KaspaGiftLinkPresenter` leaves the link alone while

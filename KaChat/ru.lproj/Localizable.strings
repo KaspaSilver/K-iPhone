@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Нажмите «Отправить подарок» на запросе, выберите, с какого из ваших адресов и сколько, затем смахните вверх, чтобы отправить. Он появится в вашем чате с этим человеком. Или нажмите «Игнорировать»: ему не сообщат, и вы всё ещё сможете отправить ему Kaspa позже.";
 "This request couldn't go out. Ask again from the link." = "Этот запрос не удалось отправить. Попросите ещё раз по ссылке.";
 "Message & Gift Requests" = "Запросы на переписку и подарки";
+"Sent you a gift: %@" = "Отправил(а) вам подарок: %@";
+"Opened your gift: %@" = "Открыл(а) ваш подарок: %@";
+"Opened your gift." = "Открыл(а) ваш подарок.";
+"Joined K with your invite." = "Присоединился(ась) к K по вашему приглашению.";
+"Invited you to K." = "Пригласил(а) вас в K.";

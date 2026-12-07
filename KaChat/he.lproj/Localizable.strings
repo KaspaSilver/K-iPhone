@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "הקש שליחת מתנה על הבקשה, בחר מאיזו כתובת שלך היא יוצאת וכמה, ואז החלק למעלה כדי לשלוח. היא מופיעה בצ'אט שלך איתו. או הקש התעלם: הוא לא יודע על כך, ועדיין תוכל לשלוח לו קאספה מאוחר יותר.";
 "This request couldn't go out. Ask again from the link." = "הבקשה הזו לא נשלחה. בקש שוב מהקישור.";
 "Message & Gift Requests" = "בקשות הודעה ומתנה";
+"Sent you a gift: %@" = "שלח/ה לך מתנה: %@";
+"Opened your gift: %@" = "פתח/ה את המתנה שלך: %@";
+"Opened your gift." = "פתח/ה את המתנה שלך.";
+"Joined K with your invite." = "הצטרף/ה ל-K בהזמנה שלך.";
+"Invited you to K." = "הזמין/ה אותך ל-K.";

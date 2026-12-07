@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "リクエストの「ギフトを送る」をタップし、どのアドレスからいくら送るかを選んで、上にスワイプして送信します。相手とのチャットに表示されます。または「無視」をタップ：相手には知らされず、後でKaspaを送ることもできます。";
 "This request couldn't go out. Ask again from the link." = "このリクエストは送信できませんでした。リンクからもう一度リクエストしてください。";
 "Message & Gift Requests" = "メッセージ・ギフトのリクエスト";
+"Sent you a gift: %@" = "ギフトを送りました: %@";
+"Opened your gift: %@" = "あなたのギフトを開けました: %@";
+"Opened your gift." = "あなたのギフトを開けました。";
+"Joined K with your invite." = "あなたの招待でKに参加しました。";
+"Invited you to K." = "あなたをKに招待しました。";

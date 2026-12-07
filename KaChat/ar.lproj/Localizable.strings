@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "اضغط إرسال هدية على الطلب، واختر من أي عنوان من عناوينك تأتي وكم، ثم اسحب لأعلى للإرسال. تظهر في دردشتك معه. أو اضغط تجاهل: لن يُبلَّغ، ولا يزال بإمكانك إرسال كاسبا إليه لاحقًا.";
 "This request couldn't go out. Ask again from the link." = "تعذّر إرسال هذا الطلب. اطلب مرة أخرى من الرابط.";
 "Message & Gift Requests" = "طلبات الرسائل والهدايا";
+"Sent you a gift: %@" = "أرسل لك هدية: %@";
+"Opened your gift: %@" = "فتح هديتك: %@";
+"Opened your gift." = "فتح هديتك.";
+"Joined K with your invite." = "انضم إلى K بدعوتك.";
+"Invited you to K." = "دعاك إلى K.";

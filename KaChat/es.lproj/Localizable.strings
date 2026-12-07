@@ -4045,3 +4045,8 @@
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Toca Enviar un regalo en la solicitud, elige de cuál de tus direcciones sale y cuánto, y desliza hacia arriba para enviar. Aparece en tu chat con esa persona. O toca Ignorar: no se le avisa, y aún puedes enviarle Kaspa más tarde.";
 "This request couldn't go out. Ask again from the link." = "Esta solicitud no se pudo enviar. Vuelve a pedir desde el enlace.";
 "Message & Gift Requests" = "Solicitudes de mensajes y regalos";
+"Sent you a gift: %@" = "Te envió un regalo: %@";
+"Opened your gift: %@" = "Abrió tu regalo: %@";
+"Opened your gift." = "Abrió tu regalo.";
+"Joined K with your invite." = "Se unió a K con tu invitación.";
+"Invited you to K." = "Te invitó a K.";
