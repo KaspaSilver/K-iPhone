@@ -413,6 +413,8 @@ struct ChatDetailView: View {
     }
     @State private var nextcloudVoiceRequested = false
     @State private var showNextcloudPicker = false
+    /// The + panel's Send > Kaspa Gift: a gift's own steps, ending on its QR code and link (owner, 2026-12-07).
+    @State private var showGiftSheet = false
     /// With a Nextcloud server linked, the "+" panel's Camera / Photo / Voice Message rows ask
     /// on chain or via Nextcloud, and File appears.
     @ObservedObject private var nextcloudService = NextcloudService.shared
@@ -1466,6 +1468,7 @@ struct ChatDetailView: View {
             // a picker still up would hand its photo to the next person (audit 2026-12-04 M10)
             showPhotoPickerFromMenu = false
             showNextcloudPicker = false
+            showGiftSheet = false
             chatService.cancelReply()
             chatService.leaveConversation(viewer: viewerId)
             cancelRecording()
@@ -2497,6 +2500,11 @@ struct ChatDetailView: View {
                 stageNextcloudLink(url, file: file)
             }
         }
+        .sheet(isPresented: $showGiftSheet) {
+            if let wallet = walletManager.currentWallet {
+                WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
+            }
+        }
         .onChange(of: photoPickerItem) { newItem in
             guard let newItem else { return }
             let picked = contact.address
@@ -2593,14 +2601,19 @@ struct ChatDetailView: View {
 
     /// The + panel's choices.
     private var plusItems: [FloatingActionMenu.Item] {
-        // Pay first: the Kaspa logo left the input bubble, so this is the way into payment mode.
+        // Pay first: the Kaspa logo left the input bubble, so this is the way into payment mode. "Send" asks next, in
+        // the panel, Kaspa or a Kaspa Gift, as Wallet's Send does (owner, 2026-12-07). A bot only takes text and Kaspa.
+        let sendKaspa = FloatingActionMenu.Item(title: "Send Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle",
+                                                image: "KaspaLogo") { openPaymentSheet() }
+        guard !KaChatBot.isBot(contact.address) else { return [sendKaspa] }
         var items: [FloatingActionMenu.Item] = [
-            .init(title: "Send Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle", image: "KaspaLogo") {
-                openPaymentSheet()
-            },
+            .init(title: "Send", hint: "Send Kaspa or a Kaspa Gift.", icon: "k.circle", image: "KaspaLogo", next: [
+                .init(title: "Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle", startsGroup: true, image: "KaspaLogo",
+                      showsHint: true) { openPaymentSheet() },
+                .init(title: "Kaspa Gift", hint: "A QR code or link anyone can open. Yours again if they don't.", icon: "gift.fill",
+                      showsHint: true) { openGiftSheet() },
+            ]),
         ]
-        // A bot only takes text and Kaspa.
-        guard !KaChatBot.isBot(contact.address) else { return items }
         // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
         // straight on chain when none is.
@@ -3194,6 +3207,11 @@ struct ChatDetailView: View {
 
     private var paymentAmountSompi: UInt64 {
         parseAmountSompi(amountText.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    private func openGiftSheet() {
+        isMessageFocused = false
+        showGiftSheet = true
     }
 
     private func openPaymentSheet() {

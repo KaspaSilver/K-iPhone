@@ -148,7 +148,7 @@ struct GiftLinkQR: View {
     }
 }
 
-/// Wallet's Gifts (owner, 2026-12-03): every gift given, and how much Kaspa is still out there waiting to be opened.
+/// Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07): every gift given, and how much Kaspa is still out there waiting to be opened.
 struct KaspaGiftsView: View {
     @ObservedObject private var manager = KaspaGiftManager.shared
     @EnvironmentObject private var walletManager: WalletManager
@@ -221,9 +221,8 @@ struct KaspaGiftsView: View {
     }
 }
 
-/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts and on the Referral Link screen (owner,
-/// 2026-12-06: requests are chats now, so that screen holds the gifts instead of counting requests). Tap one for its QR
-/// code again and Take It Back.
+/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07;
+/// on the Referral Link screen for a day before). Tap one for its QR code again and Take It Back.
 struct GivenGiftsSection: View {
     /// Embedded on a screen that doesn't run the gifts itself: load them and keep them current while it shows.
     var keepsCurrent = true

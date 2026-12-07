@@ -44,96 +44,81 @@ enum WaitingPeriodText {
     static func amount(_ sompi: UInt64) -> String { "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)" }
 }
 
-/// Under Covenants on Wallet: what's under a rule, else nothing.
-struct MoneyRulesText: View {
-    @EnvironmentObject private var walletManager: WalletManager
-    @ObservedObject private var manager = WaitingPeriodManager.shared
-
-    var body: some View {
-        let total = manager.totalSompi
-        Text(verbatim: total > 0 ? WaitingPeriodText.amount(total)
-             : WaitingPeriodManager.isComingSoon ? AppLocalization.string("Coming soon") : "\(manager.waits.count)")
-            .foregroundColor(.secondary)
-            .task(id: walletManager.currentWallet?.publicAddress) { await manager.run() }
-    }
-}
-
-/// Covenants (owner, 2026-12-04): rules for your Kaspa that the network itself keeps. A row for each kind.
+/// Covenants (owner, 2026-12-04; a Kaspa Hub section since 2026-12-07, a Wallet square before): rules for your Kaspa
+/// that the network itself keeps, a row for each kind. Kaspa Gifts
+/// first (owner, 2026-12-07: the gifts you've given live here, so you can see the Kaspa under that covenant), then
+/// Waiting Period once it's out or while it holds Kaspa.
 struct MoneyRulesView: View {
     @ObservedObject private var manager = WaitingPeriodManager.shared
+    @ObservedObject private var gifts = KaspaGiftManager.shared
 
     var body: some View {
-        Group {
-            if WaitingPeriodManager.isComingSoon, !manager.hasKaspaUnderRules { comingSoon } else { rules }
-        }
-        .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle("Covenants")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { await manager.run() }
-    }
-
-    private var comingSoon: some View {
-        VStack(spacing: 18) {
-            Image(systemName: "hourglass")
-                .font(.system(size: 52, weight: .semibold))
-                .foregroundColor(.accentColor)
-                .frame(width: 124, height: 124)
-                .background(Circle().fill(Color.accentColor.opacity(0.16)))
-            Text("Coming soon")
-                .font(.title2.weight(.bold))
-            Text("Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var rules: some View {
         let total = manager.totalSompi
-        return ScrollView {
+        let showsWaiting = !WaitingPeriodManager.isComingSoon || manager.hasKaspaUnderRules
+        ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.")
+                Text("Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
                 NavigationLink {
-                    WaitingPeriodsView()
+                    KaspaGiftsView()
                 } label: {
-                    HStack(spacing: 14) {
-                        Image(systemName: "hourglass")
-                            .font(.title3.weight(.semibold))
-                            .foregroundColor(.accentColor)
-                            .frame(width: 48, height: 48)
-                            .background(Circle().fill(Color.accentColor.opacity(0.18)))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Waiting Period")
-                                .font(.headline)
-                                .foregroundColor(.primary)
-                            if total > 0 {
-                                Text(verbatim: WaitingPeriodText.amount(total))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundColor(.accentColor)
-                                    .monospacedDigit()
-                            }
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: "chevron.right")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(sendKaspaGlass(cornerRadius: 20))
-                    .contentShape(RoundedRectangle(cornerRadius: 20))
+                    row(title: "Kaspa Gifts", systemImage: "gift.fill",
+                        detail: gifts.lockedSompi > 0
+                            ? String(format: AppLocalization.string("%@ waiting to be opened"), WaitingPeriodText.amount(gifts.lockedSompi))
+                            : gifts.sent.isEmpty ? nil : String(format: AppLocalization.string("%d Given"), gifts.sent.count))
                 }
                 .buttonStyle(.plain)
+                if showsWaiting {
+                    NavigationLink {
+                        WaitingPeriodsView()
+                    } label: {
+                        row(title: "Waiting Period", systemImage: "hourglass",
+                            detail: total > 0 ? WaitingPeriodText.amount(total) : nil)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(16)
         }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .navigationTitle("Covenants")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            gifts.load()
+            await manager.run()
+        }
+    }
+
+    private func row(title: LocalizedStringKey, systemImage: String, detail: String?) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.semibold))
+                .foregroundColor(.accentColor)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.accentColor.opacity(0.18)))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                        .monospacedDigit()
+                }
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(sendKaspaGlass(cornerRadius: 20))
+        .contentShape(RoundedRectangle(cornerRadius: 20))
     }
 }
 

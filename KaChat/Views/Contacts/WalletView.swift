@@ -3,7 +3,7 @@ import UIKit
 
 /// The Wallet tab: everything this account holds and what you can do with it. Kaspa's price chart up
 /// top, then the Kaspa row (opening Manage Addresses); then
-/// Portfolio, Cold Storage, Your Usernames, Buy/Sell History and Covenants as squares, three across. Send, Receive,
+/// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across. Send, Receive,
 /// Request Payment, Swap and Buy rise out of the Transact pill at the bottom center.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
@@ -30,8 +30,6 @@ struct WalletView: View {
     @State private var showColdStorage = false
     /// The Gifts square, tapped: every gift given, pushed.
     @State private var showGifts = false
-    /// The Covenants square, tapped: the rules, pushed.
-    @State private var showRules = false
     /// A request's notification, tapped: Gift Requests, pushed.
     @State private var showGiftRequests = false
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
@@ -103,16 +101,11 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showGifts) {
                 KaspaGiftsView()
             }
-            .navigationDestination(isPresented: $showRules) {
-                MoneyRulesView()
-            }
             .navigationDestination(isPresented: $showGiftRequests) {
                 GiftRequestsView()
             }
             .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in takeGiftRequestRoute() }
             .onReceive(NotificationCenter.default.publisher(for: .openGifts)) { _ in takeGiftsRoute() }
-            // a notification about a send on hold (`MoneyRulesRoute`)
-            .onReceive(NotificationCenter.default.publisher(for: .openMoneyRules)) { _ in takeRulesRoute() }
             // a link to Portfolio or Cold Storage (`InsideTabRoute`)
             .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in takeInsideRoute() }
             .fullScreenCover(item: $swapCover) { start in
@@ -128,7 +121,6 @@ struct WalletView: View {
             }
             .onAppear {
                 takeInsideRoute()
-                takeRulesRoute()
                 takeGiftRequestRoute()
                 takeGiftsRoute()
                 priceModel.refreshIfStale()
@@ -218,30 +210,15 @@ struct WalletView: View {
         return chatting + spendingTotalSompi
     }
 
-    private func takeRulesRoute() {
-        guard MoneyRulesRoute.pending else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            guard MoneyRulesRoute.pending else { return }
-            MoneyRulesRoute.pending = false
-            let wasPushed = clearPushed()
-            guard !wasPushed else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showRules = true }
-                return
-            }
-            showRules = true
-        }
-    }
-
     /// Whatever was pushed here makes room for what a route opens (audit 2026-12-05-2 L9: every flag, so two
     /// destinations are never on at once). True when something was.
     private func clearPushed() -> Bool {
-        let was = showManageAddresses || showPortfolio || showColdStorage || showPriceChart || showGifts || showRules || showGiftRequests
+        let was = showManageAddresses || showPortfolio || showColdStorage || showPriceChart || showGifts || showGiftRequests
         showManageAddresses = false
         showPriceChart = false
         showPortfolio = false
         showColdStorage = false
         showGifts = false
-        showRules = false
         showGiftRequests = false
         return was
     }
@@ -284,7 +261,6 @@ struct WalletView: View {
             showManageAddresses = false
             showPriceChart = false
             showGifts = false
-            showRules = false
             showGiftRequests = false
             showPortfolio = tab == .portfolio
             showColdStorage = tab == .coldStorage
@@ -318,38 +294,37 @@ struct WalletView: View {
         ReceiveSwitcherSheet()
     }
 
-    /// Portfolio, Cold Storage, Your Usernames, Buy/Sell History and Covenants as squares, three across (owner,
-    /// 2026-12-03, so that all of Wallet fits the screen; two across before). Portfolio and Cold Storage left Kaspa Hub
-    /// for here.
+    /// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across: two rows, the same height
+    /// three across took with Covenants (owner, 2026-12-07: Covenants moved to Kaspa Hub, and four fill the width
+    /// evenly). Portfolio and Cold Storage left Kaspa Hub for here.
     private var squares: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-            square("Portfolio", systemImage: AppTab.portfolio.icon, detail: AnyView(WalletPortfolioValueText())) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
+            square("Portfolio", systemImage: AppTab.portfolio.icon, tint: WalletSquare.Tint.portfolio,
+                   detail: AnyView(WalletPortfolioValueText())) {
                 showPortfolio = true
             }
-            square("Cold Storage", systemImage: AppTab.coldStorage.icon, detail: AnyView(ColdStorageCountText())) {
+            square("Cold Storage", systemImage: AppTab.coldStorage.icon, tint: WalletSquare.Tint.coldStorage,
+                   detail: AnyView(ColdStorageCountText())) {
                 showColdStorage = true
             }
             // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
             YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-            square("Buy/Sell History", systemImage: "clock.arrow.circlepath", detail: AnyView(SwapHistoryCountText())) {
+            square("Buy/Sell History", systemImage: "clock.arrow.circlepath", tint: WalletSquare.Tint.history,
+                   detail: AnyView(SwapHistoryCountText())) {
                 swapCover = .history
-            }
-            // the Referral Link is on Profile, under the banner (owner, 2026-12-06)
-            square("Covenants", systemImage: "hourglass", detail: AnyView(MoneyRulesText())) {
-                showRules = true
             }
         }
     }
 
-    private func square(_ title: LocalizedStringKey, systemImage: String, detail: AnyView,
+    private func square(_ title: LocalizedStringKey, systemImage: String, tint: Color, detail: AnyView,
                         perform: @escaping () -> Void) -> some View {
         Button {
             Haptics.impact(.light)
             perform()
         } label: {
-            WalletSquare(title: title, systemImage: systemImage, detail: detail)
+            WalletSquare(title: title, systemImage: systemImage, detail: detail, tint: tint)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WalletSquarePressStyle())
     }
 
     // MARK: - Loading
@@ -512,37 +487,86 @@ struct WalletSquare: View {
     let systemImage: String
     let detail: AnyView
     var badge: AnyView? = nil
+    /// The square's color (owner, 2026-12-07: "looks nicer and pops more"; then all K's green, `WalletSquare.Tint`).
+    var tint: Color = .accentColor
+
+    enum Tint {
+        static let portfolio = Color.accentColor
+        static let coldStorage = Color.accentColor
+        static let usernames = Color.accentColor
+        static let history = Color.accentColor
+    }
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 6) {
                 Image(systemName: systemImage)
-                    .font(.scaled(size: 15, weight: .semibold))
-                    .foregroundColor(.accentColor)
-                    .frame(width: 34, height: 34)
-                    .background(Circle().fill(Color.accentColor.opacity(0.18)))
+                    .font(.scaled(size: 16, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                                             startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .shadow(color: tint.opacity(0.55), radius: 8, x: 0, y: 3)
                 Spacer(minLength: 0)
-                if let badge { badge }
+                if let badge {
+                    badge
+                } else {
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(tint.opacity(0.85))
+                        .accessibilityHidden(true)
+                }
             }
-            Spacer(minLength: 8)
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(.primary)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
-                .multilineTextAlignment(.leading)
-            // its line is kept with nothing to say, so the names stay level
+            Spacer(minLength: 10)
+            // its line is kept with nothing to say, so the squares stay level
             ZStack(alignment: .leading) {
                 Text(verbatim: " ").accessibilityHidden(true)
-                detail.minimumScaleFactor(0.6)
+                detail.minimumScaleFactor(0.5)
             }
-            .font(.caption)
+            .font(.title3.weight(.bold).monospacedDigit())
+            .foregroundColor(.primary)
             .lineLimit(1)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
-        .padding(11)
-        .frame(maxWidth: .infinity, minHeight: 116, maxHeight: .infinity, alignment: .leading)
-        .background(walletCard())
-        .contentShape(Rectangle())
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .leading)
+        .background(
+            ZStack(alignment: .bottomTrailing) {
+                shape.fill(Color(white: 0.08))
+                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                // the icon again, big and faint in the corner
+                Image(systemName: systemImage)
+                    .font(.system(size: 84, weight: .bold))
+                    .foregroundColor(tint.opacity(0.10))
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: 18, y: 18)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(shape)
+        )
+        .overlay(
+            shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.6), tint.opacity(0.08)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        )
+        .shadow(color: tint.opacity(0.14), radius: 12, x: 0, y: 6)
+        .contentShape(shape)
+    }
+}
+
+/// A Wallet square pressed: it sinks a little, then springs back.
+struct WalletSquarePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .brightness(configuration.isPressed ? -0.04 : 0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
@@ -554,7 +578,6 @@ private struct ColdStorageCountText: View {
 
     var body: some View {
         Text(verbatim: "\(manager.accounts.count + (MultisigManager.isAvailable ? multisig.wallets.count : 0))")
-            .foregroundColor(.secondary)
             .task(id: walletManager.currentWallet?.publicAddress) { manager.ensureTiedToSignedInAccount() }
     }
 }
@@ -568,7 +591,6 @@ private struct SwapHistoryCountText: View {
 
     var body: some View {
         Text(verbatim: "\(count)")
-            .foregroundColor(.secondary)
             .task(id: walletManager.currentWallet?.publicAddress) { count = SwapService.savedHistoryCount() }
             .onReceive(NotificationCenter.default.publisher(for: SwapService.historyDidChange)) { _ in
                 count = SwapService.savedHistoryCount()

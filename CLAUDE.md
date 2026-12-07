@@ -162,7 +162,7 @@ the Kaspa and kUSDT logos and opened Assets before), opening Assets (`WalletAsse
 Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), Backup Hygiene when due, and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
 (`YourDomainsCard`, labeled Your Usernames since 2026-11-23: the account's .kachat names, opening
 `KachatLiveDomainsTab`, whose empty state says No usernames yet and Claim a Username) and Buy/Sell
-History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, and Covenants last, as squares, three across so all of Wallet fits one screen (owner, 2026-12-03; `WalletSquare`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
+History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, as squares, two across (owner, 2026-12-07; three across with Covenants from 2026-12-03), `WalletSquare`: K's green wash and edge, the icon in a glowing circle, the value big over the name, the icon faint in the corner, sinking when pressed (`WalletSquarePressStyle`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
 every portfolio is worth beside it). Neither is a Kaspa Hub section any more, nor is Contacts, which opens from Chats' top left (`AppTab.insideTabs`,
 `AppTab.home`); their `hub/…` links open them there (`InsideTabRoute`).
 Send, Receive, Request Payment, Swap and Buy (see "Swap") rise out of Transact, a wide pill at the bottom center (owner, 2026-12-02: `actionsMenu`, a
@@ -1257,7 +1257,7 @@ panel follows its button, its rows closing up when there are too many for the sc
 panel, under "Play Chess", which goes back (owner, 2026-12-03: `FloatingActionMenu.Item.next`). What another choice asks next
 (which dollars, on chain or Nextcloud) comes up in the same panel too (owner, 2026-12-05; a half sheet before):
 
-- **1:1 order:** Send Kaspa, Send Dollars, Camera, Photo, GIF, Voice Message, File (Nextcloud only), Play Chess, and Send Handshake where needed (only where first contact still needs one).
+- **1:1 order:** Send (owner, 2026-12-07: the Kaspa logo; it asks next, in the panel, Kaspa (the chat's Send KAS sheet) or Kaspa Gift (the gift's steps, ending on its QR code and link); a bot's chat has Send Kaspa alone), Camera, Photo, GIF, Voice Message, File (Nextcloud only), Play Chess, and Send Handshake where needed (only where first contact still needs one).
 - **No Tip and no Request Payment there** (owner, 2026-12-04: redundant). Tips are on posts and profiles, set in Settings > Chats & Posts > Tipping; a payment request is made in Wallet >
   Transact and its link pasted in a chat.
 - **Send Dollars** (2026-11-20): the + panel's next step asks "Which stablecoin are you sending?" (`dollarItems`, every
@@ -1705,12 +1705,12 @@ to it (`KaspaRpcTransaction.pays(to:)`): a Max send leaves no empty quantum addr
 
 Change these pieces rather than one screen, so the screens stay matched.
 
-- **Gift Kaspa** (owner, 2026-12-04; link only since 2026-12-03's "strictly just be link based": nothing in a chat's + or as a chat card): K's first hot-wallet covenant.
+- **Gift Kaspa** (owner, 2026-12-04; link only since 2026-12-03's "strictly just be link based": no chat card; a chat's + > Send > Kaspa Gift only opens the same steps, owner 2026-12-07): K's first hot-wallet covenant.
   Transact > Send > Gift Kaspa (`WithdrawKaspaView(isGift:)`) opens on From (owner, 2026-12-06), then the amount with From still on it (a tap goes back to change it) and how long there is to open it (5 minutes to a year, a week to start
   with) on one screen, then the Review, then straight to its QR code with Copy Link under it (`KaspaGiftQR`), no Sent screen. Someone with K scans it with Receive's **Receive Kaspa
   Gift** (`KaspaGiftReceiveView`, Paste too); anyone else opens the link, which says how to get K. The first to open it gets it, on their Chatting Address. Not opened in time, it
   comes back the next time K is open. **No indexer may have a part in it** (owner).
-  The gifts given are on the **Referral Link** screen under Gifts You've Given (owner, 2026-12-06: `GivenGiftsSection`, also the body of `KaspaGiftsView`, which only a gift-opened notice opens now) and kept for good: what's still waiting in all, each one's state, its QR code again, Take It Back.
+  The gifts given are under Kaspa Hub > **Covenants** > Kaspa Gifts (owner, 2026-12-07: a gift is a covenant, so its Kaspa is seen there; `AppTab.covenants`, slug `covenants`, `MoneyRulesView`, `KaspaGiftsView` with `GivenGiftsSection`; on the Referral Link screen for a day before) and kept for good: what's still waiting in all, each one's state, its QR code again, Take It Back.
   At its bottom, Send (Gift Kaspa) on the left and Receive (the camera) on the right (owner, 2026-12-04).
   `KaspaGift` (the script, byte for byte what silverc makes of `contracts/kaspa_gift.sil`), `KaspaGiftLink` (a one-time key made from the words; its code is after the `#`, so
   the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
@@ -1778,9 +1778,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   Debug builds launched with `KACHAT_FAKE_INVITES=1` show three that aren't there and send nothing.
 
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
-  `WaitingPeriodManager.isComingSoon`: Wallet's square says so, and nothing new goes under a waiting period. Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
+  `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period, and Covenants lists only Kaspa Gifts (Waiting Period shows again once it's out, or while it holds Kaspa). Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
   send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.
-- **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Wallet square holding rules for your Kaspa that the network itself keeps, a row for each kind
+- **Covenants** (owner, 2026-12-04; called Money Rules for an hour, which the code names still say): a Kaspa Hub section (owner, 2026-12-07; a Wallet square before, and Wallet's other four squares are two across since) holding rules for your Kaspa that the network itself keeps, a row for each kind
   (`MoneyRulesView`, Views/Contacts/MoneyRulesViews.swift). The first is **Waiting Period** (`WaitingPeriodsView`): every send from it waits 10 minutes to a week and can be cancelled
   until it leaves. **No indexer may have a part in it**, as with gifts.
   `WaitingPeriod` (the scripts, byte for byte what silverc makes of `contracts/waiting_period*.sil`, and its three transactions), `WaitingPeriodManager` (what each rule holds, sends on
@@ -1790,7 +1790,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   comes back from a cancel, can only go to the next, whose key nobody has seen; `moveOn` takes along whatever is left on one already used. Never put Kaspa on a rule below the current one
   (`depositAddress`). Keys are `CovenantKeys.root()`'s, from the words: never from the chatting key, which is on chain (gift links too). Everything comes back from the words, so
   `WaitingPeriod.choices` (add, never change or drop), `chainLength` and the key names can never change.
-  K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens the rules: `MoneyRulesRoute`). A send found that this phone didn't start
+  K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens Kaspa Hub > Covenants). A send found that this phone didn't start
   warns. It can't protect from someone with the seed, and its screen says so.
   **Check any change to the scripts or their spends** with `WaitingPeriodSelfTest` and `scripts/waiting_period_check` (Kaspa's own script engine; it signs as a thief with the key).
   Debug builds launched with `KACHAT_FAKE_WAITING=1` show 100 KAS that isn't there under two rules and send nothing.

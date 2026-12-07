@@ -1205,13 +1205,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
-        // A send on hold that can leave, or one nobody started here: Wallet > Covenants.
+        // A send on hold that can leave, or one nobody started here: Kaspa Hub > Covenants (pending first, so a
+        // cold start opens it once the tabs mount).
         if threadIdentifier == WaitingPeriodManager.threadId {
-            MoneyRulesRoute.pending = true
-            // covers the cold start, where the posts have no observer yet
-            PendingTabRoute.pending = .wallet
-            NotificationCenter.default.post(name: .openProfile, object: nil)
-            NotificationCenter.default.post(name: .openMoneyRules, object: nil)
+            PendingTabRoute.pending = .covenants
+            NotificationCenter.default.post(name: .openHubSection, object: nil)
             completionHandler()
             return
         }
@@ -1380,11 +1378,6 @@ enum GiftsRoute {
     static var pending = false
 }
 
-enum MoneyRulesRoute {
-    /// Covenants asked for before Wallet was there to open it.
-    static var pending = false
-}
-
 enum InsideTabRoute {
     static var pending: AppTab?
 }
@@ -1400,7 +1393,6 @@ enum PendingRoutes {
         NotificationsRoute.pending = false
         GiftsRoute.pending = false
         GiftRequestRoute.pending = false
-        MoneyRulesRoute.pending = false
         PendingTabRoute.pending = nil
         OwnAddressRoute.pending = nil
         PublicChatJumpRoute.pending = nil
@@ -1764,8 +1756,6 @@ extension Notification.Name {
     static let openChat = Notification.Name("openChat")
     /// A wallet receipt was tapped: the Wallet tab.
     static let openProfile = Notification.Name("openProfile")
-    /// Wallet > Covenants (`MoneyRulesRoute`), after Wallet itself is asked for.
-    static let openMoneyRules = Notification.Name("openMoneyRules")
     /// Wallet > Gift Requests (`GiftRequestRoute`).
     static let openGiftRequests = Notification.Name("openGiftRequests")
     /// Wallet > Kaspa Gifts (`GiftsRoute`).

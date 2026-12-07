@@ -2585,6 +2585,9 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// Kasshi (owner, 2026-11-26): kasshi.io, pay-per-view video and music in KAS, in the in-app
     /// browser. Its own card, no longer one of the Websites.
     case kasshi
+    /// Covenants (owner, 2026-12-07; a Wallet square before): rules for your Kaspa that the network itself keeps,
+    /// Kaspa Gifts first.
+    case covenants
 
     var id: String { rawValue }
 
@@ -2608,6 +2611,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .apps: return "Websites"
         case .explorer: return "Explorer"
         case .kasshi: return "Kasshi"
+        case .covenants: return "Covenants"
         }
     }
 
@@ -2631,6 +2635,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .apps: return "globe"
         case .explorer: return "cube.transparent"
         case .kasshi: return "play.rectangle.fill"
+        case .covenants: return "checkmark.seal"
         }
     }
 
@@ -2651,6 +2656,7 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
         case .apps: return 9
         case .explorer: return 24
         case .kasshi: return 26
+        case .covenants: return 28
         }
     }
 

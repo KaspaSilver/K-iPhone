@@ -32,11 +32,12 @@ struct YourDomainsCard: View {
                 WalletSquare(
                     title: "Your Usernames",
                     systemImage: "at",
-                    detail: AnyView(Text(verbatim: "\(max(kachatOwnedCount, expiredNames.expired.count))").foregroundColor(.secondary)),
-                    badge: expiredNames.expired.isEmpty ? nil : AnyView(expiredBadge)
+                    detail: AnyView(Text(verbatim: "\(max(kachatOwnedCount, expiredNames.expired.count))")),
+                    badge: expiredNames.expired.isEmpty ? nil : AnyView(expiredBadge),
+                    tint: WalletSquare.Tint.usernames
                 )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(WalletSquarePressStyle())
             // Reloads whenever the registry moves (a name bought, renewed or transferred lands).
             .task(id: "\(walletAddress)-\(kachatRegistry.revision)") {
                 await loadKachatOwnedCount(walletAddress)

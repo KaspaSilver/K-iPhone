@@ -227,6 +227,8 @@ struct AppTabContent: View {
                 if let onClose { onClose() } else { HubRouter.shared.close() }
             }
             .toolbar(.hidden, for: .tabBar)
+        case .covenants:
+            NavigationStack { MoneyRulesView() }
         case .apps:
             NavigationStack {
                 // ProfileAppsView sets its own title; only the shared header items are added.

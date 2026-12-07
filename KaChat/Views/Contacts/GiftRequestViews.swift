@@ -160,14 +160,7 @@ struct GiftRequestsView: View {
                     VStack(spacing: 14) {
                         linkCard
                         potCard
-                        // who asked is in Chats now, so the gifts you've given are here instead (owner, 2026-12-06)
-                        VStack(alignment: .leading, spacing: 10) {
-                            Text("Gifts You've Given")
-                                .font(.headline)
-                                .padding(.horizontal, 4)
-                                .padding(.top, 6)
-                            GivenGiftsSection()
-                        }
+                        // the gifts you've given moved to Wallet > Covenants > Kaspa Gifts (owner, 2026-12-07)
                     }
                     .padding(16)
                 }

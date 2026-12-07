@@ -432,7 +432,6 @@ struct WalletPortfolioValueText: View {
             Text(verbatim: viewModel.valuesHidden
                  ? PortfolioFormat.masked
                  : PortfolioFormat.currency(total, settingsViewModel.settings.currency))
-                .foregroundColor(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
         }
