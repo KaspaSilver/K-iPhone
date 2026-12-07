@@ -2321,7 +2321,8 @@ struct OwnAddressList: View {
                     HStack(spacing: 6) {
                         Text(verbatim: title)
                             .font(.subheadline.weight(.semibold))
-                        usedTag(address)
+                        // only an empty address says Used / Unused (owner, 2026-12-06)
+                        if (balance ?? 0) == 0 { usedTag(address) }
                     }
                     if let quantum = quantumTags[address] {
                         QuantumProtectionTag(state: quantum)

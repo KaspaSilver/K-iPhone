@@ -1072,7 +1072,9 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                 HStack(spacing: 8) {
-                    usedTag
+                    // only for an empty address: one holding a balance is plainly used (owner,
+                    // 2026-12-06). Every caller's `canSend` is "it holds something".
+                    if !canSend { usedTag }
                     if let notifies {
                         ReceiveNotifyTag(on: notifies)
                     }

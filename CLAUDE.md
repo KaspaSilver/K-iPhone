@@ -1629,7 +1629,7 @@ contacts; payments go to the contact's chatting address; other clients' `addr_po
 swallowed). A 1:1 chat payment From a spending address is a plain transfer plus a `payment_notice`
 from the chatting address, so it shows in the chat on both sides (MESSAGING.md). Wallet has one Manage Addresses card; Manage Addresses lists the chatting address
 first, then the spending addresses. Each address there is a card like the Total Balance card (owner, 2026-11-26:
-`ManagedAddressCard`): its name, balance, worth in your currency, Used / Unused (large) and a Quantum Protected / Not
+`ManagedAddressCard`): its name, balance, worth in your currency, Used / Unused (large; only on an empty address, owner 2026-12-06: one holding a balance is plainly used, the same in `OwnAddressList`) and a Quantum Protected / Not
 Quantum Protected tag (`QuantumProtectionTag`, in place of the shield icon), then Copy, Send,
 Receive and Rename (no Rename on the Chatting Address), and "Tap to View History"; the address
 itself isn't on the card; the quantum tag has its own line under the name, above the balance (owner, 2026-11-30). A quantum address reads Not Quantum Protected once it has sent something out (an input spending from it, which puts its key on chain), never merely for being Used or receiving; Cold Storage marks it at its own broadcast and checks the chain on every reload, the balances-only one too. The ⋮ keeps Send to Chatting Address and Hide, and has Turn Off / On Notifications
