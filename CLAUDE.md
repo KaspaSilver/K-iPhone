@@ -59,7 +59,7 @@ the dock's left side, like iMessage's + (`KaspaHubMenu`: about the first three d
 to half the screen tall, every section in a scrollable list with its badge, in the order set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28: hold and drag
 to reorder there, saved with Save; its panel is the action buttons' look since 2026-12-02, never the system's glass, `DockLayout.setHubOrder`, `kachat_hub_order_v1`; alphabetical by
 the name shown until reordered); a tap outside closes
-it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. Held, or pressed and slid up, Kaspa Hub brings up the menu whatever a tap would do, and the
+it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27; iOS 26's glass swell sits on the window and starts on touch-down, so the window's "FlexInteraction" recognizers are off for a touch it takes, `holdGlassStill`, 2026-12-06); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. Held, or pressed and slid up, Kaspa Hub brings up the menu whatever a tap would do, and the
 finger slides to a section and lets go (owner, 2026-12-02, `HubHoldRecognizer`). A section picked opens as a Hub section, the normal way: the dock in view with Kaspa Hub lit
 (`MainTabView.openHubSection`). The section you last picked is what Kaspa Hub then shows (owner,
 2026-11-27, `MainTabView.hubTapped`): from another tab, tapping Kaspa Hub goes straight back to
@@ -88,7 +88,7 @@ Chatting Address. A section's link is
 cold-storage, usernames, kapost, kaplay, websites, explorer, kasshi; also `kachat://hub/<slug>`), which opens
 that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **A public room's link** is a card in posts and their composer too (owner,
 2026-12-02, `PublicRoomLinkCard`: Join, or Open once it's in your list); a room's Share this room
-copies the invite ("Join #room on K." and the link), no share sheet. **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
+copies the room's link alone (owner, 2026-12-06: its preview says "Join #room on K"), no share sheet. **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
 one of the Websites: kasshi.io in `InAppBrowserScreen` with `powersDown: false` (the node and chats keep running; the X goes back to the tab you came from). It's just the
 site: no dock (`.toolbar(.hidden, for: .tabBar)`, owner 2026-11-26). **K signs in to
 Kasshi itself** (2026-11-26, KASSHI_INTEGRATION.md): `KaChatSiteWallet` puts the K browser
@@ -162,7 +162,7 @@ Kaspa and kUSDT logos together and what everything is worth), opening Assets (`W
 Manage Addresses, kUSDT Manage kUSDT; the rows were on Wallet itself before), Backup Hygiene when due, and (the Chatting Address card is gone since 2026-11-28: Receive offers it), Your Usernames
 (`YourDomainsCard`, labeled Your Usernames since 2026-11-23: the account's .kachat names, opening
 `KachatLiveDomainsTab`, whose empty state says No usernames yet and Claim a Username) and Buy/Sell
-History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, and Kaspa Gifts and Covenants last, as squares, three across so all of Wallet fits one screen (owner, 2026-12-03; `WalletSquare`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
+History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet's stack) first, and Covenants last, as squares, three across so all of Wallet fits one screen (owner, 2026-12-03; `WalletSquare`) (owner, 2026-12-02: `PortfolioView(embedded:)` pushed on Wallet's stack, what
 every portfolio is worth beside it). Neither is a Kaspa Hub section any more, nor is Contacts, which opens from Chats' top left (`AppTab.insideTabs`,
 `AppTab.home`); their `hub/…` links open them there (`InsideTabRoute`).
 Send, Receive, Request Payment, Swap and Buy (see "Swap") rise out of Transact, a wide pill at the bottom center (owner, 2026-12-02: `actionsMenu`, a
@@ -1696,7 +1696,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   with) on one screen, then the Review, then straight to its QR code with Copy Link under it (`KaspaGiftQR`), no Sent screen. Someone with K scans it with Receive's **Receive Kaspa
   Gift** (`KaspaGiftReceiveView`, Paste too); anyone else opens the link, which says how to get K. The first to open it gets it, on their Chatting Address. Not opened in time, it
   comes back the next time K is open. **No indexer may have a part in it** (owner).
-  Wallet's **Kaspa Gifts** square (`KaspaGiftsView`) keeps every gift given for good: what's still waiting in all, each one's state, its QR code again, Take It Back.
+  The gifts given are on the **Referral Link** screen under Gifts You've Given (owner, 2026-12-06: `GivenGiftsSection`, also the body of `KaspaGiftsView`, which only a gift-opened notice opens now) and kept for good: what's still waiting in all, each one's state, its QR code again, Take It Back.
   At its bottom, Send (Gift Kaspa) on the left and Receive (the camera) on the right (owner, 2026-12-04).
   `KaspaGift` (the script, byte for byte what silverc makes of `contracts/kaspa_gift.sil`), `KaspaGiftLink` (a one-time key made from the words; its code is after the `#`, so
   the site never sees it), `KaspaGiftManager` (gifts are saved before their Kaspa moves: `kachat_gifts_given_<wallet>`; `run()` on every activation finds the ones only the words know of and sends the note that brings one back
@@ -1716,16 +1716,27 @@ Change these pieces rather than one screen, so the screens stay matched.
 - **Gift Requests** (owner, 2026-12-05): a permanent "request a gift" link for a bio (`https://share.kdigitalfreedom.app/ask/<chatting address>`,
   `kachat://ask/`, `GiftAskLink`). Someone new taps it, makes an account and asks (`GiftAskView`, also the Welcome Guide's gift step); the owner
   sees each request with what K knows (New Account, Username, Asked Before) and gifts with Send Kaspa (any address, any amount) or ignores it
-  (`GiftRequestsView`: Kaspa Gifts > Create or View Your Gift Request Link). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`,
+  (`GiftRequestsView`: Profile's **Referral Link** button, at the right under the banner, owner 2026-12-06; a Wallet square for a day before). **Its request pot is a covenant** (`contracts/gift_request_pot.sil`,
   `GiftRequestPot` in Services/GiftRequestPot.swift): its address comes from the owner's chatting key alone (a deliberate exception to the
   covenant key rule, as gifts: the link is just the address); `ask` needs no key and must send the coin straight back to the pot, less at
   most 0.0025 KAS, at most once every **ten minutes** per coin, never below 0.1 KAS, carrying the note sealed to the owner and **signed by the
   asker's chatting key** (`GiftRequestNote`, `kchat:1:giftask:`, payload at most 700 bytes so a request always fits the fee cap); only the
-  owner's `takeOut` moves it anywhere, and the owner's K merges the pot into **one coin** (spam can burn at most 0.36 KAS a day; audit
-  2026-12-05-2 H1). The link takes requests while the pot can pay for one. A request that comes during a wait doesn't hold the screen (owner, 2026-12-06):
-  Ask closes it (the Welcome Guide goes on) and `GiftRequestCountdown` counts down to its turn in a toast just above the dock on every screen ("Request your gift in 1:42", then "Gift request sent")
-  (its own touchless window, above full-screen covers), then sends it. Once it goes out, the link's owner joins the asker's chat list, accepted, as New Chat adds someone
-  (`addOwnersChat`). It's kept (`GiftRequestAsker.pending`), going out the next
+  owner's `takeOut` moves it anywhere. The owner's K keeps the pot as **up to 5 coins** (owner, 2026-12-06: 5 requests back to back, then about one
+  every 2 minutes; `GiftRequestManager.keepCoins`, `GiftRequestPot.coinCount`: fewer when the pot is too small for the split's storage mass,
+  remade only when a coin is unusable or the count is off by two, so it doesn't churn). Spam can burn at most about 1.8 KAS a day; the owner's
+  answer to spam is Take Out, which closes the link (audit 2026-12-05-2 H1 asked for one coin, 0.36 KAS a day). The link takes requests while the pot can pay for one. A request that comes during a wait doesn't hold the screen (owner, 2026-12-06):
+  Ask closes it (the Welcome Guide goes on), the link's owner joins the asker's chat list at once, accepted, as New Chat adds someone,
+  and what they asked is their own message there ("You asked for a gift", row id `GiftRequestChat.askId`, since its transaction isn't
+  known yet), which counts down to its turn ("Request your gift in 1:42", owner 2026-12-06: no toast; `GiftRequestCountdown` holds the
+  state the row reads), then sends it; one that can't go says why on that message. **A request is a chat** (owner,
+  2026-12-06: "it is them chatting with you already"): on the owner's side the asker joins Chats, accepted, with their message as a card
+  (`GiftRequestChat`, `MessageBubbleView.giftRequestBubble`) that rings and counts like a message, and Send a Gift opens the chat's Send KAS
+  (any From address; the payment notice shows it to them), then reads Gifted. Nothing is sent for it: the row's txid is the request's, and
+  only this phone knows it's one (`kachat_gift_request_rows_v1_<wallet>`). K reads the pot every two minutes or so while open once the link
+  has held Kaspa (`checkWhileOpen`, on the sweep's beat), so requests come in without Referral Link open. No row in Profile's bell for a request
+  (owner, 2026-12-06: it's a chat, ringing like a message); rows older builds filed there are removed. That screen has no Waiting /
+  Gifted / Ignored squares any more (the chat is the request; delete the chat to drop it): it's the link, the pot, then Gifts You've Given.
+  It's kept (`GiftRequestAsker.pending`), going out the next
   time K opens if K closed (`resumePending`, on every activation, through the same countdown); a failed read during the wait waits
   and asks again.
   The owner's K reads the pot's history from the Kaspa REST API and opens each note (`GiftRequestManager`); someone new asks with

@@ -365,6 +365,8 @@ extension ChatService {
                     self.lastForegroundGroupCatchUpAt = Date()
                     await GroupChatService.shared.performCatchUpSync()
                 }
+                // someone asking through this account's referral link joins Chats (owner, 2026-12-06)
+                GiftRequestManager.shared.checkWhileOpen()
                 for _ in 0..<beatsBetweenSweeps {
                     await ForegroundBeat.sleepUntilNextBeat(offset: 2.2)
                     if Task.isCancelled { return }

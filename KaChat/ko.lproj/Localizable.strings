@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "%@ 후에 선물을 요청합니다";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K가 이 선물을 위한 새 주소를 만들지 못해 아무것도 보내지 않았습니다. 다른 시간을 선택하세요.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "다른 선물 요청이 아직 차례를 기다리고 있어요. 전송된 후 다시 시도하세요.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "메시지는 저장되지 않습니다. 같은 시간에 방을 열어 둔 사람만 그때의 대화를 볼 수 있어요.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "기록을 남기려면 방에 인덱서가 필요합니다. 방 정보에서 설정하면 같은 인덱서를 쓰는 모두가 같은 기록을 봅니다.";
+"No notifications while K is closed." = "K가 닫혀 있는 동안에는 알림이 없습니다.";
+"Want a new room in the default list everyone can join? Ask %@." = "누구나 참여할 수 있는 기본 목록에 새 방을 넣고 싶나요? %@에게 물어보세요.";
+"Share Your Referral Link" = "추천 링크 공유하기";
+"Your link takes its next request in %@." = "%@ 후에 링크가 다음 요청을 받습니다.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "새로 온 사람은 Kaspa가 없고, 요청마다 작은 네트워크 수수료가 필요합니다. 당신의 팟이 이를 내며, 요청당 약 0.001~0.002 KAS입니다. 연속으로 최대 5건까지 받고, 그 뒤로는 약 2분마다 1건입니다. K는 팟을 최대 5개의 코인으로 유지합니다. 규칙은 Kaspa 네트워크 자체가 지킵니다. 수수료로 쓰이지 않은 금액은 당신에게만 돌아갈 수 있어, 당신의 링크로도 아무도 가져갈 수 없습니다. 언제든 Kaspa를 추가하거나 꺼낼 수 있어요. Kaspa가 있는 동안 링크는 요청을 받고, 비면 지금은 요청을 받지 않는다고 표시합니다.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "프로그램이 가짜 요청을 보낼 수는 있지만 Kaspa를 가져갈 수는 없습니다. 모든 선물은 당신이 결정해요. 최악의 경우 목록이 채워지고 팟 일부가 수수료로 쓰이며, 하루 최대 약 1.8 KAS입니다. 팟은 적게 유지하고 채워 주세요. 링크가 스팸을 받고 있다면 꺼내기를 탭하세요. 다시 Kaspa를 추가할 때까지 링크는 요청을 받지 않습니다.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "이 링크는 지금 바쁩니다. 다음 차례까지 %@ 남았어요. 지금 요청하면 그때 전송됩니다.";
+
+"Referral Link" = "추천 링크";
+"Asked you for a gift" = "선물을 요청했어요";
+"You asked for a gift" = "선물을 요청했어요";
+"Asked you for a gift." = "선물을 요청했어요.";
+"You asked for a gift." = "선물을 요청했어요.";
+"Send a Gift" = "선물 보내기";
+"Your Referral Link" = "내 추천 링크";

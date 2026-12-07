@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "בקשו את המתנה שלכם בעוד %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K לא הצליח ליצור כתובת חדשה למתנה הזו, ולכן שום דבר לא נשלח. בחרו זמן אחר.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "בקשת המתנה האחרת שלך עדיין מחכה לתורה. נסו שוב אחרי שהיא תישלח.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "ההודעות לא נשמרות. רואים רק את מה שנאמר בזמן שהחדר פתוח אצלכם באותו הזמן.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "כדי לשמור היסטוריה, חדר צריך אינדקסר. הגדירו אחד בפרטי החדר, וכל מי שמשתמש באותו אחד יראה את אותה היסטוריה.";
+"No notifications while K is closed." = "אין התראות כש-K סגור.";
+"Want a new room in the default list everyone can join? Ask %@." = "רוצים חדר חדש ברשימת ברירת המחדל שכולם יכולים להצטרף אליו? בקשו מ-%@.";
+"Share Your Referral Link" = "שתפו את קישור ההפניה שלכם";
+"Your link takes its next request in %@." = "הקישור שלך יקבל את הבקשה הבאה בעוד %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "למי שחדש אין Kaspa, וכל בקשה צריכה עמלת רשת קטנה. הקופה שלך משלמת אותה, בערך 0.001 עד 0.002 KAS לבקשה. היא מקבלת עד 5 בקשות ברצף, ואז בערך אחת כל 2 דקות. K שומר את הקופה שלך בעד 5 מטבעות. את הכללים שלה שומרת רשת Kaspa עצמה: מה שלא הולך לעמלות יכול לחזור רק אליך, כך שאף אחד לא יכול לקחת אותו, גם לא עם הקישור שלך. הוסיפו לה Kaspa מתי שתרצו או הוציאו. כל עוד יש בה Kaspa הקישור שלך מקבל בקשות; כשהיא ריקה, הקישור אומר שהוא לא מקבל בקשות כרגע.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "תוכנה יכולה לשלוח בקשות מזויפות, אבל לעולם לא לקחת Kaspa: אתם מחליטים על כל מתנה. הכי גרוע שהיא יכולה לעשות זה למלא את הרשימה שלכם ולבזבז חלק מהקופה על עמלות, לכל היותר בערך 1.8 KAS ביום. שמרו על קופה קטנה ומלאו אותה. אם הקישור שלכם מקבל ספאם, הקישו הוצאה: הקישור יפסיק לקבל בקשות עד שתוסיפו Kaspa שוב.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "הקישור הזה עסוק כרגע. התור הבא בעוד %@: בקשו עכשיו והבקשה תישלח אז.";
+
+"Referral Link" = "קישור הפניה";
+"Asked you for a gift" = "ביקש/ה ממך מתנה";
+"You asked for a gift" = "ביקשת מתנה";
+"Asked you for a gift." = "ביקש/ה ממך מתנה.";
+"You asked for a gift." = "ביקשת מתנה.";
+"Send a Gift" = "שליחת מתנה";
+"Your Referral Link" = "קישור ההפניה שלך";

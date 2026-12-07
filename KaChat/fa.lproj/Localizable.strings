@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "هدیه‌تان را تا %@ دیگر درخواست کنید";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K نتوانست برای این هدیه نشانی تازه‌ای بسازد، پس چیزی فرستاده نشد. زمان دیگری انتخاب کنید.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "درخواست هدیهٔ دیگر شما هنوز منتظر نوبتش است. وقتی فرستاده شد دوباره امتحان کنید.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "پیام‌ها ذخیره نمی‌شوند. افراد فقط چیزی را می‌بینند که هم‌زمان با باز بودن اتاق گفته شود.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "برای نگه داشتن تاریخچه، اتاق به یک ایندکسر نیاز دارد. یکی را در اطلاعات اتاق تنظیم کنید؛ همه کسانی که از همان استفاده کنند، همان تاریخچه را می‌بینند.";
+"No notifications while K is closed." = "وقتی K بسته است، اعلانی نمی‌آید.";
+"Want a new room in the default list everyone can join? Ask %@." = "اتاق تازه‌ای در فهرست پیش‌فرض می‌خواهید که همه بتوانند به آن بپیوندند؟ از %@ بپرسید.";
+"Share Your Referral Link" = "لینک معرفی خود را به اشتراک بگذارید";
+"Your link takes its next request in %@." = "لینک شما درخواست بعدی را تا %@ دیگر می‌پذیرد.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "کسی که تازه آمده هیچ Kaspa ندارد و هر درخواست کارمزد شبکه کوچکی لازم دارد. ظرف شما آن را می‌پردازد، حدود 0.001 تا 0.002 KAS برای هر درخواست. تا ۵ درخواست پشت سر هم می‌پذیرد، سپس تقریباً هر ۲ دقیقه یکی. K ظرف شما را حداکثر در ۵ سکه نگه می‌دارد. قواعدش را خود شبکه Kaspa اجرا می‌کند: هرچه صرف کارمزد نشود فقط می‌تواند به شما برگردد، پس هیچ‌کس نمی‌تواند آن را بردارد، حتی با لینک شما. هر وقت خواستید Kaspa اضافه کنید یا بردارید. تا وقتی Kaspa دارد لینک شما درخواست می‌پذیرد؛ وقتی خالی شود، لینک می‌گوید فعلاً درخواست نمی‌پذیرد.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "یک برنامه می‌تواند درخواست جعلی بفرستد، اما هرگز نمی‌تواند Kaspa بردارد: هر هدیه را شما تصمیم می‌گیرید. بدترین کارش پر کردن فهرست شما و خرج کردن بخشی از ظرف در کارمزد است، حداکثر حدود 1.8 KAS در روز. ظرف را کوچک نگه دارید و پرش کنید. اگر لینک شما اسپم می‌شود، برداشت را بزنید: لینک تا وقتی دوباره Kaspa اضافه کنید درخواست نمی‌پذیرد.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "این لینک الان مشغول است. نوبت بعدی تا %@ دیگر است: الان درخواست کنید تا همان موقع فرستاده شود.";
+
+"Referral Link" = "لینک معرفی";
+"Asked you for a gift" = "از شما هدیه خواست";
+"You asked for a gift" = "شما هدیه خواستید";
+"Asked you for a gift." = "از شما هدیه خواست.";
+"You asked for a gift." = "شما هدیه خواستید.";
+"Send a Gift" = "ارسال هدیه";
+"Your Referral Link" = "لینک معرفی شما";

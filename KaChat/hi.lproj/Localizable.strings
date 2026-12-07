@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "%@ में अपना उपहार मांगें";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K इस उपहार के लिए नया पता नहीं बना सका, इसलिए कुछ नहीं भेजा गया। कोई और समय चुनें।";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "आपका दूसरा उपहार अनुरोध अभी भी अपनी बारी का इंतज़ार कर रहा है। उसके जाने के बाद फिर से कोशिश करें।";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "संदेश सहेजे नहीं जाते। लोग वही देखते हैं जो उसी समय कहा जाता है जब कमरा उनके पास खुला हो।";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "इतिहास रखने के लिए कमरे को एक इंडेक्सर चाहिए। रूम इन्फो में एक सेट करें, और उसी का इस्तेमाल करने वाले सभी लोग एक ही इतिहास देखेंगे।";
+"No notifications while K is closed." = "K बंद होने पर कोई सूचना नहीं।";
+"Want a new room in the default list everyone can join? Ask %@." = "डिफ़ॉल्ट सूची में ऐसा नया कमरा चाहिए जिसमें सब जुड़ सकें? %@ से पूछें।";
+"Share Your Referral Link" = "अपना रेफ़रल लिंक शेयर करें";
+"Your link takes its next request in %@." = "आपका लिंक अगला अनुरोध %@ में लेगा।";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "नए व्यक्ति के पास कोई Kaspa नहीं होता, और हर अनुरोध के लिए छोटा नेटवर्क शुल्क लगता है। आपका पॉट इसे चुकाता है, प्रति अनुरोध लगभग 0.001 से 0.002 KAS। यह लगातार 5 अनुरोध तक लेता है, फिर लगभग हर 2 मिनट में एक। K आपके पॉट को अधिकतम 5 सिक्कों में रखता है। इसके नियम Kaspa नेटवर्क खुद लागू करता है: जो शुल्क में खर्च नहीं होता वह सिर्फ़ आपके पास लौट सकता है, इसलिए कोई उसे नहीं ले सकता, आपके लिंक से भी नहीं। जब चाहें इसमें Kaspa जोड़ें या निकालें। जब तक इसमें Kaspa है, आपका लिंक अनुरोध लेता है; खाली होने पर लिंक बताता है कि वह अभी अनुरोध नहीं ले रहा।";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "कोई प्रोग्राम नकली अनुरोध भेज सकता है, लेकिन कभी Kaspa नहीं ले सकता: हर उपहार आप तय करते हैं। सबसे बुरा यह कर सकता है कि आपकी सूची भर दे और शुल्क में पॉट का कुछ हिस्सा खर्च कर दे, दिन में अधिकतम लगभग 1.8 KAS। पॉट छोटा रखें और भरते रहें। अगर आपके लिंक पर स्पैम हो रहा है, तो निकालें दबाएँ: जब तक आप फिर से Kaspa नहीं जोड़ते, लिंक अनुरोध नहीं लेगा।";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "यह लिंक अभी व्यस्त है। अगली बारी %@ में है: अभी माँगें, तब भेजा जाएगा।";
+
+"Referral Link" = "रेफ़रल लिंक";
+"Asked you for a gift" = "आपसे उपहार माँगा";
+"You asked for a gift" = "आपने उपहार माँगा";
+"Asked you for a gift." = "आपसे उपहार माँगा।";
+"You asked for a gift." = "आपने उपहार माँगा।";
+"Send a Gift" = "उपहार भेजें";
+"Your Referral Link" = "आपका रेफ़रल लिंक";

@@ -120,6 +120,7 @@ final class InviteManager: ObservableObject {
         ownsUsername = false
         isOwner = nil
         ownerCheck = nil
+        refreshedAt = nil
     }
 
     func load() {
@@ -206,7 +207,21 @@ final class InviteManager: ObservableObject {
             }
         }
         if let found { earners = found }
-        if potCoins != nil, bookCoins != nil, found != nil { isLoaded = true }
+        if potCoins != nil, bookCoins != nil, found != nil {
+            isLoaded = true
+            refreshedAt = Date()
+        }
+    }
+
+    /// When everything was last read in full, for this account (`reset()` clears it).
+    private var refreshedAt: Date?
+
+    /// Read ahead, from the Invite button on Chats: the usernames and their ages take a while, so Invites opens ready
+    /// instead of on "…" (owner, 2026-12-06). At most every two minutes; the screen itself still reads on opening.
+    func refreshIfStale() async {
+        load()
+        if let refreshedAt, Date().timeIntervalSince(refreshedAt) < 120 { return }
+        await refresh()
     }
 
     private static func count(_ coins: [UTXO]) -> Int { coins.reduce(0) { $0 + Int(min($1.amount / InviteContracts.amount, 100)) } }

@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Hediyeni %@ içinde iste";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K bu hediye için yeni bir adres oluşturamadı, bu yüzden hiçbir şey gönderilmedi. Başka bir zaman seçin.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Diğer hediye isteğin hâlâ sırasını bekliyor. Gönderildikten sonra tekrar dene.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "Mesajlar kaydedilmez. Kişiler yalnızca odayı aynı anda açık tuttuklarında söyleneni görür.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Geçmişini tutmak için bir odanın indeksleyiciye ihtiyacı vardır. Oda Bilgisi'nde bir tane belirleyin; aynısını kullanan herkes aynı geçmişi görür.";
+"No notifications while K is closed." = "K kapalıyken bildirim gelmez.";
+"Want a new room in the default list everyone can join? Ask %@." = "Herkesin katılabileceği varsayılan listede yeni bir oda mı istiyorsun? %@ adlı kişiye sor.";
+"Share Your Referral Link" = "Davet Bağlantını Paylaş";
+"Your link takes its next request in %@." = "Bağlantın sonraki isteği %@ içinde alır.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Yeni birinin Kaspa'sı yoktur ve her istek küçük bir ağ ücreti gerektirir. Bunu kumbaran öder, istek başına yaklaşık 0,001–0,002 KAS. Art arda en fazla 5 istek alır, sonra yaklaşık her 2 dakikada bir. K kumbaranı en fazla 5 coin olarak tutar. Kurallarını Kaspa ağının kendisi uygular: ücrete harcanmayan her şey yalnızca sana dönebilir, yani bağlantınla bile kimse onu alamaz. İstediğin zaman Kaspa ekle ya da çek. İçinde Kaspa oldukça bağlantın istek alır; boşalınca bağlantın şu anda istek almadığını söyler.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Bir program sahte istek gönderebilir ama asla Kaspa alamaz: her hediyeye sen karar verirsin. En kötü ihtimalle listeni doldurur ve kumbaranın bir kısmını ücretlere harcar, günde en fazla yaklaşık 1,8 KAS. Kumbarayı küçük tut ve doldur. Bağlantın spam alıyorsa Çek'e dokun: yeniden Kaspa ekleyene kadar bağlantın istek almaz.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "Bu bağlantı şu anda meşgul. Sonraki sıra %@ içinde: şimdi iste, o zaman gönderilsin.";
+
+"Referral Link" = "Davet Bağlantısı";
+"Asked you for a gift" = "Senden hediye istedi";
+"You asked for a gift" = "Hediye istedin";
+"Asked you for a gift." = "Senden hediye istedi.";
+"You asked for a gift." = "Hediye istedin.";
+"Send a Gift" = "Hediye Gönder";
+"Your Referral Link" = "Davet Bağlantın";

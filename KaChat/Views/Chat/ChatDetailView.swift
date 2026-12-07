@@ -80,6 +80,12 @@ struct ChatDetailView: View {
     @Environment(\.isPresented) private var isPushed
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject private var priceModel = KasPriceModel.shared
+    /// A gift request's card follows its answer (Send a Gift, then Gifted).
+    @ObservedObject private var giftRequests = GiftRequestManager.shared
+    /// Your own gift request's countdown, on its message in this chat.
+    @ObservedObject private var giftCountdown = GiftRequestCountdown.shared
+    /// The request a Send a Gift opened the Send KAS sheet for: marked Gifted once that payment goes out.
+    @State private var giftingRequestId: String?
     @StateObject private var fiatAmountState = KaspaFiatAmountState()
 
     private var myAddress: String? {
@@ -1089,6 +1095,10 @@ struct ChatDetailView: View {
         .overlay { PanelMenuOverlay(menu: plusPanel) }
         .toast(message: toastMessage, style: toastStyle)
         .task { inboxSupported = await chatService.inboxSupported() }
+        .task(id: contact.address) {
+            // its gift requests' answers, for their cards
+            if GiftRequestChat.hasAny { giftRequests.load() }
+        }
         // Reactive read-marking: the once-at-appear mark silently no-ops when a notification
         // tap opens this chat BEFORE the conversation has loaded (cold start / mid-catch-up),
         // leaving the badge stuck. Whenever unread is nonzero while this chat is open, clear
@@ -3239,6 +3249,7 @@ struct ChatDetailView: View {
     }
 
     private func openPaymentSheet() {
+        giftingRequestId = nil
         isMessageFocused = false
         amountText = ""
         fiatAmountState.reset()
@@ -3865,6 +3876,12 @@ struct ChatDetailView: View {
                     paymentFeeSompi = nil
                     paymentNoticeFeeSompi = nil
                     isEstimatingPaymentFee = false
+                    // a gift for the request it was opened from, or any request of theirs still waiting
+                    if let request = giftingRequestId.flatMap({ id in giftRequests.waiting.first { $0.id == id } })
+                        ?? GiftRequestChat.waitingRequest(from: contact.address) {
+                        giftRequests.answer(request.id, .gifted(sompi: amountSompi, txId: txId))
+                    }
+                    giftingRequestId = nil
                     if let txId, !txId.isEmpty {
                         // The swipe-up screen shows Sent with the transaction until Done (it
                         // plays the success haptic itself).
@@ -4153,6 +4170,7 @@ struct ChatDetailView: View {
         let voiceParts = groupIsPhoto ? nil : voiceGroup.map(voicePartsInput(for:))
         let photoParts = groupIsPhoto ? voiceGroup.map(photoPartsInput(for:)) : nil
         let bubbleMessage = voiceGroup?.displayMessage ?? message
+        let giftCard = GiftRequestChat.card(for: message)
         let rawBubble = MessageBubbleView(
             message: bubbleMessage,
             onCopy: showToast,
@@ -4208,7 +4226,13 @@ struct ChatDetailView: View {
                 }
             } : nil,
             voiceParts: voiceParts,
-            photoParts: photoParts
+            photoParts: photoParts,
+            giftRequest: giftCard,
+            onGift: giftCard == .waiting ? {
+                let id = message.txId
+                openPaymentSheet()
+                giftingRequestId = id
+            } : nil
         )
         let bubble = rawBubble
             .equatable()

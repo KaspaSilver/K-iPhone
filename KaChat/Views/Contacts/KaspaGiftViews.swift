@@ -144,7 +144,6 @@ struct GiftLinkQR: View {
 struct KaspaGiftsView: View {
     @ObservedObject private var manager = KaspaGiftManager.shared
     @EnvironmentObject private var walletManager: WalletManager
-    @State private var opened: KaspaGiftManager.Given?
     @State private var isGiving = false
     @State private var isReceiving = false
 
@@ -167,35 +166,13 @@ struct KaspaGiftsView: View {
                 .padding(.top, 96)
                 .frame(maxWidth: .infinity)
             } else {
-                VStack(spacing: 12) {
-                    VStack(spacing: 4) {
-                        Text("Waiting to Be Opened")
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                        Text(verbatim: "\(KaspaUnit.plain(manager.lockedSompi)) \(KaspaUnit.symbol)")
-                            .font(.system(size: 32, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.5)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(18)
-                    .background(sendKaspaGlass(cornerRadius: 20))
-                    ForEach(gifts) { gift in
-                        Button {
-                            Haptics.impact(.light)
-                            opened = gift
-                        } label: { row(gift) }
-                        .buttonStyle(.plain)
-                    }
-                }
+                GivenGiftsSection(keepsCurrent: false)
                 .padding(16)
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .navigationTitle("Kaspa Gifts")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $opened) { KaspaGiftDetailView(address: $0.address) }
         .sheet(isPresented: $isGiving) {
             if let wallet = walletManager.currentWallet {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
@@ -233,6 +210,65 @@ struct KaspaGiftsView: View {
                 .background(Capsule().fill(isFilled ? Color.accentColor : Color.accentColor.opacity(0.18)))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts and on the Referral Link screen (owner,
+/// 2026-12-06: requests are chats now, so that screen holds the gifts instead of counting requests). Tap one for its QR
+/// code again and Take It Back.
+struct GivenGiftsSection: View {
+    /// Embedded on a screen that doesn't run the gifts itself: load them and keep them current while it shows.
+    var keepsCurrent = true
+    @ObservedObject private var manager = KaspaGiftManager.shared
+    @State private var opened: KaspaGiftManager.Given?
+
+    var body: some View {
+        let gifts = manager.sent
+        VStack(spacing: 12) {
+            if gifts.isEmpty {
+                VStack(spacing: 6) {
+                    Text("No Gifts Yet")
+                        .font(.headline)
+                    Text("Give one with Send. It shows here until it's opened, or yours again.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(18)
+                .background(sendKaspaGlass(cornerRadius: 20))
+            } else {
+                VStack(spacing: 4) {
+                    Text("Waiting to Be Opened")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                    Text(verbatim: "\(KaspaUnit.plain(manager.lockedSompi)) \(KaspaUnit.symbol)")
+                        .font(.system(size: 32, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(18)
+                .background(sendKaspaGlass(cornerRadius: 20))
+                ForEach(gifts) { gift in
+                    Button {
+                        Haptics.impact(.light)
+                        opened = gift
+                    } label: { row(gift) }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .sheet(item: $opened) { KaspaGiftDetailView(address: $0.address) }
+        .task {
+            guard keepsCurrent else { return }
+            manager.load()
+            while !Task.isCancelled {
+                await manager.run()
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+            }
+        }
     }
 
     private func row(_ gift: KaspaGiftManager.Given) -> some View {

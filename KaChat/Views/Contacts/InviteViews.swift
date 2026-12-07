@@ -284,6 +284,8 @@ struct InviteChatsButton: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Invite"))
+            // read ahead, so Invites opens with its numbers (owner, 2026-12-06)
+            .task { await InviteManager.shared.refreshIfStale() }
             .sheet(isPresented: $isShown) { NavigationStack { InvitesView() } }
         }
     }

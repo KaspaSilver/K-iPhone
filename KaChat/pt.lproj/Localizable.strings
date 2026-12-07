@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Peça seu presente em %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "O K não conseguiu criar um novo endereço para este presente, então nada foi enviado. Escolha outro horário.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Seu outro pedido de presente ainda está esperando a vez. Tente de novo quando ele for enviado.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "As mensagens não são salvas. As pessoas só veem o que é dito enquanto estão com a sala aberta ao mesmo tempo.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Para manter o histórico, uma sala precisa de um indexador. Defina um nas Informações da sala, e quem usar o mesmo verá o mesmo histórico.";
+"No notifications while K is closed." = "Sem notificações enquanto o K estiver fechado.";
+"Want a new room in the default list everyone can join? Ask %@." = "Quer uma sala nova na lista padrão em que todos podem entrar? Pergunte a %@.";
+"Share Your Referral Link" = "Compartilhe seu link de indicação";
+"Your link takes its next request in %@." = "Seu link aceita o próximo pedido em %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Quem é novo não tem Kaspa, e cada pedido precisa de uma pequena taxa de rede. Seu pote paga, cerca de 0,001 a 0,002 KAS por pedido. Ele aceita até 5 pedidos seguidos e depois cerca de um a cada 2 minutos. O K mantém seu pote em até 5 moedas. As regras são garantidas pela própria rede Kaspa: o que não é gasto em taxas só pode voltar para você, então ninguém pode pegar, nem com seu link. Adicione Kaspa quando quiser ou retire. Enquanto tiver Kaspa, seu link aceita pedidos; vazio, o link diz que não está aceitando pedidos agora.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Um programa pode enviar pedidos falsos, mas nunca pode pegar Kaspa: você decide cada presente. O pior que pode fazer é encher sua lista e gastar parte do pote em taxas, no máximo cerca de 1,8 KAS por dia. Mantenha o pote pequeno e recarregue. Se seu link estiver recebendo spam, toque em Retirar: o link para de aceitar pedidos até você adicionar Kaspa de novo.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "Este link está ocupado agora. A próxima vez é em %@: peça agora e ele sai nessa hora.";
+
+"Referral Link" = "Link de indicação";
+"Asked you for a gift" = "Pediu um presente a você";
+"You asked for a gift" = "Você pediu um presente";
+"Asked you for a gift." = "Pediu um presente a você.";
+"You asked for a gift." = "Você pediu um presente.";
+"Send a Gift" = "Enviar um presente";
+"Your Referral Link" = "Seu link de indicação";

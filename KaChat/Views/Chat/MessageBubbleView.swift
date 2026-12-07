@@ -86,6 +86,9 @@ struct MessageBubbleView: View, Equatable {
     var voiceParts: VoiceNotePartsInput? = nil
     /// Set on the row that stands for a whole multi-part photo (its earliest part).
     var photoParts: PhotoPartsInput? = nil
+    /// A gift request in this chat (`GiftRequestChat`): drawn as its card, with Send a Gift while it waits.
+    var giftRequest: GiftRequestChat.Card? = nil
+    var onGift: (() -> Void)? = nil
     @State private var showFullText = false
     /// Long-pressing a link surfaces this instead of the bubble's message sheet:
     /// `LinkifiedMessageTextView`'s own long-press recognizer fires first on a link and marks
@@ -123,8 +126,12 @@ struct MessageBubbleView: View, Equatable {
         onOpenChessGame: (() -> Void)? = nil,
         onOpenPayment: (() -> Void)? = nil,
         voiceParts: VoiceNotePartsInput? = nil,
-        photoParts: PhotoPartsInput? = nil
+        photoParts: PhotoPartsInput? = nil,
+        giftRequest: GiftRequestChat.Card? = nil,
+        onGift: (() -> Void)? = nil
     ) {
+        self.giftRequest = giftRequest
+        self.onGift = onGift
         self.voiceParts = voiceParts
         self.photoParts = photoParts
         self.message = message
@@ -174,6 +181,7 @@ struct MessageBubbleView: View, Equatable {
               a.linkPreviewsAutoLoad == b.linkPreviewsAutoLoad else { return false }
         guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
+        guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil) else { return false }
         return b.internalLink == nil
     }
 
@@ -248,6 +256,8 @@ struct MessageBubbleView: View, Equatable {
                 // Incoming handshake request with Accept/Decline actions
                 if message.messageType == .handshake && !message.isOutgoing && onAcceptHandshake != nil {
                     handshakeRequestBubble
+                } else if let giftRequest {
+                    giftRequestBubble(giftRequest)
                 } else if let chessEnvelope {
                     chessBubble(chessEnvelope)
                 } else {
@@ -392,7 +402,8 @@ struct MessageBubbleView: View, Equatable {
                 // "Sending" / "Sent" / "Failed · Tap to retry" - the failed label is itself the
                 // retry button (DeliveryStatusLabel), so no second "Retry" beside it.
                 MessageTimeLine(date: message.timestamp) {
-                    if shouldShowStatusIcon {
+                    // a gift request says "Sent" only once it has gone out: its card counts down, or says why not, until then
+                    if shouldShowStatusIcon, giftRequest == nil || giftRequest == .asked {
                         statusIcon
                     }
                 }
@@ -700,6 +711,103 @@ struct MessageBubbleView: View, Equatable {
             ? onRetry.map { handler in { handler(message) } }
             : nil
         return DeliveryStatusLabel(status: status, retry: retry)
+    }
+
+    /// A gift request (`GiftRequestChat`): who asked, their message, and Send a Gift, which opens this chat's Send KAS.
+    private func giftRequestBubble(_ card: GiftRequestChat.Card) -> some View {
+        let isOutgoing = message.isOutgoing
+        let text = message.content
+        let isBare = text == GiftRequestChat.bareText(isOutgoing: isOutgoing)
+        let ink: Color = isOutgoing ? .white : .primary
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "gift.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(isOutgoing ? .white : .accentColor)
+                Text(isOutgoing ? "You asked for a gift" : "Asked you for a gift")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(isOutgoing ? .white.opacity(0.85) : .secondary)
+            }
+            if !isBare {
+                Text(verbatim: text)
+                    .font(.body)
+                    .foregroundColor(ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            switch card {
+            case .asked:
+                EmptyView()
+            case .sending(let at):
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Label {
+                        Text(verbatim: Self.sendingText(at, now: context.date))
+                            .monospacedDigit()
+                    } icon: {
+                        Image(systemName: "hourglass")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(ink)
+                }
+            case .later:
+                Label("Your gift request goes out the next time you open K.", systemImage: "clock.arrow.circlepath")
+                    .font(.subheadline)
+                    .foregroundColor(ink.opacity(0.85))
+                    .fixedSize(horizontal: false, vertical: true)
+            case .failed(let why):
+                Label {
+                    Text(verbatim: why)
+                } icon: {
+                    Image(systemName: "exclamationmark.circle.fill")
+                }
+                .font(.subheadline)
+                .foregroundColor(ink.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+            case .waiting:
+                if let onGift {
+                    Button {
+                        Haptics.impact(.light)
+                        onGift()
+                    } label: {
+                        Label("Send a Gift", systemImage: "paperplane.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(kaspaBubbleColor)
+                            .foregroundColor(.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+            case .gifted(let sompi):
+                Label {
+                    if sompi > 0 {
+                        Text(String(format: AppLocalization.string("Gifted %@"), "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"))
+                    } else {
+                        Text("Gifted")
+                    }
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundColor(.accentColor)
+            case .ignored:
+                Text("Ignored")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(minWidth: 220, alignment: .leading)
+        .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray6))
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .frame(maxWidth: 300, alignment: isOutgoing ? .trailing : .leading)
+    }
+
+    /// "Request your gift in 1:42", then "Sending your gift request…" once its turn has come.
+    private static func sendingText(_ at: Date?, now: Date) -> String {
+        guard let at, at > now else { return AppLocalization.string("Sending your gift request…") }
+        let left = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
+        return String(format: AppLocalization.string("Request your gift in %@"), String(format: "%d:%02d", left / 60, left % 60))
     }
 
     private var handshakeRequestBubble: some View {

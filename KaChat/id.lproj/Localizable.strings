@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Minta hadiahmu dalam %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K tidak bisa membuat alamat baru untuk hadiah ini, jadi tidak ada yang dikirim. Pilih waktu lain.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Permintaan hadiahmu yang lain masih menunggu gilirannya. Coba lagi setelah terkirim.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "Pesan tidak disimpan. Orang hanya melihat apa yang diucapkan saat mereka membuka ruangan di waktu yang sama.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Agar riwayatnya tersimpan, ruangan butuh indexer. Atur di Info Ruangan, dan semua yang memakai indexer yang sama melihat riwayat yang sama.";
+"No notifications while K is closed." = "Tidak ada notifikasi saat K ditutup.";
+"Want a new room in the default list everyone can join? Ask %@." = "Ingin ruangan baru di daftar bawaan yang bisa diikuti semua orang? Tanya %@.";
+"Share Your Referral Link" = "Bagikan Tautan Referalmu";
+"Your link takes its next request in %@." = "Tautanmu menerima permintaan berikutnya dalam %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Orang baru tidak punya Kaspa, dan setiap permintaan butuh biaya jaringan kecil. Pot-mu yang membayarnya, sekitar 0,001 sampai 0,002 KAS per permintaan. Pot menerima hingga 5 permintaan berturut-turut, lalu sekitar satu setiap 2 menit. K menyimpan pot-mu dalam paling banyak 5 koin. Aturannya dijaga oleh jaringan Kaspa sendiri: yang tidak terpakai untuk biaya hanya bisa kembali padamu, jadi tak ada yang bisa mengambilnya, bahkan dengan tautanmu. Tambahkan Kaspa kapan saja, atau tarik. Selama berisi Kaspa, tautanmu menerima permintaan; saat kosong, tautanmu bilang sedang tidak menerima permintaan.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Program bisa mengirim permintaan palsu, tapi tak pernah bisa mengambil Kaspa: kamu yang memutuskan setiap hadiah. Paling buruk ia memenuhi daftarmu dan memakai sebagian pot untuk biaya, paling banyak sekitar 1,8 KAS sehari. Jaga pot tetap kecil dan isi ulang. Jika tautanmu kena spam, ketuk Tarik: tautanmu berhenti menerima permintaan sampai kamu menambah Kaspa lagi.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "Tautan ini sedang sibuk. Giliran berikutnya dalam %@: minta sekarang dan akan terkirim saat itu.";
+
+"Referral Link" = "Tautan Referal";
+"Asked you for a gift" = "Meminta hadiah darimu";
+"You asked for a gift" = "Kamu meminta hadiah";
+"Asked you for a gift." = "Meminta hadiah darimu.";
+"You asked for a gift." = "Kamu meminta hadiah.";
+"Send a Gift" = "Kirim Hadiah";
+"Your Referral Link" = "Tautan Referal Kamu";

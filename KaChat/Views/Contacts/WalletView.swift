@@ -3,7 +3,7 @@ import UIKit
 
 /// The Wallet tab: everything this account holds and what you can do with it. Kaspa's price chart up
 /// top, then Assets (its screen lists Kaspa, opening Manage Addresses, and kUSDT, opening Manage kUSDT); then
-/// Portfolio, Cold Storage, Your Usernames, Buy/Sell History, Kaspa Gifts and Covenants as squares, three across. Send, Receive,
+/// Portfolio, Cold Storage, Your Usernames, Buy/Sell History and Covenants as squares, three across. Send, Receive,
 /// Request Payment, Swap and Buy rise out of the Transact pill at the bottom center.
 struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
@@ -103,7 +103,7 @@ struct WalletView: View {
                 ColdStorageListView()
             }
             .navigationDestination(isPresented: $showGifts) {
-                if GiftRequests.isPreview { KaspaGiftsHomeView() } else { KaspaGiftsView() }
+                KaspaGiftsView()
             }
             .navigationDestination(isPresented: $showRules) {
                 MoneyRulesView()
@@ -350,7 +350,7 @@ struct WalletView: View {
         ReceiveSwitcherSheet()
     }
 
-    /// Portfolio, Cold Storage, Your Usernames, Buy/Sell History, Kaspa Gifts and Covenants as squares, three across (owner,
+    /// Portfolio, Cold Storage, Your Usernames, Buy/Sell History and Covenants as squares, three across (owner,
     /// 2026-12-03, so that all of Wallet fits the screen; two across before). Portfolio and Cold Storage left Kaspa Hub
     /// for here.
     private var squares: some View {
@@ -366,9 +366,7 @@ struct WalletView: View {
             square("Buy/Sell History", systemImage: "clock.arrow.circlepath", detail: AnyView(SwapHistoryCountText())) {
                 swapCover = .history
             }
-            square("Kaspa Gifts", systemImage: "gift", detail: AnyView(KaspaGiftsWaitingText())) {
-                showGifts = true
-            }
+            // the Referral Link is on Profile, under the banner (owner, 2026-12-06)
             square("Covenants", systemImage: "hourglass", detail: AnyView(MoneyRulesText())) {
                 showRules = true
             }

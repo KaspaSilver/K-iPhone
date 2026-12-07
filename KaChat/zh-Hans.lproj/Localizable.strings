@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "%@ 后请求你的礼物";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K 无法为这份礼物创建新地址，因此没有发送任何内容。请选择其他时间。";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "你的另一个礼物请求仍在等待轮到它。发出后再试一次。";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "消息不会被保存。只有同时打开房间的人才能看到当时说的话。";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "要保留历史记录，房间需要一个索引器。在房间信息中设置，使用同一个索引器的人都会看到相同的历史。";
+"No notifications while K is closed." = "K 关闭时不会收到通知。";
+"Want a new room in the default list everyone can join? Ask %@." = "想把新房间加入所有人都能加入的默认列表？请问 %@。";
+"Share Your Referral Link" = "分享你的推荐链接";
+"Your link takes its next request in %@." = "你的链接将在 %@ 后接受下一个请求。";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "新用户没有 Kaspa，而每个请求都需要一笔很小的网络费用。由你的资金池支付，每个请求约 0.001 到 0.002 KAS。它可以连续接受最多 5 个请求，之后大约每 2 分钟一个。K 会把你的资金池保持为最多 5 枚币。它的规则由 Kaspa 网络本身执行：没有用于手续费的部分只能回到你手中，所以即使有你的链接，也没人能拿走。随时可以往里加 Kaspa 或取出。只要里面有 Kaspa，你的链接就接受请求；空了以后，链接会显示暂时不接受请求。";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "程序可以发送虚假请求，但永远拿不走 Kaspa：每份礼物都由你决定。最坏的情况是填满你的列表、把资金池的一部分花在手续费上，每天最多约 1.8 KAS。保持资金池少量并及时补充。如果你的链接被刷屏，点“取出”：在你再次加入 Kaspa 之前，链接不再接受请求。";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "这个链接现在很忙。下一个空位在 %@ 后：现在请求，届时会发出。";
+
+"Referral Link" = "推荐链接";
+"Asked you for a gift" = "向你请求礼物";
+"You asked for a gift" = "你请求了礼物";
+"Asked you for a gift." = "向你请求礼物。";
+"You asked for a gift." = "你请求了礼物。";
+"Send a Gift" = "发送礼物";
+"Your Referral Link" = "你的推荐链接";

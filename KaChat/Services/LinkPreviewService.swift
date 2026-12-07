@@ -98,20 +98,17 @@ enum KaChatInternalLink: Equatable {
         return URL(string: KaChatInternalLink.hubSection(tab).universalLinkString)
     }
 
-    /// What sharing a public chat room copies - one human line and the https
-    /// link. Only the https form goes out: it previews everywhere and opens the app when it
-    /// is installed, and a bare `kachat://` line previews nowhere. Single definition so the
-    /// room screen's Share button and the list row's share menu can't drift apart.
+    /// What sharing a public chat room copies: the https link alone, whose preview already says
+    /// "Join #room on K" (owner, 2026-12-06; a line saying so came first before). Only the https form
+    /// goes out: it previews everywhere and opens the app when it is installed, and a bare
+    /// `kachat://` line previews nowhere. Single definition so the room screen's Share button and
+    /// the list row's share menu can't drift apart.
     static func publicChatRoomShareText(channel: String) -> String {
         // Through the same gate an INCOMING link goes through, so a share can never emit a link
         // this app would refuse to open (and a stray leading "#" is stripped, not doubled).
         let normalized = normalizeAndValidateChannel(channel) ?? PublicChatChannelName.normalize(channel)
         let link = KaChatInternalLink.publicChatRoom(channel: normalized)
-        return """
-        Join #\(normalized) on K.
-
-        \(link.universalLinkString)
-        """
+        return link.universalLinkString
     }
 
     // MARK: Parsing

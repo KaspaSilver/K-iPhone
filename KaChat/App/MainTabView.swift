@@ -852,6 +852,7 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
 
     @objc private func caughtTap(_ tap: UITapGestureRecognizer) {
         guard tap.state == .ended else { return }
+        DispatchQueue.main.async { [weak self] in self?.releaseGlass() }
         onHubTap()
     }
 
@@ -862,8 +863,12 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
             onHubHold()
             HubMenuState.shared.slide(to: point)
         case .changed: HubMenuState.shared.slide(to: point)
-        case .ended: HubMenuState.shared.release(at: point, movedAway: hold.distance > 40)
-        case .cancelled: HubMenuState.shared.slide(to: nil)
+        case .ended:
+            releaseGlass()
+            HubMenuState.shared.release(at: point, movedAway: hold.distance > 40)
+        case .cancelled:
+            releaseGlass()
+            HubMenuState.shared.slide(to: nil)
         default: break
         }
     }
@@ -891,7 +896,34 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         }
         guard gestureRecognizer === hold ? canHold() : (gestureRecognizer === recognizer && catchesTouch()),
               let bar = installedOn?.tabBar, let frame = itemFrame(at: hubIndex(), in: bar) else { return false }
-        return frame.contains(touch.location(in: bar))
+        let takes = frame.contains(touch.location(in: bar))
+        if takes, gestureRecognizer === recognizer { holdGlassStill(in: bar.window) }
+        return takes
+    }
+
+    /// iOS 26's glass swell under a finger (its "flex" interaction) sits on the window and starts as the finger lands,
+    /// whatever waits on what: a caught Kaspa Hub tap still lit and swelled the whole dock for a moment (owner,
+    /// 2026-12-06). For a touch this takes, those recognizers are off until it's over.
+    private var stilledGlass: [UIGestureRecognizer] = []
+    private var glassBack: DispatchWorkItem?
+
+    private func holdGlassStill(in window: UIWindow?) {
+        guard let window, stilledGlass.isEmpty else { return }
+        stilledGlass = (window.gestureRecognizers ?? []).filter {
+            $0.isEnabled && NSStringFromClass(type(of: $0)).contains("FlexInteraction")
+        }
+        stilledGlass.forEach { $0.isEnabled = false }
+        // back once the touch is over; a hold ends it sooner or later than this, so it's a safety net too
+        let back = DispatchWorkItem { [weak self] in self?.releaseGlass() }
+        glassBack = back
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: back)
+    }
+
+    private func releaseGlass() {
+        glassBack?.cancel()
+        glassBack = nil
+        stilledGlass.forEach { $0.isEnabled = true }
+        stilledGlass = []
     }
 
     /// The bar's own recognizers (the iOS 26 glass among them) wait for this one, so a touch it

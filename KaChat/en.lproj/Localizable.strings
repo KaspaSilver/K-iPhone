@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Request your gift in %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K couldn't make a new address for this gift, so nothing was sent. Pick another time.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Your other gift request is still waiting for its turn. Try again once it's sent.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "Messages aren't saved. People only see what's said while they have the room open at the same time.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history.";
+"No notifications while K is closed." = "No notifications while K is closed.";
+"Want a new room in the default list everyone can join? Ask %@." = "Want a new room in the default list everyone can join? Ask %@.";
+"Share Your Referral Link" = "Share Your Referral Link";
+"Your link takes its next request in %@." = "Your link takes its next request in %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "This link is busy right now. The next turn is in %@: ask now and it goes out then.";
+
+"Referral Link" = "Referral Link";
+"Asked you for a gift" = "Asked you for a gift";
+"You asked for a gift" = "You asked for a gift";
+"Asked you for a gift." = "Asked you for a gift.";
+"You asked for a gift." = "You asked for a gift.";
+"Send a Gift" = "Send a Gift";
+"Your Referral Link" = "Your Referral Link";

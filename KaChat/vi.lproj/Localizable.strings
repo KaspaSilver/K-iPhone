@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Yêu cầu quà của bạn sau %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K không thể tạo địa chỉ mới cho món quà này nên chưa gửi gì. Hãy chọn thời điểm khác.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Yêu cầu quà khác của bạn vẫn đang chờ đến lượt. Hãy thử lại khi nó đã được gửi.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "Tin nhắn không được lưu. Mọi người chỉ thấy những gì được nói khi họ mở phòng cùng lúc.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Để giữ lịch sử, phòng cần một indexer. Đặt nó trong Thông tin phòng, và mọi người dùng cùng indexer sẽ thấy cùng lịch sử.";
+"No notifications while K is closed." = "Không có thông báo khi K đang đóng.";
+"Want a new room in the default list everyone can join? Ask %@." = "Muốn có phòng mới trong danh sách mặc định mà ai cũng tham gia được? Hãy hỏi %@.";
+"Share Your Referral Link" = "Chia sẻ liên kết giới thiệu của bạn";
+"Your link takes its next request in %@." = "Liên kết của bạn nhận yêu cầu tiếp theo sau %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Người mới chưa có Kaspa, và mỗi yêu cầu cần một khoản phí mạng nhỏ. Quỹ của bạn trả khoản này, khoảng 0,001 đến 0,002 KAS mỗi yêu cầu. Quỹ nhận tối đa 5 yêu cầu liên tiếp, sau đó khoảng mỗi 2 phút một yêu cầu. K giữ quỹ của bạn trong tối đa 5 đồng xu. Quy tắc của nó do chính mạng Kaspa thực thi: phần không dùng cho phí chỉ có thể quay về với bạn, nên không ai lấy được, kể cả có liên kết của bạn. Thêm Kaspa bất cứ lúc nào, hoặc rút ra. Khi còn Kaspa, liên kết nhận yêu cầu; khi trống, liên kết báo hiện không nhận yêu cầu.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Một chương trình có thể gửi yêu cầu giả, nhưng không bao giờ lấy được Kaspa: bạn quyết định mọi món quà. Tệ nhất nó chỉ làm đầy danh sách và tiêu một phần quỹ vào phí, tối đa khoảng 1,8 KAS mỗi ngày. Giữ quỹ nhỏ và nạp thêm. Nếu liên kết của bạn bị spam, hãy chạm Rút ra: liên kết ngừng nhận yêu cầu cho đến khi bạn thêm Kaspa lại.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "Liên kết này đang bận. Lượt tiếp theo sau %@: hãy yêu cầu ngay, khi đó nó sẽ được gửi.";
+
+"Referral Link" = "Liên kết giới thiệu";
+"Asked you for a gift" = "Đã xin bạn một món quà";
+"You asked for a gift" = "Bạn đã xin một món quà";
+"Asked you for a gift." = "Đã xin bạn một món quà.";
+"You asked for a gift." = "Bạn đã xin một món quà.";
+"Send a Gift" = "Gửi quà";
+"Your Referral Link" = "Liên kết giới thiệu của bạn";

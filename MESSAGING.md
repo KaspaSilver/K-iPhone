@@ -779,8 +779,12 @@ is worked out from the link's address alone. Two entries (silverc dispatch tags)
   the tag, the redeem script.
 
 Anyone adds to the pot with an ordinary send. A link takes requests while some ordinary pot coin holds at least
-10,250,000 sompi. The owner's client merges the pot's coins into one (a `takeOut` to the pot itself), since each coin
-also multiplies what spam can burn (at most 250,000 sompi per coin every ten minutes).
+10,250,000 sompi. The owner's client keeps the pot as up to 5 equal coins (a `takeOut` to the pot itself), so 5 requests
+can go back to back and then about one every 2 minutes; fewer coins when the pot is too small to split (a split into k
+outputs needs a total of at least (k²−1)·0.12 KAS for its storage mass, and each part at least 0.15 KAS). Each coin
+multiplies what spam can burn (at most 250,000 sompi per coin every ten minutes, so about 1.8 KAS a day for 5); the
+owner stops spam by taking the pot out, which closes the link. Older clients merge the pot into one coin; either is
+valid, and a client remakes the coins only when one is unusable or the count is off by two.
 
 **The request.** An `ask` transaction whose payload is `kchat:1:giftask:` followed by the raw bytes of a KasiaCipher
 message (nonce, ephemeral key, ciphertext) sealed to the owner's chatting key, sent with the asker's chatting key as

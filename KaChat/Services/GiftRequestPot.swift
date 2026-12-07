@@ -2,6 +2,7 @@ import Combine
 import CryptoKit
 import Foundation
 import Security
+import UIKit
 
 // Gift Requests (owner, 2026-12-05): a permanent link for a bio. Someone new to K taps it, makes an account and asks its
 // owner for a gift; the owner sees who asked and decides. Someone new has no Kaspa, so the owner's request pot pays
@@ -78,6 +79,39 @@ struct GiftRequestPot: Equatable {
             lockTime: 0, to: address, privateKey: privateKey
         )
     }
+
+    /// The owner's coins back into the pot as `count` coins of one size: how K keeps the pot as several coins, each
+    /// with its own 10-minute clock (owner, 2026-12-06). Taking out with the owner's key, to the pot itself.
+    func rebuild(coins: [UTXO], into count: Int, privateKey: Data) throws -> KaspaRpcTransaction {
+        let script = lockingScript
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let parts = UInt64(max(1, count))
+        return try KasiaTransactionBuilder.buildContractSpend(
+            coins: coins, redeem: redeem, lockingScript: script, arguments: Data(), tag: Entry.takeOut.tag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: privateKey
+        ) { fee in
+            guard total > fee else { return nil }
+            let each = (total - fee) / parts
+            let last = (total - fee) - each * (parts - 1)
+            return (0..<Int(parts)).map { index in (value: index == Int(parts) - 1 ? last : each, script: script) }
+        }
+    }
+
+    /// How many coins a pot of `total` is kept as: up to `mostCoins`, each big enough for many requests, and few
+    /// enough that splitting it fits the network's limit on small outputs (KIP-9 storage mass: about (k²−1)·0.1 KAS).
+    static func coinCount(for total: UInt64) -> Int {
+        var count = mostCoins
+        while count > 1 {
+            let massFloor = UInt64(count * count - 1) * 12_000_000   // 0.1 KAS per (k²−1), with room for the fee
+            if total >= massFloor, total / UInt64(count) >= least * 3 / 2 { return count }
+            count -= 1
+        }
+        return 1
+    }
+
+    /// Up to five requests back to back, then one about every two minutes: each coin takes one every ten (owner,
+    /// 2026-12-06; one coin and one every ten minutes before). Spam burns at most about 1.8 KAS a day.
+    static let mostCoins = 5
 
     /// Which way a signature script spent a pot: a request is the tag first, taking out the signature then the tag.
     static func entry(signatureScriptHex hex: String) -> Entry? {
@@ -411,6 +445,11 @@ enum GiftRequestAsker {
             GiftRequestPhone.noteAsked(potAddress)
             setPending(nil, for: me)
             addOwnersChat(request.link.address, account: me)
+            // what you asked, in their chat (owner, 2026-12-06)
+            if WalletManager.shared.currentWallet?.publicAddress.lowercased() == me {
+                GiftRequestChat.post(txId: GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message),
+                                     with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
+            }
             return id
         }
         throw Failure.busy
@@ -438,7 +477,7 @@ enum GiftRequestAsker {
             return
         }
         do {
-            // with its countdown at the top of the screen, as when it was asked (owner, 2026-12-06)
+            // counted down on its message in the owner's chat, as when it was asked (owner, 2026-12-06)
             let request = try prepare(GiftAskLink(address: saved.owner), message: saved.message)
             GiftRequestCountdown.shared.start(request)
         } catch {
@@ -568,6 +607,17 @@ final class GiftRequestManager: ObservableObject {
         if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key(account)) }
     }
 
+    private var lastBackgroundCheck: Date?
+
+    /// With K open, every two minutes or so, while this account's link has ever held Kaspa: new requests come into Chats
+    /// without the Referral Link screen open (the push asks at once when it comes).
+    func checkWhileOpen() {
+        guard Self.registeredPot() != nil, UIApplication.shared.applicationState == .active else { return }
+        if let lastBackgroundCheck, Date().timeIntervalSince(lastBackgroundCheck) < 110 { return }
+        lastBackgroundCheck = Date()
+        Task { await refresh() }
+    }
+
     /// The pot's coins, then any request not read yet. `force` reads again within the half minute.
     func refresh(force: Bool = false) async {
         load()
@@ -589,10 +639,13 @@ final class GiftRequestManager: ObservableObject {
                 UserDefaults.standard.set(address, forKey: Self.potKey(owner))
                 Task { await PushNotificationManager.shared.updateWatchedAddresses() }
             }
-            // one coin: each takes a request every ten minutes and can lose MAX_FEE to spam each time, so more coins
-            // would multiply both (audit 2026-12-05-2 H1). Specks someone sends aren't worth their fee.
+            // Kept as up to five coins (`GiftRequestPot.mostCoins`): each takes a request every ten minutes and can lose
+            // MAX_FEE to spam each time, so five cap spam at about 1.8 KAS a day (owner, 2026-12-06; one coin before,
+            // audit 2026-12-05-2 H1). Specks someone sends aren't worth their fee.
             let worth = ordinary.filter { $0.amount >= 1_000_000 }
-            if worth.count >= 2 { await merge(worth, owner: owner, pot: pot, address: address) }
+            if let daa = await NodePoolService.shared.currentVirtualDaaScore(), owner == account {
+                await keepCoins(worth, daa: daa, owner: owner, pot: pot)
+            }
         }
         // only what's newer than the newest request known (with room for late blocks), after the first read
         let newest = requests.map(\.at).max()
@@ -626,33 +679,63 @@ final class GiftRequestManager: ObservableObject {
                     requests.append(request)
                     continue
                 }
+                // no row in Profile's bell: it's a message in their chat, and rings like one (owner, 2026-12-06)
                 requests.append(request)
-                if Date().timeIntervalSince(request.at) < 86_400 {
-                    let title = AppLocalization.string("Gift Request")
-                    let body = request.message.isEmpty ? AppLocalization.string("Someone new asked you for a gift.") : "\u{201C}\(request.message)\u{201D}"
-                    GlobalNotificationCenter.shared.record(
-                        id: "giftask-\(request.id)", source: .wallet, title: title, body: body,
-                        timestamp: Int64(request.at.timeIntervalSince1970 * 1000), targetId: Self.bellTarget
-                    )
-                    // just now, with K open: a banner too, unless its push already showed
-                    if Date().timeIntervalSince(request.at) < 180, !InAppBanner.pushArrived(request.id) {
-                        GiftLinkWatch.banner(txId: request.id, title: title, body: body, thread: Self.threadId)
-                    }
-                }
             }
             requests.sort { $0.at > $1.at }
             save()
+        }
+        // rows an older build put in the bell go (owner, 2026-12-06: a request is a chat, not a notification)
+        let bellRows = GlobalNotificationCenter.shared.entries.map(\.id).filter { $0.hasPrefix("giftask-") }
+        if !bellRows.isEmpty { GlobalNotificationCenter.shared.remove(ids: bellRows) }
+        // each one waiting is a message in the asker's chat (owner, 2026-12-06), which also rings like one; a request
+        // from before this, or found while the chat list wasn't loaded, goes in on the next read
+        for request in requests.reversed() where request.isWaiting && Date().timeIntervalSince(request.at) < 30 * 86_400 {
+            GiftRequestChat.post(txId: request.id, with: request.address, message: request.message, at: request.at, isOutgoing: false)
         }
         await lookUpFacts(owner: owner)
     }
 
     /// The pot's coins into one, back to the pot, with the owner's key (`takeOut` to its own address).
-    private func merge(_ coins: [UTXO], owner: String, pot: GiftRequestPot, address: String) async {
-        guard !isMerging, let key = WalletManager.shared.getPrivateKey() else { return }
+    /// The pot as `coinCount` coins, touching as few that are ready as it can: Kaspa just added (or anything too small to
+    /// take a request) is folded in, so the coins already ready keep their clocks and the link doesn't stop to wait.
+    /// A pot already that many coins is left alone, so a split never splits again.
+    private func keepCoins(_ coins: [UTXO], daa: UInt64, owner: String, pot: GiftRequestPot) async {
+        guard !isMerging, !coins.isEmpty else { return }
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        let target = GiftRequestPot.coinCount(for: total)
+        let usable = coins.filter(GiftRequestPot.takesRequests)
+        // left alone unless a coin can't take a request, there are too many, or clearly too few for its size: a split's
+        // own fee can't set off another split
+        guard usable.count < coins.count || coins.count > GiftRequestPot.mostCoins || coins.count < target - 1 else { return }
+        let isReady = { (coin: UTXO) in daa >= coin.blockDaaScore + GiftRequestPot.gap + 1 }
+        // kept as they are: ready coins that can take a request, the largest first
+        var keep = usable.filter(isReady).sorted { $0.amount > $1.amount }
+        let kept = Set(keep.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" })
+        var redo = coins.filter { !kept.contains("\($0.outpoint.transactionId):\($0.outpoint.index)") }
+        if redo.isEmpty {
+            // every coin ready but too few of them (a pot from before, as one coin): split once, a 10-minute wait once
+            guard keep.count < target else { return }
+            redo = keep
+            keep = []
+        }
+        // too many kept: the smallest join the ones being redone
+        while keep.count > target - 1, !keep.isEmpty { redo.append(keep.removeLast()) }
+        var parts = max(1, target - keep.count)
+        // one coin made into one coin changes nothing
+        if redo.count == 1, parts == 1 { return }
+        let redoTotal = redo.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        while parts > 1, redoTotal / UInt64(parts) < GiftRequestPot.least * 3 / 2 { parts -= 1 }
+        guard let key = WalletManager.shared.getPrivateKey() else { return }
         isMerging = true
         defer { isMerging = false }
-        guard let transaction = try? pot.takeOut(coins: Array(coins.sorted { $0.amount > $1.amount }.prefix(40)), to: address, privateKey: key),
-              owner == account else { return }
+        // fewer parts if the network's limit on small outputs won't take this many
+        var transaction: KaspaRpcTransaction?
+        while transaction == nil, parts >= 1 {
+            transaction = try? pot.rebuild(coins: Array(redo.prefix(40)), into: parts, privateKey: key)
+            if transaction == nil { parts -= 1 }
+        }
+        guard let transaction, owner == account else { return }
         AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
         _ = try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
     }
@@ -746,5 +829,144 @@ final class GiftRequestManager: ObservableObject {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             await refresh(force: true)
         }
+    }
+}
+
+// MARK: - In the chat list
+
+/// A gift request as a message in a 1:1 chat (owner, 2026-12-06: "it is them chatting with you already"). On the owner's
+/// side the asker joins Chats with their message and a Send a Gift button; on the asker's side the owner's chat shows what
+/// they asked. Nothing is sent for it: the row's txid is the request's own, and only this phone knows the row is one
+/// (`kachat_gift_request_rows_v1_<wallet>`). A gift is the chat's own Send KAS (any From address; the payment notice shows
+/// it to them either way).
+@MainActor
+enum GiftRequestChat {
+    enum Card: Equatable {
+        /// Yours, as the asker, gone out.
+        case asked
+        /// Yours, waiting for the pot's turn (when, nil while it's being sent): the countdown is in the chat, not a toast
+        /// (owner, 2026-12-06).
+        case sending(Date?)
+        /// Yours, kept: it goes the next time K opens.
+        case later
+        /// Yours, and it can't go: why.
+        case failed(String)
+        case waiting
+        case gifted(sompi: UInt64)
+        case ignored
+    }
+
+    private static var loadedFor: String?
+    private static var ids = Set<String>()
+
+    private static func key(_ wallet: String) -> String { "kachat_gift_request_rows_v1_\(wallet.lowercased())" }
+
+    private static func load() {
+        let wallet = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        guard wallet != loadedFor else { return }
+        loadedFor = wallet
+        ids = wallet.map { Set(UserDefaults.standard.stringArray(forKey: key($0)) ?? []) } ?? []
+    }
+
+    /// Some chat of this account holds one.
+    static var hasAny: Bool {
+        load()
+        return !ids.isEmpty
+    }
+
+    /// The asker's row for a request: made when it's asked, before it goes out (its transaction isn't known until then),
+    /// the same for a request resumed later.
+    static func askId(account: String, owner: String, message: String) -> String {
+        let data = Data("kachat-giftask-row:\(account.lowercased()):\(owner.lowercased()):\(message)".utf8)
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func failedKey(_ wallet: String) -> String { "kachat_gift_request_rows_failed_v1_\(wallet.lowercased())" }
+
+    /// An asked request that can't go: its row says why from now on.
+    static func markFailed(_ txId: String, why: String) {
+        load()
+        guard let account = loadedFor else { return }
+        var failed = UserDefaults.standard.dictionary(forKey: failedKey(account)) as? [String: String] ?? [:]
+        failed[txId.lowercased()] = why
+        UserDefaults.standard.set(failed, forKey: failedKey(account))
+    }
+
+    private static func failure(_ txId: String) -> String? {
+        guard let account = loadedFor else { return nil }
+        return (UserDefaults.standard.dictionary(forKey: failedKey(account)) as? [String: String])?[txId.lowercased()]
+    }
+
+    static func contains(_ txId: String) -> Bool {
+        load()
+        return ids.contains(txId.lowercased())
+    }
+
+    /// What the row shows, nil for any other message.
+    static func card(for message: ChatMessage) -> Card? {
+        guard contains(message.txId) else { return nil }
+        if message.isOutgoing {
+            let countdown = GiftRequestCountdown.shared
+            if countdown.rowId == message.txId.lowercased(), countdown.account == loadedFor, let phase = countdown.phase {
+                switch phase {
+                case .waiting(let at): return .sending(at)
+                case .sent: return .asked
+                case .later: return .later
+                case .failed(let why): return .failed(why)
+                }
+            }
+            if let why = failure(message.txId) { return .failed(why) }
+            return .asked
+        }
+        switch GiftRequestManager.shared.requests.first(where: { $0.id.lowercased() == message.txId.lowercased() })?.answer {
+        case .gifted(let sompi, _): return .gifted(sompi: sompi)
+        case .ignored: return .ignored
+        default: return .waiting
+        }
+    }
+
+    /// The text a request with no message of its own reads as (the chat list's preview and the banner too).
+    static func bareText(isOutgoing: Bool) -> String {
+        AppLocalization.string(isOutgoing ? "You asked for a gift." : "Asked you for a gift.")
+    }
+
+    /// The request in `address`'s chat, once: accepted, as New Chat adds someone. Someone blocked, or a chat deleted after
+    /// the request, stays that way.
+    static func post(txId: String, with address: String, message: String, at: Date, isOutgoing: Bool) {
+        load()
+        guard let me = WalletManager.shared.currentWallet?.publicAddress, let account = loadedFor else { return }
+        let id = txId.lowercased()
+        let address = address.lowercased()
+        guard !ids.contains(id), address != account else { return }
+        let ms = UInt64(max(0, at.timeIntervalSince1970) * 1000)
+        guard !ChatService.shared.isChatBlocked(address),
+              !ContactsManager.shared.isDeletedAsOf(address, txId: id, blockTime: Int64(ms)) else { return }
+        ids.insert(id)
+        UserDefaults.standard.set(Array(ids.suffix(2_000)), forKey: key(account))
+        let existed = ContactsManager.shared.getContact(byAddress: address) != nil
+        guard (try? ContactsManager.shared.addContact(address: address, alias: "")) != nil else { return }
+        ChatService.shared.acceptChat(address)
+        let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        let row = ChatMessage(
+            txId: id,
+            senderAddress: isOutgoing ? me : address,
+            receiverAddress: isOutgoing ? address : me,
+            content: trimmed.isEmpty ? bareText(isOutgoing: isOutgoing) : trimmed,
+            timestamp: at,
+            blockTime: ms,
+            isOutgoing: isOutgoing,
+            messageType: .contextual,
+            deliveryStatus: .sent
+        )
+        ChatService.shared.addMessageToConversation(row, contactAddress: address)
+        ChatService.shared.saveMessages()
+        if !existed {
+            Task { await ChatService.shared.syncContactHistoryFromGenesis(address) }
+        }
+    }
+
+    /// The request waiting from `address`, the newest.
+    static func waitingRequest(from address: String) -> GiftRequestManager.Request? {
+        GiftRequestManager.shared.waiting.filter { $0.address.lowercased() == address.lowercased() }.max { $0.at < $1.at }
     }
 }

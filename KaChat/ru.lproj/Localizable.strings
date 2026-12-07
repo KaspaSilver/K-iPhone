@@ -4024,3 +4024,20 @@
 "Request your gift in %@" = "Запрос подарка через %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K не удалось создать новый адрес для этого подарка, поэтому ничего не отправлено. Выберите другое время.";
 "Your other gift request is still waiting for its turn. Try again once it's sent." = "Другой ваш запрос подарка ещё ждёт своей очереди. Попробуйте снова, когда он уйдёт.";
+"Messages aren't saved. People only see what's said while they have the room open at the same time." = "Сообщения не сохраняются. Их видят только те, у кого комната открыта в то же время.";
+"To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Чтобы хранить историю, комнате нужен индексатор. Укажите его в сведениях о комнате, и все, кто использует тот же, увидят одну и ту же историю.";
+"No notifications while K is closed." = "Пока K закрыт, уведомлений нет.";
+"Want a new room in the default list everyone can join? Ask %@." = "Хотите новую комнату в общем списке, куда может зайти каждый? Спросите %@.";
+"Share Your Referral Link" = "Поделиться реферальной ссылкой";
+"Your link takes its next request in %@." = "Ваша ссылка примет следующий запрос через %@.";
+"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "У новичка нет Kaspa, а каждому запросу нужна небольшая сетевая комиссия. Её платит ваша копилка — примерно 0,001–0,002 KAS за запрос. Она принимает до 5 запросов подряд, а затем примерно по одному раз в 2 минуты. K держит копилку не более чем в 5 монетах. Её правила соблюдает сама сеть Kaspa: всё, что не ушло на комиссии, может вернуться только к вам, поэтому никто не заберёт это даже с вашей ссылкой. Пополняйте её или выводите средства когда угодно. Пока в ней есть Kaspa, ссылка принимает запросы; когда она пуста, ссылка сообщает, что сейчас запросы не принимаются.";
+"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Программа может присылать поддельные запросы, но никогда не сможет забрать Kaspa: каждый подарок решаете вы. Худшее, что она может, — заполнить ваш список и потратить часть копилки на комиссии, не больше примерно 1,8 KAS в день. Держите копилку небольшой и пополняйте её. Если ссылку заваливают спамом, нажмите «Вывести»: ссылка перестанет принимать запросы, пока вы снова не добавите Kaspa.";
+"This link is busy right now. The next turn is in %@: ask now and it goes out then." = "Эта ссылка сейчас занята. Следующая очередь через %@: попросите сейчас, и запрос уйдёт тогда.";
+
+"Referral Link" = "Реферальная ссылка";
+"Asked you for a gift" = "Попросил(а) у вас подарок";
+"You asked for a gift" = "Вы попросили подарок";
+"Asked you for a gift." = "Попросил(а) у вас подарок.";
+"You asked for a gift." = "Вы попросили подарок.";
+"Send a Gift" = "Отправить подарок";
+"Your Referral Link" = "Ваша реферальная ссылка";

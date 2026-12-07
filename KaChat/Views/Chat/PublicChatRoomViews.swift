@@ -100,7 +100,13 @@ struct PublicRoomBrowserView: View {
                     .navigationTitle("Other Languages")
                     .navigationBarTitleDisplayMode(.inline)
                 case .createInfo:
-                    PublicRoomCreateInfoView { path.append(.createName) }
+                    PublicRoomCreateInfoView(onContinue: { path.append(.createName) }, onAskForRoom: {
+                        // this sheet goes first, so the chat opens on Chats, not under it
+                        onClose()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                            KaChatLinkRouter.openChat(address: PublicRoomCreateInfoView.defaultListContact)
+                        }
+                    })
                 case .createName:
                     PublicRoomNameView(onCreated: onOpenRoom)
                 }
@@ -153,6 +159,11 @@ struct PublicRoomBrowserView: View {
 /// Create, first: how a room nobody indexes works, said plainly before it's made.
 private struct PublicRoomCreateInfoView: View {
     let onContinue: () -> Void
+    /// Opens a chat with whoever decides the default rooms (owner, 2026-12-06: @kaspasilver).
+    let onAskForRoom: () -> Void
+
+    /// @kaspasilver's Chatting Address, written here as Donate to K's is, never looked up by name.
+    static let defaultListContact = "kaspa:qzkwy29a6gh0969ae59d96ya80zevjtetdftcxd4veczp6p8fczfsadq6w977"
 
     var body: some View {
         ScrollView {
@@ -161,9 +172,12 @@ private struct PublicRoomCreateInfoView: View {
                     .font(.title2.weight(.bold))
                     .fixedSize(horizontal: false, vertical: true)
                 point("number", "Anyone who types the same name joins the same room. It has no owner and no invite.")
-                point("tray", "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone.")
-                point("bell.slash", "No notifications while K is closed. With its bell on, K notifies you only while it's open.")
+                // what a room nobody indexes can't do, said plainly (owner, 2026-12-06)
+                point("clock", "Messages aren't saved. People only see what's said while they have the room open at the same time.")
+                point("server.rack", "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history.")
+                point("bell.slash", "No notifications while K is closed.")
                 point("eye", "Everything said there is public: anyone can read it on the Kaspa network.")
+                askForRoom
             }
             .padding(20)
         }
@@ -185,6 +199,35 @@ private struct PublicRoomCreateInfoView: View {
         }
         .navigationTitle("Create")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// "Want a new room in the default list everyone can join? Ask @kaspasilver.", the name tappable: a chat with him.
+    private var askForRoom: some View {
+        let name = "@kaspasilver"
+        let sentence = String(format: AppLocalization.string("Want a new room in the default list everyone can join? Ask %@."), name)
+        var text = AttributedString(sentence)
+        if let range = text.range(of: name) {
+            text[range].foregroundColor = .accentColor
+            text[range].font = .subheadline.weight(.semibold)
+        }
+        return Button {
+            Haptics.impact(.light)
+            onAskForRoom()
+        } label: {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "plus.bubble")
+                    .font(.title3)
+                    .foregroundColor(.accentColor)
+                    .frame(width: 28)
+                Text(text)
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func point(_ icon: String, _ text: LocalizedStringKey) -> some View {

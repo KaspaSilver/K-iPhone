@@ -70,7 +70,7 @@ struct KaspaGiftsHomeView: View {
                 ActionSheetRow(title: "Receive a Kaspa Gift",
                                subtitle: "Scan or paste a gift someone gave you.",
                                systemImage: "qrcode.viewfinder") { isReceiving = true }
-                ActionSheetRow(title: "Create or View Your Gift Request Link",
+                ActionSheetRow(title: "Share Your Referral Link", // owner, 2026-12-06
                                subtitle: requests.waiting.isEmpty
                                    ? "A permanent link for others to request a gift from you."
                                    : Lf("A permanent link for others to request a gift from you. %d waiting for you.", requests.waiting.count),
@@ -121,6 +121,9 @@ struct GiftRequestsView: View {
     @State private var problem: String?
     @State private var asksIgnore: GiftRequestManager.Request?
     @State private var giftingTo: GiftRequestManager.Request?
+    /// When the pot takes its next request: a coin just added (or just used) waits 10 minutes first, and a test right
+    /// after Add Kaspa counted down for no reason the owner could see (owner, 2026-12-06).
+    @State private var potTurnAt: Date?
     /// `.link` is the screen Kaspa Gifts opens: the link, the pot, and a square for each kind of request with its count
     /// (owner, 2026-12-05), each opening this screen on its list.
     var page: Page = .link
@@ -157,10 +160,13 @@ struct GiftRequestsView: View {
                     VStack(spacing: 14) {
                         linkCard
                         potCard
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                            countTile(.waiting, count: store.waiting.count)
-                            countTile(.gifted, count: store.gifted.count)
-                            countTile(.ignored, count: store.ignored.count)
+                        // who asked is in Chats now, so the gifts you've given are here instead (owner, 2026-12-06)
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Gifts You've Given")
+                                .font(.headline)
+                                .padding(.horizontal, 4)
+                                .padding(.top, 6)
+                            GivenGiftsSection()
                         }
                     }
                     .padding(16)
@@ -176,7 +182,7 @@ struct GiftRequestsView: View {
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle(L(page == .link ? "Gift Requests" : page.name))
+        .navigationTitle(L(page == .link ? "Referral Link" : page.name))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if page == .link {
@@ -289,17 +295,6 @@ struct GiftRequestsView: View {
         }
     }
 
-    /// Waiting, Gifted or Ignored with how many, as Wallet's squares (`WalletSquare`, owner 2026-12-05), each opening
-    /// its list.
-    private func countTile(_ kind: Page, count: Int) -> some View {
-        NavigationLink { GiftRequestsView(page: kind) } label: {
-            WalletSquare(title: LocalizedStringKey(kind.name), systemImage: kind.icon,
-                         detail: AnyView(Text(verbatim: "\(count)")
-                             .foregroundColor(kind == .waiting && count > 0 ? .accentColor : .secondary)))
-        }
-        .buttonStyle(.plain)
-    }
-
     // MARK: Link
 
     private var linkCard: some View {
@@ -311,7 +306,7 @@ struct GiftRequestsView: View {
                     .frame(width: 36, height: 36)
                     .background(Circle().fill(Color.accentColor.opacity(0.18)))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: L("Your Gift Request Link"))
+                    Text(verbatim: L("Your Referral Link"))
                         .font(.headline)
                     Text(verbatim: L("For your bio. You decide who gets a gift."))
                         .font(.caption)
@@ -369,6 +364,17 @@ struct GiftRequestsView: View {
                 .font(.caption)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if let potTurnAt, potTurnAt > Date(), store.isTaking {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let left = max(0, Int(potTurnAt.timeIntervalSince(context.date).rounded(.up)))
+                    Label(Lf("Your link takes its next request in %@.", String(format: "%d:%02d", left / 60, left % 60)),
+                          systemImage: "hourglass")
+                        .font(.caption.weight(.semibold))
+                        .monospacedDigit()
+                        .foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             HStack(spacing: 8) {
                 pill("Add Kaspa", icon: "plus", isFilled: false) { isAdding = true }
                 pill(store.isTakingOut ? "Taking Out…" : "Take Out", icon: "arrow.uturn.backward", isFilled: false) {
@@ -380,6 +386,16 @@ struct GiftRequestsView: View {
         }
         .padding(14)
         .background(sendKaspaGlass(cornerRadius: 20))
+        // the pot's next turn, read again when its Kaspa changes and while one is coming
+        .task(id: store.potSompi) {
+            guard let owner = walletManager.currentWallet?.publicAddress else { return }
+            while !Task.isCancelled {
+                let next = await GiftRequestAsker.status(of: GiftAskLink(address: owner)).readyAt
+                potTurnAt = next
+                guard let next else { return }
+                try? await Task.sleep(nanoseconds: UInt64(min(max(next.timeIntervalSinceNow + 2, 5), 60) * 1_000_000_000))
+            }
+        }
     }
 
     // MARK: Requests
@@ -525,9 +541,9 @@ private struct GiftRequestsHelpView: View {
         .init(icon: "gift.fill", title: "Gifting",
               text: "Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later."),
         .init(icon: "drop.fill", title: "The Request Pot",
-              text: "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now."),
+              text: "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now."),
         .init(icon: "shield.lefthalf.filled", title: "If Someone Abuses It",
-              text: "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests."),
+              text: "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again."),
         .init(icon: "lock.fill", title: "Privacy",
               text: "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said."),
         .init(icon: "server.rack", title: "No Server",
@@ -773,7 +789,7 @@ struct GiftAskView: View {
                 let clock = String(format: "%d:%02d", left / 60, left % 60)
                 Label(phase == .sending
                       ? Lf("Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K.", clock)
-                      : Lf("This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then.", clock),
+                      : Lf("This link is busy right now. The next turn is in %@: ask now and it goes out then.", clock),
                       systemImage: "hourglass")
                     .font(.caption)
                     .foregroundColor(.orange)
@@ -818,8 +834,8 @@ struct GiftAskView: View {
             return
         }
         Haptics.impact(.medium)
-        // The pot's turn is a while off: nobody sits on this screen for it (owner, 2026-12-06). It waits by itself, with
-        // a countdown over every screen (`GiftRequestCountdown`), and the Welcome Guide goes on.
+        // The pot's turn is a while off: nobody sits on this screen for it (owner, 2026-12-06). It waits by itself,
+        // counted down in the link owner's chat (`GiftRequestCountdown`), and the Welcome Guide goes on.
         if let turnAt, turnAt.timeIntervalSinceNow > 5 {
             guard GiftRequestCountdown.shared.start(request, turnAt: turnAt) else {
                 problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
@@ -878,11 +894,11 @@ struct GiftAskView: View {
 }
 
 
-// MARK: - A request waiting for its turn, counted down over every screen
+// MARK: - A request waiting for its turn, counted down in the chat
 
-/// A gift request waiting for the pot's next turn (one request every 10 minutes), sent by itself when it comes: a
-/// toast at the top of every screen, the Welcome Guide's too, says when (owner, 2026-12-06). In a window of its own
-/// that takes no touches, so it sits above full-screen screens and never in the way.
+/// A gift request waiting for the pot's next turn (each of its coins takes one every 10 minutes), sent by itself when it
+/// comes. It's a message in the link owner's chat from the moment it's asked, and that message counts down (owner,
+/// 2026-12-06: a toast over every screen before; the request is a chat now). This holds the state the row reads.
 @MainActor
 final class GiftRequestCountdown: ObservableObject {
     static let shared = GiftRequestCountdown()
@@ -898,19 +914,25 @@ final class GiftRequestCountdown: ObservableObject {
     }
 
     @Published private(set) var phase: Phase?
-    private var window: UIWindow?
-    private var hiding: Task<Void, Never>?
+    /// Whose request it is: another account signed in on this phone sees nothing of it.
+    @Published private(set) var account: String?
+    /// The asker's row in the owner's chat (`GiftRequestChat.askId`).
+    @Published private(set) var rowId: String?
 
-    /// A prepared request on its way, counted down: false when one is already going, and then the toast is left as it
-    /// is (audit 2026-12-06 L5).
+    /// A prepared request on its way: false when one is already going.
     @discardableResult
     func start(_ request: GiftRequestAsker.Prepared, turnAt: Date? = nil) -> Bool {
         guard let sending = GiftRequestAsker.start(request, onWait: { [weak self] next in self?.phase = .waiting(next) }) else {
             return false
         }
-        hiding?.cancel()
+        let row = GiftRequestChat.askId(account: request.account, owner: request.link.address, message: request.message)
+        account = request.account.lowercased()
+        rowId = row
         phase = .waiting(turnAt)
-        show()
+        // the owner's chat, with the request in it, at once: the countdown is there
+        if WalletManager.shared.currentWallet?.publicAddress.lowercased() == request.account.lowercased() {
+            GiftRequestChat.post(txId: row, with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
+        }
         // a little time from iOS if K is left; what's left goes the next time K opens
         let background = GiftRequestBackgroundTime()
         Task {
@@ -919,115 +941,18 @@ final class GiftRequestCountdown: ObservableObject {
                 _ = try await sending.value
                 Haptics.success()
                 phase = .sent
-                hide(after: 4)
             } catch {
                 if GiftRequestAsker.pending(for: request.account) != nil {
                     phase = .later
                 } else {
-                    // the screen has closed: said here, or nobody hears it (audit 2026-12-06 M2)
-                    Haptics.error()
-                    phase = .failed(UserFacingError.message(for: error))
+                    // the screen has closed: said in the chat, or nobody hears it (audit 2026-12-06 M2)
+                    let why = UserFacingError.message(for: error)
+                    phase = .failed(why)
+                    GiftRequestChat.markFailed(row, why: why)
                 }
-                hide(after: 6)
             }
         }
         return true
-    }
-
-    private func hide(after seconds: Double) {
-        hiding?.cancel()
-        hiding = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-            guard !Task.isCancelled, let self else { return }
-            withAnimation(.easeOut(duration: 0.25)) { self.phase = nil }
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled, self.phase == nil else { return }
-            self.window?.isHidden = true
-            self.window = nil
-        }
-    }
-
-    private func show() {
-        guard window == nil else { return }
-        // At launch (a request resumed as K opens) the app's scene isn't up yet: try again shortly, while there's
-        // still something to show.
-        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-                .first(where: { $0.activationState == .foregroundActive }) else {
-            Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                guard let self, self.phase != nil else { return }
-                self.show()
-            }
-            return
-        }
-        let window = TouchlessWindow(windowScene: scene)
-        window.windowLevel = .alert - 1
-        let host = UIHostingController(rootView: GiftRequestCountdownToast().preferredColorScheme(.dark))
-        host.view.backgroundColor = .clear
-        window.rootViewController = host
-        window.isHidden = false
-        self.window = window
-    }
-
-    /// Takes no touches: everything under it works as if it weren't there.
-    private final class TouchlessWindow: UIWindow {
-        override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
-    }
-}
-
-private struct GiftRequestCountdownToast: View {
-    @ObservedObject private var countdown = GiftRequestCountdown.shared
-
-    var body: some View {
-        VStack {
-            Spacer()
-            if let phase = countdown.phase {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    HStack(spacing: 8) {
-                        Image(systemName: icon(phase))
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(.accentColor)
-                        Text(verbatim: text(phase, now: context.date))
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundColor(.primary)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 11)
-                    .background(Capsule().fill(Color(white: 0.13)))
-                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-                }
-                .padding(.horizontal, 20)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        // just above the dock (owner, 2026-12-06), and above the Welcome Guide's buttons
-        .padding(.bottom, 76)
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: countdown.phase)
-    }
-
-    private func icon(_ phase: GiftRequestCountdown.Phase) -> String {
-        switch phase {
-        case .waiting: return "hourglass"
-        case .sent: return "checkmark.circle.fill"
-        case .later: return "clock.arrow.circlepath"
-        case .failed: return "exclamationmark.circle.fill"
-        }
-    }
-
-    private func text(_ phase: GiftRequestCountdown.Phase, now: Date) -> String {
-        switch phase {
-        case .waiting(let at):
-            guard let at, at > now else { return L("Sending your gift request…") }
-            let left = max(0, Int(at.timeIntervalSince(now).rounded(.up)))
-            return Lf("Request your gift in %@", String(format: "%d:%02d", left / 60, left % 60))
-        case .sent: return L("Gift request sent")
-        case .later: return L("Your gift request goes out the next time you open K.")
-        case .failed(let why): return why
-        }
     }
 }
 
@@ -1050,3 +975,5 @@ private final class GiftRequestBackgroundTime {
         id = .invalid
     }
 }
+
+

@@ -5239,6 +5239,14 @@ struct KaPostsView: View {
                         .overlay(Circle().stroke(Color(uiColor: .systemBackground), lineWidth: 3))
                         .padding(.top, -38)
                         Spacer(minLength: 0)
+                        // your referral link, its pot and the gifts you've given (owner, 2026-12-06: a Wallet square before)
+                        NavigationLink {
+                            GiftRequestsView()
+                        } label: {
+                            profileHeaderButtonLabel("Referral Link", systemImage: "hand.raised.fill")
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 10)
                     }
                     .padding(.horizontal, 16)
 
