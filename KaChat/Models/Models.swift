@@ -4078,3 +4078,11 @@ struct GroupMessage: Identifiable, Equatable, Sendable {
     let isOutgoing: Bool
     var deliveryStatus: ChatMessage.DeliveryStatus
 }
+
+
+// Never the words in a log, `print` or `dump` (Android's audit 2026-12-07): Swift's default description shows every field.
+extension SeedPhrase: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String { "SeedPhrase(\(words.count) words, redacted)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}

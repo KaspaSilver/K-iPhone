@@ -309,6 +309,9 @@ enum KusdtTransfer {
 
         let mass = number((built["mass"] as? [String: Any])?["storage"]) ?? 0
         let rpc = try rpcTransaction(transaction, storageMass: mass)
+        // Trestly's builder names the id; K checks it is this transaction's, which every lost-answer lookup and
+        // "own transaction" mark rely on (Android's audit 2026-12-07, 18)
+        if let own = NodePoolService.recomputedTransactionId(rpc), own.lowercased() != txid.lowercased() { throw Failure.checkFailed }
         if paidFee != fee { AppLog.log("[kUSDT] builder reported fee %llu, transaction pays %llu", fee, paidFee) }
         return Prepared(txid: txid.lowercased(), fee: paidFee, kasToRecipient: outputs[0].value, rpc: rpc,
                         spentCoins: picked, changeIndex: outputs.count > 1 ? 1 : nil, holding: holding,

@@ -992,7 +992,7 @@ final class NodePoolService: ObservableObject {
     /// The id the chain gives a transaction a node returned, recomputed from its fields (v0 and
     /// v1, `KasiaTransactionBuilder.restTransactionId`). Nil when a field can't be read or an
     /// output script isn't version 0 (no transaction this app sends has one).
-    private static func recomputedTransactionId(_ tx: Protowire_RpcTransaction) -> String? {
+    nonisolated static func recomputedTransactionId(_ tx: Protowire_RpcTransaction) -> String? {
         guard tx.version <= UInt32(UInt16.max) else { return nil }
         let inputs = tx.inputs.map {
             (hash: $0.previousOutpoint.transactionID, index: $0.previousOutpoint.index, sequence: $0.sequence)

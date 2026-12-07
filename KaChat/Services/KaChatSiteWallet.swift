@@ -349,6 +349,12 @@ final class KaChatSiteWallet: NSObject, ObservableObject, WKScriptMessageHandler
                    rest.trimmingCharacters(in: .whitespacesAndNewlines).first.map({ $0 == "[" || $0 == "{" }) == true {
                     return true
                 }
+                // a post with no mentions after its colon: strict padded base64, so "Hello:" stays signable (Android's
+                // audit 2026-12-07)
+                if rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !b64.isEmpty, b64.count % 4 == 0,
+                   b64.filter({ $0 == "=" }).count <= 2, Data(base64Encoded: String(b64)) != nil {
+                    return true
+                }
             }
         }
         return false

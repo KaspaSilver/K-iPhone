@@ -229,7 +229,9 @@ class NotificationService: UNNotificationServiceExtension {
             // The push carries the request's sealed note: one this account can't open, or its asker didn't sign, is
             // spam K won't list, so it doesn't ring either (audit 2026-12-05-2 M4). A push without it (an older
             // push service) shows as it came.
-            if let payloadHex = userInfo["payload"] as? String {
+            // With the account's key out of reach (the phone just restarted and is still locked) nothing can be
+            // checked: the generic line rings rather than nothing (Android's audit 2026-12-07, 14).
+            if let payloadHex = userInfo["payload"] as? String, loadPrivateKey() != nil {
                 let pot = (userInfo["address"] as? String)?.lowercased() ?? ""
                 // someone this account blocked rings nothing, as K lists their request as ignored (audit 2026-12-06 L7)
                 guard let asked = openGiftRequest(payloadHex: payloadHex, pot: pot), !isBlockedAddress(asked.address) else {
@@ -717,7 +719,8 @@ class NotificationService: UNNotificationServiceExtension {
         // switch) says nothing under this one (audit 2026-12-07 L13)
         guard links?[address] != nil else { return false }
         let isInvite = links?[address] == "invite"
-        if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) {
+        // the largest output going home, never any: the opener picks the outputs (Desktop's audit 2026-12-07 L8)
+        if let own = getWalletAddress()?.lowercased(), paid.max(by: { $0.sompi < $1.sompi })?.address == own {
             // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never
             // comes back here.
             guard !isInvite else { return false }

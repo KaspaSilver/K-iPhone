@@ -538,9 +538,9 @@ an address to my list if I explicitly added one"):
   They come back through Address Visibility.
 
 **Rules from the 2026-12-07 audit (fixed 2026-12-07, AUDIT_2026-12-07.md):**
-- A gift request's chat on the owner's side is shown, not accepted: an auto-added contact, in the chat list, a stranger to the
-  push extension, the push registration and Who Can Message until the owner gifts or writes back
-  (`isUnansweredGiftRequestChat`). A request never brings back a deleted or blocked chat. The card shows who asked (New Account ·
+- A gift request on the owner's side lands in **Message Requests** first (owner, 2026-12-07): an auto-added contact, not
+  accepted, shown there even with Who Can Message on usernames only (askers are new); Send a Gift, a reply or Accept moves it
+  to Chats. Until then a stranger to the push extension and the push registration (`isUnansweredGiftRequestChat`). A request never brings back a deleted or blocked chat. The card shows who asked (New Account ·
   @name · Asked Before) and has Ignore. Gifted only from Send a Gift, with a transaction.
 - The pot: a lone coin is never re-spent into one coin; a split at most once in 6 hours per pot (an older K merges it back).
 - Cold Storage sends are priced at their own per-gram rate (base × tier, or the typed fee over the mass it was typed for);
@@ -1741,7 +1741,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   and what they asked is their own message there ("You asked for a gift", row id `GiftRequestChat.askId`, since its transaction isn't
   known yet), which counts down to its turn ("Request your gift in 1:42", owner 2026-12-06: no toast; `GiftRequestCountdown` holds the
   state the row reads), then sends it; one that can't go says why on that message. **A request is a chat** (owner,
-  2026-12-06: "it is them chatting with you already"): on the owner's side the asker joins Chats (shown, not accepted: audit 2026-12-07 M1), with their message as a card
+  2026-12-06: "it is them chatting with you already"): on the owner's side the request lands in Message Requests (owner, 2026-12-07; not accepted, audit 2026-12-07 M1), with their message as a card
   (`GiftRequestChat`, `MessageBubbleView.giftRequestBubble`) that rings and counts like a message, and Send a Gift opens the chat's Send KAS
   (any From address; the payment notice shows it to them), then reads Gifted. Nothing is sent for it: the row's txid is the request's, and
   only this phone knows it's one (`kachat_gift_request_rows_v1_<wallet>`). K reads the pot every two minutes or so while open once the link

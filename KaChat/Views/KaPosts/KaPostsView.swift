@@ -1288,44 +1288,66 @@ struct KaPostsView: View {
     /// indexer came back. Same rule as `KaPostsLiveChainFeed.amended`: only the post's own key
     /// counts, and an edit only inside the edit window and never on a poll. `@Published` sends
     /// the new value before storing it, so this works from the value given.
+    /// Everywhere a copy of the post is held, not only the feeds: the open post's pin, comment
+    /// trees, profile lists and `threadChains`, through `removePostEverywhere` and
+    /// `mutatePosts(remoteId:)`. One read walk finds what changes; only those posts are written
+    /// (Desktop's audit 2026-12-07 M12).
     private func applyLiveAmendments(_ amendments: [String: KaPostsLiveChainFeed.LiveAmendment]) {
         guard !amendments.isEmpty else { return }
-        if let updated = liveAmended(remotePosts, with: amendments) { remotePosts = updated }
+        func amendment(for post: DraftPost) -> KaPostsLiveChainFeed.LiveAmendment? {
+            guard let id = post.remoteId, let pubkey = post.posterPubkey else { return nil }
+            return amendments[KaPostsLiveChainFeed.amendmentKey(postId: id, authorPubkey: pubkey)]
+        }
+        var deleted: [String: UUID] = [:]
+        var edited: Set<String> = []
+        func walk(_ list: [DraftPost]) {
+            for post in list {
+                if let remoteId = post.remoteId, let found = amendment(for: post) {
+                    if let edit = found.edit {
+                        var probe = post
+                        if Self.applyLiveEdit(edit, to: &probe) { edited.insert(remoteId) }
+                    } else if deleted[remoteId] == nil {
+                        deleted[remoteId] = post.id
+                    }
+                }
+                walk(post.comments)
+            }
+        }
+        walk(posts)
+        walk(remotePosts)
         // and the feed set aside, so a post deleted during the outage doesn't come back with it
-        for (source, stashed) in stashedFeeds {
-            if let updated = liveAmended(stashed.posts, with: amendments) {
-                stashedFeeds[source]?.posts = updated
+        for stashed in stashedFeeds.values { walk(stashed.posts) }
+        walk(posterProfilePosts)
+        walk(posterProfileReplies)
+        walk(myProfileRemotePosts)
+        walk(myProfileRemoteReplies)
+        walk(chainResolvedPosts)
+        for chain in threadChains.values { walk(chain) }
+        for (remoteId, id) in deleted {
+            removePostEverywhere(id: id, remoteId: remoteId)
+        }
+        for remoteId in edited where deleted[remoteId] == nil {
+            mutatePosts(remoteId: remoteId) { post in
+                guard let edit = amendment(for: post)?.edit else { return }
+                _ = Self.applyLiveEdit(edit, to: &post)
             }
         }
     }
 
-    /// `posts` with the live deletes and edits applied, or nil when nothing changed.
-    private func liveAmended(_ posts: [DraftPost],
-                             with amendments: [String: KaPostsLiveChainFeed.LiveAmendment]) -> [DraftPost]? {
-        var updated = posts
-        var changed = false
-        updated.removeAll { post in
-            guard let id = post.remoteId, let pubkey = post.posterPubkey,
-                  let amendment = amendments[KaPostsLiveChainFeed.amendmentKey(postId: id, authorPubkey: pubkey)],
-                  amendment.edit == nil else { return false }
-            changed = true
-            return true
-        }
-        for index in updated.indices {
-            let post = updated[index]
-            guard post.poll == nil, let id = post.remoteId, let pubkey = post.posterPubkey,
-                  let edit = amendments[KaPostsLiveChainFeed.amendmentKey(postId: id, authorPubkey: pubkey)]?.edit else { continue }
-            let editedAt = Date(timeIntervalSince1970: TimeInterval(edit.timestampMs) / 1000)
-            let sinceOriginal = editedAt.timeIntervalSince(post.timestamp)
-            guard sinceOriginal >= 0, sinceOriginal <= KaPostsAPIClient.editWindow,
-                  editedAt > (post.editedAt ?? .distantPast),
-                  let bytes = Data(base64Encoded: edit.b64), let text = String(data: bytes, encoding: .utf8) else { continue }
-            updated[index].text = KaPostsAPIClient.stripMarker(text)
-            updated[index].editedAt = editedAt
-            updated[index].mentionedPubkeys = edit.mentions
-            changed = true
-        }
-        return changed ? updated : nil
+    /// A live edit put on `post` when it may be (not a poll, inside the edit window, newer than
+    /// the text shown); false when it changed nothing.
+    private static func applyLiveEdit(_ edit: (b64: String, mentions: [String], timestampMs: Int64),
+                                      to post: inout DraftPost) -> Bool {
+        guard post.poll == nil else { return false }
+        let editedAt = Date(timeIntervalSince1970: TimeInterval(edit.timestampMs) / 1000)
+        let sinceOriginal = editedAt.timeIntervalSince(post.timestamp)
+        guard sinceOriginal >= 0, sinceOriginal <= KaPostsAPIClient.editWindow,
+              editedAt > (post.editedAt ?? .distantPast),
+              let bytes = Data(base64Encoded: edit.b64), let text = String(data: bytes, encoding: .utf8) else { return false }
+        post.text = KaPostsAPIClient.stripMarker(text)
+        post.editedAt = editedAt
+        post.mentionedPubkeys = edit.mentions
+        return true
     }
 
     @ViewBuilder
@@ -2181,6 +2203,7 @@ struct KaPostsView: View {
             } else {
                 remotePosts.append(contentsOf: batch.items)
             }
+            refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             feedPage.apply(batch)
             resolveIdentities(for: batch.items)
             // A pull-to-refresh or the pill's gap refresh on the global feed: Popular's sweep
@@ -2346,6 +2369,7 @@ struct KaPostsView: View {
             } else {
                 myProfileRemotePosts.append(contentsOf: batch.items)
             }
+            refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             myPostsPage.apply(batch)
             resolveIdentities(for: batch.items)
         } catch {
@@ -2374,6 +2398,7 @@ struct KaPostsView: View {
             } else {
                 myProfileRemoteReplies.append(contentsOf: batch.items)
             }
+            refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             myRepliesPage.apply(batch)
             resolveIdentities(for: batch.items)
         } catch {
@@ -2436,6 +2461,7 @@ struct KaPostsView: View {
             } else {
                 posterProfilePosts.append(contentsOf: batch.items)
             }
+            refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             posterPostsPage.apply(batch)
             resolveIdentities(for: batch.items)
         } catch {
@@ -2464,6 +2490,7 @@ struct KaPostsView: View {
             } else {
                 posterProfileReplies.append(contentsOf: batch.items)
             }
+            refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             posterRepliesPage.apply(batch)
             resolveIdentities(for: batch.items)
         } catch {
@@ -2605,10 +2632,59 @@ struct KaPostsView: View {
     /// screen read "This post could not be loaded" on the first tap of a notification (owner,
     /// 2026-12-06; the second tap found the copy the first had fetched). `chainResolvedPosts`
     /// is emptied only on an account switch, and `mutatePosts` keeps every copy current.
+    /// Opened again while pinned (a bookmark, an ancestor kept for good, one opened earlier),
+    /// the copy handed in replaces the pin, which could be minutes old; the replies the pin
+    /// already loaded stay when the new copy has none (Desktop's audit 2026-12-07 M12).
     private func pinOpenedPost(_ post: DraftPost) {
-        guard !chainResolvedPosts.contains(where: { $0.id == post.id }) else { return }
+        if let index = chainResolvedPosts.firstIndex(where: { $0.id == post.id }) {
+            var fresh = post
+            if fresh.comments.isEmpty { fresh.comments = chainResolvedPosts[index].comments }
+            if fresh != chainResolvedPosts[index] { chainResolvedPosts[index] = fresh }
+            return
+        }
         chainResolvedPosts.append(post)
         pinnedOpenedIds.insert(post.id)
+    }
+
+    /// A feed or profile reload, carried to the pins with the same transaction id: the open
+    /// post reads its pin first (`findPost`), so without this its counts, `*ByMe` flags and an
+    /// edit made on another device stayed as they were when it was opened. Only those: the
+    /// pin's loaded replies and its thread are its own. A vote still going out keeps its counts,
+    /// and an edit of ours not yet confirmed keeps its text. Once per reload, top-level pins
+    /// only (Desktop's audit 2026-12-07 M12).
+    private func refreshPins(from reloaded: [DraftPost]) {
+        guard !chainResolvedPosts.isEmpty, !reloaded.isEmpty else { return }
+        let byRemoteId = Dictionary(reloaded.compactMap { post in post.remoteId.map { ($0, post) } },
+                                    uniquingKeysWith: { first, _ in first })
+        var pins = chainResolvedPosts
+        var changed = false
+        for index in pins.indices {
+            let pin = pins[index]
+            guard let remoteId = pin.remoteId, let fresh = byRemoteId[remoteId],
+                  pin.deliveryStatus == .sent, !pin.pendingDeletion else { continue }
+            var updated = pin
+            if !KaPostsActionHolds.shared.isVoting(remoteId) {
+                updated.likes = fresh.likes
+                updated.dislikes = fresh.dislikes
+                updated.likedByMe = fresh.likedByMe
+                updated.dislikedByMe = fresh.dislikedByMe
+            }
+            updated.reposts = fresh.reposts
+            updated.tips = fresh.tips
+            updated.remoteReplyCount = fresh.remoteReplyCount
+            updated.repostedByMe = fresh.repostedByMe
+            updated.bookmarkedByMe = fresh.bookmarkedByMe
+            if (fresh.editedAt ?? .distantPast) > (pin.editedAt ?? .distantPast) {
+                updated.text = fresh.text
+                updated.editedAt = fresh.editedAt
+                updated.mentionedPubkeys = fresh.mentionedPubkeys
+            }
+            if updated != pin {
+                pins[index] = updated
+                changed = true
+            }
+        }
+        if changed { chainResolvedPosts = pins }
     }
 
     /// The pins `pinOpenedPost` added, let go once their post is off both thread stacks, so

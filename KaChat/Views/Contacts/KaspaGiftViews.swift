@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The calendar with its time in quarters of an hour, the moments a gift can end on: SwiftUI's own offers every minute.
 struct QuarterHourCalendar: UIViewRepresentable {
@@ -112,7 +113,14 @@ struct GiftLinkQR: View {
                 .fixedSize(horizontal: false, vertical: true)
             Button {
                 guard let url else { return }
-                UIPasteboard.general.string = url.absoluteString
+                if url.fragment?.isEmpty == false {
+                    // a gift's or invite's link holds its key after the #: gone from the clipboard after 30 minutes, and
+                    // never to other devices, as K's other secrets (Android's audit 2026-12-07, 19)
+                    UIPasteboard.general.setItems([[UTType.plainText.identifier: url.absoluteString]],
+                                                  options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30 * 60)])
+                } else {
+                    UIPasteboard.general.string = url.absoluteString
+                }
                 Haptics.success()
                 copied = true
             } label: {

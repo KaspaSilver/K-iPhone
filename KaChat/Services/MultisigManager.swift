@@ -584,9 +584,11 @@ final class MultisigManager: ObservableObject {
     }
 
     private static func fee(_ group: MultisigGroup, coins: Int, outputs: [Int], rate: UInt64) -> UInt64 {
+        // a gram over the worked-out mass: the node's minimum is strict, and a spend every KasSigner signed refused for
+        // one gram means signing it all again (Android's audit 2026-12-07 L13)
         ColdStorageSendEngine.calculateFee(
             mass: ColdStorageSendEngine.calculateMass(numInputs: coins, outputScriptLens: outputs, payloadSize: 0,
-                                                      sigOpCountPerInput: group.total, sigScriptLenPerInput: UInt64(group.signatureScriptLength)),
+                                                      sigOpCountPerInput: group.total, sigScriptLenPerInput: UInt64(group.signatureScriptLength)) + 1,
             rateSompiPerGram: rate
         )
     }
@@ -736,7 +738,7 @@ final class MultisigManager: ObservableObject {
 
     /// Sends a spend with all its signatures. It stays in the list unless the network took it.
     func send(_ spend: MultisigSpend) async throws -> String {
-        guard let wallet = wallet(spend.walletId) else { throw Failure.unreadable }
+        guard let wallet = wallet(spend.walletId), let owner = account else { throw Failure.unreadable }
         let transaction = try MultisigTransaction(kspt: spend.kspt, group: wallet.group)
         let finished = try transaction.finished()
         do {
@@ -745,19 +747,27 @@ final class MultisigManager: ObservableObject {
             // another signer, or an earlier try that said it didn't know, may have sent this very transaction
             fates[transaction.txId] = nil
             guard await fate(of: transaction) == .sent else { throw Failure.coinsGone }
-            return finishSent(spend, transaction, txId: transaction.txId)
+            return finishSent(spend, transaction, txId: transaction.txId, owner: owner)
         }
         let (txId, _) = try await NodePoolService.shared.submitTransaction(finished, allowOrphan: false, escalateOrphan: false,
                                                                           marksUnknownOutcome: !transaction.payments.isEmpty)
-        return finishSent(spend, transaction, txId: txId)
+        return finishSent(spend, transaction, txId: txId, owner: owner)
     }
 
-    private func finishSent(_ spend: MultisigSpend, _ transaction: MultisigTransaction, txId: String) -> String {
-        // an account switched to meanwhile has its own list
-        if wallet(spend.walletId) != nil {
+    private func finishSent(_ spend: MultisigSpend, _ transaction: MultisigTransaction, txId: String, owner: String) -> String {
+        AddressActivityNotifier.shared.markOwnTransaction(txId)
+        if account == owner {
             delete(spend)
             fates[txId] = (.sent, Date())
-            AddressActivityNotifier.shared.markOwnTransaction(txId)
+        } else {
+            // switched meanwhile: it leaves the account it was sent from, not "waiting" there until its fate is read
+            // (Android's audit 2026-12-07)
+            let key = Self.spendsKey + owner
+            if let data = UserDefaults.standard.data(forKey: key),
+               var saved = try? JSONDecoder().decode([MultisigSpend].self, from: data) {
+                saved.removeAll { $0.id == spend.id }
+                if let encoded = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(encoded, forKey: key) }
+            }
         }
         return txId
     }

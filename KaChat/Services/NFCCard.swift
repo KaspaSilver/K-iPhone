@@ -417,3 +417,11 @@ enum NFCCardBackupFormat {
     }
 }
 #endif
+
+
+// Never the words in a log, `print` or `dump` (Android's audit 2026-12-07).
+extension NFCCardBackupPayload: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String { "NFCCardBackupPayload(\(words.count) words, redacted)" }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}

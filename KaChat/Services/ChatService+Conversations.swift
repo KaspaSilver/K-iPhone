@@ -189,7 +189,11 @@ extension ChatService {
     }
 
     func oldestLoadedCursor(in conversation: Conversation) -> MessageStore.MessagePageCursor? {
-        guard let oldest = conversation.messages.min(by: Self.isMessageOrderedBefore) else { return nil }
+        // From the oldest sent, non-handshake row: the window always keeps handshakes and unsent or failed rows however
+        // old, and paging from one of those found nothing older, marked the chat done, and left its middle unreachable
+        // (Android's audit 2026-12-07, High)
+        let paged = conversation.messages.filter { $0.messageType != .handshake && $0.deliveryStatus == .sent }
+        guard let oldest = (paged.isEmpty ? conversation.messages : paged).min(by: Self.isMessageOrderedBefore) else { return nil }
         return MessageStore.MessagePageCursor(
             blockTime: Int64(oldest.blockTime),
             timestamp: oldest.timestamp,
@@ -4915,9 +4919,8 @@ extension ChatService {
         let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
         guard contact.isAutoAdded, !contact.hasSentOutgoingMessage else { return false }
         if conversation.messages.contains(where: { $0.isOutgoing }) { return false }
-        // a gift request is in the chat list, not Message Requests (owner, 2026-12-06), while staying a stranger
-        // elsewhere (`GiftRequestChat.isUnansweredRequestChat`, audit 2026-12-07 M1)
-        if GiftRequestChat.hasAny, conversation.messages.contains(where: { GiftRequestChat.contains($0.txId) }) { return false }
+        // a gift request lands in Message Requests like any first message from a stranger (owner, 2026-12-07); Send a
+        // Gift, a reply or Accept moves it to Chats
         guard let first = conversation.messages.lazy.map(\.timestamp).min() else { return false }
         return first >= state.startedAt
     }
@@ -4997,6 +5000,9 @@ extension ChatService {
     /// the sender has no .kachat name (or none known yet; one that lands shows the request).
     func isHiddenRequest(_ conversation: Conversation) -> Bool {
         guard WhoCanMessage.current == .usernames else { return false }
+        // someone asking through your referral link is new, with no username yet: their request is shown whatever this
+        // setting says, as the link invites exactly them (owner, 2026-12-07)
+        if GiftRequestChat.hasAny, conversation.messages.contains(where: { GiftRequestChat.contains($0.txId) }) { return false }
         return KachatNamesRegistry.shared.cachedIdentity(for: conversation.contact.address)?.label == nil
     }
 

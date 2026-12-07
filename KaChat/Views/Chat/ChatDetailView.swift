@@ -4003,7 +4003,8 @@ struct ChatDetailView: View {
             // Not on this device. The reply that was tapped names the original, so the service
             // can go and get it (see `recoverMissingReplyOriginal`) rather than just say no; the
             // quote works once the fetch lands.
-            if let reply = messages.last(where: { MessageReplyCodec.parse($0.content)?.replyToId == txId }) {
+            if !DeletedMessageLog.contains(txId, kind: .chat), !GiftRequestChat.contains(txId),
+               let reply = messages.last(where: { MessageReplyCodec.parse($0.content)?.replyToId == txId }) {
                 chatService.recoverMissingReplyOriginal(
                     replyToId: txId, replyBlockTime: reply.blockTime,
                     contactAddress: contact.address, force: true

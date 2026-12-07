@@ -265,11 +265,16 @@ final class PushNotificationManager: ObservableObject {
         }
 
         guard hasAnythingToWatch(watchedAddresses: collectWatchedAddresses(), watchedGroupIds: []) else { return }
+        // the backoff holds here too: a refused registration was sent again on every activation and every settings save
+        // (Android's audit 2026-12-07, 16)
+        if let registrationRetryAfter, registrationRetryAfter > Date(), registrationContinuation == nil { return }
 
         Task {
             do {
                 try await registerWithIndexer()
             } catch {
+                registrationFailures += 1
+                registrationRetryAfter = Date().addingTimeInterval(min(1800, 30 * pow(2, Double(min(registrationFailures, 6) - 1))))
                 lastError = error.localizedDescription
                 AppLog.log("[Push] Refresh registration failed: %@", error.localizedDescription)
                 if registrationContinuation != nil {

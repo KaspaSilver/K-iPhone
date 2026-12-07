@@ -268,6 +268,9 @@ enum GiftRequestAsker {
         let owner: String
         let message: String
         let since: Date
+        /// The request's transaction, saved right before it's submitted: K closed between the submit and clearing this,
+        /// a resume finds it on the pot instead of sending it again (Android's audit 2026-12-07, M5).
+        var sentTxId: String? = nil
     }
 
     /// A request checked and sealed, ready to go: the screen closes only once this is made, so what's wrong is said
@@ -383,11 +386,42 @@ enum GiftRequestAsker {
         let me = request.account
         let payload = request.payload
         // the first time it was asked stays: a resume doesn't start its day over (audit 2026-12-06 L10)
-        let since = pending(for: me).flatMap { $0.owner == request.link.address ? $0.since : nil } ?? Date()
-        setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since), for: me)
+        let earlier = pending(for: me).flatMap { $0.owner == request.link.address ? $0 : nil }
+        let since = earlier?.since ?? Date()
+        setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since,
+                           sentTxId: earlier?.sentTxId), for: me)
+        // what a request that went out does, once
+        func finish(_ id: String) -> String {
+            GiftRequestPhone.noteAsked(potAddress)
+            setPending(nil, for: me)
+            addOwnersChat(request.link.address, account: me)
+            let row = GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message)
+            // an old failure on the same row goes: this one went (audit 2026-12-07 M7)
+            GiftRequestChat.clearFailure(row, account: me)
+            if WalletManager.shared.currentWallet?.publicAddress.lowercased() == me {
+                GiftRequestChat.post(txId: row, with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
+            }
+            return id
+        }
+        // submitted before K closed: on the pot already, it's done; unreadable, it waits for the next time
+        if let sent = earlier?.sentTxId?.lowercased() {
+            guard let coins = try? await NodePoolService.shared.getUtxosByAddresses([potAddress]) else { throw Failure.busy }
+            if coins.contains(where: { $0.outpoint.transactionId.lowercased() == sent }) { return finish(sent) }
+            let history = await ChatService.shared.fetchFullTransactionsResult(for: potAddress, pageSize: 50, maxTransactions: 200)
+            if history.transactions.contains(where: { $0.transactionId.lowercased() == sent && $0.isAccepted != false }) { return finish(sent) }
+            guard history.complete else { throw Failure.busy }
+        }
         var lost = Set<String>()
+        /// Each transaction the node refused, how many times: three and it waits for the next time K opens, rather than
+        /// every few seconds for twelve minutes (Android's audit 2026-12-07, L15).
+        var refusals: [String: Int] = [:]
+        /// The coin tried last: tried again first, so a retry after a lost answer can't pick an equal coin and send a
+        /// second request (Desktop's audit 2026-12-07, L5).
+        var lastCoin: String?
         let deadline = Date().addingTimeInterval(12 * 60)
         while Date() < deadline {
+            // signed out or switched: it stops here, never loops on for another account (Android's L15)
+            guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == me else { throw Failure.signedOut }
             // A failed read waits and asks again: leaving K closes its connections, and that ended the wait with an
             // error, so the screen went back to the start (owner's tester, 2026-12-06).
             let read: [UTXO]
@@ -411,8 +445,11 @@ enum GiftRequestAsker {
             }
             let fresh = coins.filter { !lost.contains($0.outpoint.transactionId + ":\($0.outpoint.index)") }
             // the largest coin old enough for the network: the contract asks GAP, the sequence lock the same
-            let ready = fresh.filter { daa >= $0.blockDaaScore + GiftRequestPot.gap + 1 }.sorted { $0.amount > $1.amount }
-            guard let coin = ready.first else {
+            let key = { (coin: UTXO) in coin.outpoint.transactionId + ":\(coin.outpoint.index)" }
+            // equal coins (a split makes them) in a fixed order, and the one tried last first
+            let ready = fresh.filter { daa >= $0.blockDaaScore + GiftRequestPot.gap + 1 }
+                .sorted { $0.amount != $1.amount ? $0.amount > $1.amount : key($0) < key($1) }
+            guard let coin = ready.first(where: { key($0) == lastCoin }) ?? ready.first else {
                 let next = readyAt(fresh.isEmpty ? coins : fresh, daa: daa)
                 onWait(next)
                 let seconds = min(max(next.map { $0.timeIntervalSinceNow } ?? 3, 2), 20)
@@ -422,6 +459,9 @@ enum GiftRequestAsker {
             onWait(nil)
             let transaction = try pot.ask(coin: coin, payload: payload)
             let id = KasiaTransactionBuilder.computeTransactionId(transaction)
+            lastCoin = key(coin)
+            // saved before it goes: a resume after K closed looks for this on the pot before asking again
+            setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since, sentTxId: id), for: me)
             do {
                 _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
             } catch {
@@ -436,24 +476,19 @@ enum GiftRequestAsker {
                     if !after.contains(where: { $0.outpoint.transactionId.lowercased() == id.lowercased() }) {
                         // the coin is still there: try it again; gone to someone else: the next one
                         if !after.contains(where: { $0.outpoint.transactionId == coin.outpoint.transactionId && $0.outpoint.index == coin.outpoint.index }) {
-                            lost.insert(coin.outpoint.transactionId + ":\(coin.outpoint.index)")
+                            lost.insert(key(coin))
+                            lastCoin = nil
+                        } else {
+                            refusals[id, default: 0] += 1
+                            if refusals[id, default: 0] >= 3 { throw Failure.busy }
                         }
                         try await Task.sleep(nanoseconds: 3_000_000_000)
                         continue
                     }
                 }
             }
-            GiftRequestPhone.noteAsked(potAddress)
-            setPending(nil, for: me)
-            addOwnersChat(request.link.address, account: me)
             // what you asked, in their chat (owner, 2026-12-06)
-            let row = GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message)
-            // an old failure on the same row goes: this one went (audit 2026-12-07 M7)
-            GiftRequestChat.clearFailure(row, account: me)
-            if WalletManager.shared.currentWallet?.publicAddress.lowercased() == me {
-                GiftRequestChat.post(txId: row, with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
-            }
-            return id
+            return finish(id)
         }
         throw Failure.busy
     }
@@ -749,7 +784,8 @@ final class GiftRequestManager: ObservableObject {
     /// take a request) is folded in, so the coins already ready keep their clocks and the link doesn't stop to wait.
     /// A pot already that many coins is left alone, so a split never splits again.
     private func keepCoins(_ coins: [UTXO], daa: UInt64, owner: String, pot: GiftRequestPot) async {
-        guard !isMerging, !coins.isEmpty else { return }
+        // never while Take Out spends the same coins
+        guard !isMerging, !isTakingOut, !coins.isEmpty else { return }
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         let target = GiftRequestPot.coinCount(for: total)
         let usable = coins.filter(GiftRequestPot.takesRequests)
@@ -817,7 +853,8 @@ final class GiftRequestManager: ObservableObject {
             guard owner == account, let at = requests.firstIndex(where: { $0.id == request.id }) else { return }
             requests[at].username = name
             let before = history.transactions.filter { ($0.blockTime ?? .max) < UInt64(request.at.timeIntervalSince1970 * 1000) }
-            if !before.isEmpty { requests[at].isNewAccount = false } else if history.complete { requests[at].isNewAccount = true }
+            // nothing before asking counts only when the read reached their oldest (Desktop's audit 2026-12-07 M13)
+            if !before.isEmpty { requests[at].isNewAccount = false } else if history.complete && !history.hitCap { requests[at].isNewAccount = true }
             requests[at].factsChecked = history.complete || !before.isEmpty
             changed = true
         }
@@ -868,8 +905,13 @@ final class GiftRequestManager: ObservableObject {
         guard let owner = account, let pot, let address = pot.address, let key = WalletManager.shared.getPrivateKey() else {
             throw GiftRequestAsker.Failure.signedOut
         }
+        // one at a time, and never racing the pot's own rebuild for the same coins: a second tap does nothing, and a
+        // rebuild already going is waited for, up to 30 s (Desktop's and Android's audits 2026-12-07)
+        guard !isTakingOut else { return }
         isTakingOut = true
         defer { isTakingOut = false }
+        for _ in 0..<60 where isMerging { try await Task.sleep(nanoseconds: 500_000_000) }
+        guard !isMerging, owner == account else { throw GiftRequestAsker.Failure.busy }
         var spent = Set<String>()
         for _ in 0..<5 {
             let coins = Array(try await NodePoolService.shared.getUtxosByAddresses([address])
@@ -910,10 +952,11 @@ final class GiftRequestManager: ObservableObject {
 /// (`kachat_gift_request_rows_v1_<wallet>`). A gift is the chat's own Send KAS (any From address; the payment notice shows
 /// it to them either way).
 ///
-/// The owner's side is shown, not accepted (audit 2026-12-07 M1): an ask costs the asker nothing, so the asker is added
-/// as an auto-added contact whose chat sits in the list (`ChatService.isMessageRequest` is false for it) but stays a
-/// stranger to the push extension, to Who Can Message and to the push registration until the owner gifts or writes
-/// back (`isUnansweredRequestChat`). A deleted or blocked chat never comes back for a request.
+/// The owner's side isn't accepted (audit 2026-12-07 M1): an ask costs the asker nothing, so the asker is added as an
+/// auto-added contact and the request lands in Message Requests (owner, 2026-12-07), shown even with Who Can Message on
+/// usernames only (`ChatService.isHiddenRequest`); Send a Gift, a reply or Accept moves it to Chats. Until then it's a
+/// stranger to the push extension and the push registration (`isUnansweredRequestChat`). A deleted or blocked chat never
+/// comes back for a request.
 @MainActor
 enum GiftRequestChat {
     enum Card: Equatable {

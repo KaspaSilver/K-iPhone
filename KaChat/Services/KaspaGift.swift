@@ -554,7 +554,10 @@ final class KaspaGiftManager: ObservableObject {
         if let spend = spends.max(by: { taken($0) < taken($1) }), let entry = KaspaGift.entry(of: spend, at: address) {
             let sompi = taken(spend)
             // one's own link opened by oneself is a gift taken back early
-            let wentHome = entry == .takeBack || spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == gift.senderAddress }
+            // its largest output, never any: whoever opens it picks the outputs, and a speck sent to the giver read as
+            // "returned" (Desktop's audit 2026-12-07 L8)
+            let wentHome = entry == .takeBack
+                || spend.outputs.max(by: { $0.amount < $1.amount })?.scriptPublicKeyAddress?.lowercased() == gift.senderAddress
             // two people can open one at the same moment: whose it is, the chain says (audit 2026-12-04 M7)
             let isOurs = !wentHome && spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == owner.lowercased() }
             if isOurs != openedHere.contains(address) {
@@ -854,7 +857,8 @@ enum GiftLinkWatch {
         let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)
         defaults?.removeObject(forKey: sharedKey)
         defaults?.removeObject(forKey: expiriesKey)
-        defaults?.removeObject(forKey: takenBackKey)
+        // the take-backs stay: another account's on this phone would read "Nobody opened your gift" (Android's audit
+        // 2026-12-07); they're only transaction ids, the newest 100
     }
 
     /// Before its spend goes out: a gift taken back by hand on this phone.

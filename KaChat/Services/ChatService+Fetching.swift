@@ -427,6 +427,9 @@ extension ChatService {
     struct HistoryFetchResult {
         let transactions: [KaspaFullTransactionResponse]
         let complete: Bool
+        /// It stopped at `maxTransactions`, so older ones may exist: "nothing older" can't be read from it (Desktop's
+        /// audit 2026-12-07 M13: a busy address read as a new account).
+        var hitCap = false
     }
 
     /// Retry the SAME page on a growing pause before giving up on it. api.kaspa.org is a shared
@@ -755,11 +758,12 @@ extension ChatService {
 
         }
 
-        if allTransactions.count >= maxTransactions {
+        let hitCap = allTransactions.count >= maxTransactions
+        if hitCap {
             AppLog.log("[ChatService] Pagination: reached max transactions limit (%d)", maxTransactions)
         }
 
-        return HistoryFetchResult(transactions: allTransactions, complete: true)
+        return HistoryFetchResult(transactions: allTransactions, complete: true, hitCap: hitCap)
     }
 
     func processHandshakes(_ handshakes: [HandshakeResponse], isOutgoing: Bool, myAddress: String, privateKey: Data?) async {
@@ -3292,6 +3296,21 @@ extension ChatService {
 
     /// Multi-part photos and voice notes this session has already scheduled a re-check for.
     private static var partGroupRecheckScheduled: Set<String> = []
+    /// Recovery rewinds (missing parts, missing reply originals) this session, by contact.
+    private static var recoveryRewinds: [String: Int] = [:]
+
+    /// Whether a recovery may rewind this contact's cursors: never for a Message Request, at most 3 times per contact
+    /// a session, so made-up part tags or reply targets can't make K re-read a chat again and again (Android's audit
+    /// 2026-12-07, 12). Counts the rewind when it says yes.
+    func mayRewindForRecovery(_ contactAddress: String) -> Bool {
+        let key = contactAddress.lowercased()
+        if let conversation = conversations.first(where: { $0.contact.address.lowercased() == key }), isMessageRequest(conversation) {
+            return false
+        }
+        guard Self.recoveryRewinds[key, default: 0] < 3 else { return false }
+        Self.recoveryRewinds[key, default: 0] += 1
+        return true
+    }
 
     /// A multi-part photo or voice note still missing parts a minute after one arrived is
     /// re-fetched once per session: the contact's cursors go back to a few minutes before its
@@ -3305,6 +3324,7 @@ extension ChatService {
         let weekMs: UInt64 = 7 * 24 * 60 * 60 * 1000
         guard message.blockTime > 0, nowMs < message.blockTime + weekMs else { return }
         let key = VoicePartGroup.key(owner: message.voicePartOwner, tag: tag)
+        if Self.partGroupRecheckScheduled.count > 2_000 { Self.partGroupRecheckScheduled.removeAll() }
         guard Self.partGroupRecheckScheduled.insert("\(contactAddress.lowercased())|\(key)").inserted else { return }
         guard let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
         Task { [weak self] in
@@ -3326,7 +3346,8 @@ extension ChatService {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 waited += 1
             }
-            guard self.isActiveWallet(owner), let privateKey = WalletManager.shared.getPrivateKey() else { return }
+            guard self.isActiveWallet(owner), let privateKey = WalletManager.shared.getPrivateKey(),
+                  self.mayRewindForRecovery(contactAddress) else { return }
             let marginMs: UInt64 = 5 * 60 * 1000
             let floor = earliest > marginMs ? earliest - marginMs : 0
             AppLog.log("[ChatService] A multi-part message from %@ is still missing %d part(s) - rewinding to fetch them",
@@ -3386,7 +3407,11 @@ extension ChatService {
     }
 
     func recoverMissingReplyOriginal(replyToId: String, replyBlockTime: UInt64, contactAddress: String, force: Bool) {
+        // deleted on this device, or a gift request row only this phone has: not missing, and a rewind can't bring it
+        // (Desktop's audit 2026-12-07 M10)
+        if DeletedMessageLog.contains(replyToId, kind: .chat) || GiftRequestChat.contains(replyToId) { return }
         if !force, Self.replyRecoveryAttempted.contains(replyToId) { return }
+        if Self.replyRecoveryAttempted.count > 2_000 { Self.replyRecoveryAttempted.removeAll() }
         Self.replyRecoveryAttempted.insert(replyToId)
         Task { [weak self] in
             guard let self else { return }
@@ -3406,7 +3431,8 @@ extension ChatService {
                 waited += 1
             }
             guard let myAddress = WalletManager.shared.currentWallet?.publicAddress,
-                  let privateKey = WalletManager.shared.getPrivateKey() else { return }
+                  let privateKey = WalletManager.shared.getPrivateKey(),
+                  force || self.mayRewindForRecovery(contactAddress) else { return }
             let floor = replyBlockTime > Self.replyRecoveryRewindMs ? replyBlockTime - Self.replyRecoveryRewindMs : 0
             AppLog.log("[ChatService] A reply quotes %@, which this device never received - rewinding %@ to recover it",
                        String(replyToId.prefix(16)), String(contactAddress.suffix(10)))
