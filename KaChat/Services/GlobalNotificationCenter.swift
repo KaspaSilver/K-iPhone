@@ -335,8 +335,15 @@ final class GlobalNotificationCenter: ObservableObject {
             // before receipts carried their address fall back to Wallet.
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+                // a gift or invite someone opened: their chat, where Accept or Reject is (owner, 2026-12-07)
+                let openedTx = ["gift-opened-", "invite-opened-"].first(where: { entry.id.hasPrefix($0) })
+                    .map { String(entry.id.dropFirst($0.count)) }
+                if target == GiftLinkWatch.bellTarget, let openedTx,
+                   let chat = ChatService.shared.conversations.first(where: { $0.messages.contains { $0.txId.lowercased() == openedTx } }) {
+                    KaChatLinkRouter.openChat(address: chat.contact.address)
+                }
                 // Gift Requests and Kaspa Gifts rows (audit 2026-12-05-2 L8)
-                if target == GiftRequestManager.bellTarget || target == GiftLinkWatch.bellTarget {
+                else if target == GiftRequestManager.bellTarget || target == GiftLinkWatch.bellTarget {
                     let requests = target == GiftRequestManager.bellTarget
                     if requests { GiftRequestRoute.pending = true } else { GiftsRoute.pending = true }
                     PendingTabRoute.pending = .wallet

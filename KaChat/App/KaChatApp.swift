@@ -1161,10 +1161,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // A gift or invite of yours was opened: Wallet > Kaspa Gifts (audit 2026-12-05-2 M2: it fell through to the
         // 1:1 branch below as a chat with "gifts").
         if threadIdentifier == "gifts" {
-            GiftsRoute.pending = true
-            PendingTabRoute.pending = .wallet
-            NotificationCenter.default.post(name: .openProfile, object: nil)
-            NotificationCenter.default.post(name: .openGifts, object: nil)
+            // a gift or invite someone opened: their chat, where Accept or Reject is (owner, 2026-12-07); its row's id is
+            // the opening's transaction. Read the gifts first so the row is there; anything else (a gift come back): Kaspa
+            // Gifts
+            let txId = (response.notification.request.content.userInfo["tx_id"] as? String)?.lowercased()
+            Task { @MainActor in
+                if let txId {
+                    await KaspaGiftManager.shared.run()
+                    await InviteManager.shared.run()
+                    if let chat = ChatService.shared.conversations.first(where: { $0.messages.contains { $0.txId.lowercased() == txId } }) {
+                        KaChatLinkRouter.openChat(address: chat.contact.address)
+                        return
+                    }
+                }
+                GiftsRoute.pending = true
+                PendingTabRoute.pending = .wallet
+                NotificationCenter.default.post(name: .openProfile, object: nil)
+                NotificationCenter.default.post(name: .openGifts, object: nil)
+            }
             completionHandler()
             return
         }
