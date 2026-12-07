@@ -3690,7 +3690,7 @@ private struct MessageRequestsRow: View {
                 .frame(width: 50, height: 50)
                 .background(Circle().fill(Color.accentColor))
             VStack(alignment: .leading, spacing: 3) {
-                Text("Message Requests")
+                Text("Message & Gift Requests")
                     .font(.headline)
                     .foregroundColor(.primary)
                 Text(count > 0 ? "People and groups waiting for you" : "No new requests")
@@ -3769,7 +3769,7 @@ struct MessageRequestsView: View {
                     }
                 }
             }
-            .navigationTitle("Message Requests")
+            .navigationTitle("Message & Gift Requests")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

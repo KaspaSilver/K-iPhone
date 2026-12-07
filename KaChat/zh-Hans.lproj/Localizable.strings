@@ -4044,3 +4044,4 @@
 "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "每个请求都会以请求者的消息出现在聊天中，附带他们写的内容。每个请求都由其中写明的地址签名，所以没人能以别人的名义请求。上面有一行帮你决定：新账户、他们的用户名，以及同一个人或同一部手机之前请求过时显示的“之前请求过”。";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "在请求上点按“发送礼物”，选择从你的哪个地址发送以及金额，然后上滑发送。它会显示在你和对方的聊天中。或者点按“忽略”：对方不会收到通知，你之后仍可以给他们发送 Kaspa。";
 "This request couldn't go out. Ask again from the link." = "这个请求没能发出。请从链接再请求一次。";
+"Message & Gift Requests" = "消息和礼物请求";

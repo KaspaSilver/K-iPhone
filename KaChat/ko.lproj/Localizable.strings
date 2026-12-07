@@ -4044,3 +4044,4 @@
 "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "각 요청은 요청한 사람이 쓴 내용과 함께 그 사람의 메시지로 채팅에 들어옵니다. 각 요청은 거기 적힌 주소로 서명되어 있어서 아무도 다른 사람의 이름으로 요청할 수 없습니다. 판단을 돕는 한 줄이 붙습니다: 새 계정, 사용자 이름, 그리고 같은 사람이나 같은 폰이 전에 요청했다면 이전에 요청함.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "요청에서 선물 보내기를 탭하고, 어느 주소에서 얼마를 보낼지 고른 다음 위로 밀어 보내세요. 그 사람과의 채팅에 표시됩니다. 또는 무시를 탭하세요: 상대에게 알려지지 않으며, 나중에 Kaspa를 보낼 수도 있습니다.";
 "This request couldn't go out. Ask again from the link." = "이 요청을 보내지 못했습니다. 링크에서 다시 요청하세요.";
+"Message & Gift Requests" = "메시지 및 선물 요청";
