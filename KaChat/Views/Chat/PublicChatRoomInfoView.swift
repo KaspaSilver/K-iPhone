@@ -30,6 +30,12 @@ struct PublicChatRoomInfoView: View {
         PublicChatService.curatedChannels.contains(normalized)
     }
 
+    /// An indexer keeps this room: the app-wide one tracks it, or it has its own.
+    private var hasIndexer: Bool {
+        PublicChatService.isIndexerTracked(normalized)
+            || !publicChatService.indexerOverride(forChannel: normalized).isEmpty
+    }
+
     private var messages: [PublicChatMessage] {
         publicChatService.messages(forChannel: normalized)
     }
@@ -98,7 +104,7 @@ struct PublicChatRoomInfoView: View {
                      : "A room you added. Anyone who knows the name can post to it."))
             }
 
-            Section("On this device") {
+            Section {
                 LabeledContent("Messages") { Text("\(messages.count)") }
                 LabeledContent("People who posted") { Text("\(participantCount)") }
                 if let latest = latestMessageDate {
@@ -113,6 +119,14 @@ struct PublicChatRoomInfoView: View {
                 }
                 // never removed for their age (owner, 2026-12-02)
                 LabeledContent("Kept for") { Text("Forever") }
+            } header: {
+                Text("On this device")
+            } footer: {
+                // Create's "Messages aren't saved" means no indexer keeps them: say this phone does
+                // (audit 2026-12-07 L2)
+                if !hasIndexer {
+                    Text("No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone.")
+                }
             }
 
             Section {

@@ -622,18 +622,25 @@ final class WaitingPeriodManager: ObservableObject {
     /// after another had gone, something added late) goes along to the next, with no wait.
     private func moveOn(_ rule: WaitingPeriod, _ coins: [UTXO]) async {
         guard let owner = account, let root = CovenantKeys.root() else { return }
-        let free = ChatService.shared.unreservedUtxos(coins)
-        // not for less than it costs to keep
-        guard free.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= 2 * WaitingPeriod.minimumSompi,
+        // never a coin another refresh or a send is already spending from here (audit 2026-12-07 L20)
+        let free = ChatService.shared.unreservedUtxos(coins).filter { !isSpentHere(Self.name($0)) }
+        // Down to the least a cancelled send comes back as (a hold is at least the minimum, its
+        // cancel leaves at most MAX_FEE to the miners): 2 × the minimum left cancelled holds under
+        // 0.4 KAS behind a shown key. `move` itself refuses when the coins can't pay its fee or
+        // storage mass (audit 2026-12-07 L21).
+        guard free.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) >= WaitingPeriod.minimumSompi - WaitingPeriod.maxFeeSompi,
               let transaction = try? rule.move(free, root: root) else { return }
         let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
+        // A failure takes back only the marks this call added: an overlapping refresh's move of
+        // the same coins failed as a double spend and cleared the one that went out (L20).
+        let added = Set(spent).subtracting(spentHere)
         do {
             spentHere.formUnion(spent)
             for name in spent { movedAt[name] = Date() }
             _ = try await submit(transaction)
             AppLog.log("[Rules] moved %d coins on from rule %d", spent.count, rule.index)
         } catch {
-            if owner == account, !(error is SendOutcomeUnknownError) { spentHere.subtract(spent) }
+            if owner == account, !(error is SendOutcomeUnknownError) { spentHere.subtract(added) }
             AppLog.log("[Rules] moving on: %@", error.localizedDescription)
         }
     }

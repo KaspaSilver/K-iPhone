@@ -1169,12 +1169,24 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
-        // Someone asked for a gift: Wallet > Kaspa Gifts > Gift Requests.
+        // Someone asked for a gift: a request is a chat now (audit 2026-12-07 L11), so the pot is read and the asker's
+        // chat opens (the push's sealed note names them), else Chats.
         if threadIdentifier == GiftRequestManager.threadId {
-            GiftRequestRoute.pending = true
-            PendingTabRoute.pending = .wallet
-            NotificationCenter.default.post(name: .openProfile, object: nil)
-            NotificationCenter.default.post(name: .openGiftRequests, object: nil)
+            let userInfo = response.notification.request.content.userInfo
+            let payload = userInfo["payload"] as? String
+            let pot = (userInfo["address"] as? String)?.lowercased()
+            Task { @MainActor in
+                let asker: String? = {
+                    guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
+                    return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot)?.a.lowercased()
+                }()
+                await GiftRequestManager.shared.refresh(force: true)
+                if let asker, ChatService.shared.conversations.contains(where: { $0.contact.address.lowercased() == asker }) {
+                    KaChatLinkRouter.openChat(address: asker)
+                } else {
+                    NotificationCenter.default.post(name: .openChat, object: nil)
+                }
+            }
             completionHandler()
             return
         }

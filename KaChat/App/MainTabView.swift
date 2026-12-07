@@ -240,7 +240,8 @@ struct MainTabView: View {
         }
         // a notification naming no post: Profile, whose bell opens the Notifications screen
         .onReceive(NotificationCenter.default.publisher(for: .openAllNotifications)) { _ in
-            closePostsScreens()
+            // the bell stays if it's up: it's where this goes (audit 2026-12-07 L16)
+            closePostsScreens(keepingBell: true)
             show(.profile)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openGroup)) { _ in
@@ -331,8 +332,10 @@ struct MainTabView: View {
         return false
     }
 
-    private func closePostsScreens() {
-        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+    /// Posts' screens, and Profile's bell, Share and Edit Profile sheets (audit 2026-12-07 L16).
+    private func closePostsScreens(keepingBell: Bool = false) {
+        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil,
+                                        userInfo: [KaPostsView.closeCoversKeepsBell: keepingBell])
     }
 
     private func show(_ tab: AppTab) { show(tab, asTap: true) }

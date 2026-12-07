@@ -276,7 +276,8 @@ struct GiftRequestsView: View {
         .task {
             await store.refresh(force: true)
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                // on the foreground beat, not a timer of its own (audit 2026-12-07 L12)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 2.6)
                 guard !Task.isCancelled else { return }
                 await store.refresh(force: true)
             }
@@ -537,9 +538,9 @@ private struct GiftRequestsHelpView: View {
         .init(icon: "sparkles", title: "Only Brand-New Accounts",
               text: "An account that has already received or sent anything can't ask. It's for welcoming people to K, not for anyone who wants free Kaspa."),
         .init(icon: "checklist", title: "What You See",
-              text: "Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier."),
+              text: "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier."),
         .init(icon: "gift.fill", title: "Gifting",
-              text: "Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later."),
+              text: "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later."),
         .init(icon: "drop.fill", title: "The Request Pot",
               text: "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now."),
         .init(icon: "shield.lefthalf.filled", title: "If Someone Abuses It",
@@ -948,7 +949,7 @@ final class GiftRequestCountdown: ObservableObject {
                     // the screen has closed: said in the chat, or nobody hears it (audit 2026-12-06 M2)
                     let why = UserFacingError.message(for: error)
                     phase = .failed(why)
-                    GiftRequestChat.markFailed(row, why: why)
+                    GiftRequestChat.markFailed(row, why: why, account: request.account)
                 }
             }
         }

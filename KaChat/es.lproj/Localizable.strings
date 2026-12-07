@@ -4041,3 +4041,6 @@
 "You asked for a gift." = "Pediste un regalo.";
 "Send a Gift" = "Enviar un regalo";
 "Your Referral Link" = "Tu enlace de referido";
+"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Cada solicitud llega a Chats como un mensaje de quien la pidió, con lo que escribió. Cada una está firmada por la dirección que indica, así que nadie puede pedir en nombre de otro. Una línea en ella te ayuda a decidir: Cuenta nueva, su nombre de usuario y Ya lo pidió antes cuando la misma persona o el mismo teléfono pidió antes.";
+"Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Toca Enviar un regalo en la solicitud, elige de cuál de tus direcciones sale y cuánto, y desliza hacia arriba para enviar. Aparece en tu chat con esa persona. O toca Ignorar: no se le avisa, y aún puedes enviarle Kaspa más tarde.";
+"This request couldn't go out. Ask again from the link." = "Esta solicitud no se pudo enviar. Vuelve a pedir desde el enlace.";

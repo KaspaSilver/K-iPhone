@@ -472,8 +472,16 @@ struct ExplorerView: View {
         var isOwn = false
         if let data = Data(hexString: wanted), let key = try? P256K.Schnorr.PrivateKey(dataRepresentation: data) {
             let xonly = Data(key.xonly.bytes)
-            let own = ([wallet.currentWallet?.publicAddress] + wallet.cachedSpendingAddressList().map(\.address)).compactMap { $0 }
-            isOwn = own.contains { KaspaAddress(address: $0.lowercased()).map { $0.payload == xonly } ?? false }
+            // Both addresses the key can have (audit 2026-12-07 M11): regular, and quantum (KIP-22's
+            // `<P> OP_CHECKSIG` behind P2SH, as `quantumAddress(at:)` builds it), against every
+            // address of the account, not only the balance-filtered cache.
+            let candidates = [
+                KaspaAddress(hrp: KachatNamesService.addressPrefix, type: .pubKey, payload: xonly).address,
+                KachatNamesService.p2shAddress(script: KachatNames.Codec.p2shScript(KachatNames.Codec.p2pkScript(xonly))),
+            ].compactMap { $0?.lowercased() }.filter { !$0.isEmpty }
+            let own = wallet.ownAddressSetLowercased()
+                .union(wallet.cachedSpendingAddressList().map { $0.address.lowercased() })
+            isOwn = candidates.contains { own.contains($0) }
         }
         ownKeyMemo = (wanted, isOwn)
         return isOwn

@@ -177,7 +177,11 @@ private struct PublicRoomCreateInfoView: View {
                 point("server.rack", "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history.")
                 point("bell.slash", "No notifications while K is closed.")
                 point("eye", "Everything said there is public: anyone can read it on the Kaspa network.")
-                askForRoom
+                // mainnet only, as Donate to K: his address is a mainnet one, which `openChat`
+                // refuses on testnet (audit 2026-12-07 L1)
+                if AppSettings.activeNetwork == .mainnet {
+                    askForRoom
+                }
             }
             .padding(20)
         }
@@ -302,9 +306,9 @@ private struct PublicRoomNameView: View {
 
     private func create() {
         guard !isEmpty else { return }
-        let typed = PublicChatChannelName.normalize(name)
-        let normalized = PublicChatService.retiredChannels[typed] ?? typed
-        guard PublicChatChannelName.isValid(normalized) else {
+        // The links' own gate (audit 2026-12-07 M10): "#foo" is "foo", as its Share link says, and a
+        // name a link can't carry (`/ ? % @ " ' < >`) is refused. Retired names come back as their room.
+        guard let normalized = KaChatInternalLink.normalizeAndValidateChannel(name) else {
             error = String(format: AppLocalization.string("Channel names must be 1-%d characters with no spaces or colons."),
                            locale: AppLocalization.locale, PublicChatChannelName.maxLength)
             return

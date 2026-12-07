@@ -81,7 +81,8 @@ struct ChatDetailView: View {
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject private var priceModel = KasPriceModel.shared
     /// A gift request's card follows its answer (Send a Gift, then Gifted).
-    @ObservedObject private var giftRequests = GiftRequestManager.shared
+    /// The owner's answers to gift requests, for their cards: publishes only when one changes (audit 2026-12-07 L7).
+    @ObservedObject private var giftCards = GiftRequestCards.shared
     /// Your own gift request's countdown, on its message in this chat.
     @ObservedObject private var giftCountdown = GiftRequestCountdown.shared
     /// The request a Send a Gift opened the Send KAS sheet for: marked Gifted once that payment goes out.
@@ -1097,7 +1098,7 @@ struct ChatDetailView: View {
         .task { inboxSupported = await chatService.inboxSupported() }
         .task(id: contact.address) {
             // its gift requests' answers, for their cards
-            if GiftRequestChat.hasAny { giftRequests.load() }
+            if GiftRequestChat.hasAny { GiftRequestManager.shared.load() }
         }
         // Reactive read-marking: the once-at-appear mark silently no-ops when a notification
         // tap opens this chat BEFORE the conversation has loaded (cold start / mid-catch-up),
@@ -1460,6 +1461,7 @@ struct ChatDetailView: View {
             showFeeEditor = false
             showCamera = false
             showPaymentSheet = false
+            giftingRequestId = nil
             dollarSendToken = nil
             showPhotoQualitySheet = false
             paymentDetailMessage = nil
@@ -3854,6 +3856,10 @@ struct ChatDetailView: View {
         let manualUtxos = paymentManualUtxos
         // what the Review showed: a send rebuilt at the swipe that would pay more doesn't go
         let expectedFee = paymentTotalFeeSompi
+        // the request Send a Gift opened this for, and who it's for, as the send starts: a chat swapped in place or a
+        // second sheet can't change which request it answers (audit 2026-12-07 M8)
+        let giftFor = giftingRequestId
+        let paidTo = contact.address.lowercased()
         isSending = true
         Task {
             do {
@@ -3876,12 +3882,14 @@ struct ChatDetailView: View {
                     paymentFeeSompi = nil
                     paymentNoticeFeeSompi = nil
                     isEstimatingPaymentFee = false
-                    // a gift for the request it was opened from, or any request of theirs still waiting
-                    if let request = giftingRequestId.flatMap({ id in giftRequests.waiting.first { $0.id == id } })
-                        ?? GiftRequestChat.waitingRequest(from: contact.address) {
-                        giftRequests.answer(request.id, .gifted(sompi: amountSompi, txId: txId))
+                    // Gifted only for the request Send a Gift opened this for, from that person, once a transaction went
+                    // out: not any payment to them, and not a deferred one that may still fail (audit 2026-12-07 M8)
+                    if let giftFor, let txId, !txId.isEmpty,
+                       let request = GiftRequestManager.shared.waiting.first(where: { $0.id == giftFor }),
+                       request.address.lowercased() == paidTo {
+                        GiftRequestManager.shared.answer(request.id, .gifted(sompi: amountSompi, txId: txId))
                     }
-                    giftingRequestId = nil
+                    if giftingRequestId == giftFor { giftingRequestId = nil }
                     if let txId, !txId.isEmpty {
                         // The swipe-up screen shows Sent with the transaction until Done (it
                         // plays the success haptic itself).
@@ -4142,6 +4150,12 @@ struct ChatDetailView: View {
         }
     }
 
+    /// The owner's card for a request nobody answered yet.
+    private func giftCardWaits(_ card: GiftRequestChat.Card?) -> Bool {
+        if case .waiting = card { return true }
+        return false
+    }
+
     @ViewBuilder
     private func messageRow(_ message: ChatMessage) -> some View {
         // An edited message reads with its newest text; the row itself is untouched.
@@ -4228,10 +4242,15 @@ struct ChatDetailView: View {
             voiceParts: voiceParts,
             photoParts: photoParts,
             giftRequest: giftCard,
-            onGift: giftCard == .waiting ? {
+            onGift: giftCardWaits(giftCard) ? {
                 let id = message.txId
                 openPaymentSheet()
                 giftingRequestId = id
+            } : nil,
+            // Ignore, on the card itself: the request lists are gone (audit 2026-12-07 M5)
+            onIgnoreGift: giftCardWaits(giftCard) ? {
+                let id = message.txId
+                withAnimation(.easeOut(duration: 0.2)) { GiftRequestManager.shared.answer(id, .ignored) }
             } : nil
         )
         let bubble = rawBubble

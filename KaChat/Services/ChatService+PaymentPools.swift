@@ -523,6 +523,23 @@ extension ChatService {
         }
     }
 
+    /// A row only this phone has (a gift request, `GiftRequestChat`): an outgoing one goes straight into its chat, never
+    /// through `addMessageToConversation`'s outgoing path, which would take it as the answer to a send still pending in
+    /// this chat and queue a self-stash (audit 2026-12-07 L4). An incoming one is a message like any other.
+    func insertLocalRow(_ row: ChatMessage, contactAddress: String) {
+        guard row.isOutgoing else {
+            addMessageToConversation(row, contactAddress: contactAddress)
+            return
+        }
+        guard !DeletedMessageLog.contains(row.txId, kind: .chat) else { return }
+        if let index = conversations.firstIndex(where: { $0.contact.address.lowercased() == contactAddress.lowercased() }) {
+            guard !conversations[index].messages.contains(where: { $0.txId == row.txId }) else { return }
+            updateConversation(at: index) { $0.messages.append(row) }
+        } else {
+            addMessageToConversation(row, contactAddress: contactAddress)
+        }
+    }
+
     /// Our own token payment bubble, straight into the chat: not through
     /// `addMessageToConversation`, whose outgoing path would take it as the answer to a Kaspa
     /// payment still pending in this chat.

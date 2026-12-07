@@ -303,6 +303,7 @@ enum GiftRequestAsker {
     static func setPending(_ value: Pending?, for account: String) {
         if let value, let data = try? JSONEncoder().encode(value) { UserDefaults.standard.set(data, forKey: pendingKey(account)) }
         else { UserDefaults.standard.removeObject(forKey: pendingKey(account)) }
+        GiftRequestChat.pendingChanged(value, account: account)
     }
 
     /// The signed-in account's waiting request; set to nil, it's that account's that goes.
@@ -446,9 +447,11 @@ enum GiftRequestAsker {
             setPending(nil, for: me)
             addOwnersChat(request.link.address, account: me)
             // what you asked, in their chat (owner, 2026-12-06)
+            let row = GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message)
+            // an old failure on the same row goes: this one went (audit 2026-12-07 M7)
+            GiftRequestChat.clearFailure(row, account: me)
             if WalletManager.shared.currentWallet?.publicAddress.lowercased() == me {
-                GiftRequestChat.post(txId: GiftRequestChat.askId(account: me, owner: request.link.address, message: request.message),
-                                     with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
+                GiftRequestChat.post(txId: row, with: request.link.address, message: request.message, at: Date(), isOutgoing: true)
             }
             return id
         }
@@ -472,8 +475,11 @@ enum GiftRequestAsker {
     /// A request that was waiting its turn when K closed: on with it now (on every activation).
     static func resumePending() {
         guard !running, let me = WalletManager.shared.currentWallet?.publicAddress.lowercased(), let saved = pending(for: me) else { return }
+        // the asker's row in the owner's chat says it didn't go, never "Sent" (audit 2026-12-07 M6)
+        let row = GiftRequestChat.askId(account: me, owner: saved.owner, message: saved.message)
         guard Date().timeIntervalSince(saved.since) < 86_400 else {
             setPending(nil, for: me)
+            GiftRequestChat.markFailed(row, why: AppLocalization.string("This request couldn't go out. Ask again from the link."), account: me)
             return
         }
         do {
@@ -485,6 +491,7 @@ enum GiftRequestAsker {
             // (asked already, its own link, a message that can't go) has nothing left to send
             if let failure = error as? Failure, [.signedOut, .anotherWaiting, .phoneRecords].contains(failure) { return }
             setPending(nil, for: me)
+            GiftRequestChat.markFailed(row, why: UserFacingError.message(for: error), account: me)
         }
     }
 }
@@ -528,6 +535,8 @@ final class GiftRequestManager: ObservableObject {
         var requests: [Request] = []
         /// Deleted request ids, oldest first (audit 2026-12-05-2 L4: a set's order is arbitrary).
         var deleted: [String] = []
+        /// How far the pot's history has been read (`readThrough`).
+        var readThrough: UInt64? = nil
     }
 
     @Published private(set) var requests: [Request] = []
@@ -584,11 +593,14 @@ final class GiftRequestManager: ObservableObject {
         potSompi = nil
         isTaking = false
         lastRefresh = nil
+        readThrough = nil
         guard let current, let data = UserDefaults.standard.data(forKey: Self.key(current)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         requests = saved.requests
         deleted = saved.deleted
         deletedSet = Set(saved.deleted)
+        readThrough = saved.readThrough
+        GiftRequestCards.shared.note(requests)
     }
 
     func reset() {
@@ -599,23 +611,53 @@ final class GiftRequestManager: ObservableObject {
         potSompi = nil
         isTaking = false
         refreshingFor = nil
+        // the next account starts clean: no spinner, no rebuild held, its own first check (audit 2026-12-07 L9)
+        isRefreshing = false
+        isTakingOut = false
+        isMerging = false
+        lastBackgroundCheck = nil
+        GiftRequestChat.reset()
+        GiftRequestCards.shared.reset()
     }
+
+    /// The newest requests kept, the waiting ones first: spam can't grow the record without end (audit 2026-12-07 M5).
+    static let mostKept = 500
 
     private func save() {
         guard let account else { return }
-        let saved = Saved(requests: requests, deleted: Array(deleted.suffix(2_000)))
+        if requests.count > Self.mostKept {
+            let waiting = requests.filter(\.isWaiting)
+            let rest = requests.filter { !$0.isWaiting }
+            requests = Array((waiting + rest).prefix(Self.mostKept)).sorted { $0.at > $1.at }
+        }
+        let saved = Saved(requests: requests, deleted: Array(deleted.suffix(2_000)), readThrough: readThrough)
         if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key(account)) }
+        GiftRequestCards.shared.note(requests)
     }
 
     private var lastBackgroundCheck: Date?
+    /// Accounts checked once since K opened, whether or not their link has held Kaspa on this phone: a new install, a
+    /// restore or a second device finds its requests without Referral Link opened first (audit 2026-12-07 L10).
+    private var checkedOnce = Set<String>()
+    /// How far the pot's history has been read (block time, ms): a read starts there, not from the beginning while no
+    /// request is stored (audit 2026-12-07 L8).
+    private var readThrough: UInt64?
 
-    /// With K open, every two minutes or so, while this account's link has ever held Kaspa: new requests come into Chats
-    /// without the Referral Link screen open (the push asks at once when it comes).
+    /// With K open, every two minutes or so, while this account's link has ever held Kaspa (once per launch otherwise):
+    /// new requests come into Chats without the Referral Link screen open (the push asks at once when it comes). An
+    /// empty pot is read every half hour, and a read waits for a message on its way (audit 2026-12-07 L7, L8).
     func checkWhileOpen() {
-        guard Self.registeredPot() != nil, UIApplication.shared.applicationState == .active else { return }
-        if let lastBackgroundCheck, Date().timeIntervalSince(lastBackgroundCheck) < 110 { return }
+        guard UIApplication.shared.applicationState == .active,
+              let me = WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return }
+        let firstTime = checkedOnce.insert(me).inserted
+        guard firstTime || Self.registeredPot() != nil else { return }
+        let gap: TimeInterval = (potSompi == 0 && account == me) ? 1_800 : 110
+        if !firstTime, let lastBackgroundCheck, Date().timeIntervalSince(lastBackgroundCheck) < gap { return }
         lastBackgroundCheck = Date()
-        Task { await refresh() }
+        Task {
+            await SendFlight.shared.rest()
+            await refresh()
+        }
     }
 
     /// The pot's coins, then any request not read yet. `force` reads again within the half minute.
@@ -648,15 +690,19 @@ final class GiftRequestManager: ObservableObject {
             }
         }
         // only what's newer than the newest request known (with room for late blocks), after the first read
-        let newest = requests.map(\.at).max()
-        let stop = newest.map { UInt64(max(0, $0.timeIntervalSince1970 - 900) * 1000) } ?? 0
+        let newest = requests.map(\.at).max().map { UInt64(max(0, $0.timeIntervalSince1970) * 1000) }
+        let from = [newest, readThrough].compactMap { $0 }.max()
+        let stop = from.map { $0 > 900_000 ? $0 - 900_000 : 0 } ?? 0
         let history = await ChatService.shared.fetchFullTransactionsResult(for: address, stopAtBlockTime: stop, pageSize: 50, maxTransactions: 1_000)
         guard owner == account, let key = WalletManager.shared.getPrivateKey() else { return }
         var known = Set(requests.map(\.id))
         var found: [Request] = []
         // a read that failed part way adds nothing and isn't counted: a request in the part it missed would be older
         // than the newest one added, and never read again (audit 2026-12-06 M5)
-        if history.complete { lastRefresh = Date() }
+        if history.complete {
+            lastRefresh = Date()
+            if let latest = history.transactions.compactMap({ $0.blockTime }).max(), latest > (readThrough ?? 0) { readThrough = latest }
+        }
         for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId) && !deletedSet.contains(tx.transactionId) {
             guard let input = (tx.inputs ?? []).first(where: { $0.previousOutpointAddress?.lowercased() == address }),
                   GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask,
@@ -683,6 +729,8 @@ final class GiftRequestManager: ObservableObject {
                 requests.append(request)
             }
             requests.sort { $0.at > $1.at }
+            save()
+        } else if history.complete {
             save()
         }
         // rows an older build put in the bell go (owner, 2026-12-06: a request is a chat, not a notification)
@@ -721,11 +769,28 @@ final class GiftRequestManager: ObservableObject {
         }
         // too many kept: the smallest join the ones being redone
         while keep.count > target - 1, !keep.isEmpty { redo.append(keep.removeLast()) }
-        var parts = max(1, target - keep.count)
-        // one coin made into one coin changes nothing
-        if redo.count == 1, parts == 1 { return }
-        let redoTotal = redo.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        while parts > 1, redoTotal / UInt64(parts) < GiftRequestPot.least * 3 / 2 { parts -= 1 }
+        var parts = 1
+        func plan() {
+            parts = max(1, target - keep.count)
+            let redoTotal = redo.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            while parts > 1, redoTotal / UInt64(parts) < GiftRequestPot.least * 3 / 2 { parts -= 1 }
+        }
+        plan()
+        // One coin made into one coin changes nothing, and re-spent on every check it burned itself away and never let
+        // the big coin split (audit 2026-12-07 M2): a lone small coin joins the largest kept one, and they split together.
+        if redo.count == 1, parts == 1 {
+            guard !keep.isEmpty else { return }
+            redo.append(keep.removeFirst())
+            plan()
+        }
+        // An older K merges the pot into one coin and this one splits it again: each round costs two fees and resets every
+        // coin's clock. A split goes at most once in six hours per pot, so the two can't keep the link busy (audit
+        // 2026-12-07 M3).
+        let splitKey = "kachat_gift_request_pot_split_at_\(owner.lowercased())"
+        if parts > 1, Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: splitKey) < 6 * 3600 {
+            guard redo.count > 1 else { return }
+            parts = 1
+        }
         guard let key = WalletManager.shared.getPrivateKey() else { return }
         isMerging = true
         defer { isMerging = false }
@@ -735,9 +800,12 @@ final class GiftRequestManager: ObservableObject {
             transaction = try? pot.rebuild(coins: Array(redo.prefix(40)), into: parts, privateKey: key)
             if transaction == nil { parts -= 1 }
         }
-        guard let transaction, owner == account else { return }
+        // and never a lone coin into one coin, whatever the steps down above left (M2)
+        guard let transaction, owner == account, !(redo.count == 1 && parts == 1) else { return }
         AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
-        _ = try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+        if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)) != nil, parts > 1 {
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: splitKey)
+        }
     }
 
     /// Who asked: a username confirmed on chain, and whether the address had anything before asking. Once per request.
@@ -759,7 +827,9 @@ final class GiftRequestManager: ObservableObject {
     /// A gift sent through Send Kaspa is known by its transaction: how much it gave, once the network has it.
     private func fillGiftAmounts(owner: String) async {
         var changed = false
-        for request in requests {
+        // a week at most: a gift that never shows in their newest 20 isn't read again every two minutes for good
+        // (audit 2026-12-07 L8)
+        for request in requests where Date().timeIntervalSince(request.at) < 7 * 86_400 {
             guard case .gifted(let sompi, let txId?) = request.answer, sompi == 0 else { continue }
             let history = await ChatService.shared.fetchFullTransactionsResult(for: request.address, pageSize: 20, maxTransactions: 20)
             guard owner == account, let tx = history.transactions.first(where: { $0.transactionId == txId }),
@@ -839,6 +909,11 @@ final class GiftRequestManager: ObservableObject {
 /// they asked. Nothing is sent for it: the row's txid is the request's own, and only this phone knows the row is one
 /// (`kachat_gift_request_rows_v1_<wallet>`). A gift is the chat's own Send KAS (any From address; the payment notice shows
 /// it to them either way).
+///
+/// The owner's side is shown, not accepted (audit 2026-12-07 M1): an ask costs the asker nothing, so the asker is added
+/// as an auto-added contact whose chat sits in the list (`ChatService.isMessageRequest` is false for it) but stays a
+/// stranger to the push extension, to Who Can Message and to the push registration until the owner gifts or writes
+/// back (`isUnansweredRequestChat`). A deleted or blocked chat never comes back for a request.
 @MainActor
 enum GiftRequestChat {
     enum Card: Equatable {
@@ -851,21 +926,50 @@ enum GiftRequestChat {
         case later
         /// Yours, and it can't go: why.
         case failed(String)
-        case waiting
+        /// The owner's, unanswered: what K knows of who asked (audit 2026-12-07 M5).
+        case waiting(Facts)
         case gifted(sompi: UInt64)
         case ignored
     }
 
+    /// What K knows of who asked, shown on the owner's card.
+    struct Facts: Equatable {
+        var username: String?
+        var isNewAccount: Bool?
+        var askedBefore = false
+    }
+
     private static var loadedFor: String?
     private static var ids = Set<String>()
+    /// The same ids, oldest first: what's kept is the newest 2,000 (audit 2026-12-07 L6: a Set's order is arbitrary).
+    private static var order: [String] = []
+    /// Rows that can't go and why, in memory: never read from the defaults in a row's body (audit 2026-12-07 L7).
+    private static var failures: [String: String] = [:]
+    /// The asker's row whose request waits for the next time K opens.
+    private static var laterRow: String?
 
-    private static func key(_ wallet: String) -> String { "kachat_gift_request_rows_v1_\(wallet.lowercased())" }
+    static func key(_ wallet: String) -> String { "kachat_gift_request_rows_v1_\(wallet.lowercased())" }
+    static func failedKey(_ wallet: String) -> String { "kachat_gift_request_rows_failed_v1_\(wallet.lowercased())" }
 
     private static func load() {
         let wallet = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         guard wallet != loadedFor else { return }
         loadedFor = wallet
-        ids = wallet.map { Set(UserDefaults.standard.stringArray(forKey: key($0)) ?? []) } ?? []
+        order = wallet.map { UserDefaults.standard.stringArray(forKey: key($0)) ?? [] } ?? []
+        ids = Set(order)
+        failures = wallet.flatMap { UserDefaults.standard.dictionary(forKey: failedKey($0)) as? [String: String] } ?? [:]
+        laterRow = wallet.flatMap { me in
+            GiftRequestAsker.pending(for: me).map { askId(account: me, owner: $0.owner, message: $0.message) }
+        }
+    }
+
+    /// Log Out, a switch and Delete Account: read again for whoever signs in next (audit 2026-12-07 M4).
+    static func reset() {
+        loadedFor = nil
+        ids = []
+        order = []
+        failures = [:]
+        laterRow = nil
     }
 
     /// Some chat of this account holds one.
@@ -881,20 +985,34 @@ enum GiftRequestChat {
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func failedKey(_ wallet: String) -> String { "kachat_gift_request_rows_failed_v1_\(wallet.lowercased())" }
-
-    /// An asked request that can't go: its row says why from now on.
-    static func markFailed(_ txId: String, why: String) {
+    /// An asked request that can't go: its row says why from now on. Filed under the account that asked, whoever is
+    /// signed in when it fails (audit 2026-12-07 M7).
+    static func markFailed(_ txId: String, why: String, account: String) {
         load()
-        guard let account = loadedFor else { return }
+        let account = account.lowercased()
+        let id = txId.lowercased()
         var failed = UserDefaults.standard.dictionary(forKey: failedKey(account)) as? [String: String] ?? [:]
-        failed[txId.lowercased()] = why
+        failed[id] = why
         UserDefaults.standard.set(failed, forKey: failedKey(account))
+        if account == loadedFor { failures[id] = why }
     }
 
-    private static func failure(_ txId: String) -> String? {
-        guard let account = loadedFor else { return nil }
-        return (UserDefaults.standard.dictionary(forKey: failedKey(account)) as? [String: String])?[txId.lowercased()]
+    /// The request went out after all: an old failure on its row goes (audit 2026-12-07 M7).
+    static func clearFailure(_ txId: String, account: String) {
+        load()
+        let account = account.lowercased()
+        let id = txId.lowercased()
+        var failed = UserDefaults.standard.dictionary(forKey: failedKey(account)) as? [String: String] ?? [:]
+        guard failed.removeValue(forKey: id) != nil else { return }
+        UserDefaults.standard.set(failed, forKey: failedKey(account))
+        if account == loadedFor { failures[id] = nil }
+    }
+
+    /// The signed-in account's waiting request changed (`GiftRequestAsker.setPending`).
+    static func pendingChanged(_ pending: GiftRequestAsker.Pending?, account: String) {
+        load()
+        guard account.lowercased() == loadedFor else { return }
+        laterRow = pending.map { askId(account: account, owner: $0.owner, message: $0.message) }
     }
 
     static func contains(_ txId: String) -> Bool {
@@ -905,9 +1023,10 @@ enum GiftRequestChat {
     /// What the row shows, nil for any other message.
     static func card(for message: ChatMessage) -> Card? {
         guard contains(message.txId) else { return nil }
+        let id = message.txId.lowercased()
         if message.isOutgoing {
             let countdown = GiftRequestCountdown.shared
-            if countdown.rowId == message.txId.lowercased(), countdown.account == loadedFor, let phase = countdown.phase {
+            if countdown.rowId == id, countdown.account == loadedFor, let phase = countdown.phase {
                 switch phase {
                 case .waiting(let at): return .sending(at)
                 case .sent: return .asked
@@ -915,13 +1034,18 @@ enum GiftRequestChat {
                 case .failed(let why): return .failed(why)
                 }
             }
-            if let why = failure(message.txId) { return .failed(why) }
+            if let why = failures[id] { return .failed(why) }
+            // kept for the next time K opens: never "Sent" before it went (audit 2026-12-07 M6)
+            if laterRow == id { return .later }
             return .asked
         }
-        switch GiftRequestManager.shared.requests.first(where: { $0.id.lowercased() == message.txId.lowercased() })?.answer {
+        let request = GiftRequestManager.shared.requests.first { $0.id.lowercased() == id }
+        switch request?.answer {
         case .gifted(let sompi, _): return .gifted(sompi: sompi)
         case .ignored: return .ignored
-        default: return .waiting
+        default:
+            return .waiting(Facts(username: request?.username, isNewAccount: request?.isNewAccount,
+                                  askedBefore: request?.askedBefore ?? false))
         }
     }
 
@@ -930,8 +1054,16 @@ enum GiftRequestChat {
         AppLocalization.string(isOutgoing ? "You asked for a gift." : "Asked you for a gift.")
     }
 
-    /// The request in `address`'s chat, once: accepted, as New Chat adds someone. Someone blocked, or a chat deleted after
-    /// the request, stays that way.
+    /// A chat that's only a request nobody answered yet: in the chat list, but a stranger everywhere else (the push
+    /// extension, Who Can Message, the push registration) until the owner gifts or writes back (audit 2026-12-07 M1).
+    static func isUnansweredRequestChat(_ conversation: Conversation, contact: Contact, accepted: Bool) -> Bool {
+        guard !accepted, contact.isAutoAdded, !contact.hasSentOutgoingMessage, hasAny else { return false }
+        if conversation.messages.contains(where: \.isOutgoing) { return false }
+        return conversation.messages.contains { ids.contains($0.txId.lowercased()) }
+    }
+
+    /// The request in `address`'s chat, once. Someone blocked, or a chat deleted (ever: a request never brings one back,
+    /// audit 2026-12-07 M1), stays that way.
     static func post(txId: String, with address: String, message: String, at: Date, isOutgoing: Bool) {
         load()
         guard let me = WalletManager.shared.currentWallet?.publicAddress, let account = loadedFor else { return }
@@ -939,13 +1071,17 @@ enum GiftRequestChat {
         let address = address.lowercased()
         guard !ids.contains(id), address != account else { return }
         let ms = UInt64(max(0, at.timeIntervalSince1970) * 1000)
-        guard !ChatService.shared.isChatBlocked(address),
+        guard !ChatService.shared.isChatBlocked(address), !ContactsManager.shared.isAddressDeleted(address),
               !ContactsManager.shared.isDeletedAsOf(address, txId: id, blockTime: Int64(ms)) else { return }
-        ids.insert(id)
-        UserDefaults.standard.set(Array(ids.suffix(2_000)), forKey: key(account))
-        let existed = ContactsManager.shared.getContact(byAddress: address) != nil
-        guard (try? ContactsManager.shared.addContact(address: address, alias: "")) != nil else { return }
-        ChatService.shared.acceptChat(address)
+        // a row deleted on its own stays deleted, and isn't tried again
+        if DeletedMessageLog.contains(id, kind: .chat) {
+            remember(id, account: account)
+            return
+        }
+        // the owner's side is an auto-added stranger, never a deliberate add (which lifts tombstones) and never accepted;
+        // the asker's side is the chat they chose to ask in
+        guard (try? ContactsManager.shared.addContact(address: address, alias: "", isAutoAdded: !isOutgoing)) != nil else { return }
+        if isOutgoing { ChatService.shared.acceptChat(address) }
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         let row = ChatMessage(
             txId: id,
@@ -958,15 +1094,54 @@ enum GiftRequestChat {
             messageType: .contextual,
             deliveryStatus: .sent
         )
-        ChatService.shared.addMessageToConversation(row, contactAddress: address)
-        ChatService.shared.saveMessages()
-        if !existed {
-            Task { await ChatService.shared.syncContactHistoryFromGenesis(address) }
+        // recorded first: a card needs it the moment the row draws
+        remember(id, account: account)
+        ChatService.shared.insertLocalRow(row, contactAddress: address)
+        // the row didn't land (the store refused it): tried again on the next read (audit 2026-12-07 M4)
+        guard ChatService.shared.conversations.contains(where: {
+            $0.contact.address.lowercased() == address && $0.messages.contains { $0.txId.lowercased() == id }
+        }) else {
+            forget(id, account: account)
+            return
         }
+        ChatService.shared.saveMessages()
     }
 
-    /// The request waiting from `address`, the newest.
-    static func waitingRequest(from address: String) -> GiftRequestManager.Request? {
-        GiftRequestManager.shared.waiting.filter { $0.address.lowercased() == address.lowercased() }.max { $0.at < $1.at }
+    private static func remember(_ id: String, account: String) {
+        guard ids.insert(id).inserted else { return }
+        order.append(id)
+        if order.count > 2_000 {
+            for dropped in order.prefix(order.count - 2_000) { ids.remove(dropped) }
+            order = Array(order.suffix(2_000))
+        }
+        UserDefaults.standard.set(order, forKey: key(account))
+    }
+
+    private static func forget(_ id: String, account: String) {
+        guard ids.remove(id) != nil else { return }
+        order.removeAll { $0 == id }
+        UserDefaults.standard.set(order, forKey: key(account))
+    }
+}
+
+/// What the open chat redraws for: the owner's answers to requests, published only when one changes, so a pot read
+/// every two minutes doesn't redraw every open chat (audit 2026-12-07 L7).
+@MainActor
+final class GiftRequestCards: ObservableObject {
+    static let shared = GiftRequestCards()
+    @Published private(set) var revision = 0
+    private var last: [String: String] = [:]
+
+    func note(_ requests: [GiftRequestManager.Request]) {
+        let now = Dictionary(requests.map { ($0.id.lowercased(), "\($0.answer)|\($0.username ?? "")|\(String(describing: $0.isNewAccount))|\($0.askedBefore)") },
+                             uniquingKeysWith: { a, _ in a })
+        guard now != last else { return }
+        last = now
+        revision &+= 1
+    }
+
+    func reset() {
+        last = [:]
+        revision &+= 1
     }
 }

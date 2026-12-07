@@ -625,8 +625,10 @@ final class TokenWallet: ObservableObject {
     /// balances are looked up again shortly, once the node has it.
     /// A swap made on Trestly's site from KaChat (`TrestlyProvider`): the kUSDT side, on that
     /// address's history, then a refresh once the pool's new coins can be listed.
-    func noteSwap(token: WalletToken, spendingIndex: Int?, txid: String, units: UInt64, sold: Bool, fee: UInt64?) {
-        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return }
+    /// `account`: the one the trade started on, whose history it goes in (audit 2026-12-07 L17).
+    func noteSwap(token: WalletToken, spendingIndex: Int?, txid: String, units: UInt64, sold: Bool, fee: UInt64?,
+                  account startAccount: String?) {
+        guard let account = Self.historyAccount(startAccount) else { return }
         let holdingID = spendingIndex.map { "s\($0)" } ?? "chatting"
         record(TokenActivity(id: "\(txid):\(holdingID):swapped", kind: .swapped, units: units, counterparty: "Trestly",
                              date: Date(), holdingID: holdingID, fee: fee, outgoing: sold),
@@ -634,10 +636,17 @@ final class TokenWallet: ObservableObject {
     }
 
     func noteSent(_ prepared: KusdtTransfer.Prepared) {
-        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return }
+        guard let account = Self.historyAccount(prepared.account) else { return }
         // once per transaction: Try Again after an unknown outcome notes the same one again, which
         // counted its change coin twice
         guard notedSentTxids.insert(prepared.txid).inserted else { return }
+        // A send that outlived an account switch: its rows go in its own account's saved history,
+        // and the coins and balances shown, the other account's, are left alone (audit 2026-12-07 L17).
+        guard Self.isShownAccount(account) else {
+            recordSent(prepared, ownRecipient: nil, account: account)
+            markSentOutputsSeen(prepared, account: account)
+            return
+        }
         let spent = Set(prepared.spentCoins.map(Self.outpointKey))
         for (id, list) in coins { coins[id] = list.filter { !spent.contains(Self.outpointKey($0)) } }
         pendingCoins.removeAll { spent.contains($0.key) }
@@ -660,26 +669,7 @@ final class TokenWallet: ObservableObject {
                 since: Date()))
         }
 
-        // the history: a combine, or a send (and its arrival, when it went to another of yours)
-        let token = WalletToken.kusdt
-        if prepared.recipient.lowercased() == prepared.holding.address.lowercased() {
-            record(TokenActivity(id: "\(prepared.txid):\(prepared.holding.id):combined", kind: .combined, units: prepared.amount,
-                                 counterparty: String(prepared.spentCoins.count), date: Date(), holdingID: prepared.holding.id,
-                                 fee: prepared.fee),
-                   token: token, account: account)
-        } else {
-            let to = ownRecipient.map { own in
-                TokenHolding(spendingIndex: own.spendingIndex, address: own.address, units: 0, coins: 0).label
-            } ?? prepared.recipientLabel ?? prepared.recipient
-            record(TokenActivity(id: "\(prepared.txid):\(prepared.holding.id):sent", kind: .sent, units: prepared.amount,
-                                 counterparty: to, date: Date(), holdingID: prepared.holding.id, fee: prepared.fee),
-                   token: token, account: account)
-            if let ownRecipient {
-                record(TokenActivity(id: "\(prepared.txid):\(ownRecipient.id):received", kind: .received, units: prepared.amount,
-                                     counterparty: prepared.holding.label, date: Date(), holdingID: ownRecipient.id),
-                       token: token, account: account)
-            }
-        }
+        recordSent(prepared, ownRecipient: ownRecipient, account: account)
 
         var list = holdings[WalletToken.kusdt.id] ?? []
         if let i = list.firstIndex(where: { $0.id == prepared.holding.id }) {
@@ -700,6 +690,52 @@ final class TokenWallet: ObservableObject {
             }
         }
         holdings[WalletToken.kusdt.id] = list.filter { $0.units > 0 || $0.coins > 0 }
+        markSentOutputsSeen(prepared, account: account)
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            await self.refresh()
+        }
+    }
+
+    /// The account a trade's or send's rows go in: the one it started on, else the one signed in.
+    private static func historyAccount(_ startAccount: String?) -> String? {
+        let current = WalletManager.shared.currentWallet?.publicAddress
+        guard let startAccount else { return current }
+        // the stored spelling of the signed-in account, so its keys stay the same
+        if let current, current.lowercased() == startAccount.lowercased() { return current }
+        return startAccount
+    }
+
+    private static func isShownAccount(_ account: String) -> Bool {
+        WalletManager.shared.currentWallet?.publicAddress.lowercased() == account.lowercased()
+    }
+
+    /// A send's history rows: a combine, or a send (and its arrival, when it went to another of yours).
+    private func recordSent(_ prepared: KusdtTransfer.Prepared,
+                            ownRecipient: (id: String, spendingIndex: Int?, address: String)?, account: String) {
+        let token = WalletToken.kusdt
+        if prepared.recipient.lowercased() == prepared.holding.address.lowercased() {
+            record(TokenActivity(id: "\(prepared.txid):\(prepared.holding.id):combined", kind: .combined, units: prepared.amount,
+                                 counterparty: String(prepared.spentCoins.count), date: Date(), holdingID: prepared.holding.id,
+                                 fee: prepared.fee),
+                   token: token, account: account)
+        } else {
+            let to = ownRecipient.map { own in
+                TokenHolding(spendingIndex: own.spendingIndex, address: own.address, units: 0, coins: 0).label
+            } ?? prepared.recipientLabel ?? prepared.recipient
+            record(TokenActivity(id: "\(prepared.txid):\(prepared.holding.id):sent", kind: .sent, units: prepared.amount,
+                                 counterparty: to, date: Date(), holdingID: prepared.holding.id, fee: prepared.fee),
+                   token: token, account: account)
+            if let ownRecipient {
+                record(TokenActivity(id: "\(prepared.txid):\(ownRecipient.id):received", kind: .received, units: prepared.amount,
+                                     counterparty: prepared.holding.label, date: Date(), holdingID: ownRecipient.id),
+                       token: token, account: account)
+            }
+        }
+    }
+
+    /// Every output of a send is known on this phone, so none comes back as received.
+    private func markSentOutputsSeen(_ prepared: KusdtTransfer.Prepared, account: String) {
         let key = seenKey(account: account, token: .kusdt)
         // Saved as outpoint -> last seen (audit 2026-12-01-3 N3). Only when the account has had
         // its first look: before it, there's no known set, and creating one would skip that look.
@@ -708,10 +744,6 @@ final class TokenWallet: ObservableObject {
             // every output of the send: it can only be yours if it's change, or a send to yourself
             for index in 0..<UInt32(prepared.rpc.outputs.count) { seen["\(prepared.txid):\(index)"] = now }
             saveSeenMap(seen, forKey: key)
-        }
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            await self.refresh()
         }
     }
 
@@ -1166,16 +1198,30 @@ final class TokenWallet: ObservableObject {
     }
 
     private func record(_ row: TokenActivity, token: WalletToken, account: String) {
+        // Another account's row (a trade or send that outlived a switch) goes only in its saved
+        // history: loading it here showed it on the account signed in (audit 2026-12-07 L17).
+        guard Self.isShownAccount(account) else {
+            let key = activityKey(account: account, token: token)
+            var rows = UserDefaults.standard.data(forKey: key)
+                .flatMap { try? JSONDecoder().decode([TokenActivity].self, from: $0) } ?? []
+            Self.insert(row, into: &rows)
+            if let data = try? JSONEncoder().encode(rows) { UserDefaults.standard.set(data, forKey: key) }
+            return
+        }
         loadActivityIfNeeded(account: account)
         var rows = activity[token.id] ?? []
-        rows.removeAll { $0.id == row.id }
-        rows.insert(row, at: 0)
-        rows.sort { $0.date > $1.date }
-        if rows.count > Self.activityCap { rows.removeLast(rows.count - Self.activityCap) }
+        Self.insert(row, into: &rows)
         activity[token.id] = rows
         if let data = try? JSONEncoder().encode(rows) {
             UserDefaults.standard.set(data, forKey: activityKey(account: account, token: token))
         }
+    }
+
+    private static func insert(_ row: TokenActivity, into rows: inout [TokenActivity]) {
+        rows.removeAll { $0.id == row.id }
+        rows.insert(row, at: 0)
+        rows.sort { $0.date > $1.date }
+        if rows.count > activityCap { rows.removeLast(rows.count - activityCap) }
     }
 
     func activity(of token: WalletToken) -> [TokenActivity] {

@@ -763,8 +763,13 @@ struct KaPostsView: View {
             .kaPostsSlideCover { menuSheet = nil }
         }
         // A tab tapped on the dock copy over one of these screens (`KaPostsDockCopy`).
-        .onReceive(NotificationCenter.default.publisher(for: .kaPostsCloseCovers)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: .kaPostsCloseCovers)) { note in
             closeAllCovers()
+            // Profile's bell, Share and Edit Profile go too: the route switched tabs under them, and the tap
+            // seemed to do nothing. The bell's own route keeps it (audit 2026-12-07 L16).
+            if rootMode == .myProfile {
+                closeProfileSheets(keepingBell: note.userInfo?[Self.closeCoversKeepsBell] as? Bool == true)
+            }
         }
         // Feed tapped on the dock: back to the top of the feed.
         .onReceive(NotificationCenter.default.publisher(for: .kaPostsScrollFeedToTop)) { _ in
@@ -786,7 +791,12 @@ struct KaPostsView: View {
         let anyCoverOpen = menuSheet != nil || profileTarget != nil
             || engagementTarget != nil || threadEngagementTarget != nil
             || detailTarget != nil || profileDetailTarget != nil
-        if anyCoverOpen { Self.dismissPresentedStackWithoutAnimation() }
+        if anyCoverOpen {
+            // A reply or quote being written over them goes to Drafts first, as its X's Save Draft
+            // would (audit 2026-12-07 M13).
+            NotificationCenter.default.post(name: .kaPostsComposersKeepDrafts, object: nil)
+            Self.dismissPresentedStackWithoutAnimation()
+        }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -807,10 +817,29 @@ struct KaPostsView: View {
     /// (audit 2026-12-03 L10), as does a post.
     private func openBellFromRoute() {
         NotificationsRoute.pending = false
-        let covered = showSettings || profileFollowListKind != nil
+        // Share or Edit Profile up: SwiftUI shows no second sheet, and the bell was lost (audit 2026-12-07 L16)
+        let covered = showSettings || profileFollowListKind != nil || showShareProfile || showProfileEditor
         showSettings = false
         profileFollowListKind = nil
+        showShareProfile = false
+        showProfileEditor = false
         DispatchQueue.main.asyncAfter(deadline: .now() + (covered ? 0.55 : 0.35)) { showAllNotifications = true }
+    }
+
+    /// `kaPostsCloseCovers`' userInfo key: true for the bell's own route (`openBellFromRoute`).
+    static let closeCoversKeepsBell = "keepsBell"
+
+    /// Profile's sheets, closed for a route opening something elsewhere, with no slide. The bell's own
+    /// route leaves them to `openBellFromRoute`, which waits for them.
+    private func closeProfileSheets(keepingBell: Bool) {
+        guard !keepingBell else { return }
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            showAllNotifications = false
+            showShareProfile = false
+            showProfileEditor = false
+        }
     }
 
     /// For a link opened from outside: whatever this view has full screen closes. False with nothing open.
@@ -1009,10 +1038,18 @@ struct KaPostsView: View {
             // Open over a thread it's the next page of it; over a profile, Search or Bookmarks it can't come up
             // from under them, so those close first (audit 2026-12-03 M8). With no thread open it waits as the
             // other links do: a cover presented from a tab still coming on screen is dropped (audit 2026-12-06 M17).
+            // A feed composer up: SwiftUI drops a second cover, so the post or Scheduled waits for it to
+            // close (`composerClosed`), as a compose link does (audit 2026-12-07 M14).
+            if !composerFreeForLink {
+                if let txId = notification.userInfo?["txId"] as? String { KaPostsDeepLink.pendingPostTxId = txId }
+                return
+            }
             let threadOpen = detailTarget != nil || profileDetailTarget != nil
-            if !threadOpen { _ = closedCoversForLink() }
-            let wait: UInt64 = threadOpen ? 0 : 350_000_000
-            if let txId = notification.userInfo?["txId"] as? String {
+            // Push-tap variants: a pending post id or the Scheduled screen (notifications are
+            // behind Profile's bell, `NotificationsRoute`).
+            if let txId = notification.userInfo?["txId"] as? String ?? KaPostsDeepLink.pendingPostTxId {
+                if !threadOpen { _ = closedCoversForLink() }
+                let wait: UInt64 = threadOpen ? 0 : 350_000_000
                 KaPostsDeepLink.pendingPostTxId = nil
                 Task {
                     if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
@@ -1020,23 +1057,19 @@ struct KaPostsView: View {
                 }
                 return
             }
-            // Push-tap variants: a pending post id or the Scheduled screen (notifications are
-            // behind Profile's bell, `NotificationsRoute`).
-            if let pending = KaPostsDeepLink.pendingPostTxId {
-                KaPostsDeepLink.pendingPostTxId = nil
-                Task {
-                    if wait > 0 { try? await Task.sleep(nanoseconds: wait) }
-                    await openSharedPost(txId: pending)
-                }
-            } else if KaPostsDeepLink.pendingOpenScheduled {
-                KaPostsDeepLink.pendingOpenScheduled = false
-                openSaved(.scheduled)
+            // Scheduled and a compose link never open over a thread: it closes first and they wait, as with
+            // anything else open (audit 2026-12-07 L15).
+            let closed = closedCoversForLink()
+            if KaPostsDeepLink.pendingOpenScheduled {
+                openPendingScheduled(after: closed ? 0.35 : 0)
             } else {
                 presentPendingComposeLink()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .openKaPostsProfile)) { _ in
             guard rootMode == .feed else { return }
+            // waits for a feed composer to close, as a post does (audit 2026-12-07 M14)
+            guard composerFreeForLink else { return }
             _ = closedCoversForLink()
             presentPendingProfile()
         }
@@ -3724,6 +3757,39 @@ struct KaPostsView: View {
     private func composerClosed() {
         clearRestoredComposerDraft()
         presentPendingComposeLink()
+        // a post, profile or Scheduled asked for while it was up (audit 2026-12-07 M14)
+        presentPendingAfterComposer()
+    }
+
+    /// What a link or a push left waiting while a feed composer was up: a post, a profile or Scheduled.
+    private func presentPendingAfterComposer() {
+        // a compose link opens first; these wait for its composer in turn
+        guard rootMode == .feed, composerFreeForLink, KaPostsDeepLink.pendingComposeText == nil else { return }
+        if let txId = KaPostsDeepLink.pendingPostTxId {
+            KaPostsDeepLink.pendingPostTxId = nil
+            Task {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                await openSharedPost(txId: txId)
+            }
+        } else if KaPostsDeepLink.pendingProfileAddress != nil {
+            presentPendingProfile()
+        } else if KaPostsDeepLink.pendingOpenScheduled {
+            openPendingScheduled(after: 0.35)
+        }
+    }
+
+    /// The Scheduled screen a reminder asked for, once whatever was closing for it has gone (audit 2026-12-07 L15).
+    private func openPendingScheduled(after delay: Double) {
+        guard delay > 0 else {
+            KaPostsDeepLink.pendingOpenScheduled = false
+            openSaved(.scheduled)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard KaPostsDeepLink.pendingOpenScheduled, composerFreeForLink else { return }
+            KaPostsDeepLink.pendingOpenScheduled = false
+            openSaved(.scheduled)
+        }
     }
 
     /// A pre-written post from another app (`kaposts://compose`) opens the new-post composer,
@@ -9950,6 +10016,11 @@ private struct KaPostMentionSuggestionBar: View {
     }
 }
 
+private extension Notification.Name {
+    /// A route is closing Posts' screens: every composer up saves what's written to Drafts (audit 2026-12-07 M13).
+    static let kaPostsComposersKeepDrafts = Notification.Name("kaPostsComposersKeepDrafts")
+}
+
 private struct KaPostComposerView: View {
     // When quoting: the post being quoted renders X-style below the editor - you write above it.
     var quotedPost: KaPostsView.DraftPost? = nil
@@ -10094,14 +10165,18 @@ private struct KaPostComposerView: View {
         !allSegments.isEmpty
     }
 
+    /// The draft a route saved this composer to, so a later save updates it instead of adding a second.
+    @State private var routeDraftId: UUID?
+
     private func saveDraft() {
-        draftStore.save(
-            id: editingDraftId,
+        let saved = draftStore.save(
+            id: routeDraftId ?? editingDraftId,
             text: attachedChallenge == nil ? text : postBody,
             threadSegments: threadSegments,
             quotedRemoteId: quotedPost?.remoteId ?? keptQuotedRemoteId,
             replyRemoteId: replyTarget?.remoteId ?? keptReplyRemoteId
         )
+        if let saved { routeDraftId = saved.id }
     }
 
     private var threadingEnabled: Bool {
@@ -10316,6 +10391,12 @@ private struct KaPostComposerView: View {
         }
         .onChange(of: attachedChallenge) { _ in refreshFeeEstimate() }
         .onChange(of: settingsViewModel.settings.showFeeEstimate) { _ in refreshFeeEstimate() }
+        // A route closing Posts' screens takes this composer with them: what's written goes to Drafts,
+        // as Save Draft would; an edit is dropped, as its X does (audit 2026-12-07 M13).
+        .onReceive(NotificationCenter.default.publisher(for: .kaPostsComposersKeepDrafts)) { _ in
+            guard hasUnsavedContent, !editingPost, !editingScheduled else { return }
+            saveDraft()
+        }
         .onChange(of: text) { newValue in
             // Hard cap at the limit, X-style (in bytes: see `postLength`).
             if KaPostsView.postLength(newValue) > KaPostsView.postCharacterLimit {

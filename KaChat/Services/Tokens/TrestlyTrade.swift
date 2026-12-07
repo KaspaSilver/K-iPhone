@@ -177,7 +177,9 @@ enum TrestlyTrade {
                      body: text, account: done.account ?? currentAccount)
         TokenWallet.shared.noteSwap(token: .kusdt, spendingIndex: target.spendingIndex, txid: txid,
                                     units: bought ? amountOut : amountIn, sold: !bought,
-                                    fee: TrestlyApproval.number(done.fee))
+                                    fee: TrestlyApproval.number(done.fee),
+                                    // the account the trade started on (audit 2026-12-07 L17)
+                                    account: done.account)
         // and in Buy/Sell History, with the ChangeNOW swaps (owner, 2026-11-27)
         SwapService.shared.recordKusdtSwap(txid: txid, bought: bought, amountIn: amountIn,
                                            amountOut: amountOut, address: target.address,

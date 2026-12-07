@@ -3769,8 +3769,9 @@ extension ChatService {
             if spendable.isEmpty, let manualUtxos, !manualUtxos.isEmpty {
                 // The fresh fetch came back empty (transient pool/node condition) but the caller
                 // pinned an explicit set (e.g. a compound chunk) - fall back to it; the node will
-                // reject any of those inputs that were actually already spent.
-                spendable = ChatService.spendableUtxos(manualUtxos, virtualDaaScore: vds)
+                // reject any of those inputs that were actually already spent. Never a coin this
+                // app just spent or a scheduled post holds (audit 2026-12-07 L18).
+                spendable = self.unreservedUtxos(ChatService.spendableUtxos(manualUtxos, virtualDaaScore: vds))
             }
             guard !spendable.isEmpty else {
                 throw KasiaError.networkError("No spendable UTXOs available")
@@ -4914,8 +4915,21 @@ extension ChatService {
         let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
         guard contact.isAutoAdded, !contact.hasSentOutgoingMessage else { return false }
         if conversation.messages.contains(where: { $0.isOutgoing }) { return false }
+        // a gift request is in the chat list, not Message Requests (owner, 2026-12-06), while staying a stranger
+        // elsewhere (`GiftRequestChat.isUnansweredRequestChat`, audit 2026-12-07 M1)
+        if GiftRequestChat.hasAny, conversation.messages.contains(where: { GiftRequestChat.contains($0.txId) }) { return false }
         guard let first = conversation.messages.lazy.map(\.timestamp).min() else { return false }
         return first >= state.startedAt
+    }
+
+    /// A chat that's only an unanswered gift request (`GiftRequestChat.isUnansweredRequestChat`).
+    func isUnansweredGiftRequestChat(_ conversation: Conversation) -> Bool {
+        guard GiftRequestChat.hasAny else { return false }
+        let address = conversation.contact.address.lowercased()
+        let state = chatRequestState()
+        let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
+        return GiftRequestChat.isUnansweredRequestChat(conversation, contact: contact,
+                                                       accepted: state.accepted.contains(address) || state.privateChats.contains(address))
     }
 
     /// Chats that existed before Message Requests arrived stay ordinary chats for good. Decided
@@ -5216,6 +5230,9 @@ extension ChatService {
         var addresses = Set<String>()
         for conversation in conversations {
             guard isConversationVisibleInChatList(conversation, settings: settings) else { continue }
+            // an unanswered gift request isn't a chat to watch: free requests would crowd real chats out of the 256
+            // (audit 2026-12-07 M1)
+            guard !isUnansweredGiftRequestChat(conversation) else { continue }
             let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
             guard settings.shouldDeliverIncomingNotification(for: contact) else { continue }
             let candidate = contact.address.trimmingCharacters(in: .whitespacesAndNewlines)

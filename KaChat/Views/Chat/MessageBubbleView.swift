@@ -89,6 +89,7 @@ struct MessageBubbleView: View, Equatable {
     /// A gift request in this chat (`GiftRequestChat`): drawn as its card, with Send a Gift while it waits.
     var giftRequest: GiftRequestChat.Card? = nil
     var onGift: (() -> Void)? = nil
+    var onIgnoreGift: (() -> Void)? = nil
     @State private var showFullText = false
     /// Long-pressing a link surfaces this instead of the bubble's message sheet:
     /// `LinkifiedMessageTextView`'s own long-press recognizer fires first on a link and marks
@@ -128,10 +129,12 @@ struct MessageBubbleView: View, Equatable {
         voiceParts: VoiceNotePartsInput? = nil,
         photoParts: PhotoPartsInput? = nil,
         giftRequest: GiftRequestChat.Card? = nil,
-        onGift: (() -> Void)? = nil
+        onGift: (() -> Void)? = nil,
+        onIgnoreGift: (() -> Void)? = nil
     ) {
         self.giftRequest = giftRequest
         self.onGift = onGift
+        self.onIgnoreGift = onIgnoreGift
         self.voiceParts = voiceParts
         self.photoParts = photoParts
         self.message = message
@@ -181,7 +184,8 @@ struct MessageBubbleView: View, Equatable {
               a.linkPreviewsAutoLoad == b.linkPreviewsAutoLoad else { return false }
         guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
-        guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil) else { return false }
+        guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil),
+              (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil) else { return false }
         return b.internalLink == nil
     }
 
@@ -762,7 +766,15 @@ struct MessageBubbleView: View, Equatable {
                 .font(.subheadline)
                 .foregroundColor(ink.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
-            case .waiting:
+            case .waiting(let facts):
+                // what K knows of who asked, as the request lists showed it (audit 2026-12-07 M5)
+                let known = Self.giftFacts(facts)
+                if !known.isEmpty {
+                    Text(verbatim: known)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let onGift {
                     Button {
                         Haptics.impact(.light)
@@ -775,6 +787,19 @@ struct MessageBubbleView: View, Equatable {
                             .background(kaspaBubbleColor)
                             .foregroundColor(.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                }
+                if let onIgnoreGift {
+                    Button {
+                        Haptics.impact(.light)
+                        onIgnoreGift()
+                    } label: {
+                        Text("Ignore")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 8)
+                            .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
                 }
@@ -801,6 +826,15 @@ struct MessageBubbleView: View, Equatable {
         .background(isOutgoing ? kaspaBubbleColor : Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .frame(maxWidth: 300, alignment: isOutgoing ? .trailing : .leading)
+    }
+
+    /// "New Account · @alice · Asked Before", what's known of whoever asked.
+    private static func giftFacts(_ facts: GiftRequestChat.Facts) -> String {
+        var parts: [String] = []
+        if facts.isNewAccount == true { parts.append(AppLocalization.string("New Account")) }
+        if let name = facts.username, !name.isEmpty { parts.append("@\(KachatNameLabel.display(name))") }
+        if facts.askedBefore { parts.append(AppLocalization.string("Asked Before")) }
+        return parts.joined(separator: " · ")
     }
 
     /// "Request your gift in 1:42", then "Sending your gift request…" once its turn has come.

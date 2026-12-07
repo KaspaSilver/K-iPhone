@@ -36,6 +36,9 @@ enum KusdtTransfer {
         /// Plain KAS the transaction pays back to the sending address (its change). For Combine
         /// Coins, the KAS the merged coins held beyond the one coin's 1.5 KAS, less the fee.
         let kasBack: UInt64
+        /// The account whose key signed it: its history gets the send, whatever is signed in when
+        /// the answer comes (audit 2026-12-07 L17).
+        let account: String?
         let preparedAt = Date()
     }
 
@@ -51,6 +54,7 @@ enum KusdtTransfer {
         case checkFailed
         case templateMissing
         case nothingToCombine
+        case otherAccount
 
         var errorDescription: String? {
             switch self {
@@ -66,6 +70,7 @@ enum KusdtTransfer {
             case .checkFailed: return AppLocalization.string("The built transaction didn't match what you approved, so nothing was sent.")
             case .templateMissing: return AppLocalization.string("K's kUSDT template is missing, so kUSDT can't be checked.")
             case .nothingToCombine: return AppLocalization.string("This address holds its kUSDT in one coin already.")
+            case .otherAccount: return AppLocalization.string("This address doesn't belong to the account that's open now. Nothing was sent.")
             }
         }
     }
@@ -86,6 +91,10 @@ enum KusdtTransfer {
         guard let template = Kusdt.template else { throw Failure.templateMissing }
         guard let senderKey = Kusdt.schnorrOwner(of: holding.address) else { throw Failure.noKey }
         guard let recipientKey = Kusdt.schnorrOwner(of: recipient) else { throw Failure.recipient }
+        // Every coin must be a plain coin of this address, as TrestlyTrade checks its target: coins
+        // or a holding kept from another account would pair with this account's key (audit
+        // 2026-12-07 L19).
+        guard coins.allSatisfy({ $0.state.isPlain(of: senderKey) }) else { throw Failure.otherAccount }
         let deployment = Kusdt.current
         let network = AppSettings.load().networkType == .mainnet ? "mainnet" : "testnet-10"
 
@@ -121,8 +130,14 @@ enum KusdtTransfer {
         let excess = kasIn > kasOut ? kasIn - kasOut : 0
 
         // the key of the sending address, for this one build
+        let account = WalletManager.shared.currentWallet?.publicAddress
         guard let secret = (holding.spendingIndex.map { WalletManager.shared.spendingPrivateKey(at: $0) } ?? WalletManager.shared.getPrivateKey()) else {
             throw Failure.noKey
+        }
+        // the key must be this address's own: one from the account signed in now, paired with
+        // another account's address, built a send nobody could sign for (L19)
+        guard let signer = try? KachatNamesService.xonlyKey(privateKey: secret), signer == senderKey else {
+            throw Failure.otherAccount
         }
         let secretHex = Kusdt.hex(secret)
 
@@ -298,7 +313,7 @@ enum KusdtTransfer {
         return Prepared(txid: txid.lowercased(), fee: paidFee, kasToRecipient: outputs[0].value, rpc: rpc,
                         spentCoins: picked, changeIndex: outputs.count > 1 ? 1 : nil, holding: holding,
                         recipient: recipient, amount: amount,
-                        feeFromTokenKas: feeFromTokenKas, kasBack: kasBack)
+                        feeFromTokenKas: feeFromTokenKas, kasBack: kasBack, account: account)
     }
 
     // MARK: Combine Coins

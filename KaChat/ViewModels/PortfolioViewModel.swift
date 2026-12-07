@@ -324,14 +324,16 @@ final class PortfolioViewModel: ObservableObject {
 
     var chartUnit: ChartUnit { chartFlipped ? alternateUnit : .currency(currentCurrency) }
     var chartPriceHistory: [PricePoint] { chartFlipped ? alternatePriceHistory : priceHistory }
-    var chartCurrentPrice: Double? { chartFlipped ? alternatePrice : currentPriceUsd }
+    /// The pair's live price, else the newest point of its series: the chart could be drawn while the price read kept
+    /// failing (CoinGecko's rate limit), and the big number sat on "—" above it (owner, 2026-12-07).
+    var chartCurrentPrice: Double? { chartFlipped ? (alternatePrice ?? alternatePriceHistory.last?.value) : currentPriceUsd }
     var chartPriceRangeChange: (amount: Double, percent: Double)? { Self.computeRangeChange(chartPriceHistory) }
     var chartValueHistory: [PricePoint] { valueHistory(from: chartPriceHistory) }
     var chartValueRangeChange: (amount: Double, percent: Double)? { Self.computeRangeChange(chartValueHistory) }
     /// Nil while the pair's price is still on its way.
     var chartCurrentValue: Double? {
         guard chartFlipped else { return summary.currentValue }
-        return alternatePrice.map { summary.holdingsKas * $0 }
+        return (alternatePrice ?? alternatePriceHistory.last?.value).map { summary.holdingsKas * $0 }
     }
 
     func flipChart() {

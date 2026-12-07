@@ -713,6 +713,9 @@ class NotificationService: UNNotificationServiceExtension {
         }
         let shared = UserDefaults(suiteName: "group.com.kachat.app")
         let links = shared?.dictionary(forKey: "shared_gift_links_v1") as? [String: String]
+        // only a link this phone's account gave: another account's registration (an unregister that timed out after a
+        // switch) says nothing under this one (audit 2026-12-07 L13)
+        guard links?[address] != nil else { return false }
         let isInvite = links?[address] == "invite"
         if let own = getWalletAddress()?.lowercased(), paid.contains(where: { $0.address == own }) {
             // a gift back on the giver's own address: its time ran out (owner, 2026-12-05: say so). An invite never

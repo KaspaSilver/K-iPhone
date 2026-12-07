@@ -57,6 +57,9 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
     private var closed = false
     private var declinedAt: Date?
     private var running = 0
+    /// The order this page last reported (`k_session`, `k_stripePage`): the permit is capped
+    /// only for that order (audit 2026-12-07 M12).
+    private var pageSession: String?
     private let uuid = UUID().uuidString.lowercased()
     /// Bought as kUSDT only (Buy kUSDT with Debit Card): the order is kept as such (L7).
     let kusdtOnly: Bool
@@ -247,9 +250,11 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
                   let page = StripePaymentPage(text, session: session) else { return nil }
             stripePage = page
             lastStripePage = page
+            pageSession = session
             return nil
         case "k_session":
             if let report = params as? [String: Any], let session = report["session"] as? String {
+                pageSession = session
                 CardBuyTracker.shared.follow(session: session, target: target, paid: report["paid"] as? Bool == true,
                                              kusdtOnly: kusdtOnly)
             }
@@ -277,7 +282,10 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
         // 2026-11-27 C6). Not refused when it isn't known yet: the page asks for the permit before
         // the card is charged, maybe before the order is saved, and refusing then would stop
         // every card buy. The sheet still shows the amount and spender before anything is signed.
-        if let dollars = await CardBuyTracker.shared.knownOrderDollars(for: target) {
+        // Only for the order this page is on: matched by address alone, a second order while an
+        // earlier one was bridging was held to the earlier one's amount (audit 2026-12-07 M12).
+        if let session = pageSession,
+           let dollars = await CardBuyTracker.shared.knownOrderDollars(for: target, session: session) {
             let cap = UInt64((dollars * 1.01 + 1) * 1_000_000)
             guard request.valueUnits <= cap else {
                 throw ProviderError(code: Code.invalid, message: "This permit is for more than the order.")
@@ -304,6 +312,8 @@ final class CardBuyEthereumProvider: NSObject, ObservableObject, WKScriptMessage
                 throw ProviderError(code: Code.failed, message: "K's Ethereum address changed. Open Buy Kaspa again.")
             }
             let signature = try EthereumAccount.sign(digest: request.digest, privateKey: key)
+            // a later permit on this page is for a new order until the page reports it (M12)
+            pageSession = nil
             return "0x" + EthereumHex.string(signature)
         } catch let error as ProviderError {
             throw error
@@ -599,13 +609,13 @@ final class CardBuyTracker: ObservableObject {
         Task { await TokenWallet.shared.revealFreshReceiveAddress(index) }
     }
 
-    /// What the followed order for `target` costs, in dollars, asking Trestly once if K doesn't
+    /// What the followed order for `target` costs when it is `session`, in dollars, asking Trestly once if K doesn't
     /// know yet (the page can ask for the permit before the next poll). Only finite amounts up to
     /// the permit limit, $1,000,000: Trestly's answer is data, and `UInt64(Double)` traps on
     /// inf or a huge number (release audit 2026-11-27 R6, C6).
-    func knownOrderDollars(for target: TrestlyTarget) async -> Double? {
+    func knownOrderDollars(for target: TrestlyTarget, session: String) async -> Double? {
         syncAccount()
-        guard let current = buy, current.isFollowed,
+        guard let current = buy, current.isFollowed, current.session == session,
               current.address.lowercased() == target.address.lowercased() else { return nil }
         if current.dollars == nil { await poll(current) }
         guard let after = buy, after.session == current.session,

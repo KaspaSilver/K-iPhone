@@ -4041,3 +4041,6 @@
 "You asked for a gift." = "Kamu meminta hadiah.";
 "Send a Gift" = "Kirim Hadiah";
 "Your Referral Link" = "Tautan Referal Kamu";
+"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Setiap permintaan masuk ke Chat sebagai pesan dari orang yang meminta, beserta yang ia tulis. Setiap permintaan ditandatangani oleh alamat yang disebutkannya, jadi tidak ada yang bisa meminta atas nama orang lain. Satu baris di situ membantumu memutuskan: Akun Baru, username-nya, dan Pernah Meminta jika orang atau ponsel yang sama pernah meminta.";
+"Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Ketuk Kirim Hadiah pada permintaan, pilih dari alamatmu yang mana dan berapa banyak, lalu usap ke atas untuk mengirim. Hadiahnya muncul di chatmu dengannya. Atau ketuk Abaikan: ia tidak diberi tahu, dan kamu tetap bisa mengirim Kaspa nanti.";
+"This request couldn't go out. Ask again from the link." = "Permintaan ini tidak bisa dikirim. Minta lagi dari tautannya.";

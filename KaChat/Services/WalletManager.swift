@@ -910,7 +910,8 @@ final class WalletManager: ObservableObject {
         // the push extension's list of gift and invite links, and a gift request still waiting its turn (audit 2026-12-05-2 L11)
         GiftLinkWatch.forget()
         // per account since audit 2026-12-06 L8: this account's, signed in or not
-        GiftRequestAsker.setPending(nil, for: address.lowercased())
+        // on both networks' address forms (audit 2026-12-07 L14)
+        for variant in Self.accountAddressVariants(address) { GiftRequestAsker.setPending(nil, for: variant.lowercased()) }
         let previous = previousChattingAddresses(ofAccount: address)
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.
@@ -928,6 +929,8 @@ final class WalletManager: ObservableObject {
             if savedAccounts.allSatisfy({ Self.isSameAccount($0.publicAddress, address) }) { KaPostTipLedger.shared.clear() }
             // its bot games' records and stamped wins, on both networks' addresses
             ChessBotProgress.shared.removeAll(forAddress: owned)
+            // the rooms' own indexers, per account since audit 2026-12-07 L3
+            PublicChatService.removeIndexerOverrides(forWallet: owned)
             ArcadeProgress.shared.removeAll(forAddress: owned)
             for variant in Self.accountAddressVariants(owned) {
                 ChatListSnapshotStore.clear(walletAddress: variant)
@@ -997,6 +1000,11 @@ final class WalletManager: ObservableObject {
                     InviteManager.lookedKey(variant),
                     GiftRequestManager.key(variant),
                     GiftRequestManager.potKey(variant),
+                    // which chat rows are gift requests, and why an asked one didn't go: a restore finds its
+                    // requests again (audit 2026-12-07 M4)
+                    GiftRequestChat.key(variant),
+                    GiftRequestChat.failedKey(variant),
+                    "kachat_gift_request_pot_split_at_\(variant.lowercased())",
                     KachatExpiredNamesModel.ownsKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last
                     // notification already surfaced (`KaPostsNotificationService.lastSeenKey`)

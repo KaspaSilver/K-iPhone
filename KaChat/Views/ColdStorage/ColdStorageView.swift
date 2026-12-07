@@ -1327,7 +1327,8 @@ private struct ColdSendFlowView: View {
         return isValidAddress && !isResolvingKNS
     }
     @State private var feeTier: WithdrawFeeTier = .normal
-    @State private var customExtraFeeSompi: UInt64?
+    /// A custom fee, as a per-gram rate (`setCustomFee`); nil for the tier's.
+    @State private var customFeeRateSompiPerGram: UInt64?
     @State private var isEditingFee = false
     @State private var feeEditorText = ""
     /// Fetched once when the screen appears and reused everywhere the fee needs computing (the
@@ -1396,18 +1397,26 @@ private struct ColdSendFlowView: View {
         hasValidRecipient && amountSompi != nil
     }
 
-    /// Reference-mass fee shown/edited here, matching Android's ColdSendFlow: a fixed
-    /// 1-input/2-standard-output mass when the input count isn't known yet (automatic selection,
-    /// not resolved until build time) — good enough to reason about "pay more to confirm faster"
-    /// without an extra network round trip just to populate this label. When coin control has
-    /// fixed a UTXO set, though, the real count IS already known, so this uses that exact input
-    /// count instead of guessing — otherwise the preview shown here could understate the real fee
-    /// for a multi-UTXO selection, which then only became visible after tapping Build.
-    private var referenceMass: UInt64 {
-        guard let manualUtxos, !manualUtxos.isEmpty else {
-            return ColdStorageSendEngine.referenceMassForFeeEditor
+    /// The mass the Review's fee is for. Coin control's coins are priced exactly as the build
+    /// prices them (the recipient's real script, a quantum source's longer signature); a fresh
+    /// automatic preview's mass is its fee over the rate it was priced at (fee = mass × rate);
+    /// with neither yet, the 1-input reference mass, a guess shown with "~".
+    private var pricedMass: UInt64 {
+        if let manualUtxos, !manualUtxos.isEmpty {
+            let recipientLen = KaspaAddress.scriptPublicKey(from: effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines))?.count ?? 34
+            let changeLen = KaspaAddress.scriptPublicKey(from: fromAddress)?.count ?? 34
+            return ColdStorageSendEngine.calculateMass(
+                numInputs: manualUtxos.count,
+                outputScriptLens: [recipientLen, changeLen],
+                payloadSize: 0,
+                sigScriptLenPerInput: ColdStorageSendEngine.signatureScriptLength(spending: fromAddress)
+            )
         }
-        return ColdStorageSendEngine.calculateMass(numInputs: manualUtxos.count, outputScriptLens: [34, 34], payloadSize: 0)
+        if let previewSelection {
+            let rate = max(chosenFeeRateSompiPerGram, KaspaFeePolicy.minimumRelayFeePerGramSompi)
+            if rate > 0, previewSelection.feeSompi >= rate { return previewSelection.feeSompi / rate }
+        }
+        return ColdStorageSendEngine.referenceMassForFeeEditor
     }
 
     /// Same live-or-minimum rate `ColdStorageSendEngine`'s own default falls back to — using it
@@ -1418,37 +1427,36 @@ private struct ColdSendFlowView: View {
         liveFeeRateSompiPerGram ?? KaspaFeePolicy.minimumRelayFeePerGramSompi
     }
 
+    /// The network's minimum for the transaction shown (the fee editor's floor).
     private var defaultFeeSompi: UInt64 {
-        ColdStorageSendEngine.calculateFee(mass: referenceMass, rateSompiPerGram: baseFeeRateSompiPerGram)
+        ColdStorageSendEngine.calculateFee(mass: pricedMass, rateSompiPerGram: baseFeeRateSompiPerGram)
     }
 
-    /// Normal/Fast/Priority multiplier system, same inline (no separate screen) pattern as the
-    /// main-address withdraw flow and Manage Addresses' consolidate flow — see
-    /// `WithdrawFeeTier` and `WithdrawKaspaView`.
-    private var extraFeeSompi: UInt64 {
-        if let customExtraFeeSompi { return customExtraFeeSompi }
-        return defaultFeeSompi * (feeTier.multiplier - 1)
+    /// The per-gram rate this send is priced and built at, kept apart from any preview: the base
+    /// rate times the tier's multiplier, or the custom fee's rate, never under the base. It was
+    /// the preview's whole fee for N coins over a 1-input mass, so the build charged about N
+    /// times what the Review showed, and each preview fed on the last (audit 2026-12-07 H1).
+    private var chosenFeeRateSompiPerGram: UInt64 {
+        if let customFeeRateSompiPerGram { return max(customFeeRateSompiPerGram, baseFeeRateSompiPerGram) }
+        return baseFeeRateSompiPerGram * feeTier.multiplier
     }
 
-    /// The live preview (when fresh and automatic selection is in play — coin control already
-    /// knows its exact count another way) takes priority over the reference-mass guess, since it
-    /// reflects the real number of inputs this amount+fee will actually need.
+    /// The fee shown on the Review, display only: the preview's (or coin control's) exact fee at
+    /// the chosen rate, which is what the build charges for the same coins.
     private var effectiveFeeSompi: UInt64 {
         if manualUtxos == nil, let previewSelection {
             return previewSelection.feeSompi
         }
-        return defaultFeeSompi + extraFeeSompi
+        return ColdStorageSendEngine.calculateFee(mass: pricedMass, rateSompiPerGram: chosenFeeRateSompiPerGram)
     }
 
-    /// Converts the tier/custom-fee total back into the sompi-per-mass-gram rate
-    /// `ColdStorageSendEngine` actually builds with. Always an explicit value now (never nil, even
-    /// for plain Normal) — passing nil let the engine do its own separate live-quote fetch at
-    /// build time, which could return a slightly different number than whatever this screen's own
-    /// fetch showed moments earlier, and that drift was exactly why the fee after Build didn't
-    /// match the one shown beforehand.
-    private var feeRateOverride: UInt64? {
-        guard feeTier != .normal || customExtraFeeSompi != nil else { return baseFeeRateSompiPerGram }
-        return UInt64((Double(effectiveFeeSompi) / Double(referenceMass)).rounded(.up))
+    /// A typed total fee becomes a rate over the mass of the transaction it was typed against,
+    /// so the Review shows about what was typed for the coins it spends (audit 2026-12-07 H1).
+    private func setCustomFee(totalSompi: UInt64) {
+        let mass = max(pricedMass, 1)
+        let rate = (totalSompi + mass - 1) / mass
+        // never under the network's minimum
+        customFeeRateSompiPerGram = max(rate, baseFeeRateSompiPerGram)
     }
 
     var body: some View {
@@ -1540,11 +1548,11 @@ private struct ColdSendFlowView: View {
         .onChange(of: toAddress) { handleInputChange($0) }
         .onChange(of: amountText) { _ in schedulePreview() }
         .onChange(of: feeTier) { _ in
-            customExtraFeeSompi = nil
+            customFeeRateSompiPerGram = nil
             isEditingFee = false
             schedulePreview()
         }
-        .onChange(of: customExtraFeeSompi) { _ in schedulePreview() }
+        .onChange(of: customFeeRateSompiPerGram) { _ in schedulePreview() }
         .onChange(of: liveFeeRateSompiPerGram) { _ in schedulePreview() }
     }
 
@@ -1715,8 +1723,7 @@ private struct ColdSendFlowView: View {
     private var feeStep: some View {
         SendFeeEditorScreen(draft: $feeDraft, minimumSompi: defaultFeeSompi,
                             onCancel: { go(to: .review) }) { typed in
-            // never under the network's minimum
-            customExtraFeeSompi = typed > defaultFeeSompi ? typed - defaultFeeSompi : 0
+            setCustomFee(totalSompi: typed)
             go(to: .review)
         }
     }
@@ -1731,13 +1738,12 @@ private struct ColdSendFlowView: View {
         }
     }
 
-    /// Commits the manually-typed total fee. Values below the tier-computed baseline are clamped
-    /// up to zero extra rather than rejected outright, matching the main-address withdraw
-    /// flow's identical `commitCustomFee()`.
+    /// Commits the manually-typed total fee. A total under the network's minimum is raised to it
+    /// rather than rejected (`setCustomFee`).
     private func commitCustomFee() {
         defer { isEditingFee = false }
         guard let totalSompi = KaspaUnit.sompi(fromUserText: feeEditorText) else { return }
-        customExtraFeeSompi = totalSompi > defaultFeeSompi ? totalSompi - defaultFeeSompi : 0
+        setCustomFee(totalSompi: totalSompi)
     }
 
     /// Sign: the unsigned transaction as an animated QR for KasSigner, on literal white
@@ -2060,7 +2066,7 @@ private struct ColdSendFlowView: View {
         previewTask?.cancel()
         previewSelection = nil
         guard manualUtxos == nil, let amountSompi else { return }
-        let rate = feeRateOverride ?? baseFeeRateSompiPerGram
+        let rate = chosenFeeRateSompiPerGram
         let recipient = effectiveAddress
         previewTask = Task {
             try? await Task.sleep(nanoseconds: 400_000_000)
@@ -2096,7 +2102,7 @@ private struct ColdSendFlowView: View {
     private func setMaxAmount() {
         guard hasValidRecipient else { return }
         isEstimatingMax = true
-        let overrideRate = feeRateOverride
+        let overrideRate = chosenFeeRateSompiPerGram
         let utxos = manualUtxos
         let recipient = effectiveAddress
         Task {
@@ -2121,7 +2127,7 @@ private struct ColdSendFlowView: View {
         step = .building
 
         let recipient = effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        let overrideRate = feeRateOverride
+        let overrideRate = chosenFeeRateSompiPerGram
         // Real coin control (explicit user selection) wins if set; otherwise, if a fresh
         // automatic-selection preview is available, pass its exact UTXO set through as the
         // build's `manualUtxos` too — guaranteeing the fee just shown on this screen and the fee

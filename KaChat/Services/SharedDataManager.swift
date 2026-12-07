@@ -180,7 +180,9 @@ final class SharedDataManager {
         let state = chats.chatRequestState()
         var accepted = state.accepted.union(state.privateChats)
         for conversation in chats.conversations
-        where !conversation.messages.isEmpty && !chats.isMessageRequest(conversation) {
+        where !conversation.messages.isEmpty && !chats.isMessageRequest(conversation)
+            // an unanswered gift request stays a stranger to the extension (audit 2026-12-07 M1)
+            && !chats.isUnansweredGiftRequestChat(conversation) {
             accepted.insert(conversation.contact.address.lowercased())
         }
         return accepted

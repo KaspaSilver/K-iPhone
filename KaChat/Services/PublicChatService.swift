@@ -377,6 +377,8 @@ final class PublicChatService: ObservableObject {
         // back on the next open.
         let tearingDownOtherWallet = self.walletAddress != nil && !sameWallet
         self.walletAddress = normalized
+        // Rooms' own indexers are this account's from here (audit 2026-12-07 L3).
+        Self.setOverridesWallet(normalized)
         if !sameWallet {
             primingRooms = []
             messagesByIdByChannel = [:]
@@ -1538,21 +1540,69 @@ final class PublicChatService: ObservableObject {
     // nonisolated: `indexerBaseURL(forChannel:)` is nonisolated so callers off the main actor
     // can resolve a room's indexer, and a main-actor-isolated constant is not reachable from it.
     // Per network: a room pointed at a mainnet indexer must not keep reading it on testnet.
-    // Mainnet keeps the original key.
-    private nonisolated static var indexerOverridesKey: String {
-        AppSettings.load().networkType == .mainnet
-            ? "kachat_broadcast_indexer_overrides"
-            : "kachat_broadcast_indexer_overrides.testnet"
+    // Per account too (audit 2026-12-07 L3): one account's indexer isn't another's, and Delete
+    // Account removes it (`removeIndexerOverrides(forWallet:)`). Nil with no account signed in.
+    private nonisolated static var indexerOverridesKey: String? {
+        overridesWalletLock.lock()
+        let wallet = overridesWallet
+        overridesWalletLock.unlock()
+        return wallet.map { walletIndexerOverridesKey(wallet: $0, mainnet: AppSettings.load().networkType == .mainnet) }
+    }
+
+    /// The one key every account shared before (mainnet the original), moved into the first
+    /// account signed in after the update (`migrateSharedIndexerOverrides`).
+    private nonisolated static func sharedIndexerOverridesKey(mainnet: Bool) -> String {
+        mainnet ? "kachat_broadcast_indexer_overrides" : "kachat_broadcast_indexer_overrides.testnet"
+    }
+
+    private nonisolated static func walletIndexerOverridesKey(wallet: String, mainnet: Bool) -> String {
+        sharedIndexerOverridesKey(mainnet: mainnet) + "_" + wallet.lowercased()
+    }
+
+    /// The account `indexerBaseURL` reads overrides for: set by `setCurrentWallet`, read off the
+    /// main actor, so behind a lock.
+    private nonisolated static let overridesWalletLock = NSLock()
+    nonisolated(unsafe) private static var overridesWallet: String?
+
+    private nonisolated static func setOverridesWallet(_ wallet: String?) {
+        overridesWalletLock.lock()
+        overridesWallet = wallet?.lowercased()
+        overridesWalletLock.unlock()
+        if let wallet { migrateSharedIndexerOverrides(into: wallet) }
+    }
+
+    /// Once: the shared key's rooms go to the account signed in, and the shared key goes.
+    private nonisolated static func migrateSharedIndexerOverrides(into wallet: String) {
+        let mainnet = AppSettings.load().networkType == .mainnet
+        let shared = sharedIndexerOverridesKey(mainnet: mainnet)
+        let defaults = UserDefaults.standard
+        guard let old = defaults.dictionary(forKey: shared) as? [String: String] else { return }
+        let own = walletIndexerOverridesKey(wallet: wallet, mainnet: mainnet)
+        if !old.isEmpty, defaults.object(forKey: own) == nil { defaults.set(old, forKey: own) }
+        defaults.removeObject(forKey: shared)
+    }
+
+    /// Delete Account: that account's room indexers, on both networks (audit 2026-12-07 L3).
+    nonisolated static func removeIndexerOverrides(forWallet wallet: String) {
+        for mainnet in [true, false] {
+            UserDefaults.standard.removeObject(forKey: walletIndexerOverridesKey(wallet: wallet, mainnet: mainnet))
+        }
     }
 
     private var indexerOverrides: [String: String] {
-        get { UserDefaults.standard.dictionary(forKey: Self.indexerOverridesKey) as? [String: String] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: Self.indexerOverridesKey) }
+        get {
+            guard let key = Self.indexerOverridesKey else { return [:] }
+            return UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+        }
+        set {
+            guard let key = Self.indexerOverridesKey else { return }
+            if newValue.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(newValue, forKey: key) }
+        }
     }
 
     /// The indexer this room reads from: its own override, or the app-wide public chat indexer.
     nonisolated static func indexerBaseURL(forChannel channel: String) -> String {
-        let overrides = UserDefaults.standard.dictionary(forKey: indexerOverridesKey) as? [String: String] ?? [:]
+        let overrides = indexerOverridesKey.flatMap { UserDefaults.standard.dictionary(forKey: $0) as? [String: String] } ?? [:]
         let own = overrides[PublicChatChannelName.normalize(channel)]?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let own, !own.isEmpty { return own }
         return AppSettings.load().publicChatIndexerURL.trimmingCharacters(in: .whitespacesAndNewlines)
