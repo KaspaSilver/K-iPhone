@@ -537,6 +537,20 @@ an address to my list if I explicitly added one"):
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
 
+**Rules from the sixth 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-6.md):**
+- A route that finds a send under way waits for it with `TabSheets.whenFree(key) { … }` (a later route or tab switch
+  cancels it), never drops the target or pops what's open. Every route that pops a chat, Contacts, Settings or a no-Hub
+  section checks `TabSheets.canClose` first, `OnHubSectionLeft` too.
+- Something a send hands back after its screen may be gone goes through a box the screen owns (`ChatGiftLinkHold`):
+  placed on appear, into the chat's draft once the screen is gone for good.
+- A staged kUSDT card is per chat (`stagedTokens`); one whose answer was lost is never replaced or X'ed.
+- A speed waits for its own estimate at Send in groups and rooms too (`sendAfterEstimateText`).
+- A failed post takes its speed with it (`KaPostFeeChoice.failed`, `DraftPost.feeScale`); Retry puts it back.
+- Discover announces what landed on addresses already on the list; one with failed lookups isn't a complete look.
+- A forced invite look saves the book as seen only when the history shows every vanished coin spent.
+- A REST block time of 0 is `GiftRequestManager.when`, everywhere a date is filed (Waiting Period, invites).
+- K's own banners carry `k_account`, as pushes do.
+
 **Rules from the fifth 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-5.md):**
 - A panel's guard is set by its owner when it closes the panel, never by `onDisappear` (a tab switch fires it too). A send
   that ends with its panel gone reports to the owner (`onGiftNotice`) and closes nothing.

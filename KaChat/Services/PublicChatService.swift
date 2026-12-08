@@ -949,7 +949,11 @@ final class PublicChatService: ObservableObject {
         // machinery rooms joined by a name or link before they were refused (chess bots, the arcade) are left: K never
         // joins them itself; the arena it does, and keeps (audit 2026-12-07-4 L24)
         let strays = channels.map(\.channelName).filter { Self.hiddenIndexerRooms.contains($0) && !Self.serviceChannels.contains($0) }
-        for name in strays { leaveChannel(name) }
+        // the room's record only: its rows stay, a bot or arcade stamp in flight among them (audit 2026-12-08-6 L41)
+        for name in strays {
+            store.leaveChannel(name, keepRows: true)
+            channels.removeAll { $0.channelName == name }
+        }
         let rooms = channels.map(\.channelName).filter { !Self.isReservedRoom($0) }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         var markers = lastReadByChannel
@@ -2700,14 +2704,16 @@ final class PublicChatService: ObservableObject {
                         // This part waits for a confirmed coin and retries itself: the rest
                         // follow it the same way, in order through the send queue, as in
                         // `sendPublicChatVoiceParts` - not straight away, ahead of it.
-                        for later in parts[(offset + 1)...] {
+                        let rest = Array(parts[(offset + 1)...])
+                        let delays = self.delaysBehind(part.id, rest.map(\.id))
+                        for (k, later) in rest.enumerated() {
                             self.schedulePublicChatRetry(
                                 channel: later.channelName,
                                 content: later.content,
                                 walletAddress: wallet.publicAddress,
                                 privateKey: privateKey,
                                 pendingId: later.id,
-                                delaySeconds: chatService.nextNoInputRetryDelay(for: later.id)
+                                delaySeconds: delays[k]
                             )
                         }
                         return
@@ -2758,6 +2764,19 @@ final class PublicChatService: ObservableObject {
     }
 
     /// The parts after one that failed never went: Failed too, so one Retry sends them in order.
+    /// Delays for the parts behind one that waits for a confirmed coin: each after the one before it, by more than any
+    /// jitter, so a note's parts go out in order (audit 2026-12-08-6 L15).
+    private func delaysBehind(_ firstId: String, _ ids: [String]) -> [TimeInterval] {
+        let chatService = ChatService.shared
+        let attempt = max(1, chatService.noInputRetryCounts[firstId] ?? 1)
+        let latest = min(60.0, pow(2.0, Double(attempt - 1))) * 1.35
+        var floor = latest
+        return ids.map { id in
+            floor = max(chatService.nextNoInputRetryDelay(for: id), floor) + 0.6
+            return floor
+        }
+    }
+
     private func failRemainingParts(_ parts: [PublicChatMessage], walletAddress: String) {
         for part in parts {
             ChatService.shared.clearNoInputRetryState(for: part.id)
@@ -3108,14 +3127,15 @@ final class PublicChatService: ObservableObject {
                         privateKey: privateKey,
                         pendingId: part.id
                     )
-                    for later in rest {
+                    let delays = delaysBehind(part.id, rest.map(\.id))
+                    for (k, later) in rest.enumerated() {
                         schedulePublicChatRetry(
                             channel: channel,
                             content: later.content,
                             walletAddress: wallet.publicAddress,
                             privateKey: privateKey,
                             pendingId: later.id,
-                            delaySeconds: chatService.nextNoInputRetryDelay(for: later.id)
+                            delaySeconds: delays[k]
                         )
                     }
                     return
@@ -3149,7 +3169,10 @@ final class PublicChatService: ObservableObject {
         }
         let utxos: [UTXO]
         do {
-            utxos = try await NodePoolService.shared.getUtxosByAddresses([walletAddress])
+            // only the REST API answered: nothing is known, the send goes on (audit 2026-12-08-6 L10)
+            let read = try await NodePoolService.shared.getUtxosByAddressesSourced([walletAddress])
+            if read.fromRest { return }
+            utxos = read.utxos
         } catch {
             AppLog.log("[PublicChatService] Voice note balance precheck unavailable, continuing send: %@", error.localizedDescription)
             return

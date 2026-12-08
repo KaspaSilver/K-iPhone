@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "Lần gửi này đã thay đổi trong lúc chờ. Chưa có gì được gửi: hãy kiểm tra rồi chạm Gửi lần nữa.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "Chưa xác nhận: mạng không phản hồi. Giao dịch vẫn có thể thành công. Chạm Gửi lần nữa để gửi lại đúng giao dịch đó, nên không thể bị trả hai lần.";
 "K couldn't tell whether this request went out." = "K không xác định được yêu cầu này đã được gửi hay chưa.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "Một món quà vẫn đang được gửi. Hãy thử lại sau giây lát.";
+"Your gift's link is waiting in the chat you made it in." = "Liên kết quà của bạn đang chờ trong cuộc trò chuyện nơi bạn tạo nó.";
+"This is the address you're paying. Pick another one to send from." = "Đây là địa chỉ bạn đang thanh toán. Hãy chọn địa chỉ khác để gửi.";
+"Switches the time period" = "Chuyển khoảng thời gian";

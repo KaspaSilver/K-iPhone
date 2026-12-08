@@ -555,7 +555,8 @@ struct TokenAddressVisibilityView: View {
             byIndex[entry.index] = merged
         }
         spendingByIndex = byIndex
-        unknownKas = walletManager.unknownSpendingBalances()
+        // this list's own flags, never another read's (audit 2026-12-08-6 L20)
+        unknownKas = Set(entries.filter { $0.balanceUnknown == true }.map(\.address))
     }
 
     /// The page's regular addresses (#1 on: #0 is the Chatting Address), derived in one go, with
@@ -941,6 +942,7 @@ struct TrestlyConnectSheet: View {
     @State private var openTarget: TrestlyTarget?
     /// Each spending address's KAS (Manage Addresses' list), shown under its kUSDT; nil until read.
     @State private var kasByAddress: [String: UInt64]?
+    @State private var kasUnknown: Set<String> = []
     /// Regular spending addresses holding KAS (hidden ones too), offered beside those holding kUSDT
     /// (owner's call, 2026-11-20: every address with a balance of either). Never a quantum one:
     /// Trestly's code trades only from plain Schnorr addresses.
@@ -953,7 +955,8 @@ struct TrestlyConnectSheet: View {
             return wallet.balanceSompi
         }
         guard let kasByAddress else { return nil }
-        return kasByAddress[address] ?? 0
+        // a balance the read couldn't get is unknown, never 0 (audit 2026-12-08-6 L20)
+        return kasByAddress[address] ?? (kasUnknown.contains(address) ? nil : 0)
     }
 
     private var choices: [TrestlyTarget] {
@@ -1043,7 +1046,9 @@ struct TrestlyConnectSheet: View {
         }
         .task {
             let entries = await walletManager.getSpendingAddressList()
-            kasByAddress = Dictionary(entries.map { ($0.address, $0.balanceSompi) }, uniquingKeysWith: { first, _ in first })
+            kasUnknown = Set(entries.filter { $0.balanceUnknown == true }.map(\.address))
+            kasByAddress = Dictionary(entries.filter { $0.balanceUnknown != true }.map { ($0.address, $0.balanceSompi) },
+                                      uniquingKeysWith: { first, _ in first })
             kasAddresses = entries.filter { !$0.isQuantum && $0.balanceSompi > 0 }.sorted { $0.index < $1.index }
         }
         .fullScreenCover(item: $openTarget) { target in

@@ -2421,7 +2421,8 @@ private struct SwapSellFromStep: View {
 
     private struct Choice: Identifiable {
         let target: TrestlyTarget
-        let kasSompi: UInt64
+        /// Unknown is nil, shown "--", never 0 (audit 2026-12-08-6 L20).
+        let kasSompi: UInt64?
         /// A quantum address's tag.
         let quantum: QuantumProtection?
         /// Listed but not pickable: a quantum address when buying kUSDT (it can't be held there).
@@ -2438,13 +2439,13 @@ private struct SwapSellFromStep: View {
         let chatting: Choice? = walletManager.currentWallet.map { wallet in
             Choice(target: TrestlyTarget(label: AppLocalization.string("Chatting Address"), address: wallet.publicAddress,
                                          spendingIndex: nil, units: held.first(where: \.isChatting)?.units ?? 0),
-                   kasSompi: wallet.balanceSompi ?? 0, quantum: nil)
+                   kasSompi: wallet.balanceSompi, quantum: nil)
         }
-        for entry in entries where !entry.isQuantum && (entry.balanceSompi > 0 || units(entry.address) > 0) {
+        for entry in entries where !entry.isQuantum && (entry.balanceSompi > 0 || units(entry.address) > 0 || entry.balanceUnknown == true) {
             list.append(Choice(
                 target: TrestlyTarget(label: entry.displayLabel, address: entry.address, spendingIndex: entry.index,
                                       units: units(entry.address)),
-                kasSompi: entry.balanceSompi, quantum: nil))
+                kasSompi: entry.balanceUnknown == true ? nil : entry.balanceSompi, quantum: nil))
         }
         if let chatting { list.append(chatting) }
         // then the quantum ones holding Kaspa, so nothing with a balance is missing
@@ -2471,7 +2472,7 @@ private struct SwapSellFromStep: View {
         let choices = choices
         if pickedByPerson, hasValidPick(in: choices) { return }
         let usable = choices.filter { !$0.blocked }
-        if let pick = usable.first(where: { $0.kasSompi > SwapService.kasKeptForBuy }) ?? usable.first {
+        if let pick = usable.first(where: { ($0.kasSompi ?? 0) > SwapService.kasKeptForBuy }) ?? usable.first {
             swapService.setKusdtFrom(pick.target)
         }
     }
@@ -2564,9 +2565,9 @@ private struct SwapSellFromStep: View {
                     Spacer(minLength: 8)
                     // the balances, large on the right (owner, 2026-11-28): what's there to sell
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(verbatim: "\(KaspaUnit.plain(choice.kasSompi)) \(KaspaUnit.symbol)")
+                        Text(verbatim: choice.kasSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" } ?? "--")
                             .font(.headline.monospacedDigit())
-                            .foregroundColor(choice.kasSompi > 0 ? .primary : .secondary)
+                            .foregroundColor((choice.kasSompi ?? 0) > 0 ? .primary : .secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         if choice.quantum == nil {
@@ -2582,7 +2583,7 @@ private struct SwapSellFromStep: View {
                 .opacity(blocked ? 0.55 : 1)
                 if blocked {
                     BlockedAddressNote(text: AppLocalization.string("kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT."))
-                } else if choice.kasSompi <= SwapService.kasKeptForBuy {
+                } else if let kas = choice.kasSompi, kas <= SwapService.kasKeptForBuy {
                     // too little Kaspa to buy kUSDT here (it keeps 1.8 KAS back): red, before it's picked
                     Text(verbatim: String(format: AppLocalization.string("Needs more than %@ to buy kUSDT."),
                                           KaspaUnit.amount(SwapService.kasKeptForBuy)))

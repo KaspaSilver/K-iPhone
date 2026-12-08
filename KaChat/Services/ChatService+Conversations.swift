@@ -1334,7 +1334,9 @@ extension ChatService {
         amountSompi: UInt64,
         note: String,
         walletAddress: String,
-        privateKey: Data
+        privateKey: Data,
+        /// The speed's or typed fee's extra: counted, so one the balance can't pay says so (audit 2026-12-08-6 L12).
+        extraFeeSompi: UInt64 = 0
     ) async throws {
         guard let recipientPublicKey = KaspaAddress.publicKey(from: contact.address) else {
             throw KasiaError.invalidAddress
@@ -1372,7 +1374,7 @@ extension ChatService {
             recipientScriptPubKey: recipientScriptPubKey,
             senderScriptPubKey: senderScriptPubKey
         )
-        let plannedSpend = addSompiSafely(amountSompi, estimatedFee)
+        let plannedSpend = addSompiSafely(addSompiSafely(amountSompi, estimatedFee), extraFeeSompi)
 
         guard !spendable.isEmpty else {
             if totalNonCoinbaseBalance > 0 {
@@ -1392,7 +1394,8 @@ extension ChatService {
                 note: note,
                 senderPrivateKey: privateKey,
                 recipientPublicKey: recipientPublicKey,
-                utxos: spendable
+                utxos: spendable,
+                extraFeeSompi: extraFeeSompi
             )
         } catch {
             if isInsufficientFundsError(error) {
@@ -1951,6 +1954,26 @@ extension ChatService {
             saveMessages()
             let ownerAddress = WalletManager.shared.currentWallet?.publicAddress
             try await enqueueOutgoingTxOperation {
+                // a text retried at a fee or speed of its own: checked against the balance first, so one it can't pay says
+                // so as a first send does, never the builder's raw error (audit 2026-12-08-6 L11)
+                let keptFee = OutgoingMessageFees.fee(nil, for: message.txId)
+                let keptScale = OutgoingMessageFees.scale(1, for: message.txId)
+                if !asPart, message.messageType == .contextual, keptFee != nil || keptScale > 1.0001,
+                   let wallet = WalletManager.shared.currentWallet, wallet.publicAddress == ownerAddress,
+                   let privateKey = WalletManager.shared.getPrivateKey() {
+                    do {
+                        try await self.ensureSufficientBalanceForMessageSend(
+                            to: contact, content: message.content, walletAddress: wallet.publicAddress, privateKey: privateKey,
+                            feeOverride: keptFee, feeScale: keptScale
+                        )
+                    } catch {
+                        if self.isInsufficientBalancePopupError(error) {
+                            self.markPendingMessageFailed(message.txId, contactAddress: contact.address)
+                            throw error
+                        }
+                        // anything else (no confirmed inputs yet, no answer): the send below says what it is
+                    }
+                }
                 try await self.sendMessageInternal(
                     to: contact,
                     content: message.content,
@@ -2093,8 +2116,9 @@ extension ChatService {
                 AppLog.log("%@", "[ChatService] RPC already connected")
             }
 
-            // Fetch UTXOs for our address
-            let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            // Fetch UTXOs for our address: a node's answer, never an empty REST one read as "Zero balance" (audit
+            // 2026-12-08-6 L10)
+            let utxos = try await nodeAnsweredUtxos([wallet.publicAddress])
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             let availableUtxos = prepareMessageUtxos(confirmed: utxos)
             guard !availableUtxos.isEmpty else {
@@ -3115,7 +3139,8 @@ extension ChatService {
                     amountSompi: amountSompi,
                     note: note,
                     walletAddress: sourceAddress,
-                    privateKey: sourcePrivateKey
+                    privateKey: sourcePrivateKey,
+                    extraFeeSompi: extraFeeSompi
                 )
             } catch {
                 if isInsufficientBalancePopupError(error) {

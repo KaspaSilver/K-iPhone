@@ -567,6 +567,8 @@ final class NextcloudService: ObservableObject {
     /// one merge upload. Cheap and safe to call at any rate.
     func noteContactActivity() {
         guard autoBackupEnabled, isConnected, let wallet = currentWalletAddress else { return }
+        // counted even when already marked: a backup finishing after its expiry never clears this edit's mark (L36)
+        dirtyMarks &+= 1
         if !pendingSyncDirty {
             pendingSyncDirty = true
             if let key = scopedKey(Self.pendingSyncKey) {
@@ -626,9 +628,13 @@ final class NextcloudService: ObservableObject {
         // ended exactly once, by the backup or by iOS's expiry, which a slow server can outlast: an app that overstays
         // its time is killed (audit 2026-12-07-2 M6). Expired, the backup is still owed.
         var expired = false
+        // the dirty mark the expiry made: cleared after only if nothing (a contact edited meanwhile) marked it since (audit
+        // 2026-12-08-6 L36)
+        var markAtExpiry: Int?
         let background = MediaPartsBackgroundTask(name: "nextcloud-auto-backup") { [weak self] in
             expired = true
             self?.setPendingSyncDirty(true, walletAddress: walletAtStart)
+            markAtExpiry = self?.dirtyMarks
         }
         defer { background.end() }
 
@@ -641,7 +647,7 @@ final class NextcloudService: ObservableObject {
             }
             lastAutoSyncAt = now
             // it finished after all: what its expiry marked owed is done (audit 2026-12-07-3 L20)
-            if expired { setPendingSyncDirty(false, walletAddress: walletAtStart) }
+            if expired, markAtExpiry == dirtyMarks { setPendingSyncDirty(false, walletAddress: walletAtStart) }
             AppLog.log("%@", "[Nextcloud] Automatic sync merged the contacts")
         } catch {
             setPendingSyncDirty(true, walletAddress: walletAtStart)
@@ -652,7 +658,11 @@ final class NextcloudService: ObservableObject {
     /// Writes the dirty flag against a SNAPSHOTTED wallet's scoped key (never the current
     /// one - the wallet may have switched mid-flight) and keeps the in-memory mirror in step
     /// when that wallet is still active.
+    /// How many times anything marked a sync owed (L36).
+    private var dirtyMarks = 0
+
     private func setPendingSyncDirty(_ dirty: Bool, walletAddress: String) {
+        if dirty { dirtyMarks &+= 1 }
         let key = "\(Self.pendingSyncKey)_\(KeychainService.walletHashSuffix(walletAddress))"
         UserDefaults.standard.set(dirty, forKey: key)
         if currentWalletAddress == walletAddress {

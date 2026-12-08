@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "此发送在等待时发生了变化。未发送任何内容：请检查后再次轻点“发送”。";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "未确认：网络没有响应。它仍可能成功。再次轻点“发送”会重新发送同一笔交易，因此不会重复付款。";
 "K couldn't tell whether this request went out." = "K 无法确定此请求是否已发出。";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "礼物仍在发送中。请稍后再试。";
+"Your gift's link is waiting in the chat you made it in." = "礼物链接已放在你创建它的聊天中。";
+"This is the address you're paying. Pick another one to send from." = "这是你要付款的地址。请选择另一个地址来发送。";
+"Switches the time period" = "切换时间段";

@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "Kiriman ini berubah selama menunggu. Tidak ada yang terkirim: periksa lalu ketuk Kirim lagi.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "Belum dikonfirmasi: jaringan tidak menjawab. Mungkin tetap terkirim. Ketuk Kirim lagi untuk mengirim ulang transaksi yang sama, jadi tidak bisa terbayar dua kali.";
 "K couldn't tell whether this request went out." = "K tidak bisa memastikan apakah permintaan ini terkirim.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "Hadiah masih sedang dikirim. Coba lagi sebentar lagi.";
+"Your gift's link is waiting in the chat you made it in." = "Tautan hadiahmu menunggu di obrolan tempat kamu membuatnya.";
+"This is the address you're paying. Pick another one to send from." = "Ini alamat yang kamu bayar. Pilih alamat lain untuk mengirim.";
+"Switches the time period" = "Mengganti rentang waktu";

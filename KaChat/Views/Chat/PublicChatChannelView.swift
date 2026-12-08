@@ -140,6 +140,8 @@ struct PublicChatChannelView: View {
     /// The text fee already said yes to: Send doesn't ask again (audit 2026-12-08-3 M1). The question came from Send:
     /// "Use It" sends.
     @State private var acceptedTextScale: Double?
+    /// The text Send was tapped with while a speed's estimate was still being worked out (audit 2026-12-08-6 M2).
+    @State private var sendAfterEstimateText: String?
     @State private var highFeeFromSend = false
 
     /// No speed names what's set: none is lit (audit 2026-12-08-3 L6).
@@ -285,6 +287,17 @@ struct PublicChatChannelView: View {
         }
         .onChange(of: feeEstimateSompi) { estimate in
             if feeOverrideSompi == nil, !isVoiceNoteActive, let estimate { messageBaseFeeSompi = estimate }
+        }
+        // the estimate a waiting Send needed is in (M2)
+        .onChange(of: isEstimatingFee) { estimating in
+            guard !estimating, let tapped = sendAfterEstimateText else { return }
+            sendAfterEstimateText = nil
+            guard messageText.trimmingCharacters(in: .whitespacesAndNewlines) == tapped, textFeeScale > 1.0001 else { return }
+            if feeEstimateSompi != nil {
+                DispatchQueue.main.async { send() }
+            } else {
+                showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."))
+            }
         }
         .onChange(of: isVoiceNoteActive) { _ in
             voiceFeeScale = 1
@@ -1588,6 +1601,14 @@ struct PublicChatChannelView: View {
     private func send() {
         let trimmed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // a speed with no current estimate: Send waits for it, so the question is about the real fee (M2)
+        if publicChatService.editTarget(inChannel: channelName) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
+           isEstimatingFee || feeEstimateSompi == nil {
+            sendAfterEstimateText = trimmed
+            if !isEstimatingFee { scheduleFeeEstimate(for: messageText, force: true) }
+            return
+        }
+        sendAfterEstimateText = nil
         // a speed whose fee grew past the limit with the text: asked now, at Send (audit 2026-12-08-2 M3)
         if publicChatService.editTarget(inChannel: channelName) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
            let base = feeEstimateSompi, FeeSpeed.scaled(base, textFeeScale) > MessageFeeLimit.warnSompi,

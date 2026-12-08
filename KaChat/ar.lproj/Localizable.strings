@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "تغيّر هذا الإرسال أثناء انتظاره. لم يُرسَل شيء: راجعه واضغط إرسال مرة أخرى.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "لم يتم التأكيد: لم تستجب الشبكة. قد يتم الإرسال رغم ذلك. اضغط إرسال مرة أخرى لإعادة إرسال المعاملة نفسها، فلا يمكن الدفع مرتين.";
 "K couldn't tell whether this request went out." = "لم يتمكن K من معرفة ما إذا كان هذا الطلب قد أُرسل.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "لا تزال هدية قيد الإرسال. حاول مرة أخرى بعد لحظة.";
+"Your gift's link is waiting in the chat you made it in." = "رابط هديتك بانتظارك في المحادثة التي أنشأتها فيها.";
+"This is the address you're paying. Pick another one to send from." = "هذا هو العنوان الذي تدفع إليه. اختر عنوانًا آخر للإرسال منه.";
+"Switches the time period" = "يبدّل الفترة الزمنية";

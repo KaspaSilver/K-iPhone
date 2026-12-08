@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "待機中にこの送信内容が変わりました。何も送信されていません。確認して、もう一度「送信」をタップしてください。";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "未確認：ネットワークが応答しませんでした。まだ届く可能性があります。もう一度「送信」をタップすると同じ取引が再送されるため、二重に支払われることはありません。";
 "K couldn't tell whether this request went out." = "このリクエストが送信されたかどうか、Kでは確認できませんでした。";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "ギフトをまだ送信中です。少ししてからもう一度お試しください。";
+"Your gift's link is waiting in the chat you made it in." = "ギフトのリンクは、作成したチャットに入っています。";
+"This is the address you're paying. Pick another one to send from." = "これは支払い先のアドレスです。送金元には別のアドレスを選んでください。";
+"Switches the time period" = "期間を切り替えます";

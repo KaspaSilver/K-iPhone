@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "الإرسال ده اتغيّر وهو مستني. ماتبعتش حاجة: راجعه ودوس إرسال تاني.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "ماتأكدش: الشبكة ماردتش. ممكن يعدّي برضه. دوس إرسال تاني يبعت نفس المعاملة، فمش هتدفع مرتين.";
 "K couldn't tell whether this request went out." = "K ماقدرش يعرف إذا كان الطلب ده اتبعت ولا لأ.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "لسه في هدية بتتبعت. جرّب تاني بعد شوية.";
+"Your gift's link is waiting in the chat you made it in." = "لينك هديتك مستنيك في الشات اللي عملتها فيه.";
+"This is the address you're paying. Pick another one to send from." = "ده العنوان اللي إنت بتدفع له. اختار عنوان تاني تبعت منه.";
+"Switches the time period" = "بيغيّر الفترة الزمنية";

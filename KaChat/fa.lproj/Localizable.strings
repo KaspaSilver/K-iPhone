@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "این ارسال در حین انتظار تغییر کرد. چیزی ارسال نشد: آن را بررسی کنید و دوباره روی ارسال بزنید.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "تأیید نشد: شبکه پاسخ نداد. ممکن است همچنان انجام شود. برای ارسال دوباره همان تراکنش دوباره روی ارسال بزنید، تا دو بار پرداخت نشود.";
 "K couldn't tell whether this request went out." = "K نتوانست تشخیص دهد که این درخواست ارسال شده است یا نه.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "یک هدیه هنوز در حال ارسال است. چند لحظه دیگر دوباره امتحان کنید.";
+"Your gift's link is waiting in the chat you made it in." = "لینک هدیه‌تان در گفتگویی که آن را ساختید منتظر است.";
+"This is the address you're paying. Pick another one to send from." = "این همان آدرسی است که به آن پرداخت می‌کنید. آدرس دیگری را برای ارسال انتخاب کنید.";
+"Switches the time period" = "بازه زمانی را تغییر می‌دهد";

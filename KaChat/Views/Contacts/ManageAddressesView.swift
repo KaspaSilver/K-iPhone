@@ -593,7 +593,8 @@ struct ManageAddressesView: View {
         func stillOwner() -> Bool { owner != nil && walletManager.currentWallet?.publicAddress == owner }
         let baseEntries = await walletManager.getSpendingAddressList()
         guard stillOwner() else { return }
-        let unknownBalances = walletManager.unknownSpendingBalances()
+        // the list's own flags, never another read's (audit 2026-12-08-6 L20)
+        let unknownBalances = Set(baseEntries.filter { $0.balanceUnknown == true }.map(\.address))
         if unknownBalanceAddresses != unknownBalances { unknownBalanceAddresses = unknownBalances }
 
         // Resolve everything answerable WITHOUT a network probe before the rows paint:
@@ -733,8 +734,10 @@ struct ManageAddressesView: View {
             return
         }
         // a live read: the rows' balances may have come from the saved list
-        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(candidates.map(\.address)),
-              stillOwner() else { return }
+        // a node's answer: the REST API alone can lag a new coin, and this hides for good (audit 2026-12-08-6 L16)
+        guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(candidates.map(\.address)),
+              !read.fromRest, stillOwner() else { return }
+        let utxos = read.utxos
         let funded = Set(utxos.map { $0.address.lowercased() })
         let tokens = TokenWallet.shared
         let held = await tokens.freshHoldingIndices(of: .kusdt)
@@ -2751,9 +2754,8 @@ private struct SpendingAddressVisibilityView: View {
         // Hidden addresses count too: their Kaspa is still in the account's total.
         let balance = chain.reduce(quantum ? 0 : walletManager.currentWallet?.balanceSompi ?? 0) { $0.addingSaturated($1.balanceSompi) }
         // any part unknown (the read failed, nothing saved): "--", never a partial sum (audit 2026-11-29)
-        let unknown = walletManager.unknownSpendingBalances()
         let balanceKnown = (quantum || walletManager.currentWallet?.balanceSompi != nil)
-            && !chain.contains(where: { unknown.contains($0.address) })
+            && !chain.contains(where: { $0.balanceUnknown == true })
         return NavigationLink {
             AddressVisibilityChainList(quantum: quantum, entries: $entries, isLoading: isLoading)
         } label: {

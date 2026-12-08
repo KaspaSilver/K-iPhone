@@ -253,13 +253,16 @@ enum TrestlyTrade {
     private static func coinsClearOfK(address: String, settleHeld: Bool = false) async throws -> [String] {
         var waits = 0
         while true {
-            guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else {
+            // the REST API alone can't say a scheduled post's coin is here: read as no answer (audit 2026-12-08-6 L18)
+            let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address])
+            guard let read, !read.fromRest else {
                 let scheduled = KaPostsScheduledStore.shared.entries.contains { $0.status == .scheduled }
                 guard !scheduled else {
                     throw ProviderError(code: Code.busy, message: AppLocalization.string("K couldn't read this address's coins to check them before the trade. Nothing was sent. Try again in a moment."))
                 }
                 return []
             }
+            let utxos = read.utxos
             if KaPostsScheduledStore.filterReserved(utxos).count != utxos.count {
                 throw ProviderError(code: Code.busy, message: AppLocalization.string("A scheduled post is holding coins on this address until it posts. Nothing was sent. Trade from another address, or after the post goes out."))
             }

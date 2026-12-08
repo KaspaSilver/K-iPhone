@@ -1027,6 +1027,9 @@ struct WithdrawKaspaView: View {
 
     /// The gift's link and address, made again whenever its day changes.
     @State private var gift: KaspaGiftDraft?
+    /// The account the gift's draft was made for: its keys are that account's, so no other account's Kaspa funds it
+    /// (audit 2026-12-08-6 M1).
+    @State private var giftOwner: String?
     /// The send a rule put on hold: what the last screen says about it.
     @State private var ruleHold: WaitingPeriodManager.Hold?
     /// How long they have to open it, or the day picked instead.
@@ -1312,10 +1315,11 @@ struct WithdrawKaspaView: View {
                     return
                 }
                 guard let address = source.address else { return }
-                // A failed read says nothing about the balance: left unknown, not shown as 0.
-                let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
-                guard !Task.isCancelled, let utxos else { return }
-                sourceBalanceSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                // A failed read says nothing about the balance: left unknown, not shown as 0; nor an empty answer only the
+                // REST API gave (audit 2026-12-08-6 L6)
+                guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]), !Task.isCancelled,
+                      !(read.fromRest && read.utxos.isEmpty) else { return }
+                sourceBalanceSompi = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             }
             .onChange(of: feeTier) { _ in
                 customExtraFeeSompi = nil
@@ -1740,7 +1744,7 @@ struct WithdrawKaspaView: View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .from).map { back in { go(to: back) } },
                        onCancel: { close() },
-                       canContinue: !(choosingFrom && source == .chatting), compact: inlineChat) {
+                       canContinue: !(choosingFrom && source == .chatting) && !sendsToItself, compact: inlineChat) {
             go(to: .amount)
         } content: {
             ScrollView {
@@ -1754,6 +1758,11 @@ struct WithdrawKaspaView: View {
                         SelectablePill(title: "Choose an Address", selected: choosingFrom) {
                             choosingFrom = true
                         }
+                    }
+                    if sendsToItself {
+                        Text("This is the address you're paying. Pick another one to send from.")
+                            .font(.footnote)
+                            .foregroundColor(.orange)
                     }
                     if choosingFrom {
                         Text("Pick which of your addresses the Kaspa leaves from.")
@@ -2160,6 +2169,18 @@ struct WithdrawKaspaView: View {
         // the exact amount is what's sent; the field shows it in whichever unit it is in
         amountInput = request.amountText
         _ = fiatAmountState.setMaxSompi(request.amountSompi, priceInCurrency: priceModel.currentPriceUsd)
+        // a request to the Chatting Address itself (kUSDT's top-up there): it can't be paid from there, so From starts on
+        // the list (audit 2026-12-08-6 L7)
+        if source == .chatting, lockedSource == nil,
+           request.address.lowercased() == WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            choosingFrom = true
+        }
+    }
+
+    /// From is the address being paid: a send to itself, a fee for nothing (audit 2026-12-08-6 L7).
+    private var sendsToItself: Bool {
+        guard let from = source.address?.lowercased() else { return false }
+        return from == effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
     /// Use one service's answer (the priority one, or a pick from "Other domains").
@@ -2318,6 +2339,7 @@ struct WithdrawKaspaView: View {
         }
         errorMessage = nil
         gift = draft
+        giftOwner = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         giftAddressChecked = false
         return true
     }
@@ -2325,8 +2347,13 @@ struct WithdrawKaspaView: View {
     private func send() {
         // one send at a time: a second swipe or activation must never build a second transaction
         guard let amountSompi, !isSending else { return }
-        // a gift only ever goes to the address made for it
+        // a gift only ever goes to the address made for it, from the account it was made for (audit 2026-12-08-6 M1)
         guard !isGift || gift != nil else { return }
+        if isGift, giftOwner != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+            Haptics.error()
+            errorMessage = AppLocalization.string("This address isn't part of the account you're signed in to.")
+            return
+        }
         // left on the Review until a gift for a few minutes was nearly over: its time starts again, before the check
         // below, so the new address is checked too (audit 2026-12-06 L13)
         if !giftAddressChecked, let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2 {
@@ -2368,8 +2395,8 @@ struct WithdrawKaspaView: View {
                     draft = next
                 }
                 // the panel closed by the chat while it checked: nothing goes (audit 2026-12-08-4 H2), and nothing is left
-                // spinning (2026-12-08-5 H1)
-                guard !sendGuard.cancelled else {
+                // spinning (2026-12-08-5 H1); nor from another account than the gift's (2026-12-08-6 M1)
+                guard !sendGuard.cancelled, giftOwner == WalletManager.shared.currentWallet?.publicAddress.lowercased() else {
                     isSending = false
                     sendGuard.isSending = false
                     return
@@ -2554,6 +2581,26 @@ final class GiftSendGuard {
     var cancelled = false
     /// A send (its address check included) runs.
     var isSending = false
+}
+
+/// A 1:1 chat screen's gift link waiting for its composer: whether the screen is in view, and the link held. A box, so a
+/// gift finishing after the screen went (Back mid-send) still lands: placed when the screen comes back, else in the
+/// chat's draft once the screen is gone for good (audit 2026-12-08-6 M1, L3).
+final class ChatGiftLinkHold {
+    var onScreen = false
+    var pending: (chat: String, url: String)?
+
+    deinit {
+        guard let pending else { return }
+        Task { @MainActor in ChatGiftLinkHold.appendToDraft(pending.url, chat: pending.chat) }
+    }
+
+    /// The link at the end of the chat's saved draft, once.
+    @MainActor static func appendToDraft(_ url: String, chat: String) {
+        let draft = ChatService.shared.draft(for: chat).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !draft.contains(url) else { return }
+        ChatService.shared.setDraft(draft.isEmpty ? url : draft + "\n" + url, for: chat)
+    }
 }
 
 enum ProfileQRCodeCache {

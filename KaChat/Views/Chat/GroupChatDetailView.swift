@@ -271,6 +271,9 @@ struct GroupChatDetailView: View {
     /// The text fee already said yes to: Send doesn't ask again (audit 2026-12-08-3 M1). The question came from Send:
     /// "Use It" sends.
     @State private var acceptedTextScale: Double?
+    /// The text Send was tapped with while a speed's estimate was still being worked out: it goes once the estimate is
+    /// in, so "Use a High Fee?" is asked about the real fee (audit 2026-12-08-6 M2, as 1:1's).
+    @State private var sendAfterEstimateText: String?
     @State private var highFeeFromSend = false
 
     /// No speed names what's set (a typed fee, Edit spread over parts): none is lit (audit 2026-12-08-3 L6).
@@ -973,6 +976,17 @@ struct GroupChatDetailView: View {
         }
         .onChange(of: feeEstimateSompi) { estimate in
             if feeOverrideSompi == nil, !isVoiceNoteActive, pendingPhotoImage == nil, let estimate { messageBaseFeeSompi = estimate }
+        }
+        // the estimate a waiting Send needed is in: it goes with the text it was tapped with, else quietly not (M2)
+        .onChange(of: isEstimatingFee) { estimating in
+            guard !estimating, let tapped = sendAfterEstimateText else { return }
+            sendAfterEstimateText = nil
+            guard draft.trimmingCharacters(in: .whitespacesAndNewlines) == tapped, textFeeScale > 1.0001 else { return }
+            if feeEstimateSompi != nil {
+                DispatchQueue.main.async { send() }
+            } else {
+                errorMessage = AppLocalization.string("Couldn't reach the network. Try again in a moment.")
+            }
         }
         .onChange(of: isVoiceNoteActive) { _ in
             voiceFeeScale = 1
@@ -2260,6 +2274,14 @@ struct GroupChatDetailView: View {
     private func send() {
         let text = encodeMentions(draft.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !text.isEmpty else { return }
+        // a speed with no current estimate (one being worked out, or none): Send waits for it (M2)
+        if groupChatService.editing(in: group.id) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
+           isEstimatingFee || feeEstimateSompi == nil {
+            sendAfterEstimateText = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !isEstimatingFee { scheduleTextFeeEstimate(for: draft, force: true) }
+            return
+        }
+        sendAfterEstimateText = nil
         // a speed whose fee grew past the limit with the text: asked before anything is cleared, so the text stays (audit
         // 2026-12-08-2 M3, 2026-12-08-3 M2); one already said yes to isn't asked again (M1)
         if groupChatService.editing(in: group.id) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,

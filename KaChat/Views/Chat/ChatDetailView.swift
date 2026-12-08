@@ -201,9 +201,14 @@ struct ChatDetailView: View {
     @State private var giftGuard = GiftSendGuard()
     /// A gift's link that came while the composer held something else (a staged payment, a kUSDT card, an edit): added
     /// once it's free, never as a memo or into an edit (M3).
-    @State private var pendingGiftLink: (chat: String, url: String)?
+    @State private var giftHold = ChatGiftLinkHold()
+    private var pendingGiftLink: (chat: String, url: String)? {
+        get { giftHold.pending }
+        nonmutating set { giftHold.pending = newValue }
+    }
     /// A kUSDT transfer built on its Review, waiting in the message bubble as a card; the Send arrow sends it.
-    @State private var stagedToken: StagedTokenSend?
+    /// One per chat (audit 2026-12-08-6 L2): staging in one chat never replaces another's, a lost answer's above all.
+    @State private var stagedTokens: [String: StagedTokenSend] = [:]
     @State private var isSendingToken = false
     /// Which kUSDT panel is up: a new one each time it opens (L3).
     @State private var tokenPanelID = UUID()
@@ -1050,7 +1055,7 @@ struct ChatDetailView: View {
                         }
                         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tokenPanel?.id)
                         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: giftPanelShown)
-                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: stagedToken?.prepared.txid)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: stagedTokenHere?.prepared.txid)
                         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: showPaymentSheet)
                         .animation(.spring(response: 0.35, dampingFraction: 0.9), value: paymentStaged)
                         // the payment's state is watched whether its steps show or it waits in the composer
@@ -1153,7 +1158,12 @@ struct ChatDetailView: View {
                         // never under a gift still going out (audit 2026-12-08-5 M3)
                         if focused {
                             tokenPanel = nil
-                            if !giftGuard.isSending { closeGiftPanel() }
+                            // a gift going out keeps its panel, and the keyboard never stacks over it (audit 2026-12-08-6 L4)
+                            if giftGuard.isSending, giftPanelShown {
+                                isMessageFocused = false
+                                return
+                            }
+                            closeGiftPanel()
                         }
                         if focused {
                             pinToBottomThroughKeyboardTransition()
@@ -1328,6 +1338,10 @@ struct ChatDetailView: View {
                 .presentationDetents([.large])
                 .sendKaspaSheetSizing()
                 .interactiveDismissDisabled(isSendingPayment)
+                .highFeeQuestion(isPresented: pendingHighPaymentFee != nil && showPaymentSheet && paymentInFullSheet,
+                                 note: AppLocalization.string("This is much more than the network needs."),
+                                 onUse: usePendingPaymentFee,
+                                 onCancel: { pendingHighPaymentFee = nil })
                 // UTXO Selection from the sheet's Review: presented by the sheet itself, the only place it can come up
                 // (audit 2026-12-08-3 M5)
                 .sheet(isPresented: $showPaymentCoinControl) {
@@ -1420,15 +1434,10 @@ struct ChatDetailView: View {
         .highFeeQuestion(isPresented: pendingHighFeeSompi != nil, note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))),
                          onUse: highFeeUse, onCancel: highFeeCancel)
         // a typed payment fee past 1 KAS: over the whole chat, never inside the clipped panel (audit 2026-12-08-5 L36)
-        .highFeeQuestion(isPresented: pendingHighPaymentFee != nil && showPaymentSheet,
+        // inside Message Requests' full sheet it's that sheet's own, never under it (audit 2026-12-08-6 L1)
+        .highFeeQuestion(isPresented: pendingHighPaymentFee != nil && showPaymentSheet && !paymentInFullSheet,
                          note: AppLocalization.string("This is much more than the network needs."),
-                         onUse: {
-                             if let typed = pendingHighPaymentFee, let base = paymentFeeSompi {
-                                 paymentCustomExtraFeeSompi = typed > base ? typed - base : 0
-                                 goToPaymentStep(paymentStaged ? .feeOptions : .review)
-                             }
-                             pendingHighPaymentFee = nil
-                         },
+                         onUse: usePendingPaymentFee,
                          onCancel: { pendingHighPaymentFee = nil })
         // a voice note's or photo's speed past 1 KAS in all (audit 2026-12-08 M4)
         .highFeeQuestion(isPresented: pendingHighScale != nil,
@@ -1490,6 +1499,9 @@ struct ChatDetailView: View {
             if messageText.isEmpty {
                 messageText = chatService.draft(for: contact.address)
             }
+            // a gift link that came while this chat wasn't in view goes in now (audit 2026-12-08-6 M1)
+            giftHold.onScreen = true
+            DispatchQueue.main.async { placePendingGiftLink() }
             attachPendingShareImageIfAvailable(for: contact.address)
             previousMessagesCount = messages.count
             // Mark conversation as read once when view appears
@@ -1521,6 +1533,8 @@ struct ChatDetailView: View {
             emojiPickerSheet(targetTxId: target.id)
         }
         .onDisappear {
+            // a gift finishing after this goes into the chat's draft, never a screen nobody sees (audit 2026-12-08-6 M1)
+            giftHold.onScreen = false
             // Take the keyboard down before this view goes. Popping with it still up leaves its
             // area behind as a black band over the chat list underneath.
             isMessageFocused = false
@@ -1596,7 +1610,12 @@ struct ChatDetailView: View {
             guard let newContact = target else { return }
             // a sheet that can't be swiped away (a funding send in kUSDT's panel, a send under way) is never torn down by a
             // swap; the chat waits as the route's pending one (audit 2026-12-08-5 L5)
-            guard TabSheets.canClose else { return }
+            guard TabSheets.canClose else {
+                // opened once the send is over, unless the person went elsewhere meanwhile (audit 2026-12-08-6 M9)
+                let info = notification.userInfo
+                TabSheets.whenFree("openChat") { NotificationCenter.default.post(name: .openChat, object: nil, userInfo: info) }
+                return
+            }
             // Dismiss any active sheet/fullScreenCover before swapping contacts - this view
             // instance is reused in place (no `.id()`, to preserve scroll position) rather than
             // torn down and rebuilt, so a still-presented modal whose content is scoped to the
@@ -1630,17 +1649,9 @@ struct ChatDetailView: View {
             // 2026-12-08-5 L1), shown only there
             tokenPanel = nil
             closeGiftPanel()
-            // a gift link held for the chat before goes with its text, saved as its draft below
-            if let pending = pendingGiftLink {
-                pendingGiftLink = nil
-                if pending.chat == contact.address {
-                    let typed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
-                    messageText = typed.isEmpty ? pending.url : typed + "\n" + pending.url
-                } else {
-                    let draft = chatService.draft(for: pending.chat).trimmingCharacters(in: .whitespacesAndNewlines)
-                    chatService.setDraft(draft.isEmpty ? pending.url : draft + "\n" + pending.url, for: pending.chat)
-                }
-            }
+            // a gift link held for the chat before goes into its draft, once that's saved below (audit 2026-12-08-6 L3)
+            let heldGiftLink = pendingGiftLink
+            pendingGiftLink = nil
             showPhotoQualitySheet = false
             paymentDetailMessage = nil
             plusPanel.close()
@@ -1656,6 +1667,7 @@ struct ChatDetailView: View {
                 chatService.clearDraft(for: contact.address)
                 chatService.cancelEditing()
             }
+            if let heldGiftLink { ChatGiftLinkHold.appendToDraft(heldGiftLink.url, chat: heldGiftLink.chat) }
             // a picker still up would hand its photo to the next person (audit 2026-12-04 M10)
             showPhotoPickerFromMenu = false
             showNextcloudPicker = false
@@ -2841,9 +2853,11 @@ struct ChatDetailView: View {
             defer { lookup.isReadingKaspa = false }
             let addresses = [account] + WalletManager.shared.allSpendingAddresses()
             // a failed read leaves the last figure (or "--"), never 0
-            if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(addresses),
+            // nor an empty answer only the REST API gave (audit 2026-12-08-6 L19)
+            if let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(addresses),
+               !(read.fromRest && read.utxos.isEmpty),
                WalletManager.shared.currentWallet?.publicAddress == account {
-                lookup.kaspaTotal = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                lookup.kaspaTotal = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
                 lookup.kaspaTotalFor = account
                 lookup.kaspaTotalAt = Date()
             }
@@ -3742,9 +3756,25 @@ struct ChatDetailView: View {
         // the gift's link goes in the message field, which a staged payment uses as its memo: the payment gives way, its
         // memo back as text (audit 2026-12-08-4 M6)
         if paymentStaged, !isSendingPayment { cancelStagedPayment() }
-        guard !paymentStaged, !giftGuard.isSending else { return }
+        guard !paymentStaged else { return }
+        guard !giftGuard.isSending else { return giftStillSending() }
         giftGuard = GiftSendGuard()
         withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { giftPanelShown = true }
+    }
+
+    /// "Use a High Fee?" said yes to for a typed payment fee.
+    private func usePendingPaymentFee() {
+        if let typed = pendingHighPaymentFee, let base = paymentFeeSompi {
+            paymentCustomExtraFeeSompi = typed > base ? typed - base : 0
+            goToPaymentStep(paymentStaged ? .feeOptions : .review)
+        }
+        pendingHighPaymentFee = nil
+    }
+
+    /// A choice that waits for the gift going out says so, never a tap that does nothing (audit 2026-12-08-6 L5).
+    private func giftStillSending() {
+        Haptics.error()
+        showToast(AppLocalization.string("A gift is still going out. Try again in a moment."), style: .error)
     }
 
     /// The gift panel goes: its guard says so to a send still running, which then reports to the chat (H1, M4).
@@ -3756,11 +3786,15 @@ struct ChatDetailView: View {
     /// The gift's link into the composer, or held until the composer is free of a payment, a kUSDT card or an edit (M3).
     private func placeGiftLink(_ url: String, chat: String) {
         guard contact.address == chat else {
-            let draft = chatService.draft(for: chat).trimmingCharacters(in: .whitespacesAndNewlines)
-            chatService.setDraft(draft.isEmpty ? url : draft + "\n" + url, for: chat)
+            ChatGiftLinkHold.appendToDraft(url, chat: chat)
+            // the chat on screen is another: said where the link went (audit 2026-12-08-6 L5)
+            if giftHold.onScreen { showToast(AppLocalization.string("Your gift's link is waiting in the chat you made it in.")) }
             return
         }
-        guard !paymentStaged, stagedTokenHere == nil, chatService.editing(in: contact.address) == nil else {
+        // held while this chat isn't in view (it goes in on appear, or into the draft if the screen is gone; audit
+        // 2026-12-08-6 M1), or while a Send waits for its estimate with the text it was tapped with (L9)
+        guard giftHold.onScreen, !sendAfterEstimate, !paymentStaged, stagedTokenHere == nil,
+              chatService.editing(in: contact.address) == nil else {
             pendingGiftLink = (chat, url)
             return
         }
@@ -3773,7 +3807,8 @@ struct ChatDetailView: View {
 
     /// A held gift link, once the composer is free.
     private func placePendingGiftLink() {
-        guard let pending = pendingGiftLink, pending.chat == contact.address, !paymentStaged, stagedTokenHere == nil,
+        guard let pending = pendingGiftLink, pending.chat == contact.address, giftHold.onScreen, !sendAfterEstimate,
+              !paymentStaged, stagedTokenHere == nil,
               chatService.editing(in: contact.address) == nil else { return }
         pendingGiftLink = nil
         placeGiftLink(pending.url, chat: pending.chat)
@@ -3781,7 +3816,8 @@ struct ChatDetailView: View {
 
     private func openTokenPanel(_ token: WalletToken) {
         // never over a gift still going out: its panel stays until it's done (M3)
-        guard !isSendingToken, !giftGuard.isSending else { return }
+        guard !isSendingToken else { return }
+        guard !giftGuard.isSending else { return giftStillSending() }
         isMessageFocused = false
         showPaymentSheet = false
         closeGiftPanel()
@@ -3842,17 +3878,23 @@ struct ChatDetailView: View {
         // only for the chat on screen, from a panel still open: a build that finished after Cancel or a swap is dropped
         // (audit 2026-12-08-4 M8)
         guard tokenPanel != nil, !isSendingToken, prepared.recipient.lowercased() == contact.address.lowercased() else { return }
+        // never over this chat's card whose answer was lost: Send resends that one first (audit 2026-12-08-6 L2)
+        if stagedTokenHere?.outcomeUnknown == true {
+            showToast(AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice."), style: .error)
+            return
+        }
         if paymentStaged { cancelStagedPayment() }
-        stagedToken = StagedTokenSend(chat: contact.address.lowercased(), token: token, prepared: prepared)
+        stagedTokens[contact.address.lowercased()] = StagedTokenSend(chat: contact.address.lowercased(), token: token, prepared: prepared)
     }
 
     /// The Send arrow with kUSDT staged: the transfer goes (built again if it waited past two minutes, never paying more),
     /// the chat gets its bubble and notice, and anything typed goes after it as a message.
     private func sendStagedToken() {
-        guard var staged = stagedToken, !isSendingToken,
+        guard var staged = stagedTokenHere, !isSendingToken,
               // the chat it was built in, paying that person (H3)
               staged.chat == contact.address.lowercased(), staged.prepared.recipient.lowercased() == staged.chat else { return }
         let recipient = contact
+        let chatKey = staged.chat
         let owner = walletManager.currentWallet?.publicAddress
         isSendingToken = true
         isMessageFocused = false
@@ -3867,16 +3909,16 @@ struct ChatDetailView: View {
                     guard walletManager.currentWallet?.publicAddress == owner else { return }
                     // only what the card showed: a costlier rebuild waits for a look (Kaspa sends refuse this too)
                     if rebuilt.fee > built.fee || rebuilt.kasToRecipient != built.kasToRecipient || rebuilt.feeFromTokenKas != built.feeFromTokenKas {
-                        if stagedToken?.prepared.txid == built.txid {
-                            stagedToken?.prepared = rebuilt
-                            stagedToken?.needsRebuild = false
+                        if stagedTokens[chatKey]?.prepared.txid == built.txid {
+                            stagedTokens[chatKey]?.prepared = rebuilt
+                            stagedTokens[chatKey]?.needsRebuild = false
                         }
                         showToast(AppLocalization.string("This send changed while it waited. Nothing was sent: check it and tap Send again."), style: .error)
                         return
                     }
                     staged.prepared = rebuilt
                     staged.needsRebuild = false
-                    if stagedToken?.prepared.txid == built.txid { stagedToken = staged }
+                    if stagedTokens[chatKey]?.prepared.txid == built.txid { stagedTokens[chatKey] = staged }
                 } catch {
                     showToast(UserFacingError.message(for: error), style: .error)
                     return
@@ -3888,7 +3930,7 @@ struct ChatDetailView: View {
                 // the recipient's coin is output 0; recorded under the account that sent it (R5)
                 chatService.recordTokenPayment(to: recipient, token: staged.token, txId: txid, index: 0, amount: prepared.amount, owner: owner)
                 Haptics.success()
-                if stagedToken?.prepared.txid == prepared.txid { stagedToken = nil }
+                if stagedTokens[chatKey]?.prepared.txid == prepared.txid { stagedTokens[chatKey] = nil }
                 // anything typed beside it goes now, as a message, in this chat only
                 // never a staged payment's memo (audit 2026-12-08-5 M5)
                 if contact.address == recipient.address, !paymentStaged, chatService.editing(in: contact.address) == nil,
@@ -3897,7 +3939,7 @@ struct ChatDetailView: View {
                 }
             } catch is SendOutcomeUnknownError {
                 // It may have landed: Send goes again with this same transaction, and the chat gets its bubble if it did
-                if stagedToken?.prepared.txid == prepared.txid { stagedToken?.outcomeUnknown = true }
+                if stagedTokens[chatKey]?.prepared.txid == prepared.txid { stagedTokens[chatKey]?.outcomeUnknown = true }
                 let token = staged.token, txid = prepared.txid, amount = prepared.amount
                 Task { @MainActor in
                     for _ in 0..<18 {
@@ -3907,7 +3949,7 @@ struct ChatDetailView: View {
                         if let tx = await ChatService.shared.fetchFullTransaction(txId: txid, resolvePrevious: false), tx.isAccepted == true {
                             guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
                             ChatService.shared.recordTokenPayment(to: recipient, token: token, txId: txid, index: 0, amount: amount, owner: owner)
-                            if stagedToken?.prepared.txid == txid { stagedToken = nil }
+                            if stagedTokens[chatKey]?.prepared.txid == txid { stagedTokens[chatKey] = nil }
                             return
                         }
                     }
@@ -3916,8 +3958,8 @@ struct ChatDetailView: View {
             } catch {
                 Haptics.error()
                 // a coin it spends went to another send meanwhile: built again on the next Send, never paying more (L2)
-                if ChatService.shared.shouldRetrySendError(error), stagedToken?.prepared.txid == prepared.txid {
-                    stagedToken?.needsRebuild = true
+                if ChatService.shared.shouldRetrySendError(error), stagedTokens[chatKey]?.prepared.txid == prepared.txid {
+                    stagedTokens[chatKey]?.needsRebuild = true
                 }
                 showToast(UserFacingError.message(for: error), style: .error)
             }
@@ -3951,10 +3993,11 @@ struct ChatDetailView: View {
             Spacer(minLength: 8)
             if isSendingToken {
                 ProgressView().controlSize(.small)
-            } else {
+            } else if !staged.outcomeUnknown {
+                // no X on one whose answer was lost: it may have gone (audit 2026-12-08-6 L2)
                 Button {
                     Haptics.impact(.light)
-                    stagedToken = nil
+                    stagedTokens[staged.chat] = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.title3)
@@ -3991,8 +4034,7 @@ struct ChatDetailView: View {
 
     /// The staged kUSDT, if it's this chat's.
     private var stagedTokenHere: StagedTokenSend? {
-        guard let stagedToken, stagedToken.chat == contact.address.lowercased() else { return nil }
-        return stagedToken
+        stagedTokens[contact.address.lowercased()]
     }
 
     private func openPaymentSheet() {
@@ -4000,7 +4042,7 @@ struct ChatDetailView: View {
         guard !isSendingPayment else { return }
         // never over a gift still going out: its panel stays until it's done, and its link never becomes this payment's
         // memo (audit 2026-12-08-5 M3)
-        guard !giftGuard.isSending else { return }
+        guard !giftGuard.isSending else { return giftStillSending() }
         // one panel at a time under the composer
         tokenPanel = nil
         closeGiftPanel()
@@ -4140,8 +4182,11 @@ struct ChatDetailView: View {
             }
             // a held gift link once the composer is free (audit 2026-12-08-5 M3)
             .onChange(of: paymentStaged) { staged in if !staged { DispatchQueue.main.async { placePendingGiftLink() } } }
-            .onChange(of: stagedToken == nil) { gone in if gone { DispatchQueue.main.async { placePendingGiftLink() } } }
+            .onChange(of: stagedTokenHere == nil) { gone in if gone { DispatchQueue.main.async { placePendingGiftLink() } } }
             .onChange(of: messageText.isEmpty) { empty in if empty { DispatchQueue.main.async { placePendingGiftLink() } } }
+            // an edit ended (cancelled with the field already empty too), or a waiting Send went (audit 2026-12-08-6 L3, L9)
+            .onChange(of: chatService.editing(in: contact.address) == nil) { free in if free { DispatchQueue.main.async { placePendingGiftLink() } } }
+            .onChange(of: sendAfterEstimate) { waiting in if !waiting { DispatchQueue.main.async { placePendingGiftLink() } } }
             // the quality question gone without a pick: a later pick from the pill doesn't send at once (audit 2026-12-08 L3)
             .onChange(of: showPhotoQualitySheet) { shown in
                 if !shown { DispatchQueue.main.async { sendAfterQuality = false } }
@@ -4158,9 +4203,12 @@ struct ChatDetailView: View {
                 if !estimating, sendAfterEstimate, feeEstimateSompi != nil {
                     DispatchQueue.main.async { fireSendAfterEstimate() }
                 } else if !estimating, sendAfterEstimate {
-                    // no estimate came: said so, never a tap that does nothing (audit 2026-12-08-5 M5)
+                    // no estimate came: said so, never a tap that does nothing (audit 2026-12-08-5 M5); quietly when the
+                    // text changed meanwhile (2026-12-08-6 L13)
+                    let changed = messageText.trimmingCharacters(in: .whitespacesAndNewlines) != sendAfterEstimateText
                     sendAfterEstimate = false
                     sendAfterEstimateText = nil
+                    if changed { return }
                     showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error)
                 }
             }
@@ -4172,6 +4220,9 @@ struct ChatDetailView: View {
                 messageFeeTier = .normal
                 voiceFeeScale = 1
                 textFeeScale = 1
+                // a Send waiting for its speed's estimate was for the text mode (audit 2026-12-08-6 L13)
+                sendAfterEstimate = false
+                sendAfterEstimateText = nil
             }
             // from the chat; the full sheet presents its own (audit 2026-12-08-2 L7)
             .sheet(isPresented: Binding(get: { showPaymentCoinControl && !paymentInFullSheet },
@@ -4192,7 +4243,12 @@ struct ChatDetailView: View {
         // one card at a time: a staged kUSDT gives way
         // one card at a time here: this chat's staged kUSDT gives way, never one waiting to be resent (its answer was lost)
         // or another chat's (audit 2026-12-08-5 L1)
-        if !isSendingToken, let here = stagedTokenHere, !here.outcomeUnknown { stagedToken = nil }
+        if !isSendingToken, let here = stagedTokenHere, !here.outcomeUnknown { stagedTokens[here.chat] = nil }
+        // never beside one whose answer was lost: Send would resend that one, not this payment (audit 2026-12-08-6 L2)
+        guard stagedTokenHere == nil else {
+            showToast(AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice."), style: .error)
+            return
+        }
         paymentStaged = true
         paymentNote = String(messageText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxPaymentMemoLength))
         paymentError = nil
@@ -5745,6 +5801,9 @@ struct ChatDetailView: View {
     private func scheduleFeeEstimate(for text: String, force: Bool = false) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
+            // nothing left to send: a waiting Send gives up quietly (audit 2026-12-08-6 L13)
+            sendAfterEstimate = false
+            sendAfterEstimateText = nil
             feeEstimateTask?.cancel()
             feeEstimateLength = nil
             if feeEstimateSompi != nil { feeEstimateSompi = nil }

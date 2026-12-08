@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "Este envío cambió mientras esperaba. No se envió nada: revísalo y toca Enviar de nuevo.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "No confirmado: la red no respondió. Puede que aún se complete. Toca Enviar de nuevo para reenviar la misma transacción, así no se puede pagar dos veces.";
 "K couldn't tell whether this request went out." = "K no pudo saber si esta solicitud se envió.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "Todavía se está enviando un regalo. Inténtalo de nuevo en un momento.";
+"Your gift's link is waiting in the chat you made it in." = "El enlace de tu regalo te espera en el chat donde lo creaste.";
+"This is the address you're paying. Pick another one to send from." = "Esta es la dirección a la que pagas. Elige otra desde la que enviar.";
+"Switches the time period" = "Cambia el periodo de tiempo";

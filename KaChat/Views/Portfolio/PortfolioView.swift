@@ -828,7 +828,11 @@ private struct PortfolioRangePicker: View {
             // by position, not day count: YTD can equal 7, 30 or 90 days, and the cycle looped (audit 2026-12-08-5 L32)
             CycleCapsuleButton(options: Array(ranges.indices),
                                selection: Binding(get: {
-                                   if let picked, ranges.indices.contains(picked) { return picked }
+                                   // the pick only while it's the range shown: the other screen's picker may have moved
+                                   // it (audit 2026-12-08-6 L38)
+                                   if let picked, ranges.indices.contains(picked), ranges[picked].days == viewModel.priceRangeDays {
+                                       return picked
+                                   }
                                    return ranges.lastIndex(where: { $0.days == viewModel.priceRangeDays }) ?? ranges.count - 1
                                }, set: { index in
                                    picked = index
@@ -839,6 +843,9 @@ private struct PortfolioRangePicker: View {
                                hint: "Switches the time period")
             Spacer()
         }
+        // a range whose chart didn't load is asked for again each time this shows: the cycle always moves on, so a tap
+        // can't retry it (L38)
+        .onAppear { viewModel.setPriceRangeDays(viewModel.priceRangeDays) }
     }
 }
 

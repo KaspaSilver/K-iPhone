@@ -271,6 +271,9 @@ struct KaPostsView: View {
         let posterAddress: String
         /// When the text shown is an edit (ours this session, or one the indexer accepted).
         var editedAt: Date? = nil
+        /// The speed a post that failed for good was going at: out of `KaPostFeeChoice` (the next post of the same words
+        /// never takes it), back in on its Retry (audit 2026-12-08-6 M3).
+        var feeScale: Double? = nil
         /// When this session last put the post on the network (an edit's transaction landing);
         /// the sent checkmark counts its minute from here, not from the original post time.
         var sentAt: Date? = nil
@@ -845,6 +848,12 @@ struct KaPostsView: View {
     /// The bell, from a notification: over Profile itself, so Settings or a follow list open on it goes first
     /// (audit 2026-12-03 L10), as does a post.
     private func openBellFromRoute() {
+        // Settings or a sheet holding something that can't be swiped away (the backup steps, an NFC backup, a wipe): the
+        // bell waits for it, never popping it (audit 2026-12-08-6 M11)
+        guard TabSheets.canClose else {
+            TabSheets.whenFree("bellRoute") { openBellFromRoute() }
+            return
+        }
         NotificationsRoute.pending = false
         // Share or Edit Profile up: SwiftUI shows no second sheet, and the bell was lost (audit 2026-12-07 L16)
         let covered = showSettings || profileFollowListKind != nil || showShareProfile || showProfileEditor
@@ -3504,6 +3513,17 @@ struct KaPostsView: View {
     /// hit "UTXO already spent / none spendable" until the node indexes the previous change.
     /// Never after an unknown outcome: the first one may have landed. Never once the account
     /// that made the action (`owner`) isn't the open one: the retry would be signed by another.
+    /// A post that failed: its status, and unless it may have gone, its speed taken out of the queue and kept with it
+    /// for its Retry (audit 2026-12-08-6 M3).
+    private func failPost(_ id: UUID, text: String, error: Error) {
+        let status = Self.failureStatus(for: error)
+        let scale = status == .unconfirmed ? nil : KaPostFeeChoice.failed(for: text)
+        mutatePost(id: id) {
+            $0.deliveryStatus = status
+            if let scale { $0.feeScale = scale }
+        }
+    }
+
     private func submitWithUtxoRetry(owner: String, _ op: () async throws -> String) async throws -> String {
         var attempt = 0
         while true {
@@ -3551,7 +3571,7 @@ struct KaPostsView: View {
                         $0.deliveryStatus = .sent
                     }
                 } catch {
-                    mutatePost(id: localId) { $0.deliveryStatus = Self.failureStatus(for: error) }
+                    failPost(localId, text: text, error: error)
                     AppLog.log("[KaPosts] Post submit failed: %@", error.localizedDescription)
                 }
             }
@@ -3622,7 +3642,7 @@ struct KaPostsView: View {
                         extendSelfThreadChain(parentId: post.id, replyId: localReplyId)
                     }
                 } catch {
-                    mutatePost(id: localReplyId) { $0.deliveryStatus = Self.failureStatus(for: error) }
+                    failPost(localReplyId, text: trimmed, error: error)
                     AppLog.log("[KaPosts] Reply submit failed: %@", error.localizedDescription)
                 }
             }
@@ -4384,7 +4404,7 @@ struct KaPostsView: View {
                 }
             } catch {
                 if let localQuoteId {
-                    mutatePost(id: localQuoteId) { $0.deliveryStatus = Self.failureStatus(for: error) }
+                    failPost(localQuoteId, text: text ?? "", error: error)
                 }
                 AppLog.log("[KaPosts] Quote/repost submit failed: %@", error.localizedDescription)
                 if error is SendOutcomeUnknownError {
@@ -4493,7 +4513,12 @@ struct KaPostsView: View {
             actionError = KaPostsAPIClient.KaPostsAPIError.accountChanged.localizedDescription
             return
         }
-        mutatePost(id: post.id) { $0.deliveryStatus = .pending }
+        mutatePost(id: post.id) {
+            $0.deliveryStatus = .pending
+            $0.feeScale = nil
+        }
+        // its own speed, back in line for this try (M3)
+        if let scale = post.feeScale { KaPostFeeChoice.set(scale, for: post.text) }
         Task {
             do {
                 let txId: String
@@ -4538,7 +4563,7 @@ struct KaPostsView: View {
                     $0.deliveryStatus = .sent
                 }
             } catch {
-                mutatePost(id: post.id) { $0.deliveryStatus = Self.failureStatus(for: error) }
+                failPost(post.id, text: post.text, error: error)
                 AppLog.log("[KaPosts] Retry failed: %@", error.localizedDescription)
             }
         }
@@ -6517,7 +6542,7 @@ struct KaPostsView: View {
                         $0.deliveryStatus = .sent
                     }
                 } catch {
-                    mutatePost(id: localId) { $0.deliveryStatus = Self.failureStatus(for: error) }
+                    failPost(localId, text: question, error: error)
                     AppLog.log("[KaPosts] Poll submit failed: %@", error.localizedDescription)
                 }
             }
@@ -9144,6 +9169,9 @@ struct KaPostTipFlow: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var walletManager = WalletManager.shared
     @ObservedObject private var tokens = TokenWallet.shared
+    /// What Tips From holds, when it's a spending address: the Kaspa row shows what a tip is paid from (audit 2026-12-08-6
+    /// L40). nil while unknown.
+    @State private var tipSourceSompi: UInt64?
     @State private var choice: KaPostsTipAsset?
 
     init(address: String, displayName: String, tip: KaPostTip?, initialError: String?,
@@ -9189,7 +9217,8 @@ struct KaPostTipFlow: View {
                         ),
                         title: Text(verbatim: "Kaspa"),
                         subtitle: KaspaUnit.symbol,
-                        amount: walletManager.currentWallet?.balanceSompi.map(KaspaUnit.amount)
+                        amount: (KaPostsTipSourceStore.shared.index == nil ? walletManager.currentWallet?.balanceSompi : tipSourceSompi)
+                            .map(KaspaUnit.amount)
                     ) { pick(.kaspa) }
                     option(
                         icon: AnyView(TokenIcon(token: .kusdt, size: 44)),
@@ -9209,6 +9238,12 @@ struct KaPostTipFlow: View {
         }
         .background(Color(.systemBackground))
         .task { await tokens.refreshIfStale() }
+        .task {
+            guard let index = KaPostsTipSourceStore.shared.index, let address = WalletManager.shared.spendingAddress(at: index),
+                  let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]),
+                  !(read.fromRest && read.utxos.isEmpty) else { return }
+            tipSourceSompi = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        }
         .safeAreaInset(edge: .bottom) {
             Button { dismiss() } label: {
                 Text("Cancel")

@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "השליחה הזו השתנתה בזמן שחיכתה. שום דבר לא נשלח: בדקו אותה והקישו שוב על שליחה.";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "לא אושר: הרשת לא ענתה. ייתכן שהיא עדיין תעבור. הקישו שוב על שליחה כדי לשלוח שוב את אותה העסקה, כך שלא ניתן לשלם פעמיים.";
 "K couldn't tell whether this request went out." = "K לא הצליחה לדעת אם הבקשה הזו נשלחה.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "מתנה עדיין נשלחת. נסו שוב בעוד רגע.";
+"Your gift's link is waiting in the chat you made it in." = "הקישור למתנה שלך ממתין בצ'אט שבו יצרת אותה.";
+"This is the address you're paying. Pick another one to send from." = "זו הכתובת שאליה אתה משלם. בחר כתובת אחרת לשליחה.";
+"Switches the time period" = "מחליף את פרק הזמן";

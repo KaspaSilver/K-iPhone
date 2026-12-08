@@ -223,6 +223,8 @@ struct ArcadePlayView: View {
                 finished = nil
             })
             .interactiveDismissDisabled()
+            // the game-over card sends nothing: a route may close it (audit 2026-12-08-6 L31)
+            .idleSendSheet(busy: false)
         }
         // Share to KaPost stays in KaPlay (owner, 2026-11-24): KaPost's composer slides up over
         // the game with the post written. Post sends it; the X closes it. Either way the game

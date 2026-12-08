@@ -827,7 +827,8 @@ struct ColdStorageDetailView: View {
         .sheet(item: $qrTarget) { entry in
             ColdStorageAddressQRView(entry: entry)
         }
-        .sheet(item: $sendTarget) { entry in
+        // however it closes (Done, or a route after Sent), the balances are read again (audit 2026-12-08-6 L39)
+        .sheet(item: $sendTarget, onDismiss: { Task { await loadEntries() } }) { entry in
             ColdSendFlowView(fromAddress: entry.address, availableBalanceSompi: entry.balanceSompi) {
                 Task { await loadEntries() }
             }
@@ -1300,6 +1301,14 @@ private struct ColdSendFlowView: View {
     }
 
     @State private var step: Step = .form
+
+    /// The KasSigner is signing it, or its signed reply waits to be sent (L39).
+    private var isMidSigning: Bool {
+        switch step {
+        case .showingQR, .scanning, .signed: return true
+        default: return false
+        }
+    }
     /// The signed transaction going out (the swipe-up), and how it went.
     @State private var isBroadcasting = false
     @State private var broadcastError: String?
@@ -1482,6 +1491,9 @@ private struct ColdSendFlowView: View {
             }
             // Every screen draws its own header.
             .toolbar(.hidden, for: .navigationBar)
+            // while the KasSigner signs (its QR shown, its reply scanned, the signed one waiting to go): never swiped
+            // away, and a route never closes it, so the unsigned transaction isn't lost mid-signing (L39)
+            .interactiveDismissDisabled(isMidSigning)
             .task {
                 liveFeeRateSompiPerGram = await ColdStorageSendEngine.fetchQuotedFeeRateSompiPerGram()
                 if isCompoundMode {

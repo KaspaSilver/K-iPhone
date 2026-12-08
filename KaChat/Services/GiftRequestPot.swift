@@ -367,6 +367,12 @@ enum GiftRequestAsker {
         if let waiting = pending(for: me), waiting.owner != link.address, Date().timeIntervalSince(waiting.since) < 86_400 {
             throw Failure.anotherWaiting
         }
+        // the same link asked again with other words while the first waits: the first goes (or went) as it was, never shown
+        // as this one (audit 2026-12-08-6 L26)
+        if let waiting = pending(for: me), waiting.owner == link.address, waiting.message != message,
+           Date().timeIntervalSince(waiting.since) < 86_400 {
+            throw Failure.anotherWaiting
+        }
         guard let mark = GiftRequestPhone.mark(for: potAddress) else { throw Failure.phoneRecords }
         let note = try GiftRequestNote.make(pot: potAddress, address: me, message: message, mark: mark, key: key)
         let payload = try note.sealed(to: pot.owner, senderKey: key)
@@ -696,9 +702,19 @@ final class GiftRequestManager: ObservableObject {
         var deleted: [String] = []
         /// How far the pot's history has been read (`readThrough`).
         var readThrough: UInt64? = nil
+        /// Answered requests trimmed past `mostKept`: id -> sompi gifted, 0 for ignored. Their chat rows still say how
+        /// they were answered, never come back as waiting (audit 2026-12-08-6 L27).
+        var droppedAnswers: [String: UInt64]? = nil
     }
 
     @Published private(set) var requests: [Request] = []
+    private var droppedAnswers: [String: UInt64] = [:]
+
+    /// How a request trimmed from the record was answered: sompi gifted, 0 for ignored; nil if it wasn't trimmed.
+    func droppedAnswer(_ id: String) -> UInt64? {
+        guard account == WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return nil }
+        return droppedAnswers[id.lowercased()]
+    }
     /// What the pot holds; nil until the node has said.
     @Published private(set) var potSompi: UInt64?
     @Published private(set) var isTaking = false
@@ -766,6 +782,7 @@ final class GiftRequestManager: ObservableObject {
         requests = []
         deleted = []
         deletedSet = []
+        droppedAnswers = [:]
         potSompi = nil
         isTaking = false
         lastRefresh = nil
@@ -773,6 +790,7 @@ final class GiftRequestManager: ObservableObject {
         guard let current, let data = UserDefaults.standard.data(forKey: Self.key(current)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         requests = saved.requests
+        droppedAnswers = saved.droppedAnswers ?? [:]
         deleted = saved.deleted
         deletedSet = Set(saved.deleted)
         readThrough = saved.readThrough
@@ -791,6 +809,7 @@ final class GiftRequestManager: ObservableObject {
         requests = []
         deleted = []
         deletedSet = []
+        droppedAnswers = [:]
         potSompi = nil
         isTaking = false
         refreshingFor = nil
@@ -812,9 +831,23 @@ final class GiftRequestManager: ObservableObject {
         if requests.count > Self.mostKept {
             let waiting = requests.filter(\.isWaiting)
             let rest = requests.filter { !$0.isWaiting }
-            requests = Array((waiting + rest).prefix(Self.mostKept)).sorted { $0.at > $1.at }
+            let kept = Array((waiting + rest).prefix(Self.mostKept))
+            // how the trimmed ones were answered stays (L27)
+            let keptIds = Set(kept.map(\.id))
+            for request in requests where !keptIds.contains(request.id) {
+                switch request.answer {
+                case .gifted(let sompi, _): droppedAnswers[request.id.lowercased()] = max(sompi, 1)
+                case .ignored: droppedAnswers[request.id.lowercased()] = 0
+                case .waiting: break
+                }
+            }
+            if droppedAnswers.count > 2_000 {
+                for key in droppedAnswers.keys.prefix(droppedAnswers.count - 2_000) { droppedAnswers[key] = nil }
+            }
+            requests = kept.sorted { $0.at > $1.at }
         }
-        let saved = Saved(requests: requests, deleted: Array(deleted.suffix(2_000)), readThrough: readThrough)
+        let saved = Saved(requests: requests, deleted: Array(deleted.suffix(2_000)), readThrough: readThrough,
+                          droppedAnswers: droppedAnswers.isEmpty ? nil : droppedAnswers)
         if let data = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(data, forKey: Self.key(account)) }
         GiftRequestCards.shared.note(requests)
     }
@@ -1447,7 +1480,10 @@ enum GiftRequestChat {
         let requests = GiftRequestManager.shared.currentRequests()
         return rows.contains { row in
             let id = row.txId.lowercased()
-            guard let request = requests.first(where: { $0.id.lowercased() == id }) else { return true }
+            guard let request = requests.first(where: { $0.id.lowercased() == id }) else {
+                // trimmed from the record once answered: not waiting (audit 2026-12-08-6 L27)
+                return GiftRequestManager.shared.droppedAnswer(id) == nil
+            }
             if case .waiting = request.answer { return true }
             return false
         }
@@ -1476,6 +1512,10 @@ enum GiftRequestChat {
         // this account's list, not the last one's right after a switch (audit 2026-12-07-3 L8), read without loading
         // in a view's body (audit 2026-12-07-4 L7)
         let request = GiftRequestManager.shared.currentRequests().first { $0.id.lowercased() == id }
+        // answered, then trimmed from the record: still drawn as it was answered (L27)
+        if request == nil, let dropped = GiftRequestManager.shared.droppedAnswer(id) {
+            return dropped == 0 ? .ignored : .gifted(sompi: dropped)
+        }
         switch request?.answer {
         case .gifted(let sompi, _): return .gifted(sompi: sompi)
         case .ignored: return .ignored

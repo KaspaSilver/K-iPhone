@@ -67,6 +67,8 @@ struct ChessWaitingRoomView: View {
             .safeAreaInset(edge: .bottom) { leaveButton }
         }
         .interactiveDismissDisabled()
+        // waiting isn't sending: a route may close it, never while leaving's transaction goes (audit 2026-12-08-6 L31)
+        .idleSendSheet(busy: isLeaving)
         // in the app's panel (a half sheet before); a tap outside keeps waiting
         .panelQuestion("Leave the queue?",
                        note: "Leaving means you will no longer be searching for another player. Leaving is one transaction; you can join again any time.",

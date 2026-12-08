@@ -2381,7 +2381,8 @@ final class GroupChatService: ObservableObject {
             // at the speed the parts go at (audit 2026-12-08 M5)
             totalFee = chatService.addSompiSafely(totalFee, FeeSpeed.scaled(fee, feeScale))
         }
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([wallet.publicAddress])
+        // a node's answer: an empty REST one is "No Kaspa node answered", never "add KAS" (audit 2026-12-08-6 L10)
+        let utxos = try await chatService.nodeAnsweredUtxos([wallet.publicAddress])
         let available = chatService.prepareMessageUtxos(confirmed: utxos)
             .reduce(UInt64(0)) { chatService.addSompiSafely($0, $1.amount) }
         guard available > 0 else {

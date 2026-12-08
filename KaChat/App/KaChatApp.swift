@@ -1190,12 +1190,26 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             let payload = userInfo["payload"] as? String
             let pot = (userInfo["address"] as? String)?.lowercased()
             Task { @MainActor in
+                // a cold start: the account loads first, its tabs settle, then the key is read (audit 2026-12-08-6 L29)
+                var waited = false
+                for _ in 0..<240 where WalletManager.shared.currentWallet == nil {
+                    waited = true
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                }
+                guard let account = WalletManager.shared.currentWallet?.publicAddress else {
+                    NotificationCenter.default.post(name: .openChat, object: nil)
+                    return
+                }
+                if waited { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+                let here = GiftLinkWatch.Place.now
                 let asker: String? = {
                     guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
                     return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot)?.a.lowercased()
                 }()
                 // the pot now; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
                 await GiftRequestManager.shared.refresh(force: true, scansGifts: false)
+                // somewhere else by now, or another account: left where they are (L29)
+                guard WalletManager.shared.currentWallet?.publicAddress == account, GiftLinkWatch.Place.now == here else { return }
                 if let asker, ChatService.shared.conversations.contains(where: { $0.contact.address.lowercased() == asker }) {
                     KaChatLinkRouter.openChat(address: asker)
                 } else {
@@ -1237,6 +1251,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                 InAppBanner.notePushArrived(txId)
             }
             Task { @MainActor in
+                // a cold start: the account and its Cold Storage list load first, or a Cold Storage address read as one
+                // that isn't in the wallet (audit 2026-12-08-6 L30)
+                var waited = false
+                for _ in 0..<240 where WalletManager.shared.currentWallet == nil {
+                    waited = true
+                    try? await Task.sleep(nanoseconds: 250_000_000)
+                }
+                if waited { try? await Task.sleep(nanoseconds: 1_000_000_000) }
                 if AddressActivityNotifier.shared.opensHistory(for: address) {
                     OwnAddressRoute.pending = address
                     NotificationCenter.default.post(name: .openOwnAddress, object: nil)
@@ -1539,6 +1561,26 @@ enum TabSheets {
         // only a send under way stays (audit 2026-12-08-5 M2)
         return locked <= IdleSendSheets.count
     }
+
+    @MainActor private static var waits: [String: Task<Void, Never>] = [:]
+
+    /// A route that found a send under way runs once it's over, unless the person went elsewhere meanwhile (another route
+    /// or tab); at most 15 minutes. A newer wait under the same key replaces the older (audit 2026-12-08-6 M9, M10).
+    @MainActor static func whenFree(_ key: String, _ run: @escaping @MainActor () -> Void) {
+        let tick = RouteTick.count
+        waits[key]?.cancel()
+        waits[key] = Task { @MainActor in
+            for _ in 0..<2_250 {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                if Task.isCancelled || RouteTick.count != tick { return }
+                if canClose {
+                    waits[key] = nil
+                    run()
+                    return
+                }
+            }
+        }
+    }
 }
 
 /// Send sheets up that can't be swiped away but aren't sending (`.idleSendSheet(busy:)`): `TabSheets.canClose` lets a
@@ -1812,7 +1854,8 @@ enum KaChatLinkRouter {
         let known = ContactsManager.shared.contacts.first { $0.address.lowercased() == normalized }?.address
             ?? chatService.conversations.first { $0.contact.address.lowercased() == normalized }?.contact.address
         chatService.pendingProfileAddress = known ?? normalized
-        NotificationCenter.default.post(name: .openChat, object: nil, userInfo: [:])
+        // marked a profile: Chats comes forward, the open chat stays under User Info (audit 2026-12-08-6 L34)
+        NotificationCenter.default.post(name: .openChat, object: nil, userInfo: ["profile": true])
     }
 
     // MARK: Public Chats rooms (from KaPost, 2026-11-21)
@@ -2114,7 +2157,12 @@ enum InAppBanner {
         content.threadIdentifier = threadIdentifier
         if let categoryIdentifier { content.categoryIdentifier = categoryIdentifier }
         content.sound = sound ? .default : nil
-        content.userInfo = [userInfoKey: true, "tx_id": txId]
+        // whose banner it is, as the push extension stamps its own: a quick reply from it never goes from another account
+        // (audit 2026-12-08-6 L28)
+        let account = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        var info: [AnyHashable: Any] = [userInfoKey: true, "tx_id": txId]
+        if let account { info["k_account"] = account }
+        content.userInfo = info
         let center = UNUserNotificationCenter.current()
         center.getDeliveredNotifications { delivered in
             let lowered = txId.lowercased()
@@ -2124,6 +2172,8 @@ enum InAppBanner {
             }
             guard !alreadyShown else { return }
             Task { @MainActor in
+                // posted late, after a Log Out or switch: never shown for the account now signed in (L28)
+                guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == account else { return }
                 var shown: UNNotificationContent = content
                 if let sender {
                     shown = MessageNotification.dressed(

@@ -671,8 +671,8 @@ final class WaitingPeriodManager: ObservableObject {
         }
         if let spend {
             let went = spend.outputs.first?.scriptPublicKeyAddress?.lowercased()
-            finish(hold.txId, went == hold.to ? .sent : .cancelled, spend.transactionId.lowercased(),
-                   at: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date())
+            // a 0 block time is now, never 1970 (audit 2026-12-08-6 M8)
+            finish(hold.txId, went == hold.to ? .sent : .cancelled, spend.transactionId.lowercased(), at: GiftRequestManager.when(spend))
         } else if hold.score == nil, history.transactions.count < 1_000, !history.transactions.contains(where: { $0.transactionId.lowercased() == hold.txId }),
                   Date().timeIntervalSince(hold.startedAt) > 30 * 60 {
             // it never got there: no node ever showed it either (one that did, and a history that's behind, is still a send)
@@ -705,7 +705,8 @@ final class WaitingPeriodManager: ObservableObject {
             // the payload only says who; the script has to agree
             guard let output = tx.outputs.first, let holdAddress = rule.holdAddress(for: to),
                   output.scriptPublicKeyAddress?.lowercased() == holdAddress else { continue }
-            let at = tx.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date()
+            // a 0 block time is now, never 1970: dated 1970 it read as already over and never warned (audit 2026-12-08-6 M8)
+            let at = GiftRequestManager.when(tx)
             let hold = Hold(txId: tx.transactionId.lowercased(), wait: wait, index: index, address: holdAddress, to: to, sompi: output.amount, startedAt: at)
             holds.append(hold)
             save()

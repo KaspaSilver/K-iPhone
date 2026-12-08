@@ -264,7 +264,9 @@ final class PublicChatStore {
         return joined
     }
 
-    func leaveChannel(_ name: String) {
+    /// `keepRows`: only the room's record goes (a stray machinery room's: a stamp in flight there still has its row; audit
+    /// 2026-12-08-6 L41).
+    func leaveChannel(_ name: String, keepRows: Bool = false) {
         let normalized = PublicChatChannelName.normalize(name)
         let context = viewContext
         context.performAndWait {
@@ -272,6 +274,7 @@ final class PublicChatStore {
                 context.delete(channel)
                 save(context)
             }
+            if keepRows { return }
             // Its messages, reactions and edits go with it, as the Delete sheet says: pruning
             // walks joined rooms only, so nothing else would ever remove them. Hidden senders
             // stay, in case the room is joined again.

@@ -2332,7 +2332,8 @@ struct OwnAddressList: View {
             let saved = WalletManager.shared.cachedSpendingAddressList()
             if entries == nil, !saved.isEmpty { apply(shownEntries(saved)) }
             let shown = shownEntries(await WalletManager.shared.recentSpendingAddressList())
-            let unknown = WalletManager.shared.unknownSpendingBalances()
+            // each entry's own flag: the global set may be another read's by now (audit 2026-12-08-6 L20)
+            let unknown = Set(shown.filter { $0.balanceUnknown == true }.map(\.address))
             if unknown != unknownBalances { unknownBalances = unknown }
             apply(shown)
             // the chain checks belong to this step: leaving it cancels them (audit 2026-12-06 L1)

@@ -222,6 +222,12 @@ struct TokenSendView: View {
                                   paymentRequest: request, onComplete: { funded = true })
             }
         }
+        // a route closes them, never one sending (audit 2026-12-08-6 L8)
+        .closesOnRoute {
+            showBuyStablecoins = false
+            cardBuy = nil
+            fundingRequest = nil
+        }
     }
 
     private var stepTransition: AnyTransition {

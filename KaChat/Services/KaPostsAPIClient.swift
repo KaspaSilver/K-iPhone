@@ -1262,7 +1262,10 @@ extension KaPostsAPIClient {
             // An edit: exactly the original's coins, still reserved for it, so no reservation
             // filter. One missing means the original was spent: it has gone out.
             let wanted = Set(reusing)
-            let coins = try await NodePoolService.shared.getUtxosByAddresses([address])
+            // a node's answer: coins the REST API alone read are never signed (audit 2026-12-08-6 L14)
+            let read = try await NodePoolService.shared.getUtxosByAddressesSourced([address])
+            if read.fromRest { throw KaPostsAPIError.scheduledCoinsUnavailable }
+            let coins = read.utxos
                 .filter { wanted.contains("\($0.outpoint.transactionId):\($0.outpoint.index)") }
             guard !wanted.isEmpty, Set(coins.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" }) == wanted else {
                 // A missing coin means it went out only when a version of the post is in a
@@ -1305,7 +1308,7 @@ extension KaPostsAPIClient {
         // unconfirmed change output. And the SMALLEST single coin that can carry it: the
         // coins it spends stay reserved until it goes out, so it must not tie up the wallet's
         // biggest one (the builder's own choice is largest-first).
-        let confirmed = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase }.sorted { $0.amount < $1.amount }
+        let confirmed = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.isPlainSpendable }.sorted { $0.amount < $1.amount }
         var single: KaspaRpcTransaction?
         var singleCoin: UTXO?
         for candidate in confirmed {
@@ -2221,6 +2224,16 @@ enum KaPostFeeChoice {
         guard var list = scales[key], !list.isEmpty else { return }
         list.removeFirst()
         scales[key] = list.isEmpty ? nil : list
+    }
+
+    /// A post of these words failed for good: its pick leaves the queue, so the next post of the same words never takes
+    /// it, and goes with the failed post for its Retry (audit 2026-12-08-6 M3).
+    static func failed(for text: String) -> Double? {
+        let key = key(text)
+        guard var list = scales[key], !list.isEmpty else { return nil }
+        let first = list.removeFirst()
+        scales[key] = list.isEmpty ? nil : list
+        return first.scale
     }
 
     /// The speed of the newest post of these words still to go (taken by an undo toast when it shows).

@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "Пока отправка ждала, она изменилась. Ничего не отправлено: проверьте её и снова нажмите «Отправить».";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "Не подтверждено: сеть не ответила. Отправка ещё может пройти. Снова нажмите «Отправить», чтобы повторить ту же транзакцию, — дважды заплатить так нельзя.";
 "K couldn't tell whether this request went out." = "K не удалось понять, был ли отправлен этот запрос.";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "Подарок ещё отправляется. Попробуйте ещё раз через минуту.";
+"Your gift's link is waiting in the chat you made it in." = "Ссылка на подарок ждёт в чате, где вы его создали.";
+"This is the address you're paying. Pick another one to send from." = "Это адрес, на который вы платите. Выберите другой для отправки.";
+"Switches the time period" = "Переключает период";

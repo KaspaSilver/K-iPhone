@@ -1104,6 +1104,8 @@ final class TokenWallet: ObservableObject {
         }
         isDiscovering = true
         defer { isDiscovering = false }
+        // the addresses on the list before this sweep: what lands there is news, past them it's history found again
+        let revealedBefore = manager.maxSpendingAddressIndex
         let last = manager.maxSpendingAddressIndex + 20
         let derived = manager.spendingAddresses(inRange: 0..<(max(last, 0) + 1))
         var targets: [(spendingIndex: Int?, address: String)] = [(nil, account)]
@@ -1129,8 +1131,13 @@ final class TokenWallet: ObservableObject {
         }
         let found = results.filter { !$0.result.coins.isEmpty }.count
         guard manager.currentWallet?.publicAddress == account else { return found }
-        // what Discover finds was there already: known from now on, never announced as received
-        rememberSeen(results.flatMap { $0.result.coins }, account: account, token: token)
+        // Discover runs on every chat's + and Wallet's pull now: what landed on an address already on the list is news,
+        // announced as a refresh would (audit 2026-12-08-6 M4). Quiet: the account's first look on this phone, and coins
+        // past the list (history found again).
+        let knownBefore = seenOutpoints(account: account, token: token)
+        let quiet = results.filter { knownBefore == nil || ($0.spendingIndex ?? -1) > revealedBefore }
+        rememberSeen(quiet.flatMap { $0.result.coins }, account: account, token: token)
+        let previous = coins
         // the furthest address holding some goes on the list, and every slot before it
         if let furthest = results.filter({ !$0.result.coins.isEmpty }).compactMap(\.spendingIndex).max(),
            furthest > manager.maxSpendingAddressIndex {
@@ -1140,7 +1147,16 @@ final class TokenWallet: ObservableObject {
         // the reveal awaited: still the same account?
         guard manager.currentWallet?.publicAddress == account else { return found }
         apply(results, for: token, merging: true)
+        if knownBefore != nil {
+            await announceNewCoins(previous: previous, account: account, token: token)
+            guard manager.currentWallet?.publicAddress == account else { return found }
+        } else {
+            rememberSeen(results.flatMap { $0.result.coins }, account: account, token: token)
+        }
         if lastError != nil { lastError = nil }
+        // an address that didn't answer leaves the sweep incomplete: balances aren't "known", and the next look asks
+        // again (audit 2026-12-08-6 M5)
+        guard lastLookupFailures == 0 else { return found }
         lastRefreshed = Date()
         lastDiscovered = Date()
         return found

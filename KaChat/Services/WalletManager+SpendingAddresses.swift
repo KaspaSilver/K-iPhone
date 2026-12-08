@@ -266,7 +266,12 @@ extension WalletManager {
         if index == nil, let cacheKey = spendingAddressCacheKey() {
             index = DerivedAddressStore.addresses(cacheKey).first(where: { $0.value.lowercased() == wanted }).flatMap { Int($0.key) }
         }
-        guard let index, !Self.isQuantumIndex(index) else { return }
+        // a quantum address too, from the saved list (its index is `quantumIndexBase + n`, as Generate's checks read it):
+        // one copied or shown, then hidden, never comes back as new (audit 2026-12-08-6 L21)
+        if index == nil {
+            index = cachedSpendingAddressList().first(where: { $0.address.lowercased() == wanted })?.index
+        }
+        guard let index else { return }
         noteIndexHandedOut(index, owner: owner)
     }
 
@@ -1801,8 +1806,10 @@ extension WalletManager {
 
             var funded: Set<String> = []
             if !touched.isEmpty {
-                if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) {
-                    funded = Set(utxos.map { $0.address })
+                // an empty answer only the REST API gave isn't "nothing funded" (audit 2026-12-08-6 L17)
+                if let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(touched.map { $0.1 }),
+                   !(read.fromRest && read.utxos.isEmpty) {
+                    funded = Set(read.utxos.map { $0.address })
                 } else {
                     // Not "nothing funded": with no matches the write-back below hides nothing
                     // and raises nothing, so what is revealed stays as it was.
@@ -1976,13 +1983,15 @@ extension WalletManager {
             let activity = await AddressActivityService.lastActivity(for: ordered.map { $0.1 })
             let touched = activity.map { a in ordered.filter { a[$0.1] != nil } } ?? ordered
             if !touched.isEmpty {
-                guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(touched.map { $0.1 }) else {
-                    // unknown, not empty: nothing from this window counts
+                guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(touched.map { $0.1 }),
+                      !(read.fromRest && read.utxos.isEmpty) else {
+                    // unknown, not empty: nothing from this window counts (an empty REST-only answer too; audit
+                    // 2026-12-08-6 L17)
                     AppLog.log("%@", "[WalletManager] Quantum discovery: balances unavailable, stopping")
                     balancesUnavailable = true
                     break
                 }
-                let funded = Set(utxos.map { $0.address })
+                let funded = Set(read.utxos.map { $0.address })
                 matched += touched.filter { funded.contains($0.1) }.map { $0.0 }
             }
             if let deepest = touched.map({ $0.0 }).max(), activity != nil {

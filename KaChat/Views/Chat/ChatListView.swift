@@ -462,6 +462,8 @@ struct ChatListView: View {
         // Chats tapped again on the dock (owner, 2026-11-26): an open chat, group or room closes
         // back to the list; on the list, the filter goes back to All.
         .onReceive(NotificationCenter.default.publisher(for: .chatsTabReselected)) { _ in
+            // never from under a send that's running (audit 2026-12-08-6 M10)
+            guard TabSheets.canClose else { return }
             if showContacts, selectedContact == nil {
                 showContacts = false
                 return
@@ -714,6 +716,12 @@ struct ChatListView: View {
             contact = nil
         }
         guard let target = contact else { return }
+        // a group or room open under a send that's running is never popped for this: it opens once the send is over
+        // (audit 2026-12-08-6 M10)
+        if selectedGroup != nil || selectedPublicRoom != nil || (shouldUseSplitLayout && selectedContact != nil), !TabSheets.canClose {
+            TabSheets.whenFree("chatsRoute") { navigateToChat(address: address, startInPaymentMode: startInPaymentMode) }
+            return
+        }
 
         if shouldUseSplitLayout {
             selectedContactStartInPaymentMode = startInPaymentMode
@@ -1069,6 +1077,12 @@ struct ChatListView: View {
     /// Runs `open` once Contacts is off the stack: a chat pushed while it was still sliding away
     /// came up blank.
     private func closingContacts(then open: @escaping () -> Void) {
+        // what's open (a chat, Contacts) is never popped from under a send that's running: this waits for it (audit
+        // 2026-12-08-6 M10)
+        if showContacts || selectedContact != nil || selectedGroup != nil || selectedPublicRoom != nil, !TabSheets.canClose {
+            TabSheets.whenFree("chatsRoute") { closingContacts(then: open) }
+            return
+        }
         guard showContacts else { open(); return }
         showContacts = false
         contactsClosing = true
@@ -2270,7 +2284,10 @@ struct ChatListView: View {
     private func openPendingMessageRequests() {
         guard groupChatService.pendingMessageRequestsOpen else { return }
         groupChatService.pendingMessageRequestsOpen = false
-        showMessageRequests = true
+        // after whatever the same route is closing has gone: shown in the same update it could be dropped, leaving the
+        // flag set and the row unable to open it (audit 2026-12-08-6 L33)
+        if showMessageRequests { showMessageRequests = false }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { showMessageRequests = true }
     }
 
     private func refreshFilteredConversations() {

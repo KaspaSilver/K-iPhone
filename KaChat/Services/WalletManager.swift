@@ -1008,6 +1008,8 @@ final class WalletManager: ObservableObject {
                     // whose invite each was, and a gift request waiting to go: neither outlives the account (audit
                     // 2026-12-08-3 L21)
                     InviteManager.triedInvitersKey(variant),
+                    // the saved invites' coins last read (audit 2026-12-08-6 L24)
+                    InviteManager.bookSeenKey(variant),
                     GiftRequestAsker.pendingKey(variant),
                     // the notes' one-time redating (audit 2026-12-07-2 L4)
                     "kachat_gift_notes_redated_v1_\(lowered)",

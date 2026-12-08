@@ -170,6 +170,11 @@ struct KaPostsSettingsView: View {
                                 editingTip = false
                                 commitDefaultTip()
                             } else {
+                                // Tip In reads Kaspa here: kept as Kaspa, not "ask each time" once the instant tip that
+                                // made it Kaspa is gone (audit 2026-12-08-6 L35)
+                                if settingsViewModel.settings.kaPostsTipAsset == nil, tipAsset == .kaspa {
+                                    settingsViewModel.settings.kaPostsTipAsset = .kaspa
+                                }
                                 settingsViewModel.settings.kaPostsDefaultTipSompi = nil
                                 settingsViewModel.settings.kaPostsDefaultTipFiat = nil
                                 settingsViewModel.settings.kaPostsDefaultTipFiatCurrency = nil

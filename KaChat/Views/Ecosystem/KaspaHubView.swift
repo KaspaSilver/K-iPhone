@@ -449,11 +449,45 @@ extension View {
 private struct OnHubSectionLeft: ViewModifier {
     let action: () -> Void
     @Environment(\.hubSectionHidden) private var hidden
+    @State private var away = Away()
+
+    /// Whether the section is still left, read when a send that held the close is over.
+    private final class Away {
+        var hidden = false
+        var offScreen = false
+        var waiting: Task<Void, Never>?
+        var isAway: Bool { hidden || offScreen }
+    }
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: hidden) { if $0 { action() } }
-            .onReceive(HubRouter.shared.$hubOnScreen.removeDuplicates().dropFirst()) { if !$0 { action() } }
+            .onChange(of: hidden) { now in
+                away.hidden = now
+                if now { closeWhenFree() }
+            }
+            .onReceive(HubRouter.shared.$hubOnScreen.removeDuplicates().dropFirst()) { onScreen in
+                away.offScreen = !onScreen
+                if !onScreen { closeWhenFree() }
+            }
+    }
+
+    /// Never a sheet that can't be swiped away (a gift, claim or Waiting Period send under way): its sheets close once
+    /// it's over, if the section is still left (audit 2026-12-08-6 M7).
+    private func closeWhenFree() {
+        if TabSheets.canClose { return action() }
+        let away = away
+        let action = action
+        away.waiting?.cancel()
+        away.waiting = Task { @MainActor in
+            for _ in 0..<2_250 {
+                try? await Task.sleep(nanoseconds: 400_000_000)
+                if Task.isCancelled || !away.isAway { return }
+                if TabSheets.canClose {
+                    action()
+                    return
+                }
+            }
+        }
     }
 }
 

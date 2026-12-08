@@ -133,6 +133,8 @@ final class InviteManager: ObservableObject {
         names = nil
         savedLookedAt = nil
         expectedSaved = nil
+        forcedLookAt = nil
+        discoveringFor = nil
         ownsUsername = false
         isOwner = nil
         ownerCheck = nil
@@ -876,25 +878,30 @@ final class InviteManager: ObservableObject {
         let now = Set(coins.map(Self.id))
         let before = UserDefaults.standard.stringArray(forKey: key).map(Set.init)
         let mine = Set(made.map(\.coin))
-        if let before, before.subtracting(now).subtracting(mine).isEmpty {
+        let vanished = before.map { $0.subtracting(now).subtracting(mine) } ?? []
+        if before != nil, vanished.isEmpty {
             if before != now { UserDefaults.standard.set(Array(now), forKey: key) }
             return
         }
+        // saved as seen only once the history shows every vanished coin spent: a history that hasn't caught up yet is
+        // asked again on the next read, not taken as "nothing there" (audit 2026-12-08-6 M6)
         Task {
-            guard await discover(force: true), owner == account else { return }
+            guard await discover(force: true, expecting: vanished), owner == account else { return }
             UserDefaults.standard.set(Array(now), forKey: key)
         }
     }
 
-    /// When a forced look last started, so a book that keeps changing doesn't read its history over and over.
+    /// When a forced look last started, so a book that keeps changing doesn't read its history over and over. Both are
+    /// this account's: `reset()` clears them (audit 2026-12-08-6 L25).
     private var forcedLookAt: Date?
-    private var isDiscovering = false
+    private var discoveringFor: String?
 
     /// Finds the links made from this account's saved invites on any device, from the book's history and the words.
-    /// Once a day by itself; `force` when the book shows a spend this phone doesn't know of. Whether the history was read in full.
+    /// Once a day by itself; `force` when the book shows a spend this phone doesn't know of. Whether the history was read in
+    /// full and shows every coin `expecting` names spent.
     @discardableResult
-    private func discover(force: Bool = false) async -> Bool {
-        guard let owner = account, !isDiscovering else { return false }
+    private func discover(force: Bool = false, expecting: Set<String> = []) async -> Bool {
+        guard let owner = account, discoveringFor != owner else { return false }
         if force {
             if let forcedLookAt, Date().timeIntervalSince(forcedLookAt) < 60 { return false }
             forcedLookAt = Date()
@@ -903,29 +910,33 @@ final class InviteManager: ObservableObject {
         }
         guard let keeper = keeper(), let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
               let book = KachatNamesService.p2shAddress(script: contracts.bookScript(keeper: keeper.xonly)) else { return false }
-        isDiscovering = true
-        defer { isDiscovering = false }
+        discoveringFor = owner
+        defer { if discoveringFor == owner { discoveringFor = nil } }
         let history = await ChatService.shared.fetchFullTransactionsResult(for: book, pageSize: 50, maxTransactions: 1_000)
         guard owner == account, history.complete else { return false }
         var found: [Made] = []
+        var spentSeen = Set<String>()
         for spend in history.transactions where spend.isAccepted != false {
             for input in spend.inputs ?? [] where input.previousOutpointAddress?.lowercased() == book {
+                if let coin = input.previousOutpointId { spentSeen.insert(coin) }
                 guard let coin = input.previousOutpointId, let link = InviteLink(root: root, coin: coin, inviter: own), let address = link.address,
                       spend.outputs.contains(where: { $0.scriptPublicKeyAddress?.lowercased() == address }),
                       !made.contains(where: { $0.address == address }) else { continue }
-                let item = Made(coin: coin, address: address, createdAt: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date(), txId: spend.transactionId)
+                // a 0 block time is now, never 1970 (audit 2026-12-08-6 L23)
+                let item = Made(coin: coin, address: address, createdAt: GiftRequestManager.when(spend), txId: spend.transactionId)
                 made.append(item)
                 found.append(item)
             }
         }
         save()
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
+        // the daily look's clock moves only for the daily look (M6)
+        if !force { UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner)) }
         // what became of each one found, so its row says so at once
         for item in found {
             guard owner == account else { break }
             if over[item.address] == nil, let link = link(item) { _ = await refresh(link) }
         }
-        return true
+        return expecting.isSubset(of: spentSeen)
     }
 }
 

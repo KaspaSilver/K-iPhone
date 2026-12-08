@@ -211,7 +211,10 @@ struct MainTabView: View {
             closePostsScreens()
             // a chat named: one already open is swapped or kept, never closed like a second tap on the dock
             // (a photo shared into it was lost; audit 2026-12-03 M9)
-            show(.chats, asTap: note.userInfo?["contactAddress"] == nil)
+            // a profile link opens User Info over what's there, never as a tap that pops the open chat (audit 2026-12-08-6
+            // L34)
+            let isProfile = note.userInfo?["profile"] as? Bool ?? false
+            show(.chats, asTap: note.userInfo?["contactAddress"] == nil && !isProfile)
         }
         .onReceive(NotificationCenter.default.publisher(for: .openProfile)) { _ in
             // Spending-address receipts: Wallet, which shows the addresses and balances.
@@ -388,6 +391,12 @@ struct MainTabView: View {
         showHubMenu = false
         // no Kaspa Hub on the dock (every section off): the section full screen instead
         guard layout.dock.contains(.hub) else {
+            // another section up with a send under way: it's never torn down, this opens once it's over (audit
+            // 2026-12-08-6 L32)
+            if let shown = sectionWithoutHub, shown != tab, !TabSheets.canClose {
+                TabSheets.whenFree("hubSection") { openHubSection(tab) }
+                return
+            }
             sectionWithoutHub = tab
             return
         }

@@ -4066,3 +4066,9 @@
 "This send changed while it waited. Nothing was sent: check it and tap Send again." = "অপেক্ষার সময় এই পাঠানোটি বদলে গেছে। কিছুই পাঠানো হয়নি: দেখে নিয়ে আবার পাঠান চাপুন।";
 "Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "নিশ্চিত হয়নি: নেটওয়ার্ক সাড়া দেয়নি। এটি তবুও যেতে পারে। একই লেনদেন আবার পাঠাতে আবার পাঠান চাপুন, তাই দুবার পরিশোধ হবে না।";
 "K couldn't tell whether this request went out." = "এই অনুরোধটি গেছে কিনা K বুঝতে পারেনি।";
+
+/* audit 2026-12-08-6 */
+"A gift is still going out. Try again in a moment." = "একটি উপহার এখনও পাঠানো হচ্ছে। একটু পরে আবার চেষ্টা করুন।";
+"Your gift's link is waiting in the chat you made it in." = "আপনার উপহারের লিংকটি যে চ্যাটে বানিয়েছেন সেখানে অপেক্ষা করছে।";
+"This is the address you're paying. Pick another one to send from." = "এটিই সেই ঠিকানা যেখানে আপনি পাঠাচ্ছেন। পাঠানোর জন্য অন্য একটি বেছে নিন।";
+"Switches the time period" = "সময়কাল পরিবর্তন করে";
