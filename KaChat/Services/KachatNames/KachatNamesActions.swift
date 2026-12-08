@@ -681,7 +681,7 @@ final class KachatNamesActions: ObservableObject {
         let utxos = try await NodePoolService.shared.getUtxosByAddresses([s.address])
         // Not a coin a send still in flight spent, nor a mining reward that may not be mature.
         let plain = Array(ChatService.shared.unreservedUtxos(utxos)
-            .filter { $0.covenantId == nil && $0.blockDaaScore > 0 && !$0.isCoinbase }
+            .filter { $0.isPlainSpendable && $0.blockDaaScore > 0 && !$0.isCoinbase }
             .sorted { $0.amount > $1.amount }
             .prefix(KasiaTransactionBuilder.maxInputsPerTransaction))
         let total = plain.reduce(UInt64(0)) { $0 + $1.amount }

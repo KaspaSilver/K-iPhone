@@ -149,6 +149,15 @@ struct CreatePaymentRequestView: View {
                             .foregroundColor(.secondary)
                         OwnAddressList(selected: chosenAddress) { picked in
                             chosenAddress = picked.address
+                            // A regular spending address handed out here can be sent kUSDT too:
+                            // watched like Receive's (audit 2026-11-25 M2). Fresh Address and
+                            // quantum picks are quantum, where tokens never live.
+                            if let index = picked.spendingIndex, !WalletManager.isQuantumIndex(index),
+                               let address = picked.address {
+                                TokenWallet.shared.noteReceiveAddressShown(address)
+                                // picked for a request: given out (audit 2026-12-08-3 M14)
+                                WalletManager.shared.noteIndexHandedOut(index)
+                            }
                         }
                     }
                 }
@@ -828,37 +837,56 @@ struct KaPostPaymentRequestCard: View {
 /// Presents Send Kaspa for the payment request waiting in `PaymentRequestRouter` - a tapped
 /// request card, a pasted link, a link opened from outside the app.
 struct PaymentRequestSheetPresenter: ViewModifier {
+    /// The Welcome Guide is up (or about to be): a request link waits for it (audit 2026-12-08 L30).
+    var isHeld = false
     @ObservedObject private var router = PaymentRequestRouter.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @State private var shown: PaymentRequest?
 
     /// After a post, profile or search over the tabs has closed: it would sit on top of it (audit 2026-12-04 M11).
     private func take() {
-        guard let request = router.pending else { return }
+        guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
+              let request = router.pending else { return }
         router.pending = nil
-        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { shown = request }
+        // a route out of Posts: a composer it closes drops what waited for it (audit 2026-12-08-2 L27)
+        KaPostsDeepLink.routeOut()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            // a sheet up: over it, never lost under it (audit 2026-12-07-4 L20)
+            if let top = TopSheet.current() {
+                TopSheet.present(sheet(for: request), over: top)
+            } else {
+                shown = request
+            }
+        }
     }
 
     func body(content: Content) -> some View {
         content
             .onAppear { take() }
             .onChange(of: router.pending) { _ in take() }
-            .sheet(item: $shown) { request in
-                if request.isOwn {
-                    OwnPaymentRequestView(request: request)
-                        .environmentObject(settingsViewModel)
-                } else if let wallet = WalletManager.shared.currentWallet {
-                    WithdrawKaspaView(
-                        fromAddress: wallet.publicAddress,
-                        availableBalanceSompi: wallet.balanceSompi,
-                        paymentRequest: request
-                    )
-                    .environmentObject(ChatService.shared)
-                    .environmentObject(ContactsManager.shared)
-                    .environmentObject(WalletManager.shared)
-                    .environmentObject(settingsViewModel)
-                }
+            .onChange(of: isHeld) { _ in take() }
+            .sheet(item: $shown) { request in sheet(for: request) }
+            // another route: a request not yet being paid doesn't stay over what it opens (audit 2026-12-08-4 M7)
+            .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
+                if TabSheets.canClose { shown = nil }
             }
+    }
+
+    @ViewBuilder
+    private func sheet(for request: PaymentRequest) -> some View {
+        if request.isOwn {
+            OwnPaymentRequestView(request: request)
+                .environmentObject(settingsViewModel)
+        } else if let wallet = WalletManager.shared.currentWallet {
+            WithdrawKaspaView(
+                fromAddress: wallet.publicAddress,
+                availableBalanceSompi: wallet.balanceSompi,
+                paymentRequest: request
+            )
+            .environmentObject(ChatService.shared)
+            .environmentObject(ContactsManager.shared)
+            .environmentObject(WalletManager.shared)
+            .environmentObject(settingsViewModel)
+        }
     }
 }

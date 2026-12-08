@@ -148,7 +148,10 @@ final class ContactsManager: ObservableObject {
         defer { balanceFetchInFlight.remove(address) }
 
         do {
-            let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+            let read = try await NodePoolService.shared.getUtxosByAddressesSourced([address])
+            // an empty answer from the REST API alone isn't their 0 (audit 2026-12-08-5 L35)
+            if read.fromRest, read.utxos.isEmpty { return }
+            let utxos = read.utxos
             let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             contactBalances[address] = total
             balanceLastFetch[address] = Date()

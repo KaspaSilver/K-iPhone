@@ -221,6 +221,9 @@ enum KaChatInternalLink: Equatable {
         let structural: Set<Character> = ["/", "\\", "?", "#", "%", "@", "\"", "'", "<", ">"]
         guard !normalized.contains(where: { structural.contains($0) }) else { return nil }
         guard !normalized.unicodeScalars.contains(where: isDisallowedScalar) else { return nil }
+        // the machinery rooms (chess, the bots, the arcade) are never a chat anyone joins, from a link or by name
+        // (audit 2026-12-07-2 L24)
+        guard !PublicChatService.isReservedRoom(normalized) else { return nil }
         return PublicChatService.retiredChannels[normalized] ?? normalized
     }
 

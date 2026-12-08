@@ -47,65 +47,6 @@ struct GiftAskLink: Equatable, Identifiable {
     }
 }
 
-// MARK: - Kaspa Gifts' first screen
-
-/// What Wallet's Kaspa Gifts opens on (owner, 2026-12-05): send a gift or receive one, your gift request link, and the
-/// gifts you've given under them (`GiftRequests.isPreview` is the one switch; off, Wallet opens `KaspaGiftsView`).
-struct KaspaGiftsHomeView: View {
-    @ObservedObject private var manager = KaspaGiftManager.shared
-    @ObservedObject private var requests = GiftRequestManager.shared
-    @EnvironmentObject private var walletManager: WalletManager
-    @State private var showsRequests = false
-    @State private var isGiving = false
-    @State private var isReceiving = false
-    @State private var showsGiven = false
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                SendStepQuestion(text: "What do you want to do?")
-                ActionSheetRow(title: "Send a Kaspa Gift",
-                               subtitle: "A link or QR code with Kaspa in it. The first to open it gets it.",
-                               systemImage: "gift.fill") { isGiving = true }
-                ActionSheetRow(title: "Receive a Kaspa Gift",
-                               subtitle: "Scan or paste a gift someone gave you.",
-                               systemImage: "qrcode.viewfinder") { isReceiving = true }
-                ActionSheetRow(title: "Share Your Referral Link", // owner, 2026-12-06
-                               subtitle: requests.waiting.isEmpty
-                                   ? "A permanent link for others to request a gift from you."
-                                   : Lf("A permanent link for others to request a gift from you. %d waiting for you.", requests.waiting.count),
-                               systemImage: "hand.raised.fill") { showsRequests = true }
-                Text(verbatim: L("Gifts You've Given"))
-                    .font(.headline)
-                    .padding(.top, 10)
-                ActionSheetRow(title: manager.sent.isEmpty ? L("None Yet") : Lf("%d Given", manager.sent.count),
-                               subtitle: manager.lockedSompi > 0
-                                   ? Lf("%@ waiting to be opened", "\(KaspaUnit.plain(manager.lockedSompi)) \(KaspaUnit.symbol)")
-                                   : L("Each gift shows here until it's opened, or yours again."),
-                               systemImage: "tray.full.fill") { showsGiven = true }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
-        }
-        .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle("Kaspa Gifts")
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(isPresented: $showsGiven) { KaspaGiftsView() }
-        .navigationDestination(isPresented: $showsRequests) { GiftRequestsView() }
-        .sheet(isPresented: $isGiving) {
-            if let wallet = walletManager.currentWallet {
-                WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
-            }
-        }
-        .sheet(isPresented: $isReceiving) { KaspaGiftReceiveView() }
-        .task {
-            manager.load()
-            await requests.refresh()
-        }
-    }
-}
-
 // MARK: - The owner's side: Kaspa Gifts > Gift Requests
 
 /// Your gift request link, the pot that pays for requests, and the requests themselves.
@@ -160,7 +101,7 @@ struct GiftRequestsView: View {
                     VStack(spacing: 14) {
                         linkCard
                         potCard
-                        // the gifts you've given moved to Wallet > Covenants > Kaspa Gifts (owner, 2026-12-07)
+                        // the gifts you've given moved to Kaspa Hub > Covenants > Kaspa Gifts (owner, 2026-12-07)
                     }
                     .padding(16)
                 }
@@ -219,6 +160,8 @@ struct GiftRequestsView: View {
                            .init(title: "Cancel", icon: "xmark"),
                        ])
         .panelNotice("Couldn't Do That", $problem)
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showsHelp = false; showsQR = false; isAdding = false; giftingTo = nil }
         .sheet(isPresented: $showsHelp) { GiftRequestsHelpView() }
         .sheet(isPresented: $showsQR) {
             VStack(spacing: 0) {
@@ -255,7 +198,8 @@ struct GiftRequestsView: View {
                                       }
                                       Task {
                                           try? await Task.sleep(nanoseconds: 4_000_000_000)
-                                          await store.refresh(force: true)
+                                          // the pot; people's histories keep their 10-minute rule (audit 2026-12-08-5 L22)
+                                          await store.refresh(force: true, scansGifts: false)
                                       }
                                   })
             }
@@ -267,12 +211,14 @@ struct GiftRequestsView: View {
             copied = false
         }
         .task {
-            await store.refresh(force: true)
+            // opening the screen reads the pot; people's histories keep their 10-minute rule, a pull asks them (L22)
+            await store.refresh(force: true, scansGifts: false)
             while !Task.isCancelled {
                 // on the foreground beat, not a timer of its own (audit 2026-12-07 L12)
                 await ForegroundBeat.sleepUntilNextBeat(offset: 2.6)
                 guard !Task.isCancelled else { return }
-                await store.refresh(force: true)
+                // the pot every beat; people's histories only every 10 minutes (audit 2026-12-08-3 L20)
+                await store.refresh(force: true, scansGifts: false)
             }
         }
     }
@@ -912,6 +858,14 @@ final class GiftRequestCountdown: ObservableObject {
     @Published private(set) var account: String?
     /// The asker's row in the owner's chat (`GiftRequestChat.askId`).
     @Published private(set) var rowId: String?
+
+    /// Its row settled elsewhere (found to have gone, or let go): the countdown no longer speaks for it (audit
+    /// 2026-12-08-5 L19).
+    func settled(_ row: String) {
+        guard rowId == row else { return }
+        phase = nil
+        rowId = nil
+    }
 
     /// A prepared request on its way: false when one is already going.
     @discardableResult

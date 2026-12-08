@@ -50,6 +50,8 @@ struct PortfolioPickerHeader: View {
 
     var body: some View {
         cardsLayer
+            // a route elsewhere closes these (audit 2026-12-08-4 M7)
+            .closesOnRoute { showAddSheet = false; pressedPortfolio = nil }
             .sheet(isPresented: $showAddSheet) {
                 portfolioNameSheet(title: "New Portfolio", text: $newPortfolioName, confirmTitle: "Create") {
                     onAdd(newPortfolioName)

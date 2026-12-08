@@ -1102,6 +1102,8 @@ struct MultisigWalletView: View {
         .onChange(of: manager.wallet(walletId)) { wallet in
             if wallet == nil { dismiss() } else { Task { await show(); await checkUsed() } }
         }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { receiving = nil; sendTarget = nil; showsKeys = false; showsVisibility = false; signing = nil; scanning = false }
         .sheet(item: $receiving) { MultisigReceiveView(walletId: walletId, place: $0.place) }
         .sheet(item: $sendTarget) { target in
             MultisigSendView(walletId: walletId, place: target.place) { signing = $0 }
@@ -1436,7 +1438,7 @@ private struct MultisigReceiveView: View {
                     privacyNote: ReceiveNote(kind: .info, text: String(
                         format: AppLocalization.string("A multisig address: %lld of its %lld KasSigners have to sign to spend from it."),
                         locale: AppLocalization.locale, Int64(wallet.group.required), Int64(wallet.group.total))),
-                    notes: [ReceiveNotes.kaspaOnly],
+                    notes: [ReceiveNotes.kaspaOnly, ReceiveNote(kind: .warning, text: AppLocalization.string("Don't send kUSDT here: Cold Storage can't move it."))],
                     icon: { KaspaLogoIcon() }
                 )
                 .navigationBarTitleDisplayMode(.inline)

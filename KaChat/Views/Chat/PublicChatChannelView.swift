@@ -125,6 +125,31 @@ struct PublicChatChannelView: View {
     @State private var feeOverrideSompi: UInt64?
     @State private var showFeeEditor = false
     @State private var feeEditorText = ""
+    /// The Network Fee panel under the composer, the keyboard's size (owner, 2026-12-08, as in 1:1 and groups).
+    @State private var showFeePanel = false
+    @State private var feePanelEditing = false
+    @State private var messageFeeTier: WithdrawFeeTier = .normal
+    /// The text's fee as estimated with no fee of its own: what Fast and Priority multiply.
+    @State private var messageBaseFeeSompi: UInt64?
+    /// A voice note's speed: every part pays its own fee times this.
+    @State private var voiceFeeScale: Double = 1
+    /// A text's speed, priced from the message when it goes (audit 2026-12-08 M6); a typed fee is `feeOverrideSompi`.
+    @State private var textFeeScale: Double = 1
+    /// A speed or typed fee waiting for "Use a High Fee?" (M4, L1).
+    @State private var pendingHighScale: Double?
+    /// The text fee already said yes to: Send doesn't ask again (audit 2026-12-08-3 M1). The question came from Send:
+    /// "Use It" sends.
+    @State private var acceptedTextScale: Double?
+    @State private var highFeeFromSend = false
+
+    /// No speed names what's set: none is lit (audit 2026-12-08-3 L6).
+    private var feeIsCustom: Bool {
+        let scale = isVoiceNoteActive ? voiceFeeScale : (feeOverrideSompi == nil ? textFeeScale : 0)
+        return !WithdrawFeeTier.allCases.contains { abs(Double($0.multiplier) - scale) < 0.001 }
+    }
+    @State private var pendingHighFeeSompi: UInt64?
+    @State private var showFeeTooHigh = false
+    @State private var feePanelSnapshot: (tier: WithdrawFeeTier, override: UInt64?, text: Double, voice: Double)?
     /// Tap-a-reply-quote-to-jump-to-original - mirrors KaChat's `ChatDetailView`/KaChat's `GroupChatDetailView`'s
     /// identical pair. `PublicChatMessage.id` is already the wire txId, unlike 1:1/group's `UUID`
     /// row ids, so this stays a `String` throughout.
@@ -254,19 +279,42 @@ struct PublicChatChannelView: View {
                        note: "It goes from this room for everyone using K. It stays on the Kaspa network, where anyone reading the chain can still find it. Deleting costs a small network fee.",
                        isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
                        choices: deleteForEveryoneChoices)
-        .alert("Adjust Network Fee", isPresented: $showFeeEditor) {
-            TextField(KaspaUnit.label(AppLocalization.string("Fee (KAS)")), text: $feeEditorText)
-                .keyboardType(.decimalPad)
-                .numericKeyboardDoneButton()
-            Button("Save") { commitFeeOverride() }
-            Button("Use Default") {
-                feeOverrideSompi = nil
-                scheduleFeeEstimate(for: messageText, force: true)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("If the network is busy, a higher fee can help your transaction confirm faster.")
+        // the fee panel's watchers
+        .onChange(of: isMessageFocused) { focused in
+            if focused, showFeePanel { showFeePanel = false }
         }
+        .onChange(of: feeEstimateSompi) { estimate in
+            if feeOverrideSompi == nil, !isVoiceNoteActive, let estimate { messageBaseFeeSompi = estimate }
+        }
+        .onChange(of: isVoiceNoteActive) { _ in
+            voiceFeeScale = 1
+            textFeeScale = 1
+            messageFeeTier = .normal
+        }
+        // the app's panel, never a system alert (audit 2026-12-08-4 L28)
+        .feeTooHighNotice(isPresented: $showFeeTooHigh, onDismiss: { syncFeeTier() })
+        .highFeeQuestion(isPresented: pendingHighScale != nil || pendingHighFeeSompi != nil,
+                         note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? FeeSpeed.scaled(speedBaseSompi ?? 0, pendingHighScale ?? 1)))),
+                         onUse: {
+                             let fromSend = highFeeFromSend
+                             highFeeFromSend = false
+                             if let scale = pendingHighScale {
+                                 setScale(scale)
+                                 // a text's fee said yes to isn't asked about again, and from Send it goes (audit 2026-12-08-3 M1);
+                                 // by its speed, so an estimate landing meanwhile doesn't ask again (2026-12-08-4 L30)
+                                 if !isVoiceNoteActive { acceptedTextScale = scale }
+                             } else if let sompi = pendingHighFeeSompi { applyFeeOverride(sompi) }
+                             pendingHighScale = nil
+                             pendingHighFeeSompi = nil
+                             syncFeeTier()
+                             if fromSend { DispatchQueue.main.async { send() } }
+                         },
+                         onCancel: {
+                             highFeeFromSend = false
+                             pendingHighScale = nil
+                             pendingHighFeeSompi = nil
+                             syncFeeTier()
+                         })
     }
 
     private var roomNotifyEnabled: Bool {
@@ -416,8 +464,13 @@ struct PublicChatChannelView: View {
                         .allowsHitTesting(!isChattingBalanceZero)
                         .grayscale(isChattingBalanceZero ? 1 : 0)
                         .opacity(isChattingBalanceZero ? 0.45 : 1)
+                    if showFeePanel {
+                        feePanel
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                 }
                 .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
+                .animation(.spring(response: 0.35, dampingFraction: 0.9), value: showFeePanel)
                 .padding(.bottom, 2)
             }
     }
@@ -1117,8 +1170,9 @@ struct PublicChatChannelView: View {
     }
 
     private var shouldShowFeeBubble: Bool {
-        guard settingsViewModel.settings.showFeeEstimate else { return false }
+        // a voice note's fee always shows, whatever the setting (owner, 2026-12-08)
         if isVoiceNoteActive { return true }
+        guard settingsViewModel.settings.showFeeEstimate else { return false }
         return composerHasText
     }
 
@@ -1126,9 +1180,9 @@ struct PublicChatChannelView: View {
         Group {
             if isEstimatingFee {
                 KaspaUnit.text("fee: -------- KAS")
-            } else if let fee = feeOverrideSompi ?? feeEstimateSompi {
+            } else if let fee = panelFeeSompi {
                 Text(localizedFeeText(fee))
-                    .underline()
+                    .underline(!isVoiceNoteActive || voiceFeeIsAdjustable)
             } else {
                 KaspaUnit.text("fee: -- KAS")
             }
@@ -1147,15 +1201,159 @@ struct PublicChatChannelView: View {
         }
         .allowsHitTesting(true)
         .onTapGesture {
-            guard !isEstimatingFee, let currentFee = feeOverrideSompi ?? feeEstimateSompi else { return }
-            feeEditorText = formatKasExact(currentFee)
-            showFeeEditor = true
+            guard !isEstimatingFee, (feeOverrideSompi ?? feeEstimateSompi) != nil else { return }
+            // a voice note only once it's ready to send
+            if isVoiceNoteActive, !voiceFeeIsAdjustable { return }
+            openFeePanel()
         }
     }
 
+    // MARK: Fee panel (owner, 2026-12-08: as 1:1 and groups have it)
+
+    private func openFeePanel() {
+        feePanelSnapshot = (messageFeeTier, feeOverrideSompi, textFeeScale, voiceFeeScale)
+        syncFeeTier()
+        isMessageFocused = false
+        feePanelEditing = false
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = true }
+        // VoiceOver moves to it (L30)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+    }
+
+    private func closeFeePanel() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = false }
+    }
+
+    private var voiceFeeIsAdjustable: Bool { recorder.state == .ready && feeEstimateSompi != nil }
+
+    private var scaledVoiceFeeSompi: UInt64? {
+        feeEstimateSompi.map { FeeSpeed.scaled($0, voiceFeeScale) }
+    }
+
+    private var panelBaseFeeSompi: UInt64? { isVoiceNoteActive ? feeEstimateSompi : messageBaseFeeSompi }
+
+    private var panelFeeSompi: UInt64? {
+        isVoiceNoteActive ? scaledVoiceFeeSompi : feeOverrideSompi ?? feeEstimateSompi.map { FeeSpeed.scaled($0, textFeeScale) }
+    }
+
+    private func applyFeeTier(_ tier: WithdrawFeeTier) {
+        if !isVoiceNoteActive, feeOverrideSompi != nil {
+            feeOverrideSompi = nil
+            scheduleFeeEstimate(for: messageText, force: true)
+        }
+        askOrSetScale(Double(tier.multiplier))
+    }
+
+    private var speedBaseSompi: UInt64? {
+        isVoiceNoteActive ? feeEstimateSompi : (messageBaseFeeSompi ?? (feeOverrideSompi == nil ? feeEstimateSompi : nil))
+    }
+
+    /// A speed, capped at Priority's; past 1 KAS (0.01 for a text) it asks first (audit 2026-12-08 M4).
+    private func askOrSetScale(_ scale: Double) {
+        let scale = FeeSpeed.clamp(scale)
+        if let base = speedBaseSompi, scale > 1.0001,
+           FeeSpeed.scaled(base, scale) > (isVoiceNoteActive ? MessageFeeLimit.maxSompi : MessageFeeLimit.warnSompi) {
+            pendingHighScale = scale
+            return
+        }
+        setScale(scale)
+    }
+
+    private func setScale(_ scale: Double) {
+        if isVoiceNoteActive { voiceFeeScale = scale } else { textFeeScale = scale }
+    }
+
+    private func syncFeeTier() {
+        let scale = isVoiceNoteActive ? voiceFeeScale : (feeOverrideSompi == nil ? textFeeScale : 0)
+        if let tier = WithdrawFeeTier.allCases.first(where: { abs(Double($0.multiplier) - scale) < 0.001 }), tier != messageFeeTier {
+            messageFeeTier = tier
+        }
+    }
+
+    private func cancelFeePanel() {
+        if let snap = feePanelSnapshot {
+            feeOverrideSompi = snap.override
+            textFeeScale = snap.text
+            voiceFeeScale = snap.voice
+            messageFeeTier = snap.tier
+        }
+        feePanelSnapshot = nil
+        closeFeePanel()
+    }
+
+    private var feePanel: some View {
+        ZStack {
+            if feePanelEditing {
+                SendFeeEditorScreen(draft: $feeEditorText, minimumSompi: panelBaseFeeSompi,
+                                    onCancel: { withAnimation { feePanelEditing = false } }, compact: true) { typed in
+                    if isVoiceNoteActive {
+                        // the whole note's fee typed: every part pays its own share, never under the network's or past Priority
+                        if let base = panelBaseFeeSompi, base > 0 { askOrSetScale(Double(typed) / Double(base)) }
+                    } else {
+                        feeEditorText = KaspaUnit.plain(typed)
+                        commitFeeOverride()
+                    }
+                    syncFeeTier()
+                    withAnimation { feePanelEditing = false }
+                }
+                .transition(.move(edge: .trailing))
+            } else {
+                SendStepScreen(title: Text("Network Fee"), onCancel: cancelFeePanel, continueTitle: "Done",
+                               canContinue: true, compact: true, onContinue: closeFeePanel) {
+                    ScrollView {
+                        SendFeeControls(
+                            feeTier: Binding(get: { messageFeeTier }, set: { tier in
+                                // a tap applies it; setting it from code never does (audit 2026-12-08-2 M1, L3)
+                                messageFeeTier = tier
+                                applyFeeTier(tier)
+                            }),
+                            isEditingFee: .constant(false),
+                            customFeeText: .constant(""),
+                            isEstimatingFee: isEstimatingFee,
+                            feeText: panelFeeSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" },
+                            onStartEditing: {},
+                            onCommit: {},
+                            showsCoinControl: false,
+                            onEditFee: {
+                                guard let fee = panelFeeSompi else { return }
+                                feeEditorText = KaspaUnit.plain(fee)
+                                withAnimation { feePanelEditing = true }
+                            },
+                            isCustomFee: feeIsCustom
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                    }
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+        // fixed heights: very large text would cut Done off (audit 2026-12-08-2 L30)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: KeyboardHeightMemory.panelHeight)
+        .clipped()
+        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
+        .task { KeyboardHeightMemory.start() }
+    }
+
+    /// A typed fee: refused above 1 KAS, asked about above 0.01 KAS, as in chats and groups (audit 2026-12-08 L1).
     private func commitFeeOverride() {
-        guard let sompi = KaspaUnit.sompi(fromUserText: feeEditorText) else { return }
+        guard let sompi = KaspaUnit.sompi(fromUserText: feeEditorText), sompi > 0 else { return }
+        if sompi > MessageFeeLimit.maxSompi {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showFeeTooHigh = true }
+            return
+        }
+        if sompi > MessageFeeLimit.warnSompi {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { pendingHighFeeSompi = sompi }
+            return
+        }
+        applyFeeOverride(sompi)
+    }
+
+    private func applyFeeOverride(_ sompi: UInt64) {
         feeOverrideSompi = sompi
+        textFeeScale = 1
         scheduleFeeEstimate(for: messageText, force: true)
     }
 
@@ -1297,13 +1495,15 @@ struct PublicChatChannelView: View {
 
     private func sendRecording() {
         guard case .onChain(let parts) = recorder.takeRecording() else { return }
+        // the speed picked in the fee panel, taken now
+        let feeScale = voiceFeeScale
         Task {
             do {
                 if parts.count > 1 {
                     // Longer than one part: tagged parts, one transaction each (2:50 at most).
-                    try await publicChatService.sendPublicChatVoiceParts(channel: channelName, parts: parts)
+                    try await publicChatService.sendPublicChatVoiceParts(channel: channelName, parts: parts, feeScale: feeScale)
                 } else if let only = parts.first {
-                    try await publicChatService.sendPublicChatAudio(channel: channelName, audioData: only)
+                    try await publicChatService.sendPublicChatAudio(channel: channelName, audioData: only, feeScale: feeScale)
                 }
             } catch {
                 showToast(String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)))
@@ -1388,12 +1588,25 @@ struct PublicChatChannelView: View {
     private func send() {
         let trimmed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
+        // a speed whose fee grew past the limit with the text: asked now, at Send (audit 2026-12-08-2 M3)
+        if publicChatService.editTarget(inChannel: channelName) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
+           let base = feeEstimateSompi, FeeSpeed.scaled(base, textFeeScale) > MessageFeeLimit.warnSompi,
+           textFeeScale > (acceptedTextScale ?? 0) + 0.0001 {
+            pendingHighScale = textFeeScale
+            highFeeFromSend = true
+            textFeeScale = 1
+            return
+        }
+        acceptedTextScale = nil
         if publicChatService.editTarget(inChannel: channelName) == nil { SendFlight.shared.expect() }
         messageText = ""
         isSending = true
         let feeOverride = feeOverrideSompi
+        let feeScale = textFeeScale
         feeEstimateSompi = nil
         feeOverrideSompi = nil
+        textFeeScale = 1
+        messageFeeTier = .normal
         // Editing: the composer's text replaces the message being edited - one edit
         // transaction, no new row.
         if let editing = publicChatService.editTarget(inChannel: channelName) {
@@ -1422,7 +1635,7 @@ struct PublicChatChannelView: View {
         }
         Task {
             do {
-                try await publicChatService.sendShownPublicChat(shown, feeOverride: feeOverride)
+                try await publicChatService.sendShownPublicChat(shown, feeOverride: feeOverride, feeScale: feeScale)
             } catch {
                 showToast(String(format: AppLocalization.string("Failed to send: %@"), UserFacingError.message(for: error)))
             }

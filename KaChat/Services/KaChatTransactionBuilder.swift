@@ -197,7 +197,9 @@ struct KasiaTransactionBuilder {
         from senderAddress: String,
         senderPrivateKey: Data,
         utxos: [UTXO],
-        payload: Data
+        payload: Data,
+        /// A fee of its own (a post's speed, owner 2026-12-08); nil is the network's.
+        feeOverride: UInt64? = nil
     ) throws -> KaspaRpcTransaction {
         guard let senderScriptPubKey = KaspaAddress.scriptPublicKey(from: senderAddress) else {
             throw KasiaError.invalidAddress
@@ -206,7 +208,7 @@ struct KasiaTransactionBuilder {
             utxos: utxos,
             payload: payload,
             senderScriptPubKey: senderScriptPubKey,
-            feeOverride: nil
+            feeOverride: feeOverride
         )
         let outputs = [KaspaRpcTransactionOutput(
             value: selection.totalInput - selection.fee,
@@ -718,7 +720,10 @@ struct KasiaTransactionBuilder {
     /// rewards must supply the current virtual DAA score.
     static func spendableForBuild(_ utxos: [UTXO], virtualDaaScore: UInt64?) -> [UTXO] {
         // A coin a scheduled KaPost is waiting to spend is not available (KaPostsScheduledStore).
+        // A coin read from the REST API is shown, never spent: it can't say whether a covenant binds it (audit
+        // 2026-12-07-4 M3, every builder that goes through here).
         KaPostsScheduledStore.filterReserved(utxos).filter { utxo in
+            guard !utxo.fromRest else { return false }
             guard utxo.isCoinbase else { return true }
             guard let vds = virtualDaaScore else { return false }
             // overflow (a nonsense DAA score from a node) counts as not yet mature
@@ -1482,7 +1487,7 @@ struct KasiaTransactionBuilder {
         feeOverride: UInt64? = nil
     ) throws -> ContextualSelection {
         // A coin a scheduled KaPost is waiting to spend is not available (KaPostsScheduledStore).
-        let spendable = KaPostsScheduledStore.filterReserved(utxos).filter { !$0.isCoinbase && $0.covenantId == nil }
+        let spendable = KaPostsScheduledStore.filterReserved(utxos).filter { !$0.isCoinbase && $0.isPlainSpendable }
         let pending = spendable
             .filter { $0.blockDaaScore == 0 }
             .sorted { $0.amount > $1.amount }
@@ -2656,6 +2661,24 @@ struct SendFeeEstimate: Equatable {
 /// Limits on the fee a user can type for a message (the fee pill in 1:1 and group chats).
 /// Messages don't ask for Face ID, so the custom fee is capped, and a fee far above what a
 /// message needs asks for a confirm first.
+/// A message's speed (owner, 2026-12-08: Normal, Fast, Priority, Edit): every transaction pays its own fee times the scale.
+/// Capped at Priority's 5x: a transaction's fee is at most 0.1 KAS at the network's rate (its mass limit), so 5x stays under
+/// `MessageFeeLimit.maxSompi` and what's shown is what's paid (audit 2026-12-08 M4).
+enum FeeSpeed {
+    static let maxScale: Double = 5
+
+    static func clamp(_ scale: Double) -> Double { min(max(1, scale), maxScale) }
+
+    /// Worth asking "Use a High Fee?": a faster speed whose whole fee passes 1 KAS.
+    static func needsConfirm(baseSompi: UInt64, scale: Double) -> Bool {
+        scale > 1.0001 && Double(baseSompi) * scale > Double(MessageFeeLimit.maxSompi)
+    }
+
+    static func scaled(_ baseSompi: UInt64, _ scale: Double) -> UInt64 {
+        UInt64((Double(baseSompi) * clamp(scale)).rounded(.up))
+    }
+}
+
 enum MessageFeeLimit {
     /// 1 KAS. Above this the fee editor refuses, and the builder clamps as a backstop.
     static let maxSompi: UInt64 = 100_000_000

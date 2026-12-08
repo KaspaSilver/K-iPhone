@@ -130,6 +130,8 @@ struct PortfolioTransactionsView<Header: View>: View {
                 .accessibilityLabel(viewModel.valuesHidden ? "Show amounts" : "Hide amounts")
             }
         }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showAddSheet = false; editingTransaction = nil; showCreateFirst = false; showAddAddressSheet = false; csvExport = nil; showNextcloudImporter = false }
         .sheet(isPresented: $showAddSheet) {
             PortfolioTransactionEditor(viewModel: viewModel, existing: nil)
         }

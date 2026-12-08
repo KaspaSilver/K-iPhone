@@ -1616,16 +1616,19 @@ final class GroupChatService: ObservableObject {
     }
     /// Self-addressed, self-signed delete marker — only our key can produce one, only our key
     /// can read it (see the signing_pub == self + verify check in handleIncomingControlMessage).
-    private func publishGroupTombstone(_ groupId: String, adminSigningPub: String?) async throws {
+    private func publishGroupTombstone(_ groupId: String, adminSigningPub: String?, owner: String? = nil) async throws {
         guard let gid = Data(hexString: groupId),
               let wallet = WalletManager.shared.currentWallet, let privateKey = WalletManager.shared.getPrivateKey(),
               let selfPub = KaspaAddress.publicKey(from: wallet.publicAddress) else { return }
+        // the account the marker belongs to (audit 2026-12-08-3 M13)
+        if let owner, owner != wallet.publicAddress { return }
         let signingPub = try schnorrXOnlyPublicKey(from: privateKey)
         let payload = try GroupCipher.buildSignedTombstonePayload(
             groupId: gid, adminSigningPub: adminSigningPub.flatMap { Data(hexString: $0) }, signingPub: signingPub, privateKey: privateKey
         )
         let json = try JSONEncoder().encode(payload)
         try await sendControlPayload(json, to: selfPub, from: wallet.publicAddress, privateKey: privateKey)
+        guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
         markTombstonePublished(adminSigningPub.map { PendingGroupInvite.key(groupId: groupId, adminSigningPub: $0) } ?? groupId)
     }
 
@@ -1801,7 +1804,7 @@ final class GroupChatService: ObservableObject {
     /// exact envelope shape means `MediaFile`/`LazyImageBubble` (`MessageBubbleView.swift`) render
     /// it with no changes.
     func sendGroupImage(_ imageData: Data, to groupId: String, fileName: String = "photo.jpg", mimeType: String = "image/jpeg",
-                        replyTo reply: GroupMessage? = nil, owner: String? = nil,
+                        replyTo reply: GroupMessage? = nil, owner: String? = nil, feeScale: Double = 1,
                         onShown: (@MainActor () -> Void)? = nil) async throws {
         guard !imageData.isEmpty else {
             throw KasiaError.networkError("Image is empty")
@@ -1810,7 +1813,7 @@ final class GroupChatService: ObservableObject {
         // Bigger than one transaction carries (Medium, High): its chunks, as one multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: true)
         if chunks.count > 1 {
-            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType, owner: owner, onShown: onShown)
+            try await sendGroupMediaParts(chunks, to: groupId, mimeType: mimeType, owner: owner, feeScale: feeScale, onShown: onShown)
             return
         }
         let base64 = imageData.base64EncodedString()
@@ -1821,13 +1824,13 @@ final class GroupChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner, onShown: onShown)
+        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner, feeScale: feeScale, onShown: onShown)
     }
 
     /// Sends a voice message to the group - same envelope/reuse rationale as `sendGroupImage`,
     /// sealed as the binary media frame (`groupPlaintextData`).
     func sendGroupAudio(_ audioData: Data, to groupId: String, fileName: String = "voice.webm", mimeType: String = "audio/webm",
-                        replyTo reply: GroupMessage? = nil, owner: String? = nil) async throws {
+                        replyTo reply: GroupMessage? = nil, owner: String? = nil, feeScale: Double = 1) async throws {
         guard !audioData.isEmpty else {
             throw KasiaError.networkError("Audio file is empty")
         }
@@ -1838,7 +1841,7 @@ final class GroupChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner)
+        try await sendGroupMessage(jsonString, to: groupId, replyTo: reply, owner: owner, feeScale: feeScale)
     }
 
     // MARK: - Fee estimation
@@ -1946,14 +1949,14 @@ final class GroupChatService: ObservableObject {
     }
 
     func sendGroupMessage(_ text: String, to groupId: String, feeOverride: UInt64? = nil, replyTo reply: GroupMessage? = nil, owner: String? = nil,
-                          onShown: (@MainActor () -> Void)? = nil) async throws {
+                          feeScale: Double = 1, onShown: (@MainActor () -> Void)? = nil) async throws {
         guard let shown = try showGroupMessage(text, to: groupId, replyTo: reply, owner: owner) else { return }
         if let onShown {
             onShown()
             // sealing a photo holds the main thread: once the chat has come to rest
             try? await Task.sleep(nanoseconds: 350_000_000)
         }
-        try await sendShownGroupMessage(shown, feeOverride: feeOverride)
+        try await sendShownGroupMessage(shown, feeOverride: feeOverride, feeScale: feeScale)
     }
 
     /// The first half of a send, done within the tap: the chat draws the emptied text field and the new message in one go
@@ -2016,7 +2019,7 @@ final class GroupChatService: ObservableObject {
     func waitForShownSends() async { await shownSends?.value }
 
     /// `pause`: sealing holds the main thread for a few frames, so the composer's send waits for the chat to come to rest.
-    func sendShownGroupMessage(_ pending: GroupMessage, feeOverride: UInt64? = nil, pause: TimeInterval = 0) async throws {
+    func sendShownGroupMessage(_ pending: GroupMessage, feeOverride: UInt64? = nil, feeScale: Double = 1, pause: TimeInterval = 0) async throws {
         let before = shownSends
         let turn = Task {
             await before?.value
@@ -2034,7 +2037,16 @@ final class GroupChatService: ObservableObject {
             groupMessages[groupId]?.removeAll { $0.txId == pending.txId }
             throw NotSealedError(underlying: error)
         }
-        try await submitPreparedGroupSend(prepared, feeOverride: feeOverride)
+        // the speed priced from the transaction it builds, in its turn (audit 2026-12-08-4 L21)
+        try await submitPreparedGroupSend(prepared, feeOverride: feeOverride, feeScale: feeScale)
+    }
+
+    /// A send's own fee times a speed (the fee panel's, owner 2026-12-08), priced from what it seals; nil at Normal.
+    private func scaledFee(for prepared: PreparedGroupSend, _ feeScale: Double) -> UInt64? {
+        guard feeScale > 1.0001, let script = KaspaAddress.scriptPublicKey(from: prepared.walletAddress) else { return nil }
+        let base = KasiaTransactionBuilder.estimatePublicChatFee(payload: Data(prepared.payloadString.utf8), inputCount: 1,
+                                                                 senderScriptPubKey: script)
+        return FeeSpeed.scaled(base, feeScale)
     }
 
     /// The bytes a group message is sealed as. A voice note or photo (an `audio/*` or `image/*`
@@ -2051,6 +2063,32 @@ final class GroupChatService: ObservableObject {
     }
 
     /// One group message sealed and on screen as pending, not yet sent.
+    /// The fee a send went with, by its pending id, for its retries (audit 2026-12-08 L5).
+    private var retryFeeByPending: [String: UInt64] = [:]
+
+    /// A send's speed, kept by its row for retries, priced from each transaction it builds (audit 2026-12-08-4 L16, L21).
+    private var retryScaleByPending: [String: Double] = [:]
+
+    private func rememberRetryScale(_ scale: Double, for pendingId: String) -> Double {
+        guard scale > 1.0001 else { return retryScaleByPending[pendingId] ?? scale }
+        if retryScaleByPending[pendingId] == nil, retryScaleByPending.count >= 500 {
+            retryScaleByPending.remove(at: retryScaleByPending.startIndex)
+        }
+        retryScaleByPending[pendingId] = scale
+        return scale
+    }
+
+    /// The fee a send's first try had, kept for its retries: room is made before it goes in, never by dropping the one
+    /// just set (audit 2026-12-08-3 L2).
+    private func rememberRetryFee(_ fee: UInt64?, for pendingId: String) -> UInt64? {
+        guard let fee else { return retryFeeByPending[pendingId] }
+        if retryFeeByPending[pendingId] == nil, retryFeeByPending.count >= 500 {
+            retryFeeByPending.remove(at: retryFeeByPending.startIndex)
+        }
+        retryFeeByPending[pendingId] = fee
+        return fee
+    }
+
     private struct PreparedGroupSend {
         let groupId: String
         let pendingId: String
@@ -2122,14 +2160,20 @@ final class GroupChatService: ObservableObject {
     }
 
     /// Sends a prepared message through the outgoing queue and settles its row - the second half.
-    private func submitPreparedGroupSend(_ prepared: PreparedGroupSend, feeOverride: UInt64? = nil) async throws {
+    private func submitPreparedGroupSend(_ prepared: PreparedGroupSend, feeOverride: UInt64? = nil, feeScale: Double = 1) async throws {
         let groupId = prepared.groupId
         let pendingId = prepared.pendingId
         let pendingMessage = prepared.pendingMessage
+        // a retry keeps the fee or speed its first try had (audit 2026-12-08 L5)
+        let feeOverride = rememberRetryFee(feeOverride, for: pendingId)
+        let feeScale = rememberRetryScale(feeScale, for: pendingId)
         do {
             let realTxId = try await ChatService.shared.enqueueOutgoingTxOperation { [weak self] in
-                try await self?.sendSelfStashPayload(prepared.payloadString, from: prepared.walletAddress, privateKey: prepared.privateKey, feeOverride: feeOverride) ?? ""
+                try await self?.sendSelfStashPayload(prepared.payloadString, from: prepared.walletAddress, privateKey: prepared.privateKey,
+                                                     feeOverride: feeOverride, feeScale: feeScale) ?? ""
             }
+            retryFeeByPending[pendingId] = nil
+            retryScaleByPending[pendingId] = nil
             store.resolvePendingMessage(pendingId: pendingId, realId: realTxId, blockTime: pendingMessage.blockTime)
             if let index = groupMessages[groupId]?.firstIndex(where: { $0.txId == pendingId }) {
                 groupMessages[groupId]?[index] = GroupMessage(
@@ -2172,15 +2216,16 @@ final class GroupChatService: ObservableObject {
     ///   resends only the failed parts (`retryGroupVoiceNoteParts`).
     /// - No reply envelope on the parts (it would push a part past what one transaction holds);
     ///   a reply being composed is dropped, as after any send.
-    func sendGroupVoiceNoteParts(_ parts: [Data], to groupId: String, mimeType: String = "audio/webm", owner: String? = nil) async throws {
-        try await sendGroupMediaParts(parts, to: groupId, mimeType: mimeType, owner: owner)
+    func sendGroupVoiceNoteParts(_ parts: [Data], to groupId: String, mimeType: String = "audio/webm", owner: String? = nil,
+                                 feeScale: Double = 1) async throws {
+        try await sendGroupMediaParts(parts, to: groupId, mimeType: mimeType, owner: owner, feeScale: feeScale)
     }
 
     /// The parts of one long voice note or one multi-part photo (`mediaPart` tag on JPEG
     /// chunks; MESSAGING.md "Photos: quality tiers and multi-part photos"), sent as described on
     /// `sendGroupVoiceNoteParts`.
     func sendGroupMediaParts(_ parts: [Data], to groupId: String, mimeType: String, owner: String? = nil,
-                             onShown: (@MainActor () -> Void)? = nil) async throws {
+                             feeScale: Double = 1, onShown: (@MainActor () -> Void)? = nil) async throws {
         try ChatService.shared.refuseOtherAccount(owner)
         guard parts.count >= 2, parts.count <= VoicePartTag.maxParts, !parts.contains(where: \.isEmpty) else {
             throw KasiaError.networkError("Audio file is empty")
@@ -2204,7 +2249,7 @@ final class GroupChatService: ObservableObject {
 
         // The whole note first, before a single part goes out.
         do {
-            try await ensureSufficientBalanceForGroupParts(contents, groupId: groupId)
+            try await ensureSufficientBalanceForGroupParts(contents, groupId: groupId, feeScale: feeScale)
         } catch {
             let chatService = ChatService.shared
             if chatService.isNoConfirmedInputsError(error) {
@@ -2255,9 +2300,11 @@ final class GroupChatService: ObservableObject {
             throw error
         }
 
+        // every part's fee kept by its row now: parts after one that fails are retried at the speed too (audit 2026-12-08-3 L3)
+        for part in prepared { _ = rememberRetryScale(feeScale, for: part.pendingId) }
         for (offset, part) in prepared.enumerated() {
             do {
-                try await submitPreparedGroupSend(part)
+                try await submitPreparedGroupSend(part, feeScale: feeScale)
             } catch {
                 // The rest never went: failed too, so one Retry resends them in order. Not after
                 // an account switch: their rows aren't in the store that's open now.
@@ -2323,7 +2370,7 @@ final class GroupChatService: ObservableObject {
 
     /// What all of a long note's parts cost together, against the coins there are, leaving the
     /// dust threshold over so the last part still has a change output to stand on.
-    private func ensureSufficientBalanceForGroupParts(_ contents: [String], groupId: String) async throws {
+    private func ensureSufficientBalanceForGroupParts(_ contents: [String], groupId: String, feeScale: Double = 1) async throws {
         guard let wallet = WalletManager.shared.currentWallet else {
             throw KasiaError.walletNotFound
         }
@@ -2331,13 +2378,14 @@ final class GroupChatService: ObservableObject {
         var totalFee: UInt64 = 0
         for content in contents {
             let fee = try await estimateGroupMessageFee(content, for: groupId, wrapReply: false)
-            totalFee = chatService.addSompiSafely(totalFee, fee)
+            // at the speed the parts go at (audit 2026-12-08 M5)
+            totalFee = chatService.addSompiSafely(totalFee, FeeSpeed.scaled(fee, feeScale))
         }
         let utxos = try await NodePoolService.shared.getUtxosByAddresses([wallet.publicAddress])
         let available = chatService.prepareMessageUtxos(confirmed: utxos)
             .reduce(UInt64(0)) { chatService.addSompiSafely($0, $1.amount) }
         guard available > 0 else {
-            throw KasiaError.networkError(chatService.noSpendableFundsYetMessage())
+            throw chatService.noSpendableError(utxos)
         }
         let required = chatService.addSompiSafely(totalFee, KasiaTransactionBuilder.dustThreshold)
         guard available >= required else {
@@ -2427,11 +2475,19 @@ final class GroupChatService: ObservableObject {
         // The failed row's own id is its `pending_…` txId (it never got a real one). Reuse it: the
         // caller already flipped it back to pending; resolve/fail the SAME row - no insert.
         let pendingId = message.txId
+        // the row is what this try sends, so its delivered copy settles it (audit 2026-12-08-3 M12)
+        store.resealPendingMessage(pendingId: pendingId, epoch: bag.currentEpoch, msgIdHex: msgId.hexString, contentEncrypted: ciphertext)
+        // the fee its first try had: a Priority part is retried at Priority (audit 2026-12-08-2 M2)
+        let feeOverride = retryFeeByPending[pendingId]
+        let feeScale = retryScaleByPending[pendingId] ?? 1
 
         do {
             let realTxId = try await ChatService.shared.enqueueOutgoingTxOperation { [weak self] in
-                try await self?.sendSelfStashPayload(payloadString, from: wallet.publicAddress, privateKey: privateKey) ?? ""
+                try await self?.sendSelfStashPayload(payloadString, from: wallet.publicAddress, privateKey: privateKey,
+                                                     feeOverride: feeOverride, feeScale: feeScale) ?? ""
             }
+            retryFeeByPending[pendingId] = nil
+            retryScaleByPending[pendingId] = nil
             store.resolvePendingMessage(pendingId: pendingId, realId: realTxId, blockTime: message.blockTime)
             if let index = groupMessages[groupId]?.firstIndex(where: { $0.id == message.id }) {
                 groupMessages[groupId]?[index] = GroupMessage(
@@ -2597,7 +2653,8 @@ final class GroupChatService: ObservableObject {
     /// the original public-room sender's UTXO fetch/reserve/submit sequence exactly,
     /// reusing `ChatService`'s shared UTXO reservation state so group sends can't race with
     /// 1:1 sends for the same UTXOs.
-    private func sendSelfStashPayload(_ payloadString: String, from address: String, privateKey: Data, feeOverride: UInt64? = nil) async throws -> String {
+    private func sendSelfStashPayload(_ payloadString: String, from address: String, privateKey: Data, feeOverride: UInt64? = nil,
+                                      feeScale: Double = 1) async throws -> String {
         // Runs at the send's turn in the outgoing queue, which can be well after it was sealed: a
         // queued group send never goes out once another account is signed in (Log Out, Delete
         // Account or a switch since), as 1:1's `refuseIfAccountChanged`.
@@ -2607,12 +2664,23 @@ final class GroupChatService: ObservableObject {
             throw GroupSendAccountChangedError()
         }
         let chatService = ChatService.shared
-        let freshUtxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        // the REST API alone, empty or not: "No Kaspa node answered", never "not enough KAS" (audit 2026-12-08-5 L9)
+        let freshUtxos = try await chatService.nodeAnsweredUtxos([address])
         let candidateUtxos = chatService.prepareMessageUtxos(confirmed: freshUtxos)
         guard !candidateUtxos.isEmpty else {
-            throw KasiaError.networkError(chatService.noSpendableFundsYetMessage())
+            throw chatService.noSpendableError(freshUtxos)
         }
 
+        // a speed: this transaction's own fee times it (audit 2026-12-08-4 L21: a one-input estimate lost it on more inputs)
+        var feeOverride = feeOverride
+        if feeOverride == nil, feeScale > 1.0001 {
+            let plain = try KasiaTransactionBuilder.buildGroupPayloadTx(
+                from: address, payloadString: payloadString, senderPrivateKey: privateKey, utxos: candidateUtxos, feeOverride: nil
+            )
+            let inputs = chatService.spentMessageUtxos(from: plain, candidates: candidateUtxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            let outputs = plain.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+            if inputs > outputs { feeOverride = FeeSpeed.scaled(inputs - outputs, feeScale) }
+        }
         let tx = try KasiaTransactionBuilder.buildGroupPayloadTx(
             from: address, payloadString: payloadString, senderPrivateKey: privateKey, utxos: candidateUtxos, feeOverride: feeOverride
         )
@@ -3813,30 +3881,48 @@ final class GroupChatService: ObservableObject {
         // once on chain, a seedless import of this wallet rediscovers the group with no backup.
         if let privateKey = WalletManager.shared.getPrivateKey() {
             for group in groups where group.isAdmin {
+                // signed with this account's key only while it's the one signed in: never the old one's groups as the
+                // account switched to (audit 2026-12-08-3 M13)
+                guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
                 guard let bag = try? keychain.loadGroupBag(groupId: group.id),
                       bag.groupSeed != nil, bag.selfInviteEpoch != bag.currentEpoch else { continue }
                 try? await sendSelfRootControlMessage(group: group, bag: bag, privateKey: privateKey)
             }
         }
         // Backfill delete markers for groups deleted while offline (or whose publish failed).
+        guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
         let tombState = loadTombstoneState()
         for entry in tombState.deleted where !tombState.published.contains(entry) {
+            // the old account's markers are never published as the account switched to (audit 2026-12-08-3 M13)
+            guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
             let parts = entry.split(separator: ":")
-            try? await publishGroupTombstone(String(parts[0]), adminSigningPub: parts.count == 2 ? String(parts[1]) : nil)
+            try? await publishGroupTombstone(String(parts[0]), adminSigningPub: parts.count == 2 ? String(parts[1]) : nil,
+                                             owner: wallet.publicAddress)
+        }
+        guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
+        // the account this pass is for, checked after every await of its first phase too (audit 2026-12-08-4 L33)
+        let startGeneration = walletGeneration
+        let stillThisAccount = { [weak self] in
+            self?.walletGeneration == startGeneration && WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress
         }
         await publishGroupAnswers()
+        guard stillThisAccount() else { return }
 
         // Not while the indexer is down: what's missed is read from the chain instead.
         if await KasiaAPIClient.shared.shouldSkipIndexer() {
+            guard stillThisAccount() else { return }
             await catchUpGroupsFromChain()
             return
         }
+        guard stillThisAccount() else { return }
 
         let restoringKeys = prepareToRestoreMissingGroupKeys()
 
         await catchUpGroupControlByRecipient(recipientAddress: wallet.publicAddress)
+        guard stillThisAccount() else { return }
         // after the catch-up: an admin's second device must not sign a roster it hasn't updated
         await resendSignedRootsToLegacyGroups()
+        guard stillThisAccount() else { return }
 
         // Pass 1 - CONTROL first. gctl carries epoch advances + the new epoch's root (and roster
         // changes). A non-admin who was offline when the admin added/removed a member holds no root
@@ -3844,8 +3930,10 @@ final class GroupChatService: ObservableObject {
         // epoch") AND its catch-up cursor would advance past it, losing it permanently. Ingesting
         // control before messages guarantees we hold the latest root/roster before decrypting.
         for group in groups where !group.adminAddress.isEmpty {
+            guard stillThisAccount() else { return }
             await catchUpGroupControl(adminAddress: group.adminAddress)
         }
+        guard stillThisAccount() else { return }
 
         // Pass 2 - MESSAGES. Re-read `groups` (control catch-up above may have changed rosters/epoch)
         // so newly-added members are queried too and the current-epoch root is available.
@@ -3871,7 +3959,10 @@ final class GroupChatService: ObservableObject {
         guard walletGeneration == generation else { return }
 
         // The indexer went down during this pass.
-        if await KasiaAPIClient.shared.isIndexerDown {
+        let indexerDown = await KasiaAPIClient.shared.isIndexerDown
+        // the account this pass is for, after that await too (audit 2026-12-08-5 L17)
+        guard stillThisAccount() else { return }
+        if indexerDown {
             await catchUpGroupsFromChain()
             return
         }
@@ -3879,6 +3970,8 @@ final class GroupChatService: ObservableObject {
         // Groups and their history are both in hand now, so a seed re-import's rediscovered
         // groups can be marked read in one pass.
         seedImportReadMarkersIfNeeded()
+        // only for the account this pass is for (L33)
+        guard stillThisAccount() else { return }
         settlePendingSendsFromBeforeThisRun(walletAddress: wallet.publicAddress)
 
         // A restored group went off the push watch list while its keys were missing.

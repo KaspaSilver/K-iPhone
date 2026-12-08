@@ -664,6 +664,8 @@ final class ColdStorageSendEngine {
     /// `ChatService.unreservedUtxos`).
     private func spendableCoins(at address: String) async throws -> [UTXO] {
         let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        // only the backup server answered: say so, not that the address is empty (audit 2026-12-08 L14)
+        try ChatService.shared.requireNodeAnswer(utxos, for: [address])
         let virtualDaaScore = await ChatService.shared.resolveVirtualDaaScore(nil, utxos: utxos)
         return ChatService.shared.unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: virtualDaaScore))
     }

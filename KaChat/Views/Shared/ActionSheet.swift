@@ -1633,12 +1633,40 @@ extension View {
                                choices: choices, waitsItsTurn: false))
     }
 
+    /// "Use a High Fee?" as the app's panel, never a system alert (audit 2026-12-08-4 L28). Shown while `isPresented`;
+    /// each choice clears what it was about itself (a tap outside is Cancel).
+    func highFeeQuestion(isPresented: Bool, note: String, onUse: @escaping () -> Void, onCancel: @escaping () -> Void) -> some View {
+        // a picked choice clears its own state; a refused one (another panel up, a hidden Hub section) is a Cancel, a turn
+        // later, so the question never stays pending unseen (audit 2026-12-08-5 L15)
+        let answer = HighFeeAnswer()
+        return panelQuestion("Use a High Fee?", note: note, isPresented: Binding(get: { isPresented }, set: { shown in
+            guard !shown else { return }
+            DispatchQueue.main.async { if !answer.given { onCancel() } }
+        }), choices: [
+            .init(title: "Use It", icon: "checkmark", action: { answer.given = true; onUse() }),
+            .init(title: "Cancel", icon: "xmark", action: { answer.given = true; onCancel() }),
+        ])
+    }
+
+    /// "Fee Too High" as the app's panel (L28).
+    func feeTooHighNotice(isPresented: Binding<Bool>, onDismiss: @escaping () -> Void = {}) -> some View {
+        panelNotice("Fee Too High", Binding(
+            get: { isPresented.wrappedValue ? KaspaUnit.label(AppLocalization.string("A message fee can be at most 1 KAS.")) : nil },
+            set: { if $0 == nil { isPresented.wrappedValue = false; onDismiss() } }
+        ))
+    }
+
     /// Something went wrong: what, and OK. Shown even with another panel up: it isn't asked for by a tap.
     func panelNotice(_ title: String, _ message: Binding<String?>) -> some View {
         modifier(PanelQuestion(question: .init(title: title, note: message.wrappedValue ?? ""),
                                isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
                                choices: [.init(title: "OK", icon: "checkmark")], waitsItsTurn: true))
     }
+}
+
+/// Whether "Use a High Fee?" was answered by a pick (`highFeeQuestion`), not refused.
+final class HighFeeAnswer {
+    var given = false
 }
 
 private struct PanelQuestion: ViewModifier {
@@ -1650,6 +1678,8 @@ private struct PanelQuestion: ViewModifier {
 
     @State private var slot = PanelSlot()
     @State private var shown = false
+    /// Kept alive, hidden in Kaspa Hub: a question there is closed, or it held every other panel off (audit 2026-12-08-3 M7).
+    @Environment(\.hubSectionHidden) private var hubHidden
 
     func body(content: Content) -> some View {
         content
@@ -1681,11 +1711,27 @@ private struct PanelQuestion: ViewModifier {
             .onChange(of: isPresented) { up in
                 if up { present() } else { withdraw() }
             }
+            .onChange(of: hubHidden) { hidden in
+                // back on screen: a notice raised meanwhile shows now (audit 2026-12-08-4 L31)
+                if !hidden {
+                    if isPresented, waitsItsTurn { present() }
+                    return
+                }
+                guard shown || isPresented else { return }
+                withdraw()
+                // a notice waits to be read; a question goes
+                if !waitsItsTurn { isPresented = false }
+            }
             .onDisappear { withdraw() }
     }
 
     private func present() {
         guard !shown else { return }
+        // hidden in Kaspa Hub: a question asked now is put back; a notice waits for the section to show (L31)
+        if hubHidden {
+            if !waitsItsTurn { DispatchQueue.main.async { isPresented = false } }
+            return
+        }
         let slot = slot
         let claimed = PanelPresence.shared.claim(slot, isUp: { [weak slot] in slot?.isUp ?? false })
         guard claimed || waitsItsTurn else {
@@ -1731,6 +1777,10 @@ struct FloatingActionMenu: View {
         var isDestructive = false
         /// A picture in place of the icon (the Kaspa logo).
         var image: String? = nil
+        /// The Kaspa and kUSDT logos together in place of the icon: a choice of what to send (owner, 2026-12-08).
+        var showsAssetLogos = false
+        /// A token's own logo in place of the icon (kUSDT's, owner 2026-12-08).
+        var token: WalletToken? = nil
         /// Chess' own icon, as in Arcade: SF Symbols has no chess pieces.
         var isChess = false
         /// Shows the hint as a line under the name.
@@ -2110,7 +2160,21 @@ struct FloatingActionPanel: View {
             onPick(item)
         } label: {
             HStack(spacing: 12) {
-                if let image = item.image {
+                if item.showsAssetLogos {
+                    ZStack(alignment: .topLeading) {
+                        Image("KaspaLogo")
+                            .resizable()
+                            .scaledToFit()
+                            .frame(width: 24, height: 24)
+                            .zIndex(1)
+                        TokenIcon(token: .kusdt, size: 24, showsBadge: false)
+                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
+                            .offset(x: 10, y: 10)
+                    }
+                    .frame(width: 34, height: 34, alignment: .topLeading)
+                } else if let token = item.token {
+                    TokenIcon(token: token, size: 34)
+                } else if let image = item.image {
                     Image(image)
                         .resizable()
                         .scaledToFit()

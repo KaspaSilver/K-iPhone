@@ -440,8 +440,12 @@ final class MultisigManager: ObservableObject {
             let places = wallet.places
             let byAddress = await Self.addresses(of: places, in: wallet.group)
             guard !Task.isCancelled, owner == account,
-                  let utxos = try? await NodePoolService.shared.getUtxosByAddresses(Array(byAddress.keys)),
-                  !Task.isCancelled, owner == account, self.wallet(id) != nil else { return false }
+                  let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(Array(byAddress.keys)),
+                  !Task.isCancelled, owner == account, self.wallet(id) != nil,
+                  // the REST API alone: no node said what's there, so nothing is stored, nor any spend called sent (L23),
+                  // told by the read itself (2026-12-08-5 L29)
+                  !read.fromRest else { return false }
+            let utxos = read.utxos
             let found = utxos.compactMap { utxo in byAddress[utxo.address].map { MultisigCoin(utxo: utxo, place: $0) } }
             // nothing found and its history never read: not known to be empty
             if found.isEmpty, wallet.historyWasRead != true { return false }
@@ -694,9 +698,12 @@ final class MultisigManager: ObservableObject {
     /// Whether every coin of a transaction is still there, at the amount it says: one made on another phone, or
     /// signed days later.
     func coinsAreThere(_ transaction: MultisigTransaction) async throws {
-        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(Array(Set(transaction.inputs.map(\.address)))) else {
+        let inputs = Array(Set(transaction.inputs.map(\.address)))
+        // only the REST API: it can't say the coins are gone (L23, L29)
+        guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(inputs), !read.fromRest else {
             throw Failure.unreadable
         }
+        let utxos = read.utxos
         let amounts = Dictionary(utxos.map { ("\($0.outpoint.transactionId):\($0.outpoint.index)", $0.amount) }, uniquingKeysWith: { a, _ in a })
         guard transaction.inputs.allSatisfy({ amounts[$0.outpoint] == $0.amount }) else { throw Failure.coinsGone }
     }

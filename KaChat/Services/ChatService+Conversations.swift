@@ -992,9 +992,44 @@ extension ChatService {
     }
 
     func fetchSendUtxos(for walletAddress: String) async throws -> [UTXO] {
-        let utxos = try await NodePoolService.shared.getUtxosByAddresses([walletAddress])
-        updateWalletBalanceIfNeeded(address: walletAddress, utxos: utxos)
-        return utxos
+        let read = try await NodePoolService.shared.getUtxosByAddressesSourced([walletAddress])
+        // read from the REST API alone, empty or not: nothing can be spent, and it's no node's answer, not missing Kaspa
+        // (audit 2026-12-07-4 L14, 2026-12-08-5 L9)
+        if read.fromRest { throw KasiaError.networkError(Self.noNodeAnsweredMessage) }
+        updateWalletBalanceIfNeeded(address: walletAddress, utxos: read.utxos)
+        return read.utxos
+    }
+
+    /// Every coin read came from the REST API (no node answered): nothing can be spent, and that's the reason to give.
+    /// `addresses`: what was read. An empty answer from the REST API alone says nothing either (audit 2026-12-08-3 L16).
+    func requireNodeAnswer(_ utxos: [UTXO], for addresses: [String] = []) throws {
+        if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) {
+            throw KasiaError.networkError(Self.noNodeAnsweredMessage)
+        }
+        // a best effort for callers that hold only the coins; a read that decides something uses `nodeAnsweredUtxos`, told
+        // by the read itself (audit 2026-12-08-5 L29)
+        if utxos.isEmpty, NodePoolService.shared.answeredByRestOnly(addresses) {
+            throw KasiaError.networkError(Self.noNodeAnsweredMessage)
+        }
+    }
+
+    /// The coins on `addresses` as a node says: only the REST API answering throws "No Kaspa node answered", an empty
+    /// answer from it included, told by the read itself (audit 2026-12-08-4 L13).
+    func nodeAnsweredUtxos(_ addresses: [String]) async throws -> [UTXO] {
+        let read = try await NodePoolService.shared.getUtxosByAddressesSourced(addresses)
+        if read.fromRest { throw KasiaError.networkError(Self.noNodeAnsweredMessage) }
+        return read.utxos
+    }
+
+    static var noNodeAnsweredMessage: String { AppLocalization.string("No Kaspa node answered. Try again in a moment.") }
+
+    /// Why a message can't go when no coin is free: no node answered (REST alone), nothing plain to spend (only
+    /// covenant-bound coins, which never become spendable), or coins still on their way (audit 2026-12-07-4 L14).
+    func noSpendableError(_ utxos: [UTXO]) -> KasiaError {
+        if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) { return .networkError(Self.noNodeAnsweredMessage) }
+        let couldFree = utxos.contains { $0.covenantId == nil && !$0.fromRest && !$0.isCoinbase } || !pendingMessageUtxos.isEmpty
+        if !couldFree { return .networkError(PublicChatService.notEnoughKasMessage) }
+        return .networkError(noSpendableFundsYetMessage())
     }
 
     func formatInsufficientBalanceError(plannedSpendSompi: UInt64, availableSompi: UInt64) -> KasiaError {
@@ -1103,6 +1138,8 @@ extension ChatService {
                 || lowered.contains("no spendable funds available yet")
                 || lowered.contains("no confirmed spendable utxos available")
                 || lowered.contains("no spendable utxos available")
+                // translated too: in another language the payment never waited (audit 2026-12-08-5 M1)
+                || lowered.contains(AppLocalization.string("No spendable UTXOs available").lowercased())
                 || lowered.contains("no utxos available")
         }
         let lowered = error.localizedDescription.lowercased()
@@ -1110,7 +1147,9 @@ extension ChatService {
             || lowered.contains("no spendable funds available yet")
             || lowered.contains("no confirmed spendable utxos available")
             || lowered.contains("no spendable utxos available")
+            || lowered.contains(AppLocalization.string("No spendable UTXOs available").lowercased())
             || lowered.contains("no utxos available")
+        // "No Kaspa node answered" is not one: it fails with Retry, never re-queued forever (audit 2026-12-08 L13)
     }
 
     func nextNoInputRetryDelay(for pendingTxId: String) -> TimeInterval {
@@ -1219,7 +1258,11 @@ extension ChatService {
         to contact: Contact,
         content: String,
         walletAddress: String,
-        privateKey: Data
+        privateKey: Data,
+        /// The fee it goes with: a typed one, or its own times a speed (audit 2026-12-08-4 L20: Normal was counted, and a
+        /// speed it couldn't afford failed with the builder's raw error).
+        feeOverride: UInt64? = nil,
+        feeScale: Double = 1
     ) async throws {
         guard let recipientPublicKey = KaspaAddress.publicKey(from: contact.address) else {
             throw KasiaError.invalidAddress
@@ -1233,7 +1276,7 @@ extension ChatService {
         let utxos = try await fetchSendUtxos(for: walletAddress)
         let availableUtxos = prepareMessageUtxos(confirmed: utxos)
         let confirmedSpendableTotal = utxos
-            .filter { $0.blockDaaScore > 0 && !$0.isCoinbase }
+            .filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.isPlainSpendable }
             .reduce(UInt64(0)) { partial, utxo in
                 addSompiSafely(partial, utxo.amount)
             }
@@ -1245,11 +1288,12 @@ extension ChatService {
             message: content,
             recipientPublicKey: recipientPublicKey
         )
-        let estimatedFee = KasiaTransactionBuilder.estimateContextualMessageFee(
+        let normalFee = KasiaTransactionBuilder.estimateContextualMessageFee(
             payload: payload,
             inputCount: 1,
             senderScriptPubKey: senderScriptPubKey
         )
+        let estimatedFee = feeOverride.map { max($0, normalFee) } ?? FeeSpeed.scaled(normalFee, feeScale)
 
         guard !availableUtxos.isEmpty else {
             if confirmedSpendableTotal > 0 {
@@ -1262,6 +1306,8 @@ extension ChatService {
         }
 
         do {
+            // built at the fee it will pay (a typed one, or its own times the speed): Normal was checked before (audit
+            // 2026-12-08-5 L7)
             _ = try KasiaTransactionBuilder.buildContextualMessageTx(
                 from: walletAddress,
                 to: contact.address,
@@ -1269,7 +1315,8 @@ extension ChatService {
                 message: content,
                 senderPrivateKey: privateKey,
                 recipientPublicKey: recipientPublicKey,
-                utxos: availableUtxos
+                utxos: availableUtxos,
+                feeOverride: feeOverride ?? (feeScale > 1.0001 ? FeeSpeed.scaled(normalFee, feeScale) : nil)
             )
         } catch {
             if isInsufficientFundsError(error) {
@@ -1298,9 +1345,9 @@ extension ChatService {
         }
 
         let utxos = try await fetchSendUtxos(for: walletAddress)
-        let spendable = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase }
+        let spendable = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.isPlainSpendable }
         let totalNonCoinbaseBalance = utxos
-            .filter { !$0.isCoinbase }
+            .filter { !$0.isCoinbase && $0.isPlainSpendable }
             .reduce(UInt64(0)) { partial, utxo in
                 addSompiSafely(partial, utxo.amount)
             }
@@ -1368,9 +1415,9 @@ extension ChatService {
         recipientPublicKey: Data
     ) async throws {
         let utxos = try await fetchSendUtxos(for: walletAddress)
-        let spendable = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase }
+        let spendable = utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.isPlainSpendable }
         let totalNonCoinbaseBalance = utxos
-            .filter { !$0.isCoinbase }
+            .filter { !$0.isCoinbase && $0.isPlainSpendable }
             .reduce(UInt64(0)) { partial, utxo in
                 addSompiSafely(partial, utxo.amount)
             }
@@ -1415,10 +1462,12 @@ extension ChatService {
     /// `replyTo`: what the composer is replying to; every other send (a notification's Reply, Siri, a share) has none. `owner`:
     /// the account it was sent from, where something slow came first. `onShown`: it's in the chat, so the composer lets it go.
     func sendMessage(to contact: Contact, content: String, messageType: ChatMessage.MessageType = .contextual, feeOverride: UInt64? = nil,
-                     replyTo reply: ChatMessage? = nil, owner: String? = nil, onShown: (@MainActor () -> Void)? = nil) async throws {
+                     replyTo reply: ChatMessage? = nil, owner: String? = nil, feeScale: Double = 1,
+                     onShown: (@MainActor () -> Void)? = nil) async throws {
         guard let shown = try showMessage(to: contact, content: content, messageType: messageType, replyTo: reply, owner: owner) else { return }
         onShown?()
-        try await sendShownMessage(shown, feeOverride: feeOverride)
+        // a speed is priced from the payload that goes, its reply envelope included (audit 2026-12-08-2 L6)
+        try await sendShownMessage(shown, feeOverride: feeOverride, feeScale: feeScale)
     }
 
     /// A message in its chat as Sending, with nothing done for it yet.
@@ -1495,34 +1544,41 @@ extension ChatService {
     }
 
     /// And the rest of it.
-    func sendShownMessage(_ shown: ShownMessage, feeOverride: UInt64? = nil) async throws {
+    func sendShownMessage(_ shown: ShownMessage, feeOverride: UInt64? = nil, feeScale: Double = 1) async throws {
         let contact = shown.contact, pendingMessage = shown.message
         let pendingTxId = pendingMessage.txId, payload = pendingMessage.content
         // between the tap and here the account can't have changed, but nothing is signed for another one
         try refuseOtherAccount(shown.walletAddress)
 
-        do {
-            try await ensureSufficientBalanceForMessageSend(
-                to: contact,
-                content: payload,
-                walletAddress: shown.walletAddress,
-                privateKey: shown.privateKey
-            )
-        } catch {
-            if isInsufficientBalancePopupError(error) {
-                markPendingMessageFailed(pendingTxId, contactAddress: contact.address)
-                throw error
-            } else if isNoConfirmedInputsError(error) {
-                AppLog.log("[ChatService] Message send precheck deferred: %@", error.localizedDescription)
-            } else if shouldBypassBalancePrecheck(error) {
-                AppLog.log("[ChatService] Message balance precheck unavailable, continuing send: %@", error.localizedDescription)
-            } else {
-                markPendingMessageFailed(pendingTxId, contactAddress: contact.address)
-                throw error
-            }
-        }
-
+        // its fee or speed kept by its row now: a check that fails before `sendMessageInternal` still retries at it (audit
+        // 2026-12-08-4 L14)
+        _ = OutgoingMessageFees.fee(feeOverride, for: pendingTxId)
+        _ = OutgoingMessageFees.scale(feeScale, for: pendingTxId)
+        // Queued at once, with nothing awaited first: texts go out in the order they were sent (audit 2026-12-08-3 M4). The
+        // balance check and the speed's price (`feeScale`, inside `sendMessageInternal`) run at its turn.
         try await enqueueOutgoingTxOperation {
+            do {
+                try await self.ensureSufficientBalanceForMessageSend(
+                    to: contact,
+                    content: payload,
+                    walletAddress: shown.walletAddress,
+                    privateKey: shown.privateKey,
+                    feeOverride: feeOverride,
+                    feeScale: feeScale
+                )
+            } catch {
+                if self.isInsufficientBalancePopupError(error) {
+                    self.markPendingMessageFailed(pendingTxId, contactAddress: contact.address)
+                    throw error
+                } else if self.isNoConfirmedInputsError(error) {
+                    AppLog.log("[ChatService] Message send precheck deferred: %@", error.localizedDescription)
+                } else if self.shouldBypassBalancePrecheck(error) {
+                    AppLog.log("[ChatService] Message balance precheck unavailable, continuing send: %@", error.localizedDescription)
+                } else {
+                    self.markPendingMessageFailed(pendingTxId, contactAddress: contact.address)
+                    throw error
+                }
+            }
             try await self.sendMessageInternal(
                 to: contact,
                 content: payload,
@@ -1530,6 +1586,7 @@ extension ChatService {
                 pendingTxId: pendingTxId,
                 pendingMessageId: pendingMessage.id,
                 feeOverride: feeOverride,
+                feeScale: feeScale,
                 ownerAddress: shown.walletAddress
             )
         }
@@ -1586,6 +1643,9 @@ extension ChatService {
         mimeType: String = "audio/webm",
         replyTo reply: ChatMessage? = nil,
         owner: String? = nil,
+        /// Its own fee times this (the fee panel's speed or Edit, owner 2026-12-08), priced from what it sends: a note
+        /// sent on chain after its Nextcloud upload failed is priced as itself, not as the link (audit 2026-12-08 M4).
+        feeScale: Double = 1,
         onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         guard !audioData.isEmpty else {
@@ -1608,7 +1668,8 @@ extension ChatService {
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
 
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner, onShown: onShown)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner,
+                              feeScale: feeScale, onShown: onShown)
     }
 
     /// A long on-chain voice note (MESSAGING.md, "Long voice notes (multi-part)"): each of
@@ -1629,9 +1690,11 @@ extension ChatService {
         parts: [Data],
         mimeType: String = "audio/webm",
         owner: String? = nil,
+        /// Each part pays its own fee times this (the fee panel's speed or Edit, owner 2026-12-08); 1 is the network's.
+        feeScale: Double = 1,
         onShown: (@MainActor () -> Void)? = nil
     ) async throws {
-        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType, owner: owner, onShown: onShown)
+        try await sendMediaParts(to: contact, parts: parts, mimeType: mimeType, owner: owner, feeScale: feeScale, onShown: onShown)
     }
 
     /// Nothing one account was sending goes out from another.
@@ -1648,6 +1711,7 @@ extension ChatService {
         parts: [Data],
         mimeType: String,
         owner: String? = nil,
+        feeScale: Double = 1,
         onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         try refuseOtherAccount(owner)
@@ -1687,7 +1751,8 @@ extension ChatService {
                 to: contact,
                 contents: contents,
                 walletAddress: wallet.publicAddress,
-                privateKey: privateKey
+                privateKey: privateKey,
+                feeScale: feeScale
             )
         } catch {
             if isNoConfirmedInputsError(error) {
@@ -1729,6 +1794,8 @@ extension ChatService {
         // comes first, the loop or the expiry (audit 2026-12-06 M7).
         let background = MediaPartsBackgroundTask(name: "kachat.media-parts")
         defer { background.end() }
+        // every part's speed kept by its row now: parts after one that fails are retried at it too (audit 2026-12-08-3 L3)
+        for part in pending { _ = OutgoingMessageFees.scale(feeScale, for: part.txId) }
         for (offset, part) in pending.enumerated() {
             do {
                 try await enqueueOutgoingTxOperation {
@@ -1738,6 +1805,8 @@ extension ChatService {
                         messageType: .audio,
                         pendingTxId: part.txId,
                         pendingMessageId: part.id,
+                        // each part's own fee times the speed, priced in the queue (L1)
+                        feeScale: feeScale,
                         ownerAddress: wallet.publicAddress,
                         failInsteadOfDeferring: true
                     )
@@ -1784,7 +1853,9 @@ extension ChatService {
         to contact: Contact,
         contents: [String],
         walletAddress: String,
-        privateKey: Data
+        privateKey: Data,
+        /// The speed every part pays at (audit 2026-12-08 M5: the check counted Normal).
+        feeScale: Double = 1
     ) async throws {
         guard let first = contents.first else { return }
         guard let recipientPublicKey = KaspaAddress.publicKey(from: contact.address),
@@ -1806,11 +1877,11 @@ extension ChatService {
                 message: content,
                 recipientPublicKey: recipientPublicKey
             )
-            totalFee = addSompiSafely(totalFee, KasiaTransactionBuilder.estimateContextualMessageFee(
+            totalFee = addSompiSafely(totalFee, FeeSpeed.scaled(KasiaTransactionBuilder.estimateContextualMessageFee(
                 payload: payload,
                 inputCount: 1,
                 senderScriptPubKey: senderScriptPubKey
-            ))
+            ), feeScale))
         }
         let utxos = try await fetchSendUtxos(for: walletAddress)
         let available = prepareMessageUtxos(confirmed: utxos).reduce(UInt64(0)) { addSompiSafely($0, $1.amount) }
@@ -1830,6 +1901,8 @@ extension ChatService {
         mimeType: String = "image/jpeg",
         replyTo reply: ChatMessage? = nil,
         owner: String? = nil,
+        /// Each transaction pays its own fee times this (the speed picked after the quality, owner 2026-12-08).
+        feeScale: Double = 1,
         onShown: (@MainActor () -> Void)? = nil
     ) async throws {
         guard !imageData.isEmpty else {
@@ -1840,7 +1913,8 @@ extension ChatService {
         // multi-part photo.
         let chunks = PhotoPolicy.chunks(imageData, forGroup: false)
         if chunks.count > 1 {
-            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType, owner: owner, onShown: onShown)
+            try await sendMediaParts(to: contact, parts: chunks, mimeType: mimeType.isEmpty ? "image/jpeg" : mimeType, owner: owner,
+                                     feeScale: feeScale, onShown: onShown)
             return
         }
 
@@ -1857,8 +1931,8 @@ extension ChatService {
             mimeType: resolvedMimeType,
             dataUrlContent: "data:\(resolvedMimeType);base64,\(base64)"
         )
-
-        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply, owner: owner, onShown: onShown)
+        try await sendMessage(to: contact, content: jsonString, messageType: .audio, replyTo: reply,
+                              owner: owner, feeScale: feeScale, onShown: onShown)
     }
 
     /// `asPart`: one part of a long voice note or photo, so an error fails it rather than
@@ -1904,6 +1978,9 @@ extension ChatService {
         pendingMessageId: UUID? = nil,
         spendableFundsRetryAttempt: Int = 0,
         feeOverride: UInt64? = nil,
+        /// A speed: this transaction's own fee times it, priced here, in the queue, from what's built (audit 2026-12-08-3
+        /// L1, M4: priced before the queue, a failed estimate sent it at Normal and the wait let a later text go first).
+        feeScale: Double = 1,
         /// The account this send was queued under: it never signs as another one.
         ownerAddress: String? = nil,
         /// A part of a multi-part note: a later retry would let the next parts go first, so an
@@ -1984,6 +2061,10 @@ extension ChatService {
         saveMessages()
 
         let activePendingTxId = resolvedPendingTxId
+        // the fee its first try had, kept for every retry of it (the no-funds wait, a scheduled retry, Retry): a speed
+        // never drops back to Normal (audit 2026-12-08-2 M2)
+        let feeOverride = OutgoingMessageFees.fee(feeOverride, for: activePendingTxId)
+        let feeScale = OutgoingMessageFees.scale(feeScale, for: activePendingTxId)
         if activePendingMessageId == nil {
             activePendingMessageId = resolveMessageIdForPending(contactAddress: contact.address, pendingTxId: activePendingTxId)
         }
@@ -2017,7 +2098,15 @@ extension ChatService {
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             let availableUtxos = prepareMessageUtxos(confirmed: utxos)
             guard !availableUtxos.isEmpty else {
-                let totalBalanceSompi = try utxos.totalAmount()
+                // only what could ever be spent counts: a covenant-bound coin is no balance to wait on (audit
+                // 2026-12-07-4 L14)
+                if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) { throw KasiaError.networkError(Self.noNodeAnsweredMessage) }
+                // mining rewards never pay for a message (the builder leaves them out): with only those, it says so instead
+                // of waiting for ever (audit 2026-12-08-3 L9)
+                if !utxos.isEmpty, !utxos.contains(where: { $0.isPlainSpendable && !$0.isCoinbase }), pendingMessageUtxos.isEmpty {
+                    throw noSpendableError(utxos)
+                }
+                let totalBalanceSompi = try utxos.filter(\.isPlainSpendable).totalAmount()
                 if totalBalanceSompi == 0 {
                     AppLog.log("[ChatService] No confirmed UTXOs available - wallet balance is zero for %@",
                           String(activePendingTxId.prefix(12)))
@@ -2031,6 +2120,8 @@ extension ChatService {
 
             AppLog.log("%@", "[ChatService] Found \(availableUtxos.count) available UTXOs for sending")
 
+            // a typed fee, or the speed's fee once priced from this transaction below
+            var speedFee = feeOverride
             let buildMessageTransaction: ([UTXO]) throws -> KaspaRpcTransaction = { candidateUtxos in
                 try KasiaTransactionBuilder.buildContextualMessageTx(
                     from: wallet.publicAddress,
@@ -2040,13 +2131,31 @@ extension ChatService {
                     senderPrivateKey: privateKey,
                     recipientPublicKey: recipientPublicKey,
                     utxos: candidateUtxos,
-                    feeOverride: feeOverride,
+                    feeOverride: speedFee,
                     inboxTag: inboxTag
                 )
             }
 
             var candidateUtxos = availableUtxos
-            var transaction = try buildMessageTransaction(candidateUtxos)
+            // A speed: each transaction built pays its own fee times it (the builder keeps it within the message fee's
+            // limits), priced again whenever it's rebuilt (compaction, confirmed-only), and kept for its retries (audit
+            // 2026-12-08-3 L1, 2026-12-08-4 L15). Compaction is decided on the plain fee, never the speed's.
+            let pricesSpeed = speedFee == nil && feeScale > 1.0001
+            var plainFee: UInt64 = 0
+            func buildAtSpeed(_ candidates: [UTXO]) throws -> KaspaRpcTransaction {
+                guard pricesSpeed else { return try buildMessageTransaction(candidates) }
+                speedFee = nil
+                let plain = try buildMessageTransaction(candidates)
+                let inputs = spentMessageUtxos(from: plain, candidates: candidates).reduce(UInt64(0)) { addSompiSafely($0, $1.amount) }
+                let outputs = plain.outputs.reduce(UInt64(0)) { addSompiSafely($0, $1.value) }
+                guard inputs > outputs else { return plain }
+                plainFee = inputs - outputs
+                // local to this try: a retry prices its own transaction again from the kept speed, never this fee (audit
+                // 2026-12-08-5 L8)
+                speedFee = FeeSpeed.scaled(plainFee, feeScale)
+                return try buildMessageTransaction(candidates)
+            }
+            var transaction = try buildAtSpeed(candidateUtxos)
             var spentUtxos = spentMessageUtxos(from: transaction, candidates: candidateUtxos)
             let initialMessageInputCount = transaction.inputs.count
             var totalInputSompi = spentUtxos.reduce(UInt64(0)) { partial, utxo in
@@ -2066,7 +2175,7 @@ extension ChatService {
 
             if shouldAttemptMessageUtxoCompaction(
                 currentMessageTx: transaction,
-                plannedFeeSompi: effectiveFeeSompi,
+                plannedFeeSompi: pricesSpeed ? plainFee : effectiveFeeSompi,
                 singleInputFeeSompi: singleInputFeeSompi,
                 availableUtxos: candidateUtxos
             ) {
@@ -2090,7 +2199,7 @@ extension ChatService {
                     AppLog.log("%@", "[ChatService] Auto-compaction submitted: \(compactionResult.txId) via \(compactionResult.endpoint)")
 
                     candidateUtxos = prepareMessageUtxos(confirmed: utxos)
-                    transaction = try buildMessageTransaction(candidateUtxos)
+                    transaction = try buildAtSpeed(candidateUtxos)
                     spentUtxos = spentMessageUtxos(from: transaction, candidates: candidateUtxos)
                     totalInputSompi = spentUtxos.reduce(UInt64(0)) { partial, utxo in
                         addSompiSafely(partial, utxo.amount)
@@ -2153,7 +2262,7 @@ extension ChatService {
                 AppLog.log("[ChatService] Message submit fallback to confirmed-only inputs for %@",
                       String(activePendingTxId.prefix(12)))
 
-                let confirmedOnlyTransaction = try buildMessageTransaction(confirmedOnlyUtxos)
+                let confirmedOnlyTransaction = try buildAtSpeed(confirmedOnlyUtxos)
                 let confirmedOnlyInputs = confirmedOnlyTransaction.inputs.count
                 if confirmedOnlyInputs > 2 {
                     AppLog.log("[ChatService] Skipping expensive confirmed-only fallback for %@ (inputs=%d)",
@@ -2171,8 +2280,11 @@ extension ChatService {
             }
 
             AppLog.log("%@", "[ChatService] Transaction submitted: \(txId.prefix(12))… via \(endpoint)")
+            OutgoingMessageFees.forget(activePendingTxId)
+            // what follows is this account's bookkeeping: after a switch it would land in the other one (audit 2026-12-08-3 L8)
+            let stillThisAccount = isActiveWallet(wallet.publicAddress)
             // The one tagged first message is out - nothing after it to this address is tagged.
-            if inboxTag != nil {
+            if inboxTag != nil, stillThisAccount {
                 updateChatRequests { $0.inboxTagged.insert(contact.address.lowercased()) }
             }
 
@@ -2200,9 +2312,11 @@ extension ChatService {
             )
 
             // Store our alias for future messages
-            addOurAlias(alias, for: contact.address, blockTime: nil)
-            saveOurAliases()
-            if conversationIds[contact.address] == nil, let pendingConvId = conversationIds["pending_\(contact.address)"] {
+            if stillThisAccount {
+                addOurAlias(alias, for: contact.address, blockTime: nil)
+                saveOurAliases()
+            }
+            if stillThisAccount, conversationIds[contact.address] == nil, let pendingConvId = conversationIds["pending_\(contact.address)"] {
                 conversationIds[contact.address] = pendingConvId
                 conversationIds.removeValue(forKey: "pending_\(contact.address)")
                 saveConversationIds()
@@ -2216,6 +2330,7 @@ extension ChatService {
                 AppLog.log("[ChatService] Message already accepted by consensus for %@ -> promoting pending to %@",
                       String(activePendingTxId.prefix(12)),
                       String(acceptedTxId.prefix(12)))
+                OutgoingMessageFees.forget(activePendingTxId)
                 if let activePendingMessageId {
                     _ = updatePendingMessageById(
                         activePendingMessageId,
@@ -2284,7 +2399,9 @@ extension ChatService {
                 )
                 return
             }
-            if shouldRetryNoSpendableFundsError(error), !failInsteadOfDeferring {
+            // waiting for coins, at most as long as a payment waits (12 tries): then it fails, with Retry (audit
+            // 2026-12-08-3 L9)
+            if shouldRetryNoSpendableFundsError(error), !failInsteadOfDeferring, (noInputRetryCounts[activePendingTxId] ?? 0) < 12 {
                 let delay = nextNoInputRetryDelay(for: activePendingTxId)
                 AppLog.log(
                     "[ChatService] Deferred retry (no confirmed inputs) for %@ in %.0fs",
@@ -2530,7 +2647,7 @@ extension ChatService {
         let now = Date()
         pruneMessageUtxoCaches(confirmed: confirmed, now: now)
         let confirmedSpendable = confirmed
-            .filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.covenantId == nil }
+            .filter { $0.blockDaaScore > 0 && !$0.isCoinbase && $0.isPlainSpendable }
         // A pending coin is only ever signed by the chatting key, so only coins locked to the
         // chatting address may be offered. The cache is shared and outlives an account switch;
         // a coin locked to another address, signed with this key, is rejected by the network
@@ -2609,8 +2726,8 @@ extension ChatService {
         return held
     }
 
-    /// Holds coins by "txid:index" (inputs that aren't `UTXO`s here) for as long as a send's own,
-    /// so the next send can't pick them.
+    /// Holds coins by "txid:index" (a Trestly swap's inputs, which aren't `UTXO`s here) for as
+    /// long as a send's own, so the next send can't pick them.
     func reserveOutpoints(_ keys: [String]) {
         let expiration = Date().addingTimeInterval(reservedOutpointTTL)
         for key in keys {
@@ -2619,7 +2736,8 @@ extension ChatService {
         }
     }
 
-    /// Every "txid:index" a send from this app is holding right now, by key.
+    /// Every "txid:index" a send from this app is holding right now (kUSDT's coins aren't `UTXO`s,
+    /// so they're filtered by key: `TokenWallet.apply`, `KusdtTransfer.prepare`).
     func heldOutpointKeys() -> Set<String> {
         let now = Date()
         return Set(reservedMessageOutpoints.filter { $0.value > now }.keys)
@@ -2874,10 +2992,13 @@ extension ChatService {
         /// chatting address: with a `sourceSpendingIndex` it goes as a private payment instead.
         tip: KaPostTip? = nil,
         /// The fee the Review showed (as in `sendWithdrawal`). nil holds it to nothing.
-        expectedFeeSompi: UInt64? = nil
+        expectedFeeSompi: UInt64? = nil,
+        /// False: the chat is accepted later by the caller (a Message Requests Send a Gift, once its sheet is closed:
+        /// accepting at once took the chat and its sheet away mid-send; audit 2026-12-08-2 M7).
+        acceptsChat: Bool = true
     ) async throws -> String? {
         // Paying someone is reaching out to them, like writing to them.
-        acceptChat(contact.address)
+        if acceptsChat { acceptChat(contact.address) }
         let ownerAddress = WalletManager.shared.currentWallet?.publicAddress
         return try await enqueueOutgoingTxOperation {
             try await self.sendPaymentInternal(
@@ -3068,6 +3189,8 @@ extension ChatService {
             }
 
             let utxos = try await rpcManager.getUtxosByAddresses([sourceAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try requireNodeAnswer(utxos, for: [sourceAddress])
             // coins a send or message from this app just spent are listed until that is in a block
             let confirmed = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
             // A quantum-safe source (KIP-22) spends every coin it can, whatever coin control
@@ -3095,7 +3218,7 @@ extension ChatService {
                 spendable = confirmed
             }
             guard !spendable.isEmpty else {
-                throw KasiaError.networkError("No spendable UTXOs available")
+                throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available"))
             }
 
             // The payment's note is sealed to the contact's CHAT key, whichever address it pays:
@@ -3386,10 +3509,12 @@ extension ChatService {
             }
 
             let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try self.requireNodeAnswer(utxos, for: [wallet.publicAddress])
             self.updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             let spendable = self.unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
             guard !spendable.isEmpty else {
-                throw KasiaError.networkError("No spendable UTXOs available")
+                throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available"))
             }
 
             // Coin control passes back whichever UTXOs the user picked in the picker sheet,
@@ -3533,6 +3658,8 @@ extension ChatService {
     /// reads it: confirmed coins, mining rewards included once mature.
     private func quantumPaymentSet(for address: String) async throws -> QuantumPaymentSet {
         let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+        try requireNodeAnswer(utxos, for: [address])
         updateWalletBalanceIfNeeded(address: address, utxos: utxos)
         let listed = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 })
         let vds = await resolveVirtualDaaScore(nil, utxos: listed)
@@ -3546,6 +3673,8 @@ extension ChatService {
     /// The same filter `sendWithdrawal` builds with, so the estimate and the send agree.
     private func withdrawalSpendableUtxos(for address: String) async throws -> [UTXO] {
         let utxos = try await NodePoolService.shared.getUtxosByAddresses([address])
+        // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+        try requireNodeAnswer(utxos, for: [address])
         updateWalletBalanceIfNeeded(address: address, utxos: utxos)
         return withdrawalSpendable(utxos)
     }
@@ -3564,8 +3693,8 @@ extension ChatService {
         let now = Date()
         return KaPostsScheduledStore.filterReserved(utxos).filter { utxo in
             // A covenant-bound coin can only be spent under its covenant's rules: never in a
-            // plain send, message or record.
-            guard utxo.covenantId == nil else { return false }
+            // plain send, message or record. Nor one read from the REST API, which can't say (audit 2026-12-07-3 M6).
+            guard utxo.isPlainSpendable else { return false }
             guard let until = reservedMessageOutpoints[outpointKey(utxo.outpoint)] else { return true }
             return until <= now
         }
@@ -3764,6 +3893,8 @@ extension ChatService {
             }
 
             let utxos = try await rpcManager.getUtxosByAddresses([fromAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try self.requireNodeAnswer(utxos, for: [fromAddress])
             // Spendable = non-coinbase + matured coinbase (mining rewards). The old `!isCoinbase`
             // gate dropped every coinbase UTXO, which is why compounding/withdrawing a mining
             // address failed with a bare "No spendable UTXOs".
@@ -3777,7 +3908,7 @@ extension ChatService {
                 spendable = self.unreservedUtxos(ChatService.spendableUtxos(manualUtxos, virtualDaaScore: vds))
             }
             guard !spendable.isEmpty else {
-                throw KasiaError.networkError("No spendable UTXOs available")
+                throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available"))
             }
 
             // Coin control passes back whichever UTXOs the user picked in the picker sheet,
@@ -3934,20 +4065,26 @@ extension ChatService {
                 try await rpcManager.connect(network: currentSettings.networkType)
             }
             utxos = try await rpcManager.getUtxosByAddresses([fromAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try requireNodeAnswer(utxos, for: [fromAddress])
             if utxos.isEmpty {
                 utxos = try await rpcManager.getUtxosByAddresses([fromAddress])
+                // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+                try requireNodeAnswer(utxos, for: [fromAddress])
             }
         }
         // Spendable = non-coinbase (always) + matured coinbase. A pure `!isCoinbase` gate is what
         // broke compounding on mining-reward addresses: it dropped every one of their coinbase
         // UTXOs. Fetch the virtual DAA score only when coinbase is actually present.
         let virtualDaaScore = await resolveVirtualDaaScore(nil, utxos: utxos)
+        // only the backup server answered: say so, never "No spendable UTXOs" (audit 2026-12-08-2 L17)
+        try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: virtualDaaScore))
         guard !spendable.isEmpty else {
             if utxos.contains(where: { $0.isCoinbase }) {
                 throw KasiaError.networkError("These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly.")
             }
-            throw KasiaError.networkError("No spendable UTXOs available")
+            throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available"))
         }
         // Largest-first, capped to what fits one transaction's mass. A quantum source's chunk is
         // the set its send spends (`quantumSourceCoins`, M2), so the two agree.
@@ -3974,6 +4111,8 @@ extension ChatService {
         let utxos = availableUtxos.isEmpty ? try await NodePoolService.shared.getUtxosByAddresses([fromAddress]) : availableUtxos
         let vds = await resolveVirtualDaaScore(virtualDaaScore, utxos: utxos)
         // the send leaves out coins just spent, so the estimate does too
+        // only the backup server answered: say so, never "No spendable UTXOs" (audit 2026-12-08-2 L17)
+        try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: vds))
         guard !spendable.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
@@ -4033,6 +4172,8 @@ extension ChatService {
         let utxos = availableUtxos.isEmpty ? try await NodePoolService.shared.getUtxosByAddresses([fromAddress]) : availableUtxos
         let vds = await resolveVirtualDaaScore(virtualDaaScore, utxos: utxos)
         // the send leaves out coins just spent, so the estimate does too
+        // only the backup server answered: say so, never "No spendable UTXOs" (audit 2026-12-08-2 L17)
+        try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: vds))
         guard !spendable.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
@@ -4248,6 +4389,8 @@ extension ChatService {
         // Use fallback method - doesn't require gRPC connection
         let utxos = try await fetchUtxosWithFallback(for: wallet.publicAddress)
 
+        // only the backup server answered: say so, never "No spendable UTXOs" (audit 2026-12-08-2 L17)
+        try requireNodeAnswer(utxos, for: [wallet.publicAddress])
         let availableUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !availableUtxos.isEmpty else {
             throw KasiaError.networkError("No spendable UTXOs")
@@ -4393,6 +4536,8 @@ extension ChatService {
             quantumSet = nil
             // `withdrawalSpendableUtxos`, keeping the full listing
             listed = try await NodePoolService.shared.getUtxosByAddresses([sourceAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try requireNodeAnswer(listed, for: [sourceAddress])
             updateWalletBalanceIfNeeded(address: sourceAddress, utxos: listed)
             candidates = withdrawalSpendable(listed)
         }
@@ -4642,6 +4787,8 @@ extension ChatService {
             }
 
             let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
+            // only the backup server answered: say so, not that the coins are missing (audit 2026-12-08 L14)
+            try requireNodeAnswer(utxos, for: [wallet.publicAddress])
             updateWalletBalanceIfNeeded(address: wallet.publicAddress, utxos: utxos)
             // Never coins a message or send from this app has just spent (still unconfirmed).
             let spendable = unreservedUtxos(utxos.filter { $0.blockDaaScore > 0 && !$0.isCoinbase })
@@ -4919,8 +5066,14 @@ extension ChatService {
         guard contact.isAutoAdded, !contact.hasSentOutgoingMessage else { return false }
         if conversation.messages.contains(where: { $0.isOutgoing }) { return false }
         // a gift request lands in Message Requests like any first message from a stranger (owner, 2026-12-07); Send a
-        // Gift, a reply or Accept moves it to Chats
-        guard let first = conversation.messages.lazy.map(\.timestamp).min() else { return false }
+        // Gift, a reply or Accept moves it to Chats. Whatever its date: on a restore or a second phone the requests and
+        // notes come back dated before this phone's `startedAt` (audit 2026-12-07-2 M2)
+        if GiftRequestChat.isOnlyLocalRows(conversation) { return true }
+        // dated by what came from them, never K's own rows, which a restore files with their old dates (audit
+        // 2026-12-07-3 M4)
+        let hasLocal = GiftRequestChat.hasAny
+        guard let first = conversation.messages.lazy.filter({ !hasLocal || !GiftRequestChat.contains($0.txId) }).map(\.timestamp).min()
+        else { return false }
         return first >= state.startedAt
     }
 
@@ -4940,21 +5093,27 @@ extension ChatService {
     /// were trimmed (or removed by retention) used to turn into a request - leaving the chat list
     /// and the push watch list. Runs after the initial sync.
     func grandfatherPreexistingChats() async {
+        // a switch while it reads: the next account's accepted set never gets this one's strangers (audit 2026-12-07-4 L12)
+        guard let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
         let state = chatRequestState()
         let candidates = conversations.filter { conversation in
             let address = conversation.contact.address.lowercased()
             if state.accepted.contains(address) || state.privateChats.contains(address) || state.blocked.contains(address) { return false }
             let contact = contactsManager.getContact(byAddress: conversation.contact.address) ?? conversation.contact
-            return contact.isAutoAdded && !contact.hasSentOutgoingMessage
+            // a gift request or note is never a chat from before Message Requests (audit 2026-12-07-2 M2)
+            return contact.isAutoAdded && !contact.hasSentOutgoingMessage && !GiftRequestChat.isOnlyLocalRows(conversation)
         }
         var preexisting: [String] = []
+        // K's own rows (requests, gift and invite notes) never make a chat one from before (audit 2026-12-07-3 M4)
+        let local = GiftRequestChat.allIds
         for conversation in candidates {
-            if let first = await messageStore.earliestMessageDate(contactAddress: conversation.contact.address),
-               first < state.startedAt {
+            let first = await messageStore.earliestMessageDate(contactAddress: conversation.contact.address, excluding: local)
+            guard isActiveWallet(owner) else { return }
+            if let first, first < state.startedAt {
                 preexisting.append(conversation.contact.address.lowercased())
             }
         }
-        guard !preexisting.isEmpty else { return }
+        guard !preexisting.isEmpty, isActiveWallet(owner) else { return }
         AppLog.log("[ChatService] %d chat(s) from before Message Requests kept as ordinary chats", preexisting.count)
         updateChatRequests { $0.accepted.formUnion(preexisting) }
     }
@@ -4968,6 +5127,8 @@ extension ChatService {
         var hasher = Hasher()
         hasher.combine(WalletManager.shared.currentWallet?.publicAddress)
         hasher.combine(chatRequestsRevision)
+        // a request ignored leaves the usernames-only exemption (audit 2026-12-07-3 L9)
+        hasher.combine(GiftRequestCards.shared.revision)
         let usernamesOnly = WhoCanMessage.current == .usernames
         hasher.combine(usernamesOnly)
         if usernamesOnly { hasher.combine(KachatNamesRegistry.shared.identityRevision) }
@@ -5001,7 +5162,12 @@ extension ChatService {
         guard WhoCanMessage.current == .usernames else { return false }
         // someone asking through your referral link is new, with no username yet: their request is shown whatever this
         // setting says, as the link invites exactly them (owner, 2026-12-07)
-        if GiftRequestChat.hasAny, conversation.messages.contains(where: { GiftRequestChat.contains($0.txId) }) { return false }
+        // Only while the chat is just that request or note, and not ignored: a later message from them is any message
+        // (audit 2026-12-07-2 L10, as the push extension sees it)
+        if GiftRequestChat.isOnlyLocalRows(conversation),
+           !conversation.messages.contains(where: { GiftRequestChat.isIgnoredRequest($0.txId) }) { return false }
+        // and while it holds a request still waiting, whatever else they wrote (audit 2026-12-07-4 M2)
+        if GiftRequestChat.holdsWaitingRequest(conversation) { return false }
         return KachatNamesRegistry.shared.cachedIdentity(for: conversation.contact.address)?.label == nil
     }
 
@@ -5225,7 +5391,7 @@ extension ChatService {
         _ = contactsManager.getOrCreateContact(address: sender)
         if let privateKey = WalletManager.shared.getPrivateKey(),
            let text = await decryptContextualMessageFromRawPayload(tx.payloadHex, privateKey: privateKey) {
-            await addMessageFromPush(txId: tx.txId, sender: sender, content: text, timestamp: tx.blockTime)
+            await addMessageFromPush(txId: tx.txId, sender: sender, content: text, timestamp: tx.blockTime, owner: wallet)
         }
         if isNewSender { await syncContactHistoryFromGenesis(sender) }
     }
@@ -5983,6 +6149,9 @@ extension ChatService {
 
     func markConversationAsRead(_ conversation: Conversation) async {
         Self.clearDeliveredNotifications(threadIdentifier: conversation.contact.address)
+        // the account this chat is read in: a switch during the store read leaves the other account's chats as they are
+        // (audit 2026-12-08-3 L10)
+        let owner = WalletManager.shared.currentWallet?.publicAddress
         if conversations.contains(where: { $0.id == conversation.id }) {
             // Use both in-memory window and persistent store cursor so pagination does not
             // block read marker advancement.
@@ -5995,7 +6164,8 @@ extension ChatService {
 
             // Found again after the await: the list can reorder or shrink meanwhile, and an index
             // kept across it could clear another chat's unread count.
-            guard let index = conversations.firstIndex(where: { $0.contact.address == conversation.contact.address }) else { return }
+            guard WalletManager.shared.currentWallet?.publicAddress == owner,
+                  let index = conversations.firstIndex(where: { $0.contact.address == conversation.contact.address }) else { return }
             updateConversation(at: index, persist: false) { updated in
                 updated.unreadCount = 0
             }
@@ -6222,6 +6392,16 @@ final class KaPostTipLedger: ObservableObject {
 
     /// The tipped post's txid, reading the payment's transaction when it isn't known yet; nil
     /// for a payment that isn't a tip (or can't be read right now).
+    enum TipAnswer: Equatable { case tip(String), notTip, unknown }
+
+    /// `tipPostId` that tells "not a tip" from "couldn't read it" (audit 2026-12-07-4 L6).
+    func tipAnswer(txId: String) async -> TipAnswer {
+        let key = txId.lowercased()
+        guard key.count == 64 else { return .notTip }
+        if let post = await tipPostId(txId: key) { return .tip(post) }
+        return notTip.contains(key) ? .notTip : .unknown
+    }
+
     func tipPostId(txId: String) async -> String? {
         let key = txId.lowercased()
         if let known = tips[key] { return known }
@@ -6269,8 +6449,10 @@ final class KaPostTipLedger: ObservableObject {
 final class MediaPartsBackgroundTask {
     private var id: UIBackgroundTaskIdentifier = .invalid
 
-    init(name: String) {
+    /// `onExpiry` runs when iOS ends the time first, before the task is ended.
+    init(name: String, onExpiry: (@MainActor () -> Void)? = nil) {
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [weak self] in
+            onExpiry?()
             self?.end()
         }
     }
@@ -6279,5 +6461,54 @@ final class MediaPartsBackgroundTask {
         guard id != .invalid else { return }
         UIApplication.shared.endBackgroundTask(id)
         id = .invalid
+    }
+}
+
+
+/// The fee a 1:1 message's first try was sent with, by its pending id, so each retry pays the same (audit 2026-12-08-2 M2).
+@MainActor
+enum OutgoingMessageFees {
+    private static var byPending: [String: UInt64] = [:]
+    private static var scaleByPending: [String: Double] = [:]
+
+    /// The fee to send with: the one given (remembered), else the one remembered for this pending id.
+    static func fee(_ given: UInt64?, for pendingTxId: String) -> UInt64? {
+        guard let given else { return byPending[pendingTxId] }
+        // room made before it goes in, never by dropping it (audit 2026-12-08-3 L2)
+        if byPending[pendingTxId] == nil, byPending.count >= 500 { byPending.remove(at: byPending.startIndex) }
+        byPending[pendingTxId] = given
+        return given
+    }
+
+    /// The speed to price with: the one given (remembered when faster than Normal), else the one remembered.
+    static func scale(_ given: Double, for pendingTxId: String) -> Double {
+        guard given > 1.0001 else { return scaleByPending[pendingTxId] ?? given }
+        if scaleByPending[pendingTxId] == nil, scaleByPending.count >= 500 { scaleByPending.remove(at: scaleByPending.startIndex) }
+        scaleByPending[pendingTxId] = given
+        return given
+    }
+
+    /// It went: nothing to keep for a retry (audit 2026-12-08-3 L2).
+    static func forget(_ pendingTxId: String) {
+        byPending[pendingTxId] = nil
+        scaleByPending[pendingTxId] = nil
+    }
+}
+
+
+/// Whether the last coin read that could tell had a node answer: screens that would say "Checking…" for the whole outage
+/// say no node answered instead (audit 2026-12-08-2 L23). Publishes only on a change.
+@MainActor
+final class NodeAnswerWatch: ObservableObject {
+    static let shared = NodeAnswerWatch()
+    @Published private(set) var noNode = false
+
+    func noted(nodeAnswered: Bool) {
+        if noNode == nodeAnswered { noNode = !nodeAnswered }
+    }
+
+    /// "Checking…", or why it can't be checked.
+    static var checking: String {
+        shared.noNode ? ChatService.noNodeAnsweredMessage : AppLocalization.string("Checking…")
     }
 }

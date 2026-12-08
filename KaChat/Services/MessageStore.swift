@@ -538,25 +538,48 @@ final class MessageStore {
 
     /// When the oldest stored message of a conversation was sent (current wallet scope), or nil
     /// when there is none. Background context, like `countMessages`.
-    func earliestMessageDate(contactAddress: String) async -> Date? {
+    /// `excluding`: rows not to count (K's own gift request and note rows, audit 2026-12-07-3 M4).
+    func earliestMessageDate(contactAddress: String, excluding: Set<String> = []) async -> Date? {
         guard ensureStoreLoaded() else { return nil }
         let walletAddress = currentWalletAddress
+        // K's rows are skipped as they're read, a few at a time, never bound into the query: there can be thousands
+        // (audit 2026-12-07-4 L12)
+        let excluded = Set(excluding.map { $0.lowercased() })
         return await withCheckedContinuation { (continuation: CheckedContinuation<Date?, Never>) in
             container.performBackgroundTask { context in
                 let request = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
+                var predicate: NSPredicate
                 if let walletAddress {
-                    request.predicate = NSPredicate(
+                    predicate = NSPredicate(
                         format: "contactAddress == %@ AND (walletAddress == %@ OR walletAddress == nil)",
                         contactAddress,
                         walletAddress
                     )
                 } else {
-                    request.predicate = NSPredicate(format: "contactAddress == %@", contactAddress)
+                    predicate = NSPredicate(format: "contactAddress == %@", contactAddress)
                 }
+                request.predicate = predicate
                 request.sortDescriptors = [NSSortDescriptor(key: "timestamp", ascending: true)]
-                request.fetchLimit = 1
                 request.includesPendingChanges = false
-                continuation.resume(returning: (try? context.fetch(request))?.first?.timestamp)
+                guard !excluded.isEmpty else {
+                    request.fetchLimit = 1
+                    continuation.resume(returning: (try? context.fetch(request))?.first?.timestamp)
+                    return
+                }
+                let batch = 16
+                request.fetchLimit = batch
+                var offset = 0
+                while true {
+                    request.fetchOffset = offset
+                    guard let rows = try? context.fetch(request), !rows.isEmpty else { break }
+                    if let first = rows.first(where: { !excluded.contains($0.txId.lowercased()) }) {
+                        continuation.resume(returning: first.timestamp)
+                        return
+                    }
+                    guard rows.count == batch else { break }
+                    offset += batch
+                }
+                continuation.resume(returning: nil)
             }
         }
     }
@@ -635,6 +658,51 @@ final class MessageStore {
     /// each fetch contended the persistent-store coordinator during a large import - N UTXOs -> N serialized main-thread stalls ->
     /// the app froze ~15s into sync. `performBackgroundTask` + a continuation suspends the awaiting
     /// main actor instead of blocking it, so the run loop stays live.
+    /// Which of `txIds` still have a row in this account's store (audit 2026-12-08 L23), in one fetch.
+    /// nil when the store couldn't be read: nothing may be taken as gone then (audit 2026-12-08-2 L20).
+    func existingTxIds(_ txIds: [String]) async -> Set<String>? {
+        guard !txIds.isEmpty else { return [] }
+        guard ensureStoreLoaded() else { return nil }
+        let walletAddress = currentWalletAddress
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Set<String>?, Never>) in
+            container.performBackgroundTask { context in
+                let request = NSFetchRequest<NSDictionary>(entityName: CDMessage.entityName)
+                var parts = [NSPredicate(format: "txId IN %@", txIds)]
+                if let walletAddress { parts.append(NSPredicate(format: "walletAddress == %@ OR walletAddress == nil", walletAddress)) }
+                request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: parts)
+                request.resultType = .dictionaryResultType
+                request.propertiesToFetch = ["txId"]
+                guard let rows = try? context.fetch(request) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                continuation.resume(returning: Set(rows.compactMap { ($0["txId"] as? String)?.lowercased() }))
+            }
+        }
+    }
+
+    /// The incoming rows among `txIds`, in one fetch, for these chats only when given (audit 2026-12-07-4 L13: the wipe
+    /// read K's rows one at a time).
+    func fetchIncomingMessages(txIds: Set<String>, contactAddresses: Set<String>?, decryptionKey: SymmetricKey) async -> [(ChatMessage, String)] {
+        guard !txIds.isEmpty, ensureStoreLoaded() else { return [] }
+        let walletAddress = currentWalletAddress
+        let ids = Array(txIds)
+        let contacts = contactAddresses.map { Array($0) }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<[(ChatMessage, String)], Never>) in
+            container.performBackgroundTask { context in
+                let request = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
+                var parts = [NSPredicate(format: "txId IN %@ AND isOutgoing == NO", ids)]
+                if let walletAddress { parts.append(NSPredicate(format: "walletAddress == %@ OR walletAddress == nil", walletAddress)) }
+                if let contacts { parts.append(NSPredicate(format: "contactAddress IN %@", contacts)) }
+                request.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: parts)
+                let records = (try? context.fetch(request)) ?? []
+                continuation.resume(returning: records.compactMap { record in
+                    self.decodeMessage(record, key: decryptionKey).map { ($0, record.contactAddress) }
+                })
+            }
+        }
+    }
+
     func fetchMessage(txId: String, decryptionKey: SymmetricKey) async -> ChatMessage? {
         guard ensureStoreLoaded() else { return nil }
         return await withCheckedContinuation { (continuation: CheckedContinuation<ChatMessage?, Never>) in
@@ -1983,6 +2051,8 @@ final class MessageStore {
         let emoji: String
         let reactorAddress: String
         let blockTime: Int64
+        /// The message reacted to: K's own rows take none (audit 2026-12-08 L24).
+        var targetTxId: String = ""
         /// Whether the message *being reacted to* (not the reaction itself) was sent by this
         /// wallet - nil if the target message couldn't be found (e.g. pruned by message
         /// retention settings while the reaction itself was kept).
@@ -2034,6 +2104,7 @@ final class MessageStore {
                         emoji: emoji,
                         reactorAddress: reaction.reactorAddress,
                         blockTime: reaction.blockTime,
+                        targetTxId: reaction.targetTxId,
                         targetMessageIsOutgoing: targetMessagesByTxId[reaction.targetTxId]?.isOutgoing
                     )
                 }

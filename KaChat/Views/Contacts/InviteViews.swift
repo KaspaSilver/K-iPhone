@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Invites (owner, 2026-12-04, INVITES.md): how many a username has ready, the links made, and the pot they come out of.
 struct InvitesView: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     @ObservedObject private var manager = InviteManager.shared
     @EnvironmentObject private var walletManager: WalletManager
     @Environment(\.dismiss) private var dismiss
@@ -87,7 +89,8 @@ struct InvitesView: View {
     private var line: String {
         let given = "\(KaspaUnit.plain(InviteContracts.givenSompi)) \(KaspaUnit.symbol)"
         let what = String(format: AppLocalization.string("Each gives someone new %@ to start with, out of the shared pot."), given)
-        guard manager.isLoaded else { return what }
+        // not read yet because no node answers: said so, never "…" for the whole outage (audit 2026-12-08-2 L23)
+        guard manager.isLoaded else { return nodeWatch.noNode ? what + "\n" + ChatService.noNodeAnsweredMessage : what }
         guard manager.hasUsername || manager.savedCount > 0 else {
             return what + "\n" + AppLocalization.string("Own a username to make them: one a week, up to 5 saved.")
         }
@@ -262,6 +265,12 @@ struct InviteChatsButton: View {
     @ObservedObject private var names = KachatExpiredNamesModel.shared
     @State private var isShown = false
 
+    private func takeRoute() {
+        guard InvitesRoute.pending else { return }
+        InvitesRoute.pending = false
+        isShown = true
+    }
+
     private var isOwner: Bool {
         #if DEBUG
         if InviteManager.isFake { return true }
@@ -287,6 +296,11 @@ struct InviteChatsButton: View {
             // read ahead, so Invites opens with its numbers (owner, 2026-12-06)
             .task { await InviteManager.shared.refreshIfStale() }
             .sheet(isPresented: $isShown) { NavigationStack { InvitesView() } }
+            // an invite's notification (`InvitesRoute`)
+            .onAppear { takeRoute() }
+            .onReceive(NotificationCenter.default.publisher(for: .openInvites)) { _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { takeRoute() }
+            }
         }
     }
 
@@ -327,7 +341,7 @@ enum InviteText {
 
     static func line(_ item: InviteManager.Made, _ state: InviteManager.State) -> String {
         switch state {
-        case .unknown: return AppLocalization.string("Checking…")
+        case .unknown: return NodeAnswerWatch.checking
         case .empty: return AppLocalization.string("On its way…")
         case .waiting:
             let ends = item.createdAt.addingTimeInterval(Double(InviteContracts.current.linkBack) / 10)
@@ -341,6 +355,8 @@ enum InviteText {
 
 /// One invite made: its QR code and link for as long as it opens something.
 private struct InviteDetailView: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     let address: String
     @ObservedObject private var manager = InviteManager.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
@@ -432,6 +448,8 @@ private struct InviteDetailView: View {
 
 /// An invite link tapped or scanned: who it's from, and Open. Then a first person to write to.
 struct InviteOpenView: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     let link: InviteLink
     @ObservedObject private var manager = InviteManager.shared
     @ObservedObject private var registry = KachatNamesRegistry.shared
@@ -542,7 +560,7 @@ struct InviteOpenView: View {
 
     private func line(_ state: InviteManager.State, isOwn: Bool, isOurs: Bool, inviter: String?) -> String {
         switch state {
-        case .unknown: return AppLocalization.string("Checking…")
+        case .unknown: return NodeAnswerWatch.checking
         case .empty: return AppLocalization.string("This invite is still on its way. Give it a moment.")
         case .waiting:
             if isOwn { return AppLocalization.string("This is your own invite. Send it to someone new.") }

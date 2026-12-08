@@ -662,6 +662,8 @@ struct KaPostsView: View {
         /// so Undo reopens the composer with the words still in it. Nil for the reactions
         /// (like / dislike / repost), which have nothing composed to restore.
         var draftText: String? = nil
+        /// Each text's speed when it was posted, so Undo takes back its own (audit 2026-12-08-5 L11).
+        var feeScales: [Double] = []
         /// The post a quote was aimed at, so Undo reopens the quote composer still pointed at it.
         var quoteTarget: DraftPost? = nil
         /// Every segment of a thread, in order, so Undo rebuilds the whole chain and not just
@@ -782,15 +784,26 @@ struct KaPostsView: View {
     /// slide: the dock copy was tapped, and the tab underneath is what should show. A reply
     /// typed under a thread is kept, as it is when the thread is closed with Back.
     private func closeAllCovers() {
+        // a sheet that can't be swiped away (a tip going out) is never closed under it: what's below waits (audit
+        // 2026-12-08-4 M2)
+        guard TabSheets.canClose else { return }
         // iOS still slid the screens down when they were stacked (a post opened from a profile,
         // a menu screen), whatever the transaction said: leaving KaPost for another dock tab
         // looked like the screen falling away (owner, 2026-11-25: "it should just take me to the
         // chat with the same transition as going from chat to profile"). So when one of KaPost's
         // screens is up, UIKit closes the whole stack first, without animation, and the state
         // below follows it.
+        // the feed's own composers too (New Post, a quote, a reply, a tip, the funding sheet): left up, the route
+        // switched tabs under them and the tap looked dead (audit 2026-12-07-3 M7)
         let anyCoverOpen = menuSheet != nil || profileTarget != nil
             || engagementTarget != nil || threadEngagementTarget != nil
             || detailTarget != nil || profileDetailTarget != nil
+            || newPostComposer != nil || quoteComposerTarget != nil || replyComposerTarget != nil
+            || tipTarget != nil || showComposeFundingSheet
+            // and those over Profile and a thread or menu screen (audit 2026-12-07-4 M4)
+            || profileQuoteComposerTarget != nil || profileReplyComposerTarget != nil
+            || threadQuoteComposerTarget != nil || threadReplyComposerTarget != nil
+            || menuQuoteComposerTarget != nil || menuReplyComposerTarget != nil
         if anyCoverOpen {
             // A reply or quote being written over them goes to Drafts first, as its X's Save Draft
             // would (audit 2026-12-07 M13).
@@ -808,6 +821,22 @@ struct KaPostsView: View {
             profileThreadStack = []
             detailTarget = nil
             profileDetailTarget = nil
+            newPostComposer = nil
+            quoteComposerTarget = nil
+            replyComposerTarget = nil
+            tipTarget = nil
+            showComposeFundingSheet = false
+            profileQuoteComposerTarget = nil
+            profileReplyComposerTarget = nil
+            threadQuoteComposerTarget = nil
+            threadReplyComposerTarget = nil
+            menuQuoteComposerTarget = nil
+            menuReplyComposerTarget = nil
+            // and the tip and funding sheets those screens show (audit 2026-12-08 L28)
+            profileTipTarget = nil
+            threadTipTarget = nil
+            menuTipTarget = nil
+            showReplyFundingSheet = false
         }
         KaPostsSlideSnapshot.reset()
         releaseClosedPins()
@@ -832,7 +861,7 @@ struct KaPostsView: View {
     /// Profile's sheets, closed for a route opening something elsewhere, with no slide. The bell's own
     /// route leaves them to `openBellFromRoute`, which waits for them.
     private func closeProfileSheets(keepingBell: Bool) {
-        guard !keepingBell else { return }
+        guard !keepingBell, TabSheets.canClose else { return }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -3536,12 +3565,17 @@ struct KaPostsView: View {
     /// ONE implementation for both entry points - the thread's Reply button and the reply
     /// composer - because this owns the optimistic comment, the undo toast and the on-chain
     /// send, and two copies of that would drift apart the first time one of them changed.
-    private func scheduleReply(to post: DraftPost, text: String) {
+    private func scheduleReply(to post: DraftPost, text: String, fromComposer: Bool = false) {
+        // the reply bar picks no speed: an earlier pick for the same words isn't this reply's (audit 2026-12-08-2 L5); the
+        // full reply composer noted its own, kept (audit 2026-12-08-3 L4)
+        if !fromComposer { KaPostFeeChoice.clear(for: text) }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { KaPostFeeChoice.undone(for: text); return }
         // A post still sending, failed or not confirmed has nothing on chain to reply to: a
         // comment kept on this phone only, shown as sent, would never reach anyone.
         guard let parentRemoteId = post.remoteId else {
+            // nothing goes: its speed isn't the next post's of these words (audit 2026-12-08-4 L17)
+            KaPostFeeChoice.undone(for: text)
             actionError = AppLocalization.string("This post isn't on the network yet, so it can't be replied to. Try again once it has posted.")
             return
         }
@@ -3787,6 +3821,11 @@ struct KaPostsView: View {
                 pollOptions: pollOptions,
                 replyParent: replyParent
             ))
+            // each text's speed as it was posted (L11)
+            let texts = draftSegments ?? draftText.map { [$0] } ?? []
+            if let last = undoToasts.indices.last {
+                undoToasts[last].feeScales = texts.map { KaPostFeeChoice.latest(for: $0) ?? 1 }
+            }
         }
     }
 
@@ -3822,6 +3861,11 @@ struct KaPostsView: View {
         // A composed post taken back: its text is the composer's again.
         if toast.key.hasPrefix("post:") || toast.key.hasPrefix("poll:") || toast.key.hasPrefix("comment:") {
             heldPosts.release(toast.postId)
+            // its speed isn't the next post of the same words' (audit 2026-12-08-3 L5)
+            let texts = toast.draftSegments ?? toast.draftText.map { [$0] } ?? []
+            for (offset, text) in texts.enumerated() {
+                KaPostFeeChoice.undone(for: text, scale: toast.feeScales.indices.contains(offset) ? toast.feeScales[offset] : nil)
+            }
         }
         restoreDraft(from: toast)
     }
@@ -3832,6 +3876,23 @@ struct KaPostsView: View {
 
     private func composerClosed() {
         clearRestoredComposerDraft()
+        // closed by a route out of Posts: what waited for the composer is dropped, never opened over the chat or tab
+        // just routed to (audit 2026-12-07-4 L18)
+        let router = KaPostsDockRouter.shared
+        let onScreen = rootMode == .myProfile ? router.selectedTab == .profile
+            : router.selectedTab == .kaposts || (router.selectedTab == .hub && HubRouter.shared.openSection == .kaposts)
+        // a route out (Received KAS keeps the tab), or this screen off it: what waited goes. Only the feed's own screen
+        // drops them: they're the feed's (audit 2026-12-08 L29)
+        guard onScreen, !KaPostsDeepLink.routedOut else {
+            if rootMode == .feed {
+                KaPostsDeepLink.pendingPostTxId = nil
+                KaPostsDeepLink.pendingProfileAddress = nil
+                KaPostsDeepLink.pendingOpenScheduled = false
+                // a compose link too, never opened over what the route showed (audit 2026-12-08-2 L27)
+                KaPostsDeepLink.pendingComposeText = nil
+            }
+            return
+        }
         presentPendingComposeLink()
         // a post, profile or Scheduled asked for while it was up (audit 2026-12-07 M14)
         presentPendingAfterComposer()
@@ -4227,7 +4288,7 @@ struct KaPostsView: View {
             onPost: { text in
                 if let source, isReplyDraft {
                     draftStore.delete(draft.id)
-                    scheduleReply(to: source, text: text)
+                    scheduleReply(to: source, text: text, fromComposer: true)
                 } else if let source, draft.quotedRemoteId != nil {
                     draftStore.delete(draft.id)
                     scheduleQuote(target: source, text: text)
@@ -4266,7 +4327,7 @@ struct KaPostsView: View {
             quotedDisplayName: posterDisplayName(target.posterAddress),
             quotedAvatarURL: nil,
             replyTarget: target,
-            onPost: { text in scheduleReply(to: target, text: text) },
+            onPost: { text in scheduleReply(to: target, text: text, fromComposer: true) },
             initialText: restoredComposerText ?? ""
         )
     }
@@ -5729,7 +5790,8 @@ struct KaPostsView: View {
                             if address != WalletManager.shared.currentWallet?.publicAddress {
                                 Button {
                                     Haptics.impact(.light)
-                                    profileTipTarget = TipTarget(address: address, tip: nil)
+                                    profileTipTarget = TipTarget(address: address, tip: nil,
+                                                                 asset: settingsViewModel.settings.kaPostsTipAssetInUse)
                                 } label: {
                                     Label {
                                         Text("Tip")
@@ -5898,7 +5960,7 @@ struct KaPostsView: View {
                 title: posterDisplayName(address),
                 address: address,
                 addressLabel: AppLocalization.string("Chatting Address"),
-                notes: [ReceiveNotes.kaspaOnly],
+                notes: [ReceiveNotes.kaspaAndKusdt],
                 icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
             )
             .safeAreaInset(edge: .bottom) {
@@ -5944,6 +6006,8 @@ struct KaPostsView: View {
         var tip: KaPostTip? = nil
         /// Why the instant tip that opened this didn't go out, shown in the sheet.
         var failure: String? = nil
+        /// What the tip is in (Tip In): nil asks Kaspa or kUSDT first.
+        var asset: KaPostsTipAsset? = .kaspa
         var id: String { address }
     }
 
@@ -5953,7 +6017,7 @@ struct KaPostsView: View {
     /// The tip sheet, the same on every surface. A tip naming a post counts on it once sent.
     private func tipSheet(_ target: TipTarget) -> some View {
         KaPostTipFlow(address: target.address, displayName: posterDisplayName(target.address), tip: target.tip,
-                      initialError: target.failure, onTipped: { countTip(target.tip) })
+                      initialError: target.failure, asset: target.asset, onTipped: { countTip(target.tip) })
     }
 
     /// Shows the tip sheet from the surface the tap came from: only the hierarchy on screen can
@@ -6011,6 +6075,14 @@ struct KaPostsView: View {
         // A tip names the post it is for, so the post counts it (KAPOSTS_INDEXER.md 5.11).
         let target = post.remoteId.flatMap { id in post.posterPubkey.map { KaPostTip(postId: id, authorPubkey: $0) } }
         let settings = settingsViewModel.settings
+        // Tip In (KaPost > Settings): kUSDT opens its send, Ask Each Time asks first. Only a
+        // Kaspa tip can be instant.
+        switch settings.kaPostsTipAssetInUse {
+        case .kaspa: break
+        case .kusdt, nil:
+            presentTip(TipTarget(address: address, tip: target, asset: settings.kaPostsTipAssetInUse), level: level)
+            return
+        }
         // A default tip set in a currency sends what it is worth in KAS right now.
         if let fiat = settings.kaPostsDefaultTipFiat, fiat > 0 {
             let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
@@ -9057,7 +9129,11 @@ final class KaPostsActionHolds {
     func endRepost(_ remoteId: String) { reposting.remove(remoteId) }
 }
 
-/// Tip: `KaPostTipSheet` (Kaspa; a kUSDT choice went with Trestly, 2026-12-07).
+/// Tip, by Tip In (KaPost > Settings): Kaspa opens `KaPostTipSheet`; kUSDT opens the kUSDT send
+/// (`TokenSendView`) to the poster's chatting address; Ask Each Time (nil) asks "What are you
+/// tipping in?" first, as the Wallet's Send asks what you are sending. A kUSDT tip is a plain
+/// kUSDT send and isn't counted on the post: Trestly's builder sets the transaction's payload,
+/// so it can't carry KaPost's tip record (KAPOSTS_INDEXER.md 5.11).
 struct KaPostTipFlow: View {
     let address: String
     let displayName: String
@@ -9065,9 +9141,126 @@ struct KaPostTipFlow: View {
     var initialError: String? = nil
     var onTipped: (() -> Void)? = nil
 
+    @Environment(\.dismiss) private var dismiss
+    @ObservedObject private var walletManager = WalletManager.shared
+    @ObservedObject private var tokens = TokenWallet.shared
+    @State private var choice: KaPostsTipAsset?
+
+    init(address: String, displayName: String, tip: KaPostTip?, initialError: String?,
+         asset: KaPostsTipAsset?, onTipped: (() -> Void)?) {
+        self.address = address
+        self.displayName = displayName
+        self.tip = tip
+        self.initialError = initialError
+        self.onTipped = onTipped
+        _choice = State(initialValue: asset)
+    }
+
     var body: some View {
-        KaPostTipSheet(address: address, displayName: displayName, tip: tip,
-                       initialError: initialError, onTipped: onTipped)
+        ZStack {
+            switch choice {
+            case .none:
+                chooser.transition(.asymmetric(insertion: .move(edge: .leading), removal: .move(edge: .leading)))
+            case .kaspa:
+                KaPostTipSheet(address: address, displayName: displayName, tip: tip,
+                               initialError: initialError, onTipped: onTipped)
+                    .transition(.move(edge: .trailing))
+            case .kusdt:
+                TokenSendView(token: .kusdt, tipRecipient: address, name: displayName)
+                    .environmentObject(walletManager)
+                    .transition(.move(edge: .trailing))
+            }
+        }
+    }
+
+    private var chooser: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Tip"))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    SendStepQuestion(text: "What are you tipping in?")
+                    option(
+                        icon: AnyView(
+                            Image("KaspaLogo")
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 44, height: 44)
+                                .clipShape(Circle())
+                        ),
+                        title: Text(verbatim: "Kaspa"),
+                        subtitle: KaspaUnit.symbol,
+                        amount: walletManager.currentWallet?.balanceSompi.map(KaspaUnit.amount)
+                    ) { pick(.kaspa) }
+                    option(
+                        icon: AnyView(TokenIcon(token: .kusdt, size: 44)),
+                        title: Text(verbatim: WalletToken.kusdt.symbol),
+                        subtitle: tip == nil ? WalletToken.kusdt.symbol : AppLocalization.string("Not counted on the post"),
+                        amount: tokens.balance(of: .kusdt).map { TokenAmount.amount($0, token: .kusdt) }
+                    ) { pick(.kusdt) }
+                    Text("Set what Tip sends in Settings > Chats & Posts > Tipping.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .padding(.top, 4)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
+        }
+        .background(Color(.systemBackground))
+        .task { await tokens.refreshIfStale() }
+        .safeAreaInset(edge: .bottom) {
+            Button { dismiss() } label: {
+                Text("Cancel")
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 56)
+                    .background(Capsule().fill(.regularMaterial))
+                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(.bar)
+        }
+    }
+
+    private func pick(_ next: KaPostsTipAsset) {
+        Haptics.impact(.light)
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choice = next }
+    }
+
+    private func option(icon: AnyView, title: Text, subtitle: String, amount: String?,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                icon
+                VStack(alignment: .leading, spacing: 3) {
+                    title
+                        .font(.headline)
+                        .foregroundColor(.primary)
+                    Text(verbatim: subtitle)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+                Spacer(minLength: 8)
+                Text(verbatim: amount ?? "--")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(sendKaspaGlass(cornerRadius: 20))
+            .contentShape(RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -9253,6 +9446,8 @@ struct KaPostTipSheet: View {
             // A failed read says nothing about the balance: left unknown, not shown as 0.
             let utxos = try? await NodePoolService.shared.getUtxosByAddresses([fromAddress])
             guard !Task.isCancelled, let utxos else { return }
+            // no node answered (REST alone): unknown, "--", never 0 (audit 2026-12-07-4 L14)
+            if !utxos.isEmpty, utxos.allSatisfy(\.fromRest) { return }
             // what the tip can spend: not coins just spent, held or not yet usable
             availableSompi = ChatService.shared.withdrawalSpendable(utxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
@@ -10008,6 +10203,17 @@ private struct KaPostComposerView: View {
     /// (`refreshFeeEstimate`): it encodes the post and prices it, which ran on every keystroke
     /// (audit 2026-11-27 P6).
     @State private var feeEstimate: UInt64?
+    /// The fee line tapped: the Network Fee panel at the bottom (owner, 2026-12-08, as chats have it).
+    @State private var showFeePanel = false
+    @State private var feePanelEditing = false
+    @State private var postFeeTier: WithdrawFeeTier = .normal
+    /// The post's own fee times this; 1 is the network's.
+    @State private var postFeeScale: Double = 1
+    @State private var feeDraft = ""
+    /// What the panel found when it opened: Cancel puts it back (audit 2026-12-08-2 L4).
+    @State private var postFeeSnapshot: (tier: WithdrawFeeTier, scale: Double)?
+    /// A speed whose fee passes 0.01 KAS, waiting for "Use a High Fee?" (audit 2026-12-08-2 M3).
+    @State private var pendingHighPostScale: Double?
     /// A live KNS resolution of the CURRENT @query - lets you mention anyone with a KNS
     /// domain, not just chatted contacts (those come from the local cache).
     @State private var resolvedAnyDomain: String?
@@ -10258,6 +10464,34 @@ private struct KaPostComposerView: View {
                     }
                 }
                 .scrollDismissesKeyboard(.interactively)
+                // the fee line's panel, where the keyboard would be; typing closes it
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if showFeePanel {
+                        postFeePanel
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                }
+                .onChange(of: isFocused) { focused in
+                    if focused, showFeePanel { showFeePanel = false }
+                }
+                // any keyboard (a poll option's too) closes the fee panel: it would sit on top of it (audit 2026-12-08-2 L29)
+                .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+                    if showFeePanel { showFeePanel = false }
+                }
+                // the app's panel, never a system alert (audit 2026-12-08-4 L28)
+                .highFeeQuestion(isPresented: pendingHighPostScale != nil,
+                                 note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."),
+                                                              locale: AppLocalization.locale,
+                                                              KaspaUnit.plain(FeeSpeed.scaled(feeEstimate ?? 0, pendingHighPostScale ?? 1)))),
+                                 onUse: {
+                                     if let scale = pendingHighPostScale { postFeeScale = scale }
+                                     pendingHighPostScale = nil
+                                     syncPostFeeTier()
+                                 },
+                                 onCancel: {
+                                     pendingHighPostScale = nil
+                                     syncPostFeeTier()
+                                 })
                 .onChange(of: text) { _ in
                     keepEditorVisible(proxy, onlyNearEnd: true)
                 }
@@ -10506,15 +10740,120 @@ private struct KaPostComposerView: View {
     private var feeEstimateRow: some View {
         HStack {
             Spacer()
-            if settingsViewModel.settings.showFeeEstimate, !postBody.isEmpty, let fee = feeEstimate {
+            // a scheduled post goes at the network's fee: the speed only shows where it applies (L4)
+            if settingsViewModel.settings.showFeeEstimate, !postBody.isEmpty,
+               let fee = postFeeIsAdjustable ? scaledPostFee : feeEstimate {
                 KaspaUnit.text("Est. fee: %@ KAS", KaspaUnit.plain(fee))
                     .font(.caption)
                     .monospacedDigit()
                     .foregroundColor(.secondary)
+                    .underline(postFeeIsAdjustable)
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                    // a tap: its speed, in the panel (owner, 2026-12-08)
+                    .onTapGesture {
+                        guard postFeeIsAdjustable else { return }
+                        isFocused = false
+                        feePanelEditing = false
+                        postFeeSnapshot = (postFeeTier, postFeeScale)
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = true }
+                    }
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.vertical, 4)
+    }
+
+    /// A post, reply, quote, thread or poll going out now (not an edit or a scheduled post) can pick its speed.
+    private var postFeeIsAdjustable: Bool { !editingPost && !editingScheduled && scheduledAt == nil && feeEstimate != nil }
+
+    private var scaledPostFee: UInt64? {
+        feeEstimate.map { FeeSpeed.scaled($0, postFeeScale) }
+    }
+
+    private func closeFeePanel() {
+        postFeeSnapshot = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = false }
+    }
+
+    private func cancelPostFeePanel() {
+        if let snap = postFeeSnapshot {
+            postFeeTier = snap.tier
+            postFeeScale = snap.scale
+        }
+        closeFeePanel()
+    }
+
+    /// A speed, capped at Priority's; past 0.01 KAS it asks first, as chats do (audit 2026-12-08-2 M3).
+    private func askPostScale(_ scale: Double) {
+        let scale = FeeSpeed.clamp(scale)
+        if let base = feeEstimate, scale > 1.0001, FeeSpeed.scaled(base, scale) > MessageFeeLimit.warnSompi {
+            pendingHighPostScale = scale
+            return
+        }
+        postFeeScale = scale
+    }
+
+    private func syncPostFeeTier() {
+        if let tier = WithdrawFeeTier.allCases.first(where: { abs(Double($0.multiplier) - postFeeScale) < 0.001 }), tier != postFeeTier {
+            postFeeTier = tier
+        }
+    }
+
+    private var postFeePanel: some View {
+        ZStack {
+            if feePanelEditing {
+                SendFeeEditorScreen(draft: $feeDraft, minimumSompi: feeEstimate,
+                                    onCancel: { withAnimation { feePanelEditing = false } }, compact: true) { typed in
+                    // the fee typed: never under the network's
+                    // never past Priority's (audit 2026-12-08 M4); asked about past 0.01 KAS (2026-12-08-2 M3)
+                    if let base = feeEstimate, base > 0 { askPostScale(Double(typed) / Double(base)) }
+                    syncPostFeeTier()
+                    withAnimation { feePanelEditing = false }
+                }
+                .transition(.move(edge: .trailing))
+            } else {
+                SendStepScreen(title: Text("Network Fee"), onCancel: cancelPostFeePanel, continueTitle: "Done",
+                               canContinue: true, compact: true, onContinue: closeFeePanel) {
+                    ScrollView {
+                        SendFeeControls(
+                            feeTier: Binding(get: { postFeeTier }, set: { tier in
+                                // a tap applies it; setting it from code never does (audit 2026-12-08-2 L4)
+                                postFeeTier = tier
+                                askPostScale(Double(tier.multiplier))
+                            }),
+                            isEditingFee: .constant(false),
+                            customFeeText: .constant(""),
+                            isEstimatingFee: feeEstimate == nil,
+                            feeText: scaledPostFee.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" },
+                            onStartEditing: {},
+                            onCommit: {},
+                            showsCoinControl: false,
+                            onEditFee: {
+                                guard let fee = scaledPostFee else { return }
+                                feeDraft = KaspaUnit.plain(fee)
+                                withAnimation { feePanelEditing = true }
+                            }
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                    }
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+        // fixed heights: very large text would cut Done off (audit 2026-12-08-2 L30)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: KeyboardHeightMemory.panelHeight)
+        .clipped()
+        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
+        .task { KeyboardHeightMemory.start() }
+    }
+
+    /// The speed picked, for each text about to go out (`KaPostFeeChoice`, read when it's submitted).
+    private func notePostFee(_ texts: [String]) {
+        for text in texts { KaPostFeeChoice.set(postFeeScale, for: text) }
     }
 
     private func refreshFeeEstimate() {
@@ -10523,7 +10862,15 @@ private struct KaPostComposerView: View {
             if feeEstimate != nil { feeEstimate = nil }
             return
         }
-        let fee = KaPostsAPIClient.estimatePostFee(text: body)
+        // a thread: every post of it, as every one pays (audit 2026-12-08 L4)
+        let segments = allSegments
+        let fee: UInt64?
+        if segments.count > 1 {
+            let fees = segments.map { KaPostsAPIClient.estimatePostFee(text: $0) }
+            fee = fees.contains(where: { $0 == nil }) ? nil : fees.compactMap { $0 }.reduce(0, +)
+        } else {
+            fee = KaPostsAPIClient.estimatePostFee(text: body)
+        }
         if fee != feeEstimate { feeEstimate = fee }
     }
 
@@ -10535,6 +10882,7 @@ private struct KaPostComposerView: View {
             // seconds fast would push a "7 days" poll past it and the poll would be dropped. The
             // longest poll closes 5 minutes early.
             let maxLength: TimeInterval = 7 * 86_400 - 300
+            if !editingPost { notePostFee([postBody]) }
             onPostPoll(postBody, validPollOptions, Date().addingTimeInterval(min(TimeInterval(pollDurationHours) * 3600, maxLength)))
             dismiss()
             return
@@ -10547,6 +10895,8 @@ private struct KaPostComposerView: View {
         }
         let segments = allSegments
         guard !segments.isEmpty else { return }
+        // an edit is submitted without a speed: nothing noted for it to leave behind (audit 2026-12-08-4 L17)
+        if !editingPost { notePostFee(segments) }
         if segments.count > 1, let onPostThread {
             onPostThread(segments)
         } else {
@@ -12547,7 +12897,7 @@ struct KaPostsNotificationsView: View {
     /// fresh style per call, and this runs for every notification row on every render.
     private static let relativeTimeFormat = Date.RelativeFormatStyle(presentation: .named)
 
-    /// A wallet notification (Kaspa received), drawn like the KaPosts rows; it opens
+    /// A wallet notification (Kaspa or kUSDT received), drawn like the KaPosts rows; it opens
     /// the address or token it is about (`GlobalNotificationCenter.open`).
     private func walletRow(_ entry: GlobalNotificationCenter.Entry) -> some View {
         HStack(alignment: .top, spacing: 12) {
@@ -12652,7 +13002,7 @@ struct KaPostsNotificationsView: View {
                 .foregroundColor(.secondary)
             Text("Nothing yet")
                 .font(.headline)
-            Text("When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here.")
+            Text("When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

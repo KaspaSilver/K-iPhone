@@ -143,7 +143,15 @@ class NotificationService: UNNotificationServiceExtension {
         let soundChoice = self.soundChoice
         let account = getWalletAddress()
         let contentHandler: (UNNotificationContent) -> Void = { content in
-            let settled = Self.applyingDeviceSettings(content, contactChoseSound: soundChoice.contactChoseSound)
+            // the account it was shown under: quick reply never answers from another one (audit 2026-12-08-4 L36)
+            var stamped = content
+            if let account, let mutable = content.mutableCopy() as? UNMutableNotificationContent {
+                var info = mutable.userInfo
+                info["k_account"] = account.lowercased()
+                mutable.userInfo = info
+                stamped = mutable
+            }
+            let settled = Self.applyingDeviceSettings(stamped, contactChoseSound: soundChoice.contactChoseSound)
             let shown = Self.withoutBidiControls(settled)
             guard let sender = soundChoice.sender else { deliver(shown); return }
             deliver(MessageNotification.dressed(
@@ -718,6 +726,10 @@ class NotificationService: UNNotificationServiceExtension {
         // only a link this phone's account gave: another account's registration (an unregister that timed out after a
         // switch) says nothing under this one (audit 2026-12-07 L13)
         guard links?[address] != nil else { return false }
+        // and only the signed-in account's: the list is the whole phone's (audit 2026-12-07-2 L18); a link listed before
+        // its account was kept counts as before
+        if let owner = (shared?.dictionary(forKey: "shared_gift_link_owners_v1") as? [String: String])?[address],
+           let me = getWalletAddress()?.lowercased(), owner != me { return false }
         // Sent back by this phone (a gift taken back, an invite cancelled or gone back), or paid into the shared invite
         // pot: never "opened", checked before anything else (owner, 2026-12-07: a cancelled invite read as opened)
         if (shared?.stringArray(forKey: "shared_gift_taken_back_v1") ?? []).contains(txId.lowercased()) { return false }
@@ -738,6 +750,10 @@ class NotificationService: UNNotificationServiceExtension {
             let amount = Self.kasText(userInfo["taken"]).map { "\($0) \(unit)" } ?? unit
             content.threadIdentifier = "gifts"
             content.subtitle = ""
+            // K's tap goes straight to Kaspa Gifts for this one (audit 2026-12-07-3 M1)
+            var info = content.userInfo
+            info["gift_event"] = "returned"
+            content.userInfo = info
             content.title = localizedPushString("Your gift has returned", comment: "")
             content.body = String(format: localizedPushString("Nobody opened your gift link, so %@ is yours again.", comment: ""), amount)
             return true
@@ -745,7 +761,14 @@ class NotificationService: UNNotificationServiceExtension {
         // an invite cancelled or gone back pays the shared invite pot, never someone new (audit 2026-12-05-2 M1)
         if let pot = shared?.string(forKey: "shared_invite_pot_v1")?.lowercased(), paid.contains(where: { $0.address == pot }) { return false }
         let opener = paid.filter { $0.address != address }.max { $0.sompi < $1.sompi }?.address
+        // a blocked address rings nothing, an opening included (audit 2026-12-08-3 L26)
+        if let opener, isBlockedAddress(opener) { return false }
         let who = opener.flatMap { knownName(of: $0) }
+        // who opened it, for K's tap (audit 2026-12-07-3 M1)
+        var info = content.userInfo
+        info["gift_event"] = isInvite ? "invite_opened" : "opened"
+        if let opener { info["opener"] = opener }
+        content.userInfo = info
         content.threadIdentifier = "gifts"
         content.subtitle = ""
         if isInvite {
@@ -2258,6 +2281,8 @@ class NotificationService: UNNotificationServiceExtension {
         let type: String
         let amountSompi: UInt64?
         let address: String?
+        /// `token_payment_notice` only: which token ("kusdt").
+        let token: String?
     }
 
     private func parsePoolEnvelope(_ content: String) -> PushPoolEnvelope? {
@@ -2275,8 +2300,8 @@ class NotificationService: UNNotificationServiceExtension {
 
     private func isSilentPoolEnvelope(_ content: String) -> Bool {
         guard let parsed = parsePoolEnvelope(content) else { return false }
-        // a token payment's notice (kUSDT, gone with Trestly on 2026-12-07) is silent: K drops it
-        if parsed.type == "payment_notice" {
+        // a token payment's notice (Send Dollars) is announced the same way
+        if parsed.type == "payment_notice" || parsed.type == "token_payment_notice" {
             return !isNoticeForOurChattingAddress(parsed)
         }
         return true
@@ -2290,7 +2315,14 @@ class NotificationService: UNNotificationServiceExtension {
     /// No amount: it is only what the sender claims, and the app checks it against the chain
     /// before the chat shows one (IOS-080).
     private func paymentNoticePreviewText(for content: String) -> String? {
-        guard let parsed = parsePoolEnvelope(content), parsed.type == "payment_notice" else { return nil }
+        guard let parsed = parsePoolEnvelope(content),
+              parsed.type == "payment_notice" || parsed.type == "token_payment_notice" else { return nil }
+        // A dollar payment in a chat (Send Dollars) reads like a Kaspa one, under the sender's
+        // name: "Sent you kUSDT". No amount: it is only the sender's claim until the app checks
+        // the coin on chain (its own banner then says the amount).
+        if parsed.type == "token_payment_notice", parsed.token?.lowercased() == "kusdt" {
+            return String(format: localizedPushString("Sent you %@", comment: "Push body for a token payment in a chat; the title is who sent it"), "kUSDT")
+        }
         return localizedPushString("Received payment", comment: "Push body for incoming payment")
     }
 

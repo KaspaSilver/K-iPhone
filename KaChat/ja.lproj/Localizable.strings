@@ -1400,7 +1400,6 @@
 "Available: %@" = "利用可能: %@";
 "Back to This Address" = "このアドレスに戻る額";
 "Bridged In" = "ブリッジで入金";
-"Bridged USDT" = "ブリッジ USDT";
 "Bridged by %@" = "%@ によるブリッジ";
 "Building the transaction…" = "トランザクションを作成中…";
 "Check Again" = "再確認";
@@ -1411,12 +1410,9 @@
 "Combined" = "まとめた額";
 "Combined Coins" = "コインをまとめました";
 "Couldn't check %@ just now: %@ Pull down to try again." = "%1$@ を確認できませんでした：%2$@ 下に引いて再試行してください。";
-"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Ethereum、BNB Chain、取引所からこのアドレスに USDT を送らないでください：失われます。先に Trestly で Kaspa へブリッジしてください。";
-"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "ここに kUSDT を送らないでください：耐量子アドレスからは取引できません。通常のアドレスは「受け取る」で。";
 "Ethereum" = "Ethereum";
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "%@ のコインはそれぞれ %@ を保持しています。1枚にまとめると、余分な KAS がネットワーク手数料を差し引いて通常の KAS としてこのアドレスに戻ります。%@ の額は変わりません。";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "%@ コインには1枚ごとに %@ が含まれます。この KAS は %@ と一緒に受取人に届くため、失われません。";
-"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "kUSDT コインには1枚ごとに 1.5 KAS が含まれます。kUSDT を送ると一緒に送られます。";
 "Found %d addresses with %@." = "%2$@ のあるアドレスが %1$d 件見つかりました。";
 "Generate New Address" = "新しいアドレスを生成";
 "Goes With It" = "一緒に送付";
@@ -1425,13 +1421,11 @@
 "KAS Paid From" = "KAS の支払い元";
 "KAS for a %@ send" = "%@ 送金用の KAS";
 "Kaspa" = "Kaspa";
-"Kaspa, and kUSDT on Kaspa, can be sent here." = "ここには Kaspa と、Kaspa 上の kUSDT を送れます。";
 "Manage %@" = "%@ を管理";
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "「%1$@ を管理」はチャットアドレスだけから始め直します。何も失われません。ここでどのアドレスも戻せ、その %2$@ は引き続き合計に含まれます。";
 "Merges its coins into one and gives the extra KAS back." = "コインを1つにまとめ、余分な KAS を戻します。";
 "More than your %@." = "%@ の残高を超えています。";
 "Moves Kaspa from this address to your Chatting Address." = "このアドレスの Kaspa をチャットアドレスに移します。";
-"Moves kUSDT from this address to your Chatting Address." = "このアドレスの kUSDT をチャットアドレスに移します。";
 "No %@ Yet" = "%@ はまだありません";
 "No %@ activity yet." = "%@ のアクティビティはまだありません。";
 "No addresses with %@ found." = "%@ のあるアドレスは見つかりませんでした。";
@@ -1450,42 +1444,23 @@
 "Sends, receives and combines on this phone show here from now on." = "これ以降、この端末での送金・受取・まとめがここに表示されます。";
 "Swapped" = "スワップ済み";
 "Swipe up to Combine" = "上にスワイプしてまとめる";
-"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "その金額はこのアドレスの 3 枚を超える kUSDT コインに分かれています。今は少ない金額を送ってください。";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "手数料の KAS は同じアドレスから支払われるため、この送金がほかのアドレスと結び付くことはありません。";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "送った KAS はまだこのアドレスに届いていません。通常は数秒で届きます。";
-"The Trestly API address in Connection Settings isn't a valid https address." = "接続設定の Trestly API アドレスが有効な https アドレスではありません。";
 "The built transaction didn't match what you approved, so nothing was sent." = "作成されたトランザクションが承認した内容と一致しなかったため、何も送られていません。";
 "The transaction couldn't be built. Nothing was sent." = "トランザクションを作成できませんでした。何も送られていません。";
-"This address doesn't hold that much kUSDT." = "このアドレスにはそれほどの kUSDT がありません。";
-"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "このアドレスには KAS がなかったため、ネットワーク手数料は kUSDT に付く KAS から支払われました。";
-"This address holds its kUSDT in one coin already." = "このアドレスの kUSDT はすでに1枚のコインです。";
 "This address needs a little KAS for the network fee." = "このアドレスにはネットワーク手数料用に少し KAS が必要です。";
-"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "このアドレスには少し KAS が必要です：ネットワーク手数料と、お釣りのコイン（手元に残る kUSDT）用の 1.5 KAS。この 1.5 KAS はあなたのものです。";
 "This address on the Kaspa explorer." = "Kaspa エクスプローラーでこのアドレスを見る。";
 "This address's key isn't available on this phone." = "このアドレスの鍵はこの電話にありません。";
 "Total KAS" = "KAS 合計";
 "Trestly" = "Trestly";
-"Trestly API URL" = "Trestly API の URL";
-"Trestly answered HTTP %d." = "Trestly が HTTP %d で応答しました。";
-"Trestly didn't answer." = "Trestly から応答がありません。";
-"Trestly's answer couldn't be read." = "Trestly の応答を読み取れませんでした。";
 "Up to %d coins combine at a time. Combine again for the rest." = "一度にまとめられるのは %d 枚までです。残りはもう一度まとめてください。";
 "View the Vault" = "保管庫を見る";
 "Waiting for your KAS to arrive…" = "KAS の到着を待っています…";
 "What are you sending?" = "何を送りますか？";
 "Your Chatting Address shows your .kachat name and identity: whoever pays here can see it's you." = "チャットアドレスには .kachat の名前と ID が表示されます：ここに支払う人にはあなただと分かります。";
-"kUSDT Address Visibility" = "kUSDT アドレスの表示";
-"kUSDT Balances" = "kUSDT 残高";
-"kUSDT can only go to a regular Kaspa address." = "kUSDT は通常の Kaspa アドレスにしか送れません。";
-"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT は Ethereum と BNB Chain の USDT で、Trestly の保管庫に 1:1 で保管され、Kaspa 上のトークンとして発行されます。Tether が発行するものではなく、USDT に戻せるのは Trestly だけです。";
-"kUSDT's transaction builder couldn't start." = "kUSDT のトランザクションビルダーを起動できませんでした。";
-"kUSDT's transaction builder gave no answer." = "kUSDT のトランザクションビルダーから応答がありません。";
-"kUSDT's transaction builder isn't the pinned one, so it won't run." = "kUSDT のトランザクションビルダーが固定されたものではないため、実行しません。";
-"K's kUSDT template is missing, so kUSDT can't be checked." = "K の kUSDT テンプレートがないため、kUSDT を確認できません。";
 "The network fee is above K's safety limit. Nothing was sent." = "ネットワーク手数料が K の安全上限を超えています。何も送られていません。";
 "Release to Confirm" = "指を離して確定";
 "The transaction didn't go out." = "取引は送信されませんでした。";
-"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K があなたの kUSDT を調べる場所です。表示されるコインはすべて、数える前に Kaspa ノードで確認されます。このネットワークの既定値を使うには空欄のままにしてください。";
 "Fee %@" = "手数料 %@";
 
 /* Share Profile sheet (2026-11-20) */
@@ -1497,13 +1472,8 @@
 /* Address Domains tab (2026-11-20) */
 
 /* kUSDT-listed addresses stay in Manage Addresses (2026-11-20) */
-"Shown for kUSDT" = "kUSDTのため表示";
-"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "このアドレスはkUSDTのリストにあるため、ここに残ります。先に「kUSDT を管理」で非表示にしてください。";
 
 /* Send Dollars in a 1:1 chat (2026-11-20) */
-"Send Dollars" = "ドルを送る";
-"Send dollars (kUSDT) to this contact." = "この連絡先にドル（kUSDT）を送ります。";
-"Which stablecoin are you sending?" = "どのステーブルコインを送りますか？";
 "None of your addresses holds %@ yet." = "%@ を持っているアドレスはまだありません。";
 
 /* Token payment bubbles: amount, then the token symbol (2026-11-20) */
@@ -1916,7 +1886,6 @@
 "5 or more characters" = "5 文字以上";
 "Claim pays for the first %@. Renew pays for each one after that." = "取得では最初の期間（%@）分を支払います。更新ではその後の期間ごとに支払います。";
 "A Cold Storage address: its key is on your KasSigner, never on this phone." = "Cold Storage のアドレス：鍵は KasSigner にあり、この電話にはありません。";
-"Don't send kUSDT here: Cold Storage can't move it." = "ここに kUSDT を送らないでください：Cold Storage では動かせません。";
 "Release to Buy" = "指を離して購入";
 "Buying" = "購入中";
 "Sending the purchase to the Kaspa BlockDAG..." = "購入を Kaspa BlockDAG に送信中...";
@@ -1994,29 +1963,17 @@
 "Sent %@ on %@" = "%@を送金（%@）";
 "Received %@ on %@" = "%@を受け取り（%@）";
 "Records it as a buy or a sell in a portfolio of your choosing." = "選んだポートフォリオに購入または売却として記録します。";
-"Open Trestly" = "Trestly を開く";
-"Which address should Trestly use?" = "Trestly で使うアドレスは？";
 "Connected: %@" = "接続中: %@";
-"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Trestly のサイトで行うスワップやプールへの追加はすべてこのアドレスで行われます。サイトにはこのアドレスだけが示されます。";
-"kUSDT Guide" = "kUSDT ガイド";
-"A dollar stablecoin on Kaspa" = "Kaspa 上のドル建てステーブルコイン";
 "What It Is" = "kUSDT とは";
 "Where It Lives" = "保管場所";
-"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "kUSDT はチャットアドレスと通常のアドレスに保管できます。量子耐性アドレスには保管できません。受け取りでは新しい通常のアドレスが出るので、支払いが .kachat 名と結び付きません。";
 "1.5 KAS in Every Coin" = "各コインに 1.5 KAS";
-"Sending kUSDT" = "kUSDT の送金";
-"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "送金では同じアドレスからネットワーク手数料分の KAS を少し使い、kUSDT の一部を手元に残す場合はお釣りコイン用に 1.5 KAS も使います。足りない場合は「このアドレスに入金」で別のアドレスから補えます。";
 "Each payment you receive is its own coin with its own 1.5 KAS. Combine Coins, in an address's menu, merges them into one and gives the extra KAS back." = "受け取った支払いはそれぞれ 1.5 KAS を持つ別のコインです。アドレスのメニューの「コインをまとめる」で1枚にし、余分な KAS を戻せます。";
 "Swapping" = "交換";
 "Your Other Apps" = "ほかのアプリ";
-"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "kUSDT の履歴はこの端末に保存されます：これ以降の送金・まとめ・受け取り。それ以前や別のアプリでの操作は表示されません。";
 "The Risks" = "リスク";
-"Trestly's pool code gave no answer." = "Trestlyのプールコードが応答しませんでした。";
 "Check the address's history before trying again." = "もう一度試す前にアドレスの履歴を確認してください。";
 "Add to the Pool" = "プールに追加";
 "Remove from the Pool" = "プールから引き出す";
-"Buy kUSDT" = "kUSDTを購入";
-"Sell kUSDT" = "kUSDTを売却";
 "The pool moved, and it now gives less than you approved. Nothing was sent. Check the new numbers." = "プールが動き、承認した額より少なくなりました。何も送信されていません。新しい数字を確認してください。";
 "about %@" = "約%@";
 "Approve" = "承認";
@@ -2039,23 +1996,13 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "このポジションをKaspaノードで確認できませんでした。記録どおりに存在しない場合、ノードは引き出しを拒否し、何も送信されません。";
 "The network fee is more than a tenth of what this moves." = "ネットワーク手数料が移動額の10分の1を超えています。";
 "Swap Stablecoins" = "ステーブルコインをスワップ";
-"Which stablecoin?" = "どのステーブルコイン？";
 "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "新しいアドレスで受け取るか、ウォレットタブで「取引」、「スワップ」の順にタップしてください。";
 "Swapped %@ for %@" = "%@を%@にスワップしました";
 "Swap sent: %@ for %@" = "スワップを送信しました：%@ → %@";
 "Swap Complete" = "スワップ完了";
 "Swap Sent" = "スワップ送信済み";
-"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "K内でTrestly自身のコードが作成・確認します。先にプールが動いて減った場合はKが再確認します。この見積もりの99%を下回ることはありません。";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K内でTrestly自身のコードが作成・確認します。先にプールが動いた場合は再見積もりし、この見積もり以上でのみ進め、下回るときは再確認し、サイトの最低額を下回ることはありません。";
-"More stablecoins will show here as K adds them." = "Kが追加すると、ほかのステーブルコインもここに表示されます。";
-"On Trestly, inside K" = "K内のTrestlyで";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KASとkUSDTをスワップするには、ウォレットタブで「取引」、「スワップ」の順にタップしてください。プールに追加するには、kUSDTの管理画面で「Trestly を開く」をタップすると、選んだアドレスにつながった状態でTrestly自身のサイトがK内で開きます。";
-"Trestly asks K to" = "TrestlyがKに依頼：";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "同じ単語を使う他のアプリにも同じ kUSDT が表示され、送ることもできます。スワップはここで行います。";
 
 /* Trestly site setting (2026-11-21) */
-"Trestly Site URL" = "Trestly サイト URL";
-"Trestly Site" = "Trestly サイト";
 "The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "「ステーブルコインをスワップ」が K 内に表示するサイト。選んだアドレスに接続されます。このネットワークの既定値にするには空欄のままにします。";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
@@ -2371,7 +2318,6 @@
 "Ask Each Time" = "毎回確認";
 "What are you tipping in?" = "何でチップを送りますか?";
 "Not counted on the post" = "投稿には数えられません";
-"Tip asks whether to send Kaspa or kUSDT each time." = "チップを押すたびに Kaspa か kUSDT かを確認します。";
 "The account changed, so this wasn't sent." = "アカウントが切り替わったため、送信されませんでした。";
 "KaChat Profile" = "KaChatプロフィール";
 "Your post is ready to go out. Open K to send it." = "投稿の準備ができました。Kを開いて送信してください。";
@@ -2379,7 +2325,6 @@
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "共有すると、このルームへのリンク付きの招待がコピーされ、チャットや投稿に貼り付けられます。非表示はルームごとの設定で、ここで非表示にした人も他のルームでは表示されます。";
 
 /* KaPosts leftovers (2026-11-21) */
-"Trestly's pool code couldn't start in K." = "TrestlyのプールコードをKで起動できませんでした。";
 "Posting poll" = "投票を投稿中";
 "Voting" = "投票中";
 
@@ -2387,12 +2332,10 @@
 
 "Delete #%@?" = "#%@ を削除しますか？";
 
-"Channel names must be 1-%d characters with no spaces or colons." = "チャンネル名は 1〜%d 文字で、空白やコロンは使えません。";
 "channel-name" = "チャンネル名";
 
 
 "See All Posts" = "すべての投稿を見る";
-"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "誰かがあなたの投稿にいいね、返信、共有したとき、またはウォレットに Kaspa や kUSDT が届いたときに、ここに表示されます。";
 
 /* Chess, back from KaPlay (phase 4, 2026-11-21) */
 "%@ beat %@ in %lld moves. Can you do it in fewer?" = "%@が%@に%lld手で勝ちました。もっと少ない手数で勝てますか？";
@@ -2695,7 +2638,6 @@
 ".kachat Names Guide" = ".kachat 名ガイド";
 "Claim a .kachat name, make it your name, and keep it." = ".kachat 名を取得して自分の名前にし、維持しましょう。";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "名前は Kaspa ネットワーク上にあり、あなたのチャットアドレスが保有します。あなたのものである間、誰も奪ったり変えたりできません。";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT とは何か、どこにあるか、送金と交換の仕組み。";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "K全体とプロフィールリンクで、みんながあなたを見るときの名前です。なければアドレスが表示されます。";
 "People can find you by typing your name." = "名前を入力するだけで見つけてもらえます。";
 "I Agree" = "同意します";
@@ -2713,7 +2655,6 @@
 "Your account is 12 or 24 words kept on your device. We never have them, so we can't recover lost ones or reverse a transaction. Posting pays a network fee in KAS, and you are responsible for the funds you hold and send." = "アカウントは、デバイスに保管される12語または24語です。当方はそれを持っておらず、紛失した場合の復元や取引の取り消しはできません。投稿にはネットワーク手数料として KAS がかかり、保有・送金する資金はご自身の責任です。";
 "Your posts are public and permanent" = "投稿は公開され、永久に残ります";
 "The trade may have gone through." = "取引は成立している可能性があります。";
-"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestlyのコードはこのアドレスのコインを読み取り、設定で選んだノードではなく公開Kaspaノード（kaspa.streamとそのミラー）経由で取引を送信します。これらのノードにはこのアドレスとあなたのIPアドレスが見えます。";
 "Original message not loaded" = "元のメッセージは読み込まれていません";
 "Cold storage address %@ (%@)" = "コールドストレージのアドレス %@（%@）";
 "Accepted your request to communicate" = "通信リクエストを承認しました";
@@ -2754,7 +2695,6 @@
 "This only removes it from your local history - it doesn't affect the actual exchange." = "端末内の履歴から削除するだけです。実際の交換には影響しません。";
 "You Get" = "受け取る額";
 "Receive %@ at" = "%@ の受取アドレス";
-"Powered by Trestly" = "Trestly 提供";
 "Powered by ChangeNOW" = "ChangeNOW 提供";
 "Rate" = "レート";
 "ChangeNOW Exchange ID" = "ChangeNOW 取引 ID";
@@ -2769,26 +2709,18 @@
 "Swaps between Kaspa and coins on other networks (Bitcoin, Ethereum, USDC, USDT and others) are made by ChangeNOW, a third-party exchange. K only asks ChangeNOW for a quote and a deposit address and shows the swap's status; ChangeNOW does the exchange and sends the coins. K isn't responsible for failed, delayed or lost swaps. If one doesn't go through, contact ChangeNOW's support." = "Kaspa と他のネットワークのコイン（Bitcoin、Ethereum、USDC、USDT など）とのスワップは、第三者の取引所である ChangeNOW が行います。K は ChangeNOW に見積もりと入金アドレスを求め、スワップの状況を表示するだけです。交換とコインの送付は ChangeNOW が行います。失敗、遅延、紛失したスワップについて K は責任を負いません。スワップが完了しない場合は、ChangeNOW のサポートにお問い合わせください。";
 "Read ChangeNOW's Terms of Use" = "ChangeNOW の利用規約を読む";
 "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use." = "ChangeNOW は K ではなく第三者であることを理解し、ChangeNOW の利用規約に同意します。";
-"kUSDT on Kaspa" = "Kaspa 上の kUSDT";
-"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "KAS と kUSDT のスワップは、Kaspa 上の Trestly のプールを通じて行われます。Trestly は第三者です。kUSDT を発行しプールを運営しているのは K ではなく Trestly です。各スワップの価格設定とトランザクションの作成は Trestly 自身のコードが行い、K はそれを表示し、あなたが承認した後にのみアドレスの鍵で署名して送信します。価格は変動し、プールが一時停止されたり売却が制限されたりすることがあります。プール、トークン、スワップの結果について K は責任を負いません。";
-"Read Trestly's Terms of Service" = "Trestly のサービス利用規約を読む";
-"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Trestly は K ではなく第三者であることを理解し、Trestly のサービス利用規約に同意します。";
 "Before You Swap" = "スワップの前に";
 "The pool gives nothing for this amount." = "この金額ではプールから何も受け取れません。";
-"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly のプールは現在一時停止中のため、スワップはしばらく停止しています。";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "プールのサーキットブレーカーにより、現在売却が制限されています。少ない金額で試すか、後でもう一度お試しください。";
 "Swap sent" = "スワップを送信しました";
 "ChangeNOW swaps aren't available in this build." = "このビルドでは ChangeNOW のスワップは利用できません。";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "K 内で Trestly 自身のコードが作成・確認します。先にプールが動いた場合は再見積もりします。この見積もり以上の場合のみ進め、少なくなる場合は再確認し、見積もりより 1% 低い最低額を下回ることはありません。";
 "Minimum You Get" = "最低受取額";
-"Through Trestly's pool" = "Trestly のプール経由";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "現在プールの支払額が最低額を下回っているため、拒否されます。戻って新しい見積もりを取得してください。";
 "Search coins" = "コインを検索";
 
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "ユーザー名を入手";
 "What Tip sends, on a post and in a chat." = "チップで送るもの（投稿とチャット）。";
-"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "チップは相手のチャットアドレスに kUSDT を送ります。kUSDT のチップは投稿には数えられません。";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "チップで送るものは 設定 > チャットと投稿 > チップ で選べます。";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "チップを送れませんでした: ネットワークが受け付ける最小のチップは %@ です。設定 > チャットと投稿 > チップ でデフォルトのチップを変更してください。";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Chatting Addressからのチップは投稿にカウントされ、チップを送った人として表示されます。別のアドレスからのチップは非公開です。投稿者は受け取り、チャットで確認できますが、投稿にはカウントされず、あなたの名前も出ません。";
@@ -3079,7 +3011,6 @@
 "%@ declined the invite" = "%@が招待を辞退しました";
 "%@ was invited to the group chat" = "%@がグループチャットに招待されました";
 "%@ was removed from the group chat" = "%@がグループチャットから削除されました";
-"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "最大は %@ を残します：%@ は新しい kUSDT コインに入り、最大 %@ がネットワーク手数料になります。";
 "Chat silenced." = "チャットを消音しました。";
 "Group silenced." = "グループを消音しました。";
 "Notifications on." = "通知をオンにしました。";
@@ -3188,26 +3119,18 @@
 "Check the amount and the address before you send." = "送金する前に金額とアドレスを確認してください。";
 
 /* Buy Kaspa with Debit Card (BuyKaspaViews, CardBuy) */
-"Buy Kaspa with Debit Card" = "デビットカードでKaspaを購入";
 "Swap to Kaspa" = "Kaspaにスワップ";
 "Waiting for your payment" = "お支払いを待っています";
-"Paid. Your USDC is on its way." = "支払い済み。USDCを送金中です。";
-"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "kUSDTとしてKaspaへブリッジ中(通常約20分)";
 "%@ arrived. Swap it for Kaspa." = "%@が届きました。Kaspaにスワップしましょう。";
 "Open to sign the bridge again" = "開いてブリッジにもう一度署名";
 "Stripe refused this purchase. Nothing was taken." = "Stripeがこの購入を拒否しました。請求はありません。";
-"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "ブリッジを実行できなかったため、USDCは返却されました。開いてもう一度ブリッジしてください。";
 "Not paid. Nothing was taken." = "未払いです。請求はありません。";
 "Buy Kaspa" = "Kaspaを購入";
-"Where should your kUSDT land?" = "kUSDTをどこに受け取りますか?";
 "K needs this account's recovery words on this phone to buy with a card." = "カードで購入するには、このアカウントのリカバリーワードがこのスマートフォンに必要です。";
 "Stripe sells to buyers in the US and the EU. The card fee and network fees show on the next page, before you pay." = "Stripeは米国とEUの購入者に販売しています。カード手数料とネットワーク手数料は、支払う前に次のページに表示されます。";
-"kUSDT lands on: %@" = "kUSDTの受け取り先: %@";
 "You can close this. K keeps following your order on the Wallet tab." = "閉じても大丈夫です。Kはウォレットタブで注文を追い続けます。";
 "Approve the Bridge" = "ブリッジを承認";
-"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "1回の署名で、TrestlyのブリッジがKのEthereumアドレスからこの金額までのUSDCを受け取り、kUSDTとしてKaspaに入金できます。ETHは不要で、ウォレットからKaspaは出ていきません。";
 "Up to" = "上限";
-"kUSDT lands on" = "kUSDTの受け取り先";
 "Ends" = "期限";
 "Bridge" = "ブリッジ";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "KのEthereumアドレスは、どのEthereumウォレットでも同じように、このアカウントのワードから作られます。";
@@ -3218,10 +3141,8 @@
 "Not Quantum Protected" = "量子耐性なし";
 "New Address" = "新しいアドレス";
 "Regular Address" = "通常のアドレス";
-"Works with everything: Kaspa and kUSDT." = "すべてに対応：KaspaとkUSDT。";
 "Quantum-Protected Address" = "量子耐性アドレス";
 "Keeps its key hidden until it spends. Kaspa only." = "送金するまで鍵を隠したままにします。Kaspa専用。";
-"kUSDT can't be sent to or received on a quantum-protected address." = "量子耐性アドレスではkUSDTを送ることも受け取ることもできません。";
 "%@ on %d networks" = "%2$d個のネットワークの%1$@";
 "Send %@ %@" = "%@ %@を送金";
 "Copy Amount" = "金額をコピー";
@@ -3245,8 +3166,6 @@
 "Sell Kaspa for %@" = "Kaspaを売って%@にする";
 "Buy Kaspa with %@" = "%@でKaspaを買う";
 "Buy Kaspa with Crypto" = "暗号資産でKaspaを買う";
-"Pay with another coin, like kUSDT or Bitcoin." = "kUSDTやBitcoinなど、別のコインで支払います。";
-"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "カードで支払います。kUSDTとして届き、それでKaspaを買います。";
 "to buy Kaspa" = "Kaspaを買うために";
 "to sell it for %@" = "売って%@にするために";
 "ChangeNOW is converting your coins." = "ChangeNOWがコインを換えています。";
@@ -3258,7 +3177,6 @@
 "You paid %@ %@" = "%@ %@を支払いました";
 "Order Sent" = "注文を送信しました";
 "Where should your Kaspa land?" = "Kaspaの受け取り先はどこにしますか？";
-"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDTは1つのアドレスから支払われ、Kaspaは同じアドレスに届きます。";
 "Get a Username" = "ユーザー名を取得";
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "@aliceのようなユーザー名を取得すると、長いアドレスなしで見つけてもらい、メッセージを受け取れます。Kaspa Hub > ユーザー名から取得できます。";
 "Share Your Chatting Address" = "チャットアドレスを共有";
@@ -3418,14 +3336,11 @@
 
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "どこから売りますか？";
-"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspaはこのアドレスから送られ、kUSDTは同じアドレスに届きます。";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "量子保護アドレスはここでは使えません。";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
-"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@の残高は%@です。kUSDTを買うにはこのアドレスに%@より多く必要なため、この購入はできません。";
-"Needs more than %@ to buy kUSDT." = "kUSDTを買うには%@より多く必要です。";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
 
@@ -3478,33 +3393,23 @@
 "Opus encoding failed (%@)." = "Opusエンコードに失敗しました（%@）。";
 "No audio samples to encode." = "エンコードする音声がありません。";
 "Audio encoding is not supported on this platform." = "このプラットフォームでは音声のエンコードに対応していません。";
-"Which address pays for the kUSDT?" = "kUSDTの代金をどのアドレスから払いますか？";
 "This address isn't part of the account you're signed in to." = "このアドレスは、サインイン中のアカウントのものではありません。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "量子保護アドレスにはkUSDTを置けないため、このアドレスではkUSDTを買えません。";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
 "Some entries are in another currency." = "一部の記録は別の通貨です。";
 "This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "このアドレスはこのアカウントのものではないため、Kはここに購入しません。別のアドレスを選んでください。";
 "Some Addresses Stay Shown" = "一部のアドレスは表示されたままです";
-"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "KはkUSDTの残高を確認できなかったため、kUSDTを持っている可能性のあるアドレスはリストに残ります。接続できたら、もう一度「すべて非表示」をお試しください。";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "KはKaspaの受け取りアドレスを準備できませんでした。何も送信されていません。もう一度お試しください。";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
-"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDTを持っていません。先にkUSDTを買ってから、それでKaspaを買ってください。";
-"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "KはkUSDTの残高を確認できませんでした。少し待ってからもう一度試すか、先にkUSDTを買ってください。";
 
 /* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
 "%@ arrived on your address." = "%@ がアドレスに届きました。";
-"How do you want to pay for kUSDT?" = "kUSDTの代金をどう支払いますか？";
 "Pay with Kaspa" = "Kaspaで支払う";
-"From one of your addresses. The kUSDT lands on that same address." = "あなたのアドレスの1つから。kUSDTは同じアドレスに届きます。";
-"Pay with Debit Card" = "デビットカードで支払う";
-"Pay by card. The kUSDT lands on one of your addresses." = "カードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
-"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestlyのプールが取引を受け付けています。Kを開いたままにしてください。数秒かかります。";
 
 /* Usernames: fee stats (2026-12-01) */
 "Username Fees" = "ユーザー名の手数料";
@@ -3645,9 +3550,6 @@
 "What do you want to get?" = "何を受け取りますか？";
 "Choose a Coin" = "コインを選択";
 "Which address do you want to swap with?" = "どのアドレスでスワップしますか？";
-"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa と kUSDT はどちらもこのアドレスから出て、このアドレスに届きます。";
-"Buy kUSDT with Debit Card" = "デビットカードで kUSDT を購入";
-"Buying with a debit card is only available on mainnet." = "デビットカードでの購入はメインネットでのみ利用できます。";
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "%lld 件のスワップを削除しますか？";
@@ -3662,10 +3564,7 @@
 /* Swap choices (2026-12-01) */
 
 /* Swap choices (2026-12-01) */
-"Kaspa with kUSDT" = "Kaspa と kUSDT";
 "Kaspa with Other Cryptos" = "Kaspa とその他の暗号資産";
-"Swap between Kaspa and kUSDT, right on one of your addresses." = "あなたのアドレスの一つで、Kaspa と kUSDT の間をスワップします。";
-"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa と Bitcoin、Ethereum、USDT などの間をスワップします。";
 
 /* Second audit fixes (2026-12-01) */
 "Failed to access wallet encryption key." = "ウォレットの暗号化キーにアクセスできませんでした。";
@@ -3728,7 +3627,6 @@
 "Open Stripe's Payment Page" = "Stripeの支払いページを開く";
 "Forever" = "無期限";
 "Assets" = "資産";
-"Buy with Debit Card" = "デビットカードで購入";
 "What is KasSigner?" = "KasSignerとは？";
 "Transact" = "取引";
 "Account" = "アカウント";
@@ -3796,7 +3694,7 @@
 "Yours again" = "戻りました";
 "Your Gift Is Ready" = "ギフトの準備ができました";
 "Not opened by %@, it's yours again." = "%@までに開けられなければ、あなたのもとに戻ります。";
-"You'll find it again in Wallet > Kaspa Gifts." = "ウォレット > Kaspaギフトでまた確認できます。";
+"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Kaspa Hub > Covenants > Kaspaギフトでまた確認できます。";
 "Whoever Opens It First" = "最初に開けた人";
 "A QR code or link anyone can open. Yours again if they don't." = "誰でも開けられるQRコードとリンク。開けられなければ戻ります。";
 "%@ Wait" = "%@の待機";
@@ -3832,7 +3730,7 @@
 "For Kaspa you plan to leave alone." = "しばらく触らないKaspaに。";
 "How long should every send wait?" = "送金をどのくらい待たせますか？";
 "Leaves %@" = "%@に出ます";
-"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "考えが変わりましたか？その前にウォレット > Covenantsでキャンセルできます。その後はKが開いているときに送り、お知らせします。";
+"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "考えが変わりましたか？その前にKaspa Hub > Covenantsでキャンセルできます。その後はKが開いているときに送り、お知らせします。";
 "Send at least %@." = "%@以上を送ってください。";
 "Leave at least %@, or send everything." = "%@以上を残すか、全額を送ってください。";
 "This is more than this rule holds." = "このルールの残高を超えています。";
@@ -3842,11 +3740,11 @@
 "%1$@ is on its way to %2$@." = "%1$@が%2$@に向かっています。";
 "Your send can leave now" = "送金できるようになりました";
 "Open K for a moment and %1$@ goes to %2$@." = "Kを少し開くと、%1$@が%2$@に送られます。";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@が%2$@宛てに待機中ですが、この電話で始めたものではありません。心当たりがなければウォレット > Covenantsでキャンセルしてください。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@が%2$@宛てに待機中ですが、この電話で始めたものではありません。心当たりがなければKaspa Hub > Covenantsでキャンセルしてください。";
 "A send was started" = "送金が始まりました";
 "Add at least %@." = "%@以上を追加してください。";
 "Putting It on Hold" = "待機に入れています";
-"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "まず%@待ちます。出ていくまではウォレット > Covenantsでキャンセルできます。";
+"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "まず%@待ちます。出ていくまではKaspa Hub > Covenantsでキャンセルできます。";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "以後はCovenantsからしか送れず、必ず先に待ちます。あなた自身も同じです。";
 
 "Couldn't reach the network. Try again in a moment." = "ネットワークに接続できませんでした。しばらくしてからもう一度お試しください。";
@@ -4058,4 +3956,113 @@
 "Pay with another coin, like Bitcoin or USDT." = "BitcoinやUSDTなど、別のコインで支払います。";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Kaspaのネットワーク自体が守る、あなたのKaspaのためのルール。誰もすり抜けられません。";
 "Send Kaspa or a Kaspa Gift." = "KaspaまたはKaspaギフトを送ります。";
+"Send Kaspa, kUSDT or a Kaspa Gift." = "Kaspa、kUSDT、またはKaspaギフトを送ります。";
 "%@ sent you a Kaspa gift." = "%@ からKaspaギフトが届きました。";
+"That name is K's own. Pick another." = "その名前はK専用です。別の名前を選んでください。";
+"Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >." = "ルーム名は1〜%d文字で、スペースや : / ? # @ < > などの記号は使えません。";
+"A payment's memo can be at most %lld characters." = "支払いのメモは最大%lld文字です。";
+
+/* kUSDT, Trestly and the debit card buy, back 2026-12-08 */
+"Bridged USDT" = "ブリッジ USDT";
+"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Ethereum、BNB Chain、取引所からこのアドレスに USDT を送らないでください：失われます。先に Trestly で Kaspa へブリッジしてください。";
+"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "ここに kUSDT を送らないでください：耐量子アドレスからは取引できません。通常のアドレスは「受け取る」で。";
+"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "kUSDT コインには1枚ごとに 1.5 KAS が含まれます。kUSDT を送ると一緒に送られます。";
+"Kaspa, and kUSDT on Kaspa, can be sent here." = "ここには Kaspa と、Kaspa 上の kUSDT を送れます。";
+"Moves kUSDT from this address to your Chatting Address." = "このアドレスの kUSDT をチャットアドレスに移します。";
+"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "その金額はこのアドレスの 3 枚を超える kUSDT コインに分かれています。今は少ない金額を送ってください。";
+"The Trestly API address in Connection Settings isn't a valid https address." = "接続設定の Trestly API アドレスが有効な https アドレスではありません。";
+"This address doesn't hold that much kUSDT." = "このアドレスにはそれほどの kUSDT がありません。";
+"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "このアドレスには KAS がなかったため、ネットワーク手数料は kUSDT に付く KAS から支払われました。";
+"This address holds its kUSDT in one coin already." = "このアドレスの kUSDT はすでに1枚のコインです。";
+"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "このアドレスには少し KAS が必要です：ネットワーク手数料と、お釣りのコイン（手元に残る kUSDT）用の 1.5 KAS。この 1.5 KAS はあなたのものです。";
+"Trestly API URL" = "Trestly API の URL";
+"Trestly answered HTTP %d." = "Trestly が HTTP %d で応答しました。";
+"Trestly didn't answer." = "Trestly から応答がありません。";
+"Trestly's answer couldn't be read." = "Trestly の応答を読み取れませんでした。";
+"kUSDT Address Visibility" = "kUSDT アドレスの表示";
+"kUSDT Balances" = "kUSDT 残高";
+"kUSDT can only go to a regular Kaspa address." = "kUSDT は通常の Kaspa アドレスにしか送れません。";
+"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT は Ethereum と BNB Chain の USDT で、Trestly の保管庫に 1:1 で保管され、Kaspa 上のトークンとして発行されます。Tether が発行するものではなく、USDT に戻せるのは Trestly だけです。";
+"kUSDT's transaction builder couldn't start." = "kUSDT のトランザクションビルダーを起動できませんでした。";
+"kUSDT's transaction builder gave no answer." = "kUSDT のトランザクションビルダーから応答がありません。";
+"kUSDT's transaction builder isn't the pinned one, so it won't run." = "kUSDT のトランザクションビルダーが固定されたものではないため、実行しません。";
+"K's kUSDT template is missing, so kUSDT can't be checked." = "K の kUSDT テンプレートがないため、kUSDT を確認できません。";
+"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K があなたの kUSDT を調べる場所です。表示されるコインはすべて、数える前に Kaspa ノードで確認されます。このネットワークの既定値を使うには空欄のままにしてください。";
+"Shown for kUSDT" = "kUSDTのため表示";
+"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "このアドレスはkUSDTのリストにあるため、ここに残ります。先に「kUSDT を管理」で非表示にしてください。";
+"Send Dollars" = "ドルを送る";
+"Which stablecoin are you sending?" = "どのステーブルコインを送りますか？";
+"Don't send kUSDT here: Cold Storage can't move it." = "ここに kUSDT を送らないでください：Cold Storage では動かせません。";
+"Open Trestly" = "Trestly を開く";
+"Which address should Trestly use?" = "Trestly で使うアドレスは？";
+"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Trestly のサイトで行うスワップやプールへの追加はすべてこのアドレスで行われます。サイトにはこのアドレスだけが示されます。";
+"kUSDT Guide" = "kUSDT ガイド";
+"A dollar stablecoin on Kaspa" = "Kaspa 上のドル建てステーブルコイン";
+"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "kUSDT はチャットアドレスと通常のアドレスに保管できます。量子耐性アドレスには保管できません。受け取りでは新しい通常のアドレスが出るので、支払いが .kachat 名と結び付きません。";
+"Sending kUSDT" = "kUSDT の送金";
+"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "送金では同じアドレスからネットワーク手数料分の KAS を少し使い、kUSDT の一部を手元に残す場合はお釣りコイン用に 1.5 KAS も使います。足りない場合は「このアドレスに入金」で別のアドレスから補えます。";
+"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "kUSDT の履歴はこの端末に保存されます：これ以降の送金・まとめ・受け取り。それ以前や別のアプリでの操作は表示されません。";
+"Trestly's pool code gave no answer." = "Trestlyのプールコードが応答しませんでした。";
+"Buy kUSDT" = "kUSDTを購入";
+"Sell kUSDT" = "kUSDTを売却";
+"Which stablecoin?" = "どのステーブルコイン？";
+"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "K内でTrestly自身のコードが作成・確認します。先にプールが動いて減った場合はKが再確認します。この見積もりの99%を下回ることはありません。";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "K内でTrestly自身のコードが作成・確認します。先にプールが動いた場合は再見積もりし、この見積もり以上でのみ進め、下回るときは再確認し、サイトの最低額を下回ることはありません。";
+"More stablecoins will show here as K adds them." = "Kが追加すると、ほかのステーブルコインもここに表示されます。";
+"On Trestly, inside K" = "K内のTrestlyで";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "KASとkUSDTをスワップするには、ウォレットタブで「取引」、「スワップ」の順にタップしてください。プールに追加するには、kUSDTの管理画面で「Trestly を開く」をタップすると、選んだアドレスにつながった状態でTrestly自身のサイトがK内で開きます。";
+"Trestly asks K to" = "TrestlyがKに依頼：";
+"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "同じ単語を使う他のアプリにも同じ kUSDT が表示され、送ることもできます。スワップはここで行います。";
+"Trestly Site URL" = "Trestly サイト URL";
+"Trestly Site" = "Trestly サイト";
+"Tip asks whether to send Kaspa or kUSDT each time." = "チップを押すたびに Kaspa か kUSDT かを確認します。";
+"Trestly's pool code couldn't start in K." = "TrestlyのプールコードをKで起動できませんでした。";
+"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "誰かがあなたの投稿にいいね、返信、共有したとき、またはウォレットに Kaspa や kUSDT が届いたときに、ここに表示されます。";
+"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT とは何か、どこにあるか、送金と交換の仕組み。";
+"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestlyのコードはこのアドレスのコインを読み取り、設定で選んだノードではなく公開Kaspaノード（kaspa.streamとそのミラー）経由で取引を送信します。これらのノードにはこのアドレスとあなたのIPアドレスが見えます。";
+"Powered by Trestly" = "Trestly 提供";
+"kUSDT on Kaspa" = "Kaspa 上の kUSDT";
+"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "KAS と kUSDT のスワップは、Kaspa 上の Trestly のプールを通じて行われます。Trestly は第三者です。kUSDT を発行しプールを運営しているのは K ではなく Trestly です。各スワップの価格設定とトランザクションの作成は Trestly 自身のコードが行い、K はそれを表示し、あなたが承認した後にのみアドレスの鍵で署名して送信します。価格は変動し、プールが一時停止されたり売却が制限されたりすることがあります。プール、トークン、スワップの結果について K は責任を負いません。";
+"Read Trestly's Terms of Service" = "Trestly のサービス利用規約を読む";
+"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Trestly は K ではなく第三者であることを理解し、Trestly のサービス利用規約に同意します。";
+"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly のプールは現在一時停止中のため、スワップはしばらく停止しています。";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "K 内で Trestly 自身のコードが作成・確認します。先にプールが動いた場合は再見積もりします。この見積もり以上の場合のみ進め、少なくなる場合は再確認し、見積もりより 1% 低い最低額を下回ることはありません。";
+"Through Trestly's pool" = "Trestly のプール経由";
+"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "チップは相手のチャットアドレスに kUSDT を送ります。kUSDT のチップは投稿には数えられません。";
+"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "最大は %@ を残します：%@ は新しい kUSDT コインに入り、最大 %@ がネットワーク手数料になります。";
+"Buy Kaspa with Debit Card" = "デビットカードでKaspaを購入";
+"Paid. Your USDC is on its way." = "支払い済み。USDCを送金中です。";
+"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "kUSDTとしてKaspaへブリッジ中(通常約20分)";
+"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "ブリッジを実行できなかったため、USDCは返却されました。開いてもう一度ブリッジしてください。";
+"Where should your kUSDT land?" = "kUSDTをどこに受け取りますか?";
+"kUSDT lands on: %@" = "kUSDTの受け取り先: %@";
+"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "1回の署名で、TrestlyのブリッジがKのEthereumアドレスからこの金額までのUSDCを受け取り、kUSDTとしてKaspaに入金できます。ETHは不要で、ウォレットからKaspaは出ていきません。";
+"kUSDT lands on" = "kUSDTの受け取り先";
+"Works with everything: Kaspa and kUSDT." = "すべてに対応：KaspaとkUSDT。";
+"kUSDT can't be sent to or received on a quantum-protected address." = "量子耐性アドレスではkUSDTを送ることも受け取ることもできません。";
+"Pay with another coin, like kUSDT or Bitcoin." = "kUSDTやBitcoinなど、別のコインで支払います。";
+"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "カードで支払います。kUSDTとして届き、それでKaspaを買います。";
+"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDTは1つのアドレスから支払われ、Kaspaは同じアドレスに届きます。";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspaはこのアドレスから送られ、kUSDTは同じアドレスに届きます。";
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@の残高は%@です。kUSDTを買うにはこのアドレスに%@より多く必要なため、この購入はできません。";
+"Needs more than %@ to buy kUSDT." = "kUSDTを買うには%@より多く必要です。";
+"Which address pays for the kUSDT?" = "kUSDTの代金をどのアドレスから払いますか？";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "量子保護アドレスにはkUSDTを置けないため、このアドレスではkUSDTを買えません。";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "KはkUSDTの残高を確認できなかったため、kUSDTを持っている可能性のあるアドレスはリストに残ります。接続できたら、もう一度「すべて非表示」をお試しください。";
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "kUSDTを持っていません。先にkUSDTを買ってから、それでKaspaを買ってください。";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "KはkUSDTの残高を確認できませんでした。少し待ってからもう一度試すか、先にkUSDTを買ってください。";
+"How do you want to pay for kUSDT?" = "kUSDTの代金をどう支払いますか？";
+"From one of your addresses. The kUSDT lands on that same address." = "あなたのアドレスの1つから。kUSDTは同じアドレスに届きます。";
+"Pay with Debit Card" = "デビットカードで支払う";
+"Pay by card. The kUSDT lands on one of your addresses." = "カードで支払います。kUSDTはあなたのアドレスの1つに届きます。";
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestlyのプールが取引を受け付けています。Kを開いたままにしてください。数秒かかります。";
+"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa と kUSDT はどちらもこのアドレスから出て、このアドレスに届きます。";
+"Buy kUSDT with Debit Card" = "デビットカードで kUSDT を購入";
+"Buying with a debit card is only available on mainnet." = "デビットカードでの購入はメインネットでのみ利用できます。";
+"Kaspa with kUSDT" = "Kaspa と kUSDT";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "あなたのアドレスの一つで、Kaspa と kUSDT の間をスワップします。";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Kaspa と Bitcoin、Ethereum、USDT などの間をスワップします。";
+"Buy with Debit Card" = "デビットカードで購入";
+"This send changed while it waited. Nothing was sent: check it and tap Send again." = "待機中にこの送信内容が変わりました。何も送信されていません。確認して、もう一度「送信」をタップしてください。";
+"Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "未確認：ネットワークが応答しませんでした。まだ届く可能性があります。もう一度「送信」をタップすると同じ取引が再送されるため、二重に支払われることはありません。";
+"K couldn't tell whether this request went out." = "このリクエストが送信されたかどうか、Kでは確認できませんでした。";

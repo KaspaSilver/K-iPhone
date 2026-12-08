@@ -279,8 +279,11 @@ final class AddressActivityNotifier: ObservableObject {
         // a notification per block; catch-up still reflects the balance growth).
         var hitsByTx: [String: [(address: String, amount: UInt64)]] = [:]
         for entry in parsed.added {
-            guard !entry.isCoinbase, let address = entry.address else { continue }
-            guard ownAll.contains(address) else { continue }
+            guard let address = entry.address, ownAll.contains(address) else { continue }
+            // Kaspa landed: the address is used from now on, so Receive never shows it again as fresh (audit
+            // 2026-12-07-2 M4: the session's "unused" answer outlived the payment)
+            ChatService.shared.markSpendingAddressUsed(address)
+            guard !entry.isCoinbase else { continue }
             hitsByTx[entry.transactionId, default: []].append((address, entry.amount))
         }
         guard !hitsByTx.isEmpty else { return }
@@ -337,9 +340,12 @@ final class AddressActivityNotifier: ObservableObject {
 
         // One batched balance fetch for the whole set. A network failure leaves baselines untouched so
         // nothing is silently marked as seen.
-        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(Array(watched)) else {
+        // nor an answer from the REST API alone: an empty one would set every baseline to 0, and the next node read would
+        // read each whole balance as news (audit 2026-12-08-5 M6)
+        guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(Array(watched)), !read.fromRest else {
             return
         }
+        let utxos = read.utxos
         // Signed out or switched while fetching: these balances aren't the current account's.
         guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return }
         var currentBalances: [String: UInt64] = [:]
@@ -1159,7 +1165,9 @@ final class AddressActivityNotifier: ObservableObject {
     /// already handled.
     private func refreshBaselines(for addresses: Set<String>, wallet: String) async {
         guard !addresses.isEmpty else { return }
-        guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(Array(addresses)) else { return }
+        // never from the REST API alone (M6)
+        guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(Array(addresses)), !read.fromRest else { return }
+        let utxos = read.utxos
         var balances: [String: UInt64] = [:]
         for address in addresses { balances[address] = 0 }
         for utxo in utxos where balances[utxo.address] != nil {

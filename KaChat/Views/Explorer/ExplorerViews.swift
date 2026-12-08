@@ -24,6 +24,7 @@ extension EnvironmentValues {
 }
 
 struct ExplorerView: View {
+    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var walletManager = WalletManager.shared
     /// Not observed here: it publishes with every block, and the whole home redrew each second.
     /// `ExplorerStatsObserver` and `ExplorerFeedObserver` watch it for the parts that change
@@ -127,6 +128,7 @@ struct ExplorerView: View {
             // and the app is active
             .onScreenPresence(appear: { onScreen = true; updateLive() },
                               disappear: { onScreen = false; updateLive() })
+            .onHubSectionLeft { notFound = false }
             .onChange(of: scenePhase) { _ in updateLive() }
             // a K Explorer link (`ExplorerDeepLink`): its transaction or address
             .onAppear { takeDeepLink() }
@@ -467,8 +469,12 @@ struct ExplorerView: View {
     /// key to compare froze the screen on each paste (audit 2026-12-05 L20). One multiplication, remembered per text.
     static func isOwnPrivateKey(_ hex: String) -> Bool {
         let wanted = hex.lowercased()
-        if let known = ownKeyMemo, known.hex == wanted { return known.isOwn }
         let wallet = WalletManager.shared
+        // remembered per account and address count: another account's answer, or one from before an address was added,
+        // let a pasted own key through (audit 2026-12-07-2 L25)
+        // the account and how far each chain reaches, as `ownAddressSetLowercased` is keyed (audit 2026-12-07-3 L21)
+        let context = "\(wallet.currentWallet?.publicAddress.lowercased() ?? "")|\(wallet.maxSpendingAddressIndex)|\(wallet.maxQuantumAddressIndex)"
+        if let known = ownKeyMemo, known.hex == wanted, known.context == context { return known.isOwn }
         var isOwn = false
         if let data = Data(hexString: wanted), let key = try? P256K.Schnorr.PrivateKey(dataRepresentation: data) {
             let xonly = Data(key.xonly.bytes)
@@ -483,11 +489,11 @@ struct ExplorerView: View {
                 .union(wallet.cachedSpendingAddressList().map { $0.address.lowercased() })
             isOwn = candidates.contains { own.contains($0) }
         }
-        ownKeyMemo = (wanted, isOwn)
+        ownKeyMemo = (wanted, context, isOwn)
         return isOwn
     }
 
-    private static var ownKeyMemo: (hex: String, isOwn: Bool)?
+    private static var ownKeyMemo: (hex: String, context: String, isOwn: Bool)?
 
     private func runSearch(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1165,6 +1171,7 @@ struct ExplorerBlockView: View {
 // MARK: Address
 
 struct ExplorerAddressView: View {
+    @Environment(\.hubSectionHidden) private var hubHidden
     let info: ExplorerAddress
     /// `info.transactions` as shown, filtered once here rather than on every read in `body`.
     private let firstPage: [ExplorerTransaction]
@@ -1270,6 +1277,8 @@ struct ExplorerAddressView: View {
             }
         }
         .sheet(isPresented: $showQR) { qrSheet }
+        // hidden in Kaspa Hub: the QR doesn't stay over the tab routed to (audit 2026-12-08 M11)
+        .onHubSectionLeft { showQR = false }
         .toast(message: toast)
         .modifier(ExplorerPriceRedraw(stamp: $priceStamp))
     }
@@ -1331,6 +1340,16 @@ struct ExplorerAddressView: View {
                 Text(verbatim: ExplorerFormat.usd(info.balance))
                     .font(.subheadline)
                     .foregroundColor(.secondary)
+                if let kusdt = info.kusdtUnits {
+                    Divider().padding(.vertical, 4)
+                    HStack {
+                        TokenIcon(token: .kusdt, size: 20)
+                        Text(verbatim: ExplorerFormat.kusdt(kusdt))
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                        Spacer()
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
@@ -1372,11 +1391,19 @@ struct ExplorerAddressView: View {
             }
             .padding(.horizontal, 16)
         case .assets:
-            // Kaspa (kUSDT was beside it until Trestly closed, 2026-12-07)
+            // Kaspa and kUSDT, always both: kUSDT shows at 0 too (owner, 2026-11-25)
             ExplorerCard {
                 assetRow(name: "Kaspa", detail: "Kaspa's own coin",
                          amount: KaspaUnit.amount(info.balance), value: ExplorerFormat.usd(info.balance)) {
                     Image("KaspaLogo").resizable().scaledToFit().frame(width: 36, height: 36)
+                }
+                Divider().padding(.leading, 62)
+                // a lookup that failed is "–", never 0 or $0.00 (audit 2026-12-08 L18)
+                let units = info.kusdtUnits
+                assetRow(name: "kUSDT", detail: "A dollar token on Kaspa",
+                         amount: units.map(ExplorerFormat.kusdt) ?? "–",
+                         value: units.map { (Double($0) / 1_000_000).formatted(.currency(code: "USD")) } ?? "–") {
+                    TokenIcon(token: .kusdt, size: 36)
                 }
             }
             .padding(.horizontal, 16)
@@ -2445,13 +2472,14 @@ enum ExplorerFormat {
         return "\(text) \(KaspaUnit.symbol)"
     }
 
-    /// kUSDT (6 decimals) to the cent ("2.66 kUSDT"); an amount under a cent keeps its digits
-    /// rather than reading 0 (release audit: "2.659812"). Past kUSDT transactions only.
+    /// kUSDT to the cent ("2.66 kUSDT"), as the app's dollar amounts read; an amount under a
+    /// cent keeps its digits rather than reading 0 (release audit: "2.659812").
     static func kusdt(_ units: UInt64) -> String {
-        let step: UInt64 = 10_000
+        let token = WalletToken.kusdt
+        guard token.decimals > 2 else { return TokenAmount.amount(units, token: token) }
+        let step = TokenAmount.pow10(token.decimals - 2)
         let cents = units / step + (units % step >= step / 2 ? 1 : 0)
-        let value = cents > 0 ? Double(cents) / 100 : Double(units) / 1_000_000
-        let digits = cents > 0 ? 2 : 6
-        return "\(value.formatted(.number.precision(.fractionLength(cents > 0 ? 2...2 : 0...digits)))) kUSDT"
+        guard cents > 0 else { return TokenAmount.amount(units, token: token) }
+        return TokenAmount.amount(cents * step, token: token)
     }
 }

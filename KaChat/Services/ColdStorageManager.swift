@@ -535,7 +535,10 @@ final class ColdStorageManager: ObservableObject {
         var balanceByAddress: [String: UInt64] = [:]
         var readFailed = false
         let balancesKey = addressBalancesKey(for: account.id)
-        if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(allAddresses) {
+        // the REST API alone answering is no read of what's empty: as a failed one, the last figures stand (audit
+        // 2026-12-08-4 L23)
+        let read = try? await NodePoolService.shared.getUtxosByAddressesSourced(allAddresses)
+        if let read, !read.fromRest, case let utxos = read.utxos {
             for utxo in utxos {
                 balanceByAddress[utxo.address, default: 0] = balanceByAddress[utxo.address, default: 0].addingSaturated(utxo.amount)
             }
@@ -551,6 +554,17 @@ final class ColdStorageManager: ObservableObject {
                let known = try? JSONDecoder().decode([String: UInt64].self, from: saved) {
                 // a failed read isn't an empty address: the last figures known
                 balanceByAddress = known
+            }
+            // only the REST API answered: what it lists stands (a deposit shows), an address it doesn't list keeps a saved 0
+            // only, anything else is unknown (spent elsewhere, say), never saved (audit 2026-12-08-5 L27, as Manage
+            // Addresses' M4)
+            if let read, read.fromRest {
+                var listed: [String: UInt64] = [:]
+                for utxo in read.utxos { listed[utxo.address, default: 0] = listed[utxo.address, default: 0].addingSaturated(utxo.amount) }
+                for address in allAddresses {
+                    if let figure = listed[address] { balanceByAddress[address] = figure }
+                    else if balanceByAddress[address] != 0 { balanceByAddress[address] = nil }
+                }
             }
         }
         // With the read failed, an address with no saved figure has an unknown balance, not 0.
@@ -823,7 +837,7 @@ final class ColdStorageManager: ObservableObject {
     }
 
     /// "Generate More Addresses" - a SEQUENCE, not a single answer (mirrors
-    /// WalletManager.freshReceiveAddress): every press yields the NEXT fresh address,
+    /// WalletManager.lowestUnusedRegularAddress): every press yields the NEXT fresh address,
     /// forever. The chosen index is the lowest one that is truly unused (zero balance, no
     /// on-chain history) AND currently hidden - i.e. not already sitting in the visible list.
     /// Recycling un-hides it. An index that is already visible is never picked (that was the
@@ -901,7 +915,9 @@ final class ColdStorageManager: ObservableObject {
             guard let address = address(for: account, at: index) else { return false }
             // Fail CLOSED: hiding requires a live zero-balance confirmation. A network error
             // must refuse the hide, not read as an empty balance.
-            guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]) else { return false }
+            // a node's answer only: the REST API alone is no confirmation (L23), told by the read itself (2026-12-08-5 L29)
+            guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]), !read.fromRest else { return false }
+            let utxos = read.utxos
             let balance = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             guard balance == 0 else { return false }
         }

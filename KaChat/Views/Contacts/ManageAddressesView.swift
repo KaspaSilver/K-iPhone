@@ -127,6 +127,8 @@ struct ManageAddressesView: View {
             }
         }
         .onAppear { receiveNotifier.reloadSpendingSwitchForCurrentWallet() }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showVisibilityManager = false; qrTarget = nil; sendTarget = nil; showChattingSend = false; showChattingReceive = false; sendToChattingTarget = nil }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
             // Apply the visibility edits to the rows we already have IMMEDIATELY -
             // loadEntries() re-fetches every balance and used-flag, which takes long
@@ -253,7 +255,7 @@ struct ManageAddressesView: View {
         } else {
             // Swipe left to hide (owner, 2026-11-22), like marking mail read: a partial swipe
             // shows the Hide button, a full swipe hides at once. Same rules as the row menu's
-            // Hide Address (`hideAddress`).
+            // Hide Address (`hideAddress`: a kUSDT-listed address refuses with a toast).
             ForEach(sortedEntries) { entry in
                 addressRow(entry)
                     .padding(.vertical, 6)
@@ -345,6 +347,12 @@ struct ManageAddressesView: View {
             detail: { if let balance { KaspaFiatText(sompi: balance) } },
             onCopy: {
                 UIPasteboard.general.string = entry.address
+                // A copied address can be handed out for kUSDT like Receive's: the regular look
+                // watches it, so a coin sent there is announced (audit 2026-11-25 M2). Quantum
+                // addresses never hold tokens.
+                if !entry.isQuantum { TokenWallet.shared.noteReceiveAddressShown(entry.address) }
+                // copied: given out, never handed out fresh again (audit 2026-12-08-3 M14)
+                walletManager.noteAddressHandedOut(entry.address)
                 Haptics.success()
                 showToast(entry.address.addressCopiedToastText)
             },
@@ -409,13 +417,13 @@ struct ManageAddressesView: View {
     }
 
     /// The floating +: which kind of address, in its own panel (`FloatingActionMenu`, owner 2026-12-03; a
-    /// half sheet before).
+    /// half sheet before), saying plainly that kUSDT can't go to or from a quantum-protected one.
     private var newAddressButton: some View {
         FloatingActionMenu(
             label: "New Address",
             width: 312,
             items: [
-                .init(title: "Regular Address", hint: "A standard Kaspa address.",
+                .init(title: "Regular Address", hint: "Works with everything: Kaspa and kUSDT.",
                       icon: "plus", showsHint: true) {
                     generateNew(quantum: false)
                 },
@@ -424,6 +432,7 @@ struct ManageAddressesView: View {
                     generateNew(quantum: true)
                 },
             ],
+            warning: "kUSDT can't be sent to or received on a quantum-protected address.",
             isBusy: isGenerating,
             // not while a pull-down Discover is still writing the list (audit 2026-11-26)
             isDisabled: isDiscovering
@@ -495,6 +504,10 @@ struct ManageAddressesView: View {
     /// the persisted snapshot. setSpendingAddressHidden re-verifies primary/zero-balance
     /// server-side and returns false if the address can't be hidden.
     private func hideAddress(_ entry: SpendingAddressEntry) {
+        if TokenWallet.shared.listedSpendingIndices().contains(entry.index) {
+            showToast(AppLocalization.string("This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first."))
+            return
+        }
         let owner = walletManager.currentWallet?.publicAddress
         Task {
             let ok = await walletManager.setSpendingAddressHidden(index: entry.index, hidden: true)
@@ -537,11 +550,32 @@ struct ManageAddressesView: View {
                     isCurrent: index == walletManager.currentSpendingAddressIndex,
                     everUsed: false,
                     label: nil,
+                    // not read: its 0 isn't a balance, never saved as one (audit 2026-12-08-5 L30)
+                    balanceUnknown: true,
                     hidden: false
                 ))
             }
         }
         entries = updated.sorted { $0.index < $1.index }
+    }
+
+    /// Every address Manage kUSDT lists is shown here too (owner's call, 2026-11-20): one hidden
+    /// here (Hide, Hide All, an older choice) is shown again, and stays checked in Address Visibility.
+    private func showKusdtListedAddresses() async {
+        let owner = walletManager.currentWallet?.publicAddress
+        let tokens = TokenWallet.shared
+        await tokens.refreshIfStale()
+        // the rows on screen are the account this started for (audit 2026-11-29 S1)
+        guard owner != nil, walletManager.currentWallet?.publicAddress == owner else { return }
+        let listed = tokens.listedSpendingIndices()
+        var changed = false
+        for (i, entry) in entries.enumerated() where entry.hidden && listed.contains(entry.index) {
+            guard await walletManager.setSpendingAddressHidden(index: entry.index, hidden: false) else { continue }
+            guard walletManager.currentWallet?.publicAddress == owner else { return }
+            if i < entries.count, entries[i].index == entry.index { entries[i].hidden = false }
+            changed = true
+        }
+        if changed { walletManager.storeSpendingAddressListCache(entries) }
     }
 
     private func loadEntries() async {
@@ -589,6 +623,8 @@ struct ManageAddressesView: View {
         // moment its OWN probe lands below - not when the whole sweep ends.
         unknownUsedAddresses = Set(toProbe.map(\.address))
         isLoading = false
+        // its own task: the Used / Unused probes below don't wait on Trestly
+        Task { await showKusdtListedAddresses() }
 
         // Quantum shields: local spend marks at once, then the chain's word per row for spends
         // made on another device or before a restore (a spent mark is permanent - a revealed
@@ -678,7 +714,7 @@ struct ManageAddressesView: View {
     /// Once per account (owner, 2026-12-01: "It should only add an address to my list if I
     /// explicitly added one"): the shown addresses K had added by itself (old send change, old
     /// requests) that are used and now empty are hidden. Kept: the primary (WalletManager), Tips
-    /// From and an address holding a .kachat name. It waits
+    /// From, anything holding or listed for kUSDT and an address holding a .kachat name. It waits
     /// for a load where every shown row's use and balance is known, and reads the balances live
     /// once more first: when that fails it runs on a later load. Address Visibility brings any back.
     private func hideEmptyUsedAddressesOnce(nameOwners: Set<String>) async {
@@ -700,7 +736,11 @@ struct ManageAddressesView: View {
         guard let utxos = try? await NodePoolService.shared.getUtxosByAddresses(candidates.map(\.address)),
               stillOwner() else { return }
         let funded = Set(utxos.map { $0.address.lowercased() })
-        var keep = Set<Int>()
+        let tokens = TokenWallet.shared
+        let held = await tokens.freshHoldingIndices(of: .kusdt)
+        guard stillOwner() else { return }
+        var keep = tokens.listedSpendingIndices()
+        keep.formUnion(held ?? tokens.possibleHoldingIndices(of: .kusdt))
         if let tipsFrom = KaPostsTipSourceStore.shared.index { keep.insert(tipsFrom) }
         let empty = candidates.filter { !funded.contains($0.address.lowercased()) }
         let hidden = walletManager.hideEmptyUsedAddressesOnce(empty, keep: keep, owner: owner)
@@ -739,7 +779,8 @@ struct ManageAddressesView: View {
     }
 
     /// Address Actions' two Generate rows (owner's call, 2026-11-19, as in KaPay): a regular
-    /// address or a quantum-resistant one (Receive's kind), each chosen on purpose.
+    /// address (Receive's kind, the one that takes kUSDT too) or a quantum-resistant one, each
+    /// chosen on purpose.
     private func generateNew(quantum: Bool) {
         guard !isGenerating else { return }
         isGenerating = true
@@ -764,10 +805,15 @@ struct ManageAddressesView: View {
             // Never a slot handed out elsewhere (a receive address waiting for its first payment,
             // the Receive QR's, a fresh one a screen shows) or one whose balance is unknown: it
             // would go to two people (audit 2026-11-29).
+            // a regular address may hold only kUSDT, which its own balance doesn't show: none is recycled until kUSDT is known,
+            // and never one that may hold it (audit 2026-12-08-5 L34, as Receive's)
+            let kusdtKnown = TokenWallet.shared.holdingsKnown
+            let mayHoldKusdt = TokenWallet.shared.possibleHoldingIndices(of: .kusdt)
             let candidates = entries
                 .sorted { $0.index < $1.index }
                 .filter { entry in
                     entry.isQuantum == quantum
+                        && (quantum || (kusdtKnown && !mayHoldKusdt.contains(entry.index)))
                         && entry.hidden
                         && entry.index != primaryIndex
                         && entry.balanceSompi == 0
@@ -813,11 +859,20 @@ struct ManageAddressesView: View {
                 }
             } else {
                 if quantum {
-                    index = await walletManager.generateNextQuantumAddress()
+                    guard let made = await walletManager.generateNextQuantumAddress() else {
+                        isGenerating = false
+                        showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error)
+                        return
+                    }
+                    index = made
                 } else {
                     // past the regular chain's all-time end and past every slot handed out
                     // elsewhere: never revealed, funded or given to anyone (audit 2026-11-29)
-                    index = await walletManager.generateFreshRegularAddress()
+                    guard let made = await walletManager.generateFreshRegularAddress() else {
+                        isGenerating = false
+                        return
+                    }
+                    index = made
                 }
                 if let address = walletManager.spendingAddress(at: index) {
                     entries.append(SpendingAddressEntry(
@@ -833,6 +888,12 @@ struct ManageAddressesView: View {
                 }
             }
             isGenerating = false
+            // A new regular address is about to be handed out: watched for kUSDT like Receive's
+            // (audit 2026-11-25 M2). Quantum addresses never hold tokens.
+            if !quantum, let address = walletManager.spendingAddress(at: index) {
+                TokenWallet.shared.noteReceiveAddressShown(address)
+                walletManager.noteIndexHandedOut(index)
+            }
             // showToast auto-dismisses on the standard timer and replaces (never stacks or
             // extends) any toast a rapid earlier press put up. The old direct assignment
             // here never scheduled a dismissal, so the success toast lingered indefinitely.
@@ -937,17 +998,18 @@ enum ManagedAddressMore {
 /// its name, balance, worth in your currency and Used / Unused, then Copy, Send, Receive and
 /// Rename, and "Tap to View History" (the whole card opens the address's page, where the full
 /// address shows). The address itself isn't on the card.
+/// Manage kUSDT draws its addresses with it too (owner, 2026-11-26: "the same setup").
 struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: View {
     enum UsedState { case used, unused, checking }
 
     let name: String
-    /// The balance, large ("12.5 KAS"), or "--" while unknown.
+    /// The balance, large ("12.5 KAS", "3.00 kUSDT"), or "--" while unknown.
     let amount: String
     /// Send is off when there's nothing to send.
     let canSend: Bool
     let used: UsedState
     let ownsUsername: Bool
-    /// Nil leaves the tag off.
+    /// Nil leaves the tag off (kUSDT: it only ever lives on regular addresses).
     let quantum: QuantumProtection?
     @ViewBuilder let nameAccessory: () -> Accessory
     /// Under the amount: its worth in your currency, and anything else the asset needs.
@@ -1400,6 +1462,8 @@ struct SpendingAddressWithdrawView: View {
             .toolbar(.hidden, for: .navigationBar)
         }
         .interactiveDismissDisabled()
+        // a route may close it until something is going out (audit 2026-12-08-5 M2)
+        .idleSendSheet(busy: isSending)
     }
 
     private func showFeeEditor(_ show: Bool) {
@@ -1936,7 +2000,8 @@ struct SpendingSourcePicker: View {
     }
 }
 
-/// One spending address's receive page, on the shared receive screen (`AddressReceiveView`).
+/// One spending address's receive page, on the shared receive screen (`AddressReceiveView`). A
+/// quantum-resistant one says it's for Kaspa only: kUSDT can't be traded from it.
 private struct SpendingAddressQRView: View {
     let entry: SpendingAddressEntry
     @Environment(\.dismiss) private var dismiss
@@ -1949,7 +2014,9 @@ private struct SpendingAddressQRView: View {
                 addressLabel: entry.displayLabel,
                 balanceLine: KaspaUnit.groupedAmount(entry.balanceSompi),
                 privacyNote: entry.isQuantum ? ReceiveNotes.quantumAddress : ReceiveNotes.spendingAddress,
-                notes: [ReceiveNotes.kaspaOnly],
+                notes: entry.isQuantum
+                    ? [ReceiveNotes.kaspaOnly, ReceiveNotes.noKusdtOnQuantum]
+                    : [ReceiveNotes.kaspaAndKusdt],
                 icon: { KaspaLogoIcon() }
             )
             .navigationBarTitleDisplayMode(.inline)
@@ -2197,6 +2264,8 @@ struct SpendingAddressTransactionHistoryView: View {
             }
         }
         .overlay { PanelMenuOverlay(menu: optionsMenu) }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showPublicKeySheet = false; showReceiveSheet = false; showSendSheet = false; showCompoundSheet = false; showPrivateKeySheet = false; portfolioCandidate = nil }
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: entry.address, note: "This is the public half of this address. It cannot spend anything.")
         }
@@ -2628,6 +2697,10 @@ private struct SpendingAddressVisibilityView: View {
     @State private var entries: [SpendingAddressEntry] = []
     @State private var isLoading = true
     @State private var showHideAllConfirm = false
+    /// Hide All is checking kUSDT balances first (audit 2026-11-29).
+    @State private var isHidingAll = false
+    /// kUSDT balances couldn't be read, so addresses that may hold some stayed shown.
+    @State private var showHideAllKusdtNote = false
 
     var body: some View {
         NavigationStack {
@@ -2646,9 +2719,17 @@ private struct SpendingAddressVisibilityView: View {
             } message: {
                 Text("Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total.")
             }
+            // the app's panel, never a system alert (audit 2026-12-08-5 L40)
+            .panelNotice("Some Addresses Stay Shown", Binding(
+                get: { showHideAllKusdtNote ? AppLocalization.string("K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected.") : nil },
+                set: { if $0 == nil { showHideAllKusdtNote = false } }))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Hide All") { showHideAllConfirm = true }
+                    if isHidingAll {
+                        ProgressView()
+                    } else {
+                        Button("Hide All") { showHideAllConfirm = true }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -2727,9 +2808,40 @@ private struct SpendingAddressVisibilityView: View {
     }
 
     /// Every revealed address hidden, both chains: the list starts from nothing.
+    ///
+    /// Only once kUSDT balances are known for this account (audit 2026-11-29): an address holding
+    /// kUSDT always shows here, and with the balances not loaded (or the lookup failing) the
+    /// listed set was empty, so every kUSDT address was hidden. Hide All now reads them first;
+    /// when that can't be done, every address that may hold kUSDT (on its list, holding it at
+    /// the last lookup, with kUSDT history) stays shown, and it says so.
     private func hideAll() {
-        walletManager.hideAllSpendingAddresses()
-        entries = entries.map { var e = $0; e.hidden = true; return e }
+        guard !isHidingAll else { return }
+        isHidingAll = true
+        Task {
+            defer { isHidingAll = false }
+            let owner = walletManager.currentWallet?.publicAddress
+            let tokens = TokenWallet.shared
+            let held = await tokens.freshHoldingIndices(of: .kusdt)
+            // the account may have changed while the balances were read
+            guard owner != nil, walletManager.currentWallet?.publicAddress == owner else { return }
+            let keep: Set<Int>
+            if held != nil {
+                // An empty address on Manage kUSDT's list comes off it too (owner, 2026-11-28:
+                // Hide All left an address with nothing on it): only one holding kUSDT stays,
+                // shown here as well, since an address Manage kUSDT lists always shows here.
+                tokens.setShownEmptyIndices([], of: .kusdt)
+                keep = tokens.listedSpendingIndices()
+            } else {
+                keep = tokens.possibleHoldingIndices(of: .kusdt)
+            }
+            walletManager.hideAllSpendingAddresses()
+            entries = entries.map { var e = $0; e.hidden = !keep.contains(e.index); return e }
+            for index in keep { _ = await walletManager.setSpendingAddressHidden(index: index, hidden: false) }
+            if held == nil {
+                Haptics.error()
+                showHideAllKusdtNote = true
+            }
+        }
     }
 }
 
@@ -2757,6 +2869,10 @@ private struct AddressVisibilityChainList: View {
     /// labeled "Chat privacy address" - so the user sees the full picture, but they can't be
     /// unchecked while the offer is live. They still stay out of the MAIN Addresses list (the
     /// Chat Privacy tab owns them); this is checklist-only visibility.
+    /// "This address is on your kUSDT list", after a tap on such a row.
+    @State private var showKusdtNote = false
+    /// The slots Manage kUSDT lists, worked out once per page rather than per row.
+    @State private var kusdtListed: Set<Int> = []
     /// Lazily-filled history results for zero-balance addresses (address -> ever used).
     @State private var usedByAddress: [String: Bool] = [:]
     /// Pager: 50 addresses per page, endless - pages past the revealed set derive future
@@ -2802,8 +2918,16 @@ private struct AddressVisibilityChainList: View {
                 pagerBar
             }
             .navigationTitle(quantum ? "Quantum Addresses" : "Non-Quantum Addresses")
+            // the app's panel, never a system alert (L40)
+            .panelNotice("Shown for kUSDT", Binding(
+                get: { showKusdtNote ? AppLocalization.string("This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first.") : nil },
+                set: { if $0 == nil { showKusdtNote = false } }))
             .navigationBarTitleDisplayMode(.inline)
-            .onAppear { rebuildPage() }
+            .onAppear {
+                kusdtListed = TokenWallet.shared.listedSpendingIndices()
+                rebuildPage()
+            }
+            .onReceive(TokenWallet.shared.$holdings) { _ in kusdtListed = TokenWallet.shared.listedSpendingIndices() }
             .onChange(of: page) { _ in rebuildPage() }
             .onChange(of: entries) { _ in rebuildPage() }
     }
@@ -2903,10 +3027,13 @@ private struct AddressVisibilityChainList: View {
         let funded = entry.balanceSompi > 0
         // Every row toggles both ways - funded ones too (Hide All starts the list over).
         let visible = !entry.hidden
+        // on Manage kUSDT's list: it stays shown here
+        let locked = visible && kusdtListed.contains(entry.index)
         return HStack(spacing: 10) {
             Image(systemName: visible ? "checkmark.circle.fill" : "circle")
                 .font(.scaled(size: 20))
                 .foregroundColor(visible ? .accentColor : .secondary)
+                .opacity(locked ? 0.45 : 1)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     // The chain-local number; the shield marks the quantum chain's rows apart
@@ -2968,6 +3095,11 @@ private struct AddressVisibilityChainList: View {
     }
 
     private func toggle(_ entry: SpendingAddressEntry) {
+        if !entry.hidden, kusdtListed.contains(entry.index) {
+            Haptics.impact(.light)
+            showKusdtNote = true
+            return
+        }
         Task {
             // Per chain: a quantum slot (1,000,000+) must not hide that a legacy row lies past the
             // legacy bound - the row would only be unhidden and the bound never extended.

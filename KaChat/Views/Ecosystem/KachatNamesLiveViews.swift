@@ -3175,13 +3175,11 @@ struct KachatLiveOfferSheet: View {
                     Text("Refundable after")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
-                    Picker("Expires", selection: $days) {
-                        Text("1 Day").tag(1)
-                        Text("3 Days").tag(3)
-                        // the app's cap (KachatNamesActions.maxOfferDays)
-                        Text("7 Days").tag(7)
-                    }
-                    .pickerStyle(.segmented)
+                    // the cycle button: time frames are never a row of pills (owner, 2026-12-08; audit 2026-12-08-4 L29);
+                    // 7 days is the app's cap (KachatNamesActions.maxOfferDays)
+                    CycleCapsuleButton(options: [1, 3, 7], selection: $days,
+                                       title: { $0 == 1 ? "1 Day" : $0 == 3 ? "3 Days" : "7 Days" },
+                                       hint: "Switches the time period")
                     if cappedByExpiry {
                         Text(String(format: AppLocalization.string("This name expires sooner, so your offer is refundable from %@."), KachatLive.day(info.expiresAt - 600_000)))
                             .font(.caption)
@@ -3939,6 +3937,9 @@ final class KachatExpiredNamesModel: ObservableObject {
     /// The account the list belongs to: another account's names never show (audit 2026-11-27 M5).
     private var loadedFor: String?
     private var loading = false
+    /// Asked for while a load ran (an account switch, most often): run again once it ends, or the new account waited
+    /// for the next registry change (audit 2026-12-07-2 L26).
+    private var rerun = false
     private var lastLoad: (at: Date, revision: Int)?
 
     /// Loads this account's names in grace. One at a time, and not again within a minute unless
@@ -3960,9 +3961,18 @@ final class KachatExpiredNamesModel: ObservableObject {
         }
         let registry = KachatNamesRegistry.shared
         if !force, let last = lastLoad, last.revision == registry.revision, Date().timeIntervalSince(last.at) < 60 { return }
-        guard !loading else { return }
+        guard !loading else {
+            rerun = true
+            return
+        }
         loading = true
-        defer { loading = false }
+        defer {
+            loading = false
+            if rerun {
+                rerun = false
+                Task { await self.load(force: true) }
+            }
+        }
         let stored = Set(UserDefaults.standard.stringArray(forKey: storeKey) ?? [])
         if stored != dismissed { dismissed = stored }
         // Five minutes, as the other screens' loads: a shorter window here refreshed in between

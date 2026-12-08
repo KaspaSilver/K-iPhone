@@ -309,8 +309,15 @@ private struct PublicRoomNameView: View {
         // The links' own gate (audit 2026-12-07 M10): "#foo" is "foo", as its Share link says, and a
         // name a link can't carry (`/ ? % @ " ' < >`) is refused. Retired names come back as their room.
         guard let normalized = KaChatInternalLink.normalizeAndValidateChannel(name) else {
-            error = String(format: AppLocalization.string("Channel names must be 1-%d characters with no spaces or colons."),
-                           locale: AppLocalization.locale, PublicChatChannelName.maxLength)
+            var bare = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            while bare.hasPrefix("#") { bare.removeFirst() }
+            // what's wrong, said as it is (audit 2026-12-07-2 L24, L27)
+            if PublicChatService.isReservedRoom(PublicChatChannelName.normalize(bare)) {
+                error = AppLocalization.string("That name is K's own. Pick another.")
+            } else {
+                error = String(format: AppLocalization.string("Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >."),
+                               locale: AppLocalization.locale, PublicChatChannelName.maxLength)
+            }
             return
         }
         guard publicChats.joinChannel(normalized) else {

@@ -1400,7 +1400,6 @@
 "Available: %@" = "المتاح: %@";
 "Back to This Address" = "راجع للعنوان ده";
 "Bridged In" = "جه عن طريق الجسر";
-"Bridged USDT" = "USDT عن طريق الجسر";
 "Bridged by %@" = "عن طريق جسر %@";
 "Building the transaction…" = "بنعمل المعاملة…";
 "Check Again" = "التحقق مرة أخرى";
@@ -1411,12 +1410,9 @@
 "Combined" = "المدموج";
 "Combined Coins" = "العملات اتدمجت";
 "Couldn't check %@ just now: %@ Pull down to try again." = "مقدرناش نتأكد من %1$@ دلوقتي: %2$@ اسحب لتحت علشان تحاول تاني.";
-"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "متبعتش USDT من Ethereum أو BNB Chain أو منصة تداول للعنوان ده: هيضيع. انقله الأول لـ Kaspa ببريدج Trestly.";
-"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "متبعتش kUSDT هنا: مينفعش يتتاجر بيه من عنوان مقاوم للكمّ. استخدم الاستلام لعنوان عادي.";
 "Ethereum" = "Ethereum";
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "كل عملة %@ فيها %@. لما تدمجهم في عملة واحدة، الـ KAS الزيادة بيرجع للعنوان ده KAS عادي بعد رسوم الشبكة. الـ %@ بتاعك بيفضل زي ما هو.";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "كل عملة %@ شايلة %@. الـ KAS دي بتروح للمستلم مع الـ %@، فمش بتضيع.";
-"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "كل عملة kUSDT شايلة 1.5 KAS. بتروح مع الـ kUSDT لما تبعتها.";
 "Found %d addresses with %@." = "لقينا %1$d عناوين فيها %2$@.";
 "Generate New Address" = "إنشاء عنوان جديد";
 "Goes With It" = "بيروح معاها";
@@ -1425,13 +1421,11 @@
 "KAS Paid From" = "الـ KAS اندفعت من";
 "KAS for a %@ send" = "KAS لإرسال %@";
 "Kaspa" = "Kaspa";
-"Kaspa, and kUSDT on Kaspa, can be sent here." = "تقدر تبعت هنا Kaspa، وkUSDT على Kaspa.";
 "Manage %@" = "إدارة %@";
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "إدارة %1$@ هتبدأ من الأول بعنوان الشات بس. مفيش حاجة بتضيع: رجّع أي عنوان من هنا، والـ %2$@ بتاعه هيفضل محسوب في الإجمالي.";
 "Merges its coins into one and gives the extra KAS back." = "بيدمج عملاته في عملة واحدة ويرجّع الـ KAS الزيادة.";
 "More than your %@." = "أكتر من رصيد %@ بتاعك.";
 "Moves Kaspa from this address to your Chatting Address." = "بينقل Kaspa من العنوان ده لعنوان الدردشة بتاعك.";
-"Moves kUSDT from this address to your Chatting Address." = "بينقل kUSDT من العنوان ده لعنوان الدردشة بتاعك.";
 "No %@ Yet" = "لسه مفيش %@";
 "No %@ activity yet." = "لسه مفيش نشاط %@.";
 "No addresses with %@ found." = "ملقيناش عناوين فيها %@.";
@@ -1450,42 +1444,23 @@
 "Sends, receives and combines on this phone show here from now on." = "من دلوقتي الإرسال والاستلام والدمج على الموبايل ده هيظهروا هنا.";
 "Swapped" = "اتبادلت";
 "Swipe up to Combine" = "اسحب لفوق علشان تدمج";
-"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "المبلغ ده متقسّم على أكتر من 3 عملات kUSDT على العنوان ده. ابعت مبلغ أصغر دلوقتي.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "الـ KAS بتاعة الرسوم بتطلع من نفس العنوان، فالإرسال مش هيربطه بعناوينك التانية.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "الـ KAS اللي بعته لسه ماظهرش على العنوان ده. عادةً بياخد كام ثانية.";
-"The Trestly API address in Connection Settings isn't a valid https address." = "عنوان API بتاع Trestly في إعدادات الاتصال مش عنوان https صحيح.";
 "The built transaction didn't match what you approved, so nothing was sent." = "المعاملة اللي اتعملت مطابقتش اللي وافقت عليه، فمتبعتش حاجة.";
 "The transaction couldn't be built. Nothing was sent." = "مقدرناش نعمل المعاملة. متبعتش حاجة.";
-"This address doesn't hold that much kUSDT." = "العنوان ده مفيهوش kUSDT بالقدر ده.";
-"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "العنوان ده مكانش فيه KAS، فرسوم الشبكة اتاخدت من الـ KAS اللي رايحة مع kUSDT.";
-"This address holds its kUSDT in one coin already." = "العنوان ده شايل الـ kUSDT في عملة واحدة أصلاً.";
 "This address needs a little KAS for the network fee." = "العنوان ده محتاج شوية KAS لرسوم الشبكة.";
-"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "العنوان ده محتاج شوية KAS: رسوم الشبكة، و1.5 KAS لعملة الباقي (الـ kUSDT اللي هيفضل معاك). الـ 1.5 KAS دي بتفضل بتاعتك.";
 "This address on the Kaspa explorer." = "العنوان ده في مستكشف Kaspa.";
 "This address's key isn't available on this phone." = "مفتاح العنوان ده مش موجود على الموبايل ده.";
 "Total KAS" = "إجمالي KAS";
 "Trestly" = "Trestly";
-"Trestly API URL" = "لينك API بتاع Trestly";
-"Trestly answered HTTP %d." = "Trestly ردّ بـ HTTP %d.";
-"Trestly didn't answer." = "Trestly مردّش.";
-"Trestly's answer couldn't be read." = "مقدرناش نقرا رد Trestly.";
 "Up to %d coins combine at a time. Combine again for the rest." = "بيتدمج لحد %d عملات في المرة. ادمج تاني للباقي.";
 "View the Vault" = "شوف الخزنة";
 "Waiting for your KAS to arrive…" = "مستنيين الـ KAS بتاعك يوصل…";
 "What are you sending?" = "هتبعت إيه؟";
 "Your Chatting Address shows your .kachat name and identity: whoever pays here can see it's you." = "عنوان الشات بتاعك بيبيّن اسمك على ‎.kachat وهويتك: اللي هيدفع هنا هيعرف إنه إنت.";
-"kUSDT Address Visibility" = "ظهور عناوين kUSDT";
-"kUSDT Balances" = "أرصدة kUSDT";
-"kUSDT can only go to a regular Kaspa address." = "kUSDT ينفع يتبعت لعنوان Kaspa عادي بس.";
-"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT هو USDT من Ethereum وBNB Chain، متخزن 1:1 في خزنة Trestly ومتصدر كتوكن على Kaspa. مش Tether اللي بتصدره، وTrestly بس هي اللي تقدر ترجعه USDT تاني.";
-"kUSDT's transaction builder couldn't start." = "مُنشئ معاملات kUSDT مقدرش يشتغل.";
-"kUSDT's transaction builder gave no answer." = "مُنشئ معاملات kUSDT مردّش.";
-"kUSDT's transaction builder isn't the pinned one, so it won't run." = "مُنشئ معاملات kUSDT مش هو المثبّت، فمش هيشتغل.";
-"K's kUSDT template is missing, so kUSDT can't be checked." = "قالب kUSDT بتاع K مش موجود، فمش هنقدر نتأكد من kUSDT.";
 "The network fee is above K's safety limit. Nothing was sent." = "رسوم الشبكة أعلى من حد الأمان بتاع K. متبعتش حاجة.";
 "Release to Confirm" = "سيب عشان تأكد";
 "The transaction didn't go out." = "المعاملة ماطلعتش.";
-"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "المكان اللي K بيدوّر فيه على kUSDT بتاعك. كل عملة بيعرضها بتتأكد على عقدة Kaspa قبل ما تتحسب. سيبه فاضي عشان الافتراضي بتاع الشبكة دي.";
 "Fee %@" = "رسوم %@";
 
 /* Share Profile sheet (2026-11-20) */
@@ -1497,13 +1472,8 @@
 /* Address Domains tab (2026-11-20) */
 
 /* kUSDT-listed addresses stay in Manage Addresses (2026-11-20) */
-"Shown for kUSDT" = "معروض بسبب kUSDT";
-"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "العنوان ده في قائمة kUSDT بتاعتك، علشان كده هيفضل هنا. اخفيه الأول من إدارة kUSDT.";
 
 /* Send Dollars in a 1:1 chat (2026-11-20) */
-"Send Dollars" = "ابعت دولارات";
-"Send dollars (kUSDT) to this contact." = "ابعت دولارات (kUSDT) لجهة الاتصال دي.";
-"Which stablecoin are you sending?" = "هتبعت أنهي عملة مستقرة؟";
 "None of your addresses holds %@ yet." = "ولا عنوان من عناوينك فيه %@ لسه.";
 
 /* Token payment bubbles: amount, then the token symbol (2026-11-20) */
@@ -1916,7 +1886,6 @@
 "5 or more characters" = "5 حروف أو أكتر";
 "Claim pays for the first %@. Renew pays for each one after that." = "المطالبة بتدفع أول فترة (%@). والتجديد بيدفع كل فترة بعدها.";
 "A Cold Storage address: its key is on your KasSigner, never on this phone." = "عنوان Cold Storage: مفتاحه على الـ KasSigner بتاعك، عمره ما بيكون على الموبايل ده.";
-"Don't send kUSDT here: Cold Storage can't move it." = "متبعتش kUSDT هنا: Cold Storage مش بيقدر يحركه.";
 "Release to Buy" = "سيب عشان تشتري";
 "Buying" = "بيتم الشراء";
 "Sending the purchase to the Kaspa BlockDAG..." = "الشراء بيتبعت على BlockDAG بتاع Kaspa...";
@@ -1994,29 +1963,17 @@
 "Sent %@ on %@" = "تم إرسال %@ في %@";
 "Received %@ on %@" = "تم استلام %@ في %@";
 "Records it as a buy or a sell in a portfolio of your choosing." = "يسجلها كعملية شراء أو بيع في محفظة استثمارية تختارها.";
-"Open Trestly" = "افتح Trestly";
-"Which address should Trestly use?" = "Trestly يستخدم أنهي عنوان؟";
 "Connected: %@" = "متوصل: %@";
-"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "كل اللي بتعمله على موقع Trestly، تبديل أو إضافة للبول، بيحصل على العنوان ده. والموقع مش بيشوف غيره.";
-"kUSDT Guide" = "دليل kUSDT";
-"A dollar stablecoin on Kaspa" = "عملة مستقرة بالدولار على Kaspa";
 "What It Is" = "هو إيه";
 "Where It Lives" = "بيتحفظ فين";
-"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "عنوان الدردشة وعناوينك العادية يقدروا يشيلوا kUSDT، لكن العناوين المقاومة للكمّ لأ. الاستلام بيديك عنوان عادي جديد علشان الدفع مايترتبطش باسمك .kachat.";
 "1.5 KAS in Every Coin" = "1.5 KAS في كل عملة";
-"Sending kUSDT" = "إرسال kUSDT";
-"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "الإرسال بياخد شوية KAS من نفس العنوان لرسوم الشبكة، و1.5 KAS لعملة الباقي لو هتفضل معاك حتة من الـ kUSDT. لو العنوان ناقص، «موّل العنوان ده» بيكمّله من عنوان تاني ليك.";
 "Each payment you receive is its own coin with its own 1.5 KAS. Combine Coins, in an address's menu, merges them into one and gives the extra KAS back." = "كل دفعة بتستلمها عملة لوحدها بـ 1.5 KAS بتاعتها. «ادمج العملات» في قايمة العنوان بيخليهم عملة واحدة ويرجّع الـ KAS الزيادة.";
 "Swapping" = "التبديل";
 "Your Other Apps" = "تطبيقاتك التانية";
-"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "سجل kUSDT بيتحفظ على الموبايل ده: الإرسال والدمج والمدفوعات اللي وصلت من دلوقتي. اللي حصل قبل كده أو في تطبيق تاني مش بيظهر.";
 "The Risks" = "المخاطر";
-"Trestly's pool code gave no answer." = "لم تُجب شيفرة مجمع Trestly.";
 "Check the address's history before trying again." = "راجع سجل العنوان قبل المحاولة مرة أخرى.";
 "Add to the Pool" = "الإضافة إلى المجمع";
 "Remove from the Pool" = "السحب من المجمع";
-"Buy kUSDT" = "شراء kUSDT";
-"Sell kUSDT" = "بيع kUSDT";
 "The pool moved, and it now gives less than you approved. Nothing was sent. Check the new numbers." = "تحرّك المجمع وأصبح يعطي أقل مما وافقت عليه. لم يُرسل شيء. راجع الأرقام الجديدة.";
 "about %@" = "نحو %@";
 "Approve" = "موافقة";
@@ -2039,23 +1996,13 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "تعذّر التحقق من هذا المركز على عقدة Kaspa. إن لم يكن موجودًا كما سُجّل، سترفض العقدة السحب ولن يُرسل شيء.";
 "The network fee is more than a tenth of what this moves." = "رسوم الشبكة أكثر من عُشر ما يُنقل.";
 "Swap Stablecoins" = "مبادلة العملات المستقرة";
-"Which stablecoin?" = "أنهي عملة مستقرة؟";
 "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "استلمه على عنوان جديد، أو دوس «معاملات» وبعدها «مبادلة» في تبويب المحفظة.";
 "Swapped %@ for %@" = "اتبدّل %@ بـ %@";
 "Swap sent: %@ for %@" = "المبادلة اتبعتت: %@ بـ %@";
 "Swap Complete" = "المبادلة خلصت";
 "Swap Sent" = "المبادلة اتبعتت";
-"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا وأعطى أقل، يسألك K مجددًا؛ ولا يقبل أبدًا أقل من 99% من هذا السعر.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا يُعاد التسعير: يمضي فقط بهذا السعر أو أفضل، ويسألك مجددًا إن قلّ، ولا ينزل أبدًا تحت الحد الأدنى للموقع.";
-"More stablecoins will show here as K adds them." = "هتظهر هنا عملات مستقرة تانية لما K يضيفها.";
-"On Trestly, inside K" = "على Trestly، جوه K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "علشان تبدّل KAS وkUSDT، دوس «معاملات» وبعدها «مبادلة» في تبويب المحفظة. علشان تضيف للمجمع، دوس «افتح Trestly» في صفحة إدارة kUSDT: موقع Trestly نفسه هيفتح جوه K، متوصل بالعنوان اللي تختاره.";
-"Trestly asks K to" = "يطلب Trestly من K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "تطبيقاتك التانية بنفس الكلمات بتظهر نفس kUSDT وتقدر تبعته. التبديل بيحصل هنا.";
 
 /* Trestly site setting (2026-11-21) */
-"Trestly Site URL" = "رابط موقع Trestly";
-"Trestly Site" = "موقع Trestly";
 "The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "الموقع اللي بيعرضه تبديل العملات المستقرة جوه K، متوصّل بالعنوان اللي تختاره. سيبه فاضي للافتراضي بتاع الشبكة دي.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
@@ -2371,7 +2318,6 @@
 "Ask Each Time" = "اسأل كل مرة";
 "What are you tipping in?" = "هتدّي الإكرامية بإيه؟";
 "Not counted on the post" = "مش بتتحسب على المنشور";
-"Tip asks whether to send Kaspa or kUSDT each time." = "الإكرامية بتسأل كل مرة: Kaspa ولا kUSDT.";
 "The account changed, so this wasn't sent." = "الحساب اتغيّر، علشان كده ده ما اتبعتش.";
 "KaChat Profile" = "بروفايل KaChat";
 "Your post is ready to go out. Open K to send it." = "منشورك جاهز يتبعت. افتح K علشان تبعته.";
@@ -2379,7 +2325,6 @@
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "المشاركة بتنسخ دعوة فيها رابط الأوضة دي، جاهزة تلزقها في محادثة أو بوست. الإخفاء بيخص كل أوضة لوحدها: اللي اتخفى هنا هيفضل ظاهر في كل أوضة تانية.";
 
 /* KaPosts leftovers (2026-11-21) */
-"Trestly's pool code couldn't start in K." = "تعذّر تشغيل شيفرة مجمع Trestly في K.";
 "Posting poll" = "بننشر الاستطلاع";
 "Voting" = "بنصوّت";
 
@@ -2387,12 +2332,10 @@
 
 "Delete #%@?" = "تمسح #%@؟";
 
-"Channel names must be 1-%d characters with no spaces or colons." = "اسم القناة لازم يكون من 1 لـ %d حرف من غير مسافات أو نقطتين.";
 "channel-name" = "اسم-القناة";
 
 
 "See All Posts" = "شوف كل البوستات";
-"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "لما حد يعمل لايك أو يرد على منشوراتك أو يشاركها، أو يوصل Kaspa أو kUSDT لمحفظتك، هيظهر هنا.";
 
 /* Chess, back from KaPlay (phase 4, 2026-11-21) */
 "%@ beat %@ in %lld moves. Can you do it in fewer?" = "%@ غلب %@ في %lld نقلة. تقدر تعملها في نقلات أقل؟";
@@ -2695,7 +2638,6 @@
 ".kachat Names Guide" = "دليل أسماء .kachat";
 "Claim a .kachat name, make it your name, and keep it." = "احجز اسم .kachat واجعله اسمك واحتفظ به.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "اسمك موجود على شبكة Kaspa، ويحتفظ به عنوان الدردشة الخاص بك. لا يمكن لأحد أخذه أو تغييره ما دام لك.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "يعني إيه kUSDT، بيتحفظ فين، والإرسال والتبديل بيشتغلوا إزاي.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "ده الاسم اللي الناس بتشوفك بيه في K وفي لينك بروفايلك. من غيره بيشوفوا عنوانك.";
 "People can find you by typing your name." = "الناس تقدر تلاقيك لما تكتب اسمك.";
 "I Agree" = "أوافق";
@@ -2713,7 +2655,6 @@
 "Your account is 12 or 24 words kept on your device. We never have them, so we can't recover lost ones or reverse a transaction. Posting pays a network fee in KAS, and you are responsible for the funds you hold and send." = "حسابك هو ١٢ أو ٢٤ كلمة متخزنين على جهازك. إحنا عمرنا ما بنملكهم، فمنقدرش نسترجع كلمات ضايعة ولا نرجّع معاملة. النشر بيدفع رسوم شبكة بـ KAS، وإنت المسؤول عن الفلوس اللي معاك واللي بتبعتها.";
 "Your posts are public and permanent" = "منشوراتك عامة ودايمة";
 "The trade may have gone through." = "ممكن تكون الصفقة اتنفذت.";
-"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "كود Trestly بيقرا عملات العنوان ده وبيبعت الصفقة عن طريق عُقد Kaspa عامة (kaspa.stream ونسخها)، مش العقدة اللي اخترتها في الإعدادات. العُقد دي بتشوف العنوان ده وعنوان الـIP بتاعك.";
 "Original message not loaded" = "الرسالة الأصلية متحملتش";
 "Cold storage address %@ (%@)" = "عنوان التخزين البارد %@ (%@)";
 "Accepted your request to communicate" = "وافق على طلبك للتواصل";
@@ -2754,7 +2695,6 @@
 "This only removes it from your local history - it doesn't affect the actual exchange." = "ده بيشيلها من السجل اللي على جهازك بس - مش بيأثر على المبادلة نفسها.";
 "You Get" = "انت هتاخد";
 "Receive %@ at" = "استلم %@ على";
-"Powered by Trestly" = "بدعم من Trestly";
 "Powered by ChangeNOW" = "بدعم من ChangeNOW";
 "Rate" = "سعر الصرف";
 "ChangeNOW Exchange ID" = "رقم مبادلة ChangeNOW";
@@ -2769,26 +2709,18 @@
 "Swaps between Kaspa and coins on other networks (Bitcoin, Ethereum, USDC, USDT and others) are made by ChangeNOW, a third-party exchange. K only asks ChangeNOW for a quote and a deposit address and shows the swap's status; ChangeNOW does the exchange and sends the coins. K isn't responsible for failed, delayed or lost swaps. If one doesn't go through, contact ChangeNOW's support." = "المبادلات بين Kaspa والعملات اللي على شبكات تانية (Bitcoin وEthereum وUSDC وUSDT وغيرهم) بيعملها ChangeNOW، وده منصة تبادل تبع طرف تالت. K بيطلب من ChangeNOW سعر وعنوان إيداع بس، وبيعرض حالة المبادلة؛ وChangeNOW هو اللي بيعمل التبادل وبيبعت العملات. K مش مسؤول عن المبادلات اللي بتفشل أو بتتأخر أو بتضيع. لو مبادلة ما تمّتش، كلّم دعم ChangeNOW.";
 "Read ChangeNOW's Terms of Use" = "اقرا شروط استخدام ChangeNOW";
 "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use." = "فاهم إن ChangeNOW طرف تالت مش K، وموافق على شروط استخدام ChangeNOW.";
-"kUSDT on Kaspa" = "kUSDT على Kaspa";
-"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "المبادلات بين KAS وkUSDT بتعدي على مجمّع Trestly على Kaspa. Trestly طرف تالت: هو اللي بيصدر kUSDT وبيشغّل المجمّع، مش K. كود Trestly نفسه هو اللي بيسعّر كل مبادلة وبيبني المعاملة بتاعتها؛ وK بيوريهالك، وما بيمضيهاش بمفتاح عنوانك غير بعد ما توافق، وبعدين بيبعتها. الأسعار بتتغير، والمجمّع ممكن يتوقف أو يحدّ البيع. K مش مسؤول عن المجمّع ولا التوكن ولا نتيجة أي مبادلة.";
-"Read Trestly's Terms of Service" = "اقرا شروط خدمة Trestly";
-"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "فاهم إن Trestly طرف تالت مش K، وموافق على شروط خدمة Trestly.";
 "Before You Swap" = "قبل ما تبادل";
 "The pool gives nothing for this amount." = "المجمّع مش بيدي أي حاجة للمبلغ ده.";
-"Trestly's pool is paused right now, so swaps are stopped for the moment." = "مجمّع Trestly واقف دلوقتي، فالمبادلات متوقفة مؤقتًا.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "قاطع الدائرة في المجمّع بيحدّ البيع دلوقتي. جرّب مبلغ أصغر، أو تاني بعدين.";
 "Swap sent" = "المبادلة اتبعتت";
 "ChangeNOW swaps aren't available in this build." = "مبادلات ChangeNOW مش متاحة في النسخة دي.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "اتبنت واتفحصت بكود Trestly نفسه جوه K. لو المجمّع اتحرك الأول، بيسعّر تاني: مش بيكمل غير بالسعر ده أو أحسن، وبيسألك تاني لو أقل، وعمره ما ينزل تحت الحد الأدنى بتاعك، اللي هو أقل من السعر بـ 1%.";
 "Minimum You Get" = "أقل حاجة هتاخدها";
-"Through Trestly's pool" = "عن طريق مجمّع Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "المجمّع بيدفع دلوقتي أقل من الحد الأدنى بتاعك، فده هيترفض. ارجع وخد سعر جديد.";
 "Search coins" = "دوّر على عملات";
 
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "هات اسم مستخدم";
 "What Tip sends, on a post and in a chat." = "الإكرامية بتبعت إيه، على المنشور وفي الشات.";
-"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "الإكرامية بتبعت kUSDT لعنوان الدردشة بتاعهم. إكراميات kUSDT مش بتتحسب على المنشور.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "اختار الإكرامية بتبعت إيه من الإعدادات > المحادثات والبوستات > الإكراميات.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "الإكرامية ما اتبعتتش: أصغر إكرامية الشبكة بتقبلها هي %@. غيّر الإكرامية الافتراضية من الإعدادات > المحادثات والبوستات > الإكراميات.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "البقشيش من Chatting Address بيتحسب على البوست، وبتظهر في قايمة اللي ادّوا بقشيش. البقشيش من عنوان تاني خاص: الكاتب بيستلمه ويشوفه في الشات بتاعكم، بس مش بيتحسب على البوست ومش بيذكر اسمك.";
@@ -3079,7 +3011,6 @@
 "%@ declined the invite" = "%@ رفض الدعوة";
 "%@ was invited to the group chat" = "اتعزم %@ على شات المجموعة";
 "%@ was removed from the group chat" = "اتشال %@ من شات المجموعة";
-"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "الماكس بيسيب %@: %@ بيدخل في عملة kUSDT الجديدة بتاعتك، ولحد %@ بيدفع رسوم الشبكة.";
 "Chat silenced." = "المحادثة اتكتمت.";
 "Group silenced." = "الجروب اتكتم.";
 "Notifications on." = "الإشعارات شغالة.";
@@ -3188,26 +3119,18 @@
 "Check the amount and the address before you send." = "راجع المبلغ والعنوان قبل ما تبعت.";
 
 /* Buy Kaspa with Debit Card (BuyKaspaViews, CardBuy) */
-"Buy Kaspa with Debit Card" = "اشتري Kaspa ببطاقة الخصم";
 "Swap to Kaspa" = "بدّل لـ Kaspa";
 "Waiting for your payment" = "مستنيين دفعتك";
-"Paid. Your USDC is on its way." = "اتدفع. الـ USDC بتاعك في الطريق.";
-"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "بيتنقل لـ Kaspa كـ kUSDT، عادةً حوالي 20 دقيقة";
 "%@ arrived. Swap it for Kaspa." = "وصل %@. بدّله بـ Kaspa.";
 "Open to sign the bridge again" = "افتح عشان توقّع الجسر تاني";
 "Stripe refused this purchase. Nothing was taken." = "Stripe رفضت الشراء ده. ماتخصمش أي حاجة.";
-"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "الجسر ماشتغلش، فالـ USDC رجع. افتح عشان تنقله تاني.";
 "Not paid. Nothing was taken." = "ماتدفعش. ماتخصمش أي حاجة.";
 "Buy Kaspa" = "اشتري Kaspa";
-"Where should your kUSDT land?" = "الـ kUSDT بتاعك يوصل فين؟";
 "K needs this account's recovery words on this phone to buy with a card." = "K محتاج كلمات الاسترداد بتاعة الحساب ده على الموبايل ده عشان تشتري بالبطاقة.";
 "Stripe sells to buyers in the US and the EU. The card fee and network fees show on the next page, before you pay." = "Stripe بتبيع للمشترين في أمريكا والاتحاد الأوروبي. رسوم البطاقة ورسوم الشبكة بتظهر في الصفحة الجاية قبل ما تدفع.";
-"kUSDT lands on: %@" = "الـ kUSDT يوصل على: %@";
 "You can close this. K keeps following your order on the Wallet tab." = "تقدر تقفل ده. K هيفضل متابع طلبك في تبويب المحفظة.";
 "Approve the Bridge" = "وافق على الجسر";
-"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "توقيع واحد بيسمح لجسر Trestly ياخد لحد المبلغ ده من USDC من عنوان K على Ethereum ويودعه في Kaspa كـ kUSDT. مش محتاج ETH، ومفيش Kaspa بيخرج من محفظتك.";
 "Up to" = "لحد";
-"kUSDT lands on" = "الـ kUSDT يوصل على";
 "Ends" = "ينتهي";
 "Bridge" = "الجسر";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "عنوان K على Ethereum جاي من كلمات الحساب ده، زي ما أي محفظة Ethereum هتعمله.";
@@ -3218,10 +3141,8 @@
 "Not Quantum Protected" = "مش محمي من الكمّ";
 "New Address" = "عنوان جديد";
 "Regular Address" = "عنوان عادي";
-"Works with everything: Kaspa and kUSDT." = "بيشتغل مع كل حاجة: كاسبا وkUSDT.";
 "Quantum-Protected Address" = "عنوان محمي من الكمّ";
 "Keeps its key hidden until it spends. Kaspa only." = "بيخبّي مفتاحه لحد ما يصرف منه. كاسبا بس.";
-"kUSDT can't be sent to or received on a quantum-protected address." = "مينفعش تبعت kUSDT لعنوان محمي من الكمّ أو تستلمه عليه.";
 "%@ on %d networks" = "%@ على %d شبكات";
 "Send %@ %@" = "ابعت %@ %@";
 "Copy Amount" = "انسخ المبلغ";
@@ -3245,8 +3166,6 @@
 "Sell Kaspa for %@" = "بيع كاسبا بـ %@";
 "Buy Kaspa with %@" = "اشتري كاسبا بـ %@";
 "Buy Kaspa with Crypto" = "اشتري كاسبا بعملات رقمية";
-"Pay with another coin, like kUSDT or Bitcoin." = "ادفع بعملة تانية، زي kUSDT أو بيتكوين.";
-"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "ادفع بالكارت. بتوصل kUSDT، وبعدين تشتري بيها كاسبا.";
 "to buy Kaspa" = "عشان تشتري كاسبا";
 "to sell it for %@" = "عشان تبيعها بـ %@";
 "ChangeNOW is converting your coins." = "ChangeNOW بتحوّل عملاتك.";
@@ -3258,7 +3177,6 @@
 "You paid %@ %@" = "دفعت %@ %@";
 "Order Sent" = "الطلب اتبعت";
 "Where should your Kaspa land?" = "الكاسبا بتاعتك توصل فين؟";
-"kUSDT is paid from one address, and your Kaspa lands on that same address." = "الـ kUSDT بيتدفع من عنوان واحد، والكاسبا بتوصل على نفس العنوان.";
 "Get a Username" = "خد اسم مستخدم";
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "احجز اسم مستخدم، زي @alice، عشان الناس تلاقيك وتبعتلك من غير العنوان الطويل. هتلاقيه في Kaspa Hub > أسماء المستخدم.";
 "Share Your Chatting Address" = "شارك عنوان الشات بتاعك";
@@ -3418,14 +3336,11 @@
 
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "هتبيع من أنهي عنوان؟";
-"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "الكاسبا بتتبعت من العنوان ده، والـ kUSDT بيوصل على نفس العنوان.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "مينفعش تستخدم عنوان محمي كموميًا هنا.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
-"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ عليه %@. شراء kUSDT محتاج أكتر من %@ على العنوان ده، فالشراء ده مينفعش يتم.";
-"Needs more than %@ to buy kUSDT." = "محتاج أكتر من %@ عشان تشتري kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
 
@@ -3478,33 +3393,23 @@
 "Opus encoding failed (%@)." = "الترميز بـOpus فشل (%@).";
 "No audio samples to encode." = "مفيش عينات صوت للترميز.";
 "Audio encoding is not supported on this platform." = "ترميز الصوت مش مدعوم على الجهاز ده.";
-"Which address pays for the kUSDT?" = "أنهي عنوان هيدفع تمن الـkUSDT؟";
 "This address isn't part of the account you're signed in to." = "العنوان ده مش من الحساب اللي إنت داخل بيه.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "الـkUSDT مينفعش يتحفظ على عنوان محمي كموميًا، فالعنوان ده مينفعش يدفع تمن kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
 "Some entries are in another currency." = "فيه إدخالات بعملة تانية.";
 "This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "العنوان ده مش من عناوين الحساب ده، فـK مش هيشتري عليه. اختار عنوان تاني.";
 "Some Addresses Stay Shown" = "شوية عناوين هتفضل ظاهرة";
-"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K مقدرش يتأكد من أرصدة kUSDT، فالعناوين اللي ممكن يكون فيها kUSDT هتفضل في القائمة. جرّب إخفاء الكل تاني لما تتصل.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K مقدرش يجهّز العنوان اللي الكاسبا هتوصل عليه. مفيش حاجة اتبعتت. جرّب تاني.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
-"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "مفيش عندك kUSDT. اشتري kUSDT الأول، وبعدين استخدمه تشتري بيه كاسبا.";
-"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K مقدرش يتأكد من رصيد الـkUSDT. جرّب كمان شوية، أو اشتري kUSDT الأول.";
 
 /* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
 "%@ arrived on your address." = "%@ وصل على عنوانك.";
-"How do you want to pay for kUSDT?" = "عايز تدفع تمن الـkUSDT إزاي؟";
 "Pay with Kaspa" = "ادفع بالكاسبا";
-"From one of your addresses. The kUSDT lands on that same address." = "من عنوان من عناوينك. الـkUSDT بيوصل على نفس العنوان.";
-"Pay with Debit Card" = "ادفع بكارت الخصم";
-"Pay by card. The kUSDT lands on one of your addresses." = "ادفع بالكارت. الـkUSDT بيوصل على عنوان من عناوينك.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
-"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "مجمع Trestly بياخد صفقتك. خلّي K مفتوح؛ الموضوع بياخد كام ثانية.";
 
 /* Usernames: fee stats (2026-12-01) */
 "Username Fees" = "رسوم أسماء المستخدمين";
@@ -3645,9 +3550,6 @@
 "What do you want to get?" = "ماذا تريد أن تحصل عليه؟";
 "Choose a Coin" = "اختر عملة";
 "Which address do you want to swap with?" = "بأي عنوان تريد أن تبادل؟";
-"Your Kaspa and kUSDT both come from and land on this address." = "يأتي كاسبا وkUSDT الخاصان بك من هذا العنوان ويصلان إليه.";
-"Buy kUSDT with Debit Card" = "شراء kUSDT ببطاقة الخصم";
-"Buying with a debit card is only available on mainnet." = "الشراء ببطاقة الخصم متاح على الشبكة الرئيسية فقط.";
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "حذف %lld من عمليات المبادلة؟";
@@ -3662,10 +3564,7 @@
 /* Swap choices (2026-12-01) */
 
 /* Swap choices (2026-12-01) */
-"Kaspa with kUSDT" = "كاسبا مع kUSDT";
 "Kaspa with Other Cryptos" = "كاسبا مع عملات رقمية أخرى";
-"Swap between Kaspa and kUSDT, right on one of your addresses." = "بادل بين كاسبا وkUSDT، مباشرةً على أحد عناوينك.";
-"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "بادل بين كاسبا وبيتكوين وإيثيريوم وUSDT وغيرها.";
 
 /* Second audit fixes (2026-12-01) */
 "Failed to access wallet encryption key." = "مقدرناش نوصل لمفتاح تشفير المحفظة.";
@@ -3728,7 +3627,6 @@
 "Open Stripe's Payment Page" = "افتح صفحة الدفع في Stripe";
 "Forever" = "للأبد";
 "Assets" = "الأصول";
-"Buy with Debit Card" = "اشتري ببطاقة الخصم";
 "What is KasSigner?" = "يعني إيه KasSigner؟";
 "Transact" = "معاملات";
 "Account" = "الحساب";
@@ -3796,7 +3694,7 @@
 "Yours again" = "رجعتلك";
 "Your Gift Is Ready" = "هديتك جاهزة";
 "Not opened by %@, it's yours again." = "لو متفتحتش لحد %@، هترجعلك.";
-"You'll find it again in Wallet > Kaspa Gifts." = "هتلاقيها تاني في المحفظة > هدايا Kaspa.";
+"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "هتلاقيها تاني في Kaspa Hub > Covenants > هدايا Kaspa.";
 "Whoever Opens It First" = "اللي يفتحها الأول";
 "A QR code or link anyone can open. Yours again if they don't." = "رمز QR أو لينك أي حد يقدر يفتحه. ولو متفتحش يرجعلك.";
 "%@ Wait" = "استنى %@";
@@ -3832,7 +3730,7 @@
 "For Kaspa you plan to leave alone." = "للـ Kaspa اللي ناوي تسيبها.";
 "How long should every send wait?" = "كل إرسال يستنى قد إيه؟";
 "Leaves %@" = "هيخرج %@";
-"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "غيّرت رأيك؟ الغيه قبل كده من المحفظة > Covenants. بعدها K بيبعته لما يكون مفتوح، وبيفكّرك.";
+"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "غيّرت رأيك؟ الغيه قبل كده من Kaspa Hub > Covenants. بعدها K بيبعته لما يكون مفتوح، وبيفكّرك.";
 "Send at least %@." = "ابعت %@ على الأقل.";
 "Leave at least %@, or send everything." = "سيب %@ على الأقل، أو ابعت الكل.";
 "This is more than this rule holds." = "ده أكتر من اللي في القاعدة دي.";
@@ -3842,11 +3740,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ في السكة لـ %2$@.";
 "Your send can leave now" = "إرسالك يقدر يخرج دلوقتي";
 "Open K for a moment and %1$@ goes to %2$@." = "افتح K لحظة و%1$@ تروح لـ %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ مستنية تروح لـ %2$@، ومبدأتش من التليفون ده. مش إنت؟ الغيها من المحفظة > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ مستنية تروح لـ %2$@، ومبدأتش من التليفون ده. مش إنت؟ الغيها من Kaspa Hub > Covenants.";
 "A send was started" = "في إرسال بدأ";
 "Add at least %@." = "ضيف %@ على الأقل.";
 "Putting It on Hold" = "بيتحط في الانتظار";
-"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "بيستنى %@ الأول. لحد ما يخرج تقدر تلغيه من المحفظة > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "بيستنى %@ الأول. لحد ما يخرج تقدر تلغيه من Kaspa Hub > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "من ساعتها مش هتتبعت غير من Covenants، ودايماً بتستنى الأول. وده ليك إنت كمان.";
 
 "Couldn't reach the network. Try again in a moment." = "ماقدرناش نوصل للشبكة. جرّب تاني بعد شوية.";
@@ -4034,13 +3932,13 @@
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "برنامج ممكن يبعت طلبات مزيفة، بس عمره ما يقدر ياخد كاسبا: إنت اللي بتقرر كل هدية. أسوأ حاجة يعملها إنه يملا القايمة بتاعتك ويصرف جزء من الوعاء في رسوم، حوالي 1.8 KAS في اليوم بالكتير. خلي الوعاء صغير وزوّده لما تحتاج. لو اللينك بتاعك بيتعرض لسبام، دوس إخراج: اللينك هيبطل يقبل طلبات لحد ما تضيف كاسبا تاني.";
 "This link is busy right now. The next turn is in %@: ask now and it goes out then." = "اللينك ده مشغول دلوقتي. الدور الجاي بعد %@: اطلب دلوقتي وهيتبعت ساعتها.";
 
-"Referral Link" = "لينك الدعوة";
+"Referral Link" = "لينك الإحالة";
 "Asked you for a gift" = "طلب منك هدية";
 "You asked for a gift" = "طلبت هدية";
 "Asked you for a gift." = "طلب منك هدية.";
 "You asked for a gift." = "طلبت هدية.";
 "Send a Gift" = "ابعت هدية";
-"Your Referral Link" = "لينك الدعوة بتاعك";
+"Your Referral Link" = "لينك الإحالة بتاعك";
 "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "كل طلب بيوصل للدردشات كرسالة من اللي طلب، ومعاها اللي كتبه. كل طلب متوقّع من العنوان اللي بيذكره، فمحدش يقدر يطلب باسم حد تاني. فيه سطر عليه بيساعدك تقرر: حساب جديد، واسم المستخدم، وطلب قبل كده لو نفس الشخص أو نفس الموبايل طلب قبل كده.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "دوس ابعت هدية على الطلب، واختار من أنهي عنوان من عناوينك وقد إيه، وبعدين اسحب لفوق عشان تبعت. هتظهر في الدردشة بينكم. أو دوس تجاهل: مش هيتقاله، ولسه تقدر تبعتله كاسبا بعدين.";
 "This request couldn't go out. Ask again from the link." = "الطلب ده ما اتبعتش. اطلب تاني من اللينك.";
@@ -4056,6 +3954,115 @@
 "When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "لما حد يعمل لايك أو يرد على منشوراتك أو يشاركها، أو يوصل Kaspa لمحفظتك، هيظهر هنا.";
 "Swap uses a service K doesn't run. Read and agree to it before you continue." = "المبادلة بتستخدم خدمة K مش بيشغّلها. اقراها ووافق عليها قبل ما تكمل.";
 "Pay with another coin, like Bitcoin or USDT." = "ادفع بعملة تانية، زي بيتكوين أو USDT.";
-"Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "قواعد لعملتك Kaspa تحفظها شبكة Kaspa نفسها، فلا يستطيع أحد التحايل عليها.";
-"Send Kaspa or a Kaspa Gift." = "أرسل Kaspa أو هدية Kaspa.";
-"%@ sent you a Kaspa gift." = "%@ أرسل لك هدية Kaspa.";
+"Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "قواعد لـ Kaspa بتاعتك شبكة Kaspa نفسها هي اللي بتحافظ عليها، فمحدش يقدر يلفّ عليها.";
+"Send Kaspa or a Kaspa Gift." = "ابعت Kaspa أو هدية Kaspa.";
+"Send Kaspa, kUSDT or a Kaspa Gift." = "ابعت Kaspa أو kUSDT أو هدية Kaspa.";
+"%@ sent you a Kaspa gift." = "%@ بعتلك هدية Kaspa.";
+"That name is K's own. Pick another." = "الاسم ده بتاع K. اختار اسم تاني.";
+"Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >." = "أسماء الأوض من 1 لـ %d حرف، من غير مسافات أو رموز زي : / ? # @ < >.";
+"A payment's memo can be at most %lld characters." = "ملاحظة الدفع ممكن تكون %lld حرف بالكتير.";
+
+/* kUSDT, Trestly and the debit card buy, back 2026-12-08 */
+"Bridged USDT" = "USDT عن طريق الجسر";
+"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "متبعتش USDT من Ethereum أو BNB Chain أو منصة تداول للعنوان ده: هيضيع. انقله الأول لـ Kaspa ببريدج Trestly.";
+"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "متبعتش kUSDT هنا: مينفعش يتتاجر بيه من عنوان مقاوم للكمّ. استخدم الاستلام لعنوان عادي.";
+"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "كل عملة kUSDT شايلة 1.5 KAS. بتروح مع الـ kUSDT لما تبعتها.";
+"Kaspa, and kUSDT on Kaspa, can be sent here." = "تقدر تبعت هنا Kaspa، وkUSDT على Kaspa.";
+"Moves kUSDT from this address to your Chatting Address." = "بينقل kUSDT من العنوان ده لعنوان الدردشة بتاعك.";
+"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "المبلغ ده متقسّم على أكتر من 3 عملات kUSDT على العنوان ده. ابعت مبلغ أصغر دلوقتي.";
+"The Trestly API address in Connection Settings isn't a valid https address." = "عنوان API بتاع Trestly في إعدادات الاتصال مش عنوان https صحيح.";
+"This address doesn't hold that much kUSDT." = "العنوان ده مفيهوش kUSDT بالقدر ده.";
+"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "العنوان ده مكانش فيه KAS، فرسوم الشبكة اتاخدت من الـ KAS اللي رايحة مع kUSDT.";
+"This address holds its kUSDT in one coin already." = "العنوان ده شايل الـ kUSDT في عملة واحدة أصلاً.";
+"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "العنوان ده محتاج شوية KAS: رسوم الشبكة، و1.5 KAS لعملة الباقي (الـ kUSDT اللي هيفضل معاك). الـ 1.5 KAS دي بتفضل بتاعتك.";
+"Trestly API URL" = "لينك API بتاع Trestly";
+"Trestly answered HTTP %d." = "Trestly ردّ بـ HTTP %d.";
+"Trestly didn't answer." = "Trestly مردّش.";
+"Trestly's answer couldn't be read." = "مقدرناش نقرا رد Trestly.";
+"kUSDT Address Visibility" = "ظهور عناوين kUSDT";
+"kUSDT Balances" = "أرصدة kUSDT";
+"kUSDT can only go to a regular Kaspa address." = "kUSDT ينفع يتبعت لعنوان Kaspa عادي بس.";
+"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT هو USDT من Ethereum وBNB Chain، متخزن 1:1 في خزنة Trestly ومتصدر كتوكن على Kaspa. مش Tether اللي بتصدره، وTrestly بس هي اللي تقدر ترجعه USDT تاني.";
+"kUSDT's transaction builder couldn't start." = "مُنشئ معاملات kUSDT مقدرش يشتغل.";
+"kUSDT's transaction builder gave no answer." = "مُنشئ معاملات kUSDT مردّش.";
+"kUSDT's transaction builder isn't the pinned one, so it won't run." = "مُنشئ معاملات kUSDT مش هو المثبّت، فمش هيشتغل.";
+"K's kUSDT template is missing, so kUSDT can't be checked." = "قالب kUSDT بتاع K مش موجود، فمش هنقدر نتأكد من kUSDT.";
+"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "المكان اللي K بيدوّر فيه على kUSDT بتاعك. كل عملة بيعرضها بتتأكد على عقدة Kaspa قبل ما تتحسب. سيبه فاضي عشان الافتراضي بتاع الشبكة دي.";
+"Shown for kUSDT" = "معروض بسبب kUSDT";
+"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "العنوان ده في قائمة kUSDT بتاعتك، علشان كده هيفضل هنا. اخفيه الأول من إدارة kUSDT.";
+"Send Dollars" = "ابعت دولارات";
+"Which stablecoin are you sending?" = "هتبعت أنهي عملة مستقرة؟";
+"Don't send kUSDT here: Cold Storage can't move it." = "متبعتش kUSDT هنا: Cold Storage مش بيقدر يحركه.";
+"Open Trestly" = "افتح Trestly";
+"Which address should Trestly use?" = "Trestly يستخدم أنهي عنوان؟";
+"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "كل اللي بتعمله على موقع Trestly، تبديل أو إضافة للبول، بيحصل على العنوان ده. والموقع مش بيشوف غيره.";
+"kUSDT Guide" = "دليل kUSDT";
+"A dollar stablecoin on Kaspa" = "عملة مستقرة بالدولار على Kaspa";
+"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "عنوان الدردشة وعناوينك العادية يقدروا يشيلوا kUSDT، لكن العناوين المقاومة للكمّ لأ. الاستلام بيديك عنوان عادي جديد علشان الدفع مايترتبطش باسمك .kachat.";
+"Sending kUSDT" = "إرسال kUSDT";
+"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "الإرسال بياخد شوية KAS من نفس العنوان لرسوم الشبكة، و1.5 KAS لعملة الباقي لو هتفضل معاك حتة من الـ kUSDT. لو العنوان ناقص، «موّل العنوان ده» بيكمّله من عنوان تاني ليك.";
+"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "سجل kUSDT بيتحفظ على الموبايل ده: الإرسال والدمج والمدفوعات اللي وصلت من دلوقتي. اللي حصل قبل كده أو في تطبيق تاني مش بيظهر.";
+"Trestly's pool code gave no answer." = "لم تُجب شيفرة مجمع Trestly.";
+"Buy kUSDT" = "شراء kUSDT";
+"Sell kUSDT" = "بيع kUSDT";
+"Which stablecoin?" = "أنهي عملة مستقرة؟";
+"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا وأعطى أقل، يسألك K مجددًا؛ ولا يقبل أبدًا أقل من 99% من هذا السعر.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "بُني وفُحص بشيفرة Trestly نفسها داخل K. إن تحرّك المجمع أولًا يُعاد التسعير: يمضي فقط بهذا السعر أو أفضل، ويسألك مجددًا إن قلّ، ولا ينزل أبدًا تحت الحد الأدنى للموقع.";
+"More stablecoins will show here as K adds them." = "هتظهر هنا عملات مستقرة تانية لما K يضيفها.";
+"On Trestly, inside K" = "على Trestly، جوه K";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "علشان تبدّل KAS وkUSDT، دوس «معاملات» وبعدها «مبادلة» في تبويب المحفظة. علشان تضيف للمجمع، دوس «افتح Trestly» في صفحة إدارة kUSDT: موقع Trestly نفسه هيفتح جوه K، متوصل بالعنوان اللي تختاره.";
+"Trestly asks K to" = "يطلب Trestly من K:";
+"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "تطبيقاتك التانية بنفس الكلمات بتظهر نفس kUSDT وتقدر تبعته. التبديل بيحصل هنا.";
+"Trestly Site URL" = "رابط موقع Trestly";
+"Trestly Site" = "موقع Trestly";
+"Tip asks whether to send Kaspa or kUSDT each time." = "الإكرامية بتسأل كل مرة: Kaspa ولا kUSDT.";
+"Trestly's pool code couldn't start in K." = "تعذّر تشغيل شيفرة مجمع Trestly في K.";
+"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "لما حد يعمل لايك أو يرد على منشوراتك أو يشاركها، أو يوصل Kaspa أو kUSDT لمحفظتك، هيظهر هنا.";
+"What kUSDT is, where it lives, and how sending and swapping work." = "يعني إيه kUSDT، بيتحفظ فين، والإرسال والتبديل بيشتغلوا إزاي.";
+"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "كود Trestly بيقرا عملات العنوان ده وبيبعت الصفقة عن طريق عُقد Kaspa عامة (kaspa.stream ونسخها)، مش العقدة اللي اخترتها في الإعدادات. العُقد دي بتشوف العنوان ده وعنوان الـIP بتاعك.";
+"Powered by Trestly" = "بدعم من Trestly";
+"kUSDT on Kaspa" = "kUSDT على Kaspa";
+"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "المبادلات بين KAS وkUSDT بتعدي على مجمّع Trestly على Kaspa. Trestly طرف تالت: هو اللي بيصدر kUSDT وبيشغّل المجمّع، مش K. كود Trestly نفسه هو اللي بيسعّر كل مبادلة وبيبني المعاملة بتاعتها؛ وK بيوريهالك، وما بيمضيهاش بمفتاح عنوانك غير بعد ما توافق، وبعدين بيبعتها. الأسعار بتتغير، والمجمّع ممكن يتوقف أو يحدّ البيع. K مش مسؤول عن المجمّع ولا التوكن ولا نتيجة أي مبادلة.";
+"Read Trestly's Terms of Service" = "اقرا شروط خدمة Trestly";
+"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "فاهم إن Trestly طرف تالت مش K، وموافق على شروط خدمة Trestly.";
+"Trestly's pool is paused right now, so swaps are stopped for the moment." = "مجمّع Trestly واقف دلوقتي، فالمبادلات متوقفة مؤقتًا.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "اتبنت واتفحصت بكود Trestly نفسه جوه K. لو المجمّع اتحرك الأول، بيسعّر تاني: مش بيكمل غير بالسعر ده أو أحسن، وبيسألك تاني لو أقل، وعمره ما ينزل تحت الحد الأدنى بتاعك، اللي هو أقل من السعر بـ 1%.";
+"Through Trestly's pool" = "عن طريق مجمّع Trestly";
+"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "الإكرامية بتبعت kUSDT لعنوان الدردشة بتاعهم. إكراميات kUSDT مش بتتحسب على المنشور.";
+"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "الماكس بيسيب %@: %@ بيدخل في عملة kUSDT الجديدة بتاعتك، ولحد %@ بيدفع رسوم الشبكة.";
+"Buy Kaspa with Debit Card" = "اشتري Kaspa ببطاقة الخصم";
+"Paid. Your USDC is on its way." = "اتدفع. الـ USDC بتاعك في الطريق.";
+"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "بيتنقل لـ Kaspa كـ kUSDT، عادةً حوالي 20 دقيقة";
+"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "الجسر ماشتغلش، فالـ USDC رجع. افتح عشان تنقله تاني.";
+"Where should your kUSDT land?" = "الـ kUSDT بتاعك يوصل فين؟";
+"kUSDT lands on: %@" = "الـ kUSDT يوصل على: %@";
+"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "توقيع واحد بيسمح لجسر Trestly ياخد لحد المبلغ ده من USDC من عنوان K على Ethereum ويودعه في Kaspa كـ kUSDT. مش محتاج ETH، ومفيش Kaspa بيخرج من محفظتك.";
+"kUSDT lands on" = "الـ kUSDT يوصل على";
+"Works with everything: Kaspa and kUSDT." = "بيشتغل مع كل حاجة: كاسبا وkUSDT.";
+"kUSDT can't be sent to or received on a quantum-protected address." = "مينفعش تبعت kUSDT لعنوان محمي من الكمّ أو تستلمه عليه.";
+"Pay with another coin, like kUSDT or Bitcoin." = "ادفع بعملة تانية، زي kUSDT أو بيتكوين.";
+"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "ادفع بالكارت. بتوصل kUSDT، وبعدين تشتري بيها كاسبا.";
+"kUSDT is paid from one address, and your Kaspa lands on that same address." = "الـ kUSDT بيتدفع من عنوان واحد، والكاسبا بتوصل على نفس العنوان.";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "الكاسبا بتتبعت من العنوان ده، والـ kUSDT بيوصل على نفس العنوان.";
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ عليه %@. شراء kUSDT محتاج أكتر من %@ على العنوان ده، فالشراء ده مينفعش يتم.";
+"Needs more than %@ to buy kUSDT." = "محتاج أكتر من %@ عشان تشتري kUSDT.";
+"Which address pays for the kUSDT?" = "أنهي عنوان هيدفع تمن الـkUSDT؟";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "الـkUSDT مينفعش يتحفظ على عنوان محمي كموميًا، فالعنوان ده مينفعش يدفع تمن kUSDT.";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K مقدرش يتأكد من أرصدة kUSDT، فالعناوين اللي ممكن يكون فيها kUSDT هتفضل في القائمة. جرّب إخفاء الكل تاني لما تتصل.";
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "مفيش عندك kUSDT. اشتري kUSDT الأول، وبعدين استخدمه تشتري بيه كاسبا.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K مقدرش يتأكد من رصيد الـkUSDT. جرّب كمان شوية، أو اشتري kUSDT الأول.";
+"How do you want to pay for kUSDT?" = "عايز تدفع تمن الـkUSDT إزاي؟";
+"From one of your addresses. The kUSDT lands on that same address." = "من عنوان من عناوينك. الـkUSDT بيوصل على نفس العنوان.";
+"Pay with Debit Card" = "ادفع بكارت الخصم";
+"Pay by card. The kUSDT lands on one of your addresses." = "ادفع بالكارت. الـkUSDT بيوصل على عنوان من عناوينك.";
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "مجمع Trestly بياخد صفقتك. خلّي K مفتوح؛ الموضوع بياخد كام ثانية.";
+"Your Kaspa and kUSDT both come from and land on this address." = "يأتي كاسبا وkUSDT الخاصان بك من هذا العنوان ويصلان إليه.";
+"Buy kUSDT with Debit Card" = "شراء kUSDT ببطاقة الخصم";
+"Buying with a debit card is only available on mainnet." = "الشراء ببطاقة الخصم متاح على الشبكة الرئيسية فقط.";
+"Kaspa with kUSDT" = "كاسبا مع kUSDT";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "بادل بين كاسبا وkUSDT، مباشرةً على أحد عناوينك.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "بادل بين كاسبا وبيتكوين وإيثيريوم وUSDT وغيرها.";
+"Buy with Debit Card" = "اشتري ببطاقة الخصم";
+"This send changed while it waited. Nothing was sent: check it and tap Send again." = "الإرسال ده اتغيّر وهو مستني. ماتبعتش حاجة: راجعه ودوس إرسال تاني.";
+"Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "ماتأكدش: الشبكة ماردتش. ممكن يعدّي برضه. دوس إرسال تاني يبعت نفس المعاملة، فمش هتدفع مرتين.";
+"K couldn't tell whether this request went out." = "K ماقدرش يعرف إذا كان الطلب ده اتبعت ولا لأ.";

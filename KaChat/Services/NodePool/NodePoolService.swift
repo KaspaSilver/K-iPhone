@@ -577,7 +577,27 @@ final class NodePoolService: ObservableObject {
     /// Uses ordered failover: active nodes by lowest latency first, then selector fallback.
     /// `allowRestFallback: false` asks nodes only - for a check whose point is a source other
     /// than the REST API (`ChatService.nodeConfirmsIncomingPayment`).
+    /// When each address's coins were last read from the REST API alone (no node answered). An empty answer from there
+    /// says nothing about the address: callers ask `answeredByRestOnly` (audit 2026-12-08-3 L16).
+    private var restAnsweredAt: [String: Date] = [:]
+
+    /// The last coin read of every one of `addresses`, within a minute, came from the REST API alone.
+    func answeredByRestOnly(_ addresses: [String]) -> Bool {
+        guard !addresses.isEmpty else { return false }
+        return addresses.allSatisfy { restAnsweredAt[$0.lowercased()].map { Date().timeIntervalSince($0) < 60 } ?? false }
+    }
+
     func getUtxosByAddresses(_ addresses: [String], allowRestFallback: Bool = true) async throws -> [UTXO] {
+        try await readUtxos(addresses, allowRestFallback: allowRestFallback).utxos
+    }
+
+    /// `getUtxosByAddresses`, saying whether only the REST API answered. Where an empty answer decides something, read this:
+    /// the shared `answeredByRestOnly` can be cleared by a node read finishing in between (audit 2026-12-08-4 L13).
+    func getUtxosByAddressesSourced(_ addresses: [String]) async throws -> (utxos: [UTXO], fromRest: Bool) {
+        try await readUtxos(addresses, allowRestFallback: true)
+    }
+
+    private func readUtxos(_ addresses: [String], allowRestFallback: Bool) async throws -> (utxos: [UTXO], fromRest: Bool) {
         let op: OperationClass = .getUtxosByAddress
         let activeCandidates = await registry.records(inState: .active)
             .filter { $0.canHandle(op) }
@@ -617,7 +637,10 @@ final class NodePoolService: ObservableObject {
                 )
 
                 await updatePoolStats()
-                return utxos
+                // a node answered, empty or not (audit 2026-12-08-3 L16, L17)
+                for address in addresses { restAnsweredAt[address.lowercased()] = nil }
+                NodeAnswerWatch.shared.noted(nodeAnswered: true)
+                return (utxos, false)
             } catch {
                 let isTimeout = error.localizedDescription.lowercased().contains("timeout")
                 await registry.recordResult(
@@ -647,7 +670,11 @@ final class NodePoolService: ObservableObject {
         do {
             let utxos = try await getUtxosByAddressesViaRest(addresses)
             AppLog.log("[NodePool] getUtxosByAddresses: gRPC unavailable, served %d UTXOs via REST fallback", utxos.count)
-            return utxos
+            let now = Date()
+            if restAnsweredAt.count > 2_000 { restAnsweredAt = restAnsweredAt.filter { now.timeIntervalSince($0.value) < 60 } }
+            for address in addresses { restAnsweredAt[address.lowercased()] = now }
+            NodeAnswerWatch.shared.noted(nodeAnswered: false)
+            return (utxos, true)
         } catch {
             AppLog.log("[NodePool] getUtxosByAddresses REST fallback failed: %@", error.localizedDescription)
         }
@@ -712,7 +739,8 @@ final class NodePoolService: ObservableObject {
                         amount: amount,
                         scriptPublicKey: scriptData,
                         blockDaaScore: UInt64(entry.utxoEntry.blockDaaScore) ?? 0,
-                        isCoinbase: entry.utxoEntry.isCoinbase ?? false
+                        isCoinbase: entry.utxoEntry.isCoinbase ?? false,
+                        fromRest: true
                     )
                 )
             }
@@ -875,8 +903,8 @@ final class NodePoolService: ObservableObject {
             ChatService.shared.reserveSpentOutpoints(spent)
             return sent
         } catch let unknown as SendOutcomeUnknownError {
-            // not held, for the reason in `submitTransaction`; remembered, so the next send from
-            // these coins spends one of them again
+            // not held, for the reason in `submitTransaction`; remembered, so the next kUSDT send
+            // from these coins spends one of them again (`KusdtTransfer.prepare`)
             ChatService.shared.releaseSubmitHold(hold)
             ChatService.shared.markUnknownOutcome(spent)
             ChatService.shared.invalidateUtxoCache()

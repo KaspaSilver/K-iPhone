@@ -899,18 +899,6 @@ final class WalletManager: ObservableObject {
     /// encodings - one list, so no removal path leaves a different part behind. Nextcloud's app
     /// password is revoked with the stored login before that login is deleted. Covers each
     /// chatting address the account used before this one (`setChattingAddress`).
-    /// What kUSDT kept for an account before Trestly closed (2026-12-07): its activity, seen coins
-    /// and list choices, and Trestly's own wallet store (shared by every account, so all of it).
-    private static func removeLegacyTokenData(account: String) {
-        for kind in ["activity", "seen", "hidden", "shown", "receivewatch"] {
-            UserDefaults.standard.removeObject(forKey: "token_\(kind)_kusdt_\(account)")
-        }
-        UserDefaults.standard.removeObject(forKey: "kusdt_wallet_store")
-        if let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            try? FileManager.default.removeItem(at: dir.appendingPathComponent("kusdt-wallet-store.json"))
-        }
-    }
-
     private func removeLocalData(forAccount address: String) async {
         // its picture on the sign-in screen and in the account switcher
         if let publicKey = savedAccounts.first(where: { Self.isSameAccount($0.publicAddress, address) })?.publicKey
@@ -920,7 +908,8 @@ final class WalletManager: ObservableObject {
         // who it wrote to, as iOS's share sheet suggests them; the other accounts' come back as they write
         INInteraction.deleteAll { _ in }
         // the push extension's list of gift and invite links, and a gift request still waiting its turn (audit 2026-12-05-2 L11)
-        GiftLinkWatch.forget()
+        GiftLinkWatch.forget(owners: Set(addressesHoldingLocalData(ofAccount: address)
+            .flatMap { Self.accountAddressVariants($0) }.map { $0.lowercased() }))
         // per account since audit 2026-12-06 L8: this account's, signed in or not
         // on both networks' address forms (audit 2026-12-07 L14)
         for variant in Self.accountAddressVariants(address) { GiftRequestAsker.setPending(nil, for: variant.lowercased()) }
@@ -928,6 +917,13 @@ final class WalletManager: ObservableObject {
         for owned in [address] + previous {
             // Read before `removeSpendingData` deletes the derived-address cache they come from.
             let spendingAddresses = cachedSpendingAddresses(ofAccount: owned)
+            // Trestly's wallet store (`KusdtStoreRelay`): what its code kept for each owner key of
+            // this account - the chatting address's and every spending address's.
+            var ownerKeys = Set<String>()
+            for ownAddress in Self.accountAddressVariants(owned) + spendingAddresses {
+                if let key = Kusdt.schnorrOwner(of: ownAddress) { ownerKeys.insert(Kusdt.hex(key)) }
+            }
+            for key in ownerKeys { KusdtStoreRelay.forget(ownerHex: key) }
             removeSpendingData(forAccount: owned)
             // which chat payments were KaPost tips: shared by every account on the phone, so only with the last of them
             // (audit 2026-12-05 L22)
@@ -935,14 +931,17 @@ final class WalletManager: ObservableObject {
             // its bot games' records and stamped wins, on both networks' addresses
             ChessBotProgress.shared.removeAll(forAddress: owned)
             // the rooms' own indexers, per account since audit 2026-12-07 L3
-            PublicChatService.removeIndexerOverrides(forWallet: owned)
-            ArcadeProgress.shared.removeAll(forAddress: owned)
+            // on both networks' addresses (audit 2026-12-07-2 L20)
+            for variant in Self.accountAddressVariants(owned) {
+                PublicChatService.removeIndexerOverrides(forWallet: variant)
+                ArcadeProgress.shared.removeAll(forAddress: variant)
+            }
             for variant in Self.accountAddressVariants(owned) {
                 ChatListSnapshotStore.clear(walletAddress: variant)
                 SenderPictureSync.shared.forget(wallet: variant)
                 ChatService.shared.discardDrafts(forWallet: variant)
                 DeletedMessageLog.forget(wallet: variant)
-                Self.removeLegacyTokenData(account: variant)
+                TokenWallet.shared.forgetLocalData(account: variant)
                 keychainService.deleteAllKachatCommitSalts(walletAddress: variant)
                 ContactsManager.shared.deletePersistedContacts(forWalletAddress: variant)
                 await NextcloudService.shared.revokeAndPurgeStoredState(forWalletAddress: variant)
@@ -999,17 +998,26 @@ final class WalletManager: ObservableObject {
                     KaspaGiftManager.overKey(variant),
                     KaspaGiftManager.openedKey(variant),
                     KaspaGiftManager.lookedKey(variant),
+                    KaspaGiftManager.unnotedKey(variant),
                     InviteManager.madeKey(variant),
                     InviteManager.overKey(variant),
                     InviteManager.openedKey(variant),
                     InviteManager.lookedKey(variant),
+                    // the links this account tried to open (audit 2026-12-07-2 L19)
+                    InviteManager.triedKey(variant),
+                    // whose invite each was, and a gift request waiting to go: neither outlives the account (audit
+                    // 2026-12-08-3 L21)
+                    InviteManager.triedInvitersKey(variant),
+                    GiftRequestAsker.pendingKey(variant),
+                    // the notes' one-time redating (audit 2026-12-07-2 L4)
+                    "kachat_gift_notes_redated_v1_\(lowered)",
                     GiftRequestManager.key(variant),
                     GiftRequestManager.potKey(variant),
                     // which chat rows are gift requests, and why an asked one didn't go: a restore finds its
                     // requests again (audit 2026-12-07 M4)
                     GiftRequestChat.key(variant),
                     GiftRequestChat.failedKey(variant),
-                    GiftRequestChat.notesKey(variant),
+                    GiftRequestChat.notesKey(variant), GiftRequestChat.quietKey(variant),
                     "kachat_gift_request_pot_split_at_\(variant.lowercased())",
                     KachatExpiredNamesModel.ownsKey(variant),
                     // KaPost: the people whose posts ring (`KaPostsWatchStore`) and the last
@@ -1027,8 +1035,8 @@ final class WalletManager: ObservableObject {
                     "kachat_rooms_opt_in_v1_\(lowered)",
                     // the address each website in K's browser last connected (`KaChatSiteWallet`)
                     "kachat_site_connections_\(lowered)",
-                    // Buy Kaspa with Debit Card's order being followed (until Trestly closed)
-                    "kachat_card_buy_v1_\(lowered)",
+                    // Buy Kaspa with Debit Card's order being followed (`CardBuyTracker`)
+                    "\(CardBuyTracker.storagePrefix)\(lowered)",
                     // rooms' deletes for everyone (`PublicChatStore.recordDelete`)
                     "kachat_room_deletes_v2_\(lowered)",
                     "kachat_broadcast_last_read_\(lowered)",
@@ -1037,6 +1045,12 @@ final class WalletManager: ObservableObject {
                     "kachat_broadcast_manual_unread_\(lowered)",
                     "kaposts_broadcast_default_bells_\(lowered)"
                 ] {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+                // the rooms the indexer listed, kept per indexer when it isn't the default one (`@host`, audit
+                // 2026-12-07-2 L20)
+                let listedPrefix = "kachat_rooms_indexer_listed_v1_\(lowered)@"
+                for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(listedPrefix) {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
             }
@@ -1571,7 +1585,13 @@ final class WalletManager: ObservableObject {
            Date().timeIntervalSince(last.at) < 5 {
             return last.total
         }
-        let utxos = try await nodePool.getUtxosByAddresses([wallet.publicAddress])
+        let read = try await nodePool.getUtxosByAddressesSourced([wallet.publicAddress])
+        // an empty answer from the REST API alone says nothing: the balance and its saved figure stay (audit 2026-12-08-4
+        // M3: it read 0, saved, and "Tap To Fund" showed); told by the read itself (2026-12-08-5 L29)
+        if read.fromRest, read.utxos.isEmpty {
+            throw KasiaError.networkError(ChatService.noNodeAnsweredMessage)
+        }
+        let utxos = read.utxos
         let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         await MainActor.run {
             // Only when it moved: assigning `currentWallet` publishes WalletManager, which
@@ -1589,6 +1609,8 @@ final class WalletManager: ObservableObject {
     /// Update balance from a UTXO fetch if it targets the current wallet.
     func updateBalanceIfCurrentWallet(address: String, utxos: [UTXO]) {
         guard let wallet = currentWallet, wallet.publicAddress == address else { return }
+        // never 0 from an empty REST-only answer (M3)
+        if utxos.isEmpty, NodePoolService.shared.answeredByRestOnly([address]) { return }
         let total = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         if wallet.balanceSompi == total { return }
         var updated = wallet
@@ -2268,6 +2290,7 @@ final class WalletManager: ObservableObject {
             hasStoredWallet = !savedAccounts.isEmpty
             persistSavedAccountsToStorage()
             movePreviousChattingAddresses(from: previousAddress, to: newAddress)
+            GiftLinkWatch.moveOwners(from: previousAddress, to: newAddress)
             try? keychainService.deleteAccountSnapshot(publicAddress: previousAddress)
         }
     }

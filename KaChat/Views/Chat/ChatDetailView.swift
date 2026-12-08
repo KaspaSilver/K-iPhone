@@ -132,6 +132,7 @@ struct ChatDetailView: View {
                 let has = Self.hasContent(newValue)
                 if has != composerHasText { composerHasText = has }
                 syncComposerPaymentRequest(newValue)
+                if paymentStaged { stagedMemoChanged(newValue) }
             }
         )
     }
@@ -149,7 +150,7 @@ struct ChatDetailView: View {
         messageText = remaining
         scheduleFeeEstimate(for: remaining)
         if inputMode == .message {
-            chatService.setDraft(remaining, for: contact.address)
+            if !paymentStaged { chatService.setDraft(remaining, for: contact.address) }
         }
     }
 
@@ -164,6 +165,15 @@ struct ChatDetailView: View {
     @State private var composerRevision = 0
     @State private var composerHeight: CGFloat = 0
     @State private var isSending = false
+    /// A payment going out: its own flag, so a message's Retry ending can't turn its Send back on (audit 2026-12-08-2 H1).
+    @State private var isSendingPayment = false
+    /// This payment's steps are the full-height sheet (a Message Requests chat), fixed when they open: the chat being
+    /// accepted by the gift mustn't move them into the panel mid-send (audit 2026-12-08-2 M7).
+    @State private var paymentInFullSheet = false
+    /// A gift sent from that sheet: the chat is accepted once the sheet closes.
+    /// The chat a gift from Message Requests went to: accepted when its sheet closes, whichever chat shows then (audit
+    /// 2026-12-08-3 M6).
+    @State private var acceptAfterFullSheet: String?
     @State private var error: String?
     @State private var didInitialScroll = false
     @State private var initialLayoutReady = false
@@ -179,6 +189,36 @@ struct ChatDetailView: View {
     @State private var chessSummaryCache: [String: ChessGameSummary] = [:]
     /// The composer's + panel (`PanelMenuOverlay` draws it). Held, not observed.
     @State private var plusPanel = PanelMenu()
+    /// The + panel's dollar balance look-up is running (not observed: the panel is drawn again when it ends).
+    @State private var dollarLookup = DollarBalanceLookup()
+    /// Send Dollars' pick: the token's send sheet, to this chat
+    @State private var dollarSendToken: WalletToken?
+    /// + > Send > kUSDT in a chat (owner, 2026-12-08): its steps in the keyboard-sized panel, as Send Kaspa's.
+    @State private var tokenPanel: WalletToken?
+    /// + > Send > Kaspa Gift in a chat: its steps in the same panel; the gift's link goes into the message field.
+    @State private var giftPanelShown = false
+    /// The open gift panel's guard: set when the chat closes it, read for a send running (audit 2026-12-08-5 H1, M3, M4).
+    @State private var giftGuard = GiftSendGuard()
+    /// A gift's link that came while the composer held something else (a staged payment, a kUSDT card, an edit): added
+    /// once it's free, never as a memo or into an edit (M3).
+    @State private var pendingGiftLink: (chat: String, url: String)?
+    /// A kUSDT transfer built on its Review, waiting in the message bubble as a card; the Send arrow sends it.
+    @State private var stagedToken: StagedTokenSend?
+    @State private var isSendingToken = false
+    /// Which kUSDT panel is up: a new one each time it opens (L3).
+    @State private var tokenPanelID = UUID()
+
+    struct StagedTokenSend {
+        /// The chat it was built in: shown and sent only there (audit 2026-12-08-4 H3).
+        let chat: String
+        let token: WalletToken
+        var prepared: KusdtTransfer.Prepared
+        /// Its last send's answer was lost: Send goes again with this very transaction, never a rebuilt one (it can't pay
+        /// twice).
+        var outcomeUnknown = false
+        /// The node refused it (a coin spent since by another send): built again before the next Send (L2).
+        var needsRebuild = false
+    }
     @State private var previousMessagesCount = 0
     @State private var lastMessageSnapshotDigest: Int?
     @State private var snapshotRebuildTask: Task<Void, Never>?
@@ -325,6 +365,23 @@ struct ChatDetailView: View {
     /// old payment mode; every way into a payment (the "+" panel, "Pay in Kaspa" elsewhere in
     /// the app, the audio bar's Send KAS) opens it.
     @State private var showPaymentSheet = false
+    /// Review tapped: the payment waits in the composer as a card (owner, 2026-12-08), the text typed with it its memo,
+    /// its fee in the pill (tap for the speed), the card a tap away from UTXO Selection; Send sends it.
+    @State private var paymentStaged = false
+    @State private var stagedMemoTask: Task<Void, Never>?
+    /// A message's fee speed, picked in the panel the fee pill opens (owner, 2026-12-08): Normal is the estimate, Fast and
+    /// Priority 2x and 5x it, set as the message's fee.
+    @State private var messageFeeTier: WithdrawFeeTier = .normal
+    /// The message's fee as estimated with no fee of its own: what the speeds multiply and Edit's minimum.
+    @State private var messageBaseFeeSompi: UInt64?
+    /// A voice note's speed (owner, 2026-12-08, for a fee market): every part pays its own fee times this.
+    @State private var voiceFeeScale: Double = 1
+    /// A text's speed: its own fee times this, priced when it's sent (audit 2026-12-08 M6); a typed fee is `feeOverrideSompi`.
+    @State private var textFeeScale: Double = 1
+    /// What the fee panel found when it opened: Cancel puts it back (audit 2026-12-08 L3).
+    @State private var feePanelSnapshot: (tier: WithdrawFeeTier, override: UInt64?, text: Double, voice: Double, photo: Double)?
+    /// A faster speed for a voice note or photo whose whole fee passes 1 KAS, waiting for "Use a High Fee?" (M4).
+    @State private var pendingHighScale: Double?
     /// Opened with `startInPaymentMode`: presented once the push has landed, not mid-transition.
     @State private var openPaymentOnAppear = false
     /// The payment's memo, encrypted to the recipient with the payment (shown in its bubble).
@@ -429,6 +486,12 @@ struct ChatDetailView: View {
     @State private var isCompressingPhoto = false
     /// Send on an on-chain photo: High / Medium / Low (`PhotoQualitySheet`).
     @State private var showPhotoQualitySheet = false
+    /// The on-chain photo's quality, asked as soon as it's picked and shown in a pill over it (owner, 2026-12-08).
+    @State private var pendingPhotoTier: PhotoTier?
+    /// Its speed, from the fee pill's panel: every transaction pays its own fee times this.
+    @State private var photoFeeScale: Double = 1
+    /// Send tapped with no quality yet (a Nextcloud upload that failed): the photo goes once one is picked.
+    @State private var sendAfterQuality = false
     /// The pending photo compressed for each tier, as the sheet works it out; and for which image.
     @State private var photoTierData: [PhotoTier: Data] = [:]
     @State private var photoTierImageID: ObjectIdentifier?
@@ -960,13 +1023,38 @@ struct ChatDetailView: View {
                                     privateChatNotice
                                         .transition(.opacity)
                                 }
+                                // a payment from a spending address can wait here with nothing on the Chatting Address: it
+                                // stays usable (audit 2026-12-08 M7)
+                                let composerLocked = isChattingBalanceZero && !paymentStaged && stagedTokenHere == nil
                                 inputBar
-                                    .disabled(isChattingBalanceZero)
-                                    .allowsHitTesting(!isChattingBalanceZero)
-                                    .grayscale(isChattingBalanceZero ? 1 : 0)
-                                    .opacity(isChattingBalanceZero ? 0.45 : 1)
+                                    .disabled(composerLocked)
+                                    .allowsHitTesting(!composerLocked)
+                                    .grayscale(composerLocked ? 1 : 0)
+                                    .opacity(composerLocked ? 0.45 : 1)
+                            }
+                            // Send KAS, where the keyboard would be (owner, 2026-12-08: not a full-screen sheet); a Message
+                            // Requests chat keeps the full sheet, its Review won't fit here (audit 2026-12-08 M10)
+                            if showPaymentSheet, !paymentInFullSheet {
+                                paymentPanel
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                            // Send kUSDT and Kaspa Gift, the same way (owner, 2026-12-08)
+                            if let token = tokenPanel {
+                                tokenSendPanel(token)
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                            if giftPanelShown {
+                                giftPanel
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
                         }
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: tokenPanel?.id)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: giftPanelShown)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: stagedToken?.prepared.txid)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: showPaymentSheet)
+                        .animation(.spring(response: 0.35, dampingFraction: 0.9), value: paymentStaged)
+                        // the payment's state is watched whether its steps show or it waits in the composer
+                        .background { paymentObservers }
                         .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
                         .animation(.easeInOut(duration: 0.25), value: shouldShowHandshakeNotice)
                         .padding(.bottom, 2)
@@ -1060,6 +1148,13 @@ struct ChatDetailView: View {
                         }
                     }
                     .onChange(of: isMessageFocused) { focused in
+                        // typing a message puts the keyboard back where Send KAS was (not while one is going out)
+                        if focused, showPaymentSheet, !isSendingPayment { showPaymentSheet = false }
+                        // never under a gift still going out (audit 2026-12-08-5 M3)
+                        if focused {
+                            tokenPanel = nil
+                            if !giftGuard.isSending { closeGiftPanel() }
+                        }
                         if focused {
                             pinToBottomThroughKeyboardTransition()
                         }
@@ -1093,7 +1188,10 @@ struct ChatDetailView: View {
         )
         .overlay { PanelMenuOverlay(menu: plusPanel) }
         .toast(message: toastMessage, style: toastStyle)
-        .task { inboxSupported = await chatService.inboxSupported() }
+        .task {
+            KeyboardHeightMemory.start()
+            inboxSupported = await chatService.inboxSupported()
+        }
         .task(id: contact.address) {
             // its gift requests' answers, for their cards
             if GiftRequestChat.hasAny { GiftRequestManager.shared.load() }
@@ -1215,16 +1313,63 @@ struct ChatDetailView: View {
         } message: {
             Text("This only deletes the message from this device - the recipient still has their own copy, and the encrypted transaction remains permanently on the Kaspa blockchain, visible to anyone but unreadable without your keys. This cannot be undone.")
         }
-        .sheet(isPresented: $showPaymentSheet, onDismiss: {
-            paymentFeeTask?.cancel()
-        }) {
+        // a Message Requests chat's Send a Gift: the full-height sheet, as before (audit 2026-12-08 M10)
+        .sheet(isPresented: Binding(get: { showPaymentSheet && paymentInFullSheet }, set: { if !$0 { showPaymentSheet = false } }),
+               onDismiss: {
+                   paymentInFullSheet = false
+                   // UTXO Selection belonged to the sheet: it never comes up over the chat afterwards (audit 2026-12-08-3 M5)
+                   showPaymentCoinControl = false
+                   if let address = acceptAfterFullSheet {
+                       acceptAfterFullSheet = nil
+                       chatService.acceptChat(address)
+                   }
+               }) {
             paymentSheet
+                .presentationDetents([.large])
+                .sendKaspaSheetSizing()
+                .interactiveDismissDisabled(isSendingPayment)
+                // UTXO Selection from the sheet's Review: presented by the sheet itself, the only place it can come up
+                // (audit 2026-12-08-3 M5)
+                .sheet(isPresented: $showPaymentCoinControl) {
+                    if let from = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
+                        CoinControlView(fromAddress: from, initialSelection: paymentManualUtxos) { selection in
+                            paymentManualUtxos = selection
+                        }
+                    }
+                }
+        }
+        // the Send KAS steps sit under the composer now, keyboard-sized (owner, 2026-12-08): nothing works out a fee once
+        // it's gone
+        .onChange(of: showPaymentSheet) { shown in
+            if !shown, !paymentStaged { paymentFeeTask?.cancel() }
+            // the panel gone: its fee question with it (L36)
+            if !shown { pendingHighPaymentFee = nil }
+        }
+        // a route elsewhere closes the chat's sheets (audit 2026-12-08-5 L13); never one that can't be swiped away
+        .closesOnRoute {
+            dollarSendToken = nil; paymentDetailMessage = nil; reactionsSheetTarget = nil; showChatInfo = false
+            emojiPickerTarget = nil; showCamera = false; showNextcloudPicker = false; showGiftSheet = false
+            if paymentInFullSheet, !isSendingPayment { showPaymentSheet = false }
+        }
+        .sheet(item: $dollarSendToken) { token in
+            // the account this chat belongs to: a late report after a switch is dropped (R5)
+            let owner = WalletManager.shared.currentWallet?.publicAddress
+            // who it goes to, now: the report can come minutes later, after this screen moved to another chat (audit
+            // 2026-12-08-2 M6)
+            let recipient = contact
+            TokenSendView(token: token, chatRecipient: recipient.address,
+                          name: contactsManager.displayName(for: recipient)) { txId, index, amount in
+                // the bubble here, and the notice that puts it in their chat too
+                chatService.recordTokenPayment(to: recipient, token: token, txId: txId, index: index, amount: amount,
+                                               owner: owner)
+            }
         }
         .sheet(item: $paymentDetailMessage) { message in
             paymentDetailSheet(for: message)
         }
         .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
-                       choices: PhotoQualitySheet.choices(fees: photoTierFees) { sendPendingPhoto(tier: $0) })
+                       // each at the speed picked, as it will be paid (audit 2026-12-08 L6)
+                       choices: PhotoQualitySheet.choices(fees: photoTierFees.mapValues { FeeSpeed.scaled($0, photoFeeScale) }) { photoQualityPicked($0) })
         .sheet(item: $reactionsSheetTarget) { target in
             // In a 1:1 chat there are only ever two people, so the name is either yours or
             // theirs - no roster lookup needed.
@@ -1270,25 +1415,33 @@ struct ChatDetailView: View {
                 }
             }
         }
-        .alert("Adjust Network Fee", isPresented: $showFeeEditor) {
-            TextField(KaspaUnit.label(AppLocalization.string("Fee (KAS)")), text: $feeEditorText)
-                .keyboardType(.decimalPad)
-                .numericKeyboardDoneButton()
-            Button("Save") { commitFeeOverride() }
-            Button("Use Default") {
-                feeOverrideSompi = nil
-                scheduleFeeEstimate(for: messageText, force: true)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("If the network is busy, a higher fee can help your transaction confirm faster.")
-        }
-        .alert("Fee Too High", isPresented: $showFeeTooHigh) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            KaspaUnit.text("A message fee can be at most 1 KAS.")
-        }
-        .alert("Use a High Fee?", isPresented: highFeeAlertShown, actions: highFeeAlertButtons, message: highFeeAlertMessage)
+        // the app's panel, never a system alert (audit 2026-12-08-4 L28)
+        .feeTooHighNotice(isPresented: $showFeeTooHigh)
+        .highFeeQuestion(isPresented: pendingHighFeeSompi != nil, note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))),
+                         onUse: highFeeUse, onCancel: highFeeCancel)
+        // a typed payment fee past 1 KAS: over the whole chat, never inside the clipped panel (audit 2026-12-08-5 L36)
+        .highFeeQuestion(isPresented: pendingHighPaymentFee != nil && showPaymentSheet,
+                         note: AppLocalization.string("This is much more than the network needs."),
+                         onUse: {
+                             if let typed = pendingHighPaymentFee, let base = paymentFeeSompi {
+                                 paymentCustomExtraFeeSompi = typed > base ? typed - base : 0
+                                 goToPaymentStep(paymentStaged ? .feeOptions : .review)
+                             }
+                             pendingHighPaymentFee = nil
+                         },
+                         onCancel: { pendingHighPaymentFee = nil })
+        // a voice note's or photo's speed past 1 KAS in all (audit 2026-12-08 M4)
+        .highFeeQuestion(isPresented: pendingHighScale != nil,
+                         note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(FeeSpeed.scaled((photoFeeIsAdjustable ? photoBaseFeeSompi : recordingFeeSompi) ?? 0, pendingHighScale ?? 1)))),
+                         onUse: {
+                             if let scale = pendingHighScale { setMediaScale(scale) }
+                             syncMessageFeeTier()
+                             pendingHighScale = nil
+                         },
+                         onCancel: {
+                             pendingHighScale = nil
+                             syncMessageFeeTier()
+                         })
         .onChange(of: amountText) { newValue in
             schedulePaymentFee(for: newValue)
         }
@@ -1415,6 +1568,9 @@ struct ChatDetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openPublicChat)) { _ in activeChessGameId = nil }
         .onReceive(NotificationCenter.default.publisher(for: .openChat)) { notification in
             guard let targetAddress = notification.userInfo?["contactAddress"] as? String else { return }
+            // inside Message Requests: another chat never swaps in here; the sheet closes and Chats opens it (audit
+            // 2026-12-08-4 M7)
+            if requestAccepted != nil, targetAddress.lowercased() != contact.address.lowercased() { return }
             if targetAddress == contact.address {
                 // Share-sheet handoff into the chat that's already open: refresh the composer
                 // pre-fill in place (the draft was just written by the share intake) and attach
@@ -1438,6 +1594,9 @@ struct ChatDetailView: View {
                 target = nil
             }
             guard let newContact = target else { return }
+            // a sheet that can't be swiped away (a funding send in kUSDT's panel, a send under way) is never torn down by a
+            // swap; the chat waits as the route's pending one (audit 2026-12-08-5 L5)
+            guard TabSheets.canClose else { return }
             // Dismiss any active sheet/fullScreenCover before swapping contacts - this view
             // instance is reused in place (no `.id()`, to preserve scroll position) rather than
             // torn down and rebuilt, so a still-presented modal whose content is scoped to the
@@ -1449,7 +1608,39 @@ struct ChatDetailView: View {
             showFeeEditor = false
             showCamera = false
             showPaymentSheet = false
+            // the memo went with the payment: never the next chat's draft (audit 2026-12-08 M9)
+            if paymentStaged { messageText = "" }
+            paymentStaged = false
+            // the last chat's text fee and speed stay with it (audit 2026-12-08 L8)
+            feeOverrideSompi = nil
+            textFeeScale = 1
+            messageFeeTier = .normal
+            messageBaseFeeSompi = nil
+            // a high-fee question was about the chat before: never answered for this one (audit 2026-12-08-4 M5)
+            pendingHighFeeSompi = nil
+            pendingHighTextScale = nil
+            highFeeFromSend = false
+            acceptedTextScale = nil
+            sendAfterEstimate = false
+            sendAfterEstimateText = nil
+            pendingHighPaymentFee = nil
             giftingRequestId = nil
+            dollarSendToken = nil
+            // kUSDT and gift panels were for the person before; a staged kUSDT card stays with its own chat (audit
+            // 2026-12-08-5 L1), shown only there
+            tokenPanel = nil
+            closeGiftPanel()
+            // a gift link held for the chat before goes with its text, saved as its draft below
+            if let pending = pendingGiftLink {
+                pendingGiftLink = nil
+                if pending.chat == contact.address {
+                    let typed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    messageText = typed.isEmpty ? pending.url : typed + "\n" + pending.url
+                } else {
+                    let draft = chatService.draft(for: pending.chat).trimmingCharacters(in: .whitespacesAndNewlines)
+                    chatService.setDraft(draft.isEmpty ? pending.url : draft + "\n" + pending.url, for: pending.chat)
+                }
+            }
             showPhotoQualitySheet = false
             paymentDetailMessage = nil
             plusPanel.close()
@@ -1591,26 +1782,30 @@ struct ChatDetailView: View {
 
     // The high-fee alert and the recording interruption live outside `body`: inline, the body's
     // modifier chain got too long for the type checker.
-    private var highFeeAlertShown: Binding<Bool> {
-        Binding(
-            get: { pendingHighFeeSompi != nil },
-            set: { if !$0 { pendingHighFeeSompi = nil } }
-        )
-    }
-
-    @ViewBuilder
-    private func highFeeAlertButtons() -> some View {
-        Button("Use It") {
-            if let sompi = pendingHighFeeSompi { applyFeeOverride(sompi) }
+    private func highFeeUse() {
+            let fromSend = highFeeFromSend
+            highFeeFromSend = false
+            if let scale = pendingHighTextScale {
+                // a speed asked about: the scale, priced when it goes (M6), and that fee isn't asked about again (M1)
+                textFeeScale = scale
+                // by its speed, so an estimate landing meanwhile doesn't ask again (audit 2026-12-08-4 L30)
+                acceptedTextScale = scale
+                if fromSend { DispatchQueue.main.async { sendMessage() } }
+            } else if let sompi = pendingHighFeeSompi {
+                applyFeeOverride(sompi)
+                // a typed fee replaces the speed only once it's accepted (audit 2026-12-08-2 L2)
+                textFeeScale = 1
+            }
             pendingHighFeeSompi = nil
-        }
-        Button("Cancel", role: .cancel) { pendingHighFeeSompi = nil }
+            pendingHighTextScale = nil
+            syncMessageFeeTier()
     }
 
-    private func highFeeAlertMessage() -> Text {
-        let format = AppLocalization.string("%@ KAS is much more than the network needs to send a message.")
-        let line = String(format: format, locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))
-        return Text(verbatim: KaspaUnit.label(line))
+    private func highFeeCancel() {
+        highFeeFromSend = false
+        pendingHighFeeSompi = nil
+        pendingHighTextScale = nil
+        syncMessageFeeTier()
     }
 
     /// A call or Siri pauses the recorder (the clock reads currentTime, so it pauses too).
@@ -1635,7 +1830,9 @@ struct ChatDetailView: View {
     /// Outside `body`: inline, the body got too long for the type checker.
     @ViewBuilder
     private func scrollToBottomButton(using proxy: ScrollViewProxy) -> some View {
-        if !isBottomAnchorVisible && initialViewportPositioned {
+        // not over the Send KAS or fee panel, where it took the keypad's taps (audit 2026-12-08 L12)
+        if !isBottomAnchorVisible && initialViewportPositioned && !showPaymentSheet && !stagedPaymentShown && !stagedTokenShown
+            && tokenPanel == nil && !giftPanelShown {
             Button {
                 Haptics.impact(.light)
                 scrollToBottom(using: proxy, animated: true)
@@ -2187,7 +2384,18 @@ struct ChatDetailView: View {
                     // fresh-address indicator lives INSIDE the available pill now (small accent
                     // arrow) instead of being a third pill.
                     HStack(spacing: 6) {
-                        if shouldShowFeeBubble {
+                        if let stagedToken = stagedTokenHere, stagedTokenShown {
+                            stagedTokenFeePill(stagedToken)
+                                .layoutPriority(1)
+                        } else if stagedPaymentShown {
+                            stagedPaymentFeePill
+                                .layoutPriority(1)
+                        } else if photoFeeIsAdjustable {
+                            // the photo's quality and its fee, each a tap to change (owner, 2026-12-08)
+                            photoQualityPill
+                            photoFeePill
+                                .layoutPriority(1)
+                        } else if shouldShowFeeBubble {
                             feeBubble
                                 .layoutPriority(1)
                         }
@@ -2403,6 +2611,18 @@ struct ChatDetailView: View {
         Group {
             if isDeclined {
                 EmptyView()
+            } else if stagedTokenShown {
+                // the kUSDT waiting above goes; what's typed follows as a message
+                sendButton(tapAction: { sendStagedToken() }, isDisabled: isSendingToken)
+            } else if stagedPaymentShown {
+                // Send sends the payment waiting above, with the text as its memo; never while a photo or voice note is
+                // what the composer shows (audit 2026-12-08 H2)
+                sendButton(
+                    tapAction: { sendStagedPayment() },
+                    // a fee that couldn't be worked out leaves Send on, so its tap says why (L12)
+                    isDisabled: isSendingPayment || isEstimatingPaymentFee || isEstimatingPaymentMax
+                        || (paymentTotalFeeSompi == nil && paymentFeeError == nil)
+                )
             } else if inputMode == .message && pendingPhotoImage == nil && !composerHasText {
                 composerPlusMenu
             } else {
@@ -2486,6 +2706,8 @@ struct ChatDetailView: View {
         // the app's panel, over the composer, as every other + (owner, 2026-12-02; a half sheet before)
         .panelMenuPress(plusPanel, placement: .above, onOpen: {
             isMessageFocused = false
+            lookUpDollarBalances()
+            lookUpKaspaTotal()
         }) { plusItems }
         .photosPicker(
             isPresented: $showPhotoPickerFromMenu,
@@ -2579,6 +2801,74 @@ struct ChatDetailView: View {
         }
     }
 
+    /// Send Dollars' next step in the + panel (owner, 2026-12-05; `DollarTokenChooser`'s half sheet
+    /// before): which stablecoin, each with its balance. kUSDT only today.
+    private var dollarItems: [FloatingActionMenu.Item] {
+        let wallet = TokenWallet.shared
+        return wallet.tokens.filter(\.isDollarStable).map { token -> FloatingActionMenu.Item in
+            // the live balance; "Checking…" until the look-up the + started has answered (M10)
+            let balance = wallet.balance(of: token).map { TokenAmount.amount($0, token: token) }
+                ?? (dollarLookup.isRunning || wallet.isDiscovering || wallet.isRefreshing ? "Checking…" : "--")
+            return .init(title: token.symbol, hint: balance, icon: "dollarsign", token: token, showsHint: true, key: "token:\(token.id)") {
+                // Discover, as the half sheet did on opening (every address through 20 past the
+                // last); the From step waits on it. One that ran in the last 5 minutes counts.
+                Task { @MainActor in await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
+                // under the composer, keyboard-sized (owner, 2026-12-08); a Message Requests chat has no composer, so its
+                // own sheet
+                if isRequest { dollarSendToken = token } else { openTokenPanel(token) }
+            }
+        }
+    }
+
+    /// The account's Kaspa for the + panel's Kaspa row: what `lookUpDollarBalances` read, "Checking…" while it reads,
+    /// "--" when it couldn't.
+    private var kaspaTotalText: String {
+        if let total = dollarLookup.kaspaTotal { return KaspaUnit.groupedAmount(total) }
+        return dollarLookup.isReadingKaspa ? AppLocalization.string("Checking…") : "--"
+    }
+
+    /// The account's Kaspa (the Chatting Address and every spending address, in one read), for the + panel.
+    private func lookUpKaspaTotal() {
+        guard !dollarLookup.isReadingKaspa, let wallet = walletManager.currentWallet else { return }
+        // read at most every 30 s: each open read every address's coins (audit 2026-12-08 L17)
+        if dollarLookup.kaspaTotal != nil, let at = dollarLookup.kaspaTotalAt, Date().timeIntervalSince(at) < 30 { return }
+        let lookup = dollarLookup
+        let panel = plusPanel
+        let view = self
+        let account = wallet.publicAddress
+        lookup.isReadingKaspa = true
+        Task { @MainActor in
+            defer { lookup.isReadingKaspa = false }
+            let addresses = [account] + WalletManager.shared.allSpendingAddresses()
+            // a failed read leaves the last figure (or "--"), never 0
+            if let utxos = try? await NodePoolService.shared.getUtxosByAddresses(addresses),
+               WalletManager.shared.currentWallet?.publicAddress == account {
+                lookup.kaspaTotal = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                lookup.kaspaTotalFor = account
+                lookup.kaspaTotalAt = Date()
+            }
+            panel.refresh(view.plusItems)
+        }
+    }
+
+    /// The + panel opened: Discover for each dollar token, as `DollarTokenChooser` did on opening (one that
+    /// ran in the last 5 minutes counts), and the panel's Send Dollars rows are drawn again with what it
+    /// found (M10: they copied the balance once, before anything had looked kUSDT up, and read "--").
+    private func lookUpDollarBalances() {
+        guard !KaChatBot.isBot(contact.address) else { return }
+        let tokens = TokenWallet.shared.tokens.filter(\.isDollarStable)
+        guard !tokens.isEmpty, !dollarLookup.isRunning else { return }
+        dollarLookup.isRunning = true
+        let lookup = dollarLookup
+        let panel = plusPanel
+        let view = self
+        Task { @MainActor in
+            for token in tokens { await TokenWallet.shared.discoverIfStale(of: token, maxAge: 300) }
+            lookup.isRunning = false
+            panel.refresh(view.plusItems)
+        }
+    }
+
     /// Play Chess' time controls, in the + panel itself (owner, 2026-12-03; a half sheet before).
     private var chessItems: [FloatingActionMenu.Item] {
         [
@@ -2606,13 +2896,17 @@ struct ChatDetailView: View {
         let sendKaspa = FloatingActionMenu.Item(title: "Send Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle",
                                                 image: "KaspaLogo") { openPaymentSheet() }
         guard !KaChatBot.isBot(contact.address) else { return [sendKaspa] }
+        // One Send, with the Kaspa and kUSDT logos: what to send is picked next (owner, 2026-12-08: Send Dollars folded in)
+        let sendChoices: [FloatingActionMenu.Item] =
+            // under it, the account's whole Kaspa (Chatting Address and every spending address), as kUSDT shows its
+            // total (owner, 2026-12-08)
+            [.init(title: "Kaspa", hint: kaspaTotalText, icon: "k.circle", startsGroup: true, image: "KaspaLogo",
+                   showsHint: true, key: "kaspa") { openPaymentSheet() }]
+            + dollarItems
+            + [.init(title: "Kaspa Gift", hint: "A QR code or link anyone can open. Yours again if they don't.", icon: "gift.fill",
+                     showsHint: true) { openGiftSheet() }]
         var items: [FloatingActionMenu.Item] = [
-            .init(title: "Send", hint: "Send Kaspa or a Kaspa Gift.", icon: "k.circle", image: "KaspaLogo", next: [
-                .init(title: "Kaspa", hint: "Send Kaspa to this contact.", icon: "k.circle", startsGroup: true, image: "KaspaLogo",
-                      showsHint: true) { openPaymentSheet() },
-                .init(title: "Kaspa Gift", hint: "A QR code or link anyone can open. Yours again if they don't.", icon: "gift.fill",
-                      showsHint: true) { openGiftSheet() },
-            ]),
+            .init(title: "Send", hint: "Send Kaspa, kUSDT or a Kaspa Gift.", icon: "k.circle", showsAssetLogos: true, next: sendChoices),
         ]
         // Camera, Photo and Voice Message each ask on chain or via Nextcloud when a server is
         // connected (that choice replaced the "Send Media via Nextcloud" setting), and go
@@ -2792,6 +3086,9 @@ struct ChatDetailView: View {
 
     private var canAcceptImageAttachment: Bool {
         !isDeclined
+            // a payment waiting in the bubble: no photo over it, or Send would pay instead (audit 2026-12-08 H2)
+            && !paymentStaged
+            && stagedTokenHere == nil
             && inputMode == .message
             && pendingPhotoImage == nil
             && !isCompressingPhoto
@@ -2846,12 +3143,35 @@ struct ChatDetailView: View {
             return
         }
 
+        // a speed whose fee grew past the limit with the text: asked now, at Send (audit 2026-12-08-2 M3)
+        // a speed with no current estimate (one being worked out, or none): Send waits for it, so the question is asked
+        // about the real fee (audit 2026-12-08-4 L18)
+        if feeOverrideSompi == nil, textFeeScale > 1.0001, isEstimatingFee || feeEstimateSompi == nil {
+            sendAfterEstimate = true
+            sendAfterEstimateText = text
+            if !isEstimatingFee { scheduleFeeEstimate(for: messageText, force: true) }
+            return
+        }
+        // one already said yes to isn't asked again, and "Use It" then sends (audit 2026-12-08-3 M1)
+        if feeOverrideSompi == nil, textFeeScale > 1.0001, let base = feeEstimateSompi,
+           FeeSpeed.scaled(base, textFeeScale) > MessageFeeLimit.warnSompi,
+           textFeeScale > (acceptedTextScale ?? 0) + 0.0001 {
+            pendingHighTextScale = textFeeScale
+            pendingHighFeeSompi = FeeSpeed.scaled(base, textFeeScale)
+            highFeeFromSend = true
+            textFeeScale = 1
+            return
+        }
+        acceptedTextScale = nil
         SendFlight.shared.expect()
         messageText = ""
         chatService.clearDraft(for: contact.address)
         let feeOverride = feeOverrideSompi
+        let feeScale = textFeeScale
         feeEstimateSompi = nil
         feeOverrideSompi = nil
+        textFeeScale = 1
+        messageFeeTier = .normal
         isEstimatingFee = false
         let reply = chatService.takeReply(in: contact.address)
 
@@ -2867,7 +3187,7 @@ struct ChatDetailView: View {
         rebuildMessageSnapshotIfNeeded(force: false)
         Task {
             do {
-                try await chatService.sendShownMessage(shown, feeOverride: feeOverride)
+                try await chatService.sendShownMessage(shown, feeOverride: feeOverride, feeScale: feeScale)
             } catch {
                 let errorMsg = error.localizedDescription
                 AppLog.log("[ChatDetailView] Send message failed: %@", errorMsg)
@@ -2917,13 +3237,25 @@ struct ChatDetailView: View {
                     // the text view picks the new text up.
                     let _ = composerRevision
                     let _ = composerHeight
+                    VStack(alignment: .leading, spacing: 8) {
+                    // a payment waiting to go sits inside the bubble, over its memo (owner, 2026-12-08)
+                    if paymentStaged {
+                        stagedPaymentCard
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    if let stagedToken = stagedTokenHere {
+                        stagedTokenCard(stagedToken)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
                     HStack(alignment: .bottom, spacing: 4) {
                         ComposerTextView(
                             text: composerTextBinding,
                             isFocused: $isMessageFocused,
                             onTextChange: { newValue in
-                                scheduleFeeEstimate(for: newValue)
-                                if inputMode == .message {
+                                // a staged payment's memo isn't a message: no message fee for it (audit 2026-12-08 L9)
+                                if !paymentStaged { scheduleFeeEstimate(for: newValue) }
+                                // a staged payment's memo is never a message draft (audit 2026-12-08 M9)
+                                if inputMode == .message, !paymentStaged {
                                     chatService.setDraft(newValue, for: contact.address)
                                 }
                             },
@@ -2948,8 +3280,10 @@ struct ChatDetailView: View {
                             }
                         }
                     }
+                    }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.top, paymentStaged || stagedTokenHere != nil ? 10 : 8)
+                    .padding(.bottom, 8)
                     .background(glassBackground(cornerRadius: 20))
                 }
             case .audio:
@@ -3092,9 +3426,10 @@ struct ChatDetailView: View {
         HStack(spacing: 6) {
             if isEstimatingFee {
                 KaspaUnit.text("fee: -------- KAS")
-            } else if let fee = (feeIsAdjustable ? feeOverrideSompi : nil) ?? feeEstimateSompi ?? recordingFeeSompi {
+            } else if let fee = inputMode == .audio ? scaledVoiceFeeSompi
+                        : (feeIsAdjustable ? currentMessageFeeSompi : nil) ?? feeEstimateSompi ?? recordingFeeSompi {
                 Text(localizedFeeText(fee))
-                    .underline(feeIsAdjustable)
+                    .underline(feeIsAdjustable || voiceFeeIsAdjustable)
             } else {
                 KaspaUnit.text("fee: -- KAS")
             }
@@ -3113,9 +3448,195 @@ struct ChatDetailView: View {
         }
         .allowsHitTesting(true)
         .onTapGesture {
+            // a voice note ready to send: its speed, as a message's (owner, 2026-12-08)
+            if voiceFeeIsAdjustable, !isEstimatingFee, scaledVoiceFeeSompi != nil {
+                openMessageFeePanel()
+                return
+            }
             guard feeIsAdjustable, !isEstimatingFee, let currentFee = (feeIsAdjustable ? feeOverrideSompi : nil) ?? feeEstimateSompi ?? recordingFeeSompi else { return }
-            feeEditorText = formatKasExact(currentFee)
-            showFeeEditor = true
+            feeEditorText = KaspaUnit.plain(currentFee)
+            openMessageFeePanel()
+        }
+    }
+
+    // MARK: A message's fee, in the panel (owner, 2026-12-08: as a payment's)
+
+    private func openMessageFeePanel() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+        snapshotFeePanel()
+        syncMessageFeeTier()
+        isMessageFocused = false
+        paymentStepForward = true
+        paymentStep = .messageFee
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showPaymentSheet = true }
+    }
+
+    /// The message's fee as the pill shows it (a voice note's, scaled by its speed).
+    private var currentMessageFeeSompi: UInt64? {
+        if photoFeeIsAdjustable { return scaledPhotoFeeSompi }
+        if inputMode == .audio { return scaledVoiceFeeSompi }
+        return feeOverrideSompi ?? feeEstimateSompi.map { FeeSpeed.scaled($0, textFeeScale) }
+    }
+
+    /// A voice note recorded and ready (not being recorded or encoded), with its fee known.
+    private var voiceFeeIsAdjustable: Bool {
+        inputMode == .audio && !isRecording && !isEncodingAudio && recordingFeeSompi != nil
+    }
+
+    /// A one-transaction voice note's (or its Nextcloud link's) own fee at a faster speed; nil at Normal.
+    private var voiceFeeOverride: UInt64? {
+        voiceFeeScale > 1.0001 ? scaledVoiceFeeSompi : nil
+    }
+
+    /// The whole voice note's fee at its speed.
+    private var scaledVoiceFeeSompi: UInt64? {
+        recordingFeeSompi.map { FeeSpeed.scaled($0, voiceFeeScale) }
+    }
+
+    /// A speed picked: Normal drops the message's own fee, Fast and Priority set the estimate times theirs (within the
+    /// message fee's limits, `commitFeeOverride`).
+    private func applyMessageFeeTier(_ tier: WithdrawFeeTier) {
+        let scale = Double(tier.multiplier)
+        if photoFeeIsAdjustable || inputMode == .audio {
+            applyMediaScale(scale)
+            return
+        }
+        // the message's own fee, never a typed one still held in the estimate (audit 2026-12-08-2 M1)
+        let ownFee = messageBaseFeeSompi ?? (feeOverrideSompi == nil ? feeEstimateSompi : nil)
+        // a text's speed is a scale, priced from the real text when it goes (M6); a typed fee goes
+        if feeOverrideSompi != nil {
+            feeOverrideSompi = nil
+            scheduleFeeEstimate(for: messageText, force: true)
+        }
+        if let base = ownFee, FeeSpeed.scaled(base, scale) > MessageFeeLimit.warnSompi, scale > 1 {
+            // asked first, as a typed fee is
+            pendingHighFeeSompi = FeeSpeed.scaled(base, scale)
+            pendingHighTextScale = scale
+            return
+        }
+        textFeeScale = scale
+    }
+
+    @State private var pendingHighTextScale: Double?
+    /// Send waits for the fee estimate a speed needs (audit 2026-12-08-4 L18).
+    @State private var sendAfterEstimate = false
+    /// The text Send was tapped with while it waited: anything else in the composer by then is never sent for it (audit
+    /// 2026-12-08-5 M5).
+    @State private var sendAfterEstimateText: String?
+
+    /// The waiting Send goes, only with the text it was tapped with, in a free composer (M5).
+    private func fireSendAfterEstimate() {
+        let tapped = sendAfterEstimateText
+        sendAfterEstimate = false
+        sendAfterEstimateText = nil
+        guard let tapped, messageText.trimmingCharacters(in: .whitespacesAndNewlines) == tapped,
+              !paymentStaged, stagedTokenHere == nil, chatService.editing(in: contact.address) == nil else { return }
+        sendMessage()
+    }
+    /// The text fee the person already said yes to: Send doesn't ask about it again (audit 2026-12-08-3 M1).
+    @State private var acceptedTextScale: Double?
+    /// The question came from Send: "Use It" sends.
+    @State private var highFeeFromSend = false
+
+    /// Nothing the speeds name is set (a fee typed, or Edit spread over a note's parts): none is lit (audit 2026-12-08-3 L6).
+    private var messageFeeIsCustom: Bool {
+        let scale: Double
+        if photoFeeIsAdjustable { scale = photoFeeScale }
+        else if inputMode == .audio { scale = voiceFeeScale }
+        else { scale = feeOverrideSompi == nil ? textFeeScale : 0 }
+        return !WithdrawFeeTier.allCases.contains { abs(Double($0.multiplier) - scale) < 0.001 }
+    }
+
+    /// A voice note's or photo's speed, capped at Priority's; above 1 KAS in all it asks first (M4).
+    private func applyMediaScale(_ scale: Double) {
+        let scale = FeeSpeed.clamp(scale)
+        let base = photoFeeIsAdjustable ? photoBaseFeeSompi : recordingFeeSompi
+        if let base, FeeSpeed.needsConfirm(baseSompi: base, scale: scale) {
+            pendingHighScale = scale
+            return
+        }
+        setMediaScale(scale)
+    }
+
+    private func setMediaScale(_ scale: Double) {
+        if photoFeeIsAdjustable { photoFeeScale = scale } else { voiceFeeScale = scale }
+    }
+
+    /// The speed the panel shows, from what's set: a refused question or a typed fee never leaves the wrong one lit.
+    private func syncMessageFeeTier() {
+        let scale: Double
+        if photoFeeIsAdjustable { scale = photoFeeScale }
+        else if inputMode == .audio { scale = voiceFeeScale }
+        else { scale = feeOverrideSompi == nil ? textFeeScale : 0 }
+        let tier = WithdrawFeeTier.allCases.first { abs(Double($0.multiplier) - scale) < 0.001 }
+        if let tier, tier != messageFeeTier { messageFeeTier = tier }
+    }
+
+    private func snapshotFeePanel() {
+        feePanelSnapshot = (messageFeeTier, feeOverrideSompi, textFeeScale, voiceFeeScale, photoFeeScale)
+    }
+
+    /// Cancel: what was set before the panel opened (L3).
+    private func cancelMessageFeePanel() {
+        if let snap = feePanelSnapshot {
+            feeOverrideSompi = snap.override
+            textFeeScale = snap.text
+            voiceFeeScale = snap.voice
+            photoFeeScale = snap.photo
+            messageFeeTier = snap.tier
+            scheduleFeeEstimate(for: messageText, force: true)
+        }
+        feePanelSnapshot = nil
+        closeStagedPanel()
+    }
+
+    private var messageFeeStep: some View {
+        SendStepScreen(title: Text("Network Fee"), onCancel: cancelMessageFeePanel, continueTitle: "Done",
+                       canContinue: true, compact: true, onContinue: closeStagedPanel) {
+            ScrollView {
+                SendFeeControls(
+                    feeTier: Binding(get: { messageFeeTier }, set: { tier in
+                        // a tap applies it; setting it from code (a refused question, Cancel) never does (audit 2026-12-08-2 M1, L3)
+                        messageFeeTier = tier
+                        applyMessageFeeTier(tier)
+                    }),
+                    isEditingFee: .constant(false),
+                    customFeeText: .constant(""),
+                    isEstimatingFee: photoFeeIsAdjustable ? photoBaseFeeSompi == nil : isEstimatingFee,
+                    feeText: currentMessageFeeSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" },
+                    onStartEditing: {},
+                    onCommit: {},
+                    showsCoinControl: false,
+                    onEditFee: {
+                        guard let fee = currentMessageFeeSompi else { return }
+                        feeEditorText = KaspaUnit.plain(fee)
+                        goToPaymentStep(.messageFeeEdit)
+                    },
+                    isCustomFee: messageFeeIsCustom
+                )
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+            }
+        }
+
+    }
+
+    private var messageFeeEditStep: some View {
+        SendFeeEditorScreen(draft: $feeEditorText,
+                            minimumSompi: photoFeeIsAdjustable ? photoBaseFeeSompi
+                                : (inputMode == .audio ? recordingFeeSompi : messageBaseFeeSompi),
+                            onCancel: { goToPaymentStep(.messageFee) }, compact: true) { typed in
+            if photoFeeIsAdjustable || inputMode == .audio {
+                // the whole fee typed: every transaction pays its own share, never under the network's or past Priority (M4)
+                if let base = photoFeeIsAdjustable ? photoBaseFeeSompi : recordingFeeSompi, base > 0 {
+                    applyMediaScale(Double(typed) / Double(base))
+                }
+            } else {
+                feeEditorText = KaspaUnit.plain(typed)
+                commitFeeOverride()
+            }
+            syncMessageFeeTier()
+            goToPaymentStep(.messageFee)
         }
     }
 
@@ -3133,8 +3654,8 @@ struct ChatDetailView: View {
         let explorerURL = isOnChain ? settingsViewModel.settings.kaspaExplorer.txURL(for: message.txId) : nil
         return VStack(spacing: 12) {
             VStack(spacing: 6) {
-                if parts?.tokenSymbol != nil {
-                    LegacyTokenPaymentIcon(size: 40)
+                if let token = parts?.token {
+                    TokenIcon(token: token, size: 40)
                 } else {
                     Image("KaspaLogo")
                         .resizable()
@@ -3211,10 +3732,284 @@ struct ChatDetailView: View {
 
     private func openGiftSheet() {
         isMessageFocused = false
-        showGiftSheet = true
+        // under the composer (owner, 2026-12-08); a Message Requests chat keeps the sheet
+        if isRequest {
+            showGiftSheet = true
+            return
+        }
+        showPaymentSheet = false
+        tokenPanel = nil
+        // the gift's link goes in the message field, which a staged payment uses as its memo: the payment gives way, its
+        // memo back as text (audit 2026-12-08-4 M6)
+        if paymentStaged, !isSendingPayment { cancelStagedPayment() }
+        guard !paymentStaged, !giftGuard.isSending else { return }
+        giftGuard = GiftSendGuard()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { giftPanelShown = true }
+    }
+
+    /// The gift panel goes: its guard says so to a send still running, which then reports to the chat (H1, M4).
+    private func closeGiftPanel() {
+        giftGuard.cancelled = true
+        giftPanelShown = false
+    }
+
+    /// The gift's link into the composer, or held until the composer is free of a payment, a kUSDT card or an edit (M3).
+    private func placeGiftLink(_ url: String, chat: String) {
+        guard contact.address == chat else {
+            let draft = chatService.draft(for: chat).trimmingCharacters(in: .whitespacesAndNewlines)
+            chatService.setDraft(draft.isEmpty ? url : draft + "\n" + url, for: chat)
+            return
+        }
+        guard !paymentStaged, stagedTokenHere == nil, chatService.editing(in: contact.address) == nil else {
+            pendingGiftLink = (chat, url)
+            return
+        }
+        let typed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
+        messageText = typed.isEmpty ? url : typed + "\n" + url
+        composerRevision &+= 1
+        chatService.setDraft(messageText, for: contact.address)
+        scheduleFeeEstimate(for: messageText)
+    }
+
+    /// A held gift link, once the composer is free.
+    private func placePendingGiftLink() {
+        guard let pending = pendingGiftLink, pending.chat == contact.address, !paymentStaged, stagedTokenHere == nil,
+              chatService.editing(in: contact.address) == nil else { return }
+        pendingGiftLink = nil
+        placeGiftLink(pending.url, chat: pending.chat)
+    }
+
+    private func openTokenPanel(_ token: WalletToken) {
+        // never over a gift still going out: its panel stays until it's done (M3)
+        guard !isSendingToken, !giftGuard.isSending else { return }
+        isMessageFocused = false
+        showPaymentSheet = false
+        closeGiftPanel()
+        tokenPanelID = UUID()
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { tokenPanel = token }
+    }
+
+    /// Send kUSDT's steps under the composer. Review hands the built transfer to the composer as a card.
+    private func tokenSendPanel(_ token: WalletToken) -> some View {
+        TokenSendView(token: token, chatStage: contact.address, name: contactsManager.displayName(for: contact),
+                      // only this panel's: a build from one cancelled before stages nothing and closes nothing (audit
+                      // 2026-12-08-5 L3)
+                      onStage: { [panel = tokenPanelID] prepared in
+                          guard panel == tokenPanelID else { return }
+                          stageToken(token, prepared)
+                      },
+                      onClose: { [panel = tokenPanelID] in
+                          guard panel == tokenPanelID else { return }
+                          withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { tokenPanel = nil }
+                      })
+            .id("\(contact.address)|\(token.id)")
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // a little over the keyboard's height, as the gift's (owner, 2026-12-08)
+            .frame(height: KeyboardHeightMemory.panelHeight + 48)
+            .clipped()
+            .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Divider() }
+    }
+
+    /// Kaspa Gift's steps under the composer. Once it's made, its link goes into the message field to be sent here.
+    @ViewBuilder
+    private var giftPanel: some View {
+        if let wallet = walletManager.currentWallet {
+            let chat = contact.address
+            WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true,
+                              inlineChat: true,
+                              onGiftLink: { link in
+                                  // the chat on screen is another now: the link waits as the gift's chat's draft (audit
+                                  // 2026-12-08-4 H2); held while the composer holds something else (2026-12-08-5 M3)
+                                  guard let url = link.url?.absoluteString else { return }
+                                  placeGiftLink(url, chat: chat)
+                              },
+                              onClose: { withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { closeGiftPanel() } },
+                              giftGuard: giftGuard,
+                              onGiftNotice: { showToast($0, style: .error) })
+                .id(contact.address)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                // a row taller than Send Kaspa's: From and Expires sit over the keypad (owner, 2026-12-08)
+                .frame(height: KeyboardHeightMemory.panelHeight + 48)
+                .clipped()
+                .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+                .overlay(alignment: .top) { Divider() }
+        }
+    }
+
+    /// kUSDT built on its Review: a card in the message bubble; a staged Kaspa payment gives way to it.
+    private func stageToken(_ token: WalletToken, _ prepared: KusdtTransfer.Prepared) {
+        // only for the chat on screen, from a panel still open: a build that finished after Cancel or a swap is dropped
+        // (audit 2026-12-08-4 M8)
+        guard tokenPanel != nil, !isSendingToken, prepared.recipient.lowercased() == contact.address.lowercased() else { return }
+        if paymentStaged { cancelStagedPayment() }
+        stagedToken = StagedTokenSend(chat: contact.address.lowercased(), token: token, prepared: prepared)
+    }
+
+    /// The Send arrow with kUSDT staged: the transfer goes (built again if it waited past two minutes, never paying more),
+    /// the chat gets its bubble and notice, and anything typed goes after it as a message.
+    private func sendStagedToken() {
+        guard var staged = stagedToken, !isSendingToken,
+              // the chat it was built in, paying that person (H3)
+              staged.chat == contact.address.lowercased(), staged.prepared.recipient.lowercased() == staged.chat else { return }
+        let recipient = contact
+        let owner = walletManager.currentWallet?.publicAddress
+        isSendingToken = true
+        isMessageFocused = false
+        Task { @MainActor in
+            defer { isSendingToken = false }
+            if !staged.outcomeUnknown, staged.needsRebuild || Date().timeIntervalSince(staged.prepared.preparedAt) > 120 {
+                let built = staged.prepared
+                do {
+                    var rebuilt = try await KusdtTransfer.prepare(holding: built.holding, coins: TokenWallet.shared.coins(of: built.holding),
+                                                                  recipient: built.recipient, amount: built.amount)
+                    rebuilt.recipientLabel = built.recipientLabel
+                    guard walletManager.currentWallet?.publicAddress == owner else { return }
+                    // only what the card showed: a costlier rebuild waits for a look (Kaspa sends refuse this too)
+                    if rebuilt.fee > built.fee || rebuilt.kasToRecipient != built.kasToRecipient || rebuilt.feeFromTokenKas != built.feeFromTokenKas {
+                        if stagedToken?.prepared.txid == built.txid {
+                            stagedToken?.prepared = rebuilt
+                            stagedToken?.needsRebuild = false
+                        }
+                        showToast(AppLocalization.string("This send changed while it waited. Nothing was sent: check it and tap Send again."), style: .error)
+                        return
+                    }
+                    staged.prepared = rebuilt
+                    staged.needsRebuild = false
+                    if stagedToken?.prepared.txid == built.txid { stagedToken = staged }
+                } catch {
+                    showToast(UserFacingError.message(for: error), style: .error)
+                    return
+                }
+            }
+            let prepared = staged.prepared
+            do {
+                let txid = try await KusdtTransfer.send(prepared)
+                // the recipient's coin is output 0; recorded under the account that sent it (R5)
+                chatService.recordTokenPayment(to: recipient, token: staged.token, txId: txid, index: 0, amount: prepared.amount, owner: owner)
+                Haptics.success()
+                if stagedToken?.prepared.txid == prepared.txid { stagedToken = nil }
+                // anything typed beside it goes now, as a message, in this chat only
+                // never a staged payment's memo (audit 2026-12-08-5 M5)
+                if contact.address == recipient.address, !paymentStaged, chatService.editing(in: contact.address) == nil,
+                   !messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    sendMessage()
+                }
+            } catch is SendOutcomeUnknownError {
+                // It may have landed: Send goes again with this same transaction, and the chat gets its bubble if it did
+                if stagedToken?.prepared.txid == prepared.txid { stagedToken?.outcomeUnknown = true }
+                let token = staged.token, txid = prepared.txid, amount = prepared.amount
+                Task { @MainActor in
+                    for _ in 0..<18 {
+                        // on the foreground beat, not a timer of its own (audit 2026-12-08-5 L39)
+                        await ForegroundBeat.sleepUntilNextBeat(offset: 1.7)
+                        guard owner != nil, WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+                        if let tx = await ChatService.shared.fetchFullTransaction(txId: txid, resolvePrevious: false), tx.isAccepted == true {
+                            guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+                            ChatService.shared.recordTokenPayment(to: recipient, token: token, txId: txid, index: 0, amount: amount, owner: owner)
+                            if stagedToken?.prepared.txid == txid { stagedToken = nil }
+                            return
+                        }
+                    }
+                }
+                showToast(AppLocalization.string("Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice."), style: .error)
+            } catch {
+                Haptics.error()
+                // a coin it spends went to another send meanwhile: built again on the next Send, never paying more (L2)
+                if ChatService.shared.shouldRetrySendError(error), stagedToken?.prepared.txid == prepared.txid {
+                    stagedToken?.needsRebuild = true
+                }
+                showToast(UserFacingError.message(for: error), style: .error)
+            }
+        }
+    }
+
+    /// The kUSDT waiting in the composer: its amount, where it leaves from and the KAS that goes with it, and an X.
+    private func stagedTokenCard(_ staged: StagedTokenSend) -> some View {
+        HStack(spacing: 12) {
+            TokenIcon(token: staged.token, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: TokenAmount.amount(staged.prepared.amount, token: staged.token))
+                    .font(.headline.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 4) {
+                    Text("From")
+                    Text(verbatim: staged.prepared.holding.label)
+                    Text(verbatim: "·")
+                    Text("Goes With It")
+                    Text(verbatim: KaspaUnit.amount(staged.prepared.kasToRecipient))
+                }
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            }
+            // read as one, with who it goes to (L5)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(Text(verbatim: contactsManager.displayName(for: contact)))
+            Spacer(minLength: 8)
+            if isSendingToken {
+                ProgressView().controlSize(.small)
+            } else {
+                Button {
+                    Haptics.impact(.light)
+                    stagedToken = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Cancel"))
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
+        // its text one element, its X its own: a double-tap never cancels it (audit 2026-12-08-4 L5)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The staged kUSDT's network fee, beside the field (it's the transfer's own, worked out when it was built).
+    private func stagedTokenFeePill(_ staged: StagedTokenSend) -> some View {
+        Text(localizedFeeText(staged.prepared.fee))
+            .font(.caption)
+            .foregroundColor(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(glassBackground(cornerRadius: 12).opacity(0.7))
+    }
+
+    /// kUSDT waits in the composer and the composer shows text (not a photo or a recording).
+    private var stagedTokenShown: Bool {
+        // only in the chat it was built in (H3)
+        stagedTokenHere != nil && inputMode == .message && pendingPhotoImage == nil
+    }
+
+    /// The staged kUSDT, if it's this chat's.
+    private var stagedTokenHere: StagedTokenSend? {
+        guard let stagedToken, stagedToken.chat == contact.address.lowercased() else { return nil }
+        return stagedToken
     }
 
     private func openPaymentSheet() {
+        // a payment still going out: the next waits for it, never wiping it as if sent (audit 2026-12-08-2 M8)
+        guard !isSendingPayment else { return }
+        // never over a gift still going out: its panel stays until it's done, and its link never becomes this payment's
+        // memo (audit 2026-12-08-5 M3)
+        guard !giftGuard.isSending else { return }
+        // one panel at a time under the composer
+        tokenPanel = nil
+        closeGiftPanel()
+        paymentInFullSheet = isRequest
+        acceptAfterFullSheet = nil
+        paymentStaged = false
+        // a Max still being worked out for the last payment never writes into this one (audit 2026-12-08 L9)
+        paymentMaxRequest = UUID()
+        stagedMemoTask?.cancel()
         giftingRequestId = nil
         isMessageFocused = false
         amountText = ""
@@ -3242,7 +4037,7 @@ struct ChatDetailView: View {
 
     private func submitPayment() {
         let amountSompi = paymentAmountSompi
-        guard amountSompi > 0, !isSending else { return }
+        guard amountSompi > 0, !isSendingPayment else { return }
         paymentError = nil
         // The memo field can still hold the keyboard: drop it for the send.
         dismissSystemKeyboard()
@@ -3256,7 +4051,7 @@ struct ChatDetailView: View {
     /// own keypad), then a review where the memo, the fee speed and coin control can change before
     /// swiping up to send, and the fee editor behind the review's Edit. The recipient is this
     /// chat, so there is no To step: From comes first.
-    private enum PaymentStep: Int { case from, amount, review, fee }
+    private enum PaymentStep: Int { case from, amount, review, fee, feeOptions, coins, messageFee, messageFeeEdit }
 
     private func goToPaymentStep(_ next: PaymentStep) {
         dismissSystemKeyboard()
@@ -3292,49 +4087,389 @@ struct ChatDetailView: View {
                 paymentReviewStep.transition(paymentStepTransition)
             case .fee:
                 paymentFeeStep.transition(paymentStepTransition)
+            case .feeOptions:
+                paymentFeeOptionsStep.transition(paymentStepTransition)
+            case .coins:
+                paymentCoinsStep.transition(paymentStepTransition)
+            case .messageFee:
+                messageFeeStep.transition(paymentStepTransition)
+            case .messageFeeEdit:
+                messageFeeEditStep.transition(paymentStepTransition)
             }
         }
-        .presentationDetents([.large])
-        .sendKaspaSheetSizing()
-        .interactiveDismissDisabled(isSending)
+    }
+
+    /// The payment's watchers, on an empty view behind the composer: they run whether its steps show or it waits in the
+    /// composer as a card.
+    private var paymentObservers: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
         // the From address's balance: the amount's Available and its check
-        .task(id: paymentFrom) {
-            paymentFromBalanceSompi = nil
-            guard let address = paymentFrom.address else { return }
-            // A failed read says nothing about the balance: left unknown, not shown as 0.
-            let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address])
-            guard !Task.isCancelled, let utxos else { return }
-            paymentFromBalanceSompi = utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        }
-        .onChange(of: paymentFeeTier) { _ in
-            paymentCustomExtraFeeSompi = nil
-            isEditingPaymentFee = false
-            // a bigger extra can take another coin or leave no change worth keeping
-            schedulePaymentFee(for: amountText)
-            if paymentUsedMax { setPaymentMax() }
-        }
-        .onChange(of: paymentCustomExtraFeeSompi) { _ in
-            schedulePaymentFee(for: amountText)
-            if paymentUsedMax { setPaymentMax() }
-        }
-        .onChange(of: paymentFrom) { _ in
-            if paymentUsedMax { setPaymentMax() }
-        }
-        .onChange(of: paymentNote) { _ in
-            // the memo rides in the payment, so it changes what Max leaves for the fee
-            if paymentUsedMax { setPaymentMax() }
-        }
-        .onChange(of: paymentManualUtxos?.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" } ?? []) { _ in
-            schedulePaymentFee(for: amountText)
-            if paymentUsedMax { setPaymentMax() }
-        }
-        .sheet(isPresented: $showPaymentCoinControl) {
-            if let from = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
-                CoinControlView(fromAddress: from, initialSelection: paymentManualUtxos) { selection in
-                    paymentManualUtxos = selection
+            // only while a payment is in progress: every chat open read the coins (audit 2026-12-08 L11)
+            .task(id: "\(paymentFrom.address ?? "")|\(paymentFlowActive)") {
+                guard paymentFlowActive else { return }
+                paymentFromBalanceSompi = nil
+                guard let address = paymentFrom.address else { return }
+                // A failed read says nothing about the balance: left unknown, not shown as 0; nor does an empty answer from the
+                // REST API alone (audit 2026-12-08-5 L37)
+                let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address])
+                guard !Task.isCancelled, let read, !(read.fromRest && read.utxos.isEmpty) else { return }
+                paymentFromBalanceSompi = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            }
+            .onChange(of: paymentFeeTier) { _ in
+                paymentCustomExtraFeeSompi = nil
+                isEditingPaymentFee = false
+                // a bigger extra can take another coin or leave no change worth keeping
+                schedulePaymentFee(for: amountText)
+                if paymentUsedMax { setPaymentMax() }
+            }
+            .onChange(of: paymentCustomExtraFeeSompi) { _ in
+                schedulePaymentFee(for: amountText)
+                if paymentUsedMax { setPaymentMax() }
+            }
+            .onChange(of: paymentFrom) { _ in
+                if paymentUsedMax { setPaymentMax() }
+            }
+            .onChange(of: paymentNote) { _ in
+                // the memo rides in the payment, so it changes what Max leaves for the fee
+                if paymentUsedMax { setPaymentMax() }
+            }
+            .onChange(of: paymentManualUtxos?.map { "\($0.outpoint.transactionId):\($0.outpoint.index)" } ?? []) { _ in
+                schedulePaymentFee(for: amountText)
+                if paymentUsedMax { setPaymentMax() }
+            }
+            // a held gift link once the composer is free (audit 2026-12-08-5 M3)
+            .onChange(of: paymentStaged) { staged in if !staged { DispatchQueue.main.async { placePendingGiftLink() } } }
+            .onChange(of: stagedToken == nil) { gone in if gone { DispatchQueue.main.async { placePendingGiftLink() } } }
+            .onChange(of: messageText.isEmpty) { empty in if empty { DispatchQueue.main.async { placePendingGiftLink() } } }
+            // the quality question gone without a pick: a later pick from the pill doesn't send at once (audit 2026-12-08 L3)
+            .onChange(of: showPhotoQualitySheet) { shown in
+                if !shown { DispatchQueue.main.async { sendAfterQuality = false } }
+            }
+            // the message's own estimate (no fee of its own): what Fast and Priority multiply
+            .onChange(of: feeEstimateSompi) { estimate in
+                if feeOverrideSompi == nil, let estimate { messageBaseFeeSompi = estimate }
+                // Send waited for this estimate (L18)
+                if sendAfterEstimate, estimate != nil, !isEstimatingFee {
+                    DispatchQueue.main.async { fireSendAfterEstimate() }
                 }
             }
+            .onChange(of: isEstimatingFee) { estimating in
+                if !estimating, sendAfterEstimate, feeEstimateSompi != nil {
+                    DispatchQueue.main.async { fireSendAfterEstimate() }
+                } else if !estimating, sendAfterEstimate {
+                    // no estimate came: said so, never a tap that does nothing (audit 2026-12-08-5 M5)
+                    sendAfterEstimate = false
+                    sendAfterEstimateText = nil
+                    showToast(AppLocalization.string("Couldn't reach the network. Try again in a moment."), style: .error)
+                }
+            }
+            // the voice note sent or thrown away: the next one starts at Normal
+            .onChange(of: recordingFeeSompi == nil) { gone in
+                if gone { voiceFeeScale = 1 }
+            }
+            .onChange(of: inputMode) { _ in
+                messageFeeTier = .normal
+                voiceFeeScale = 1
+                textFeeScale = 1
+            }
+            // from the chat; the full sheet presents its own (audit 2026-12-08-2 L7)
+            .sheet(isPresented: Binding(get: { showPaymentCoinControl && !paymentInFullSheet },
+                                        set: { if !$0 { showPaymentCoinControl = false } })) {
+                if let from = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
+                    CoinControlView(fromAddress: from, initialSelection: paymentManualUtxos) { selection in
+                        paymentManualUtxos = selection
+                    }
+                }
+            }
+    }
+
+    // MARK: Staged in the composer (owner, 2026-12-08)
+
+    /// Review: the panel goes and the payment waits in the composer, its fee worked out with what's typed as its memo.
+    private func stagePayment() {
+        guard !isSendingPayment else { return }
+        // one card at a time: a staged kUSDT gives way
+        // one card at a time here: this chat's staged kUSDT gives way, never one waiting to be resent (its answer was lost)
+        // or another chat's (audit 2026-12-08-5 L1)
+        if !isSendingToken, let here = stagedTokenHere, !here.outcomeUnknown { stagedToken = nil }
+        paymentStaged = true
+        paymentNote = String(messageText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxPaymentMemoLength))
+        paymentError = nil
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showPaymentSheet = false }
+        schedulePaymentFee(for: amountText)
+    }
+
+    /// The card's X: nothing is sent, the text stays.
+    private func cancelStagedPayment() {
+        paymentStaged = false
+        // what's typed is a message again: saved and priced as one; no Max still being worked out writes back (L10)
+        paymentMaxRequest = UUID()
+        paymentUsedMax = false
+        stagedMemoTask?.cancel()
+        chatService.setDraft(messageText, for: contact.address)
+        scheduleFeeEstimate(for: messageText, force: true)
+        paymentFeeTask?.cancel()
+        isEstimatingPaymentFee = false
+        amountText = ""
+        fiatAmountState.reset()
+        paymentNote = ""
+        paymentManualUtxos = nil
+        paymentError = nil
+    }
+
+    /// What's typed is the memo: the fee is worked out again with it (it rides in the payment), once typing pauses; the
+    /// watchers on `paymentNote` re-price it and Max (audit 2026-12-08 L9: three paths ran on every key).
+    private func stagedMemoChanged(_ text: String, now: Bool = false) {
+        let memo = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxPaymentMemoLength))
+        let wasWaiting = stagedMemoTask != nil
+        stagedMemoTask?.cancel()
+        stagedMemoTask = nil
+        guard memo != paymentNote else {
+            // typed back to what's priced: the wait the last key started ends
+            if wasWaiting { schedulePaymentFee(for: amountText) }
+            return
         }
+        if now {
+            paymentNote = memo
+            return
+        }
+        // Send waits for it: the pill shows the fee of the memo that goes
+        isEstimatingPaymentFee = true
+        stagedMemoTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled, paymentStaged else { return }
+            stagedMemoTask = nil
+            paymentNote = memo
+        }
+    }
+
+    /// The fee pill tapped: its speeds and Edit, in the panel.
+    private func openStagedFeeOptions() {
+        guard paymentStaged, !isSendingPayment else { return }
+        isMessageFocused = false
+        paymentStepForward = true
+        paymentStep = .feeOptions
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showPaymentSheet = true }
+    }
+
+    /// The card tapped: UTXO Selection, in the panel.
+    private func openStagedCoins() {
+        guard paymentStaged, !isSendingPayment, (paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase else { return }
+        isMessageFocused = false
+        paymentStepForward = true
+        paymentStep = .coins
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showPaymentSheet = true }
+    }
+
+    private func closeStagedPanel() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showPaymentSheet = false }
+    }
+
+    /// Send: the payment with the text as its memo, the fee the pill shows.
+    private func sendStagedPayment() {
+        guard paymentStaged, !isSendingPayment else { return }
+        let typed = messageText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard typed.count <= Self.maxPaymentMemoLength else {
+            showToast(String(format: AppLocalization.string("A payment's memo can be at most %lld characters."),
+                             locale: AppLocalization.locale, Int64(Self.maxPaymentMemoLength)), style: .error)
+            return
+        }
+        if typed != paymentNote { stagedMemoChanged(typed, now: true); return }
+        guard paymentAmountSompi > 0, !isEstimatingPaymentFee, !isEstimatingPaymentMax, paymentFeeError == nil,
+              paymentTotalFeeSompi != nil else {
+            if let paymentFeeError { showToast(paymentFeeError, style: .error) }
+            return
+        }
+        isMessageFocused = false
+        executePayment(amountSompi: paymentAmountSompi)
+    }
+
+    /// The payment waiting in the composer: its amount, where it leaves from, and an X. A tap opens UTXO Selection.
+    private var stagedPaymentCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 12) {
+            Image("KaspaLogo").resizable().scaledToFit().frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "\(KaspaUnit.plain(paymentAmountSompi)) \(KaspaUnit.symbol)")
+                    .font(.headline.monospacedDigit())
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                HStack(spacing: 4) {
+                    Text("From")
+                    Text(verbatim: paymentSourceTitle)
+                    if paymentManualUtxos != nil {
+                        Text(verbatim: "·")
+                        Text("UTXO Selection")
+                    }
+                }
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if isSendingPayment {
+                ProgressView().controlSize(.small)
+            } else {
+                Button(action: cancelStagedPayment) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Cancel"))
+            }
+        }
+            stagedPaymentWarnings
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture(perform: openStagedCoins)
+        // a button for VoiceOver where the tap does something: never for a quantum source (audit 2026-12-08-2 L12)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? .isButton : [])
+        .accessibilityHint((paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase ? Text("UTXO Selection") : Text(""))
+    }
+
+    /// What the Review said before sending, under the staged card (audit 2026-12-08 M8): the notice the Chatting Address
+    /// pays, or that it can't; coins a quantum source leaves behind; Max capped at what one transaction carries; dust.
+    @ViewBuilder
+    private var stagedPaymentWarnings: some View {
+        if paymentFrom != .chatting, !walletManager.hasConfirmedZeroChattingBalance, let noticeFee = paymentNoticeFeeSompi {
+            Text(verbatim: KaspaUnit.label(String(format: AppLocalization.string("Your chatting address also pays %@ KAS to tell %@ about this payment."),
+                                                  KaspaUnit.plain(noticeFee), contactsManager.displayName(for: contact))))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if paymentFrom != .chatting, walletManager.hasConfirmedZeroChattingBalance {
+            Text(String(format: AppLocalization.string("Your chatting address has no KAS to tell %@ about this payment, so they see it as a payment from an unknown address, without the memo. K tells them once your chatting address has some KAS."),
+                        contactsManager.displayName(for: contact)))
+                .font(.caption)
+                .foregroundColor(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if paymentCoinsLeftBehind > 0 {
+            Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                        locale: AppLocalization.locale, Int64(paymentCoinsLeftBehind)))
+                .font(.caption)
+                .foregroundColor(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if let paymentCappedMaxText, paymentCappedMaxText == amountText {
+            Text(String(format: AppLocalization.string("Max is what one transaction can carry: its largest %d coins. Compound UTXOs combines the rest."),
+                        locale: AppLocalization.locale, KasiaTransactionBuilder.maxInputsPerTransaction))
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if paymentAmountSompi > 0 && paymentAmountSompi < 10_000_001 {
+            KaspaUnit.text("Sending less than 0.1 KAS may fail due to the network dust protection limit.")
+                .font(.caption)
+                .foregroundColor(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The staged payment's fee, as the message fee pill: tap for its speeds.
+    private var stagedPaymentFeePill: some View {
+        HStack(spacing: 6) {
+            if isEstimatingPaymentFee || isEstimatingPaymentMax {
+                KaspaUnit.text("fee: -------- KAS")
+            } else if let fee = paymentTotalFeeSompi {
+                Text(localizedFeeText(fee)).underline()
+            } else {
+                KaspaUnit.text("fee: -- KAS")
+            }
+        }
+        .font(.caption2)
+        .foregroundColor(paymentFeeError == nil ? .secondary : .red)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(glassBackground(cornerRadius: 14))
+        .overlay {
+            if isEstimatingPaymentFee || isEstimatingPaymentMax {
+                FeeShimmerOverlay()
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+        }
+        .onTapGesture(perform: openStagedFeeOptions)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityHint(Text("Network Fee"))
+    }
+
+    /// A speed tapped drops a typed fee, the lit one too: with a fee of one's own none is lit (audit 2026-12-08-4 L19).
+    private var paymentTierBinding: Binding<WithdrawFeeTier> {
+        Binding(get: { paymentFeeTier }, set: { tier in
+            paymentCustomExtraFeeSompi = nil
+            isEditingPaymentFee = false
+            paymentFeeTier = tier
+        })
+    }
+
+    /// The staged payment's speeds and Edit, in the panel (the pill tapped).
+    private var paymentFeeOptionsStep: some View {
+        SendStepScreen(title: Text("Network Fee"), onCancel: closeStagedPanel, continueTitle: "Done",
+                       canContinue: true, compact: true, onContinue: closeStagedPanel) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    SendFeeControls(
+                        feeTier: paymentTierBinding,
+                        isEditingFee: $isEditingPaymentFee,
+                        customFeeText: $paymentCustomFeeText,
+                        isEstimatingFee: isEstimatingPaymentFee,
+                        feeText: paymentTotalFeeSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" },
+                        onStartEditing: {
+                            guard let total = paymentTotalFeeSompi else { return }
+                            paymentCustomFeeText = KaspaUnit.plain(total)
+                            isEditingPaymentFee = true
+                        },
+                        onCommit: commitPaymentCustomFee,
+                        showsCoinControl: false,
+                        coinControlSummary: coinControlSummary(paymentManualUtxos),
+                        onCoinControl: {},
+                        onEditFee: openPaymentFeeEditor,
+                        isCustomFee: paymentCustomExtraFeeSompi != nil
+                    )
+                    if let message = paymentFeeError {
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundColor(.red)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+            }
+        }
+    }
+
+    /// UTXO Selection for the staged payment, in the panel (the card tapped).
+    @ViewBuilder
+    private var paymentCoinsStep: some View {
+        if let from = try? chatService.paymentFundingSourceAddress(spendingIndex: paymentFrom.spendingIndex) {
+            CoinControlView(fromAddress: from, initialSelection: paymentManualUtxos, onClose: closeStagedPanel) { selection in
+                paymentManualUtxos = selection
+            }
+        } else {
+            SendStepScreen(title: Text("UTXO Selection"), onCancel: closeStagedPanel, continueTitle: "Done",
+                           canContinue: true, compact: true, onContinue: closeStagedPanel) { EmptyView() }
+        }
+    }
+
+    /// The Send KAS steps under the composer, the keyboard's size: the last keyboard height seen, less the home
+    /// indicator's strip, which its background fills.
+    private var paymentPanel: some View {
+        paymentSheet
+            // the slim steps have fixed heights: very large text would push Continue out of the frame (audit 2026-12-08 L10)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            // a little over the keyboard's height, as the gift's (owner, 2026-12-08)
+            .frame(height: KeyboardHeightMemory.panelHeight + 48)
+            .clipped()
+            .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+            .overlay(alignment: .top) { Divider() }
     }
 
     private var paymentScreenTitle: Text {
@@ -3347,13 +4482,13 @@ struct ChatDetailView: View {
     /// addresses listed right here (no sheet). The first step: Cancel sits at the bottom.
     private var paymentFromStep: some View {
         SendStepScreen(title: paymentScreenTitle, onCancel: { showPaymentSheet = false },
-                       canContinue: !(paymentChoosingFrom && paymentFrom == .chatting)) {
+                       canContinue: !(paymentChoosingFrom && paymentFrom == .chatting), compact: !paymentInFullSheet) {
             goToPaymentStep(.amount)
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    paymentRecipientChip
-                    SendStepQuestion(text: "Where are you sending from?")
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Where are you sending from?")
+                        .font(.subheadline.weight(.semibold))
                     HStack(spacing: 10) {
                         SelectablePill(title: "Chatting Address", selected: !paymentChoosingFrom) {
                             paymentChoosingFrom = false
@@ -3393,9 +4528,9 @@ struct ChatDetailView: View {
                         .background(sendKaspaGlass(cornerRadius: 16))
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
+                .padding(.horizontal, 16)
+                .padding(.top, 6)
+                .padding(.bottom, 16)
             }
         }
     }
@@ -3406,17 +4541,12 @@ struct ChatDetailView: View {
         SendStepScreen(title: paymentScreenTitle, onBack: { goToPaymentStep(.from) },
                        onCancel: { showPaymentSheet = false },
                        continueTitle: "Review",
-                       canContinue: paymentAmountSompi > 0 && !paymentExceedsBalance && !isEstimatingPaymentMax) {
-            goToPaymentStep(.review)
+                       canContinue: paymentAmountSompi > 0 && !paymentExceedsBalance && !isEstimatingPaymentMax,
+                       compact: !paymentInFullSheet) {
+            // into the composer as a card (owner, 2026-12-08); a request has no composer, so its Review stays
+            if paymentInFullSheet { goToPaymentStep(.review) } else { stagePayment() }
         } content: {
             VStack(spacing: 0) {
-                VStack(spacing: 8) {
-                    paymentRecipientChip
-                    paymentFromChip
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-
                 KaspaKeypadAmountEntry(
                     fiatAmountState: fiatAmountState,
                     onAmountChange: { amountText = $0 },
@@ -3430,7 +4560,8 @@ struct ChatDetailView: View {
                         isEstimatingPaymentMax = false
                         paymentUsedMax = false
                         paymentError = nil
-                    }
+                    },
+                    compact: !paymentInFullSheet
                 )
             }
         }
@@ -3462,7 +4593,7 @@ struct ChatDetailView: View {
             onCancel: { showPaymentSheet = false },
             onBack: { goToPaymentStep(.amount) },
             title: "Swipe up to Send",
-            isBusy: isSending,
+            isBusy: isSendingPayment,
             // not while Max or the fee is still being worked out: the Review would show a fee
             // other than the one sent
             isEnabled: paymentAmountSompi > 0 && !paymentExceedsBalance && !isEstimatingPaymentMax && !isEstimatingPaymentFee
@@ -3534,7 +4665,7 @@ struct ChatDetailView: View {
 
                 // The only things that can still change: the memo, the fee and the coins it spends.
                 SendFeeControls(
-                    feeTier: $paymentFeeTier,
+                    feeTier: paymentTierBinding,
                     isEditingFee: $isEditingPaymentFee,
                     customFeeText: $paymentCustomFeeText,
                     isEstimatingFee: isEstimatingPaymentFee,
@@ -3549,7 +4680,8 @@ struct ChatDetailView: View {
                     showsCoinControl: (paymentFrom.spendingIndex ?? -1) < WalletManager.quantumIndexBase,
                     coinControlSummary: coinControlSummary(paymentManualUtxos),
                     onCoinControl: { showPaymentCoinControl = true },
-                    onEditFee: openPaymentFeeEditor
+                    onEditFee: openPaymentFeeEditor,
+                    isCustomFee: paymentCustomExtraFeeSompi != nil
                 )
 
                 if paymentCoinsLeftBehind > 0 {
@@ -3635,13 +4767,22 @@ struct ChatDetailView: View {
     /// The fee editor: the whole fee typed on the keypad, Confirm back to the review.
     private var paymentFeeStep: some View {
         SendFeeEditorScreen(draft: $paymentFeeDraft, minimumSompi: paymentFeeSompi,
-                            onCancel: { goToPaymentStep(.review) }) { typed in
+                            onCancel: { goToPaymentStep(paymentStaged ? .feeOptions : .review) }, compact: !paymentInFullSheet) { typed in
             // never under the network's minimum
             guard let base = paymentFeeSompi else { return }
+            // past 1 KAS it asks first: Send is one tap now, no swipe (audit 2026-12-08-3 L7)
+            if typed > MessageFeeLimit.maxSompi {
+                pendingHighPaymentFee = typed
+                return
+            }
             paymentCustomExtraFeeSompi = typed > base ? typed - base : 0
-            goToPaymentStep(.review)
+            goToPaymentStep(paymentStaged ? .feeOptions : .review)
         }
+
     }
+
+    /// A typed payment fee past 1 KAS, waiting for "Use a High Fee?" (audit 2026-12-08-3 L7).
+    @State private var pendingHighPaymentFee: UInt64?
 
     private func openPaymentFeeEditor() {
         guard let total = paymentTotalFeeSompi else { return }
@@ -3779,14 +4920,29 @@ struct ChatDetailView: View {
     }
 
     private func handleSend() {
+        // Return (on Mac) with a payment staged sends the payment, its memo with it, never the memo as a message (audit
+        // 2026-12-08 M9)
+        if stagedTokenShown {
+            sendStagedToken()
+            return
+        }
+        if stagedPaymentShown {
+            sendStagedPayment()
+            return
+        }
         switch inputMode {
         case .message:
             if pendingPhotoImage != nil {
                 if pendingPhotoGoesOnChain {
-                    // On chain: the quality first.
+                    // On chain: at the quality and speed its pills show; none yet (a Nextcloud upload that failed), asked now
                     guard !isSending, !isCompressingPhoto else { return }
-                    preparePhotoTiers()
-                    showPhotoQualitySheet = true
+                    if let tier = pendingPhotoTier {
+                        sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
+                    } else {
+                        preparePhotoTiers()
+                        sendAfterQuality = true
+                        showPhotoQualitySheet = true
+                    }
                 } else {
                     sendPendingPhoto()
                 }
@@ -3815,7 +4971,7 @@ struct ChatDetailView: View {
         // the person on screen now: the chat can be swapped for another while this runs
         let contact = contact
         // one send at a time: a second swipe must never build a second transaction
-        guard !isSending else { return }
+        guard !isSendingPayment else { return }
         let extraFee = paymentExtraFeeSompi
         let manualUtxos = paymentManualUtxos
         // what the Review showed: a send rebuilt at the swipe that would pay more doesn't go
@@ -3824,12 +4980,14 @@ struct ChatDetailView: View {
         // second sheet can't change which request it answers (audit 2026-12-07 M8)
         let giftFor = giftingRequestId
         let paidTo = contact.address.lowercased()
-        isSending = true
+        let paidToAddress = contact.address
+        isSendingPayment = true
         Task {
             do {
                 let note = paymentNote.trimmingCharacters(in: .whitespacesAndNewlines)
                 // nil means DEFERRED (no confirmed inputs yet) - the retry timer owns it; either
                 // way the payment bubble is already in the chat.
+                let inFullSheet = paymentInFullSheet
                 let txId = try await chatService.sendPayment(
                     to: contact,
                     amountSompi: amountSompi,
@@ -3837,15 +4995,20 @@ struct ChatDetailView: View {
                     extraFeeSompi: extraFee,
                     sourceSpendingIndex: paymentFrom.spendingIndex,
                     manualUtxos: manualUtxos,
-                    expectedFeeSompi: expectedFee
+                    expectedFeeSompi: expectedFee,
+                    acceptsChat: !inFullSheet
                 )
                 await MainActor.run {
-                    amountText = ""
-                    fiatAmountState.reset()
-                    paymentNote = ""
-                    paymentFeeSompi = nil
-                    paymentNoticeFeeSompi = nil
-                    isEstimatingPaymentFee = false
+                    // the chat swapped for another meanwhile: what's on screen is that chat's, untouched (audit 2026-12-08 L8)
+                    let stillHere = self.contact.address.lowercased() == paidTo
+                    if stillHere {
+                        amountText = ""
+                        fiatAmountState.reset()
+                        paymentNote = ""
+                        paymentFeeSompi = nil
+                        paymentNoticeFeeSompi = nil
+                        isEstimatingPaymentFee = false
+                    }
                     // Gifted only for the request Send a Gift opened this for, from that person, once a transaction went
                     // out: not any payment to them, and not a deferred one that may still fail (audit 2026-12-07 M8)
                     if let giftFor, let txId, !txId.isEmpty,
@@ -3854,6 +5017,29 @@ struct ChatDetailView: View {
                         GiftRequestManager.shared.answer(request.id, .gifted(sompi: amountSompi, txId: txId))
                     }
                     if giftingRequestId == giftFor { giftingRequestId = nil }
+                    // accepted once its sheet closes (M7): this chat, captured; its sheet already gone (the chat swapped),
+                    // at once (audit 2026-12-08-3 M6)
+                    if inFullSheet {
+                        if stillHere, showPaymentSheet, paymentInFullSheet { acceptAfterFullSheet = paidToAddress }
+                        else { chatService.acceptChat(paidToAddress) }
+                    }
+                    guard stillHere else { return }
+                    // sent from the composer: the card and its memo go, the bubble is in the chat
+                    if paymentStaged {
+                        paymentStaged = false
+                        paymentManualUtxos = nil
+                        paymentMaxRequest = UUID()
+                        // the memo went; anything typed since stays (audit 2026-12-08-2 L9)
+                        if messageText.trimmingCharacters(in: .whitespacesAndNewlines) == note {
+                            messageText = ""
+                            chatService.clearDraft(for: contact.address)
+                        } else {
+                            chatService.setDraft(messageText, for: contact.address)
+                        }
+                        showPaymentSheet = false
+                        Haptics.success()
+                        return
+                    }
                     if let txId, !txId.isEmpty {
                         // The swipe-up screen shows Sent with the transaction until Done (it
                         // plays the success haptic itself).
@@ -3873,13 +5059,17 @@ struct ChatDetailView: View {
                 await MainActor.run {
                     // Shown under "Failed" on the swipe-up screen (which plays the error
                     // haptic), and on the form after Try Again.
+                    // another chat on screen now: its own state, untouched (audit 2026-12-08 L8)
+                    guard self.contact.address.lowercased() == paidTo else { return }
                     self.paymentError = displayErrorMessage(error)
+                    // from the composer: said there, the card stays to try again
+                    if paymentStaged { showToast(self.paymentError ?? "", style: .error) }
                     // nothing went out; Try Again goes back to a Review with the fee of today's coins
                     if error is SendFeeChangedError { schedulePaymentFee(for: amountText) }
                 }
             }
             await MainActor.run {
-                isSending = false
+                isSendingPayment = false
             }
         }
     }
@@ -4165,12 +5355,14 @@ struct ChatDetailView: View {
             onDeclineHandshake: nil,
             replyQuote: replyQuote,
             replySenderDisplayName: replyQuote.map { replyDisplayName(for: $0.replyToSender) },
-            onReply: { chatService.startReplyTo(message, in: contact.address) },
+            // K's own rows (gift requests, notes) are this phone's only: nothing to quote, react to or edit on chain
+            // (audit 2026-12-07-3 L6)
+            onReply: giftCard == nil ? { chatService.startReplyTo(message, in: contact.address) } : nil,
             onSelect: { enterSelectMode(with: message.txId) },
             reactions: chatService.reactionsByTxId[message.txId] ?? [],
             myReactorAddress: walletManager.currentWallet?.publicAddress ?? "",
             onShowReactions: { reactionsSheetTarget = ReactionsSheetTarget(txId: message.txId) },
-            onReact: { emoji in
+            onReact: giftCard != nil ? nil : { emoji in
                 let myAddress = walletManager.currentWallet?.publicAddress ?? ""
                 let existing = chatService.reactionsByTxId[message.txId]?.first { $0.reactorAddress == myAddress }
                 let action = existing?.emoji == emoji ? "remove" : "add"
@@ -4181,7 +5373,7 @@ struct ChatDetailView: View {
             onMoreReactions: { emojiPickerTarget = IdentifiedTxId(id: message.txId) },
             isEdited: edit != nil,
             onEdit: (message.isOutgoing && message.messageType == .contextual && message.deliveryStatus == .sent
-                     && MessageEditCodec.isEditable(message.content) && chessEnvelope == nil)
+                     && MessageEditCodec.isEditable(message.content) && chessEnvelope == nil && giftCard == nil)
                 ? { beginEdit(message) } : nil,
             activeQuickReactionMessageId: $activeQuickReactionMessageId,
             onJumpToReply: replyQuote != nil ? { pendingJumpToTxId = replyQuote?.replyToId } : nil,
@@ -4473,6 +5665,8 @@ struct ChatDetailView: View {
         // A long voice note's Retry resends only its failed parts, in order.
         let failedParts = derived().voiceGroups.groupsByAnchorId[message.id]?.parts
             .filter { $0.isOutgoing && $0.deliveryStatus == .failed }
+        // never while something else is going out (audit 2026-12-08-2 H1)
+        guard !isSending, !isSendingPayment else { return }
         Task { @MainActor in
             isSending = true
             defer { isSending = false }
@@ -4494,17 +5688,27 @@ struct ChatDetailView: View {
         let setting = settingsViewModel.settings.showFeeEstimate
         switch inputMode {
         case .message:
-            // An on-chain photo's fee is chosen in the quality sheet at Send.
-            if pendingPhotoImage != nil { return setting && photoViaNextcloud }
+            // a photo's or a voice note's fee always shows, whatever the setting (owner, 2026-12-08)
+            if pendingPhotoImage != nil { return true }
             return setting && composerHasText
         case .audio:
             guard isRecording || isEncodingAudio || recordedAudioPreviewURL != nil else { return false }
-            return setting || !voiceViaNextcloud
+            return true
         }
     }
 
     private var shouldShowComposerHelperRow: Bool {
-        shouldShowFeeBubble
+        shouldShowFeeBubble || stagedPaymentShown || stagedTokenShown
+    }
+
+    /// A payment is in progress: its steps (not the message fee panel's) or one staged (audit 2026-12-08-2 L8).
+    private var paymentFlowActive: Bool {
+        paymentStaged || (showPaymentSheet && paymentStep != .messageFee && paymentStep != .messageFeeEdit)
+    }
+
+    /// The staged payment is what the composer shows: text mode with no photo over it (audit 2026-12-08 H2).
+    private var stagedPaymentShown: Bool {
+        paymentStaged && inputMode == .message && pendingPhotoImage == nil
     }
 
     /// Fee pill Save. Above MessageFeeLimit.maxSompi it refuses; above warnSompi it asks first.
@@ -4524,6 +5728,7 @@ struct ChatDetailView: View {
 
     private func applyFeeOverride(_ sompi: UInt64) {
         feeOverrideSompi = sompi
+        textFeeScale = 1
         scheduleFeeEstimate(for: messageText, force: true)
     }
 
@@ -4609,7 +5814,7 @@ struct ChatDetailView: View {
 
     private func schedulePaymentFee(for text: String) {
         paymentFeeTask?.cancel()
-        guard showPaymentSheet else { return }
+        guard paymentFlowActive else { return }
 
         let normalized = text.replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespacesAndNewlines)
         let amountSompi = parseAmountSompi(normalized)
@@ -4840,6 +6045,10 @@ struct ChatDetailView: View {
         pendingPhotoImage = nil
         pendingPhotoOriginalData = nil
         pendingPhotoIsGIF = false
+        pendingPhotoTier = nil
+        photoFeeScale = 1
+        sendAfterQuality = false
+        messageFeeTier = .normal
         gifPickerRequested = false
         photoPickerItem = nil
         nextcloudPhotoRequested = false
@@ -4874,6 +6083,9 @@ struct ChatDetailView: View {
         schedulePhotoFeeEstimate()
         if photoViaNextcloud {
             startNextcloudPhotoUpload(for: image)
+        } else {
+            // on chain: its quality now, then it waits in the bubble (owner, 2026-12-08)
+            askPhotoQuality()
         }
         return true
     }
@@ -4910,8 +6122,99 @@ struct ChatDetailView: View {
         return true
     }
 
-    private func sendPendingPhoto(tier: PhotoTier = .low) {
-        Task { await sendPendingPhotoAsync(tier: tier) }
+    private func sendPendingPhoto(tier: PhotoTier = .low, feeScale: Double = 1) {
+        Task { await sendPendingPhotoAsync(tier: tier, feeScale: feeScale) }
+    }
+
+    /// A photo going on chain: its quality now, before anything else (Low until one is picked).
+    private func askPhotoQuality() {
+        pendingPhotoTier = .low
+        photoFeeScale = 1
+        messageFeeTier = .normal
+        preparePhotoTiers()
+        // once the photo picker has gone
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            // never over a send already going (audit 2026-12-08 L6)
+            if pendingPhotoImage != nil, pendingPhotoGoesOnChain, !isSending, !isCompressingPhoto { showPhotoQualitySheet = true }
+        }
+    }
+
+    private func photoQualityPicked(_ tier: PhotoTier) {
+        pendingPhotoTier = tier
+        // a speed picked before: asked again when the new quality's fee passes the limit (audit 2026-12-08-2 M3)
+        if photoFeeScale > 1.0001, let base = photoTierFees[tier], FeeSpeed.needsConfirm(baseSompi: base, scale: photoFeeScale) {
+            pendingHighScale = photoFeeScale
+            photoFeeScale = 1
+            sendAfterQuality = false
+            return
+        }
+        if sendAfterQuality {
+            sendAfterQuality = false
+            sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
+        }
+    }
+
+    /// The on-chain photo's fee at its quality, before its speed; nil while its quality is being prepared.
+    private var photoBaseFeeSompi: UInt64? {
+        pendingPhotoTier.flatMap { photoTierFees[$0] }
+    }
+
+    private var scaledPhotoFeeSompi: UInt64? {
+        photoBaseFeeSompi.map { FeeSpeed.scaled($0, photoFeeScale) }
+    }
+
+    /// The photo in the bubble goes on chain: its quality and fee pills show, and the fee panel is its.
+    private var photoFeeIsAdjustable: Bool {
+        inputMode == .message && pendingPhotoImage != nil && pendingPhotoGoesOnChain
+    }
+
+    /// The quality pill: tap to pick again.
+    private var photoQualityPill: some View {
+        HStack(spacing: 4) {
+            Text(LocalizedStringKey((pendingPhotoTier ?? .low).title))
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .bold))
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundColor(.accentColor)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(glassBackground(cornerRadius: 14))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isSending, !isCompressingPhoto else { return }
+            preparePhotoTiers()
+            showPhotoQualitySheet = true
+        }
+        .accessibilityAddTraits(.isButton)
+    }
+
+    /// The photo's fee at its quality and speed: tap for the speed.
+    private var photoFeePill: some View {
+        HStack(spacing: 6) {
+            if let fee = scaledPhotoFeeSompi {
+                Text(localizedFeeText(fee)).underline()
+            } else {
+                KaspaUnit.text("fee: -------- KAS")
+            }
+        }
+        .font(.caption2)
+        .foregroundColor(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(glassBackground(cornerRadius: 14))
+        .overlay {
+            if scaledPhotoFeeSompi == nil {
+                FeeShimmerOverlay()
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+        }
+        .onTapGesture {
+            guard scaledPhotoFeeSompi != nil, !isSending, !isCompressingPhoto else { return }
+            openMessageFeePanel()
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     /// Compresses the pending photo for every tier off the main thread, so the quality sheet can
@@ -4947,7 +6250,7 @@ struct ChatDetailView: View {
         photoTierData.mapValues { PhotoPolicy.estimatedFeeSompi(bytes: $0.count, forGroup: false) }
     }
 
-    private func sendPendingPhotoAsync(tier: PhotoTier = .low) async {
+    private func sendPendingPhotoAsync(tier: PhotoTier = .low, feeScale: Double = 1) async {
         // the person on screen now: the chat can be swapped for another while this runs
         let contact = contact
         // Guards against double-send: the button stays tappable during the compress+upload
@@ -5032,6 +6335,7 @@ struct ChatDetailView: View {
                 mimeType: gifData != nil ? "image/gif" : "image/jpeg",
                 replyTo: reply,
                 owner: owner,
+                feeScale: feeScale,
                 onShown: shown
             )
         } catch let partsError as MediaPartsSendError {
@@ -5592,7 +6896,8 @@ struct ChatDetailView: View {
                 }
                 if let shareURL {
                     do {
-                        try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: nil, replyTo: reply, owner: owner)
+                        try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: voiceFeeOverride,
+                                                          replyTo: reply, owner: owner)
                         clearSentRecording()
                     } catch {
                         // The chain send itself failed — an on-chain audio envelope would fail
@@ -5609,6 +6914,10 @@ struct ChatDetailView: View {
             // A long note goes as its parts (MESSAGING.md, "Long voice notes (multi-part)"); one
             // of one part's length or less is a single ordinary message.
             let partDatas = try readEncodedParts()
+            // the speed picked in the fee panel, taken now (the composer clears as it shows); a note going on chain
+            // because its Nextcloud upload failed goes at Normal: its speed was checked against the link's fee (audit
+            // 2026-12-08-2 L1)
+            let feeScale = voiceViaNextcloud ? 1 : voiceFeeScale
             recordingFeeTask?.cancel()
             isSending = true
             // out of the composer as soon as it's in the chat, as a photo
@@ -5622,7 +6931,8 @@ struct ChatDetailView: View {
             Task {
                 do {
                     if partDatas.count > 1 {
-                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime, owner: owner, onShown: shown)
+                        try await chatService.sendVoiceNoteParts(to: contact, parts: partDatas, mimeType: mime, owner: owner,
+                                                                 feeScale: feeScale, onShown: shown)
                     } else {
                         try await chatService.sendAudio(
                             to: contact,
@@ -5631,6 +6941,7 @@ struct ChatDetailView: View {
                             mimeType: mime,
                             replyTo: reply,
                             owner: owner,
+                            feeScale: feeScale,
                             onShown: shown
                         )
                     }
@@ -6492,6 +7803,8 @@ struct ChatFundingBanner: View {
         .padding(.top, 4)
         .padding(.bottom, 6)
         .buyKaspaFlow(isPresented: $showBuyKaspa, toChatting: true)
+        // a route elsewhere closes these (audit 2026-12-08-5 L13)
+        .closesOnRoute { showQR = false }
         .fullScreenCover(isPresented: $showQR) {
             NavigationStack {
                 Group {
@@ -6749,6 +8062,22 @@ struct SwipeBackEnabler: UIViewControllerRepresentable {
     }
 }
 
+/// Whether the chat's + panel is looking up the dollar balances (`lookUpDollarBalances`). A class, so
+/// changing it redraws nothing.
+@MainActor
+final class DollarBalanceLookup {
+    var isRunning = false
+    /// The account's Kaspa as last read for the Kaspa row, and whose it is.
+    var kaspaTotal: UInt64? {
+        get { kaspaTotalFor == WalletManager.shared.currentWallet?.publicAddress ? storedKaspaTotal : nil }
+        set { storedKaspaTotal = newValue }
+    }
+    var kaspaTotalFor: String?
+    var kaspaTotalAt: Date?
+    var isReadingKaspa = false
+    private var storedKaspaTotal: UInt64?
+}
+
 private struct RequestAcceptedKey: EnvironmentKey {
     static let defaultValue: ((String) -> Void)? = nil
 }
@@ -6758,5 +8087,35 @@ extension EnvironmentValues {
     var requestAccepted: ((String) -> Void)? {
         get { self[RequestAcceptedKey.self] }
         set { self[RequestAcceptedKey.self] = newValue }
+    }
+}
+
+/// The keyboard's last height, for the chat's Send KAS panel, which takes its place (owner, 2026-12-08).
+@MainActor
+enum KeyboardHeightMemory {
+    private static var last: CGFloat?
+    private static var observer: NSObjectProtocol?
+
+    /// Starts listening, once.
+    static func start() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillShowNotification, object: nil,
+                                                          queue: .main) { note in
+            guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, frame.height > 150 else { return }
+            let height = frame.height
+            Task { @MainActor in last = height }
+        }
+    }
+
+    /// The panel's height above the home indicator: the keyboard's, or a phone's usual one until a keyboard was seen; never
+    /// less than its slim steps need.
+    static var panelHeight: CGFloat {
+        let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows).first(where: \.isKeyWindow)
+        let bottom = window?.safeAreaInsets.bottom ?? 0
+        let screen = window?.bounds.height ?? 800
+        let keyboard = last ?? (screen >= 800 ? 336 : 260)
+        // a little over the keyboard: Cancel and Continue sit under the keypad
+        return max(330, keyboard - bottom + 30)
     }
 }

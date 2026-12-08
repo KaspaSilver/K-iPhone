@@ -970,7 +970,7 @@ extension ChatService {
                shouldAttemptSelfStashDecryption(payloadHex: payloadHex, contactAddress: senderAddress),
                let decrypted = await decryptContextualMessageFromRawPayload(payloadHex, privateKey: privateKey) {
                 let ts = Int64(blockTimeMs > 0 ? blockTimeMs : UInt64(Date().timeIntervalSince1970 * 1000))
-                await addMessageFromPush(txId: txId, sender: senderAddress, content: decrypted, timestamp: ts)
+                await addMessageFromPush(txId: txId, sender: senderAddress, content: decrypted, timestamp: ts, owner: myAddress)
             }
             return true
         }

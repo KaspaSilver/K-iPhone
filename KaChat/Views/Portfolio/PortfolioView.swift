@@ -813,28 +813,31 @@ private struct PortfolioRangePicker: View {
 
     /// YTD is a day count that changes daily, so it is computed when the picker is built.
     /// "All" is `days == 0`: everything CoinGecko has (`days=max`) - Kaspa's whole listed life.
+    /// The range picked, by position (L32).
+    @State private var picked: Int?
+
     private let ranges: [(label: String, days: Int)] = [
         ("1D", 1), ("1W", 7), ("1M", 30), ("3M", 90), ("YTD", PortfolioViewModel.yearToDateDays), ("1Y", 365), ("All", 0)
     ]
 
+    /// The cycle button, as every time switch in K: time frames are never a row of pills (owner, 2026-12-08; audit
+    /// 2026-12-08-4 L29).
     var body: some View {
-        HStack(spacing: 8) {
-            ForEach(ranges, id: \.label) { range in
-                Button {
-                    Haptics.impact(.light)
-                    onChange()
-                    viewModel.setPriceRangeDays(range.days)
-                } label: {
-                    Text(LocalizedStringKey(range.label))
-                        .font(.subheadline).fontWeight(.semibold)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
-                        .background(viewModel.priceRangeDays == range.days ? Color.accentColor.opacity(0.2) : Color.clear)
-                        .foregroundColor(viewModel.priceRangeDays == range.days ? .accentColor : .secondary)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-            }
+        HStack {
+            Spacer()
+            // by position, not day count: YTD can equal 7, 30 or 90 days, and the cycle looped (audit 2026-12-08-5 L32)
+            CycleCapsuleButton(options: Array(ranges.indices),
+                               selection: Binding(get: {
+                                   if let picked, ranges.indices.contains(picked) { return picked }
+                                   return ranges.lastIndex(where: { $0.days == viewModel.priceRangeDays }) ?? ranges.count - 1
+                               }, set: { index in
+                                   picked = index
+                                   onChange()
+                                   viewModel.setPriceRangeDays(ranges[index].days)
+                               }),
+                               title: { ranges[$0].label },
+                               hint: "Switches the time period")
+            Spacer()
         }
     }
 }

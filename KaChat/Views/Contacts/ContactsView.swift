@@ -92,7 +92,7 @@ struct ShareProfileSheet: View {
                 title: ContactsManager.shared.displayName(for: address),
                 address: address,
                 addressLabel: AppLocalization.string("Chatting Address"),
-                notes: [ReceiveNotes.kaspaOnly],
+                notes: [ReceiveNotes.kaspaAndKusdt],
                 icon: { KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 30, contactAddress: address) }
             )
             .safeAreaInset(edge: .bottom) {
@@ -914,7 +914,7 @@ struct ChattingAddressQRView: View {
             balanceLine: showsBalance ? balanceSompi.map(KaspaUnit.groupedAmount) : nil,
             privacyNote: ReceiveNotes.chattingAddress,
             notes: [
-                ReceiveNotes.kaspaOnly,
+                ReceiveNotes.kaspaAndKusdt,
                 // Looked up, not shown verbatim - it read English in every language.
                 ReceiveNote(kind: .info, text: AppLocalization.string(subtitle)),
             ],
@@ -1000,6 +1000,27 @@ struct WithdrawKaspaView: View {
     var onOutcomeUnknown: ((String) -> Void)? = nil
     /// Right before it leaves.
     var onWillSend: (() -> Void)? = nil
+    /// Under a 1:1 chat's composer (owner, 2026-12-08: a chat's + > Send > Kaspa Gift, keyboard-sized as Send Kaspa's):
+    /// slim steps, a tap to send instead of the swipe, and no QR screen at the end: the gift's link goes to the chat
+    /// (`onGiftLink`), then the panel closes (`onClose`).
+    var inlineChat = false
+    var onGiftLink: ((KaspaGiftLink) -> Void)? = nil
+    var onClose: (() -> Void)? = nil
+    /// The chat's guard for this panel: it says when the chat closed the panel (`cancelled`) and reads whether a send runs
+    /// (`isSending`). Set by the chat, never by this view going off screen, which a tab switch does too (audit 2026-12-08-5
+    /// H1).
+    var giftGuard: GiftSendGuard? = nil
+    /// What a send that ended with its panel gone says, for the chat to show (M4).
+    var onGiftNotice: ((String) -> Void)? = nil
+    @State private var ownGuard = GiftSendGuard()
+    private var sendGuard: GiftSendGuard { giftGuard ?? ownGuard }
+    /// The gift's send got no answer: its Review is final (Done), never a second send to the same address (M1).
+    @State private var giftOutcomeUnknown = false
+
+    /// Cancel and Done: the panel's own close in a chat, else this sheet's.
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
     /// A site's send ended "may have been sent" (4002): this sheet sends nothing more. A second
     /// transaction's id would never reach the page (audit 2026-12-01 L6).
     @State private var siteSendSettled = false
@@ -1010,6 +1031,8 @@ struct WithdrawKaspaView: View {
     @State private var ruleHold: WaitingPeriodManager.Hold?
     /// How long they have to open it, or the day picked instead.
     @State private var giftLifetime: TimeInterval? = KaspaGift.usualLifetime
+    /// Expires shows the calendar (a date, not a length).
+    @State private var choosingGiftDate = false
     @State private var giftDay = Self.earliestGiftDay
 
     /// The request this send pays, if any (`paymentRequest`, or one pasted in).
@@ -1236,7 +1259,23 @@ struct WithdrawKaspaView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        if inlineChat {
+            stepsView
+                // whether a send runs, for the chat: it doesn't close the panel under one (audit 2026-12-08-5 M3)
+                .onChange(of: isSending) { sendGuard.isSending = $0 }
+        } else {
+            NavigationStack {
+                stepsView
+                    .toolbar(.hidden, for: .navigationBar)
+            }
+            .sendKaspaSheetSizing()
+            .interactiveDismissDisabled()
+            // a route may close it until something is going out (audit 2026-12-08-5 M2)
+            .idleSendSheet(busy: isSending)
+        }
+    }
+
+    private var stepsView: some View {
             ZStack {
                 switch currentStep {
                 case .recipient:
@@ -1256,7 +1295,6 @@ struct WithdrawKaspaView: View {
                 }
             }
             .ignoresKeyboardWhileSliding(stepSlide)
-            .toolbar(.hidden, for: .navigationBar)
             // The recipient card only shows the lookup; this screen runs it.
             .onChange(of: addressInput) { handleInputChange($0) }
             // coins picked on one address can't pay from another
@@ -1380,16 +1418,13 @@ struct WithdrawKaspaView: View {
                     addressInput = prefillAddress
                 }
             }
-        }
-        .sendKaspaSheetSizing()
-        .interactiveDismissDisabled()
     }
 
     // MARK: Step 1 - To
 
     private var recipientStep: some View {
-        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)), onCancel: { dismiss() },
-                       canContinue: hasValidRecipient) {
+        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)), onCancel: { close() },
+                       canContinue: hasValidRecipient, compact: inlineChat) {
             go(to: afterRecipient)
         } content: {
             ScrollView {
@@ -1422,15 +1457,15 @@ struct WithdrawKaspaView: View {
     private var amountStep: some View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .amount).map { back in { go(to: back) } },
-                       onCancel: { dismiss() }, continueTitle: "Review",
-                       canContinue: canContinueFromAmount) {
+                       onCancel: { close() }, continueTitle: "Review",
+                       canContinue: canContinueFromAmount, compact: inlineChat) {
             // its time counts from now, not from when this opened
             if isGift, !makeGift() { return }
             go(to: .review)
         } content: {
             VStack(spacing: 0) {
                 if isGift {
-                    giftSetup
+                    if inlineChat { giftSetupSlim } else { giftSetup }
                 } else {
                     VStack(spacing: 8) {
                         recipientChip
@@ -1472,7 +1507,8 @@ struct WithdrawKaspaView: View {
                             // a Max still being worked out must not replace what was just typed
                             maxRequest = UUID()
                             isEstimatingMax = false
-                        }
+                        },
+                        compact: inlineChat
                     )
                 }
             }
@@ -1504,97 +1540,134 @@ struct WithdrawKaspaView: View {
 
     // MARK: A gift's setup, its calendar and its QR code
 
-    /// Over the keypad: where the Kaspa leaves from (a tap changes it) and how long there is to open the gift.
-    private var giftSetup: some View {
-        VStack(spacing: 12) {
-            Button {
-                Haptics.impact(.light)
-                go(to: .from)
-            } label: {
-                HStack(spacing: 8) {
-                    Text("From").foregroundColor(.secondary)
-                    Text(verbatim: sourceTitle).fontWeight(.semibold).foregroundColor(.primary).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundColor(.accentColor)
-                }
-                .font(.subheadline)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(sendKaspaGlass(cornerRadius: 18))
-            }
-            .buttonStyle(.plain)
-            VStack(spacing: 8) {
-                Text("How long do they have to open it?")
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                ScrollViewReader { scroller in
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(KaspaGift.lifetimes, id: \.self) { lifetime in
-                            lifetimePill(KaspaGiftText.length(lifetime), isPicked: giftLifetime == lifetime) {
-                                giftLifetime = lifetime
-                                makeGift()
-                            }
-                            .id(lifetime)
-                        }
-                        lifetimePill(giftLifetime == nil ? KaspaGiftText.shortDay(gift?.link.expiresAt ?? UInt64(giftExpiry.timeIntervalSince1970) * 1000)
-                                     : AppLocalization.string("Choose a Date"), isPicked: giftLifetime == nil) {
-                            // no date picked yet: the calendar opens on today (owner, 2026-12-04)
-                            if giftLifetime != nil { giftDay = Self.earliestGiftDay }
-                            go(to: .expiry)
-                        }
-                        .id(TimeInterval(0))
-                    }
-                    .padding(.horizontal, 20)
-                }
-                // the one picked in view, whichever it is
-                .onAppear { scroller.scrollTo(giftLifetime ?? 0, anchor: .center) }
-                }
-            }
-        }
-        .padding(.top, 4)
+    /// Over the keypad: where the Kaspa leaves from and when the gift expires, a pill each; a tap on either goes to its own
+    /// step and back (owner, 2026-12-08: time frames are never a row of pills).
+    private var giftSetupSlim: some View {
+        giftPills(compact: true)
+            .padding(.top, 4)
     }
 
-    private func lifetimePill(_ title: String, isPicked: Bool, action: @escaping () -> Void) -> some View {
+    private var giftSetup: some View {
+        giftPills(compact: false)
+            .padding(.top, 4)
+    }
+
+    private func giftPills(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            giftSetupPill(label: "From", value: sourceTitle, compact: compact) { go(to: .from) }
+            giftSetupPill(label: "Expires", value: giftExpiryTitle, compact: compact) {
+                // the calendar open when a date is what's picked
+                choosingGiftDate = giftLifetime == nil
+                go(to: .expiry)
+            }
+        }
+        .padding(.horizontal, 16)
+    }
+
+    /// What the Expires pill says: the length picked, or the date.
+    private var giftExpiryTitle: String {
+        if let giftLifetime { return KaspaGiftText.length(giftLifetime) }
+        return KaspaGiftText.shortDay(gift?.link.expiresAt ?? UInt64(giftExpiry.timeIntervalSince1970) * 1000)
+    }
+
+    private func giftSetupPill(label: LocalizedStringKey, value: String, compact: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            HStack(spacing: 6) {
+                Text(label).foregroundColor(.secondary)
+                Text(verbatim: value).fontWeight(.semibold).foregroundColor(.primary).lineLimit(1).minimumScaleFactor(0.8)
+                Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundColor(.accentColor)
+            }
+            .font(compact ? .caption : .subheadline)
+            .padding(.horizontal, compact ? 12 : 14)
+            .padding(.vertical, compact ? 8 : 9)
+            .background(sendKaspaGlass(cornerRadius: compact ? 16 : 18))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// One of Expires' choices, a row with a check on the one picked.
+    private func expiryRow(_ title: String, isPicked: Bool, action: @escaping () -> Void) -> some View {
         Button {
             Haptics.selection()
-            withAnimation(.easeInOut(duration: 0.2)) { action() }
+            action()
         } label: {
-            Text(verbatim: title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundColor(isPicked ? .black : .primary)
-                .lineLimit(1)
-                .padding(.vertical, 9)
-                .padding(.horizontal, 14)
-                .background(Capsule().fill(isPicked ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.regularMaterial)))
-                .overlay(Capsule().stroke(Color.accentColor.opacity(isPicked ? 0 : 0.35), lineWidth: 1))
+            HStack(spacing: 12) {
+                Text(verbatim: title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                Spacer(minLength: 8)
+                if isPicked {
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundColor(.accentColor)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(height: inlineChat ? 42 : 48)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(.regularMaterial)
+                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(isPicked ? Color.accentColor : Color.white.opacity(0.12), lineWidth: isPicked ? 1.5 : 0.8))
+            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isPicked ? .isSelected : [])
     }
 
+    /// Expires: each length a row, picked and back to the amount; Choose a Date opens the calendar here, Done takes it.
     private var expiryStep: some View {
-        SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
-                       onBack: { go(to: .amount) }, onCancel: { dismiss() }, canContinue: true) {
-            giftLifetime = nil
-            makeGift()
+        SendStepScreen(title: Text("Expires"),
+                       onBack: {
+                           // Back keeps what was set: a date moved on the calendar isn't taken (audit 2026-12-08-4 L11)
+                           if giftLifetime == nil, let gift {
+                               giftDay = Date(timeIntervalSince1970: Double(gift.link.expiresAt) / 1000)
+                           }
+                           go(to: .amount)
+                       }, onCancel: { close() }, continueTitle: "Done", canContinue: true,
+                       compact: inlineChat) {
+            if choosingGiftDate {
+                giftLifetime = nil
+                makeGift()
+            }
             go(to: .amount)
         } content: {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    SendStepQuestion(text: "How long do they have to open it?")
-                    QuarterHourCalendar(date: $giftDay, range: Self.earliestGiftDay...Date().addingTimeInterval(KaspaGift.longest))
-                        .padding(10)
-                        .background(sendKaspaGlass(cornerRadius: 16))
-                    // the calendar is when it ends, not now
-                    if let ends = KaspaGiftManager.shared.freeExpiry(from: pickedGiftDay) {
-                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(Self.yoursAgain(ends))))
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 8) {
+                    if !inlineChat { SendStepQuestion(text: "How long do they have to open it?") }
+                    ForEach(KaspaGift.lifetimes, id: \.self) { lifetime in
+                        expiryRow(KaspaGiftText.length(lifetime), isPicked: !choosingGiftDate && giftLifetime == lifetime) {
+                            choosingGiftDate = false
+                            giftLifetime = lifetime
+                            makeGift()
+                            go(to: .amount)
+                        }
+                    }
+                    expiryRow(AppLocalization.string("Choose a Date"), isPicked: choosingGiftDate) {
+                        guard !choosingGiftDate else { return }
+                        // no date picked yet: the calendar opens on today (owner, 2026-12-04)
+                        if giftLifetime != nil { giftDay = Self.earliestGiftDay }
+                        withAnimation(.easeInOut(duration: 0.2)) { choosingGiftDate = true }
+                    }
+                    if choosingGiftDate {
+                        QuarterHourCalendar(date: $giftDay, range: Self.earliestGiftDay...Date().addingTimeInterval(KaspaGift.longest))
+                            .padding(10)
+                            .background(sendKaspaGlass(cornerRadius: 16))
+                        // the calendar is when it ends, not now
+                        if let ends = KaspaGiftManager.shared.freeExpiry(from: pickedGiftDay) {
+                            Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."), KaspaGiftText.day(Self.yoursAgain(ends))))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
+                .padding(.horizontal, 16)
+                .padding(.top, inlineChat ? 6 : 12)
                 .padding(.bottom, 24)
             }
         }
@@ -1640,7 +1713,7 @@ struct WithdrawKaspaView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         KaspaGiftQR(link: gift.link)
-                        Text("You'll find it again in Wallet > Kaspa Gifts.")
+                        Text("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -1653,7 +1726,7 @@ struct WithdrawKaspaView: View {
         .qrScreenBackground()
         .safeAreaInset(edge: .bottom) {
             SendContinueButton(title: "Done", isEnabled: true) {
-                dismiss()
+                close()
                 onComplete?()
             }
         }
@@ -1666,8 +1739,8 @@ struct WithdrawKaspaView: View {
     private var fromStep: some View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .from).map { back in { go(to: back) } },
-                       onCancel: { dismiss() },
-                       canContinue: !(choosingFrom && source == .chatting)) {
+                       onCancel: { close() },
+                       canContinue: !(choosingFrom && source == .chatting), compact: inlineChat) {
             go(to: .amount)
         } content: {
             ScrollView {
@@ -1737,10 +1810,77 @@ struct WithdrawKaspaView: View {
 
     // MARK: Step 4 - Review
 
+    @ViewBuilder
     private var reviewStep: some View {
+        if inlineChat { inlineReviewStep } else { swipeReviewStep }
+    }
+
+    /// A chat's panel: what the gift is and costs, and Send, a tap, as a staged payment's (owner, 2026-12-08).
+    private var inlineReviewStep: some View {
+        SendStepScreen(title: Text("Review"),
+                       // while it sends, nothing that would make another gift or leave it (audit 2026-12-08-4 H1)
+                       onBack: isSending || giftOutcomeUnknown ? nil : backStep(from: .review).map { back in { go(to: back) } },
+                       onCancel: { close() }, continueTitle: giftOutcomeUnknown ? "Done" : "Send",
+                       canContinue: giftOutcomeUnknown || (canSend && !isSending), compact: true, isBusy: isSending) {
+            // an answer lost: final, never sent again here (M1)
+            if giftOutcomeUnknown { close() } else { send() }
+        } content: {
+            ScrollView {
+                VStack(spacing: 10) {
+                    reviewAmount
+                    if let gift {
+                        Text(verbatim: String(format: AppLocalization.string("Not opened by %@, it's yours again."),
+                                              KaspaGiftText.day(Self.yoursAgain(gift.link.expiresAt))))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack {
+                        Text("Network Fee").foregroundColor(.secondary)
+                        Spacer()
+                        if isEstimatingFee {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(verbatim: totalFeeSompi.map { KaspaUnit.amount($0) } ?? "--").monospacedDigit()
+                        }
+                    }
+                    .font(.subheadline)
+                    // a quantum source's coins left behind the key it reveals, as the full Review says (L12)
+                    if coinsLeftBehind > 0 {
+                        Text(String(format: AppLocalization.string("This address holds more coins than one transaction can spend: %lld stay behind the key this send puts on chain. Send them on in another transaction right after."),
+                                    locale: AppLocalization.locale, Int64(coinsLeftBehind)))
+                            .font(.caption)
+                            .foregroundColor(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if isSending {
+                        ProgressView().controlSize(.small)
+                    }
+                    if giftOutcomeUnknown {
+                        Text("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    if let message = errorMessage ?? feeError {
+                        Text(verbatim: message)
+                            .font(.caption)
+                            .foregroundColor(.red)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
+            }
+        }
+    }
+
+    private var swipeReviewStep: some View {
         SwipeUpToSendScrollView(
             screenTitle: isCompoundMode ? "Compound UTXOs" : "Review",
-            onCancel: { dismiss() },
+            onCancel: { close() },
             onBack: backStep(from: .review).map { back in { go(to: back) } },
             title: isCompoundMode ? "Swipe up to Consolidate" : "Swipe up to Send",
             isBusy: isSending,
@@ -1753,7 +1893,7 @@ struct WithdrawKaspaView: View {
             outcome: ruleHold.map { AnyView(WaitingPeriodOutcome(hold: $0)) },
             onDone: {
                 sentTransaction = nil
-                dismiss()
+                close()
                 onComplete?()
             },
             action: send
@@ -1819,7 +1959,7 @@ struct WithdrawKaspaView: View {
                 }
 
                 if let rule {
-                    ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule)))
+                    ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants."), WaitingPeriodText.length(rule)))
                 } else if isForInvites {
                     ruleNote(AppLocalization.string("It becomes invites for new people. Nobody can take it out again, and that goes for you too."))
                 } else if recipientIsFixed, fixedRecipient == .waitingPeriod {
@@ -2189,9 +2329,15 @@ struct WithdrawKaspaView: View {
         guard !isGift || gift != nil else { return }
         // left on the Review until a gift for a few minutes was nearly over: its time starts again, before the check
         // below, so the new address is checked too (audit 2026-12-06 L13)
-        if !giftAddressChecked, let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2,
-           !makeGift() {
-            return
+        if !giftAddressChecked, let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2 {
+            // a date picked is picked again (L11)
+            if giftLifetime == nil {
+                choosingGiftDate = true
+                giftDay = Self.earliestGiftDay
+                go(to: .expiry)
+                return
+            }
+            if !makeGift() { return }
         }
         // and never to one with a history (audit 2026-12-05 M1, L1): another phone of this account, or a reinstall, may have
         // given one for the same moment. Checked once, then the send goes on with it, or a new one.
@@ -2221,6 +2367,13 @@ struct WithdrawKaspaView: View {
                     }
                     draft = next
                 }
+                // the panel closed by the chat while it checked: nothing goes (audit 2026-12-08-4 H2), and nothing is left
+                // spinning (2026-12-08-5 H1)
+                guard !sendGuard.cancelled else {
+                    isSending = false
+                    sendGuard.isSending = false
+                    return
+                }
                 isSending = false
                 if let problem {
                     Haptics.error()
@@ -2248,6 +2401,14 @@ struct WithdrawKaspaView: View {
         // address goes through the check above first (audit 2026-12-06 L13)
         if let gift, Double(gift.link.expiresAt) / 1000 < Date().timeIntervalSince1970 + KaspaGift.shortest / 2 {
             isSending = false
+            // a date picked: its time is the person's, so it's picked again, never moved and sent unseen (audit
+            // 2026-12-08-4 L11); a length counts from now
+            if giftLifetime == nil {
+                choosingGiftDate = true
+                giftDay = Self.earliestGiftDay
+                go(to: .expiry)
+                return
+            }
             if makeGift() { send() }
             return
         }
@@ -2274,7 +2435,18 @@ struct WithdrawKaspaView: View {
             }
             return
         }
-        if let gift { KaspaGiftManager.shared.willSend(gift, amountSompi: amountSompi) }
+        // the gift this send funds, kept: Back, Review or Expires make a new draft meanwhile, and its link would be handed
+        // over in place of this one (audit 2026-12-08-4 H1)
+        let sendingGift = gift
+        if let sendingGift { KaspaGiftManager.shared.willSend(sendingGift, amountSompi: amountSompi) }
+        // what's left on the Chatting Address after it: too little to send a message, the link shows here as a QR code
+        // instead of waiting in a composer that can't send it (M9)
+        // the Chatting Address's balance now, not when the panel opened (audit 2026-12-08-5 L6)
+        let chattingNow = WalletManager.shared.currentWallet?.balanceSompi ?? sourceBalanceSompi ?? 0
+        let leavesChatTooLittle = source == .chatting
+            && chattingNow < amountSompi.addingSaturated(expectedFee ?? 0).addingSaturated(1_000_000)
+        let guardRef = sendGuard
+        guardRef.isSending = true
         onWillSend?()
         Task {
             do {
@@ -2295,7 +2467,7 @@ struct WithdrawKaspaView: View {
                     guard let paid, !paid.isEmpty else {
                         await MainActor.run {
                             isSending = false
-                            dismiss()
+                            close()
                             onComplete?()
                         }
                         return
@@ -2308,9 +2480,26 @@ struct WithdrawKaspaView: View {
                 }
                 await MainActor.run {
                     isSending = false
+                    guardRef.isSending = false
                     onSent?(txId)
-                    if let gift {
-                        KaspaGiftManager.shared.didSend(gift, txId: txId)
+                    if let sendingGift {
+                        KaspaGiftManager.shared.didSend(sendingGift, txId: txId)
+                        gift = sendingGift
+                        // in a chat: its link goes to the chat from here, whether or not the panel is still up (H2). The panel
+                        // gone, nothing here is shown and nothing is closed: a newer panel may be up (audit 2026-12-08-5 M4)
+                        if inlineChat, guardRef.cancelled {
+                            if leavesChatTooLittle {
+                                onGiftNotice?(AppLocalization.string("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts."))
+                            } else {
+                                onGiftLink?(sendingGift.link)
+                            }
+                            return
+                        }
+                        if inlineChat, !leavesChatTooLittle {
+                            onGiftLink?(sendingGift.link)
+                            close()
+                            return
+                        }
                         // straight to its QR code and link, no Sent in between
                         go(to: .link)
                         return
@@ -2325,6 +2514,15 @@ struct WithdrawKaspaView: View {
             } catch {
                 await MainActor.run {
                     isSending = false
+                    guardRef.isSending = false
+                    // the panel gone: the chat says what happened (audit 2026-12-08-5 M4)
+                    if inlineChat, guardRef.cancelled {
+                        if let sendingGift, error is SendOutcomeUnknownError { KaspaGiftManager.shared.didLose(sendingGift) }
+                        onGiftNotice?(error is SendOutcomeUnknownError
+                            ? SendOutcomeUnknownError.message + "\n" + AppLocalization.string("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
+                            : UserFacingError.message(for: error))
+                        return
+                    }
                     if let unknown = error as? SendOutcomeUnknownError {
                         // exactly this sentence: the sending screen then reads "Not confirmed"
                         // ("check your balance before sending again") with Done, which closes,
@@ -2334,7 +2532,10 @@ struct WithdrawKaspaView: View {
                         if siteHost != nil { siteSendSettled = true }
                         onOutcomeUnknown?(unknown.txId)
                         // its address says whether it went; the message follows if it did
-                        if let gift { KaspaGiftManager.shared.didLose(gift) }
+                        if let sendingGift {
+                            KaspaGiftManager.shared.didLose(sendingGift)
+                            giftOutcomeUnknown = true
+                        }
                     } else {
                         errorMessage = UserFacingError.message(for: error)
                     }
@@ -2344,6 +2545,15 @@ struct WithdrawKaspaView: View {
             }
         }
     }
+}
+
+/// Whether a chat's gift panel went away while its send was being checked (`WithdrawKaspaView`): a reference, so the
+/// check's Task sees it once the view is gone (audit 2026-12-08-4 H2).
+final class GiftSendGuard {
+    /// The chat closed the panel: nothing waiting to send goes, and the outcome is the chat's to show.
+    var cancelled = false
+    /// A send (its address check included) runs.
+    var isSending = false
 }
 
 enum ProfileQRCodeCache {
@@ -2411,8 +2621,8 @@ enum ProfileQRCodeCache {
 // MARK: - Profile Help screen
 
 /// All the app's guides in one place, reached from Settings > Help & About: the first-run Welcome
-/// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names
-/// guide (back 2026-11-21; its kUSDT Guide went with Trestly, 2026-12-07).
+/// Guide, replayed through the Settings screen's own cover (callback), and KaPay's .kachat Names and kUSDT
+/// guides (back 2026-11-21).
 struct HelpGuidesSection: View {
     let onWelcomeGuide: () -> Void
     /// KaPay's .kachat Names Guide (back 2026-11-21 with the .kachat market), full screen.
@@ -2427,7 +2637,7 @@ struct HelpGuidesSection: View {
                 ) {
                     onWelcomeGuide()
                 }
-                // KaPay's guide (2026-11-21, all-in-one)
+                // KaPay's two guides (2026-11-21, all-in-one)
                 helpRow(
                     icon: "person.text.rectangle",
                     title: ".kachat Names Guide",
@@ -2437,6 +2647,13 @@ struct HelpGuidesSection: View {
                 }
                 .fullScreenCover(isPresented: $showKachatSetupGuide) {
                     KachatSetupGuideView { showKachatSetupGuide = false }
+                }
+                NavigationLink {
+                    TokenGuideView()
+                } label: {
+                    helpRowLabel(icon: "dollarsign.circle", title: "kUSDT Guide",
+                                 subtitle: "What kUSDT is, where it lives, and how sending and swapping work.",
+                                 showsChevron: false)
                 }
             }
     }
@@ -2603,8 +2820,8 @@ struct TestnetFaucetClaimButton: View {
 }
 
 /// The page's reload, for the refresh button at the top right of every in-app website (owner,
-/// 2026-11-26): `InAppBrowserScreen` (Websites, Kasshi, the explorer, the faucet). The web view
-/// registers itself when it's made.
+/// 2026-11-26): `InAppBrowserScreen` (Websites, Kasshi, the explorer, the faucet) and
+/// `TrestlyWebView` (Trestly, Buy Kaspa). The web view registers itself when it's made.
 @MainActor
 final class WebPageReloader: ObservableObject {
     weak var webView: WKWebView?

@@ -76,6 +76,12 @@ struct UTXO {
     /// KIP-20 covenant id the UTXO carries (hex), nil for a plain UTXO or when the source does
     /// not report it (the REST fallback). Set from gRPC `RpcUtxoEntry.covenant_id`.
     var covenantId: String? = nil
+    /// Read from the REST API, which doesn't say whether a coin is covenant-bound (a kUSDT coin, say): shown in balances,
+    /// never spent (audit 2026-12-07-3 M6).
+    var fromRest = false
+
+    /// Spendable in a plain send, message or record: no covenant, and known not to have one.
+    var isPlainSpendable: Bool { covenantId == nil && !fromRest }
 
     struct Outpoint {
         let transactionId: String

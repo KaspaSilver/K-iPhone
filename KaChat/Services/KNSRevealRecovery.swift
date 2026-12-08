@@ -156,7 +156,7 @@ enum KNSRevealRecovery {
         }
         guard let ownerKey else { return false }
         do {
-            let utxos = try await NodePoolService.shared.getUtxosByAddresses([reveal.commitAddress])
+            let utxos = try await NodePoolService.shared.getUtxosByAddresses([reveal.commitAddress], allowRestFallback: false)
             guard utxos.contains(where: {
                 $0.outpoint.transactionId == reveal.commitTxId && $0.outpoint.index == reveal.commitOutputIndex
             }) else {

@@ -441,6 +441,23 @@ final class GroupStore {
     }
 
     /// `status`: `.failed`, or `.warning` (Not confirmed) for a send whose outcome is unknown.
+    /// A retry sealed the pending row again (a new msg id, maybe a new epoch): the row says what went, so the delivered copy
+    /// settles it instead of showing beside it (audit 2026-12-08-3 M12).
+    func resealPendingMessage(pendingId: String, epoch: UInt64, msgIdHex: String, contentEncrypted: Data) {
+        guard isLoaded else { return }
+        let context = viewContext
+        context.performAndWait {
+            let request = NSFetchRequest<CDGroupMessage>(entityName: CDGroupMessage.entityName)
+            request.predicate = NSPredicate(format: "txId == %@", pendingId)
+            request.fetchLimit = 1
+            guard let message = (try? context.fetch(request))?.first else { return }
+            message.epoch = Int64(epoch)
+            message.msgIdHex = msgIdHex
+            message.contentEncrypted = contentEncrypted
+            save(context)
+        }
+    }
+
     func markMessageFailed(pendingId: String, status: ChatMessage.DeliveryStatus = .failed) {
         let context = viewContext
         context.performAndWait {

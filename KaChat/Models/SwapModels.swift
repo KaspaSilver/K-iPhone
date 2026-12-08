@@ -1,7 +1,8 @@
 import Foundation
 
 /// One side of a swap pair — ChangeNOW addresses currencies by (ticker, network) since some
-/// tickers exist on more than one chain. Mirrors Android's SwapModels.kt.
+/// tickers exist on more than one chain. Mirrors Android's SwapModels.kt. kUSDT is the one coin
+/// that isn't ChangeNOW's: it goes through Trestly (`isTrestly`).
 struct SwapCoin: Equatable, Hashable {
     let ticker: String
     let network: String
@@ -10,6 +11,13 @@ struct SwapCoin: Equatable, Hashable {
     /// Kaspa itself — always one side of every swap this app can do. Verified against
     /// ChangeNOW's live /v2/exchange/currencies list: ticker "kas", network "kas".
     static let kas = SwapCoin(ticker: "kas", network: "kas", displayName: "Kaspa")
+
+    /// kUSDT on Kaspa: swapped natively through Trestly's pool (`TrestlyTrade`), never through
+    /// ChangeNOW (which doesn't list it). First in the coin picker.
+    static let kusdt = SwapCoin(ticker: "kusdt", network: "kaspa-trestly", displayName: "kUSDT (Kaspa)")
+
+    /// Swapped through Trestly's pool on Kaspa rather than ChangeNOW.
+    var isTrestly: Bool { self == .kusdt }
 
     /// A coin whose addresses are shared (ChangeNOW's own deposit address, an exchange's) and
     /// tell payments apart by a tag sent with them: XRP's destination tag. ChangeNOW's deposit
@@ -105,9 +113,9 @@ struct SwapTransaction: Codable, Identifiable, Equatable {
     /// The tag (destination tag / memo) the payout goes out with, when one was given.
     var payoutExtraId: String? = nil
     /// Who ran it: nil for ChangeNOW (every swap saved before 2026-11-27), "trestly" for a kUSDT
-    /// swap through Trestly's pool on Kaspa (2026-11-27 until Trestly closed, 2026-12-07: still
-    /// shown in Buy/Sell History). A Trestly swap's `id` is its Kaspa transaction id, both
-    /// addresses are the one it traded from, and ChangeNOW is never asked about it.
+    /// swap through Trestly's pool on Kaspa (owner, 2026-11-27: kUSDT swaps go in Buy/Sell History
+    /// too). A Trestly swap's `id` is its Kaspa transaction id, both addresses are the one it
+    /// traded from, and ChangeNOW is never asked about it.
     var provider: String? = nil
 
     var isTrestly: Bool { provider == SwapTransaction.trestly }
@@ -117,14 +125,4 @@ struct SwapTransaction: Codable, Identifiable, Equatable {
     static func displayTicker(_ ticker: String) -> String {
         ticker.lowercased() == "kusdt" ? "kUSDT" : ticker.uppercased()
     }
-}
-
-/// One of K's own addresses a sale pays from (Swap's From row): Send KAS from K sends from it,
-/// and ChangeNOW refunds to it when it's a regular one.
-struct SwapAddress: Identifiable, Equatable {
-    let label: String
-    let address: String
-    /// nil: the Chatting Address; else the spending slot.
-    let spendingIndex: Int?
-    var id: String { address }
 }

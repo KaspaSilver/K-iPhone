@@ -148,8 +148,10 @@ struct GiftLinkQR: View {
     }
 }
 
-/// Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07): every gift given, and how much Kaspa is still out there waiting to be opened.
+/// Kaspa Gifts, under Kaspa Hub > Covenants (owner, 2026-12-07): every gift given, and how much Kaspa is still out there waiting to be opened.
 struct KaspaGiftsView: View {
+    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
+    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var manager = KaspaGiftManager.shared
     @EnvironmentObject private var walletManager: WalletManager
     @State private var isGiving = false
@@ -187,6 +189,12 @@ struct KaspaGiftsView: View {
             }
         }
         .sheet(isPresented: $isReceiving) { KaspaGiftReceiveView() }
+        // left for another tab or section (Covenants is kept alive): its sheets go, or they covered the screen a route
+        // opened (audit 2026-12-07-3 L17). A gift being sent goes on; its QR is on its row.
+        .onHubSectionLeft {
+            isGiving = false
+            isReceiving = false
+        }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 button("Send", icon: "arrow.up", isFilled: true) { isGiving = true }
@@ -196,11 +204,13 @@ struct KaspaGiftsView: View {
             .padding(.vertical, 8)
             .background(.bar)
         }
-        .task {
+        .task(id: hubHidden) {
+            guard !hubHidden else { return }
             manager.load()
             while !Task.isCancelled {
                 await manager.run()
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                // the foreground beat, as every poll (audit 2026-12-07-2 L4)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 3)
             }
         }
     }
@@ -221,9 +231,13 @@ struct KaspaGiftsView: View {
     }
 }
 
-/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07;
+/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts, under Kaspa Hub > Covenants (owner, 2026-12-07;
 /// on the Referral Link screen for a day before). Tap one for its QR code again and Take It Back.
 struct GivenGiftsSection: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
+    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
+    @Environment(\.hubSectionHidden) private var hubHidden
     /// Embedded on a screen that doesn't run the gifts itself: load them and keep them current while it shows.
     var keepsCurrent = true
     @ObservedObject private var manager = KaspaGiftManager.shared
@@ -268,12 +282,13 @@ struct GivenGiftsSection: View {
             }
         }
         .sheet(item: $opened) { KaspaGiftDetailView(address: $0.address) }
-        .task {
-            guard keepsCurrent else { return }
+        .onHubSectionLeft { opened = nil }
+        .task(id: hubHidden) {
+            guard keepsCurrent, !hubHidden else { return }
             manager.load()
             while !Task.isCancelled {
                 await manager.run()
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 3)
             }
         }
     }
@@ -314,6 +329,8 @@ struct GivenGiftsSection: View {
 
 /// One gift given: its QR code and link again for as long as it opens something, and taking it back early.
 private struct KaspaGiftDetailView: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     let address: String
     @ObservedObject private var manager = KaspaGiftManager.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
@@ -462,7 +479,7 @@ extension KaspaGiftText {
     @MainActor
     static func line(_ gift: KaspaGiftManager.Given, _ state: KaspaGiftManager.State) -> String {
         switch state {
-        case .unknown: return AppLocalization.string("Checking…")
+        case .unknown: return NodeAnswerWatch.checking
         case .empty: return AppLocalization.string("On its way…")
         case .waiting:
             if KaspaGiftManager.shared.isExpired(gift.expiresAt) { return AppLocalization.string("Not opened. It's coming back to you.") }
@@ -478,6 +495,8 @@ extension KaspaGiftText {
 /// A gift link tapped anywhere, or its QR code scanned: the gift, and Open. The one who made it can take it back here
 /// before its day.
 struct KaspaGiftLinkView: View {
+    /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
+    @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
     let link: KaspaGiftLink
     /// Inside the Welcome Guide (owner, 2026-12-05): its buttons go on with the guide instead of closing it. True when
     /// it was left without being opened.
@@ -588,7 +607,7 @@ struct KaspaGiftLinkView: View {
 
     private func line(_ state: KaspaGiftManager.State) -> String {
         switch state {
-        case .unknown: return AppLocalization.string("Checking…")
+        case .unknown: return NodeAnswerWatch.checking
         case .empty: return AppLocalization.string("This gift is still on its way. Give it a moment.")
         case .waiting:
             if isOwn { return AppLocalization.string("This is your own gift link. Nobody has opened it yet.") }
@@ -656,6 +675,10 @@ struct KaspaGiftLinkPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $shown) { GiftOrInviteView(link: $0) }
+            // another route: it doesn't stay over what that opens (audit 2026-12-08-4 M7)
+            .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
+                if TabSheets.canClose { shown = nil }
+            }
             .onAppear { take() }
             .onChange(of: router.pending) { _ in take() }
             .onChange(of: isHeld) { _ in take() }
@@ -667,7 +690,7 @@ struct KaspaGiftLinkPresenter: ViewModifier {
         guard !isHeld, !WalletManager.shared.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
               let link = router.pending else { return }
         // a post, profile or search over the tabs would sit on top of it (audit 2026-12-04 M11)
-        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+        KaPostsDeepLink.routeOut()
         // whatever is closing has gone by then. The link stays pending until it's shown (audit 2026-12-06 M14).
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
             let router = KaspaGiftLinkRouter.shared
@@ -675,25 +698,12 @@ struct KaspaGiftLinkPresenter: ViewModifier {
             router.pending = nil
             // a sheet already up (a link tapped in Message Requests): SwiftUI shows nothing over it, and the link was
             // lost. Over the top one instead.
-            if let top = Self.sheetOnTop() {
-                let host = UIHostingController(rootView: GiftOrInviteView(link: link)
-                    .environmentObject(WalletManager.shared)
-                    .preferredColorScheme(.dark))
-                top.present(host, animated: true)
+            if let top = TopSheet.current() {
+                // a real sheet over it, so its own Done and dismissing work (audit 2026-12-08 L30)
+                TopSheet.present(GiftOrInviteView(link: link).environmentObject(WalletManager.shared), over: top)
             } else {
                 shown = link
             }
         }
-    }
-
-    /// The top of whatever is presented over the app's window: nil when nothing is.
-    private static func sheetOnTop() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
-        let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first(where: { !$0.isHidden && $0.windowLevel == .normal })
-        guard let root = window?.rootViewController else { return nil }
-        var top = root
-        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
-        return top === root ? nil : top
     }
 }

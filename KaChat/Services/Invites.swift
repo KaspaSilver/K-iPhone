@@ -196,6 +196,10 @@ enum InviteOpenedHere {
         let link: String
         let opener: String
         var at = Date()
+        /// Whose invite it was: their chat gets "Invited you to K." once the chain says it came (audit 2026-12-07-2 L2).
+        var inviter: String?
+        /// Its note was filed in the opener's account (audit 2026-12-07-3 L4).
+        var noted: Bool?
         /// The chain shows it: until then someone else may have been faster, or the network dropped it.
         var isSure = false
     }

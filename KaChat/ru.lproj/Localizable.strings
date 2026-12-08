@@ -1400,7 +1400,6 @@
 "Available: %@" = "Доступно: %@";
 "Back to This Address" = "Вернётся на этот адрес";
 "Bridged In" = "Получено через мост";
-"Bridged USDT" = "USDT через мост";
 "Bridged by %@" = "Мост от %@";
 "Building the transaction…" = "Создаю транзакцию…";
 "Check Again" = "Проверить снова";
@@ -1411,12 +1410,9 @@
 "Combined" = "Объединено";
 "Combined Coins" = "Монеты объединены";
 "Couldn't check %@ just now: %@ Pull down to try again." = "Не удалось проверить %1$@: %2$@ Потяните вниз, чтобы повторить.";
-"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Не отправляйте на этот адрес USDT из Ethereum, BNB Chain или с биржи: они пропадут. Сначала переведите их в Kaspa через мост Trestly.";
-"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "Не отправляйте сюда kUSDT: с квантово-устойчивого адреса им нельзя торговать. Для обычного адреса используйте «Получить».";
 "Ethereum" = "Ethereum";
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "Каждая монета %@ содержит %@. Если объединить их в одну, лишние KAS вернутся на этот адрес обычными KAS за вычетом комиссии сети. Ваш %@ не изменится.";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "Каждая монета %@ содержит %@. Эти KAS уходят получателю вместе с %@, поэтому не теряются.";
-"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "Каждая монета kUSDT содержит 1.5 KAS. Они уходят вместе с kUSDT, когда вы его отправляете.";
 "Found %d addresses with %@." = "Найдено адресов с %2$@: %1$d.";
 "Generate New Address" = "Создать новый адрес";
 "Goes With It" = "Отправляется вместе";
@@ -1425,13 +1421,11 @@
 "KAS Paid From" = "KAS оплачен с";
 "KAS for a %@ send" = "KAS для отправки %@";
 "Kaspa" = "Kaspa";
-"Kaspa, and kUSDT on Kaspa, can be sent here." = "Сюда можно отправлять Kaspa и kUSDT в сети Kaspa.";
 "Manage %@" = "Управление %@";
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "«Управление %1$@» начнётся заново только с адресом чата. Ничего не теряется: верните любой адрес здесь, и его %2$@ по-прежнему учитывается в сумме.";
 "Merges its coins into one and gives the extra KAS back." = "Объединяет его монеты в одну и возвращает лишние KAS.";
 "More than your %@." = "Больше, чем ваш баланс %@.";
 "Moves Kaspa from this address to your Chatting Address." = "Переводит Kaspa с этого адреса на ваш адрес для чата.";
-"Moves kUSDT from this address to your Chatting Address." = "Переводит kUSDT с этого адреса на ваш адрес для чата.";
 "No %@ Yet" = "%@ пока нет";
 "No %@ activity yet." = "Операций с %@ пока нет.";
 "No addresses with %@ found." = "Адреса с %@ не найдены.";
@@ -1450,42 +1444,23 @@
 "Sends, receives and combines on this phone show here from now on." = "Отправки, получения и объединения на этом телефоне будут видны здесь с этого момента.";
 "Swapped" = "Обменено";
 "Swipe up to Combine" = "Смахните вверх, чтобы объединить";
-"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Эта сумма разбросана более чем по 3 монетам kUSDT на этом адресе. Пока отправьте меньшую сумму.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "KAS на комиссию берётся с того же адреса, поэтому отправка не связывает его с другими вашими адресами.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "Отправленные KAS ещё не появились на этом адресе. Обычно это занимает несколько секунд.";
-"The Trestly API address in Connection Settings isn't a valid https address." = "Адрес API Trestly в настройках подключения — не действительный https-адрес.";
 "The built transaction didn't match what you approved, so nothing was sent." = "Созданная транзакция не совпала с тем, что вы подтвердили, поэтому ничего не отправлено.";
 "The transaction couldn't be built. Nothing was sent." = "Не удалось создать транзакцию. Ничего не отправлено.";
-"This address doesn't hold that much kUSDT." = "На этом адресе нет столько kUSDT.";
-"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "На этом адресе не было KAS, поэтому комиссия сети взята из KAS, который идёт вместе с kUSDT.";
-"This address holds its kUSDT in one coin already." = "На этом адресе kUSDT уже лежит одной монетой.";
 "This address needs a little KAS for the network fee." = "Этому адресу нужно немного KAS для комиссии сети.";
-"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "Этому адресу нужно немного KAS: комиссия сети и 1,5 KAS для вашей монеты сдачи (kUSDT, который остаётся у вас). Эти 1,5 KAS остаются вашими.";
 "This address on the Kaspa explorer." = "Этот адрес в обозревателе Kaspa.";
 "This address's key isn't available on this phone." = "Ключ этого адреса недоступен на этом телефоне.";
 "Total KAS" = "Всего KAS";
 "Trestly" = "Trestly";
-"Trestly API URL" = "URL API Trestly";
-"Trestly answered HTTP %d." = "Trestly ответил HTTP %d.";
-"Trestly didn't answer." = "Trestly не ответил.";
-"Trestly's answer couldn't be read." = "Не удалось прочитать ответ Trestly.";
 "Up to %d coins combine at a time. Combine again for the rest." = "За раз объединяется до %d монет. Для остальных объедините ещё раз.";
 "View the Vault" = "Открыть хранилище";
 "Waiting for your KAS to arrive…" = "Ждём, пока придут ваши KAS…";
 "What are you sending?" = "Что вы отправляете?";
 "Your Chatting Address shows your .kachat name and identity: whoever pays here can see it's you." = "Ваш адрес чата показывает ваше имя .kachat и вашу личность: тот, кто платит сюда, видит, что это вы.";
-"kUSDT Address Visibility" = "Видимость адресов kUSDT";
-"kUSDT Balances" = "Балансы kUSDT";
-"kUSDT can only go to a regular Kaspa address." = "kUSDT можно отправить только на обычный адрес Kaspa.";
-"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT — это USDT из Ethereum и BNB Chain, хранящиеся 1:1 в хранилище Trestly и выпущенные как токен в Kaspa. Их выпускает не Tether, и только Trestly может обменять их обратно на USDT.";
-"kUSDT's transaction builder couldn't start." = "Сборщик транзакций kUSDT не запустился.";
-"kUSDT's transaction builder gave no answer." = "Сборщик транзакций kUSDT не ответил.";
-"kUSDT's transaction builder isn't the pinned one, so it won't run." = "Сборщик транзакций kUSDT не совпадает с закреплённым, поэтому не будет запущен.";
-"K's kUSDT template is missing, so kUSDT can't be checked." = "В K нет шаблона kUSDT, поэтому kUSDT нельзя проверить.";
 "The network fee is above K's safety limit. Nothing was sent." = "Комиссия сети выше лимита безопасности K. Ничего не отправлено.";
 "Release to Confirm" = "Отпустите, чтобы подтвердить";
 "The transaction didn't go out." = "Транзакция не отправлена.";
-"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Где K проверяет ваши kUSDT. Каждая монета из списка сверяется с узлом Kaspa, прежде чем учитываться. Оставьте пустым, чтобы использовать значение по умолчанию для этой сети.";
 "Fee %@" = "Комиссия %@";
 
 /* Share Profile sheet (2026-11-20) */
@@ -1497,13 +1472,8 @@
 /* Address Domains tab (2026-11-20) */
 
 /* kUSDT-listed addresses stay in Manage Addresses (2026-11-20) */
-"Shown for kUSDT" = "Показан для kUSDT";
-"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Этот адрес есть в вашем списке kUSDT, поэтому он остаётся здесь. Сначала скройте его в «Управление kUSDT».";
 
 /* Send Dollars in a 1:1 chat (2026-11-20) */
-"Send Dollars" = "Отправить доллары";
-"Send dollars (kUSDT) to this contact." = "Отправьте доллары (kUSDT) этому контакту.";
-"Which stablecoin are you sending?" = "Какой стейблкоин вы отправляете?";
 "None of your addresses holds %@ yet." = "Ни на одном из ваших адресов пока нет %@.";
 
 /* Token payment bubbles: amount, then the token symbol (2026-11-20) */
@@ -1916,7 +1886,6 @@
 "5 or more characters" = "5 и более символов";
 "Claim pays for the first %@. Renew pays for each one after that." = "Получение оплачивает первый период (%@). Продление — каждый следующий.";
 "A Cold Storage address: its key is on your KasSigner, never on this phone." = "Адрес Cold Storage: его ключ в вашем KasSigner, а не в этом телефоне.";
-"Don't send kUSDT here: Cold Storage can't move it." = "Не отправляйте сюда kUSDT: Cold Storage не может его перемещать.";
 "Release to Buy" = "Отпустите, чтобы купить";
 "Buying" = "Покупка";
 "Sending the purchase to the Kaspa BlockDAG..." = "Покупка отправляется в BlockDAG Kaspa...";
@@ -1994,29 +1963,17 @@
 "Sent %@ on %@" = "Отправлено %@ (%@)";
 "Received %@ on %@" = "Получено %@ (%@)";
 "Records it as a buy or a sell in a portfolio of your choosing." = "Записывает её как покупку или продажу в выбранный вами портфель.";
-"Open Trestly" = "Открыть Trestly";
-"Which address should Trestly use?" = "Какой адрес использовать в Trestly?";
 "Connected: %@" = "Подключено: %@";
-"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Всё, что вы делаете на сайте Trestly — обмен или взнос в пул, — происходит на этом адресе. Сайту показывается только он.";
-"kUSDT Guide" = "Руководство по kUSDT";
-"A dollar stablecoin on Kaspa" = "Долларовый стейблкоин на Kaspa";
 "What It Is" = "Что это";
 "Where It Lives" = "Где хранится";
-"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "kUSDT могут хранить ваш адрес для чата и обычные адреса; квантово-устойчивые — нет. «Получить» даёт новый обычный адрес, чтобы платёж не был связан с вашим именем .kachat.";
 "1.5 KAS in Every Coin" = "1,5 KAS в каждой монете";
-"Sending kUSDT" = "Отправка kUSDT";
-"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "Отправка берёт немного KAS с того же адреса на комиссию сети и 1,5 KAS на монету сдачи, если часть kUSDT остаётся у вас. Если KAS не хватает, «Пополнить этот адрес» пополнит его с другого вашего адреса.";
 "Each payment you receive is its own coin with its own 1.5 KAS. Combine Coins, in an address's menu, merges them into one and gives the extra KAS back." = "Каждый полученный платёж — отдельная монета со своими 1,5 KAS. «Объединить монеты» в меню адреса сводит их в одну и возвращает лишние KAS.";
 "Swapping" = "Обмен";
 "Your Other Apps" = "Другие ваши приложения";
-"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "История kUSDT хранится на этом телефоне: отправки, объединения и полученные платежи с этого момента. Более ранние операции и сделанное в другом приложении не показываются.";
 "The Risks" = "Риски";
-"Trestly's pool code gave no answer." = "Код пула Trestly не ответил.";
 "Check the address's history before trying again." = "Проверьте историю адреса, прежде чем пробовать снова.";
 "Add to the Pool" = "Добавить в пул";
 "Remove from the Pool" = "Вывести из пула";
-"Buy kUSDT" = "Купить kUSDT";
-"Sell kUSDT" = "Продать kUSDT";
 "The pool moved, and it now gives less than you approved. Nothing was sent. Check the new numbers." = "Пул изменился и теперь даёт меньше, чем вы одобрили. Ничего не отправлено. Проверьте новые цифры.";
 "about %@" = "около %@";
 "Approve" = "Одобрить";
@@ -2039,23 +1996,13 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Эту позицию не удалось проверить на узле Kaspa. Если её нет в записанном виде, узел отклонит вывод и ничего не будет отправлено.";
 "The network fee is more than a tenth of what this moves." = "Комиссия сети больше десятой части перемещаемой суммы.";
 "Swap Stablecoins" = "Обменять стейблкоины";
-"Which stablecoin?" = "Какой стейблкоин?";
 "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Получите его на новый адрес или нажмите «Операции», затем «Обмен» на вкладке «Кошелёк».";
 "Swapped %@ for %@" = "Обменяно %@ на %@";
 "Swap sent: %@ for %@" = "Обмен отправлен: %@ на %@";
 "Swap Complete" = "Обмен завершён";
 "Swap Sent" = "Обмен отправлен";
-"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше и даст меньше, K спросит снова; никогда меньше 99% этой котировки.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: сделка идёт только по этой цене или лучше, при меньшей K спросит снова и никогда не опустится ниже минимума сайта.";
-"More stablecoins will show here as K adds them." = "Другие стейблкоины появятся здесь, когда K их добавит.";
-"On Trestly, inside K" = "На Trestly, внутри K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Чтобы обменять KAS и kUSDT, нажмите «Операции», затем «Обмен» на вкладке «Кошелёк». Чтобы добавить в пул, нажмите «Открыть Trestly» на экране управления kUSDT: сайт Trestly откроется внутри K, подключённый к выбранному адресу.";
-"Trestly asks K to" = "Trestly просит K:";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять. Обмен — здесь.";
 
 /* Trestly site setting (2026-11-21) */
-"Trestly Site URL" = "URL сайта Trestly";
-"Trestly Site" = "Сайт Trestly";
 "The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Сайт, который «Обмен стейблкоинов» открывает внутри K, подключённый к выбранному адресу. Оставьте пустым для значения по умолчанию этой сети.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
@@ -2371,7 +2318,6 @@
 "Ask Each Time" = "Спрашивать каждый раз";
 "What are you tipping in?" = "В чём вы даёте чаевые?";
 "Not counted on the post" = "Не учитываются в посте";
-"Tip asks whether to send Kaspa or kUSDT each time." = "«Чаевые» каждый раз спрашивает, отправить Kaspa или kUSDT.";
 "The account changed, so this wasn't sent." = "Аккаунт сменился, поэтому это не отправлено.";
 "KaChat Profile" = "Профиль KaChat";
 "Your post is ready to go out. Open K to send it." = "Ваш пост готов к отправке. Откройте K, чтобы отправить его.";
@@ -2379,7 +2325,6 @@
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "При отправке копируется приглашение со ссылкой на эту комнату: его можно вставить в чат или пост. Скрытие действует для каждой комнаты отдельно: скрытый здесь пользователь по-прежнему виден во всех остальных комнатах.";
 
 /* KaPosts leftovers (2026-11-21) */
-"Trestly's pool code couldn't start in K." = "Код пула Trestly не удалось запустить в K.";
 "Posting poll" = "Публикуем опрос";
 "Voting" = "Голосуем";
 
@@ -2387,12 +2332,10 @@
 
 "Delete #%@?" = "Удалить #%@?";
 
-"Channel names must be 1-%d characters with no spaces or colons." = "Название канала: 1–%d символов, без пробелов и двоеточий.";
 "channel-name" = "имя-канала";
 
 
 "See All Posts" = "Все посты";
-"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Когда кто-то лайкает, отвечает на ваши посты или делится ими, или в ваш кошелёк приходят Kaspa или kUSDT, это появится здесь.";
 
 /* Chess, back from KaPlay (phase 4, 2026-11-21) */
 "%@ beat %@ in %lld moves. Can you do it in fewer?" = "%@ побеждает %@ за %lld ходов. Сможете за меньшее число ходов?";
@@ -2695,7 +2638,6 @@
 ".kachat Names Guide" = "Гид по именам .kachat";
 "Claim a .kachat name, make it your name, and keep it." = "Займите имя .kachat, сделайте его своим и сохраните.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Ваше имя живёт в сети Kaspa и принадлежит вашему адресу для чатов. Пока оно ваше, никто не может его забрать или изменить.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "Что такое kUSDT, где он хранится и как работают отправка и обмен.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "Под этим именем вас видят во всём K и в ссылке на профиль. Без него люди видят ваш адрес.";
 "People can find you by typing your name." = "Вас можно найти, набрав ваше имя.";
 "I Agree" = "Я согласен";
@@ -2713,7 +2655,6 @@
 "Your account is 12 or 24 words kept on your device. We never have them, so we can't recover lost ones or reverse a transaction. Posting pays a network fee in KAS, and you are responsible for the funds you hold and send." = "Ваш аккаунт - это 12 или 24 слова, хранящиеся на вашем устройстве. У нас их никогда нет, поэтому мы не можем восстановить потерянные слова или отменить транзакцию. За публикацию поста платится сетевая комиссия в KAS, и вы сами отвечаете за средства, которые храните и отправляете.";
 "Your posts are public and permanent" = "Ваши посты публичны и постоянны";
 "The trade may have gone through." = "Сделка, возможно, прошла.";
-"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Код Trestly читает монеты этого адреса и отправляет сделку через публичные узлы Kaspa (kaspa.stream и его зеркала), а не через узел, выбранный в Настройках. Эти узлы видят этот адрес и ваш IP-адрес.";
 "Original message not loaded" = "Исходное сообщение не загружено";
 "Cold storage address %@ (%@)" = "Адрес холодного хранилища %@ (%@)";
 "Accepted your request to communicate" = "Запрос на общение принят";
@@ -2754,7 +2695,6 @@
 "This only removes it from your local history - it doesn't affect the actual exchange." = "Это удаляет его только из локальной истории — на сам обмен это не влияет.";
 "You Get" = "Вы получаете";
 "Receive %@ at" = "Получить %@ на";
-"Powered by Trestly" = "Работает на Trestly";
 "Powered by ChangeNOW" = "Работает на ChangeNOW";
 "Rate" = "Курс";
 "ChangeNOW Exchange ID" = "ID обмена ChangeNOW";
@@ -2769,26 +2709,18 @@
 "Swaps between Kaspa and coins on other networks (Bitcoin, Ethereum, USDC, USDT and others) are made by ChangeNOW, a third-party exchange. K only asks ChangeNOW for a quote and a deposit address and shows the swap's status; ChangeNOW does the exchange and sends the coins. K isn't responsible for failed, delayed or lost swaps. If one doesn't go through, contact ChangeNOW's support." = "Обмены между Kaspa и монетами в других сетях (Bitcoin, Ethereum, USDC, USDT и другие) выполняет ChangeNOW, сторонняя биржа. K лишь запрашивает у ChangeNOW котировку и адрес для депозита и показывает статус обмена; обмен выполняет и монеты отправляет ChangeNOW. K не несёт ответственности за неудавшиеся, задержанные или потерянные обмены. Если обмен не прошёл, обратитесь в поддержку ChangeNOW.";
 "Read ChangeNOW's Terms of Use" = "Прочитать Условия использования ChangeNOW";
 "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use." = "Я понимаю, что ChangeNOW — третья сторона, а не K, и принимаю Условия использования ChangeNOW.";
-"kUSDT on Kaspa" = "kUSDT в Kaspa";
-"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "Обмены между KAS и kUSDT проходят через пул Trestly в Kaspa. Trestly — третья сторона: kUSDT выпускает и пул ведёт Trestly, а не K. Собственный код Trestly рассчитывает цену каждого обмена и собирает его транзакцию; K показывает её вам, подписывает ключом вашего адреса только после вашего одобрения и отправляет. Цены меняются, а пул может быть приостановлен или ограничить продажи. K не несёт ответственности за пул, токен или результат обмена.";
-"Read Trestly's Terms of Service" = "Прочитать Условия обслуживания Trestly";
-"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Я понимаю, что Trestly — третья сторона, а не K, и принимаю Условия обслуживания Trestly.";
 "Before You Swap" = "Перед обменом";
 "The pool gives nothing for this amount." = "Пул ничего не даёт за эту сумму.";
-"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Пул Trestly сейчас приостановлен, поэтому обмены временно остановлены.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "Предохранитель пула сейчас ограничивает продажи. Попробуйте меньшую сумму или позже.";
 "Swap sent" = "Обмен отправлен";
 "ChangeNOW swaps aren't available in this build." = "Обмены через ChangeNOW недоступны в этой сборке.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: обмен идёт только по этой котировке или лучше, при меньшей сумме вас спросят снова, и он никогда не опустится ниже вашего минимума — на 1% ниже котировки.";
 "Minimum You Get" = "Вы получите минимум";
-"Through Trestly's pool" = "Через пул Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "Пул сейчас платит меньше вашего минимума, поэтому это будет отклонено. Вернитесь и получите новую котировку.";
 "Search coins" = "Поиск монет";
 
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Получить имя пользователя";
 "What Tip sends, on a post and in a chat." = "Что отправляет «Чаевые» — в посте и в чате.";
-"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "«Чаевые» отправляет kUSDT на адрес для чата получателя. Чаевые в kUSDT не учитываются в посте.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Выберите, что отправляет «Чаевые», в Настройки > Чаты и посты > Чаевые.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Чаевые не отправлены: сеть принимает чаевые не меньше %@. Измените чаевые по умолчанию в Настройки > Чаты и посты > Чаевые.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Чаевые с вашего Chatting Address засчитываются посту, и вы в списке давших чаевые. С другого адреса чаевые приватны: автор их получит и увидит в вашем чате, но они не засчитываются посту и не называют вас.";
@@ -3079,7 +3011,6 @@
 "%@ declined the invite" = "%@ отклоняет приглашение";
 "%@ was invited to the group chat" = "%@ приглашён в групповой чат";
 "%@ was removed from the group chat" = "%@ удалён из группового чата";
-"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "Макс. оставляет %@: %@ уходит в вашу новую монету kUSDT, и до %@ — на сетевую комиссию.";
 "Chat silenced." = "Чат без звука.";
 "Group silenced." = "Группа без звука.";
 "Notifications on." = "Уведомления включены.";
@@ -3188,26 +3119,18 @@
 "Check the amount and the address before you send." = "Проверьте сумму и адрес перед отправкой.";
 
 /* Buy Kaspa with Debit Card (BuyKaspaViews, CardBuy) */
-"Buy Kaspa with Debit Card" = "Купить Kaspa дебетовой картой";
 "Swap to Kaspa" = "Обменять на Kaspa";
 "Waiting for your payment" = "Ожидание вашей оплаты";
-"Paid. Your USDC is on its way." = "Оплачено. Ваши USDC уже в пути.";
-"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "Перевод в Kaspa как kUSDT, обычно около 20 минут";
 "%@ arrived. Swap it for Kaspa." = "%@ поступили. Обменяйте на Kaspa.";
 "Open to sign the bridge again" = "Откройте, чтобы снова подписать мост";
 "Stripe refused this purchase. Nothing was taken." = "Stripe отклонил эту покупку. Ничего не списано.";
-"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "Мост не сработал, поэтому USDC вернули. Откройте, чтобы перевести снова.";
 "Not paid. Nothing was taken." = "Не оплачено. Ничего не списано.";
 "Buy Kaspa" = "Купить Kaspa";
-"Where should your kUSDT land?" = "Куда должны поступить ваши kUSDT?";
 "K needs this account's recovery words on this phone to buy with a card." = "Чтобы покупать картой, K нужны слова восстановления этого аккаунта на этом телефоне.";
 "Stripe sells to buyers in the US and the EU. The card fee and network fees show on the next page, before you pay." = "Stripe продаёт покупателям в США и ЕС. Комиссия карты и сетевые комиссии показаны на следующей странице, до оплаты.";
-"kUSDT lands on: %@" = "kUSDT поступят на: %@";
 "You can close this. K keeps following your order on the Wallet tab." = "Это можно закрыть. K продолжит следить за заказом на вкладке «Кошелёк».";
 "Approve the Bridge" = "Одобрить мост";
-"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "Одна подпись позволяет мосту Trestly взять до этой суммы USDC с Ethereum-адреса K и зачислить её в Kaspa как kUSDT. ETH не нужен, и Kaspa не покидает ваш кошелёк.";
 "Up to" = "До";
-"kUSDT lands on" = "kUSDT поступят на";
 "Ends" = "Действует до";
 "Bridge" = "Мост";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "Ethereum-адрес K получается из слов этого аккаунта, так же как его создал бы любой Ethereum-кошелёк.";
@@ -3218,10 +3141,8 @@
 "Not Quantum Protected" = "Не защищён от квантовых атак";
 "New Address" = "Новый адрес";
 "Regular Address" = "Обычный адрес";
-"Works with everything: Kaspa and kUSDT." = "Работает со всем: Kaspa и kUSDT.";
 "Quantum-Protected Address" = "Адрес с защитой от квантовых атак";
 "Keeps its key hidden until it spends. Kaspa only." = "Скрывает свой ключ до первой отправки. Только Kaspa.";
-"kUSDT can't be sent to or received on a quantum-protected address." = "kUSDT нельзя отправить на адрес с защитой от квантовых атак или получить на него.";
 "%@ on %d networks" = "%@ в %d сетях";
 "Send %@ %@" = "Отправьте %@ %@";
 "Copy Amount" = "Копировать сумму";
@@ -3245,8 +3166,6 @@
 "Sell Kaspa for %@" = "Продать Kaspa за %@";
 "Buy Kaspa with %@" = "Купить Kaspa за %@";
 "Buy Kaspa with Crypto" = "Купить Kaspa за криптовалюту";
-"Pay with another coin, like kUSDT or Bitcoin." = "Заплатите другой монетой, например kUSDT или Bitcoin.";
-"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "Оплатите картой. Придут kUSDT, на них вы купите Kaspa.";
 "to buy Kaspa" = "чтобы купить Kaspa";
 "to sell it for %@" = "чтобы продать за %@";
 "ChangeNOW is converting your coins." = "ChangeNOW конвертирует ваши монеты.";
@@ -3258,7 +3177,6 @@
 "You paid %@ %@" = "Вы заплатили %@ %@";
 "Order Sent" = "Заказ отправлен";
 "Where should your Kaspa land?" = "Куда должны прийти ваши Kaspa?";
-"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT списывается с одного адреса, и Kaspa приходят на этот же адрес.";
 "Get a Username" = "Получите имя пользователя";
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Займите имя пользователя, например @alice, чтобы вас находили и писали вам без длинного адреса. Получить его можно в Kaspa Hub > Имена пользователей.";
 "Share Your Chatting Address" = "Поделитесь адресом для чата";
@@ -3418,14 +3336,11 @@
 
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Откуда вы продаёте?";
-"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa отправляется с этого адреса, а kUSDT приходит на тот же адрес.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Квантово-защищённый адрес здесь использовать нельзя.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
-"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "На %@ — %@. Для покупки kUSDT на этом адресе нужно больше %@, поэтому эту покупку не сделать.";
-"Needs more than %@ to buy kUSDT." = "Для покупки kUSDT нужно больше %@.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
 
@@ -3478,33 +3393,23 @@
 "Opus encoding failed (%@)." = "Ошибка кодирования Opus (%@).";
 "No audio samples to encode." = "Нет аудио для кодирования.";
 "Audio encoding is not supported on this platform." = "Кодирование аудио не поддерживается на этой платформе.";
-"Which address pays for the kUSDT?" = "С какого адреса оплатить kUSDT?";
 "This address isn't part of the account you're signed in to." = "Этот адрес не относится к аккаунту, в который вы вошли.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT нельзя хранить на адресе с квантовой защитой, поэтому с него нельзя оплатить kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
 "Some entries are in another currency." = "Некоторые записи в другой валюте.";
 "This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "Этот адрес не принадлежит этому аккаунту, поэтому K не будет покупать на него. Выберите другой адрес.";
 "Some Addresses Stay Shown" = "Некоторые адреса остаются видимыми";
-"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K не смог проверить ваши балансы kUSDT, поэтому адреса, на которых может быть kUSDT, остаются в списке. Попробуйте «Скрыть все» снова, когда будет связь.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K не смог подготовить адрес, на который придут ваши Kaspa. Ничего не отправлено. Попробуйте снова.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
-"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "У вас нет kUSDT. Сначала купите kUSDT, затем используйте его, чтобы купить Kaspa.";
-"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K не смог проверить ваш баланс kUSDT. Попробуйте чуть позже или сначала купите kUSDT.";
 
 /* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
 "%@ arrived on your address." = "%@ поступили на ваш адрес.";
-"How do you want to pay for kUSDT?" = "Как вы хотите оплатить kUSDT?";
 "Pay with Kaspa" = "Оплатить Kaspa";
-"From one of your addresses. The kUSDT lands on that same address." = "С одного из ваших адресов. kUSDT поступят на тот же адрес.";
-"Pay with Debit Card" = "Оплатить дебетовой картой";
-"Pay by card. The kUSDT lands on one of your addresses." = "Оплата картой. kUSDT поступят на один из ваших адресов.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
-"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Пул Trestly принимает вашу сделку. Не закрывайте K; это займёт несколько секунд.";
 
 /* Usernames: fee stats (2026-12-01) */
 "Username Fees" = "Комиссии за имена пользователей";
@@ -3645,9 +3550,6 @@
 "What do you want to get?" = "Что вы хотите получить?";
 "Choose a Coin" = "Выберите монету";
 "Which address do you want to swap with?" = "С какого адреса вы хотите обменять?";
-"Your Kaspa and kUSDT both come from and land on this address." = "Ваши Kaspa и kUSDT уходят с этого адреса и приходят на него.";
-"Buy kUSDT with Debit Card" = "Купить kUSDT дебетовой картой";
-"Buying with a debit card is only available on mainnet." = "Покупка дебетовой картой доступна только в основной сети.";
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Удалить обмены (%lld)?";
@@ -3662,10 +3564,7 @@
 /* Swap choices (2026-12-01) */
 
 /* Swap choices (2026-12-01) */
-"Kaspa with kUSDT" = "Kaspa и kUSDT";
 "Kaspa with Other Cryptos" = "Kaspa и другие криптовалюты";
-"Swap between Kaspa and kUSDT, right on one of your addresses." = "Обменивайте Kaspa и kUSDT друг на друга прямо на одном из ваших адресов.";
-"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Обменивайте Kaspa на Bitcoin, Ethereum, USDT и другие и обратно.";
 
 /* Second audit fixes (2026-12-01) */
 "Failed to access wallet encryption key." = "Не удалось получить доступ к ключу шифрования кошелька.";
@@ -3728,7 +3627,6 @@
 "Open Stripe's Payment Page" = "Открыть страницу оплаты Stripe";
 "Forever" = "Всегда";
 "Assets" = "Активы";
-"Buy with Debit Card" = "Купить дебетовой картой";
 "What is KasSigner?" = "Что такое KasSigner?";
 "Transact" = "Операции";
 "Account" = "Аккаунт";
@@ -3796,7 +3694,7 @@
 "Yours again" = "Снова ваш";
 "Your Gift Is Ready" = "Ваш подарок готов";
 "Not opened by %@, it's yours again." = "Если его не откроют до %@, он снова ваш.";
-"You'll find it again in Wallet > Kaspa Gifts." = "Он останется в разделе Кошелёк > Подарки Kaspa.";
+"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Он останется в разделе Kaspa Hub > Covenants > Подарки Kaspa.";
 "Whoever Opens It First" = "Кто откроет первым";
 "A QR code or link anyone can open. Yours again if they don't." = "QR-код или ссылка, которую может открыть любой. Иначе подарок снова ваш.";
 "%@ Wait" = "Ожидание: %@";
@@ -3832,7 +3730,7 @@
 "For Kaspa you plan to leave alone." = "Для Kaspa, которые вы не собираетесь трогать.";
 "How long should every send wait?" = "Сколько должен ждать каждый перевод?";
 "Leaves %@" = "Уйдёт: %@";
-"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Передумали? Отмените его до этого в разделе Кошелёк > Covenants. После этого K отправит его, когда будет открыт, и напомнит вам.";
+"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Передумали? Отмените его до этого в разделе Kaspa Hub > Covenants. После этого K отправит его, когда будет открыт, и напомнит вам.";
 "Send at least %@." = "Отправьте не меньше %@.";
 "Leave at least %@, or send everything." = "Оставьте не меньше %@ или отправьте всё.";
 "This is more than this rule holds." = "Это больше, чем лежит под этим правилом.";
@@ -3842,11 +3740,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ на пути к %2$@.";
 "Your send can leave now" = "Ваш перевод может уйти";
 "Open K for a moment and %1$@ goes to %2$@." = "Откройте K на минуту, и %1$@ уйдут к %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ ожидают отправки для %2$@, и начато это не на этом телефоне. Не вы? Отмените в разделе Кошелёк > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ ожидают отправки для %2$@, и начато это не на этом телефоне. Не вы? Отмените в разделе Kaspa Hub > Covenants.";
 "A send was started" = "Начат перевод";
 "Add at least %@." = "Добавьте не меньше %@.";
 "Putting It on Hold" = "Ставим на ожидание";
-"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Сначала он ждёт: %@. Пока он не ушёл, его можно отменить в разделе Кошелёк > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Сначала он ждёт: %@. Пока он не ушёл, его можно отменить в разделе Kaspa Hub > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "После этого отправить их можно только через «Covenants», и всегда с ожиданием. Это касается и вас.";
 
 "Couldn't reach the network. Try again in a moment." = "Не удалось связаться с сетью. Попробуйте ещё раз чуть позже.";
@@ -4058,4 +3956,113 @@
 "Pay with another coin, like Bitcoin or USDT." = "Заплатите другой монетой, например Bitcoin или USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Правила для ваших Kaspa, которые соблюдает сама сеть Kaspa, поэтому их никто не обойдёт.";
 "Send Kaspa or a Kaspa Gift." = "Отправьте Kaspa или подарок Kaspa.";
+"Send Kaspa, kUSDT or a Kaspa Gift." = "Отправьте Kaspa, kUSDT или подарок Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ отправил(а) вам подарок Kaspa.";
+"That name is K's own. Pick another." = "Это имя занято самим K. Выберите другое.";
+"Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >." = "Название комнаты — от 1 до %d символов, без пробелов и знаков вроде : / ? # @ < >.";
+"A payment's memo can be at most %lld characters." = "Комментарий к платежу может содержать не более %lld символов.";
+
+/* kUSDT, Trestly and the debit card buy, back 2026-12-08 */
+"Bridged USDT" = "USDT через мост";
+"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Не отправляйте на этот адрес USDT из Ethereum, BNB Chain или с биржи: они пропадут. Сначала переведите их в Kaspa через мост Trestly.";
+"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "Не отправляйте сюда kUSDT: с квантово-устойчивого адреса им нельзя торговать. Для обычного адреса используйте «Получить».";
+"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "Каждая монета kUSDT содержит 1.5 KAS. Они уходят вместе с kUSDT, когда вы его отправляете.";
+"Kaspa, and kUSDT on Kaspa, can be sent here." = "Сюда можно отправлять Kaspa и kUSDT в сети Kaspa.";
+"Moves kUSDT from this address to your Chatting Address." = "Переводит kUSDT с этого адреса на ваш адрес для чата.";
+"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Эта сумма разбросана более чем по 3 монетам kUSDT на этом адресе. Пока отправьте меньшую сумму.";
+"The Trestly API address in Connection Settings isn't a valid https address." = "Адрес API Trestly в настройках подключения — не действительный https-адрес.";
+"This address doesn't hold that much kUSDT." = "На этом адресе нет столько kUSDT.";
+"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "На этом адресе не было KAS, поэтому комиссия сети взята из KAS, который идёт вместе с kUSDT.";
+"This address holds its kUSDT in one coin already." = "На этом адресе kUSDT уже лежит одной монетой.";
+"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "Этому адресу нужно немного KAS: комиссия сети и 1,5 KAS для вашей монеты сдачи (kUSDT, который остаётся у вас). Эти 1,5 KAS остаются вашими.";
+"Trestly API URL" = "URL API Trestly";
+"Trestly answered HTTP %d." = "Trestly ответил HTTP %d.";
+"Trestly didn't answer." = "Trestly не ответил.";
+"Trestly's answer couldn't be read." = "Не удалось прочитать ответ Trestly.";
+"kUSDT Address Visibility" = "Видимость адресов kUSDT";
+"kUSDT Balances" = "Балансы kUSDT";
+"kUSDT can only go to a regular Kaspa address." = "kUSDT можно отправить только на обычный адрес Kaspa.";
+"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT — это USDT из Ethereum и BNB Chain, хранящиеся 1:1 в хранилище Trestly и выпущенные как токен в Kaspa. Их выпускает не Tether, и только Trestly может обменять их обратно на USDT.";
+"kUSDT's transaction builder couldn't start." = "Сборщик транзакций kUSDT не запустился.";
+"kUSDT's transaction builder gave no answer." = "Сборщик транзакций kUSDT не ответил.";
+"kUSDT's transaction builder isn't the pinned one, so it won't run." = "Сборщик транзакций kUSDT не совпадает с закреплённым, поэтому не будет запущен.";
+"K's kUSDT template is missing, so kUSDT can't be checked." = "В K нет шаблона kUSDT, поэтому kUSDT нельзя проверить.";
+"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Где K проверяет ваши kUSDT. Каждая монета из списка сверяется с узлом Kaspa, прежде чем учитываться. Оставьте пустым, чтобы использовать значение по умолчанию для этой сети.";
+"Shown for kUSDT" = "Показан для kUSDT";
+"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Этот адрес есть в вашем списке kUSDT, поэтому он остаётся здесь. Сначала скройте его в «Управление kUSDT».";
+"Send Dollars" = "Отправить доллары";
+"Which stablecoin are you sending?" = "Какой стейблкоин вы отправляете?";
+"Don't send kUSDT here: Cold Storage can't move it." = "Не отправляйте сюда kUSDT: Cold Storage не может его перемещать.";
+"Open Trestly" = "Открыть Trestly";
+"Which address should Trestly use?" = "Какой адрес использовать в Trestly?";
+"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Всё, что вы делаете на сайте Trestly — обмен или взнос в пул, — происходит на этом адресе. Сайту показывается только он.";
+"kUSDT Guide" = "Руководство по kUSDT";
+"A dollar stablecoin on Kaspa" = "Долларовый стейблкоин на Kaspa";
+"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "kUSDT могут хранить ваш адрес для чата и обычные адреса; квантово-устойчивые — нет. «Получить» даёт новый обычный адрес, чтобы платёж не был связан с вашим именем .kachat.";
+"Sending kUSDT" = "Отправка kUSDT";
+"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "Отправка берёт немного KAS с того же адреса на комиссию сети и 1,5 KAS на монету сдачи, если часть kUSDT остаётся у вас. Если KAS не хватает, «Пополнить этот адрес» пополнит его с другого вашего адреса.";
+"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "История kUSDT хранится на этом телефоне: отправки, объединения и полученные платежи с этого момента. Более ранние операции и сделанное в другом приложении не показываются.";
+"Trestly's pool code gave no answer." = "Код пула Trestly не ответил.";
+"Buy kUSDT" = "Купить kUSDT";
+"Sell kUSDT" = "Продать kUSDT";
+"Which stablecoin?" = "Какой стейблкоин?";
+"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше и даст меньше, K спросит снова; никогда меньше 99% этой котировки.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: сделка идёт только по этой цене или лучше, при меньшей K спросит снова и никогда не опустится ниже минимума сайта.";
+"More stablecoins will show here as K adds them." = "Другие стейблкоины появятся здесь, когда K их добавит.";
+"On Trestly, inside K" = "На Trestly, внутри K";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Чтобы обменять KAS и kUSDT, нажмите «Операции», затем «Обмен» на вкладке «Кошелёк». Чтобы добавить в пул, нажмите «Открыть Trestly» на экране управления kUSDT: сайт Trestly откроется внутри K, подключённый к выбранному адресу.";
+"Trestly asks K to" = "Trestly просит K:";
+"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Другие ваши приложения с теми же словами показывают те же kUSDT и могут их отправлять. Обмен — здесь.";
+"Trestly Site URL" = "URL сайта Trestly";
+"Trestly Site" = "Сайт Trestly";
+"Tip asks whether to send Kaspa or kUSDT each time." = "«Чаевые» каждый раз спрашивает, отправить Kaspa или kUSDT.";
+"Trestly's pool code couldn't start in K." = "Код пула Trestly не удалось запустить в K.";
+"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Когда кто-то лайкает, отвечает на ваши посты или делится ими, или в ваш кошелёк приходят Kaspa или kUSDT, это появится здесь.";
+"What kUSDT is, where it lives, and how sending and swapping work." = "Что такое kUSDT, где он хранится и как работают отправка и обмен.";
+"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Код Trestly читает монеты этого адреса и отправляет сделку через публичные узлы Kaspa (kaspa.stream и его зеркала), а не через узел, выбранный в Настройках. Эти узлы видят этот адрес и ваш IP-адрес.";
+"Powered by Trestly" = "Работает на Trestly";
+"kUSDT on Kaspa" = "kUSDT в Kaspa";
+"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "Обмены между KAS и kUSDT проходят через пул Trestly в Kaspa. Trestly — третья сторона: kUSDT выпускает и пул ведёт Trestly, а не K. Собственный код Trestly рассчитывает цену каждого обмена и собирает его транзакцию; K показывает её вам, подписывает ключом вашего адреса только после вашего одобрения и отправляет. Цены меняются, а пул может быть приостановлен или ограничить продажи. K не несёт ответственности за пул, токен или результат обмена.";
+"Read Trestly's Terms of Service" = "Прочитать Условия обслуживания Trestly";
+"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Я понимаю, что Trestly — третья сторона, а не K, и принимаю Условия обслуживания Trestly.";
+"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Пул Trestly сейчас приостановлен, поэтому обмены временно остановлены.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "Собрано и проверено собственным кодом Trestly внутри K. Если пул изменится раньше, котировка пересчитывается: обмен идёт только по этой котировке или лучше, при меньшей сумме вас спросят снова, и он никогда не опустится ниже вашего минимума — на 1% ниже котировки.";
+"Through Trestly's pool" = "Через пул Trestly";
+"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "«Чаевые» отправляет kUSDT на адрес для чата получателя. Чаевые в kUSDT не учитываются в посте.";
+"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "Макс. оставляет %@: %@ уходит в вашу новую монету kUSDT, и до %@ — на сетевую комиссию.";
+"Buy Kaspa with Debit Card" = "Купить Kaspa дебетовой картой";
+"Paid. Your USDC is on its way." = "Оплачено. Ваши USDC уже в пути.";
+"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "Перевод в Kaspa как kUSDT, обычно около 20 минут";
+"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "Мост не сработал, поэтому USDC вернули. Откройте, чтобы перевести снова.";
+"Where should your kUSDT land?" = "Куда должны поступить ваши kUSDT?";
+"kUSDT lands on: %@" = "kUSDT поступят на: %@";
+"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "Одна подпись позволяет мосту Trestly взять до этой суммы USDC с Ethereum-адреса K и зачислить её в Kaspa как kUSDT. ETH не нужен, и Kaspa не покидает ваш кошелёк.";
+"kUSDT lands on" = "kUSDT поступят на";
+"Works with everything: Kaspa and kUSDT." = "Работает со всем: Kaspa и kUSDT.";
+"kUSDT can't be sent to or received on a quantum-protected address." = "kUSDT нельзя отправить на адрес с защитой от квантовых атак или получить на него.";
+"Pay with another coin, like kUSDT or Bitcoin." = "Заплатите другой монетой, например kUSDT или Bitcoin.";
+"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "Оплатите картой. Придут kUSDT, на них вы купите Kaspa.";
+"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT списывается с одного адреса, и Kaspa приходят на этот же адрес.";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa отправляется с этого адреса, а kUSDT приходит на тот же адрес.";
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "На %@ — %@. Для покупки kUSDT на этом адресе нужно больше %@, поэтому эту покупку не сделать.";
+"Needs more than %@ to buy kUSDT." = "Для покупки kUSDT нужно больше %@.";
+"Which address pays for the kUSDT?" = "С какого адреса оплатить kUSDT?";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT нельзя хранить на адресе с квантовой защитой, поэтому с него нельзя оплатить kUSDT.";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K не смог проверить ваши балансы kUSDT, поэтому адреса, на которых может быть kUSDT, остаются в списке. Попробуйте «Скрыть все» снова, когда будет связь.";
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "У вас нет kUSDT. Сначала купите kUSDT, затем используйте его, чтобы купить Kaspa.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K не смог проверить ваш баланс kUSDT. Попробуйте чуть позже или сначала купите kUSDT.";
+"How do you want to pay for kUSDT?" = "Как вы хотите оплатить kUSDT?";
+"From one of your addresses. The kUSDT lands on that same address." = "С одного из ваших адресов. kUSDT поступят на тот же адрес.";
+"Pay with Debit Card" = "Оплатить дебетовой картой";
+"Pay by card. The kUSDT lands on one of your addresses." = "Оплата картой. kUSDT поступят на один из ваших адресов.";
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Пул Trestly принимает вашу сделку. Не закрывайте K; это займёт несколько секунд.";
+"Your Kaspa and kUSDT both come from and land on this address." = "Ваши Kaspa и kUSDT уходят с этого адреса и приходят на него.";
+"Buy kUSDT with Debit Card" = "Купить kUSDT дебетовой картой";
+"Buying with a debit card is only available on mainnet." = "Покупка дебетовой картой доступна только в основной сети.";
+"Kaspa with kUSDT" = "Kaspa и kUSDT";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Обменивайте Kaspa и kUSDT друг на друга прямо на одном из ваших адресов.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Обменивайте Kaspa на Bitcoin, Ethereum, USDT и другие и обратно.";
+"Buy with Debit Card" = "Купить дебетовой картой";
+"This send changed while it waited. Nothing was sent: check it and tap Send again." = "Пока отправка ждала, она изменилась. Ничего не отправлено: проверьте её и снова нажмите «Отправить».";
+"Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "Не подтверждено: сеть не ответила. Отправка ещё может пройти. Снова нажмите «Отправить», чтобы повторить ту же транзакцию, — дважды заплатить так нельзя.";
+"K couldn't tell whether this request went out." = "K не удалось понять, был ли отправлен этот запрос.";

@@ -255,6 +255,35 @@ struct GroupChatDetailView: View {
     @State private var showFeeTooHigh = false
     @State private var pendingHighFeeSompi: UInt64?
     @State private var showFeeEditor = false
+    /// The Network Fee panel under the composer, the keyboard's size (owner, 2026-12-08, as in a 1:1 chat): the speeds and
+    /// Edit for a text's, a voice note's or an on-chain photo's fee.
+    @State private var showFeePanel = false
+    @State private var feePanelEditing = false
+    @State private var messageFeeTier: WithdrawFeeTier = .normal
+    /// The text's fee as estimated with no fee of its own: what Fast and Priority multiply.
+    @State private var messageBaseFeeSompi: UInt64?
+    /// A voice note's speed: every part pays its own fee times this.
+    @State private var voiceFeeScale: Double = 1
+    /// A text's speed, priced from the sealed message when it goes (audit 2026-12-08 M6); a typed fee is `feeOverrideSompi`.
+    @State private var textFeeScale: Double = 1
+    /// A speed waiting for "Use a High Fee?": a voice note's or photo's past 1 KAS, a text's past 0.01 KAS (M4).
+    @State private var pendingHighScale: Double?
+    /// The text fee already said yes to: Send doesn't ask again (audit 2026-12-08-3 M1). The question came from Send:
+    /// "Use It" sends.
+    @State private var acceptedTextScale: Double?
+    @State private var highFeeFromSend = false
+
+    /// No speed names what's set (a typed fee, Edit spread over parts): none is lit (audit 2026-12-08-3 L6).
+    private var feeIsCustom: Bool {
+        let scale = photoFeeIsAdjustable ? photoFeeScale : (isVoiceNoteActive ? voiceFeeScale : (feeOverrideSompi == nil ? textFeeScale : 0))
+        return !WithdrawFeeTier.allCases.contains { abs(Double($0.multiplier) - scale) < 0.001 }
+    }
+    /// What the fee panel found when it opened: Cancel puts it back (L3).
+    @State private var feePanelSnapshot: (tier: WithdrawFeeTier, override: UInt64?, text: Double, voice: Double, photo: Double)?
+    /// The on-chain photo's quality (asked as soon as it's picked) and speed, shown in pills over it.
+    @State private var pendingPhotoTier: PhotoTier?
+    @State private var photoFeeScale: Double = 1
+    @State private var sendAfterQuality = false
     @State private var feeEditorText = ""
 
     /// Send on an on-chain photo: High / Medium / Low (`PhotoQualitySheet`, `PhotoTier` with the
@@ -702,11 +731,16 @@ struct GroupChatDetailView: View {
                             .allowsHitTesting(!isChattingBalanceZero)
                             .grayscale(isChattingBalanceZero ? 1 : 0)
                             .opacity(isChattingBalanceZero ? 0.45 : 1)
+                        if showFeePanel {
+                            feePanel
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                        }
                     }
                     .animation(.easeInOut(duration: 0.25), value: isChattingBalanceZero)
+                    .animation(.spring(response: 0.35, dampingFraction: 0.9), value: showFeePanel)
                 }
 
-                if !isBottomAnchorVisible {
+                if !isBottomAnchorVisible && !showFeePanel {
                     Button {
                         Haptics.impact(.light)
                         scrollToBottom(using: proxy, animated: true)
@@ -801,9 +835,12 @@ struct GroupChatDetailView: View {
         // optional-chained dictionary lookup inside a closure inside this already-long modifier
         // chain pushed the type checker past its budget and it failed the whole expression.
         .panelQuestion(pendingPhotoIsGIF ? "GIF Quality" : "Photo Quality", note: "", isPresented: $showPhotoQualitySheet,
-                       choices: PhotoQualitySheet.choices(fees: photoTierFees) { sendPendingPhoto(tier: $0) })
+                       // each at the speed picked (audit 2026-12-08 L6)
+                       choices: PhotoQualitySheet.choices(fees: photoTierFees.mapValues { FeeSpeed.scaled($0, photoFeeScale) }) { photoQualityPicked($0) })
         .panelQuestion(senderPanelTitle, note: senderSheetTarget?.address ?? "", isPresented: senderPanelShown,
                        choices: senderChoices(for: senderSheetTarget))
+        // a route elsewhere closes these (audit 2026-12-08-5 L13)
+        .closesOnRoute { emojiPickerTarget = nil; reactionsSheetTarget = nil; showInfo = false; showCamera = false; showNextcloudPicker = false }
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }
@@ -930,37 +967,60 @@ struct GroupChatDetailView: View {
         }
         .overlay { PanelMenuOverlay(menu: plusPanel) }
         .toast(message: toastMessage, style: toastStyle)
-        .alert("Adjust Network Fee", isPresented: $showFeeEditor) {
-            TextField(KaspaUnit.label(AppLocalization.string("Fee (KAS)")), text: $feeEditorText)
-                .keyboardType(.decimalPad)
-                .numericKeyboardDoneButton()
-            Button("Save") { commitFeeOverride() }
-            Button("Use Default") {
-                feeOverrideSompi = nil
-                scheduleTextFeeEstimate(for: draft, force: true)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("If the network is busy, a higher fee can help your transaction confirm faster.")
+        // the fee panel's watchers
+        .onChange(of: isComposerFocused) { focused in
+            if focused, showFeePanel { showFeePanel = false }
         }
-        .alert("Fee Too High", isPresented: $showFeeTooHigh) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            KaspaUnit.text("A message fee can be at most 1 KAS.")
+        .onChange(of: feeEstimateSompi) { estimate in
+            if feeOverrideSompi == nil, !isVoiceNoteActive, pendingPhotoImage == nil, let estimate { messageBaseFeeSompi = estimate }
         }
-        .alert("Use a High Fee?", isPresented: Binding(
-            get: { pendingHighFeeSompi != nil },
-            set: { if !$0 { pendingHighFeeSompi = nil } }
-        )) {
-            Button("Use It") {
-                if let sompi = pendingHighFeeSompi { applyFeeOverride(sompi) }
-                pendingHighFeeSompi = nil
-            }
-            Button("Cancel", role: .cancel) { pendingHighFeeSompi = nil }
-        } message: {
-            Text(verbatim: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."),
-                                                  locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))))
+        .onChange(of: isVoiceNoteActive) { _ in
+            voiceFeeScale = 1
+            textFeeScale = 1
+            messageFeeTier = .normal
         }
+        // the quality question gone without a pick: a later pick doesn't send at once (L3)
+        .onChange(of: showPhotoQualitySheet) { shown in
+            if !shown { DispatchQueue.main.async { sendAfterQuality = false } }
+        }
+        // a photo picked to go on chain: its quality now (owner, 2026-12-08)
+        .onChange(of: pendingPhotoImage.map(ObjectIdentifier.init)) { id in
+            if id != nil, !photoViaNextcloud { askPhotoQuality() }
+        }
+        // the app's panel, never a system alert (audit 2026-12-08-4 L28)
+        .feeTooHighNotice(isPresented: $showFeeTooHigh)
+        // a speed past the limit (audit 2026-12-08 M4)
+        .highFeeQuestion(isPresented: pendingHighScale != nil,
+                         note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(FeeSpeed.scaled(speedBaseSompi ?? 0, pendingHighScale ?? 1)))),
+                         onUse: {
+                             let fromSend = highFeeFromSend
+                             highFeeFromSend = false
+                             if let scale = pendingHighScale {
+                                 setScale(scale)
+                                 // a text's fee said yes to isn't asked about again, and from Send it goes (audit 2026-12-08-3 M1);
+                                 // by its speed, so an estimate landing meanwhile doesn't ask again (2026-12-08-4 L30)
+                                 if !photoFeeIsAdjustable, !isVoiceNoteActive { acceptedTextScale = scale }
+                             }
+                             pendingHighScale = nil
+                             syncFeeTier()
+                             if fromSend { DispatchQueue.main.async { send() } }
+                         },
+                         onCancel: {
+                             highFeeFromSend = false
+                             pendingHighScale = nil
+                             syncFeeTier()
+                         })
+        .highFeeQuestion(isPresented: pendingHighFeeSompi != nil,
+                         note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))),
+                         onUse: {
+                             if let sompi = pendingHighFeeSompi { applyFeeOverride(sompi) }
+                             pendingHighFeeSompi = nil
+                             syncFeeTier()
+                         },
+                         onCancel: {
+                             pendingHighFeeSompi = nil
+                             syncFeeTier()
+                         })
     }
 
     // MARK: - Compose bar
@@ -1081,9 +1141,17 @@ struct GroupChatDetailView: View {
             }
 
             if shouldShowFeeBubble {
-                feeBubble
-                    .offset(x: 32, y: -26)
-                    .transition(.opacity)
+                HStack(spacing: 6) {
+                    if photoFeeIsAdjustable {
+                        // the photo's quality and fee, each a tap to change (owner, 2026-12-08)
+                        photoQualityPill
+                        photoFeePill
+                    } else {
+                        feeBubble
+                    }
+                }
+                .offset(x: 32, y: -26)
+                .transition(.opacity)
             }
         }
         .padding(.horizontal, 12)
@@ -1219,6 +1287,10 @@ struct GroupChatDetailView: View {
         pendingPhotoImage = nil
         pendingPhotoOriginalData = nil
         pendingPhotoIsGIF = false
+        pendingPhotoTier = nil
+        photoFeeScale = 1
+        sendAfterQuality = false
+        messageFeeTier = .normal
         gifPickerRequested = false
         nextcloudPhotoRequested = false
         feeEstimateSompi = nil
@@ -1256,9 +1328,8 @@ struct GroupChatDetailView: View {
     /// its fee always shows.
     private var shouldShowFeeBubble: Bool {
         let setting = settingsViewModel.settings.showFeeEstimate
-        if isVoiceNoteActive { return setting || !voiceViaNextcloud }
-        // An on-chain photo's fee is chosen in the quality sheet at Send.
-        if pendingPhotoImage != nil { return setting && photoViaNextcloud }
+        // a photo's or a voice note's fee always shows, whatever the setting (owner, 2026-12-08)
+        if isVoiceNoteActive || pendingPhotoImage != nil { return true }
         return setting && composerHasText
     }
 
@@ -1266,9 +1337,9 @@ struct GroupChatDetailView: View {
         Group {
             if isEstimatingFee {
                 KaspaUnit.text("fee: -------- KAS")
-            } else if let fee = (feeIsAdjustable ? feeOverrideSompi : nil) ?? feeEstimateSompi {
+            } else if let fee = isVoiceNoteActive ? scaledVoiceFeeSompi : (feeIsAdjustable ? panelFeeSompi : nil) ?? feeEstimateSompi {
                 Text(localizedFeeText(fee))
-                    .underline(feeIsAdjustable)
+                    .underline(feeIsAdjustable || voiceFeeIsAdjustable)
             } else {
                 KaspaUnit.text("fee: -- KAS")
             }
@@ -1287,10 +1358,245 @@ struct GroupChatDetailView: View {
         }
         .allowsHitTesting(true)
         .onTapGesture {
-            guard feeIsAdjustable, !isEstimatingFee, let currentFee = (feeIsAdjustable ? feeOverrideSompi : nil) ?? feeEstimateSompi else { return }
-            feeEditorText = formatKasExact(currentFee)
-            showFeeEditor = true
+            if voiceFeeIsAdjustable, !isEstimatingFee {
+                openFeePanel()
+                return
+            }
+            guard feeIsAdjustable, !isEstimatingFee, ((feeIsAdjustable ? feeOverrideSompi : nil) ?? feeEstimateSompi) != nil else { return }
+            openFeePanel()
         }
+    }
+
+    // MARK: Fee panel (owner, 2026-12-08: as a 1:1 chat's)
+
+    private func openFeePanel() {
+        feePanelSnapshot = (messageFeeTier, feeOverrideSompi, textFeeScale, voiceFeeScale, photoFeeScale)
+        syncFeeTier()
+        isComposerFocused = false
+        feePanelEditing = false
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = true }
+        // VoiceOver moves to it (L30)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { UIAccessibility.post(notification: .screenChanged, argument: nil) }
+    }
+
+    private func closeFeePanel() {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.9)) { showFeePanel = false }
+    }
+
+    /// A voice note recorded and ready, with its fee known.
+    private var voiceFeeIsAdjustable: Bool { recorder.state == .ready && feeEstimateSompi != nil }
+
+    private var scaledVoiceFeeSompi: UInt64? {
+        feeEstimateSompi.map { FeeSpeed.scaled($0, voiceFeeScale) }
+    }
+
+    /// The photo in the composer goes on chain: its quality and fee pills, and the panel is its.
+    private var photoFeeIsAdjustable: Bool { pendingPhotoImage != nil && pendingPhotoGoesOnChain }
+
+    private var photoBaseFeeSompi: UInt64? { pendingPhotoTier.flatMap { photoTierFees[$0] } }
+
+    private var scaledPhotoFeeSompi: UInt64? {
+        photoBaseFeeSompi.map { FeeSpeed.scaled($0, photoFeeScale) }
+    }
+
+    /// What the panel is about, and its fee now.
+    private var panelBaseFeeSompi: UInt64? {
+        if photoFeeIsAdjustable { return photoBaseFeeSompi }
+        if isVoiceNoteActive { return feeEstimateSompi }
+        return messageBaseFeeSompi
+    }
+
+    private var panelFeeSompi: UInt64? {
+        if photoFeeIsAdjustable { return scaledPhotoFeeSompi }
+        if isVoiceNoteActive { return scaledVoiceFeeSompi }
+        return feeOverrideSompi ?? feeEstimateSompi.map { FeeSpeed.scaled($0, textFeeScale) }
+    }
+
+    private func applyFeeTier(_ tier: WithdrawFeeTier) {
+        // a typed fee goes with a speed picked
+        if !photoFeeIsAdjustable, !isVoiceNoteActive, feeOverrideSompi != nil {
+            feeOverrideSompi = nil
+            scheduleTextFeeEstimate(for: draft, force: true)
+        }
+        askOrSetScale(Double(tier.multiplier))
+    }
+
+    /// The base the panel's speed multiplies: the photo's, the voice note's or the text's.
+    private var speedBaseSompi: UInt64? {
+        if photoFeeIsAdjustable { return photoBaseFeeSompi }
+        if isVoiceNoteActive { return feeEstimateSompi }
+        // the message's own estimate: a typed fee is what the estimate holds while it's set (M1)
+        return messageBaseFeeSompi ?? (feeOverrideSompi == nil ? feeEstimateSompi : nil)
+    }
+
+    /// A speed, capped at Priority's; one costing more than 1 KAS (0.01 for a text) asks first (audit 2026-12-08 M4).
+    private func askOrSetScale(_ scale: Double) {
+        let scale = FeeSpeed.clamp(scale)
+        if let base = speedBaseSompi, scale > 1.0001 {
+            let total = FeeSpeed.scaled(base, scale)
+            let limit = (photoFeeIsAdjustable || isVoiceNoteActive) ? MessageFeeLimit.maxSompi : MessageFeeLimit.warnSompi
+            if total > limit {
+                pendingHighScale = scale
+                return
+            }
+        }
+        setScale(scale)
+    }
+
+    private func setScale(_ scale: Double) {
+        if photoFeeIsAdjustable { photoFeeScale = scale }
+        else if isVoiceNoteActive { voiceFeeScale = scale }
+        else { textFeeScale = scale }
+    }
+
+    /// The speed lit in the panel, from what's set (L3).
+    private func syncFeeTier() {
+        let scale = photoFeeIsAdjustable ? photoFeeScale : (isVoiceNoteActive ? voiceFeeScale : (feeOverrideSompi == nil ? textFeeScale : 0))
+        if let tier = WithdrawFeeTier.allCases.first(where: { abs(Double($0.multiplier) - scale) < 0.001 }), tier != messageFeeTier {
+            messageFeeTier = tier
+        }
+    }
+
+    private func cancelFeePanel() {
+        if let snap = feePanelSnapshot {
+            feeOverrideSompi = snap.override
+            textFeeScale = snap.text
+            voiceFeeScale = snap.voice
+            photoFeeScale = snap.photo
+            messageFeeTier = snap.tier
+        }
+        feePanelSnapshot = nil
+        closeFeePanel()
+    }
+
+    private var feePanel: some View {
+        ZStack {
+            if feePanelEditing {
+                SendFeeEditorScreen(draft: $feeEditorText, minimumSompi: panelBaseFeeSompi,
+                                    onCancel: { withAnimation { feePanelEditing = false } }, compact: true) { typed in
+                    if photoFeeIsAdjustable || isVoiceNoteActive {
+                        // the whole fee typed: every transaction pays its own share, never under the network's or past Priority
+                        if let base = panelBaseFeeSompi, base > 0 { askOrSetScale(Double(typed) / Double(base)) }
+                    } else {
+                        feeEditorText = KaspaUnit.plain(typed)
+                        commitFeeOverride()
+                    }
+                    syncFeeTier()
+                    withAnimation { feePanelEditing = false }
+                }
+                .transition(.move(edge: .trailing))
+            } else {
+                SendStepScreen(title: Text("Network Fee"), onCancel: cancelFeePanel, continueTitle: "Done",
+                               canContinue: true, compact: true, onContinue: closeFeePanel) {
+                    ScrollView {
+                        SendFeeControls(
+                            feeTier: Binding(get: { messageFeeTier }, set: { tier in
+                                // a tap applies it; setting it from code never does (audit 2026-12-08-2 M1, L3)
+                                messageFeeTier = tier
+                                applyFeeTier(tier)
+                            }),
+                            isEditingFee: .constant(false),
+                            customFeeText: .constant(""),
+                            isEstimatingFee: photoFeeIsAdjustable ? photoBaseFeeSompi == nil : isEstimatingFee,
+                            feeText: panelFeeSompi.map { "\(KaspaUnit.plain($0)) \(KaspaUnit.symbol)" },
+                            onStartEditing: {},
+                            onCommit: {},
+                            showsCoinControl: false,
+                            onEditFee: {
+                                guard let fee = panelFeeSompi else { return }
+                                feeEditorText = KaspaUnit.plain(fee)
+                                withAnimation { feePanelEditing = true }
+                            },
+                            isCustomFee: feeIsCustom
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
+                    }
+                }
+                .transition(.move(edge: .leading))
+            }
+        }
+        // fixed heights: very large text would cut Done off (audit 2026-12-08-2 L30)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(height: KeyboardHeightMemory.panelHeight)
+        .clipped()
+        .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider() }
+        .task { KeyboardHeightMemory.start() }
+    }
+
+    // MARK: Photo quality and fee pills (owner, 2026-12-08)
+
+    private func askPhotoQuality() {
+        pendingPhotoTier = .low
+        photoFeeScale = 1
+        messageFeeTier = .normal
+        preparePhotoTiers()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+            if pendingPhotoImage != nil, pendingPhotoGoesOnChain, !isSendingPhoto { showPhotoQualitySheet = true }
+        }
+    }
+
+    private func photoQualityPicked(_ tier: PhotoTier) {
+        pendingPhotoTier = tier
+        // a speed picked before: asked again when the new quality's fee passes the limit (audit 2026-12-08-2 M3)
+        if photoFeeScale > 1.0001, let base = photoTierFees[tier], FeeSpeed.needsConfirm(baseSompi: base, scale: photoFeeScale) {
+            pendingHighScale = photoFeeScale
+            photoFeeScale = 1
+            sendAfterQuality = false
+            return
+        }
+        if sendAfterQuality {
+            sendAfterQuality = false
+            sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
+        }
+    }
+
+    private var photoQualityPill: some View {
+        HStack(spacing: 4) {
+            Text(LocalizedStringKey((pendingPhotoTier ?? .low).title))
+            Image(systemName: "chevron.down")
+                .font(.system(size: 8, weight: .bold))
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundColor(.accentColor)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(glassBackground(cornerRadius: 14))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isSendingPhoto else { return }
+            preparePhotoTiers()
+            showPhotoQualitySheet = true
+        }
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var photoFeePill: some View {
+        HStack(spacing: 6) {
+            if let fee = scaledPhotoFeeSompi {
+                Text(localizedFeeText(fee)).underline()
+            } else {
+                KaspaUnit.text("fee: -------- KAS")
+            }
+        }
+        .font(.caption2)
+        .foregroundColor(.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(glassBackground(cornerRadius: 14))
+        .overlay {
+            if scaledPhotoFeeSompi == nil {
+                FeeShimmerOverlay()
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .allowsHitTesting(false)
+            }
+        }
+        .onTapGesture {
+            guard scaledPhotoFeeSompi != nil, !isSendingPhoto else { return }
+            openFeePanel()
+        }
+        .accessibilityAddTraits(.isButton)
     }
 
     /// Fee pill Save. Above MessageFeeLimit.maxSompi it refuses; above warnSompi it asks first.
@@ -1310,6 +1616,8 @@ struct GroupChatDetailView: View {
 
     private func applyFeeOverride(_ sompi: UInt64) {
         feeOverrideSompi = sompi
+        // a typed fee replaces the speed only once it's accepted (audit 2026-12-08-2 L2)
+        textFeeScale = 1
         scheduleTextFeeEstimate(for: draft, force: true)
     }
 
@@ -1794,10 +2102,15 @@ struct GroupChatDetailView: View {
             // back before there is anything to send.
             Button {
                 if pendingPhotoGoesOnChain {
-                    // On chain: the quality first.
+                    // On chain: at the quality and speed its pills show; none yet (a Nextcloud upload that failed), asked now
                     guard !isSendingPhoto else { return }
-                    preparePhotoTiers()
-                    showPhotoQualitySheet = true
+                    if let tier = pendingPhotoTier {
+                        sendPendingPhoto(tier: tier, feeScale: photoFeeScale)
+                    } else {
+                        preparePhotoTiers()
+                        sendAfterQuality = true
+                        showPhotoQualitySheet = true
+                    }
                 } else {
                     sendPendingPhoto()
                 }
@@ -1947,6 +2260,17 @@ struct GroupChatDetailView: View {
     private func send() {
         let text = encodeMentions(draft.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !text.isEmpty else { return }
+        // a speed whose fee grew past the limit with the text: asked before anything is cleared, so the text stays (audit
+        // 2026-12-08-2 M3, 2026-12-08-3 M2); one already said yes to isn't asked again (M1)
+        if groupChatService.editing(in: group.id) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
+           let base = feeEstimateSompi, FeeSpeed.scaled(base, textFeeScale) > MessageFeeLimit.warnSompi,
+           textFeeScale > (acceptedTextScale ?? 0) + 0.0001 {
+            pendingHighScale = textFeeScale
+            highFeeFromSend = true
+            textFeeScale = 1
+            return
+        }
+        acceptedTextScale = nil
         if groupChatService.editing(in: group.id) == nil { SendFlight.shared.expect() }
         draft = ""
         errorMessage = nil
@@ -1965,7 +2289,10 @@ struct GroupChatDetailView: View {
             return
         }
         let feeOverride = feeOverrideSompi
+        let feeScale = textFeeScale
         feeOverrideSompi = nil
+        textFeeScale = 1
+        messageFeeTier = .normal
         feeEstimateSompi = nil
         let reply = groupChatService.takeReply(in: group.id)
         let shown: GroupMessage
@@ -1981,7 +2308,7 @@ struct GroupChatDetailView: View {
         Task {
             do {
                 // its keys and sealing hold the main thread for a few frames: once the list has come to rest
-                try await groupChatService.sendShownGroupMessage(shown, feeOverride: feeOverride, pause: 0.35)
+                try await groupChatService.sendShownGroupMessage(shown, feeOverride: feeOverride, feeScale: feeScale, pause: 0.35)
             } catch {
                 errorMessage = UserFacingError.message(for: error)
                 // never sealed, so never sent: the text comes back to the composer (audit 2026-12-05 L9)
@@ -2029,7 +2356,7 @@ struct GroupChatDetailView: View {
         photoTierData.mapValues { PhotoPolicy.estimatedFeeSompi(bytes: $0.count, forGroup: true) }
     }
 
-    private func sendPendingPhoto(tier: PhotoTier = .low) {
+    private func sendPendingPhoto(tier: PhotoTier = .low, feeScale: Double = 1) {
         guard let pendingPhotoImage, !isSendingPhoto, nextcloudStaged?.isUploading != true else { return }
         isSendingPhoto = true
         errorMessage = nil
@@ -2106,6 +2433,7 @@ struct GroupChatDetailView: View {
                     mimeType: gifData != nil ? "image/gif" : "image/jpeg",
                     replyTo: reply,
                     owner: owner,
+                    feeScale: feeScale,
                     onShown: shown
                 )
             } catch {
@@ -2122,6 +2450,8 @@ struct GroupChatDetailView: View {
     /// on-chain fallback when the upload fails.
     private func sendRecording() {
         guard let recording = recorder.takeRecording() else { return }
+        // the speed picked in the fee panel, taken now
+        let feeScale = voiceFeeScale
         nextcloudVoiceRequested = false
         feeEstimateSompi = nil
         let owner = walletManager.currentWallet?.publicAddress
@@ -2131,9 +2461,11 @@ struct GroupChatDetailView: View {
             case .onChain(let parts):
                 do {
                     if parts.count > 1 {
-                        try await groupChatService.sendGroupVoiceNoteParts(parts, to: group.id, mimeType: "audio/webm", owner: owner)
+                        try await groupChatService.sendGroupVoiceNoteParts(parts, to: group.id, mimeType: "audio/webm", owner: owner,
+                                                                           feeScale: feeScale)
                     } else if let only = parts.first {
-                        try await groupChatService.sendGroupAudio(only, to: group.id, fileName: "voice.webm", mimeType: "audio/webm", replyTo: reply, owner: owner)
+                        try await groupChatService.sendGroupAudio(only, to: group.id, fileName: "voice.webm", mimeType: "audio/webm",
+                                                                  replyTo: reply, owner: owner, feeScale: feeScale)
                     }
                 } catch {
                     await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
@@ -2168,11 +2500,13 @@ struct GroupChatDetailView: View {
                         }
                     }
                     if let shareURL {
-                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner)
+                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner,
+                                                                    feeScale: feeScale)
                         return
                     }
                     // No share link: the on-chain fallback (payload-capped, so a long recording
                     // arrives cut short - the same trade-off as 1:1's fallback).
+                    // at Normal: its speed was checked against the link's fee (audit 2026-12-08-2 L1)
                     try await groupChatService.sendGroupAudio(fallback, to: group.id, fileName: "voice.webm", mimeType: "audio/webm", replyTo: reply, owner: owner)
                 } catch {
                     await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
@@ -3700,6 +4034,8 @@ struct GroupChatInfoView: View {
             )) {
                 GroupRefreshProgressModal(groupId: group.id)
             }
+            // a route elsewhere closes these (audit 2026-12-08-5 L13)
+            .closesOnRoute { showHiddenMembers = false; showAddMembers = false }
             .sheet(isPresented: $showHiddenMembers) {
                 NavigationStack {
                     HiddenGroupMembersView(group: group)

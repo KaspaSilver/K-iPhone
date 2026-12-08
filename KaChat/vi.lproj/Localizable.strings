@@ -1400,7 +1400,6 @@
 "Available: %@" = "Khả dụng: %@";
 "Back to This Address" = "Trả về địa chỉ này";
 "Bridged In" = "Nhận qua cầu nối";
-"Bridged USDT" = "USDT qua cầu nối";
 "Bridged by %@" = "Cầu nối bởi %@";
 "Building the transaction…" = "Đang tạo giao dịch…";
 "Check Again" = "Kiểm tra lại";
@@ -1411,12 +1410,9 @@
 "Combined" = "Đã gộp";
 "Combined Coins" = "Đã gộp đồng";
 "Couldn't check %@ just now: %@ Pull down to try again." = "Chưa kiểm tra được %1$@: %2$@ Kéo xuống để thử lại.";
-"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Đừng gửi USDT từ Ethereum, BNB Chain hay sàn giao dịch đến địa chỉ này: sẽ bị mất. Hãy chuyển cầu sang Kaspa trên Trestly trước.";
-"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "Đừng gửi kUSDT đến đây: không giao dịch được từ địa chỉ chống lượng tử. Dùng Nhận để lấy địa chỉ thường.";
 "Ethereum" = "Ethereum";
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "Mỗi đồng %@ giữ %@. Gộp chúng thành một đồng sẽ trả phần KAS dư về địa chỉ này dưới dạng KAS thường, trừ phí mạng. Số %@ của bạn không đổi.";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "Mỗi đồng %@ giữ %@. Số KAS này đi cùng %@ đến người nhận, nên không bị mất.";
-"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "Mỗi đồng kUSDT giữ 1.5 KAS. Số KAS này đi cùng kUSDT khi bạn gửi.";
 "Found %d addresses with %@." = "Đã tìm thấy %d địa chỉ có %@.";
 "Generate New Address" = "Tạo địa chỉ mới";
 "Goes With It" = "Đi kèm";
@@ -1425,13 +1421,11 @@
 "KAS Paid From" = "KAS trả từ";
 "KAS for a %@ send" = "KAS cho một lần gửi %@";
 "Kaspa" = "Kaspa";
-"Kaspa, and kUSDT on Kaspa, can be sent here." = "Có thể gửi Kaspa, và kUSDT trên Kaspa, đến đây.";
 "Manage %@" = "Quản lý %@";
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "Quản lý %1$@ bắt đầu lại chỉ với địa chỉ trò chuyện của bạn. Không mất gì: đưa bất kỳ địa chỉ nào trở lại tại đây, và %2$@ của nó vẫn được tính vào tổng.";
 "Merges its coins into one and gives the extra KAS back." = "Gộp các đồng của nó thành một và trả lại phần KAS dư.";
 "More than your %@." = "Vượt quá số dư %@ của bạn.";
 "Moves Kaspa from this address to your Chatting Address." = "Chuyển Kaspa từ địa chỉ này sang địa chỉ trò chuyện của bạn.";
-"Moves kUSDT from this address to your Chatting Address." = "Chuyển kUSDT từ địa chỉ này sang địa chỉ trò chuyện của bạn.";
 "No %@ Yet" = "Chưa có %@";
 "No %@ activity yet." = "Chưa có hoạt động %@.";
 "No addresses with %@ found." = "Không tìm thấy địa chỉ nào có %@.";
@@ -1450,42 +1444,23 @@
 "Sends, receives and combines on this phone show here from now on." = "Từ giờ, các lần gửi, nhận và gộp trên điện thoại này sẽ hiện ở đây.";
 "Swapped" = "Đã hoán đổi";
 "Swipe up to Combine" = "Vuốt lên để gộp";
-"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Số tiền đó nằm rải rác trên hơn 3 đồng kUSDT ở địa chỉ này. Tạm thời hãy gửi số nhỏ hơn.";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "KAS trả phí lấy từ cùng địa chỉ, nên lần gửi không liên kết nó với các địa chỉ khác của bạn.";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "KAS bạn gửi chưa xuất hiện ở địa chỉ này. Thường chỉ mất vài giây.";
-"The Trestly API address in Connection Settings isn't a valid https address." = "Địa chỉ API Trestly trong Cài đặt kết nối không phải địa chỉ https hợp lệ.";
 "The built transaction didn't match what you approved, so nothing was sent." = "Giao dịch được tạo không khớp với điều bạn đã duyệt, nên không có gì được gửi.";
 "The transaction couldn't be built. Nothing was sent." = "Không tạo được giao dịch. Không có gì được gửi.";
-"This address doesn't hold that much kUSDT." = "Địa chỉ này không giữ nhiều kUSDT như vậy.";
-"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "Địa chỉ này không có KAS, nên phí mạng được lấy từ KAS đi kèm kUSDT.";
-"This address holds its kUSDT in one coin already." = "Địa chỉ này đã giữ kUSDT trong một đồng.";
 "This address needs a little KAS for the network fee." = "Địa chỉ này cần một ít KAS cho phí mạng.";
-"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "Địa chỉ này cần một ít KAS: phí mạng, cộng 1,5 KAS cho đồng tiền thối của bạn (phần kUSDT bạn giữ lại). 1,5 KAS đó vẫn là của bạn.";
 "This address on the Kaspa explorer." = "Địa chỉ này trên trình khám phá Kaspa.";
 "This address's key isn't available on this phone." = "Khóa của địa chỉ này không có trên điện thoại này.";
 "Total KAS" = "Tổng KAS";
 "Trestly" = "Trestly";
-"Trestly API URL" = "URL API Trestly";
-"Trestly answered HTTP %d." = "Trestly trả lời HTTP %d.";
-"Trestly didn't answer." = "Trestly không trả lời.";
-"Trestly's answer couldn't be read." = "Không đọc được câu trả lời của Trestly.";
 "Up to %d coins combine at a time. Combine again for the rest." = "Mỗi lần gộp tối đa %d đồng. Gộp lại lần nữa cho phần còn lại.";
 "View the Vault" = "Xem kho";
 "Waiting for your KAS to arrive…" = "Đang chờ KAS của bạn đến…";
 "What are you sending?" = "Bạn đang gửi gì?";
 "Your Chatting Address shows your .kachat name and identity: whoever pays here can see it's you." = "Địa chỉ trò chuyện của bạn hiển thị tên .kachat và danh tính: ai trả tiền vào đây đều thấy đó là bạn.";
-"kUSDT Address Visibility" = "Hiển thị địa chỉ kUSDT";
-"kUSDT Balances" = "Số dư kUSDT";
-"kUSDT can only go to a regular Kaspa address." = "kUSDT chỉ có thể gửi đến địa chỉ Kaspa thường.";
-"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT là USDT từ Ethereum và BNB Chain, được giữ 1:1 trong kho của Trestly và phát hành dưới dạng token trên Kaspa. kUSDT không do Tether phát hành, và chỉ Trestly mới có thể đổi lại thành USDT.";
-"kUSDT's transaction builder couldn't start." = "Trình tạo giao dịch kUSDT không khởi động được.";
-"kUSDT's transaction builder gave no answer." = "Trình tạo giao dịch kUSDT không trả lời.";
-"kUSDT's transaction builder isn't the pinned one, so it won't run." = "Trình tạo giao dịch kUSDT không phải bản đã ghim, nên sẽ không chạy.";
-"K's kUSDT template is missing, so kUSDT can't be checked." = "Thiếu mẫu kUSDT của K, nên không kiểm tra được kUSDT.";
 "The network fee is above K's safety limit. Nothing was sent." = "Phí mạng vượt giới hạn an toàn của K. Không có gì được gửi.";
 "Release to Confirm" = "Thả để xác nhận";
 "The transaction didn't go out." = "Giao dịch chưa được gửi đi.";
-"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Nơi K tra cứu kUSDT của bạn. Mỗi đồng được liệt kê đều được kiểm tra trên nút Kaspa trước khi tính. Để trống để dùng mặc định của mạng này.";
 "Fee %@" = "Phí %@";
 
 /* Share Profile sheet (2026-11-20) */
@@ -1497,13 +1472,8 @@
 /* Address Domains tab (2026-11-20) */
 
 /* kUSDT-listed addresses stay in Manage Addresses (2026-11-20) */
-"Shown for kUSDT" = "Hiển thị vì kUSDT";
-"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Địa chỉ này nằm trong danh sách kUSDT của bạn nên vẫn ở đây. Hãy ẩn nó trong Quản lý kUSDT trước.";
 
 /* Send Dollars in a 1:1 chat (2026-11-20) */
-"Send Dollars" = "Gửi đô la";
-"Send dollars (kUSDT) to this contact." = "Gửi đô la (kUSDT) cho liên hệ này.";
-"Which stablecoin are you sending?" = "Bạn gửi stablecoin nào?";
 "None of your addresses holds %@ yet." = "Chưa có địa chỉ nào của bạn giữ %@.";
 
 /* Token payment bubbles: amount, then the token symbol (2026-11-20) */
@@ -1916,7 +1886,6 @@
 "5 or more characters" = "5 ký tự trở lên";
 "Claim pays for the first %@. Renew pays for each one after that." = "Nhận trả cho kỳ đầu (%@). Gia hạn trả cho mỗi kỳ sau đó.";
 "A Cold Storage address: its key is on your KasSigner, never on this phone." = "Địa chỉ Cold Storage: khóa nằm trên KasSigner của bạn, không bao giờ trên điện thoại này.";
-"Don't send kUSDT here: Cold Storage can't move it." = "Đừng gửi kUSDT đến đây: Cold Storage không chuyển được.";
 "Release to Buy" = "Thả để mua";
 "Buying" = "Đang mua";
 "Sending the purchase to the Kaspa BlockDAG..." = "Đang gửi giao dịch mua lên BlockDAG của Kaspa...";
@@ -1994,29 +1963,17 @@
 "Sent %@ on %@" = "Đã gửi %@ vào %@";
 "Received %@ on %@" = "Đã nhận %@ vào %@";
 "Records it as a buy or a sell in a portfolio of your choosing." = "Ghi lại là giao dịch mua hoặc bán trong danh mục đầu tư bạn chọn.";
-"Open Trestly" = "Mở Trestly";
-"Which address should Trestly use?" = "Trestly nên dùng địa chỉ nào?";
 "Connected: %@" = "Đã kết nối: %@";
-"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Mọi thứ bạn làm trên trang Trestly, hoán đổi hay góp vào pool, đều diễn ra trên địa chỉ này. Chỉ địa chỉ này được hiển thị cho trang.";
-"kUSDT Guide" = "Hướng dẫn kUSDT";
-"A dollar stablecoin on Kaspa" = "Một stablecoin đô la trên Kaspa";
 "What It Is" = "Là gì";
 "Where It Lives" = "Nằm ở đâu";
-"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "Địa chỉ trò chuyện và các địa chỉ thường của bạn có thể giữ kUSDT; địa chỉ kháng lượng tử thì không. Nhận sẽ cho bạn một địa chỉ thường mới để khoản thanh toán không gắn với tên .kachat của bạn.";
 "1.5 KAS in Every Coin" = "1,5 KAS trong mỗi đồng";
-"Sending kUSDT" = "Gửi kUSDT";
-"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "Mỗi lần gửi lấy một ít KAS từ cùng địa chỉ để trả phí mạng, cộng 1,5 KAS cho đồng tiền thối khi bạn giữ lại một phần kUSDT. Nếu thiếu, Nạp cho địa chỉ này sẽ bù từ một địa chỉ khác của bạn.";
 "Each payment you receive is its own coin with its own 1.5 KAS. Combine Coins, in an address's menu, merges them into one and gives the extra KAS back." = "Mỗi khoản nhận được là một đồng riêng với 1,5 KAS riêng. Gộp đồng, trong menu của địa chỉ, gộp chúng thành một và trả lại phần KAS dư.";
 "Swapping" = "Hoán đổi";
 "Your Other Apps" = "Các ứng dụng khác của bạn";
-"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "Lịch sử kUSDT được lưu trên điện thoại này: các lần gửi, gộp và khoản nhận từ giờ trở đi. Những gì trước đó, hoặc trong ứng dụng khác, không hiện.";
 "The Risks" = "Rủi ro";
-"Trestly's pool code gave no answer." = "Mã pool của Trestly không phản hồi.";
 "Check the address's history before trying again." = "Hãy kiểm tra lịch sử của địa chỉ trước khi thử lại.";
 "Add to the Pool" = "Thêm vào pool";
 "Remove from the Pool" = "Rút khỏi pool";
-"Buy kUSDT" = "Mua kUSDT";
-"Sell kUSDT" = "Bán kUSDT";
 "The pool moved, and it now gives less than you approved. Nothing was sent. Check the new numbers." = "Pool đã thay đổi và giờ cho ít hơn mức bạn đã duyệt. Chưa gửi gì. Hãy kiểm tra số mới.";
 "about %@" = "khoảng %@";
 "Approve" = "Duyệt";
@@ -2039,23 +1996,13 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "Không thể kiểm tra vị thế này trên node Kaspa. Nếu nó không có như đã ghi, node sẽ từ chối lệnh rút và không gửi gì.";
 "The network fee is more than a tenth of what this moves." = "Phí mạng lớn hơn một phần mười số tiền được chuyển.";
 "Swap Stablecoins" = "Hoán đổi stablecoin";
-"Which stablecoin?" = "Stablecoin nào?";
 "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "Nhận vào một địa chỉ mới, hoặc chạm Giao dịch, rồi Hoán đổi ở tab Ví.";
 "Swapped %@ for %@" = "Đã hoán đổi %@ lấy %@";
 "Swap sent: %@ for %@" = "Đã gửi hoán đổi: %@ lấy %@";
 "Swap Complete" = "Hoán đổi hoàn tất";
 "Swap Sent" = "Đã gửi hoán đổi";
-"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước và cho ít hơn, K sẽ hỏi lại; không bao giờ dưới 99% mức báo giá này.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, giá sẽ được tính lại: chỉ tiếp tục ở giá này hoặc tốt hơn, hỏi lại nếu thấp hơn và không bao giờ dưới mức tối thiểu của trang.";
-"More stablecoins will show here as K adds them." = "Các stablecoin khác sẽ hiện ở đây khi K thêm vào.";
-"On Trestly, inside K" = "Trên Trestly, ngay trong K";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Để hoán đổi KAS và kUSDT, hãy chạm Giao dịch, rồi Hoán đổi ở tab Ví. Để thêm vào pool, hãy chạm Mở Trestly ở màn hình quản lý kUSDT: trang của Trestly mở ngay trong K, kết nối với địa chỉ bạn chọn.";
-"Trestly asks K to" = "Trestly yêu cầu K";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Các ứng dụng khác của bạn dùng cùng bộ từ sẽ hiển thị cùng kUSDT và có thể gửi. Hoán đổi diễn ra ở đây.";
 
 /* Trestly site setting (2026-11-21) */
-"Trestly Site URL" = "URL trang Trestly";
-"Trestly Site" = "Trang Trestly";
 "The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "Trang mà Hoán đổi stablecoin hiển thị trong K, kết nối với địa chỉ bạn chọn. Để trống để dùng mặc định của mạng này.";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
@@ -2371,7 +2318,6 @@
 "Ask Each Time" = "Hỏi mỗi lần";
 "What are you tipping in?" = "Bạn tip bằng gì?";
 "Not counted on the post" = "Không được tính trên bài đăng";
-"Tip asks whether to send Kaspa or kUSDT each time." = "Tip hỏi mỗi lần nên gửi Kaspa hay kUSDT.";
 "The account changed, so this wasn't sent." = "Tài khoản đã đổi, nên mục này chưa được gửi.";
 "KaChat Profile" = "Hồ sơ KaChat";
 "Your post is ready to go out. Open K to send it." = "Bài đăng của bạn đã sẵn sàng. Mở K để gửi.";
@@ -2379,7 +2325,6 @@
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "Chia sẻ sẽ sao chép lời mời kèm liên kết tới phòng này, sẵn sàng để dán vào cuộc trò chuyện hoặc bài đăng. Việc ẩn áp dụng theo từng phòng: người bị ẩn ở đây vẫn hiện ở mọi phòng khác.";
 
 /* KaPosts leftovers (2026-11-21) */
-"Trestly's pool code couldn't start in K." = "Mã pool của Trestly không thể khởi động trong K.";
 "Posting poll" = "Đang đăng bình chọn";
 "Voting" = "Đang bình chọn";
 
@@ -2387,12 +2332,10 @@
 
 "Delete #%@?" = "Xóa #%@?";
 
-"Channel names must be 1-%d characters with no spaces or colons." = "Tên kênh phải từ 1-%d ký tự, không có khoảng trắng hay dấu hai chấm.";
 "channel-name" = "ten-kenh";
 
 
 "See All Posts" = "Xem tất cả bài đăng";
-"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Khi ai đó thích, trả lời hoặc chia sẻ bài viết của bạn, hoặc Kaspa hay kUSDT đến ví của bạn, nó sẽ hiện ở đây.";
 
 /* Chess, back from KaPlay (phase 4, 2026-11-21) */
 "%@ beat %@ in %lld moves. Can you do it in fewer?" = "%@ đã thắng %@ trong %lld nước. Bạn có làm được với ít nước hơn không?";
@@ -2695,7 +2638,6 @@
 ".kachat Names Guide" = "Hướng dẫn tên .kachat";
 "Claim a .kachat name, make it your name, and keep it." = "Nhận một tên .kachat, biến nó thành tên của bạn và giữ lấy.";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "Tên của bạn nằm trên mạng Kaspa, do địa chỉ trò chuyện của bạn nắm giữ. Khi còn là của bạn, không ai có thể lấy hay đổi nó.";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT là gì, nằm ở đâu, và cách gửi, hoán đổi.";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "Đây là tên mọi người thấy bạn trong K và trên liên kết hồ sơ. Không có tên, mọi người sẽ thấy địa chỉ của bạn.";
 "People can find you by typing your name." = "Mọi người có thể tìm bạn bằng cách gõ tên bạn.";
 "I Agree" = "Tôi đồng ý";
@@ -2713,7 +2655,6 @@
 "Your account is 12 or 24 words kept on your device. We never have them, so we can't recover lost ones or reverse a transaction. Posting pays a network fee in KAS, and you are responsible for the funds you hold and send." = "Tài khoản của bạn là 12 hoặc 24 từ được giữ trên thiết bị của bạn. Chúng tôi không bao giờ có chúng, nên không thể khôi phục các từ đã mất hay hoàn lại giao dịch. Đăng bài tốn phí mạng bằng KAS, và bạn chịu trách nhiệm về số tiền bạn giữ và gửi.";
 "Your posts are public and permanent" = "Bài đăng của bạn là công khai và vĩnh viễn";
 "The trade may have gone through." = "Giao dịch có thể đã được thực hiện.";
-"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Mã của Trestly đọc các coin của địa chỉ này và gửi giao dịch qua các node Kaspa công khai (kaspa.stream và các bản sao), không qua node đã chọn trong Cài đặt. Các node đó thấy địa chỉ này và địa chỉ IP của bạn.";
 "Original message not loaded" = "Chưa tải tin nhắn gốc";
 "Cold storage address %@ (%@)" = "Địa chỉ lưu trữ lạnh %@ (%@)";
 "Accepted your request to communicate" = "Đã chấp nhận yêu cầu liên lạc của bạn";
@@ -2754,7 +2695,6 @@
 "This only removes it from your local history - it doesn't affect the actual exchange." = "Thao tác này chỉ xóa khỏi lịch sử trên máy - không ảnh hưởng đến giao dịch hoán đổi thực tế.";
 "You Get" = "Bạn nhận";
 "Receive %@ at" = "Nhận %@ tại";
-"Powered by Trestly" = "Cung cấp bởi Trestly";
 "Powered by ChangeNOW" = "Cung cấp bởi ChangeNOW";
 "Rate" = "Tỷ giá";
 "ChangeNOW Exchange ID" = "Mã hoán đổi ChangeNOW";
@@ -2769,26 +2709,18 @@
 "Swaps between Kaspa and coins on other networks (Bitcoin, Ethereum, USDC, USDT and others) are made by ChangeNOW, a third-party exchange. K only asks ChangeNOW for a quote and a deposit address and shows the swap's status; ChangeNOW does the exchange and sends the coins. K isn't responsible for failed, delayed or lost swaps. If one doesn't go through, contact ChangeNOW's support." = "Hoán đổi giữa Kaspa và coin trên các mạng khác (Bitcoin, Ethereum, USDC, USDT và các coin khác) do ChangeNOW, một sàn giao dịch bên thứ ba, thực hiện. K chỉ hỏi ChangeNOW báo giá và địa chỉ nạp, rồi hiển thị trạng thái hoán đổi; ChangeNOW thực hiện hoán đổi và gửi coin. K không chịu trách nhiệm cho các lần hoán đổi thất bại, chậm trễ hoặc bị mất. Nếu một lần không hoàn tất, hãy liên hệ bộ phận hỗ trợ của ChangeNOW.";
 "Read ChangeNOW's Terms of Use" = "Đọc Điều khoản sử dụng của ChangeNOW";
 "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use." = "Tôi hiểu ChangeNOW là bên thứ ba, không phải K, và tôi đồng ý với Điều khoản sử dụng của ChangeNOW.";
-"kUSDT on Kaspa" = "kUSDT trên Kaspa";
-"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "Hoán đổi giữa KAS và kUSDT đi qua pool của Trestly trên Kaspa. Trestly là bên thứ ba: Trestly phát hành kUSDT và vận hành pool, không phải K. Chính mã của Trestly định giá mỗi lần hoán đổi và tạo giao dịch; K hiển thị cho bạn, chỉ ký bằng khóa của địa chỉ bạn sau khi bạn duyệt, rồi gửi đi. Giá biến động, và pool có thể bị tạm dừng hoặc giới hạn lệnh bán. K không chịu trách nhiệm về pool, token hay kết quả của một lần hoán đổi.";
-"Read Trestly's Terms of Service" = "Đọc Điều khoản dịch vụ của Trestly";
-"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Tôi hiểu Trestly là bên thứ ba, không phải K, và tôi đồng ý với Điều khoản dịch vụ của Trestly.";
 "Before You Swap" = "Trước khi hoán đổi";
 "The pool gives nothing for this amount." = "Pool không trả gì cho số tiền này.";
-"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Pool của Trestly hiện đang tạm dừng, nên việc hoán đổi tạm ngừng lúc này.";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "Bộ ngắt mạch của pool hiện đang giới hạn lệnh bán. Hãy thử số tiền nhỏ hơn, hoặc thử lại sau.";
 "Swap sent" = "Đã gửi hoán đổi";
 "ChangeNOW swaps aren't available in this build." = "Hoán đổi qua ChangeNOW không có trong bản dựng này.";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, sẽ báo giá lại: chỉ tiếp tục với báo giá này hoặc tốt hơn, hỏi lại bạn nếu ít hơn, và không bao giờ dưới mức tối thiểu của bạn, thấp hơn báo giá 1%.";
 "Minimum You Get" = "Tối thiểu bạn nhận";
-"Through Trestly's pool" = "Qua pool của Trestly";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "Pool hiện trả ít hơn mức tối thiểu của bạn, nên giao dịch sẽ bị từ chối. Hãy quay lại và lấy báo giá mới.";
 "Search coins" = "Tìm coin";
 
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "Nhận tên người dùng";
 "What Tip sends, on a post and in a chat." = "Thứ mà Tip gửi, trên bài đăng và trong cuộc trò chuyện.";
-"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip gửi kUSDT đến địa chỉ trò chuyện của họ. Tiền tip bằng kUSDT không được tính trên bài đăng.";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "Chọn thứ mà Tip gửi trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "Không gửi được tiền tip: mạng chỉ nhận tiền tip từ %@ trở lên. Hãy đổi tiền tip mặc định trong Cài đặt > Trò chuyện & Bài viết > Tip.";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "Tiền tip từ Chatting Address được tính trên bài đăng và bạn có tên trong danh sách người tip. Từ địa chỉ khác, tiền tip là riêng tư: tác giả nhận và thấy trong cuộc trò chuyện, nhưng không tính trên bài đăng và không nêu tên bạn.";
@@ -3079,7 +3011,6 @@
 "%@ declined the invite" = "%@ đã từ chối lời mời";
 "%@ was invited to the group chat" = "%@ đã được mời vào nhóm chat";
 "%@ was removed from the group chat" = "%@ đã bị xóa khỏi nhóm chat";
-"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "Tối đa giữ lại %@: %@ nằm trong đồng kUSDT mới của bạn, và tối đa %@ trả phí mạng.";
 "Chat silenced." = "Đã tắt thông báo cuộc trò chuyện.";
 "Group silenced." = "Đã tắt thông báo nhóm.";
 "Notifications on." = "Đã bật thông báo.";
@@ -3188,26 +3119,18 @@
 "Check the amount and the address before you send." = "Kiểm tra số tiền và địa chỉ trước khi gửi.";
 
 /* Buy Kaspa with Debit Card (BuyKaspaViews, CardBuy) */
-"Buy Kaspa with Debit Card" = "Mua Kaspa bằng thẻ ghi nợ";
 "Swap to Kaspa" = "Hoán đổi sang Kaspa";
 "Waiting for your payment" = "Đang chờ bạn thanh toán";
-"Paid. Your USDC is on its way." = "Đã thanh toán. USDC của bạn đang được chuyển.";
-"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "Đang chuyển sang Kaspa dưới dạng kUSDT, thường khoảng 20 phút";
 "%@ arrived. Swap it for Kaspa." = "Đã nhận %@. Hoán đổi sang Kaspa.";
 "Open to sign the bridge again" = "Mở để ký lại cầu nối";
 "Stripe refused this purchase. Nothing was taken." = "Stripe đã từ chối giao dịch mua này. Không có khoản nào bị trừ.";
-"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "Cầu nối không chạy được nên USDC đã được trả lại. Mở để chuyển lại.";
 "Not paid. Nothing was taken." = "Chưa thanh toán. Không có khoản nào bị trừ.";
 "Buy Kaspa" = "Mua Kaspa";
-"Where should your kUSDT land?" = "kUSDT của bạn nên về địa chỉ nào?";
 "K needs this account's recovery words on this phone to buy with a card." = "K cần các từ khôi phục của tài khoản này trên điện thoại này để mua bằng thẻ.";
 "Stripe sells to buyers in the US and the EU. The card fee and network fees show on the next page, before you pay." = "Stripe bán cho người mua ở Mỹ và EU. Phí thẻ và phí mạng hiển thị ở trang tiếp theo, trước khi bạn thanh toán.";
-"kUSDT lands on: %@" = "kUSDT về: %@";
 "You can close this. K keeps following your order on the Wallet tab." = "Bạn có thể đóng mục này. K vẫn theo dõi đơn hàng của bạn ở tab Ví.";
 "Approve the Bridge" = "Phê duyệt cầu nối";
-"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "Một chữ ký cho phép cầu nối của Trestly lấy tối đa số USDC này từ địa chỉ Ethereum của K và nạp vào Kaspa dưới dạng kUSDT. Không cần ETH và không có Kaspa nào rời khỏi ví của bạn.";
 "Up to" = "Tối đa";
-"kUSDT lands on" = "kUSDT về";
 "Ends" = "Hết hạn";
 "Bridge" = "Cầu nối";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "Địa chỉ Ethereum của K được tạo từ các từ của tài khoản này, giống như bất kỳ ví Ethereum nào cũng sẽ tạo.";
@@ -3218,10 +3141,8 @@
 "Not Quantum Protected" = "Không được bảo vệ lượng tử";
 "New Address" = "Địa chỉ mới";
 "Regular Address" = "Địa chỉ thường";
-"Works with everything: Kaspa and kUSDT." = "Dùng được cho mọi thứ: Kaspa và kUSDT.";
 "Quantum-Protected Address" = "Địa chỉ được bảo vệ lượng tử";
 "Keeps its key hidden until it spends. Kaspa only." = "Giữ khóa ẩn cho đến khi chi tiêu. Chỉ Kaspa.";
-"kUSDT can't be sent to or received on a quantum-protected address." = "Không thể gửi hoặc nhận kUSDT trên địa chỉ được bảo vệ lượng tử.";
 "%@ on %d networks" = "%@ trên %d mạng";
 "Send %@ %@" = "Gửi %@ %@";
 "Copy Amount" = "Sao chép số tiền";
@@ -3245,8 +3166,6 @@
 "Sell Kaspa for %@" = "Bán Kaspa lấy %@";
 "Buy Kaspa with %@" = "Mua Kaspa bằng %@";
 "Buy Kaspa with Crypto" = "Mua Kaspa bằng tiền mã hóa";
-"Pay with another coin, like kUSDT or Bitcoin." = "Thanh toán bằng đồng coin khác, như kUSDT hoặc Bitcoin.";
-"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "Thanh toán bằng thẻ. Tiền đến dưới dạng kUSDT, rồi bạn dùng nó mua Kaspa.";
 "to buy Kaspa" = "để mua Kaspa";
 "to sell it for %@" = "để bán lấy %@";
 "ChangeNOW is converting your coins." = "ChangeNOW đang chuyển đổi coin của bạn.";
@@ -3258,7 +3177,6 @@
 "You paid %@ %@" = "Bạn đã trả %@ %@";
 "Order Sent" = "Đã gửi lệnh";
 "Where should your Kaspa land?" = "Kaspa của bạn sẽ đến đâu?";
-"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT được trả từ một địa chỉ, và Kaspa của bạn về đúng địa chỉ đó.";
 "Get a Username" = "Lấy tên người dùng";
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "Đăng ký tên người dùng, như @alice, để mọi người tìm và nhắn cho bạn mà không cần địa chỉ dài. Lấy tại Kaspa Hub > Tên người dùng.";
 "Share Your Chatting Address" = "Chia sẻ địa chỉ trò chuyện";
@@ -3418,14 +3336,11 @@
 
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "Bạn bán từ đâu?";
-"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa của bạn được gửi từ địa chỉ này và kUSDT về chính địa chỉ đó.";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "Không thể dùng địa chỉ chống lượng tử ở đây.";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
-"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ có %@. Mua kUSDT cần hơn %@ trên địa chỉ này, nên không thể thực hiện giao dịch mua này.";
-"Needs more than %@ to buy kUSDT." = "Cần hơn %@ để mua kUSDT.";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
 
@@ -3478,33 +3393,23 @@
 "Opus encoding failed (%@)." = "Mã hóa Opus thất bại (%@).";
 "No audio samples to encode." = "Không có âm thanh để mã hóa.";
 "Audio encoding is not supported on this platform." = "Nền tảng này không hỗ trợ mã hóa âm thanh.";
-"Which address pays for the kUSDT?" = "Địa chỉ nào trả tiền kUSDT?";
 "This address isn't part of the account you're signed in to." = "Địa chỉ này không thuộc tài khoản bạn đang đăng nhập.";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử, nên địa chỉ này không thể trả tiền mua kUSDT.";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
 "Some entries are in another currency." = "Một số mục ở loại tiền tệ khác.";
 "This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "Địa chỉ này không thuộc tài khoản này nên K sẽ không mua vào đó. Hãy chọn địa chỉ khác.";
 "Some Addresses Stay Shown" = "Một số địa chỉ vẫn hiển thị";
-"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K không kiểm tra được số dư kUSDT của bạn nên các địa chỉ có thể đang giữ kUSDT vẫn ở trong danh sách. Hãy thử Ẩn tất cả lại khi có kết nối.";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K không chuẩn bị được địa chỉ nhận Kaspa của bạn. Chưa có gì được gửi. Hãy thử lại.";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
-"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Bạn không có kUSDT. Hãy mua kUSDT trước, rồi dùng nó để mua Kaspa.";
-"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K không kiểm tra được số dư kUSDT của bạn. Hãy thử lại sau ít phút, hoặc mua kUSDT trước.";
 
 /* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
 "%@ arrived on your address." = "%@ đã đến địa chỉ của bạn.";
-"How do you want to pay for kUSDT?" = "Bạn muốn trả tiền kUSDT bằng cách nào?";
 "Pay with Kaspa" = "Trả bằng Kaspa";
-"From one of your addresses. The kUSDT lands on that same address." = "Từ một trong các địa chỉ của bạn. kUSDT về đúng địa chỉ đó.";
-"Pay with Debit Card" = "Trả bằng thẻ ghi nợ";
-"Pay by card. The kUSDT lands on one of your addresses." = "Trả bằng thẻ. kUSDT về một trong các địa chỉ của bạn.";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
-"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Pool của Trestly đang nhận giao dịch của bạn. Hãy giữ K mở; việc này mất vài giây.";
 
 /* Usernames: fee stats (2026-12-01) */
 "Username Fees" = "Phí tên người dùng";
@@ -3645,9 +3550,6 @@
 "What do you want to get?" = "Bạn muốn nhận gì?";
 "Choose a Coin" = "Chọn một đồng";
 "Which address do you want to swap with?" = "Bạn muốn hoán đổi bằng địa chỉ nào?";
-"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa và kUSDT của bạn đều đi từ và về địa chỉ này.";
-"Buy kUSDT with Debit Card" = "Mua kUSDT bằng thẻ ghi nợ";
-"Buying with a debit card is only available on mainnet." = "Mua bằng thẻ ghi nợ chỉ có trên mainnet.";
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Xóa %lld giao dịch hoán đổi?";
@@ -3662,10 +3564,7 @@
 /* Swap choices (2026-12-01) */
 
 /* Swap choices (2026-12-01) */
-"Kaspa with kUSDT" = "Kaspa với kUSDT";
 "Kaspa with Other Cryptos" = "Kaspa với tiền mã hóa khác";
-"Swap between Kaspa and kUSDT, right on one of your addresses." = "Hoán đổi giữa Kaspa và kUSDT, ngay trên một địa chỉ của bạn.";
-"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Hoán đổi giữa Kaspa và Bitcoin, Ethereum, USDT và nhiều hơn nữa.";
 
 /* Second audit fixes (2026-12-01) */
 "Failed to access wallet encryption key." = "Không thể truy cập khóa mã hóa của ví.";
@@ -3728,7 +3627,6 @@
 "Open Stripe's Payment Page" = "Mở trang thanh toán của Stripe";
 "Forever" = "Mãi mãi";
 "Assets" = "Tài sản";
-"Buy with Debit Card" = "Mua bằng thẻ ghi nợ";
 "What is KasSigner?" = "KasSigner là gì?";
 "Transact" = "Giao dịch";
 "Account" = "Tài khoản";
@@ -3796,7 +3694,7 @@
 "Yours again" = "Lại là của bạn";
 "Your Gift Is Ready" = "Quà của bạn đã sẵn sàng";
 "Not opened by %@, it's yours again." = "Nếu chưa mở trước %@, quà lại là của bạn.";
-"You'll find it again in Wallet > Kaspa Gifts." = "Bạn có thể tìm lại trong Ví > Quà Kaspa.";
+"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Bạn có thể tìm lại trong Kaspa Hub > Covenants > Quà Kaspa.";
 "Whoever Opens It First" = "Người mở trước";
 "A QR code or link anyone can open. Yours again if they don't." = "Mã QR hoặc liên kết ai cũng mở được. Không ai mở thì lại là của bạn.";
 "%@ Wait" = "Chờ %@";
@@ -3832,7 +3730,7 @@
 "For Kaspa you plan to leave alone." = "Cho Kaspa bạn định để yên.";
 "How long should every send wait?" = "Mỗi lệnh gửi nên chờ bao lâu?";
 "Leaves %@" = "Đi lúc %@";
-"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Đổi ý? Hủy trước đó trong Ví > Covenants. Sau đó K gửi khi được mở và nhắc bạn.";
+"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Đổi ý? Hủy trước đó trong Kaspa Hub > Covenants. Sau đó K gửi khi được mở và nhắc bạn.";
 "Send at least %@." = "Gửi ít nhất %@.";
 "Leave at least %@, or send everything." = "Để lại ít nhất %@, hoặc gửi hết.";
 "This is more than this rule holds." = "Nhiều hơn số đang có trong quy tắc này.";
@@ -3842,11 +3740,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ đang đến %2$@.";
 "Your send can leave now" = "Lệnh gửi của bạn đi được rồi";
 "Open K for a moment and %1$@ goes to %2$@." = "Mở K một lát và %1$@ sẽ đến %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ đang chờ gửi cho %2$@ và không được bắt đầu trên điện thoại này. Không phải bạn? Hủy trong Ví > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ đang chờ gửi cho %2$@ và không được bắt đầu trên điện thoại này. Không phải bạn? Hủy trong Kaspa Hub > Covenants.";
 "A send was started" = "Một lệnh gửi đã bắt đầu";
 "Add at least %@." = "Thêm ít nhất %@.";
 "Putting It on Hold" = "Đang đưa vào chờ";
-"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Nó chờ %@ trước. Trước khi nó đi, bạn có thể hủy trong Ví > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Nó chờ %@ trước. Trước khi nó đi, bạn có thể hủy trong Kaspa Hub > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "Từ đó chỉ gửi được từ Covenants và luôn chờ trước. Với bạn cũng vậy.";
 
 "Couldn't reach the network. Try again in a moment." = "Không thể kết nối với mạng. Hãy thử lại sau giây lát.";
@@ -4058,4 +3956,113 @@
 "Pay with another coin, like Bitcoin or USDT." = "Thanh toán bằng đồng coin khác, như Bitcoin hoặc USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Các quy tắc cho Kaspa của bạn do chính mạng Kaspa giữ, nên không ai lách được.";
 "Send Kaspa or a Kaspa Gift." = "Gửi Kaspa hoặc một món quà Kaspa.";
+"Send Kaspa, kUSDT or a Kaspa Gift." = "Gửi Kaspa, kUSDT hoặc một món quà Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ đã gửi cho bạn một món quà Kaspa.";
+"That name is K's own. Pick another." = "Tên đó thuộc về K. Hãy chọn tên khác.";
+"Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >." = "Tên phòng dài 1-%d ký tự, không có khoảng trắng hay ký hiệu như : / ? # @ < >.";
+"A payment's memo can be at most %lld characters." = "Ghi chú của một khoản thanh toán tối đa %lld ký tự.";
+
+/* kUSDT, Trestly and the debit card buy, back 2026-12-08 */
+"Bridged USDT" = "USDT qua cầu nối";
+"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "Đừng gửi USDT từ Ethereum, BNB Chain hay sàn giao dịch đến địa chỉ này: sẽ bị mất. Hãy chuyển cầu sang Kaspa trên Trestly trước.";
+"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "Đừng gửi kUSDT đến đây: không giao dịch được từ địa chỉ chống lượng tử. Dùng Nhận để lấy địa chỉ thường.";
+"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "Mỗi đồng kUSDT giữ 1.5 KAS. Số KAS này đi cùng kUSDT khi bạn gửi.";
+"Kaspa, and kUSDT on Kaspa, can be sent here." = "Có thể gửi Kaspa, và kUSDT trên Kaspa, đến đây.";
+"Moves kUSDT from this address to your Chatting Address." = "Chuyển kUSDT từ địa chỉ này sang địa chỉ trò chuyện của bạn.";
+"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "Số tiền đó nằm rải rác trên hơn 3 đồng kUSDT ở địa chỉ này. Tạm thời hãy gửi số nhỏ hơn.";
+"The Trestly API address in Connection Settings isn't a valid https address." = "Địa chỉ API Trestly trong Cài đặt kết nối không phải địa chỉ https hợp lệ.";
+"This address doesn't hold that much kUSDT." = "Địa chỉ này không giữ nhiều kUSDT như vậy.";
+"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "Địa chỉ này không có KAS, nên phí mạng được lấy từ KAS đi kèm kUSDT.";
+"This address holds its kUSDT in one coin already." = "Địa chỉ này đã giữ kUSDT trong một đồng.";
+"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "Địa chỉ này cần một ít KAS: phí mạng, cộng 1,5 KAS cho đồng tiền thối của bạn (phần kUSDT bạn giữ lại). 1,5 KAS đó vẫn là của bạn.";
+"Trestly API URL" = "URL API Trestly";
+"Trestly answered HTTP %d." = "Trestly trả lời HTTP %d.";
+"Trestly didn't answer." = "Trestly không trả lời.";
+"Trestly's answer couldn't be read." = "Không đọc được câu trả lời của Trestly.";
+"kUSDT Address Visibility" = "Hiển thị địa chỉ kUSDT";
+"kUSDT Balances" = "Số dư kUSDT";
+"kUSDT can only go to a regular Kaspa address." = "kUSDT chỉ có thể gửi đến địa chỉ Kaspa thường.";
+"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT là USDT từ Ethereum và BNB Chain, được giữ 1:1 trong kho của Trestly và phát hành dưới dạng token trên Kaspa. kUSDT không do Tether phát hành, và chỉ Trestly mới có thể đổi lại thành USDT.";
+"kUSDT's transaction builder couldn't start." = "Trình tạo giao dịch kUSDT không khởi động được.";
+"kUSDT's transaction builder gave no answer." = "Trình tạo giao dịch kUSDT không trả lời.";
+"kUSDT's transaction builder isn't the pinned one, so it won't run." = "Trình tạo giao dịch kUSDT không phải bản đã ghim, nên sẽ không chạy.";
+"K's kUSDT template is missing, so kUSDT can't be checked." = "Thiếu mẫu kUSDT của K, nên không kiểm tra được kUSDT.";
+"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Nơi K tra cứu kUSDT của bạn. Mỗi đồng được liệt kê đều được kiểm tra trên nút Kaspa trước khi tính. Để trống để dùng mặc định của mạng này.";
+"Shown for kUSDT" = "Hiển thị vì kUSDT";
+"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Địa chỉ này nằm trong danh sách kUSDT của bạn nên vẫn ở đây. Hãy ẩn nó trong Quản lý kUSDT trước.";
+"Send Dollars" = "Gửi đô la";
+"Which stablecoin are you sending?" = "Bạn gửi stablecoin nào?";
+"Don't send kUSDT here: Cold Storage can't move it." = "Đừng gửi kUSDT đến đây: Cold Storage không chuyển được.";
+"Open Trestly" = "Mở Trestly";
+"Which address should Trestly use?" = "Trestly nên dùng địa chỉ nào?";
+"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "Mọi thứ bạn làm trên trang Trestly, hoán đổi hay góp vào pool, đều diễn ra trên địa chỉ này. Chỉ địa chỉ này được hiển thị cho trang.";
+"kUSDT Guide" = "Hướng dẫn kUSDT";
+"A dollar stablecoin on Kaspa" = "Một stablecoin đô la trên Kaspa";
+"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "Địa chỉ trò chuyện và các địa chỉ thường của bạn có thể giữ kUSDT; địa chỉ kháng lượng tử thì không. Nhận sẽ cho bạn một địa chỉ thường mới để khoản thanh toán không gắn với tên .kachat của bạn.";
+"Sending kUSDT" = "Gửi kUSDT";
+"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "Mỗi lần gửi lấy một ít KAS từ cùng địa chỉ để trả phí mạng, cộng 1,5 KAS cho đồng tiền thối khi bạn giữ lại một phần kUSDT. Nếu thiếu, Nạp cho địa chỉ này sẽ bù từ một địa chỉ khác của bạn.";
+"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "Lịch sử kUSDT được lưu trên điện thoại này: các lần gửi, gộp và khoản nhận từ giờ trở đi. Những gì trước đó, hoặc trong ứng dụng khác, không hiện.";
+"Trestly's pool code gave no answer." = "Mã pool của Trestly không phản hồi.";
+"Buy kUSDT" = "Mua kUSDT";
+"Sell kUSDT" = "Bán kUSDT";
+"Which stablecoin?" = "Stablecoin nào?";
+"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước và cho ít hơn, K sẽ hỏi lại; không bao giờ dưới 99% mức báo giá này.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, giá sẽ được tính lại: chỉ tiếp tục ở giá này hoặc tốt hơn, hỏi lại nếu thấp hơn và không bao giờ dưới mức tối thiểu của trang.";
+"More stablecoins will show here as K adds them." = "Các stablecoin khác sẽ hiện ở đây khi K thêm vào.";
+"On Trestly, inside K" = "Trên Trestly, ngay trong K";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "Để hoán đổi KAS và kUSDT, hãy chạm Giao dịch, rồi Hoán đổi ở tab Ví. Để thêm vào pool, hãy chạm Mở Trestly ở màn hình quản lý kUSDT: trang của Trestly mở ngay trong K, kết nối với địa chỉ bạn chọn.";
+"Trestly asks K to" = "Trestly yêu cầu K";
+"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "Các ứng dụng khác của bạn dùng cùng bộ từ sẽ hiển thị cùng kUSDT và có thể gửi. Hoán đổi diễn ra ở đây.";
+"Trestly Site URL" = "URL trang Trestly";
+"Trestly Site" = "Trang Trestly";
+"Tip asks whether to send Kaspa or kUSDT each time." = "Tip hỏi mỗi lần nên gửi Kaspa hay kUSDT.";
+"Trestly's pool code couldn't start in K." = "Mã pool của Trestly không thể khởi động trong K.";
+"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "Khi ai đó thích, trả lời hoặc chia sẻ bài viết của bạn, hoặc Kaspa hay kUSDT đến ví của bạn, nó sẽ hiện ở đây.";
+"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT là gì, nằm ở đâu, và cách gửi, hoán đổi.";
+"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Mã của Trestly đọc các coin của địa chỉ này và gửi giao dịch qua các node Kaspa công khai (kaspa.stream và các bản sao), không qua node đã chọn trong Cài đặt. Các node đó thấy địa chỉ này và địa chỉ IP của bạn.";
+"Powered by Trestly" = "Cung cấp bởi Trestly";
+"kUSDT on Kaspa" = "kUSDT trên Kaspa";
+"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "Hoán đổi giữa KAS và kUSDT đi qua pool của Trestly trên Kaspa. Trestly là bên thứ ba: Trestly phát hành kUSDT và vận hành pool, không phải K. Chính mã của Trestly định giá mỗi lần hoán đổi và tạo giao dịch; K hiển thị cho bạn, chỉ ký bằng khóa của địa chỉ bạn sau khi bạn duyệt, rồi gửi đi. Giá biến động, và pool có thể bị tạm dừng hoặc giới hạn lệnh bán. K không chịu trách nhiệm về pool, token hay kết quả của một lần hoán đổi.";
+"Read Trestly's Terms of Service" = "Đọc Điều khoản dịch vụ của Trestly";
+"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "Tôi hiểu Trestly là bên thứ ba, không phải K, và tôi đồng ý với Điều khoản dịch vụ của Trestly.";
+"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Pool của Trestly hiện đang tạm dừng, nên việc hoán đổi tạm ngừng lúc này.";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "Được tạo và kiểm tra bởi chính mã của Trestly trong K. Nếu pool thay đổi trước, sẽ báo giá lại: chỉ tiếp tục với báo giá này hoặc tốt hơn, hỏi lại bạn nếu ít hơn, và không bao giờ dưới mức tối thiểu của bạn, thấp hơn báo giá 1%.";
+"Through Trestly's pool" = "Qua pool của Trestly";
+"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "Tip gửi kUSDT đến địa chỉ trò chuyện của họ. Tiền tip bằng kUSDT không được tính trên bài đăng.";
+"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "Tối đa giữ lại %@: %@ nằm trong đồng kUSDT mới của bạn, và tối đa %@ trả phí mạng.";
+"Buy Kaspa with Debit Card" = "Mua Kaspa bằng thẻ ghi nợ";
+"Paid. Your USDC is on its way." = "Đã thanh toán. USDC của bạn đang được chuyển.";
+"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "Đang chuyển sang Kaspa dưới dạng kUSDT, thường khoảng 20 phút";
+"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "Cầu nối không chạy được nên USDC đã được trả lại. Mở để chuyển lại.";
+"Where should your kUSDT land?" = "kUSDT của bạn nên về địa chỉ nào?";
+"kUSDT lands on: %@" = "kUSDT về: %@";
+"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "Một chữ ký cho phép cầu nối của Trestly lấy tối đa số USDC này từ địa chỉ Ethereum của K và nạp vào Kaspa dưới dạng kUSDT. Không cần ETH và không có Kaspa nào rời khỏi ví của bạn.";
+"kUSDT lands on" = "kUSDT về";
+"Works with everything: Kaspa and kUSDT." = "Dùng được cho mọi thứ: Kaspa và kUSDT.";
+"kUSDT can't be sent to or received on a quantum-protected address." = "Không thể gửi hoặc nhận kUSDT trên địa chỉ được bảo vệ lượng tử.";
+"Pay with another coin, like kUSDT or Bitcoin." = "Thanh toán bằng đồng coin khác, như kUSDT hoặc Bitcoin.";
+"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "Thanh toán bằng thẻ. Tiền đến dưới dạng kUSDT, rồi bạn dùng nó mua Kaspa.";
+"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT được trả từ một địa chỉ, và Kaspa của bạn về đúng địa chỉ đó.";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "Kaspa của bạn được gửi từ địa chỉ này và kUSDT về chính địa chỉ đó.";
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ có %@. Mua kUSDT cần hơn %@ trên địa chỉ này, nên không thể thực hiện giao dịch mua này.";
+"Needs more than %@ to buy kUSDT." = "Cần hơn %@ để mua kUSDT.";
+"Which address pays for the kUSDT?" = "Địa chỉ nào trả tiền kUSDT?";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT không thể nằm trên địa chỉ được bảo vệ lượng tử, nên địa chỉ này không thể trả tiền mua kUSDT.";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K không kiểm tra được số dư kUSDT của bạn nên các địa chỉ có thể đang giữ kUSDT vẫn ở trong danh sách. Hãy thử Ẩn tất cả lại khi có kết nối.";
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "Bạn không có kUSDT. Hãy mua kUSDT trước, rồi dùng nó để mua Kaspa.";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K không kiểm tra được số dư kUSDT của bạn. Hãy thử lại sau ít phút, hoặc mua kUSDT trước.";
+"How do you want to pay for kUSDT?" = "Bạn muốn trả tiền kUSDT bằng cách nào?";
+"From one of your addresses. The kUSDT lands on that same address." = "Từ một trong các địa chỉ của bạn. kUSDT về đúng địa chỉ đó.";
+"Pay with Debit Card" = "Trả bằng thẻ ghi nợ";
+"Pay by card. The kUSDT lands on one of your addresses." = "Trả bằng thẻ. kUSDT về một trong các địa chỉ của bạn.";
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Pool của Trestly đang nhận giao dịch của bạn. Hãy giữ K mở; việc này mất vài giây.";
+"Your Kaspa and kUSDT both come from and land on this address." = "Kaspa và kUSDT của bạn đều đi từ và về địa chỉ này.";
+"Buy kUSDT with Debit Card" = "Mua kUSDT bằng thẻ ghi nợ";
+"Buying with a debit card is only available on mainnet." = "Mua bằng thẻ ghi nợ chỉ có trên mainnet.";
+"Kaspa with kUSDT" = "Kaspa với kUSDT";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "Hoán đổi giữa Kaspa và kUSDT, ngay trên một địa chỉ của bạn.";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "Hoán đổi giữa Kaspa và Bitcoin, Ethereum, USDT và nhiều hơn nữa.";
+"Buy with Debit Card" = "Mua bằng thẻ ghi nợ";
+"This send changed while it waited. Nothing was sent: check it and tap Send again." = "Lần gửi này đã thay đổi trong lúc chờ. Chưa có gì được gửi: hãy kiểm tra rồi chạm Gửi lần nữa.";
+"Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "Chưa xác nhận: mạng không phản hồi. Giao dịch vẫn có thể thành công. Chạm Gửi lần nữa để gửi lại đúng giao dịch đó, nên không thể bị trả hai lần.";
+"K couldn't tell whether this request went out." = "K không xác định được yêu cầu này đã được gửi hay chưa.";

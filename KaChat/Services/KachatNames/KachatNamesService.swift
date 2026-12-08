@@ -219,7 +219,7 @@ final class KachatNamesService: ObservableObject {
     nonisolated static func fundingUtxos(_ utxos: [UTXO], me: Data, virtualDaaScore: UInt64) -> [KachatNames.Utxo] {
         let mine = KachatNames.Codec.p2pkScript(me)
         return KasiaTransactionBuilder.spendableForBuild(utxos, virtualDaaScore: virtualDaaScore).compactMap { u in
-            guard u.covenantId == nil, u.scriptPublicKey == mine else { return nil }
+            guard u.isPlainSpendable, u.scriptPublicKey == mine else { return nil }
             return try? convert(u)
         }
     }
@@ -390,7 +390,7 @@ final class KachatNamesService: ObservableObject {
         }
         guard (object["v"] as? NSNumber)?.intValue == 1 else { throw ServiceError.badProfile("\"v\" must be 1") }
         let payload = KachatNames.Codec.profilePayload(json: json)
-        let plain = utxos.filter { $0.covenantId == nil }
+        let plain = utxos.filter(\.isPlainSpendable)
         return try KasiaTransactionBuilder.buildPayloadSelfSendTx(
             from: address, senderPrivateKey: privateKey, utxos: plain, payload: payload
         )

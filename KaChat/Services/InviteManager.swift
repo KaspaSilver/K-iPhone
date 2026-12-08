@@ -30,6 +30,13 @@ final class InviteManager: ObservableObject {
         var id: String { record.name }
     }
 
+    /// The inviter of each link this phone tried to open: a sure mark made later carries it (L22). Kept with the account,
+    /// so a launch after K was killed still knows it (audit 2026-12-08-2 L24).
+    private var triedInviters: [String: String] = [:]
+    /// Links whose spend reached the node in this try: a `.gone` after that may be this phone's own send that landed
+    /// (audit 2026-12-08-2 M10).
+    private var submitted: Set<String> = []
+
     enum Failure: LocalizedError {
         case signedOut, noneReady, potLow, slow, gone, own, openedOne, notNew
 
@@ -99,7 +106,12 @@ final class InviteManager: ObservableObject {
     static func openedKey(_ wallet: String) -> String { "kachat_invites_opened_\(wallet.lowercased())" }
     static func lookedKey(_ wallet: String) -> String { "kachat_invites_looked_\(wallet.lowercased())" }
     static func triedKey(_ wallet: String) -> String { "kachat_invites_tried_\(wallet.lowercased())" }
-    static func keys(_ wallet: String) -> [String] { [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet), triedKey(wallet)] }
+    static func triedInvitersKey(_ wallet: String) -> String { "kachat_invites_tried_inviters_\(wallet.lowercased())" }
+    /// The saved invites' coins as last read: one gone that this phone didn't spend was made into a link elsewhere.
+    static func bookSeenKey(_ wallet: String) -> String { "kachat_invites_book_seen_\(wallet.lowercased())" }
+    static func keys(_ wallet: String) -> [String] {
+        [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet), triedKey(wallet), triedInvitersKey(wallet), bookSeenKey(wallet)]
+    }
 
     func reset() {
         account = nil
@@ -113,6 +125,8 @@ final class InviteManager: ObservableObject {
         working = []
         openedHere = []
         tried = []
+        triedInviters = [:]
+        submitted = []
         over = [:]
         spent = [:]
         justSent = [:]
@@ -123,6 +137,7 @@ final class InviteManager: ObservableObject {
         isOwner = nil
         ownerCheck = nil
         refreshedAt = nil
+        followedGone = []
     }
 
     func load() {
@@ -135,6 +150,7 @@ final class InviteManager: ObservableObject {
         over = UserDefaults.standard.dictionary(forKey: Self.overKey(current)) as? [String: String] ?? [:]
         openedHere = Set(UserDefaults.standard.stringArray(forKey: Self.openedKey(current)) ?? [])
         tried = Set(UserDefaults.standard.stringArray(forKey: Self.triedKey(current)) ?? []).union(openedHere)
+        triedInviters = UserDefaults.standard.dictionary(forKey: Self.triedInvitersKey(current)) as? [String: String] ?? [:]
         OwnCovenants.setInvites(pot: potAddress)
     }
 
@@ -143,6 +159,12 @@ final class InviteManager: ObservableObject {
         if let data = try? JSONEncoder().encode(made) { UserDefaults.standard.set(data, forKey: Self.madeKey(account)) }
         UserDefaults.standard.set(over, forKey: Self.overKey(account))
         GiftLinkWatch.changed()
+    }
+
+    /// Every link this account made, finished or not (`GiftLinkWatch`'s owners).
+    var madeAddresses: Set<String> {
+        load()
+        return Set(made.map { $0.address.lowercased() })
     }
 
     /// Made and not yet opened or back: the push service watches these (`GiftLinkWatch`).
@@ -172,9 +194,10 @@ final class InviteManager: ObservableObject {
     /// A script's coins, without those just spent: nodes list them a few seconds longer.
     private func coins(at script: Data) async throws -> [UTXO] {
         guard let address = KachatNamesService.p2shAddress(script: script) else { return [] }
-        let found = try await NodePoolService.shared.getUtxosByAddresses([address])
+        // no node answered: said so, never "gone" (audit 2026-12-08 L21, 2026-12-08-4 L13)
+        let found = try await ChatService.shared.nodeAnsweredUtxos([address])
         spent = spent.filter { Date().timeIntervalSince($0.value) < 120 }
-        return found.filter { $0.covenantId == nil && $0.scriptPublicKey == script && spent[Self.id($0)] == nil }
+        return found.filter { $0.isPlainSpendable && $0.scriptPublicKey == script && spent[Self.id($0)] == nil }
     }
 
     private func savedCoins(_ keeper: Data) async throws -> [UTXO] {
@@ -200,6 +223,7 @@ final class InviteManager: ObservableObject {
         guard owner == account else { return }
         if let potCoins { potSompi = potCoins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
         if let bookCoins {
+            noteBook(bookCoins, owner: owner)
             let count = Self.count(bookCoins)
             if let expected = expectedSaved, count < expected.count, expected.until > Date() {
                 savedCount = expected.count
@@ -529,7 +553,7 @@ final class InviteManager: ObservableObject {
         guard case .found(let spend) = found else {
             // its Kaspa left, and the history doesn't say how yet: read again over the next minutes, once per link
             // (a funded one: `known` is nothing yet right after K opens)
-            if held.isEmpty, made.contains(where: { $0.address == address && $0.txId != nil }),
+            if held.isEmpty, made.contains(where: { $0.address == address && $0.txId != nil && $0.createdAt.timeIntervalSinceNow < -180 }),
                followedGone.insert(address).inserted {
                 GiftLinkWatch.followOpened(restart: false)
             }
@@ -543,7 +567,10 @@ final class InviteManager: ObservableObject {
         if isOurs != openedHere.contains(address) { setOpened(address, isOurs) }
         // one whose answer was lost counts too, when this phone opened it: not one opened elsewhere and looked at here
         // (audit 2026-12-05 L3)
-        if isOurs, triedHere, InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), isSure: true) }
+        if isOurs, triedHere, InviteOpenedHere.mark == nil {
+            // whose invite it was, when this phone still knows it, so its note can be filed (audit 2026-12-08 L22)
+            InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), inviter: triedInviters[address], isSure: true)
+        }
         let landed = spend.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         if !wentBack, !isOurs, made.contains(where: { $0.address == address }) {
             // who opened it, in the bell and as a banner, unless its push (`gift_opened`) already said so (owner, 2026-12-05)
@@ -610,35 +637,83 @@ final class InviteManager: ObservableObject {
         guard owner == account else { throw Failure.signedOut }
         if isNotNew { throw Failure.notNew }
         tried.insert(address)
-        UserDefaults.standard.set(Array(tried.suffix(50)), forKey: Self.triedKey(owner))
+        // the newest 50, in the order tried: a Set's `suffix` kept any 50, maybe not this one (audit 2026-12-08-3 L24)
+        var order = (UserDefaults.standard.stringArray(forKey: Self.triedKey(owner)) ?? []).filter { $0 != address }
+        order.append(address)
+        order = Array(order.suffix(50))
+        UserDefaults.standard.set(order, forKey: Self.triedKey(owner))
+        triedInviters[address] = link.inviterAddress
+        if triedInviters.count > 50 {
+            let kept = Set(order)
+            triedInviters = triedInviters.filter { kept.contains($0.key) }
+        }
+        UserDefaults.standard.set(triedInviters, forKey: Self.triedInvitersKey(owner))
+        // marked, not sure, before it goes, with whose invite it was: K killed between the submit and the mark, or a
+        // submit that threw but landed, still files "Invited you to K." once the chain shows it (audit 2026-12-07-4 L3)
+        let markedNow = InviteOpenedHere.mark == nil
+        if markedNow { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), inviter: link.inviterAddress) }
+        let unmark = {
+            if markedNow, let mark = InviteOpenedHere.mark, mark.link == address, !mark.isSure { InviteOpenedHere.mark = nil }
+        }
         let went: Bool
+        submitted.remove(address)
+        defer { submitted.remove(address) }
         do {
             went = try await spend(link, to: owner, state: .opened(nil))
         } catch let error as SendOutcomeUnknownError {
-            // it may have gone: marked, not sure, so `settleMark` asks the chain once it can say
-            if InviteOpenedHere.mark == nil { InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased()) }
+            // it may have gone: the mark stays, so `settleMark` asks the chain once it can say
+            throw error
+        } catch let failure as Failure where failure == .gone {
+            // gone after its send reached the node: maybe this phone's own send that threw but landed. The mark, with whose
+            // invite it was, stays until the chain says whose spend it was (`settleMark` clears it when it wasn't ours;
+            // audit 2026-12-08 L22). Gone before anything was sent: someone else's, and another invite may be opened
+            // (audit 2026-12-08-2 M10).
+            if submitted.remove(address) == nil { unmark() }
+            throw failure
+        } catch {
+            // refused: it didn't go
+            unmark()
             throw error
         }
-        guard went else { return }
-        InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased())
-        if owner == account {
+        guard went else {
+            unmark()
+            return
+        }
+        let noted = owner == account
+        InviteOpenedHere.mark = .init(link: address, opener: owner.lowercased(), inviter: link.inviterAddress, noted: noted)
+        if noted {
             setOpened(address, true)
-            // whoever invited them joins Chats, with the invite in it (owner, 2026-12-07)
-            GiftRequestChat.postNote(id: GiftRequestChat.noteId("invite:\(address)"), with: link.inviterAddress,
-                                     text: AppLocalization.string("Invited you to K."), icon: "person.badge.plus",
-                                     at: Date(), accepted: true)
+            Self.postInvitedNote(link: address, inviter: link.inviterAddress)
         }
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+    }
+
+    /// Whoever invited them joins Chats, with the invite in it (owner, 2026-12-07): read, with no banner, since the
+    /// opener did it (audit 2026-12-07-2 L2). One per link.
+    private static func postInvitedNote(link: String, inviter: String, at: Date = Date()) {
+        GiftRequestChat.postNote(id: GiftRequestChat.noteId("invite:\(link)"), with: inviter,
+                                 text: AppLocalization.string("Invited you to K."), icon: "person.badge.plus",
+                                 at: at, accepted: true, quiet: true)
     }
 
     /// Whether the invite this phone opened really came to it, once the chain can say. Not only for the account that did.
     /// What took the link's Kaspa decides first: Kaspa sent to its address after it was opened (even an invite's worth)
     /// never makes it read dropped.
     private func settleMark() async {
-        guard var mark = InviteOpenedHere.mark, !mark.isSure, Date().timeIntervalSince(mark.at) > 90,
-              let found = await linkSpend(of: mark.link) else { return }
+        // a sure one still owing its note waits for the opener's account to be signed in (audit 2026-12-07-3 L4)
+        guard var mark = InviteOpenedHere.mark, Date().timeIntervalSince(mark.at) > 90 else { return }
+        let owesNote = mark.inviter != nil && mark.noted != true
+        if mark.isSure, !owesNote || mark.opener != account?.lowercased() { return }
+        guard let found = await linkSpend(of: mark.link) else { return }
         if case .found(let spend) = found {
             mark.isSure = spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == mark.opener }
+            // a send whose answer was lost files its note once the chain shows it came (audit 2026-12-07-2 L2), dated
+            // by the spend, for the account that opened it
+            if mark.isSure, let inviter = mark.inviter, mark.noted != true, mark.opener == account?.lowercased() {
+                let at = GiftRequestManager.when(spend)
+                Self.postInvitedNote(link: mark.link, inviter: inviter, at: at)
+                mark.noted = true
+            }
             // someone else was faster
             InviteOpenedHere.mark = mark.isSure ? mark : nil
             return
@@ -699,6 +774,7 @@ final class InviteManager: ObservableObject {
         // cancelled back to the shared pot by this phone: its push (`gift_opened`) is no news, never "opened"
         // (owner, 2026-12-07)
         if target == potAddress { GiftLinkWatch.noteTakenBack(txId) }
+        submitted.insert(address)
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
         } catch {
@@ -792,22 +868,64 @@ final class InviteManager: ObservableObject {
     }
 
     /// Once a day: the links made on another phone, or before the words were typed in, from what was spent out of the book.
-    private func discover() async {
-        guard let owner = account, Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: Self.lookedKey(owner)) > 86_400,
-              let keeper = keeper(), let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
-              let book = KachatNamesService.p2shAddress(script: contracts.bookScript(keeper: keeper.xonly)) else { return }
+    /// A saved invite this phone didn't spend was made into a link on another device (K Desktop, another phone): look
+    /// through the book's history now, not only once a day, so the link shows here too (owner, 2026-12-08: one made on
+    /// Desktop didn't show on the iPhone). Also the first time this phone reads the book.
+    private func noteBook(_ coins: [UTXO], owner: String) {
+        let key = Self.bookSeenKey(owner)
+        let now = Set(coins.map(Self.id))
+        let before = UserDefaults.standard.stringArray(forKey: key).map(Set.init)
+        let mine = Set(made.map(\.coin))
+        if let before, before.subtracting(now).subtracting(mine).isEmpty {
+            if before != now { UserDefaults.standard.set(Array(now), forKey: key) }
+            return
+        }
+        Task {
+            guard await discover(force: true), owner == account else { return }
+            UserDefaults.standard.set(Array(now), forKey: key)
+        }
+    }
+
+    /// When a forced look last started, so a book that keeps changing doesn't read its history over and over.
+    private var forcedLookAt: Date?
+    private var isDiscovering = false
+
+    /// Finds the links made from this account's saved invites on any device, from the book's history and the words.
+    /// Once a day by itself; `force` when the book shows a spend this phone doesn't know of. Whether the history was read in full.
+    @discardableResult
+    private func discover(force: Bool = false) async -> Bool {
+        guard let owner = account, !isDiscovering else { return false }
+        if force {
+            if let forcedLookAt, Date().timeIntervalSince(forcedLookAt) < 60 { return false }
+            forcedLookAt = Date()
+        } else if Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: Self.lookedKey(owner)) <= 86_400 {
+            return false
+        }
+        guard let keeper = keeper(), let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
+              let book = KachatNamesService.p2shAddress(script: contracts.bookScript(keeper: keeper.xonly)) else { return false }
+        isDiscovering = true
+        defer { isDiscovering = false }
         let history = await ChatService.shared.fetchFullTransactionsResult(for: book, pageSize: 50, maxTransactions: 1_000)
-        guard owner == account, history.complete else { return }
+        guard owner == account, history.complete else { return false }
+        var found: [Made] = []
         for spend in history.transactions where spend.isAccepted != false {
             for input in spend.inputs ?? [] where input.previousOutpointAddress?.lowercased() == book {
                 guard let coin = input.previousOutpointId, let link = InviteLink(root: root, coin: coin, inviter: own), let address = link.address,
                       spend.outputs.contains(where: { $0.scriptPublicKeyAddress?.lowercased() == address }),
                       !made.contains(where: { $0.address == address }) else { continue }
-                made.append(Made(coin: coin, address: address, createdAt: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date(), txId: spend.transactionId))
+                let item = Made(coin: coin, address: address, createdAt: spend.blockTime.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? Date(), txId: spend.transactionId)
+                made.append(item)
+                found.append(item)
             }
         }
         save()
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lookedKey(owner))
+        // what became of each one found, so its row says so at once
+        for item in found {
+            guard owner == account else { break }
+            if over[item.address] == nil, let link = link(item) { _ = await refresh(link) }
+        }
+        return true
     }
 }
 

@@ -566,6 +566,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         RetiredFeatureCleanup.runOnceV3()
         RetiredFeatureCleanup.runOnceV4()
         RetiredFeatureCleanup.runOnceV5()
+        // the keyboard's height from the first one shown, for the fee and Send KAS panels anywhere (audit 2026-12-08 L7)
+        Task { @MainActor in KeyboardHeightMemory.start() }
         // Set notification delegate to handle foreground notifications
         UNUserNotificationCenter.current().delegate = self
         registerNotificationCategories()
@@ -1035,6 +1037,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
     /// failure, post a notification so the reply isn't silently lost.
     private func handleQuickReply(
         text: String,
+        /// The account the notification was shown under: another one signed in now sends nothing (audit 2026-12-08-4 L36).
+        shownFor: String? = nil,
         threadIdentifier: String,
         completionHandler: @escaping () -> Void
     ) {
@@ -1063,6 +1067,10 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     await WalletManager.shared.loadWallet()
                 }
                 guard WalletManager.shared.currentWallet != nil else { throw QuickReplyError.noWallet }
+                // shown for another account: not sent from this one, and the person is told (L36, H2)
+                if let shownFor, shownFor != WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+                    throw QuickReplyError.unknownTarget
+                }
                 if threadIdentifier.hasPrefix("group:") {
                     let groupId = String(threadIdentifier.dropFirst("group:".count))
                     guard !groupId.isEmpty else { throw QuickReplyError.unknownTarget }
@@ -1158,28 +1166,18 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
-        // A gift or invite of yours was opened: Wallet > Kaspa Gifts (audit 2026-12-05-2 M2: it fell through to the
-        // 1:1 branch below as a chat with "gifts").
+        // A gift or invite of yours was opened, or a gift came home: the opener's chat, or Kaspa Hub > Covenants > Kaspa
+        // Gifts (audit 2026-12-05-2 M2: it fell through to the 1:1 branch below as a chat with "gifts").
         if threadIdentifier == "gifts" {
             // a gift or invite someone opened: their chat, where Accept or Reject is (owner, 2026-12-07); its row's id is
             // the opening's transaction. Read the gifts first so the row is there; anything else (a gift come back): Kaspa
             // Gifts
-            let txId = (response.notification.request.content.userInfo["tx_id"] as? String)?.lowercased()
+            let info = response.notification.request.content.userInfo
+            let txId = ((info["tx_id"] as? String) ?? response.notification.request.identifier).lowercased()
             Task { @MainActor in
-                if let txId {
-                    await KaspaGiftManager.shared.run()
-                    await InviteManager.shared.run()
-                    // the history may not have the opening yet: read again over the next minutes (`followOpened`)
-                    GiftLinkWatch.followOpened()
-                    if let chat = ChatService.shared.conversations.first(where: { $0.messages.contains { $0.txId.lowercased() == txId } }) {
-                        KaChatLinkRouter.openChat(address: chat.contact.address)
-                        return
-                    }
-                }
-                GiftsRoute.pending = true
-                PendingTabRoute.pending = .wallet
-                NotificationCenter.default.post(name: .openProfile, object: nil)
-                NotificationCenter.default.post(name: .openGifts, object: nil)
+                // the opener's chat once its row is in, a gift come home straight to Kaspa Gifts (audit 2026-12-07-2 M1,
+                // 2026-12-07-3 M1)
+                await GiftLinkWatch.openGiftNotification(info, fallbackTxId: txId)
             }
             completionHandler()
             return
@@ -1196,7 +1194,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
                     return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot)?.a.lowercased()
                 }()
-                await GiftRequestManager.shared.refresh(force: true)
+                // the pot now; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
+                await GiftRequestManager.shared.refresh(force: true, scansGifts: false)
                 if let asker, ChatService.shared.conversations.contains(where: { $0.contact.address.lowercased() == asker }) {
                     KaChatLinkRouter.openChat(address: asker)
                 } else {
@@ -1210,8 +1209,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // A send on hold that can leave, or one nobody started here: Kaspa Hub > Covenants (pending first, so a
         // cold start opens it once the tabs mount).
         if threadIdentifier == WaitingPeriodManager.threadId {
-            PendingTabRoute.pending = .covenants
-            NotificationCenter.default.post(name: .openHubSection, object: nil)
+            Covenants.open()
             completionHandler()
             return
         }
@@ -1256,12 +1254,16 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // contact-address branch below (it would stage a bogus pendingChatNavigation). A receipt
         // lands on Wallet, which shows the addresses and balances. `PendingTabRoute`
         // covers the cold start, where the post below has no observer yet.
-        // A "Received kUSDT" notification an older build left (kUSDT left K with Trestly,
-        // 2026-12-07): the Wallet tab, never a chat. `PendingTabRoute` covers the cold start.
-        if threadIdentifier == "token-received" {
+        // A "Received kUSDT" notification: that token's Manage screen, on the Wallet tab.
+        // `TokenRoute` and `PendingTabRoute` cover the cold start, where the posts have no
+        // observer yet.
+        if threadIdentifier == TokenWallet.notificationThread {
+            let token = response.notification.request.content.userInfo["token"] as? String
             Task { @MainActor in
+                TokenRoute.pending = token ?? WalletToken.kusdt.id
                 PendingTabRoute.pending = .wallet
                 NotificationCenter.default.post(name: .openProfile, object: nil)
+                NotificationCenter.default.post(name: .openToken, object: nil)
             }
             completionHandler()
             return
@@ -1287,6 +1289,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
            let textResponse = response as? UNTextInputNotificationResponse {
             handleQuickReply(
                 text: textResponse.userText,
+                // checked once the account is loaded (a reply sent with K not running loads it first; audit 2026-12-08-5 H2)
+                shownFor: response.notification.request.content.userInfo["k_account"] as? String,
                 threadIdentifier: threadIdentifier,
                 completionHandler: completionHandler
             )
@@ -1310,11 +1314,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         } else if threadIdentifier == "group_requests" || threadIdentifier == "message_requests" {
             // An invite, or a first message from someone new: both are answered in Message
             // Requests, on Chats. Neither is a contact address, so the last branch can't take them.
+            // the flags first, then the route: Chats' route closer sees Message Requests is what's opening and leaves it,
+            // never closing it to be asked back mid-dismissal (audit 2026-12-08-5 M9)
             Task { @MainActor in
                 GroupChatService.shared.pendingGroupListNavigation = true
                 GroupChatService.shared.pendingMessageRequestsOpen = true
+                NotificationCenter.default.post(name: .openGroup, object: nil, userInfo: [:])
             }
-            NotificationCenter.default.post(name: .openGroup, object: nil, userInfo: [:])
         } else if threadIdentifier == "group" {
             // Undecryptable group push: NotificationService's `deliverGroupFallback` can only
             // tag it with the bare "group" thread id (it never learned WHICH group), so there's
@@ -1368,6 +1374,12 @@ enum PendingTabRoute {
     static var pending: AppTab?
 }
 
+/// The token a tapped "Received" token notification opens (`TokenManageView`), for the Wallet tab
+/// to take. Survives a cold start, where the post has no observer yet.
+enum TokenRoute {
+    static var pending: String?
+}
+
 /// A screen that lives inside a dock tab (`AppTab.insideTabs`), asked for from outside it (a link):
 /// the tab opens it once it shows.
 /// Gift Requests asked for (a request's notification) before Wallet was there to open it.
@@ -1375,19 +1387,192 @@ enum GiftRequestRoute {
     static var pending = false
 }
 
-/// Kaspa Gifts asked for (a gift or invite opened) before Wallet was there to open it.
+/// Kaspa Gifts asked for (a gift or invite opened): Kaspa Hub > Covenants > Kaspa Gifts, opened once Covenants shows
+/// (audit 2026-12-07-2 L14: it was pushed on Wallet, which no longer links to it).
 enum GiftsRoute {
     static var pending = false
+
+    @MainActor
+    static func open() {
+        pending = true
+        Covenants.open()
+        NotificationCenter.default.post(name: .openGifts, object: nil)
+    }
+}
+
+/// The top of whatever is presented over the app's window, nil when nothing is: a route's sheet goes over it, since
+/// SwiftUI shows no second sheet and the route was lost (audit 2026-12-07-4 L20, as gift links do).
+enum TopSheet {
+    @MainActor
+    static func current() -> UIViewController? {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+        let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first(where: { !$0.isHidden && $0.windowLevel == .normal })
+        guard let root = window?.rootViewController else { return nil }
+        var top = root
+        // one still coming up can't present yet; its presenter is busy too, so `present` waits for it (audit 2026-12-08-2 M9)
+        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
+        return top === root ? nil : top
+    }
+
+    /// Presented as a real SwiftUI sheet from a clear layer over the top one, so the content's `dismiss`,
+    /// `.interactiveDismissDisabled` and sizing work as in any sheet (audit 2026-12-08 L30: a bare hosting controller
+    /// might not honor them, and a send could be swiped away).
+    @MainActor
+    static func present<Content: View>(_ content: Content, over top: UIViewController, tries: Int = 0) {
+        // a controller mid-transition refuses to present, leaving nothing up; wait for it, then take whatever is on top
+        // by then (audit 2026-12-08-2 M9)
+        if top.isBeingPresented || top.isBeingDismissed || top.presentedViewController != nil || top.view.window == nil {
+            guard tries < 10 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                guard let next = current() ?? top.view.window?.rootViewController ?? Optional(top) else { return }
+                present(content, over: next, tries: tries + 1)
+            }
+            return
+        }
+        let host = UIHostingController(rootView: AnyView(EmptyView()))
+        host.view.backgroundColor = .clear
+        host.modalPresentationStyle = .overFullScreen
+        // K's language, as every window-level host (audit 2026-12-08-3 L25)
+        host.rootView = AnyView(TopSheetLauncher(content: content.preferredColorScheme(.dark)
+            .environment(\.locale, AppLocalization.locale)) { [weak host] in
+            host?.dismiss(animated: false)
+        })
+        top.present(host, animated: false)
+        // the clear layer takes every touch: if its sheet never came up, it goes (audit 2026-12-08-2 M9)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak host] in
+            guard let host, host.presentingViewController != nil, !host.isBeingDismissed,
+                  host.presentedViewController == nil else { return }
+            host.dismiss(animated: false)
+        }
+    }
+}
+
+/// The clear layer `TopSheet` presents: it shows its content as a sheet at once and goes when the sheet does.
+private struct TopSheetLauncher<Content: View>: View {
+    let content: Content
+    let onGone: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        Color.clear
+            .ignoresSafeArea()
+            // a runloop after the layer is up, so the sheet's presentation never lands mid-transition (audit 2026-12-08-2 M9)
+            .onAppear { DispatchQueue.main.async { shown = true } }
+            .sheet(isPresented: $shown, onDismiss: onGone) { content }
+    }
+}
+
+/// Chats' Invites asked for (an invite opened, when the opener's chat isn't there): Kaspa Gifts lists no invites (audit
+/// 2026-12-07-4 L4). `InviteChatsButton` opens it once Chats shows.
+enum InvitesRoute {
+    static var pending = false
+    private static var opening = 0
+
+    @MainActor
+    static func open() {
+        pending = true
+        opening &+= 1
+        let this = opening
+        // not taken soon (the Invite button isn't there): it never opens by itself later (audit 2026-12-08 L19). Only this
+        // open's own wait, and none while no account is signed in, where it waits for the sign-in (audit 2026-12-08-2 L19).
+        if WalletManager.shared.currentWallet != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+                guard opening == this, WalletManager.shared.currentWallet != nil else { return }
+                pending = false
+            }
+        }
+        PendingTabRoute.pending = .chats
+        NotificationCenter.default.post(name: .openHubSection, object: nil)
+        NotificationCenter.default.post(name: .openInvites, object: nil)
+    }
+}
+
+/// Kaspa Hub > Covenants, from a notification or a bell row (`route:covenants`).
+enum Covenants {
+    static let bellTarget = "route:covenants"
+
+    @MainActor
+    static func open() {
+        PendingTabRoute.pending = .covenants
+        NotificationCenter.default.post(name: .openHubSection, object: nil)
+    }
 }
 
 enum InsideTabRoute {
     static var pending: AppTab?
 }
 
+extension View {
+    /// A route elsewhere (a notification, a link) closes this screen's sheets, so none stays over what it opens: any screen
+    /// a tab pushes, not only the tab's own (audit 2026-12-08-4 M7). Never while a sheet can't be swiped away.
+    func closesOnRoute(_ close: @escaping () -> Void) -> some View {
+        onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
+            if TabSheets.canClose { close() }
+        }
+    }
+}
+
+/// Counts routes (`MainTabView.show`): a route that waits a moment before going checks that no other went meanwhile
+/// (audit 2026-12-08-4 L35).
+enum RouteTick {
+    @MainActor static var count = 0
+}
+
+/// Whether a route may close what's up: never a sheet that can't be swiped away (a send under way, the backup steps), as
+/// `ExplorerDeepLink` (audit 2026-12-08-3 M8).
+enum TabSheets {
+    @MainActor
+    static var canClose: Bool {
+        // the window in front, as `TopSheet.current()` finds it; none found closes nothing (audit 2026-12-08-4 L34)
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+        let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first(where: { !$0.isHidden && $0.windowLevel == .normal })
+        guard let root = window?.rootViewController else { return false }
+        var presented = root.presentedViewController
+        var locked = 0
+        while let sheet = presented {
+            if sheet.isModalInPresentation { locked += 1 }
+            presented = sheet.presentedViewController
+        }
+        // a send sheet that can't be swiped away but isn't sending (its first steps) counts as closable: a route closes it,
+        // only a send under way stays (audit 2026-12-08-5 M2)
+        return locked <= IdleSendSheets.count
+    }
+}
+
+/// Send sheets up that can't be swiped away but aren't sending (`.idleSendSheet(busy:)`): `TabSheets.canClose` lets a
+/// route close those (audit 2026-12-08-5 M2).
+enum IdleSendSheets {
+    @MainActor private static var ids = Set<UUID>()
+    @MainActor static var count: Int { ids.count }
+    @MainActor static func set(_ id: UUID, idle: Bool) {
+        if idle { ids.insert(id) } else { ids.remove(id) }
+    }
+}
+
+private struct IdleSendSheet: ViewModifier {
+    let busy: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { IdleSendSheets.set(id, idle: !busy) }
+            .onChange(of: busy) { IdleSendSheets.set(id, idle: !$0) }
+            .onDisappear { IdleSendSheets.set(id, idle: false) }
+    }
+}
+
+extension View {
+    /// A sheet that can't be swiped away, but that a route may close while `busy` is false.
+    func idleSendSheet(busy: Bool) -> some View { modifier(IdleSendSheet(busy: busy)) }
+}
+
 /// Routes a notification or link left waiting for a screen belong to the account that was signed
 /// in: Log Out, an account switch and Delete Account drop them, or the next account opened them
-/// (audit 2026-12-06 L23). Hub sections (`InsideTabRoute`) and gift or invite links, which wait for
-/// a sign-in on purpose, stay.
+/// (audit 2026-12-06 L23). Gift or invite links, which wait for a sign-in on purpose, stay; a Hub section or payment
+/// request staged under the account leaving goes, while one tapped after the sign-out still waits for the next
+/// (audit 2026-12-07-4 L21).
 enum PendingRoutes {
     @MainActor
     static func clearForSignOut() {
@@ -1395,9 +1580,27 @@ enum PendingRoutes {
         NotificationsRoute.pending = false
         GiftsRoute.pending = false
         GiftRequestRoute.pending = false
+        InvitesRoute.pending = false
+        InsideTabRoute.pending = nil
+        GiftLinkWatch.stopFollowing()
+        PaymentRequestRouter.shared.pending = nil
+        TokenRoute.pending = nil
         PendingTabRoute.pending = nil
         OwnAddressRoute.pending = nil
+        // the Explorer page, Message Requests and an arcade challenge left waiting (audit 2026-12-08-3 L27)
+        ExplorerDeepLink.clearForSignOut()
+        GroupChatService.shared.pendingMessageRequestsOpen = false
+        ArcadeLinkRouter.shared.challenge = nil
         PublicChatJumpRoute.pending = nil
+        // a chat, group, room, profile, name or bot game staged and not yet opened (audit 2026-12-07-2 L16)
+        ChatService.shared.pendingChatNavigation = nil
+        ChatService.shared.pendingProfileAddress = nil
+        GroupChatService.shared.pendingGroupNavigation = nil
+        GroupChatService.shared.pendingGroupListNavigation = false
+        PublicChatService.shared.pendingPublicChatNavigation = nil
+        KachatDeepLink.pendingName = nil
+        KachatDeepLink.pendingMarketplace = false
+        ChessBotLinkRouter.shared.challenge = nil
     }
 }
 
@@ -1615,19 +1818,24 @@ enum KaChatLinkRouter {
     // MARK: Public Chats rooms (from KaPost, 2026-11-21)
 
     @MainActor
-    private static func openPublicChatRoom(channel: String, attemptsLeft: Int = 20) {
+    private static func openPublicChatRoom(channel: String, attemptsLeft: Int = 20, owner: String? = nil) {
         // Re-validated here, the last gate before a name from a pasted link can create a row.
         guard let normalized = KaChatInternalLink.normalizeAndValidateChannel(channel) else { return }
+        // for the account it was tapped under: never asked over the sign-in screen or in the next account (audit
+        // 2026-12-08-3 L27)
+        let current = WalletManager.shared.currentWallet?.publicAddress
+        guard let current, owner == nil || owner == current else { return }
         let service = PublicChatService.shared
         // A room already on the list needs nothing. Anything else joins the user's list first,
         // once they say so: any app or post can hand over a link, and the name is whatever it
         // likes. Default rooms too since 2026-11-26 (owner): no room is in the list unasked.
         // On a cold start `channels` is empty until the account's store opens, so a room already
         // joined would be offered again: wait for the store (up to 10 s, as `openRoomFromPush`).
-        if !service.isStoreReady, attemptsLeft > 0 {
+        if !service.isStoreReady {
+            guard attemptsLeft > 0 else { return }
             Task { @MainActor in
                 try? await Task.sleep(nanoseconds: 500_000_000)
-                openPublicChatRoom(channel: normalized, attemptsLeft: attemptsLeft - 1)
+                openPublicChatRoom(channel: normalized, attemptsLeft: attemptsLeft - 1, owner: current)
             }
             return
         }
@@ -1724,6 +1932,22 @@ enum KaChatLinkRouter {
 /// if KaPostsView isn't mounted yet.
 enum KaPostsDeepLink {
     static var pendingPostTxId: String?
+    /// A route out of Posts just closed its screens (`MainTabView.closePostsScreens`): a composer closing now was closed
+    /// by it (audit 2026-12-08 L29).
+    static var routedOut = false
+    private static var routeOutCount = 0
+
+    /// Closes Posts' screens for a route out of them: a composer closing in the next moments drops what waited for it.
+    /// Only the last route's own wait clears the mark (audit 2026-12-08-2 L27).
+    @MainActor
+    static func routeOut(keepingBell: Bool = false) {
+        routedOut = true
+        routeOutCount &+= 1
+        let this = routeOutCount
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if routeOutCount == this { routedOut = false } }
+        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil,
+                                        userInfo: [KaPostsView.closeCoversKeepsBell: keepingBell])
+    }
     /// The scheduled-post reminder tapped - open the Scheduled screen on mount.
     static var pendingOpenScheduled = false
     /// Someone's KaPosts profile, asked for from another tab (a Public Chats member, a link).
@@ -1760,10 +1984,19 @@ extension Notification.Name {
     static let openProfile = Notification.Name("openProfile")
     /// Wallet > Gift Requests (`GiftRequestRoute`).
     static let openGiftRequests = Notification.Name("openGiftRequests")
-    /// Wallet > Kaspa Gifts (`GiftsRoute`).
+    /// Kaspa Hub > Covenants > Kaspa Gifts (`GiftsRoute`).
     static let openGifts = Notification.Name("openGifts")
+    static let openInvites = Notification.Name("openInvites")
+    /// A fresh address a screen shows was found used on chain and passed over (`purpose`, `index`): the screen asks again
+    /// (audit 2026-12-08-2 L13).
+    static let freshSlotPassedOver = Notification.Name("freshSlotPassedOver")
+    /// A route is putting a tab on screen: a tab's own sheets close, unless one can't be swiped away (a send under way)
+    /// (audit 2026-12-08-3 M8).
+    static let routeClosesTabSheets = Notification.Name("routeClosesTabSheets")
     /// A "Received" notification for one of your addresses was tapped: `OwnAddressRoute.pending`.
     static let openOwnAddress = Notification.Name("openOwnAddress")
+    /// A token's Manage screen (a "Received kUSDT" notification): `TokenRoute.pending` names it.
+    static let openToken = Notification.Name("openToken")
     /// A screen inside a dock tab (`InsideTabRoute`).
     static let openInsideTab = Notification.Name("openInsideTab")
     static let openGroup = Notification.Name("openGroup")

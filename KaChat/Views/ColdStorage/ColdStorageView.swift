@@ -135,6 +135,8 @@ struct ColdStorageListView: View {
             .padding(.horizontal)
             .padding(.bottom, 16)
         }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { multisigSetup = nil; multisigKeys = nil; kpubQRTarget = nil; showScanner = false; showManualEntry = false; pendingKpub = nil }
         .sheet(item: $multisigSetup) { target in
             MultisigSetupView(group: target.group) { wallet in
                 showToast(String(format: AppLocalization.string("%@ added."), wallet.label))
@@ -765,6 +767,8 @@ struct ColdStorageDetailView: View {
                 .accessibilityLabel(Text("Address Visibility"))
             }
         }
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showVisibilityManager = false; showAddQuantum = false; editNumberTarget = nil; qrTarget = nil; sendTarget = nil }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
             // Apply the visibility edits to the rows we already have IMMEDIATELY -
             // loadEntries() re-fetches every balance and used-flag, which takes long
@@ -1234,7 +1238,7 @@ struct ColdStorageDetailView: View {
 /// White-background QR display for a single Cold Storage address, matching the same visual
 /// treatment as ManageAddressesView's SpendingAddressQRView.
 /// A Cold Storage address's receive page, on the shared receive screen (`AddressReceiveView`). Its
-/// key is on the KasSigner.
+/// key is on the KasSigner, which signs Kaspa only, so kUSDT isn't for here.
 private struct ColdStorageAddressQRView: View {
     let entry: ColdStorageAddressEntry
     @Environment(\.dismiss) private var dismiss
@@ -1249,6 +1253,7 @@ private struct ColdStorageAddressQRView: View {
                 privacyNote: ReceiveNote(kind: .info, text: AppLocalization.string("A Cold Storage address: its key is on your KasSigner, never on this phone.")),
                 notes: [
                     ReceiveNotes.kaspaOnly,
+                    ReceiveNote(kind: .warning, text: AppLocalization.string("Don't send kUSDT here: Cold Storage can't move it.")),
                 ],
                 icon: { KaspaLogoIcon() }
             )
@@ -2240,6 +2245,9 @@ struct CoinControlView: View {
     /// greyed out and never picked, so a selection can't be made of coins the send would refuse.
     /// The second value is the network's virtual DAA score, when known, for mining-reward maturity.
     var unavailableReason: ((UTXO, UInt64?) -> LocalizedStringKey?)? = nil
+    /// Set, it's drawn for the chat's keyboard-sized panel (owner, 2026-12-08): a slim header, Cancel and Confirm at the
+    /// bottom, no navigation bar; this closes it.
+    var onClose: (() -> Void)? = nil
     let onDone: ([UTXO]?) -> Void
 
     /// A hot-wallet send's rule (`ChatService.withdrawalSpendable` for the chatting address;
@@ -2289,8 +2297,14 @@ struct CoinControlView: View {
     }
 
     private var availableUtxos: [UTXO] {
-        guard let unavailableReason else { return utxos }
-        return utxos.filter { unavailableReason($0, virtualDaaScore) == nil }
+        utxos.filter { reason(for: $0) == nil }
+    }
+
+    /// `unavailableReason`, and in every Coin Control a coin no node listed (read from the REST API): never spent, so
+    /// never picked (audit 2026-12-07-4 L14: it read "Just spent by a send", and Cold Storage's let it be picked).
+    private func reason(for utxo: UTXO) -> LocalizedStringKey? {
+        if utxo.fromRest { return "Not spendable yet" }
+        return unavailableReason?(utxo, virtualDaaScore)
     }
 
     private var selectedTotalSompi: UInt64 {
@@ -2298,117 +2312,144 @@ struct CoinControlView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            List {
-                if isLoading && utxos.isEmpty {
-                    HStack {
-                        Spacer()
-                        ProgressView()
-                        Spacer()
-                    }
-                } else if utxos.isEmpty {
-                    if let loadError {
-                        UtxoLoadFailureRow(detail: loadError) {
-                            Task { await loadUtxos() }
+        if let onClose {
+            VStack(spacing: 0) {
+                SendSlimHeader(title: Text("UTXO Selection"))
+                selectionList
+                    .listStyle(.plain)
+                SendSlimButtons(onCancel: onClose,
+                                actionTitle: selectedKeys.isEmpty ? "Use Automatic Selection" : "Confirm Selection",
+                                canAct: true) {
+                    confirm()
+                    onClose()
+                }
+            }
+            .background(Color(.systemBackground))
+            .task { await load() }
+        } else {
+            NavigationStack {
+                selectionList
+                        .navigationTitle("UTXO Selection")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button("Cancel") { dismiss() }
                         }
-                    } else {
-                        Text("No UTXOs found at this address.")
-                            .foregroundColor(.secondary)
+                        ToolbarItem(placement: .navigationBarTrailing) {
+                            Menu {
+                                Button("Select All") { selectedKeys = Set(availableUtxos.map(key)) }
+                                Button("Automatic (Clear Selection)") { selectedKeys.removeAll() }
+                            } label: {
+                                Image(systemName: "ellipsis.circle")
+                            }
+                            .accessibilityLabel(Text("More"))
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom) {
+                        Button {
+                            let selected = availableUtxos.filter { selectedKeys.contains(key($0)) }
+                            onDone(selected.isEmpty ? nil : selected)
+                            dismiss()
+                        } label: {
+                            Text(selectedKeys.isEmpty ? "Use Automatic Selection" : "Confirm Selection")
+                                .font(.subheadline.weight(.bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 16)
+                                .foregroundColor(.black)
+                                .background(Capsule().fill(Color.accentColor))
+                        }
+                        .padding(.horizontal)
+                        .padding(.bottom, 16)
+                    }
+                    .task { await load() }
+            }
+        }
+    }
+
+    private func confirm() {
+        let selected = availableUtxos.filter { selectedKeys.contains(key($0)) }
+        onDone(selected.isEmpty ? nil : selected)
+    }
+
+    private func load() async {
+        // a spending address's labels (Manage Addresses) or a KasSigner address's
+        utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: fromAddress)
+            .merging(ColdStorageManager.shared.loadUtxoLabels(address: fromAddress)) { spending, _ in spending }
+        await loadUtxos()
+        if let initialSelection {
+            // coins spent since they were picked drop out of the selection
+            selectedKeys = Set(initialSelection.map(key)).intersection(Set(availableUtxos.map(key)))
+        }
+    }
+
+    private var selectionList: some View {
+        List {
+            if isLoading && utxos.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                    Spacer()
+                }
+            } else if utxos.isEmpty {
+                if let loadError {
+                    UtxoLoadFailureRow(detail: loadError) {
+                        Task { await loadUtxos() }
                     }
                 } else {
-                    Section {
-                        ForEach(Array(utxos.enumerated()), id: \.offset) { _, utxo in
-                            let k = key(utxo)
-                            let isSelected = selectedKeys.contains(k)
-                            let unavailable = unavailableReason?(utxo, virtualDaaScore)
-                            Button {
-                                if isSelected {
-                                    selectedKeys.remove(k)
-                                } else {
-                                    selectedKeys.insert(k)
-                                }
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                        .foregroundColor(isSelected ? .accentColor : .secondary)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        if let label = utxoLabels[k], !label.isEmpty {
-                                            Text(label)
-                                                .font(.caption)
-                                                .fontWeight(.bold)
-                                                .foregroundColor(.accentColor)
-                                        }
-                                        Text(verbatim: "\(formatKasExact(utxo.amount)) \(KaspaUnit.symbol)")
-                                            .font(.subheadline)
-                                            .fontWeight(.semibold)
-                                            .foregroundColor(.primary)
-                                        Text("\(utxo.outpoint.transactionId.prefix(10))...:\(utxo.outpoint.index)")
-                                            .font(.system(.caption2, design: .monospaced))
-                                            .foregroundColor(.secondary)
-                                        if let unavailable {
-                                            Text(unavailable)
-                                                .font(.caption2)
-                                                .foregroundColor(.orange)
-                                        }
-                                    }
-                                    Spacer()
-                                }
-                                .contentShape(Rectangle())
+                    Text("No UTXOs found at this address.")
+                        .foregroundColor(.secondary)
+                }
+            } else {
+                Section {
+                    ForEach(Array(utxos.enumerated()), id: \.offset) { _, utxo in
+                        let k = key(utxo)
+                        let isSelected = selectedKeys.contains(k)
+                        let unavailable = reason(for: utxo)
+                        Button {
+                            if isSelected {
+                                selectedKeys.remove(k)
+                            } else {
+                                selectedKeys.insert(k)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(unavailable != nil)
-                            .opacity(unavailable == nil ? 1 : 0.5)
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundColor(isSelected ? .accentColor : .secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    if let label = utxoLabels[k], !label.isEmpty {
+                                        Text(label)
+                                            .font(.caption)
+                                            .fontWeight(.bold)
+                                            .foregroundColor(.accentColor)
+                                    }
+                                    Text(verbatim: "\(formatKasExact(utxo.amount)) \(KaspaUnit.symbol)")
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundColor(.primary)
+                                    Text("\(utxo.outpoint.transactionId.prefix(10))...:\(utxo.outpoint.index)")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundColor(.secondary)
+                                    if let unavailable {
+                                        Text(unavailable)
+                                            .font(.caption2)
+                                            .foregroundColor(.orange)
+                                    }
+                                }
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
                         }
-                    } footer: {
-                        if !selectedKeys.isEmpty {
-                            let amount = "\(formatKasExact(selectedTotalSompi)) \(KaspaUnit.symbol)"
-                            Text(verbatim: selectedKeys.count == 1
-                                 ? String(format: AppLocalization.string("Selected: %@ (1 UTXO)"), locale: AppLocalization.locale, amount)
-                                 : String(format: AppLocalization.string("Selected: %@ (%lld UTXOs)"), locale: AppLocalization.locale, amount, selectedKeys.count))
-                        }
+                        .buttonStyle(.plain)
+                        .disabled(unavailable != nil)
+                        .opacity(unavailable == nil ? 1 : 0.5)
                     }
-                }
-            }
-            .navigationTitle("UTXO Selection")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarLeading) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
-                        Button("Select All") { selectedKeys = Set(availableUtxos.map(key)) }
-                        Button("Automatic (Clear Selection)") { selectedKeys.removeAll() }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
+                } footer: {
+                    if !selectedKeys.isEmpty {
+                        let amount = "\(formatKasExact(selectedTotalSompi)) \(KaspaUnit.symbol)"
+                        Text(verbatim: selectedKeys.count == 1
+                             ? String(format: AppLocalization.string("Selected: %@ (1 UTXO)"), locale: AppLocalization.locale, amount)
+                             : String(format: AppLocalization.string("Selected: %@ (%lld UTXOs)"), locale: AppLocalization.locale, amount, selectedKeys.count))
                     }
-                    .accessibilityLabel(Text("More"))
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                Button {
-                    let selected = availableUtxos.filter { selectedKeys.contains(key($0)) }
-                    onDone(selected.isEmpty ? nil : selected)
-                    dismiss()
-                } label: {
-                    Text(selectedKeys.isEmpty ? "Use Automatic Selection" : "Confirm Selection")
-                        .font(.subheadline.weight(.bold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .foregroundColor(.black)
-                        .background(Capsule().fill(Color.accentColor))
-                }
-                .padding(.horizontal)
-                .padding(.bottom, 16)
-            }
-            .task {
-                // a spending address's labels (Manage Addresses) or a KasSigner address's
-                utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: fromAddress)
-                    .merging(ColdStorageManager.shared.loadUtxoLabels(address: fromAddress)) { spending, _ in spending }
-                await loadUtxos()
-                if let initialSelection {
-                    // coins spent since they were picked drop out of the selection
-                    selectedKeys = Set(initialSelection.map(key)).intersection(Set(availableUtxos.map(key)))
                 }
             }
         }
@@ -2535,6 +2576,8 @@ struct ColdStorageAddressTransactionHistoryView: View {
             onOpenExplorer: { openInExplorer($0) },
             onAddToPortfolio: { portfolioCandidate = $0 }
         )
+        // a route elsewhere closes these (audit 2026-12-08-4 M7)
+        .closesOnRoute { showPublicKeySheet = false; showCompoundSheet = false; renamingUtxo = nil; portfolioCandidate = nil }
         .sheet(isPresented: $showPublicKeySheet) {
             AddressPublicKeyView(address: entry.address, note: "This is the public half of this address. It cannot spend anything.")
         }

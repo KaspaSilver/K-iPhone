@@ -623,8 +623,14 @@ final class NextcloudService: ObservableObject {
 
         setPendingSyncDirty(false, walletAddress: walletAtStart)
 
-        let taskId = UIApplication.shared.beginBackgroundTask(withName: "nextcloud-auto-backup")
-        defer { if taskId != .invalid { UIApplication.shared.endBackgroundTask(taskId) } }
+        // ended exactly once, by the backup or by iOS's expiry, which a slow server can outlast: an app that overstays
+        // its time is killed (audit 2026-12-07-2 M6). Expired, the backup is still owed.
+        var expired = false
+        let background = MediaPartsBackgroundTask(name: "nextcloud-auto-backup") { [weak self] in
+            expired = true
+            self?.setPendingSyncDirty(true, walletAddress: walletAtStart)
+        }
+        defer { background.end() }
 
         do {
             try await runBackup()
@@ -634,6 +640,8 @@ final class NextcloudService: ObservableObject {
                 UserDefaults.standard.set(now.timeIntervalSince1970, forKey: lastBackupKey)
             }
             lastAutoSyncAt = now
+            // it finished after all: what its expiry marked owed is done (audit 2026-12-07-3 L20)
+            if expired { setPendingSyncDirty(false, walletAddress: walletAtStart) }
             AppLog.log("%@", "[Nextcloud] Automatic sync merged the contacts")
         } catch {
             setPendingSyncDirty(true, walletAddress: walletAtStart)

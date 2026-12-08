@@ -51,6 +51,9 @@ enum WaitingPeriodText {
 struct MoneyRulesView: View {
     @ObservedObject private var manager = WaitingPeriodManager.shared
     @ObservedObject private var gifts = KaspaGiftManager.shared
+    /// Kaspa Gifts asked for from a notification or a bell row (`GiftsRoute`).
+    @State private var showGifts = false
+    @State private var showWaiting = false
 
     var body: some View {
         let total = manager.totalSompi
@@ -62,9 +65,8 @@ struct MoneyRulesView: View {
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
-                NavigationLink {
-                    KaspaGiftsView()
-                } label: {
+                // pushed by state, so a route to Kaspa Gifts never stacks a second one (audit 2026-12-07-3 L17)
+                Button { showGifts = true } label: {
                     row(title: "Kaspa Gifts", systemImage: "gift.fill",
                         detail: gifts.lockedSompi > 0
                             ? String(format: AppLocalization.string("%@ waiting to be opened"), WaitingPeriodText.amount(gifts.lockedSompi))
@@ -72,9 +74,7 @@ struct MoneyRulesView: View {
                 }
                 .buttonStyle(.plain)
                 if showsWaiting {
-                    NavigationLink {
-                        WaitingPeriodsView()
-                    } label: {
+                    Button { showWaiting = true } label: {
                         row(title: "Waiting Period", systemImage: "hourglass",
                             detail: total > 0 ? WaitingPeriodText.amount(total) : nil)
                     }
@@ -86,9 +86,33 @@ struct MoneyRulesView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .navigationTitle("Covenants")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showGifts) {
+            KaspaGiftsView()
+        }
+        .navigationDestination(isPresented: $showWaiting) {
+            WaitingPeriodsView()
+        }
+        .onAppear { takeGiftsRoute() }
+        .onReceive(NotificationCenter.default.publisher(for: .openGifts)) { _ in takeGiftsRoute() }
         .task {
             gifts.load()
             await manager.run()
+        }
+    }
+
+    private func takeGiftsRoute() {
+        guard GiftsRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard GiftsRoute.pending else { return }
+            GiftsRoute.pending = false
+            // already there: nothing to push; on Waiting Period: back first
+            guard !showGifts else { return }
+            if showWaiting {
+                showWaiting = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showGifts = true }
+            } else {
+                showGifts = true
+            }
         }
     }
 
@@ -124,6 +148,8 @@ struct MoneyRulesView: View {
 
 /// The waiting periods set up, each with what it holds, and the sends on hold.
 struct WaitingPeriodsView: View {
+    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
+    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var manager = WaitingPeriodManager.shared
     @ObservedObject private var priceModel = KasPriceModel.shared
     @State private var sheet: Sheet?
@@ -187,6 +213,9 @@ struct WaitingPeriodsView: View {
                 }
             }
         }
+        // left for another tab or section (Covenants is kept alive): its sheet goes, or it covered the screen a route
+        // opened (audit 2026-12-07-3 L17)
+        .onHubSectionLeft { sheet = nil }
         .sheet(item: $sheet, onDismiss: { Task { await manager.run() } }) { sheet in
             switch sheet {
             case .setUp: WaitingPeriodSetUpView()
@@ -204,10 +233,11 @@ struct WaitingPeriodsView: View {
             .init(title: "Let It Go Ahead", icon: "hourglass"),
         ])
         .panelNotice("That Didn't Work", $problem)
-        .task {
+        .task(id: hubHidden) {
+            guard !hubHidden else { return }
             while !Task.isCancelled {
                 await manager.run()
-                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 3)
             }
         }
     }
@@ -501,7 +531,7 @@ struct WaitingPeriodOutcome: View {
         VStack(spacing: 8) {
             Text(verbatim: String(format: AppLocalization.string("Leaves %@"), WaitingPeriodText.day(hold.leavesAt)))
                 .font(.headline)
-            Text("Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you.")
+            Text("Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
         }

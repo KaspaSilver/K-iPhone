@@ -75,6 +75,8 @@ struct AddressBookView: View {
             }
             // Add and Import / Export live behind one floating + (like Chats'), not in the bar.
             .overlay { actionsButton }
+            // a route elsewhere closes these (audit 2026-12-08-5 L13)
+            .closesOnRoute { showAdd = false; exportFile = nil; showNextcloudImporter = false }
             .sheet(isPresented: $showAdd) {
                 AddressBookEntryEditor(address: nil) { _ in }
             }
@@ -380,6 +382,8 @@ struct AddressBookEntryDetail: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                // a route elsewhere closes these (audit 2026-12-08-5 L13)
+                .closesOnRoute { showEdit = false; showSend = false }
                 .sheet(isPresented: $showEdit) {
                     AddressBookEntryEditor(address: entry.address) { result in
                         if result == .removed { dismiss() }

@@ -25,6 +25,8 @@ final class DockLayout: ObservableObject {
     /// The menu's order as set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28).
     /// Absent until someone reorders: alphabetical by the name shown, as before.
     private static let orderKey = "kachat_hub_order_v1"
+    /// Every section this phone has had, so one an update adds is known as new.
+    private static let knownKey = "kachat_hub_known_sections_v1"
 
     /// Whether a section is switched off, from anywhere (the push code, the poller).
     nonisolated static func isHidden(_ tab: AppTab) -> Bool {
@@ -43,9 +45,27 @@ final class DockLayout: ObservableObject {
         // The dock is always `AppTab.defaultDock` (Customize Dock was removed on 2026-11-23); an
         // arrangement saved before keeps only its Hub order.
         let storedHub = (UserDefaults.standard.stringArray(forKey: Self.hubKey) ?? []).compactMap(AppTab.init(rawValue:))
-        let hidden = Self.hiddenSet(from: UserDefaults.standard.string(forKey: Self.hiddenKey) ?? "")
+        var hidden = Self.hiddenSet(from: UserDefaults.standard.string(forKey: Self.hiddenKey) ?? "")
         let (dock, normalizedHub) = Self.normalized(dock: AppTab.defaultDock, hub: storedHub)
         let hub = Self.ordered(normalizedHub)
+        // A section new in an update lands in the Hub, except for someone who switched all but one section off: their
+        // dock stays as they set it, and the new one waits, off, in Settings > Appearance > Kaspa Hub (audit 2026-12-07-2
+        // L15). Someone who had every section off gets the new one on, and Kaspa Hub back on the dock with it: what's
+        // saved can't tell them from someone who left only Covenants on in the build before (audit 2026-12-07-4 L19,
+        // kept by the owner, 2026-12-08). Before the list of sections seen was kept, Covenants (2026-12-07) is the new one.
+        let known = UserDefaults.standard.stringArray(forKey: Self.knownKey).map { Set($0.compactMap(AppTab.init(rawValue:))) }
+            ?? Set(hub).subtracting([.covenants])
+        let arrived = Set(hub).subtracting(known)
+        // never down to no section at all: someone who left only the new one on (it was there a build early) keeps it,
+        // and Kaspa Hub stays on the dock (audit 2026-12-07-3 L18)
+        if !arrived.isEmpty, !hidden.isEmpty, hub.filter({ known.contains($0) && !hidden.contains($0) }).count <= 1,
+           hub.contains(where: { !hidden.contains($0) && !arrived.contains($0) }) {
+            hidden.formUnion(arrived)
+            UserDefaults.standard.set(hidden.map(\.rawValue).sorted().joined(separator: ","), forKey: Self.hiddenKey)
+        }
+        if arrived.count > 0 || UserDefaults.standard.stringArray(forKey: Self.knownKey) == nil {
+            UserDefaults.standard.set(hub.map(\.rawValue), forKey: Self.knownKey)
+        }
         self.hidden = hidden
         self.hub = hub
         self.dock = Self.dock(dock, hub: hub, hidden: hidden)
@@ -258,8 +278,10 @@ struct KaspaHubView: View {
     /// gone. The others (Chats, Wallet, Contacts, Settings, Kaspa Websites) still close when left:
     /// an open chat or room marks itself read and polls until its onDisappear, which a hidden
     /// section never gets, and a web page would keep playing.
+    /// Covenants too (audit 2026-12-07-2 L13): a gift's QR right after sending, or a send in its steps, would go with
+    /// it when a banner switched tabs; its screens read only while they show (`hubSectionHidden`).
     private static let keptAlive: Set<AppTab> = [
-        .games, .kachatNames, .explorer,
+        .games, .kachatNames, .explorer, .covenants,
     ]
 
     /// The section on screen, if it's still one of the Hub's.
@@ -414,6 +436,24 @@ extension View {
     /// stops. Always in pairs, never twice in a row.
     func onScreenPresence(appear: @escaping () -> Void, disappear: @escaping () -> Void) -> some View {
         modifier(OnScreenPresence(appear: appear, disappear: disappear))
+    }
+
+    /// A kept Hub section's screen went out of view: another section opened, or a route went to a dock tab. Never a
+    /// cover or a push over it, which disappear also reported (audit 2026-12-08 M11, 2026-12-08-2 M4, M5). Close sheets
+    /// here, so they don't stay over the screen a route opened.
+    func onHubSectionLeft(_ action: @escaping () -> Void) -> some View {
+        modifier(OnHubSectionLeft(action: action))
+    }
+}
+
+private struct OnHubSectionLeft: ViewModifier {
+    let action: () -> Void
+    @Environment(\.hubSectionHidden) private var hidden
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: hidden) { if $0 { action() } }
+            .onReceive(HubRouter.shared.$hubOnScreen.removeDuplicates().dropFirst()) { if !$0 { action() } }
     }
 }
 

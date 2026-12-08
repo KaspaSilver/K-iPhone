@@ -1400,7 +1400,6 @@
 "Available: %@" = "可用：%@";
 "Back to This Address" = "退回此地址";
 "Bridged In" = "跨链转入";
-"Bridged USDT" = "跨链 USDT";
 "Bridged by %@" = "由 %@ 跨链";
 "Building the transaction…" = "正在创建交易…";
 "Check Again" = "重新检查";
@@ -1411,12 +1410,9 @@
 "Combined" = "合并数量";
 "Combined Coins" = "已合并币";
 "Couldn't check %@ just now: %@ Pull down to try again." = "暂时无法核对 %1$@：%2$@ 下拉重试。";
-"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "不要从以太坊、BNB Chain 或交易所向此地址发送 USDT：会丢失。请先在 Trestly 上跨链到 Kaspa。";
-"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "不要向此处发送 kUSDT：抗量子地址无法交易它。普通地址请用“收款”。";
 "Ethereum" = "Ethereum";
 "Every %@ coin holds %@. Combining them into one coin gives the extra KAS back to this address as regular KAS, less the network fee. Your %@ stays the same." = "每个 %@ 币都持有 %@。将它们合并为一个币后，多出的 KAS 会扣除网络费，以普通 KAS 退回此地址。你的 %@ 数量不变。";
 "Every %@ coin holds %@. It goes to the recipient with the %@, so the KAS isn't lost." = "每枚 %@ 含有 %@。这些 KAS 会随 %@ 一起转给收款人，因此不会丢失。";
-"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "每枚 kUSDT 含有 1.5 KAS。发送 kUSDT 时，这些 KAS 会一起发送。";
 "Found %d addresses with %@." = "找到 %1$d 个持有 %2$@ 的地址。";
 "Generate New Address" = "生成新地址";
 "Goes With It" = "随附";
@@ -1425,13 +1421,11 @@
 "KAS Paid From" = "KAS 支付地址";
 "KAS for a %@ send" = "用于 %@ 发送的 KAS";
 "Kaspa" = "Kaspa";
-"Kaspa, and kUSDT on Kaspa, can be sent here." = "可向此处发送 Kaspa，以及 Kaspa 上的 kUSDT。";
 "Manage %@" = "管理 %@";
 "Manage %@ starts over with only your Chatting Address. Nothing is lost: bring any address back here, and its %@ still counts in your total." = "“管理 %1$@”将重新开始，只保留你的聊天地址。不会丢失任何东西：可在这里恢复任意地址，其 %2$@ 仍计入你的总额。";
 "Merges its coins into one and gives the extra KAS back." = "将其币合并为一个，并退回多出的 KAS。";
 "More than your %@." = "超过你的 %@ 余额。";
 "Moves Kaspa from this address to your Chatting Address." = "将此地址的 Kaspa 转到你的聊天地址。";
-"Moves kUSDT from this address to your Chatting Address." = "将此地址的 kUSDT 转到你的聊天地址。";
 "No %@ Yet" = "还没有 %@";
 "No %@ activity yet." = "还没有 %@ 记录。";
 "No addresses with %@ found." = "未找到持有 %@ 的地址。";
@@ -1450,42 +1444,23 @@
 "Sends, receives and combines on this phone show here from now on." = "从现在起，此手机上的发送、接收和合并会显示在这里。";
 "Swapped" = "已兑换";
 "Swipe up to Combine" = "上滑以合并";
-"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "该金额分散在此地址超过 3 个 kUSDT 币上。请先发送较小的金额。";
 "The KAS for the fee comes from the same address, so the send doesn't link it to your other addresses." = "手续费的 KAS 来自同一地址，因此这次发送不会把它与你的其他地址关联起来。";
 "The KAS you sent hasn't shown up on this address yet. It usually takes a few seconds." = "你发送的 KAS 还没有出现在此地址上。通常只需几秒钟。";
-"The Trestly API address in Connection Settings isn't a valid https address." = "连接设置中的 Trestly API 地址不是有效的 https 地址。";
 "The built transaction didn't match what you approved, so nothing was sent." = "创建的交易与你批准的内容不一致，因此没有发送任何内容。";
 "The transaction couldn't be built. Nothing was sent." = "无法创建交易。没有发送任何内容。";
-"This address doesn't hold that much kUSDT." = "此地址没有这么多 kUSDT。";
-"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "此地址没有 KAS，因此网络费从随 kUSDT 一起转出的 KAS 中扣除。";
-"This address holds its kUSDT in one coin already." = "此地址的 kUSDT 已在一个币中。";
 "This address needs a little KAS for the network fee." = "此地址需要少量 KAS 支付网络费。";
-"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "此地址需要少量 KAS：网络费，加上你的找零币（你保留的 kUSDT）所需的 1.5 KAS。这 1.5 KAS 仍归你所有。";
 "This address on the Kaspa explorer." = "在 Kaspa 浏览器中查看此地址。";
 "This address's key isn't available on this phone." = "此地址的密钥不在这部手机上。";
 "Total KAS" = "KAS 总计";
 "Trestly" = "Trestly";
-"Trestly API URL" = "Trestly API 网址";
-"Trestly answered HTTP %d." = "Trestly 返回了 HTTP %d。";
-"Trestly didn't answer." = "Trestly 没有响应。";
-"Trestly's answer couldn't be read." = "无法读取 Trestly 的响应。";
 "Up to %d coins combine at a time. Combine again for the rest." = "每次最多合并 %d 个币。其余的请再合并一次。";
 "View the Vault" = "查看金库";
 "Waiting for your KAS to arrive…" = "正在等待你的 KAS 到账…";
 "What are you sending?" = "你要发送什么？";
 "Your Chatting Address shows your .kachat name and identity: whoever pays here can see it's you." = "你的聊天地址会显示你的 .kachat 名称和身份：付款到这里的人能看出是你。";
-"kUSDT Address Visibility" = "kUSDT 地址显示";
-"kUSDT Balances" = "kUSDT 余额";
-"kUSDT can only go to a regular Kaspa address." = "kUSDT 只能发送到普通 Kaspa 地址。";
-"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT 是来自 Ethereum 和 BNB Chain 的 USDT，以 1:1 存放在 Trestly 的金库中，并作为代币在 Kaspa 上发行。它不是由 Tether 发行的，只有 Trestly 能把它换回 USDT。";
-"kUSDT's transaction builder couldn't start." = "kUSDT 交易构建器无法启动。";
-"kUSDT's transaction builder gave no answer." = "kUSDT 交易构建器没有响应。";
-"kUSDT's transaction builder isn't the pinned one, so it won't run." = "kUSDT 交易构建器不是固定的那个，因此不会运行。";
-"K's kUSDT template is missing, so kUSDT can't be checked." = "K 缺少 kUSDT 模板，无法核对 kUSDT。";
 "The network fee is above K's safety limit. Nothing was sent." = "网络费超过 K 的安全上限。没有发送任何内容。";
 "Release to Confirm" = "松开即确认";
 "The transaction didn't go out." = "交易未发出。";
-"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K 查询你的 kUSDT 的地方。它列出的每枚币在计入前都会在 Kaspa 节点上核对。留空则使用此网络的默认值。";
 "Fee %@" = "手续费 %@";
 
 /* Share Profile sheet (2026-11-20) */
@@ -1497,13 +1472,8 @@
 /* Address Domains tab (2026-11-20) */
 
 /* kUSDT-listed addresses stay in Manage Addresses (2026-11-20) */
-"Shown for kUSDT" = "因 kUSDT 而显示";
-"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "此地址在你的 kUSDT 列表中，因此会保留在这里。请先在“管理 kUSDT”中隐藏它。";
 
 /* Send Dollars in a 1:1 chat (2026-11-20) */
-"Send Dollars" = "发送美元";
-"Send dollars (kUSDT) to this contact." = "向此联系人发送美元（kUSDT）。";
-"Which stablecoin are you sending?" = "你要发送哪种稳定币？";
 "None of your addresses holds %@ yet." = "你的地址中还没有持有 %@ 的。";
 
 /* Token payment bubbles: amount, then the token symbol (2026-11-20) */
@@ -1916,7 +1886,6 @@
 "5 or more characters" = "5 个或更多字符";
 "Claim pays for the first %@. Renew pays for each one after that." = "认领支付第一个周期（%@）。续费支付之后的每个周期。";
 "A Cold Storage address: its key is on your KasSigner, never on this phone." = "冷存储地址：密钥在你的 KasSigner 上，从不在这部手机上。";
-"Don't send kUSDT here: Cold Storage can't move it." = "不要向此处发送 kUSDT：冷存储无法转移它。";
 "Release to Buy" = "松开即购买";
 "Buying" = "购买中";
 "Sending the purchase to the Kaspa BlockDAG..." = "正在将购买发送到 Kaspa BlockDAG...";
@@ -1994,29 +1963,17 @@
 "Sent %@ on %@" = "已发送 %@（%@）";
 "Received %@ on %@" = "已收到 %@（%@）";
 "Records it as a buy or a sell in a portfolio of your choosing." = "将其记录为你所选投资组合中的买入或卖出。";
-"Open Trestly" = "打开 Trestly";
-"Which address should Trestly use?" = "Trestly 应使用哪个地址？";
 "Connected: %@" = "已连接：%@";
-"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "你在 Trestly 网站上的一切操作，兑换或向资金池添加，都在这个地址上进行。网站只能看到这个地址。";
-"kUSDT Guide" = "kUSDT 指南";
-"A dollar stablecoin on Kaspa" = "Kaspa 上的美元稳定币";
 "What It Is" = "它是什么";
 "Where It Lives" = "存放在哪里";
-"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "你的聊天地址和普通地址可以持有 kUSDT，抗量子地址不行。“接收”会给你一个新的普通地址，这样付款不会与你的 .kachat 名称关联。";
 "1.5 KAS in Every Coin" = "每个币含 1.5 KAS";
-"Sending kUSDT" = "发送 kUSDT";
-"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "发送会从同一地址取少量 KAS 支付网络费；如果你保留部分 kUSDT，还需 1.5 KAS 用于找零币。地址不够时，“为此地址充值”可从你的其他地址补足。";
 "Each payment you receive is its own coin with its own 1.5 KAS. Combine Coins, in an address's menu, merges them into one and gives the extra KAS back." = "你收到的每笔付款都是一个独立的币，各带 1.5 KAS。在地址菜单中“合并币”可将它们合为一个，并退回多出的 KAS。";
 "Swapping" = "兑换";
 "Your Other Apps" = "你的其他应用";
-"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "kUSDT 记录保存在此手机上：从现在起的发送、合并和收到的付款。之前的记录或在其他应用中的操作不会显示。";
 "The Risks" = "风险";
-"Trestly's pool code gave no answer." = "Trestly 的资金池代码没有回应。";
 "Check the address's history before trying again." = "请先查看该地址的记录再重试。";
 "Add to the Pool" = "添加到资金池";
 "Remove from the Pool" = "从资金池取出";
-"Buy kUSDT" = "购买 kUSDT";
-"Sell kUSDT" = "出售 kUSDT";
 "The pool moved, and it now gives less than you approved. Nothing was sent. Check the new numbers." = "资金池已变动，现在给出的比你批准的少。未发送任何内容。请查看新的数字。";
 "about %@" = "约 %@";
 "Approve" = "批准";
@@ -2039,23 +1996,13 @@
 "This position couldn't be checked on the Kaspa node. If it isn't there as recorded, the node refuses the removal and nothing is sent." = "无法在 Kaspa 节点上核实此仓位。如果它不在记录的位置，节点会拒绝取出，不会发送任何内容。";
 "The network fee is more than a tenth of what this moves." = "网络费用超过所转移金额的十分之一。";
 "Swap Stablecoins" = "兑换稳定币";
-"Which stablecoin?" = "哪种稳定币？";
 "Receive it on a fresh address, or tap Transact, then Swap, on the Wallet tab." = "可在新地址接收，或在“钱包”标签页依次点按“交易”和“兑换”。";
 "Swapped %@ for %@" = "已将 %@ 兑换为 %@";
 "Swap sent: %@ for %@" = "兑换已发送：%@ → %@";
 "Swap Complete" = "兑换完成";
 "Swap Sent" = "兑换已发送";
-"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动且给出更少，K 会再次询问；绝不低于此报价的 99%。";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只在此报价或更好时继续，更少时再次询问，绝不低于网站的最低值。";
-"More stablecoins will show here as K adds them." = "K 添加更多稳定币后，会显示在这里。";
-"On Trestly, inside K" = "在 K 内的 Trestly 上";
-"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "要兑换 KAS 和 kUSDT，请在“钱包”标签页依次点按“交易”和“兑换”。要向资金池添加，请在管理 kUSDT 的页面点按“打开 Trestly”：Trestly 自己的网站会在 K 内打开，并连接到你选择的地址。";
-"Trestly asks K to" = "Trestly 请求 K：";
-"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "使用相同助记词的其他应用会显示相同的 kUSDT，也能发送。兑换在这里进行。";
 
 /* Trestly site setting (2026-11-21) */
-"Trestly Site URL" = "Trestly 网站 URL";
-"Trestly Site" = "Trestly 网站";
 "The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default." = "“兑换稳定币”在 K 内打开的网站，连接到你选择的地址。留空则使用此网络的默认值。";
 
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
@@ -2371,7 +2318,6 @@
 "Ask Each Time" = "每次询问";
 "What are you tipping in?" = "你用什么打赏?";
 "Not counted on the post" = "不计入帖子";
-"Tip asks whether to send Kaspa or kUSDT each time." = "每次打赏都会询问发送 Kaspa 还是 kUSDT。";
 "The account changed, so this wasn't sent." = "账户已切换，因此未发送。";
 "KaChat Profile" = "KaChat 主页";
 "Your post is ready to go out. Open K to send it." = "你的帖子已准备好发送。打开 K 即可发送。";
@@ -2379,7 +2325,6 @@
 "Sharing copies an invite with a link to this room, ready to paste in a chat or a post. Hiding is per room: someone hidden here still shows in every other room." = "分享会复制一份包含此房间链接的邀请，可粘贴到聊天或帖子中。隐藏仅对单个房间有效：在这里被隐藏的人仍会显示在其他所有房间中。";
 
 /* KaPosts leftovers (2026-11-21) */
-"Trestly's pool code couldn't start in K." = "Trestly 的资金池代码无法在 K 中启动。";
 "Posting poll" = "正在发布投票";
 "Voting" = "正在投票";
 
@@ -2387,12 +2332,10 @@
 
 "Delete #%@?" = "删除 #%@？";
 
-"Channel names must be 1-%d characters with no spaces or colons." = "频道名称须为 1-%d 个字符，不含空格或冒号。";
 "channel-name" = "频道名称";
 
 
 "See All Posts" = "查看所有帖子";
-"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "当有人点赞、回复或分享你的帖子，或有 Kaspa 或 kUSDT 到达你的钱包时，会显示在这里。";
 
 /* Chess, back from KaPlay (phase 4, 2026-11-21) */
 "%@ beat %@ in %lld moves. Can you do it in fewer?" = "%@ 战胜了 %@，只用了 %lld 步。你能用更少的步数做到吗？";
@@ -2695,7 +2638,6 @@
 ".kachat Names Guide" = ".kachat 名称指南";
 "Claim a .kachat name, make it your name, and keep it." = "认领一个 .kachat 名称，让它成为你的名字并保留它。";
 "Your name lives on the Kaspa network, held by your chatting address. Nobody can take it or change it while it's yours." = "你的名称存在于 Kaspa 网络上，由你的聊天地址持有。只要归你所有，谁也不能拿走或更改。";
-"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT 是什么、存放在哪里，以及发送和兑换如何进行。";
 "It's the name people see you as across K and on your profile link. Without one, people see your address." = "这是大家在 K 各处和你的资料链接中看到的你的名称。没有它，大家只会看到你的地址。";
 "People can find you by typing your name." = "别人输入你的名称就能找到你。";
 "I Agree" = "我同意";
@@ -2713,7 +2655,6 @@
 "Your account is 12 or 24 words kept on your device. We never have them, so we can't recover lost ones or reverse a transaction. Posting pays a network fee in KAS, and you are responsible for the funds you hold and send." = "你的账户就是保存在你设备上的 12 或 24 个单词。我们从不持有它们，因此无法找回丢失的单词，也无法撤销交易。发帖需要用 KAS 支付网络费，你需自行对持有和发送的资金负责。";
 "Your posts are public and permanent" = "你的帖子是公开且永久的";
 "The trade may have gone through." = "交易可能已经完成。";
-"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly 的代码会读取此地址的币，并通过公共 Kaspa 节点（kaspa.stream 及其镜像）发送交易，而不是你在设置中选择的节点。这些节点能看到此地址和你的 IP 地址。";
 "Original message not loaded" = "原消息未加载";
 "Cold storage address %@ (%@)" = "冷存储地址 %@（%@）";
 "Accepted your request to communicate" = "已接受你的通信请求";
@@ -2754,7 +2695,6 @@
 "This only removes it from your local history - it doesn't affect the actual exchange." = "这只会把它从你的本地历史中移除，不影响实际的兑换。";
 "You Get" = "你获得";
 "Receive %@ at" = "接收 %@ 的地址";
-"Powered by Trestly" = "由 Trestly 提供支持";
 "Powered by ChangeNOW" = "由 ChangeNOW 提供支持";
 "Rate" = "汇率";
 "ChangeNOW Exchange ID" = "ChangeNOW 兑换 ID";
@@ -2769,26 +2709,18 @@
 "Swaps between Kaspa and coins on other networks (Bitcoin, Ethereum, USDC, USDT and others) are made by ChangeNOW, a third-party exchange. K only asks ChangeNOW for a quote and a deposit address and shows the swap's status; ChangeNOW does the exchange and sends the coins. K isn't responsible for failed, delayed or lost swaps. If one doesn't go through, contact ChangeNOW's support." = "Kaspa 与其他网络上的币（Bitcoin、Ethereum、USDC、USDT 等）之间的兑换由第三方交易所 ChangeNOW 完成。K 只向 ChangeNOW 获取报价和充值地址，并显示兑换状态；兑换和发币都由 ChangeNOW 完成。K 不对失败、延迟或丢失的兑换负责。如果兑换没有成功，请联系 ChangeNOW 客服。";
 "Read ChangeNOW's Terms of Use" = "阅读 ChangeNOW 的使用条款";
 "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use." = "我了解 ChangeNOW 是第三方，而不是 K，并同意 ChangeNOW 的使用条款。";
-"kUSDT on Kaspa" = "Kaspa 上的 kUSDT";
-"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "KAS 与 kUSDT 之间的兑换通过 Trestly 在 Kaspa 上的资金池进行。Trestly 是第三方：发行 kUSDT 并运营资金池的是 Trestly，而不是 K。每笔兑换的价格和交易都由 Trestly 自己的代码计算和构建；K 将其展示给你，只有在你批准后才用你地址的密钥签名，然后发送。价格会变动，资金池也可能暂停或限制卖出。K 不对资金池、代币或兑换的结果负责。";
-"Read Trestly's Terms of Service" = "阅读 Trestly 的服务条款";
-"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "我了解 Trestly 是第三方，而不是 K，并同意 Trestly 的服务条款。";
 "Before You Swap" = "兑换之前";
 "The pool gives nothing for this amount." = "按这个金额，资金池什么也不给。";
-"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly 的资金池目前已暂停，兑换暂时停止。";
 "The pool's circuit breaker limits sells right now. Try a smaller amount, or again later." = "资金池的熔断机制目前限制卖出。请尝试更小的金额，或稍后再试。";
 "Swap sent" = "兑换已发送";
 "ChangeNOW swaps aren't available in this build." = "此版本不提供 ChangeNOW 兑换。";
-"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只按此报价或更优的价格进行，更少时会再次询问你，且绝不低于你的最低值，即比报价低 1%。";
 "Minimum You Get" = "你最少获得";
-"Through Trestly's pool" = "通过 Trestly 的资金池";
 "The pool pays less than your minimum right now, so this would be refused. Go back and get a new quote." = "资金池现在支付的低于你的最低值，因此会被拒绝。请返回并获取新的报价。";
 "Search coins" = "搜索币种";
 
 /* Tips in chats, Username (2026-11-23) */
 "Get a username" = "获取用户名";
 "What Tip sends, on a post and in a chat." = "打赏发送什么（在帖子和聊天中）。";
-"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "打赏会把 kUSDT 发送到对方的聊天地址。kUSDT 打赏不计入帖子。";
 "Set what Tip sends in Settings > Chats & Posts > Tipping." = "在 设置 > 聊天与帖子 > 打赏 中选择打赏发送什么。";
 "Tip didn't send: the smallest tip the network takes is %@. Change your default tip in Settings > Chats & Posts > Tipping." = "打赏未发送：网络接受的最小打赏是 %@。请在 设置 > 聊天与帖子 > 打赏 中更改默认打赏。";
 "Tips from your Chatting Address count on the post, and you're listed as a tipper. From another address a tip is private: the author gets it, and sees it in your chat, but it doesn't count on the post or name you." = "从你的 Chatting Address 打赏会计入帖子，你也会出现在打赏者名单中。从其他地址打赏是私密的：作者会收到，并在你们的聊天中看到，但不会计入帖子，也不会显示你的名字。";
@@ -3079,7 +3011,6 @@
 "%@ declined the invite" = "%@ 拒绝了邀请";
 "%@ was invited to the group chat" = "%@ 已被邀请加入群聊";
 "%@ was removed from the group chat" = "%@ 已被移出群聊";
-"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "最大值会留下 %@：%@ 存入你的新 kUSDT 币，最多 %@ 用于支付网络费。";
 "Chat silenced." = "已将此聊天静音。";
 "Group silenced." = "已将此群组静音。";
 "Notifications on." = "通知已开启。";
@@ -3188,26 +3119,18 @@
 "Check the amount and the address before you send." = "发送前请核对金额和地址。";
 
 /* Buy Kaspa with Debit Card (BuyKaspaViews, CardBuy) */
-"Buy Kaspa with Debit Card" = "用借记卡购买 Kaspa";
 "Swap to Kaspa" = "兑换为 Kaspa";
 "Waiting for your payment" = "等待你付款";
-"Paid. Your USDC is on its way." = "已付款。你的 USDC 正在路上。";
-"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "正以 kUSDT 跨链到 Kaspa,通常约 20 分钟";
 "%@ arrived. Swap it for Kaspa." = "%@ 已到账。把它兑换为 Kaspa。";
 "Open to sign the bridge again" = "打开以重新签署跨链";
 "Stripe refused this purchase. Nothing was taken." = "Stripe 拒绝了这笔购买。未扣任何款项。";
-"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "跨链未能完成,USDC 已退回。打开以重新跨链。";
 "Not paid. Nothing was taken." = "未付款。未扣任何款项。";
 "Buy Kaspa" = "购买 Kaspa";
-"Where should your kUSDT land?" = "你的 kUSDT 要到哪个地址?";
 "K needs this account's recovery words on this phone to buy with a card." = "要用卡购买,K 需要此手机上有这个账户的助记词。";
 "Stripe sells to buyers in the US and the EU. The card fee and network fees show on the next page, before you pay." = "Stripe 向美国和欧盟的买家销售。卡费和网络费会在付款前显示在下一页。";
-"kUSDT lands on: %@" = "kUSDT 到达:%@";
 "You can close this. K keeps following your order on the Wallet tab." = "你可以关闭此页面。K 会在钱包标签页继续跟踪你的订单。";
 "Approve the Bridge" = "批准跨链";
-"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "一次签名即可让 Trestly 的跨链桥从 K 的以太坊地址取走最多这么多 USDC,并以 kUSDT 存入 Kaspa。无需 ETH,也不会有 Kaspa 离开你的钱包。";
 "Up to" = "最多";
-"kUSDT lands on" = "kUSDT 到达";
 "Ends" = "截止";
 "Bridge" = "跨链桥";
 "K's Ethereum address comes from this account's words, as any Ethereum wallet would make it." = "K 的以太坊地址由这个账户的助记词生成,和任何以太坊钱包生成的一样。";
@@ -3218,10 +3141,8 @@
 "Not Quantum Protected" = "无抗量子保护";
 "New Address" = "新地址";
 "Regular Address" = "普通地址";
-"Works with everything: Kaspa and kUSDT." = "适用于一切：Kaspa 和 kUSDT。";
 "Quantum-Protected Address" = "抗量子保护地址";
 "Keeps its key hidden until it spends. Kaspa only." = "在花费之前隐藏其密钥。仅限 Kaspa。";
-"kUSDT can't be sent to or received on a quantum-protected address." = "抗量子保护地址无法发送或接收 kUSDT。";
 "%@ on %d networks" = "%2$d 个网络上的 %1$@";
 "Send %@ %@" = "发送 %@ %@";
 "Copy Amount" = "复制金额";
@@ -3245,8 +3166,6 @@
 "Sell Kaspa for %@" = "卖出 Kaspa 换 %@";
 "Buy Kaspa with %@" = "用 %@ 买入 Kaspa";
 "Buy Kaspa with Crypto" = "用加密货币买入 Kaspa";
-"Pay with another coin, like kUSDT or Bitcoin." = "用其他币付款，例如 kUSDT 或比特币。";
-"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "用银行卡付款。到账为 kUSDT，再用它买入 Kaspa。";
 "to buy Kaspa" = "以买入 Kaspa";
 "to sell it for %@" = "以卖出换 %@";
 "ChangeNOW is converting your coins." = "ChangeNOW 正在转换你的币。";
@@ -3258,7 +3177,6 @@
 "You paid %@ %@" = "你支付了 %@ %@";
 "Order Sent" = "订单已发送";
 "Where should your Kaspa land?" = "你的 Kaspa 要到账到哪里？";
-"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT 从一个地址付款，你的 Kaspa 会到账到同一个地址。";
 "Get a Username" = "获取用户名";
 "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames." = "注册一个用户名，例如 @alice，别人无需你那串长地址就能找到你并发消息。在 Kaspa Hub > 用户名 中获取。";
 "Share Your Chatting Address" = "分享你的聊天地址";
@@ -3418,14 +3336,11 @@
 
 /* Sell Kaspa for kUSDT: where from (2026-11-28) */
 "Where are you selling from?" = "从哪里出售？";
-"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "您的 Kaspa 从此地址发出，kUSDT 也会到达同一地址。";
 
 /* Funded quantum addresses in address choosers (2026-11-28) */
 "A quantum-protected address can't be used here." = "此处不能使用抗量子地址。";
 
 /* Buying kUSDT from an address with too little Kaspa (2026-11-28) */
-"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ 有 %@。购买 kUSDT 需要此地址上有超过 %@，因此无法完成此次购买。";
-"Needs more than %@ to buy kUSDT." = "购买 kUSDT 需要超过 %@。";
 
 /* Buying kUSDT: never on the Chatting Address (2026-11-28) */
 
@@ -3478,33 +3393,23 @@
 "Opus encoding failed (%@)." = "Opus 编码失败（%@）。";
 "No audio samples to encode." = "没有可编码的音频。";
 "Audio encoding is not supported on this platform." = "此平台不支持音频编码。";
-"Which address pays for the kUSDT?" = "用哪个地址支付 kUSDT？";
 "This address isn't part of the account you're signed in to." = "此地址不属于你当前登录的账户。";
 
 /* Buy kUSDT on the Chatting Address (2026-11-28) */
-"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT 不能存放在抗量子地址上，因此不能用此地址购买 kUSDT。";
 
 /* Audit 2026-11-29 (K Desktop and K Android findings) */
 "Some entries are in another currency." = "部分记录使用的是其他货币。";
 "This address isn't one of this account's addresses, so K won't buy to it. Pick another address." = "此地址不属于该账户，K 不会购买到此地址。请选择其他地址。";
 "Some Addresses Stay Shown" = "部分地址仍保持显示";
-"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K 无法检查你的 kUSDT 余额，因此可能持有 kUSDT 的地址会保留在列表中。连接后请再试一次“全部隐藏”。";
 "K couldn't set up the address your Kaspa lands on. Nothing was sent. Try again." = "K 无法设置 Kaspa 的接收地址。未发送任何内容。请重试。";
 
 /* Buy Kaspa with kUSDT: none held (2026-11-29) */
-"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "你没有 kUSDT。请先购买 kUSDT，再用它购买 Kaspa。";
-"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K 无法检查你的 kUSDT 余额。请稍后再试，或先购买 kUSDT。";
 
 /* Buy kUSDT: with Kaspa or a debit card (2026-11-29) */
 "%@ arrived on your address." = "%@ 已到达你的地址。";
-"How do you want to pay for kUSDT?" = "你想如何支付 kUSDT？";
 "Pay with Kaspa" = "用 Kaspa 支付";
-"From one of your addresses. The kUSDT lands on that same address." = "从你的一个地址支付。kUSDT 会到达同一个地址。";
-"Pay with Debit Card" = "用借记卡支付";
-"Pay by card. The kUSDT lands on one of your addresses." = "用卡支付。kUSDT 会到达你的一个地址。";
 
 /* Swap: a kUSDT trade on its way (2026-11-30) */
-"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这需要几秒钟。";
 
 /* Usernames: fee stats (2026-12-01) */
 "Username Fees" = "用户名费用";
@@ -3645,9 +3550,6 @@
 "What do you want to get?" = "你想获得什么？";
 "Choose a Coin" = "选择币种";
 "Which address do you want to swap with?" = "你想用哪个地址兑换？";
-"Your Kaspa and kUSDT both come from and land on this address." = "你的 Kaspa 和 kUSDT 都从这个地址发出，也到达这个地址。";
-"Buy kUSDT with Debit Card" = "用借记卡购买 kUSDT";
-"Buying with a debit card is only available on mainnet." = "借记卡购买仅在主网可用。";
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "删除 %lld 笔兑换？";
@@ -3662,10 +3564,7 @@
 /* Swap choices (2026-12-01) */
 
 /* Swap choices (2026-12-01) */
-"Kaspa with kUSDT" = "Kaspa 与 kUSDT";
 "Kaspa with Other Cryptos" = "Kaspa 与其他加密货币";
-"Swap between Kaspa and kUSDT, right on one of your addresses." = "直接在你的某个地址上，在 Kaspa 和 kUSDT 之间兑换。";
-"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "在 Kaspa 和比特币、以太坊、USDT 等之间兑换。";
 
 /* Second audit fixes (2026-12-01) */
 "Failed to access wallet encryption key." = "无法访问钱包加密密钥。";
@@ -3728,7 +3627,6 @@
 "Open Stripe's Payment Page" = "打开 Stripe 的付款页面";
 "Forever" = "永久";
 "Assets" = "资产";
-"Buy with Debit Card" = "用借记卡购买";
 "What is KasSigner?" = "什么是 KasSigner？";
 "Transact" = "交易";
 "Account" = "账户";
@@ -3796,7 +3694,7 @@
 "Yours again" = "重新归你";
 "Your Gift Is Ready" = "你的礼物已准备好";
 "Not opened by %@, it's yours again." = "如果在 %@ 前没有打开，它就重新归你。";
-"You'll find it again in Wallet > Kaspa Gifts." = "你可以在 钱包 > Kaspa 礼物 中再次找到它。";
+"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "你可以在 Kaspa Hub > Covenants > Kaspa 礼物 中再次找到它。";
 "Whoever Opens It First" = "最先打开的人";
 "A QR code or link anyone can open. Yours again if they don't." = "任何人都能打开的二维码或链接。没人打开就重新归你。";
 "%@ Wait" = "等待%@";
@@ -3832,7 +3730,7 @@
 "For Kaspa you plan to leave alone." = "适合你打算放着不动的 Kaspa。";
 "How long should every send wait?" = "每笔转账要等多久？";
 "Leaves %@" = "%@ 发出";
-"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "改变主意了？在那之前到 钱包 > Covenants 取消。之后 K 会在打开时把它发出，并提醒你。";
+"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "改变主意了？在那之前到 Kaspa Hub > Covenants 取消。之后 K 会在打开时把它发出，并提醒你。";
 "Send at least %@." = "至少发送 %@。";
 "Leave at least %@, or send everything." = "至少留下 %@，或全部发送。";
 "This is more than this rule holds." = "超过了这条规则下的金额。";
@@ -3842,11 +3740,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ 正在发往 %2$@。";
 "Your send can leave now" = "你的转账现在可以发出";
 "Open K for a moment and %1$@ goes to %2$@." = "打开 K 片刻，%1$@ 就会发给 %2$@。";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ 正等待发给 %2$@，而且不是在这部手机上发起的。不是你？到 钱包 > Covenants 取消。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ 正等待发给 %2$@，而且不是在这部手机上发起的。不是你？到 Kaspa Hub > Covenants 取消。";
 "A send was started" = "有一笔转账已发起";
 "Add at least %@." = "至少添加 %@。";
 "Putting It on Hold" = "正在放入等待";
-"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "它会先等%@。发出前你可以在 钱包 > Covenants 取消。";
+"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "它会先等%@。发出前你可以在 Kaspa Hub > Covenants 取消。";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "从那以后只能通过Covenants发送，而且总要先等待。对你也一样。";
 
 "Couldn't reach the network. Try again in a moment." = "无法连接到网络。请稍后再试。";
@@ -4058,4 +3956,113 @@
 "Pay with another coin, like Bitcoin or USDT." = "用其他币付款，例如比特币或 USDT。";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "由 Kaspa 网络本身执行的 Kaspa 规则，谁都无法绕过。";
 "Send Kaspa or a Kaspa Gift." = "发送 Kaspa 或 Kaspa 礼物。";
+"Send Kaspa, kUSDT or a Kaspa Gift." = "发送 Kaspa、kUSDT 或 Kaspa 礼物。";
 "%@ sent you a Kaspa gift." = "%@ 送你一份 Kaspa 礼物。";
+"That name is K's own. Pick another." = "这个名称是 K 自己用的。请换一个。";
+"Room names are 1-%d characters, with no spaces or symbols like : / ? # @ < >." = "房间名称为 1-%d 个字符，不能有空格或 : / ? # @ < > 等符号。";
+"A payment's memo can be at most %lld characters." = "付款备注最多 %lld 个字符。";
+
+/* kUSDT, Trestly and the debit card buy, back 2026-12-08 */
+"Bridged USDT" = "跨链 USDT";
+"Don't send USDT from Ethereum, BNB Chain or an exchange to this address: it would be lost. Bridge it to Kaspa on Trestly first." = "不要从以太坊、BNB Chain 或交易所向此地址发送 USDT：会丢失。请先在 Trestly 上跨链到 Kaspa。";
+"Don't send kUSDT here: it can't be traded from a quantum-resistant address. Use Receive for a regular one." = "不要向此处发送 kUSDT：抗量子地址无法交易它。普通地址请用“收款”。";
+"Every kUSDT coin holds 1.5 KAS. It goes along with the kUSDT when you send it." = "每枚 kUSDT 含有 1.5 KAS。发送 kUSDT 时，这些 KAS 会一起发送。";
+"Kaspa, and kUSDT on Kaspa, can be sent here." = "可向此处发送 Kaspa，以及 Kaspa 上的 kUSDT。";
+"Moves kUSDT from this address to your Chatting Address." = "将此地址的 kUSDT 转到你的聊天地址。";
+"That amount is spread over more than 3 kUSDT coins on this address. Send a smaller amount for now." = "该金额分散在此地址超过 3 个 kUSDT 币上。请先发送较小的金额。";
+"The Trestly API address in Connection Settings isn't a valid https address." = "连接设置中的 Trestly API 地址不是有效的 https 地址。";
+"This address doesn't hold that much kUSDT." = "此地址没有这么多 kUSDT。";
+"This address had no KAS, so the network fee came out of the KAS that goes with the kUSDT." = "此地址没有 KAS，因此网络费从随 kUSDT 一起转出的 KAS 中扣除。";
+"This address holds its kUSDT in one coin already." = "此地址的 kUSDT 已在一个币中。";
+"This address needs a little KAS: the network fee, plus 1.5 KAS for your change coin (the kUSDT you keep). That 1.5 KAS stays yours." = "此地址需要少量 KAS：网络费，加上你的找零币（你保留的 kUSDT）所需的 1.5 KAS。这 1.5 KAS 仍归你所有。";
+"Trestly API URL" = "Trestly API 网址";
+"Trestly answered HTTP %d." = "Trestly 返回了 HTTP %d。";
+"Trestly didn't answer." = "Trestly 没有响应。";
+"Trestly's answer couldn't be read." = "无法读取 Trestly 的响应。";
+"kUSDT Address Visibility" = "kUSDT 地址显示";
+"kUSDT Balances" = "kUSDT 余额";
+"kUSDT can only go to a regular Kaspa address." = "kUSDT 只能发送到普通 Kaspa 地址。";
+"kUSDT is USDT from Ethereum and BNB Chain, held 1:1 in Trestly's vault and issued as a token on Kaspa. It isn't issued by Tether, and only Trestly can turn it back into USDT." = "kUSDT 是来自 Ethereum 和 BNB Chain 的 USDT，以 1:1 存放在 Trestly 的金库中，并作为代币在 Kaspa 上发行。它不是由 Tether 发行的，只有 Trestly 能把它换回 USDT。";
+"kUSDT's transaction builder couldn't start." = "kUSDT 交易构建器无法启动。";
+"kUSDT's transaction builder gave no answer." = "kUSDT 交易构建器没有响应。";
+"kUSDT's transaction builder isn't the pinned one, so it won't run." = "kUSDT 交易构建器不是固定的那个，因此不会运行。";
+"K's kUSDT template is missing, so kUSDT can't be checked." = "K 缺少 kUSDT 模板，无法核对 kUSDT。";
+"Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K 查询你的 kUSDT 的地方。它列出的每枚币在计入前都会在 Kaspa 节点上核对。留空则使用此网络的默认值。";
+"Shown for kUSDT" = "因 kUSDT 而显示";
+"This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "此地址在你的 kUSDT 列表中，因此会保留在这里。请先在“管理 kUSDT”中隐藏它。";
+"Send Dollars" = "发送美元";
+"Which stablecoin are you sending?" = "你要发送哪种稳定币？";
+"Don't send kUSDT here: Cold Storage can't move it." = "不要向此处发送 kUSDT：冷存储无法转移它。";
+"Open Trestly" = "打开 Trestly";
+"Which address should Trestly use?" = "Trestly 应使用哪个地址？";
+"Everything you do on Trestly's site, swapping or adding to the pool, happens on this address. Only it is shown to the site." = "你在 Trestly 网站上的一切操作，兑换或向资金池添加，都在这个地址上进行。网站只能看到这个地址。";
+"kUSDT Guide" = "kUSDT 指南";
+"A dollar stablecoin on Kaspa" = "Kaspa 上的美元稳定币";
+"Your Chatting Address and your regular addresses can hold kUSDT. Quantum-resistant addresses can't. Receive gives you a fresh regular address, so a payment isn't tied to your .kachat name." = "你的聊天地址和普通地址可以持有 kUSDT，抗量子地址不行。“接收”会给你一个新的普通地址，这样付款不会与你的 .kachat 名称关联。";
+"Sending kUSDT" = "发送 kUSDT";
+"A send takes a little KAS from the same address for the network fee, plus 1.5 KAS for your change coin when you keep some kUSDT. If the address is short, Fund This Address tops it up from another of your addresses." = "发送会从同一地址取少量 KAS 支付网络费；如果你保留部分 kUSDT，还需 1.5 KAS 用于找零币。地址不够时，“为此地址充值”可从你的其他地址补足。";
+"kUSDT history is kept on this phone: sends, combines and payments received from now on. What happened before, or in another app, isn't shown." = "kUSDT 记录保存在此手机上：从现在起的发送、合并和收到的付款。之前的记录或在其他应用中的操作不会显示。";
+"Trestly's pool code gave no answer." = "Trestly 的资金池代码没有回应。";
+"Buy kUSDT" = "购买 kUSDT";
+"Sell kUSDT" = "出售 kUSDT";
+"Which stablecoin?" = "哪种稳定币？";
+"Built and checked by Trestly's own code inside K. If the pool moves first and gives less, K asks you again; it never takes below 99% of this quote." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动且给出更少，K 会再次询问；绝不低于此报价的 99%。";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below the site's minimum." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只在此报价或更好时继续，更少时再次询问，绝不低于网站的最低值。";
+"More stablecoins will show here as K adds them." = "K 添加更多稳定币后，会显示在这里。";
+"On Trestly, inside K" = "在 K 内的 Trestly 上";
+"To swap KAS and kUSDT, tap Transact, then Swap, on the Wallet tab. To add to the pool, tap Open Trestly where you manage your kUSDT: Trestly's own site opens inside K, connected to the address you pick." = "要兑换 KAS 和 kUSDT，请在“钱包”标签页依次点按“交易”和“兑换”。要向资金池添加，请在管理 kUSDT 的页面点按“打开 Trestly”：Trestly 自己的网站会在 K 内打开，并连接到你选择的地址。";
+"Trestly asks K to" = "Trestly 请求 K：";
+"Your other apps on the same words show the same kUSDT and can send it. Swapping happens here." = "使用相同助记词的其他应用会显示相同的 kUSDT，也能发送。兑换在这里进行。";
+"Trestly Site URL" = "Trestly 网站 URL";
+"Trestly Site" = "Trestly 网站";
+"Tip asks whether to send Kaspa or kUSDT each time." = "每次打赏都会询问发送 Kaspa 还是 kUSDT。";
+"Trestly's pool code couldn't start in K." = "Trestly 的资金池代码无法在 K 中启动。";
+"When someone likes, replies to or shares your posts, or Kaspa or kUSDT arrives in your wallet, it shows up here." = "当有人点赞、回复或分享你的帖子，或有 Kaspa 或 kUSDT 到达你的钱包时，会显示在这里。";
+"What kUSDT is, where it lives, and how sending and swapping work." = "kUSDT 是什么、存放在哪里，以及发送和兑换如何进行。";
+"Trestly's code reads this address's coins and sends the trade through public Kaspa nodes (kaspa.stream and its mirrors), not the node chosen in Settings. Those nodes see this address and your IP address." = "Trestly 的代码会读取此地址的币，并通过公共 Kaspa 节点（kaspa.stream 及其镜像）发送交易，而不是你在设置中选择的节点。这些节点能看到此地址和你的 IP 地址。";
+"Powered by Trestly" = "由 Trestly 提供支持";
+"kUSDT on Kaspa" = "Kaspa 上的 kUSDT";
+"Swaps between KAS and kUSDT go through Trestly's pool on Kaspa. Trestly is a third party: it issues kUSDT and runs the pool, not K. Trestly's own code prices each swap and builds its transaction; K shows it to you, signs it with your address's key only after you approve, and sends it. Prices move, and the pool can be paused or limit sells. K isn't responsible for the pool, the token or a swap's outcome." = "KAS 与 kUSDT 之间的兑换通过 Trestly 在 Kaspa 上的资金池进行。Trestly 是第三方：发行 kUSDT 并运营资金池的是 Trestly，而不是 K。每笔兑换的价格和交易都由 Trestly 自己的代码计算和构建；K 将其展示给你，只有在你批准后才用你地址的密钥签名，然后发送。价格会变动，资金池也可能暂停或限制卖出。K 不对资金池、代币或兑换的结果负责。";
+"Read Trestly's Terms of Service" = "阅读 Trestly 的服务条款";
+"I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service." = "我了解 Trestly 是第三方，而不是 K，并同意 Trestly 的服务条款。";
+"Trestly's pool is paused right now, so swaps are stopped for the moment." = "Trestly 的资金池目前已暂停，兑换暂时停止。";
+"Built and checked by Trestly's own code inside K. If the pool moves first, it quotes again: it goes ahead only at this quote or better, asks you again for less, and never goes below your minimum, 1% under the quote." = "由 Trestly 自己的代码在 K 内构建和检查。如果资金池先变动，会重新报价：只按此报价或更优的价格进行，更少时会再次询问你，且绝不低于你的最低值，即比报价低 1%。";
+"Through Trestly's pool" = "通过 Trestly 的资金池";
+"Tip sends kUSDT to their chatting address. kUSDT tips aren't counted on a post." = "打赏会把 kUSDT 发送到对方的聊天地址。kUSDT 打赏不计入帖子。";
+"Max keeps %@ back: %@ goes inside your new kUSDT coin, and up to %@ pays the network fee." = "最大值会留下 %@：%@ 存入你的新 kUSDT 币，最多 %@ 用于支付网络费。";
+"Buy Kaspa with Debit Card" = "用借记卡购买 Kaspa";
+"Paid. Your USDC is on its way." = "已付款。你的 USDC 正在路上。";
+"Bridging to Kaspa as kUSDT, usually about 20 minutes" = "正以 kUSDT 跨链到 Kaspa,通常约 20 分钟";
+"The bridge couldn't run, so the USDC was returned. Open to bridge it again." = "跨链未能完成,USDC 已退回。打开以重新跨链。";
+"Where should your kUSDT land?" = "你的 kUSDT 要到哪个地址?";
+"kUSDT lands on: %@" = "kUSDT 到达:%@";
+"One signature lets Trestly's bridge take up to this much USDC from K's Ethereum address and deposit it to Kaspa as kUSDT. No ETH is needed, and no Kaspa leaves your wallet." = "一次签名即可让 Trestly 的跨链桥从 K 的以太坊地址取走最多这么多 USDC,并以 kUSDT 存入 Kaspa。无需 ETH,也不会有 Kaspa 离开你的钱包。";
+"kUSDT lands on" = "kUSDT 到达";
+"Works with everything: Kaspa and kUSDT." = "适用于一切：Kaspa 和 kUSDT。";
+"kUSDT can't be sent to or received on a quantum-protected address." = "抗量子保护地址无法发送或接收 kUSDT。";
+"Pay with another coin, like kUSDT or Bitcoin." = "用其他币付款，例如 kUSDT 或比特币。";
+"Pay by card. It lands as kUSDT, then you buy Kaspa with it." = "用银行卡付款。到账为 kUSDT，再用它买入 Kaspa。";
+"kUSDT is paid from one address, and your Kaspa lands on that same address." = "kUSDT 从一个地址付款，你的 Kaspa 会到账到同一个地址。";
+"Your Kaspa is sent from this address, and your kUSDT lands on that same address." = "您的 Kaspa 从此地址发出，kUSDT 也会到达同一地址。";
+"%@ has %@. Buying kUSDT needs more than %@ on this address, so this purchase can't be done." = "%@ 有 %@。购买 kUSDT 需要此地址上有超过 %@，因此无法完成此次购买。";
+"Needs more than %@ to buy kUSDT." = "购买 kUSDT 需要超过 %@。";
+"Which address pays for the kUSDT?" = "用哪个地址支付 kUSDT？";
+"kUSDT can't be held on a quantum-protected address, so it can't pay for kUSDT." = "kUSDT 不能存放在抗量子地址上，因此不能用此地址购买 kUSDT。";
+"K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected." = "K 无法检查你的 kUSDT 余额，因此可能持有 kUSDT 的地址会保留在列表中。连接后请再试一次“全部隐藏”。";
+"You don't have any kUSDT. Buy kUSDT first, then use it to buy Kaspa." = "你没有 kUSDT。请先购买 kUSDT，再用它购买 Kaspa。";
+"K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first." = "K 无法检查你的 kUSDT 余额。请稍后再试，或先购买 kUSDT。";
+"How do you want to pay for kUSDT?" = "你想如何支付 kUSDT？";
+"From one of your addresses. The kUSDT lands on that same address." = "从你的一个地址支付。kUSDT 会到达同一个地址。";
+"Pay with Debit Card" = "用借记卡支付";
+"Pay by card. The kUSDT lands on one of your addresses." = "用卡支付。kUSDT 会到达你的一个地址。";
+"Trestly's pool is taking your trade. Keep K open; this takes a few seconds." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这需要几秒钟。";
+"Your Kaspa and kUSDT both come from and land on this address." = "你的 Kaspa 和 kUSDT 都从这个地址发出，也到达这个地址。";
+"Buy kUSDT with Debit Card" = "用借记卡购买 kUSDT";
+"Buying with a debit card is only available on mainnet." = "借记卡购买仅在主网可用。";
+"Kaspa with kUSDT" = "Kaspa 与 kUSDT";
+"Swap between Kaspa and kUSDT, right on one of your addresses." = "直接在你的某个地址上，在 Kaspa 和 kUSDT 之间兑换。";
+"Swap between Kaspa and Bitcoin, Ethereum, USDT and more." = "在 Kaspa 和比特币、以太坊、USDT 等之间兑换。";
+"Buy with Debit Card" = "用借记卡购买";
+"This send changed while it waited. Nothing was sent: check it and tap Send again." = "此发送在等待时发生了变化。未发送任何内容：请检查后再次轻点“发送”。";
+"Not confirmed: the network didn't answer. It may still go through. Tap Send again to resend the same transaction, so it can't be paid twice." = "未确认：网络没有响应。它仍可能成功。再次轻点“发送”会重新发送同一笔交易，因此不会重复付款。";
+"K couldn't tell whether this request went out." = "K 无法确定此请求是否已发出。";

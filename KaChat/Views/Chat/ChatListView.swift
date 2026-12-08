@@ -577,6 +577,16 @@ struct ChatListView: View {
         .sheet(isPresented: $showMessageRequests) {
             MessageRequestsView()
         }
+        // a route elsewhere: Chats' own sheets don't stay over what it opens (audit 2026-12-08-4 M7); never one that can't be
+        // swiped away, nor Message Requests when that's what the route opens
+        .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
+            guard TabSheets.canClose else { return }
+            if !GroupChatService.shared.pendingMessageRequestsOpen { showMessageRequests = false }
+            createOpen = nil
+            addressBookTarget = nil
+            // User Info from a profile link, unless a profile is what this route opens (audit 2026-12-08-5 L13)
+            if chatService.pendingProfileAddress == nil { linkedProfileContact = nil }
+        }
         .onDisappear {
             searchFilterTask?.cancel()
         }
@@ -643,9 +653,12 @@ struct ChatListView: View {
             : (contactsManager.getContact(byAddress: address) ?? contactsManager.getOrCreateContact(address: address))
         // A profile sheet already up (or one SwiftUI declined to present) would leave the binding
         // stuck true, and no later link could open. Close it first, then present the new one.
-        if linkedProfileContact != nil {
+        if linkedProfileContact != nil || showMessageRequests {
+            // a sheet up or closing (Message Requests, which the route may have just closed): after it, or the profile is
+            // refused mid-dismissal (audit 2026-12-08-5 L13)
             linkedProfileContact = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { linkedProfileContact = contact }
+            showMessageRequests = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { linkedProfileContact = contact }
         } else {
             linkedProfileContact = contact
         }

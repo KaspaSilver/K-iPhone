@@ -267,6 +267,7 @@ extension ChatService {
         // every time. That's what caused a multi-second UI freeze while actively texting. It's
         // pure computation (no actor-isolated state), so it's safe to run off the main actor via
         // `Task.detached`; only assigning the result back to `conversations` needs to happen here.
+        let quietRows = GiftRequestChat.quietSet
         let merged = await Task.detached(priority: .userInitiated) {
             Self.buildMergedConversations(
                 grouped: grouped,
@@ -275,7 +276,8 @@ extension ChatService {
                 pendingReadBlockTimeByAddress: pendingReadBlockTimeByAddress,
                 allContactAddresses: allContactAddresses,
                 existingConversations: existingConversations,
-                activeConversationAddress: currentActiveConversationAddress
+                activeConversationAddress: currentActiveConversationAddress,
+                quietRows: quietRows
             )
         }.value
 
@@ -358,7 +360,8 @@ extension ChatService {
         pendingReadBlockTimeByAddress: [String: Int64],
         allContactAddresses: Set<String>,
         existingConversations: [Conversation],
-        activeConversationAddress: String?
+        activeConversationAddress: String?,
+        quietRows: Set<String> = []
     ) -> [Conversation] {
         var loaded: [Conversation] = []
         for contactAddress in allContactAddresses {
@@ -378,7 +381,7 @@ extension ChatService {
                 // Compute unread as messages with blockTime > lastReadBlockTime (incoming only);
                 // a long voice note's parts count once.
                 unreadCount = VoicePartGrouping.unreadUnits(dedupedFull.filter { msg in
-                    !msg.isOutgoing && Int64(msg.blockTime) > lastReadBlockTime
+                    !msg.isOutgoing && Int64(msg.blockTime) > lastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
                 })
             } else {
                 // Fallback to stored unreadCount (backward compatibility)
@@ -422,7 +425,7 @@ extension ChatService {
                 if storedLastReadBlockTime > 0 {
                     // Stored read cursor - recompute unread from combined messages
                     unreadCount = VoicePartGrouping.unreadUnits(combinedMessages.filter { msg in
-                        !msg.isOutgoing && Int64(msg.blockTime) > storedLastReadBlockTime
+                        !msg.isOutgoing && Int64(msg.blockTime) > storedLastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
                     })
                 } else {
                     // No stored read cursor - prefer in-memory value

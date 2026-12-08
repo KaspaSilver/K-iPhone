@@ -1139,7 +1139,7 @@ extension KaPostsAPIClient {
         )
         return try await submitPayloadTx(
             KaPostsProtocol.postPayload(pubkey: pubkey, signature: signature, b64Message: b64, mentionsJSON: mentions),
-            expectedOwner: expectedOwner
+            expectedOwner: expectedOwner, feeScaleFor: text
         )
     }
 
@@ -1160,7 +1160,7 @@ extension KaPostsAPIClient {
         )
         return try await submitPayloadTx(
             KaPostsProtocol.pollPayload(pubkey: pubkey, signature: signature, b64Question: b64, optionsCSV: csv, closesAtMs: closesAtMs, mentionsJSON: mentions),
-            expectedOwner: expectedOwner
+            expectedOwner: expectedOwner, feeScaleFor: question
         )
     }
 
@@ -1526,7 +1526,7 @@ extension KaPostsAPIClient {
         )
         return try await submitPayloadTx(
             KaPostsProtocol.replyPayload(pubkey: pubkey, signature: signature, postId: postId, b64Message: b64, mentionsJSON: mentions),
-            expectedOwner: expectedOwner
+            expectedOwner: expectedOwner, feeScaleFor: text
         )
     }
 
@@ -1636,7 +1636,7 @@ extension KaPostsAPIClient {
         )
         return try await submitPayloadTx(
             KaPostsProtocol.quotePayload(pubkey: pubkey, signature: signature, contentId: contentId, b64Message: b64, quotedAuthorPubkey: quotedAuthorPubkey),
-            expectedOwner: expectedOwner
+            expectedOwner: expectedOwner, feeScaleFor: text ?? ""
         )
     }
 
@@ -1685,7 +1685,8 @@ extension KaPostsAPIClient {
         }
     }
 
-    private func submitPayloadTx(_ payload: String, expectedOwner: String? = nil) async throws -> String {
+    /// `feeScaleFor`: the post's text, whose speed the composer's fee panel picked (`KaPostFeeChoice`).
+    private func submitPayloadTx(_ payload: String, expectedOwner: String? = nil, feeScaleFor text: String? = nil) async throws -> String {
         try Self.checkOwner(expectedOwner)
         guard let wallet = WalletManager.shared.currentWallet,
               let privateKey = WalletManager.shared.getPrivateKey() else {
@@ -1703,17 +1704,34 @@ extension KaPostsAPIClient {
             guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else {
                 throw KaPostsAPIError.accountChanged
             }
+            // its speed read in its turn: two posts of the same words each take their own, in order (audit 2026-12-08-4
+            // L17), and whatever happens to it, its pick is used up
+            // kept through a failed try, so its retry pays it too; used up once it went or may have (audit 2026-12-08-5 M8)
+            let feeScale = text.map { KaPostFeeChoice.scale(for: $0) } ?? 1
             // The coins rooms and sends draw from too: ones a scheduled post is waiting for (§5.10),
             // or that a send still in flight spent, are left out, and the change of the last post
             // or room message is offered, so two quick likes don't pick the same coin.
+            // the REST API alone, empty or not: "No Kaspa node answered", never "not enough" (audit 2026-12-08-5 L9)
             let utxos = chatService.prepareMessageUtxos(
-                confirmed: try await NodePoolService.shared.getUtxosByAddresses([wallet.publicAddress])
+                confirmed: try await chatService.nodeAnsweredUtxos([wallet.publicAddress])
             )
+            // a faster speed: this transaction's own fee times it (the builder keeps it within the message fee's limits;
+            // audit 2026-12-08-4 L21: a one-input estimate lost it on more inputs)
+            var feeOverride: UInt64?
+            if feeScale > 1.0001 {
+                let plain = try KasiaTransactionBuilder.buildPayloadSelfSendTx(
+                    from: wallet.publicAddress, senderPrivateKey: privateKey, utxos: utxos, payload: Data(payload.utf8), feeOverride: nil
+                )
+                let inputs = chatService.spentMessageUtxos(from: plain, candidates: utxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+                let outputs = plain.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+                if inputs > outputs { feeOverride = FeeSpeed.scaled(inputs - outputs, feeScale) }
+            }
             let signedTx = try KasiaTransactionBuilder.buildPayloadSelfSendTx(
                 from: wallet.publicAddress,
                 senderPrivateKey: privateKey,
                 utxos: utxos,
-                payload: Data(payload.utf8)
+                payload: Data(payload.utf8),
+                feeOverride: feeOverride
             )
             let usesUnconfirmedInputs = chatService.spentMessageUtxos(from: signedTx, candidates: utxos)
                 .contains { $0.blockDaaScore == 0 }
@@ -1721,10 +1739,13 @@ extension KaPostsAPIClient {
             do {
                 (submitted, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: usesUnconfirmedInputs)
             } catch let unknown as SendOutcomeUnknownError {
-                // It may land: its coins stay held.
+                // It may land: its coins stay held, and its speed is used up.
                 chatService.recordPlainSend(signedTx, spent: utxos, txId: nil, changeScriptPubKey: nil)
+                if let text { KaPostFeeChoice.done(for: text) }
                 throw unknown
             }
+            // gone: its speed isn't another post's (audit 2026-12-08 L2)
+            if let text { KaPostFeeChoice.done(for: text) }
             chatService.recordPlainSend(signedTx, spent: utxos, txId: submitted,
                                         changeScriptPubKey: KaspaAddress.scriptPublicKey(from: wallet.publicAddress))
             // The id a scheduled post is keyed on (§5.10) is computed before submission; every real
@@ -2155,5 +2176,73 @@ enum KaPostsBannerLedger {
         if lowered.contains("mentioned you") { return "mention" }
         if lowered.contains("tipped your") { return "tip" }
         return "other"
+    }
+}
+
+/// The speed a post's composer picked (owner, 2026-12-08: its fee line opens the Network Fee panel), kept by the post's text
+/// until it goes out, through the undo countdown and a retry.
+@MainActor
+enum KaPostFeeChoice {
+    /// By account and text, with when it was picked: another account's post, or the same words written later (from a
+    /// thread's reply bar, an hour on), never pay it (audit 2026-12-08 L2). It goes once the post has gone.
+    /// Each post of these words still to go, in the order they were posted, with its speed (Normal too): one waiting
+    /// keeps its own when the same words are posted again at another (audit 2026-12-08-3 L5).
+    private static var scales: [String: [(scale: Double, at: Date)]] = [:]
+
+    private static func key(_ text: String) -> String {
+        let account = WalletManager.shared.currentWallet?.publicAddress.lowercased() ?? ""
+        return account + "|" + text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func prune() {
+        // only old picks go: the undo countdown and a retry are well within 15 minutes
+        scales = scales.compactMapValues { list in
+            let kept = list.filter { Date().timeIntervalSince($0.at) < 15 * 60 }
+            return kept.isEmpty ? nil : kept
+        }
+    }
+
+    /// A post of these words is on its way at `scale` (two posts of a thread with the same words each pay theirs,
+    /// audit 2026-12-08-2 L5).
+    static func set(_ scale: Double, for text: String) {
+        prune()
+        scales[key(text), default: []].append((FeeSpeed.clamp(scale), Date()))
+    }
+
+    /// The speed of the oldest post of these words still to go.
+    static func scale(for text: String) -> Double {
+        prune()
+        return scales[key(text)]?.first?.scale ?? 1
+    }
+
+    /// The oldest post of these words went.
+    static func done(for text: String) {
+        let key = key(text)
+        guard var list = scales[key], !list.isEmpty else { return }
+        list.removeFirst()
+        scales[key] = list.isEmpty ? nil : list
+    }
+
+    /// The speed of the newest post of these words still to go (taken by an undo toast when it shows).
+    static func latest(for text: String) -> Double? {
+        scales[key(text)]?.last?.scale
+    }
+
+    /// A post of these words taken back before it went: its own speed goes with it, the newest one of that speed when
+    /// known (audit 2026-12-08-5 L11), else the newest.
+    static func undone(for text: String, scale: Double? = nil) {
+        let key = key(text)
+        guard var list = scales[key], !list.isEmpty else { return }
+        if let scale, let index = list.lastIndex(where: { abs($0.scale - scale) < 0.001 }) {
+            list.remove(at: index)
+        } else {
+            list.removeLast()
+        }
+        scales[key] = list.isEmpty ? nil : list
+    }
+
+    /// Words posted with no speed picked (a thread's reply bar, the quick composer): they go at Normal, in their turn.
+    static func clear(for text: String) {
+        set(1, for: text)
     }
 }

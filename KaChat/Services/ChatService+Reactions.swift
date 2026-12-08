@@ -16,14 +16,15 @@ extension ChatService {
             // the thread and the chat list, right as the chat was opening.
             let loaded = await messageStore.fetchReactions(contactAddress: contactAddress, decryptionKey: key)
             var reactions = reactionsByTxId
-            for (targetTxId, snapshots) in loaded {
+            // K's own rows (gift requests, gift and invite notes) take no reaction or edit (audit 2026-12-07-4 M1)
+            for (targetTxId, snapshots) in loaded where !GiftRequestChat.contains(targetTxId) {
                 reactions[targetTxId] = snapshots
             }
             if reactions != reactionsByTxId { reactionsByTxId = reactions }
             // Edits ride the same open: one fetch per conversation, then the live index.
             let edits = await messageStore.fetchEdits(contactAddress: contactAddress, decryptionKey: key)
             var mergedEdits = editsByTxId
-            for (targetTxId, edit) in edits {
+            for (targetTxId, edit) in edits where !GiftRequestChat.contains(targetTxId) {
                 mergedEdits[targetTxId] = edit
             }
             if mergedEdits != editsByTxId { editsByTxId = mergedEdits }
@@ -35,6 +36,7 @@ extension ChatService {
     /// Puts an edit into the live index - newest by block time wins, except that the local
     /// user's own in-flight edit is replaced by its own outcome.
     func applyLocalEdit(_ edit: MessageEditSnapshot) {
+        if GiftRequestChat.contains(edit.targetTxId) { return }
         if Self.isSupersededEdit(edit, by: editsByTxId[edit.targetTxId]) { return }
         editsByTxId[edit.targetTxId] = edit
         // The chat list's preview line too, whichever chat it's in, by the same rule: the thread's
@@ -64,7 +66,7 @@ extension ChatService {
             let loaded = await messageStore.fetchEdits(targetTxIds: targets, decryptionKey: key)
             guard WalletManager.shared.currentWallet?.publicAddress == owner, !loaded.isEmpty else { return }
             var merged = previewEditsByTxId
-            for (targetTxId, edit) in loaded where merged[targetTxId] == nil { merged[targetTxId] = edit }
+            for (targetTxId, edit) in loaded where merged[targetTxId] == nil && !GiftRequestChat.contains(targetTxId) { merged[targetTxId] = edit }
             if merged != previewEditsByTxId { previewEditsByTxId = merged }
         }
     }
@@ -83,6 +85,9 @@ extension ChatService {
         guard let key = messageEncryptionKey(),
               let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
         let editorIsMe = editorAddress == owner
+        // K's own rows are this phone's words, never the sender's: an edit naming one would rewrite a gift note's
+        // amount or put a link in it (audit 2026-12-07-4 M1).
+        if GiftRequestChat.contains(edit.targetTxId) { return }
         Task { @MainActor in
             // A target from this same batch is only in memory until the batch has saved, which
             // `findLocalMessage` covers; one later in the batch hasn't been read yet at all.
@@ -99,7 +104,8 @@ extension ChatService {
                   let target = found,
                   target.isOutgoing == editorIsMe,
                   editorIsMe || target.senderAddress.lowercased() == editorAddress.lowercased(),
-                  MessageEditCodec.isEditable(target.content) else { return }
+                  MessageEditCodec.isEditable(target.content),
+                  !GiftRequestChat.contains(target.txId) else { return }
             let snapshot = MessageEditSnapshot(targetTxId: edit.targetTxId, text: edit.text, editTxId: editTxId, blockTime: blockTime, deliveryStatus: .sent)
             applyLocalEdit(snapshot)
             messageStore.upsertEdit(targetTxId: edit.targetTxId, contactAddress: contactAddress, text: edit.text, editTxId: editTxId, blockTime: blockTime, encryptionKey: key, deliveryStatus: nil)
@@ -162,7 +168,7 @@ extension ChatService {
         }
         let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
-        guard !candidateUtxos.isEmpty else { throw KasiaError.networkError(noSpendableFundsYetMessage()) }
+        guard !candidateUtxos.isEmpty else { throw noSpendableError(utxos) }
 
         let transaction = try KasiaTransactionBuilder.buildContextualMessageTx(
             from: wallet.publicAddress, to: contact.address, alias: alias, message: payload,
@@ -183,7 +189,12 @@ extension ChatService {
     /// per-conversation, since the underlying key is wallet-wide rather than per-contact.
     func refreshLatestReactionPreviews() async {
         guard let key = messageEncryptionKey() else { return }
+        let owner = WalletManager.shared.currentWallet?.publicAddress
+        // none under K's own rows (audit 2026-12-08 L24)
         let latest = await messageStore.fetchLatestReactionPerContact(decryptionKey: key)
+            .filter { !GiftRequestChat.contains($0.value.targetTxId) }
+        // read for the account signed in when it started: never another's previews (audit 2026-12-08-3 L10)
+        guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
         await MainActor.run {
             // Runs on every return to the chat list; unchanged, it must not re-render the list.
             if latestReactionByContact != latest { latestReactionByContact = latest }
@@ -309,7 +320,7 @@ extension ChatService {
         let utxos = try await rpcManager.getUtxosByAddresses([wallet.publicAddress])
         let candidateUtxos = prepareMessageUtxos(confirmed: utxos)
         guard !candidateUtxos.isEmpty else {
-            throw KasiaError.networkError(noSpendableFundsYetMessage())
+            throw noSpendableError(utxos)
         }
 
         let transaction = try KasiaTransactionBuilder.buildContextualMessageTx(

@@ -993,9 +993,15 @@ extension ChatService {
         }
     }
 
-    func addMessageFromPush(txId: String, sender: String, content: String, timestamp: Int64) async {
+    /// `owner`: the account whose key opened `content`. A caller that awaited between the two passes it: after a switch
+    /// the message is dropped, never filed in the account switched to (audit 2026-12-08-3 M3).
+    func addMessageFromPush(txId: String, sender: String, content: String, timestamp: Int64, owner: String? = nil) async {
         guard let wallet = WalletManager.shared.currentWallet else {
             AppLog.log("[ChatService] No wallet for push message")
+            return
+        }
+        if let owner, owner.lowercased() != wallet.publicAddress.lowercased() {
+            AppLog.log("[ChatService] Dropped push %@: opened for another account", String(txId.prefix(12)))
             return
         }
 
@@ -1324,7 +1330,7 @@ extension ChatService {
 
     /// Fetch a specific message by txId (for large payloads not included in push)
     func fetchMessageByTxId(_ txId: String, sender: String) async -> Bool {
-        guard let _ = WalletManager.shared.currentWallet,
+        guard let fetchOwner = WalletManager.shared.currentWallet?.publicAddress,
               let privateKey = WalletManager.shared.getPrivateKey() else {
             AppLog.log("[ChatService] No wallet for fetching push message")
             return false
@@ -1339,7 +1345,7 @@ extension ChatService {
         let startTime = Date()
 
         // 1) Try mempool immediately
-        if await fetchMessageByTxIdFromMempool(txId: txId, sender: sender, privateKey: privateKey) {
+        if await fetchMessageByTxIdFromMempool(txId: txId, sender: sender, privateKey: privateKey, owner: fetchOwner) {
             return true
         }
 
@@ -1349,7 +1355,7 @@ extension ChatService {
             let delayNs = UInt64((1.5 - elapsed1) * 1_000_000_000)
             try? await Task.sleep(nanoseconds: delayNs)
         }
-        if await fetchMessageByTxIdFromIndexer(txId: txId, sender: sender, privateKey: privateKey) {
+        if await fetchMessageByTxIdFromIndexer(txId: txId, sender: sender, privateKey: privateKey, owner: fetchOwner) {
             return true
         }
 
@@ -1359,13 +1365,14 @@ extension ChatService {
             let delayNs = UInt64((3.0 - elapsed2) * 1_000_000_000)
             try? await Task.sleep(nanoseconds: delayNs)
         }
-        return await fetchMessageByTxIdFromKaspaRest(txId: txId, sender: sender, privateKey: privateKey)
+        return await fetchMessageByTxIdFromKaspaRest(txId: txId, sender: sender, privateKey: privateKey, owner: fetchOwner)
     }
 
     func fetchMessageByTxIdFromMempool(
         txId: String,
         sender: String,
-        privateKey: Data
+        privateKey: Data,
+        owner: String? = nil
     ) async -> Bool {
         if let entry = await NodePoolService.shared.getMempoolEntry(txId: txId, attempt: 1),
            !entry.payload.isEmpty {
@@ -1382,7 +1389,7 @@ extension ChatService {
             }
             if let decrypted = await decryptContextualMessageFromRawPayload(entry.payload, privateKey: privateKey) {
                 let timestamp = Int64(Date().timeIntervalSince1970 * 1000)
-                await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp)
+                await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                 return true
             }
         }
@@ -1392,7 +1399,8 @@ extension ChatService {
     func fetchMessageByTxIdFromIndexer(
         txId: String,
         sender: String,
-        privateKey: Data
+        privateKey: Data,
+        owner: String? = nil
     ) async -> Bool {
         let settings = currentSettings
         guard KasiaAPIClient.isUsableBaseURL(settings.indexerURL) else { return false }
@@ -1418,13 +1426,13 @@ extension ChatService {
                 AppLog.log("[ChatService] Indexer payload len=%d for %@", payload.count, String(txId.prefix(10)))
                 if let decrypted = await decryptContextualMessage(payload, privateKey: privateKey) {
                     let timestamp = (json["timestamp"] as? Int64) ?? Int64(Date().timeIntervalSince1970 * 1000)
-                    await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp)
+                    await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                     return true
                 }
 
                 if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
                     let timestamp = (json["timestamp"] as? Int64) ?? Int64(Date().timeIntervalSince1970 * 1000)
-                    await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp)
+                    await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: timestamp, owner: owner)
                     return true
                 }
 
@@ -1444,7 +1452,8 @@ extension ChatService {
     func fetchMessageByTxIdFromKaspaRest(
         txId: String,
         sender: String,
-        privateKey: Data
+        privateKey: Data,
+        owner: String? = nil
     ) async -> Bool {
         guard let fullTx = await fetchKaspaTransaction(txId: txId) else {
             return false
@@ -1465,7 +1474,7 @@ extension ChatService {
             }
             if let decrypted = await decryptContextualMessageFromRawPayload(payload, privateKey: privateKey) {
                 let ts = fullTx.blockTime ?? fullTx.acceptingBlockTime ?? UInt64(Date().timeIntervalSince1970 * 1000)
-                await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: Int64(clamping: ts))
+                await addMessageFromPush(txId: txId, sender: sender, content: decrypted, timestamp: Int64(clamping: ts), owner: owner)
                 return true
             } else {
                 AppLog.log("[ChatService] Kaspa payload decrypt failed: %@", txId)

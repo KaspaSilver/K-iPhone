@@ -375,6 +375,9 @@ final class KaspaGiftManager: ObservableObject {
     static func openedKey(_ wallet: String) -> String { "kachat_gifts_opened_\(wallet.lowercased())" }
     static func overKey(_ wallet: String) -> String { "kachat_gifts_over_\(wallet.lowercased())" }
     static func lookedKey(_ wallet: String) -> String { "kachat_gifts_looked_\(wallet.lowercased())" }
+    /// Gifts this account opened whose note to the giver isn't filed yet ("recipient:sender:expiresAt", hex), read again
+    /// by `run()` until the chain shows the spend (audit 2026-12-07-3 M8: a lost answer, or K closed at once, filed none).
+    static func unnotedKey(_ wallet: String) -> String { "kachat_gifts_opened_unnoted_\(wallet.lowercased())" }
 
     /// The account left, or was deleted: nothing of it stays to be written back.
     func reset() {
@@ -389,6 +392,7 @@ final class KaspaGiftManager: ObservableObject {
         given = []
         openedHere = []
         over = [:]
+        followedGone = []
     }
 
     /// The first free slot at or after a moment.
@@ -438,6 +442,39 @@ final class KaspaGiftManager: ObservableObject {
         given = current.flatMap { UserDefaults.standard.data(forKey: Self.givenKey($0)) }.flatMap { try? JSONDecoder().decode([Given].self, from: $0) } ?? []
         openedHere = Set(current.flatMap { UserDefaults.standard.stringArray(forKey: Self.openedKey($0)) } ?? [])
         over = current.flatMap { UserDefaults.standard.dictionary(forKey: Self.overKey($0)) as? [String: String] } ?? [:]
+    }
+
+    private func rememberUnnoted(_ gift: KaspaGift, owner: String) {
+        let entry = "\(gift.recipient.hexString):\(gift.sender.hexString):\(gift.expiresAt)"
+        var list = UserDefaults.standard.stringArray(forKey: Self.unnotedKey(owner)) ?? []
+        guard !list.contains(entry) else { return }
+        list.append(entry)
+        UserDefaults.standard.set(Array(list.suffix(20)), forKey: Self.unnotedKey(owner))
+    }
+
+    private func forgetUnnoted(_ gift: KaspaGift, owner: String) {
+        let entry = "\(gift.recipient.hexString):\(gift.sender.hexString):\(gift.expiresAt)"
+        var list = UserDefaults.standard.stringArray(forKey: Self.unnotedKey(owner)) ?? []
+        guard list.contains(entry) else { return }
+        list.removeAll { $0 == entry }
+        UserDefaults.standard.set(list, forKey: Self.unnotedKey(owner))
+    }
+
+    /// The gifts opened here whose note isn't filed yet, read again; one gone a day past its end is dropped.
+    private func refreshUnnoted(owner: String) async {
+        for entry in UserDefaults.standard.stringArray(forKey: Self.unnotedKey(owner)) ?? [] {
+            let parts = entry.split(separator: ":").map(String.init)
+            guard parts.count == 3, let recipient = Data(hexString: parts[0]), let sender = Data(hexString: parts[1]),
+                  let expires = UInt64(parts[2]), let gift = KaspaGift(recipient: recipient, sender: sender, expiresAt: expires) else {
+                continue
+            }
+            guard owner == account else { return }
+            if Double(expires) / 1000 < Date().timeIntervalSince1970 - 86_400 * 2 {
+                forgetUnnoted(gift, owner: owner)
+                continue
+            }
+            await refresh(gift)
+        }
     }
 
     private func save() {
@@ -566,8 +603,22 @@ final class KaspaGiftManager: ObservableObject {
                 if isOurs { openedHere.insert(address) } else { openedHere.remove(address) }
                 UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(owner))
             }
+            // whoever gave it joins Chats, with the gift in it, so a thank-you is one tap away (owner, 2026-12-07): filed
+            // once the chain says this account got it, so a lost answer still files it and a lost race never does; read,
+            // with no banner, since the opener did it (audit 2026-12-07-2 L2). The giver is in the gift's own script.
+            // In Chats, accepted (owner, 2026-12-07; the second audit's L7 put a stranger's in Message & Gift Requests,
+            // undone by the owner's spec, audit 2026-12-07-3 L1).
+            if isOurs, gift.senderAddress != owner.lowercased() {
+                forgetUnnoted(gift, owner: owner)
+                let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
+                GiftRequestChat.postNote(id: spend.transactionId, with: gift.senderAddress,
+                                         text: String(format: AppLocalization.string("Sent you a gift: %@"), locale: AppLocalization.locale,
+                                                      "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
+                                         icon: "gift.fill", at: Date(timeIntervalSince1970: at / 1000), accepted: true, quiet: true)
+            }
             if entry == .takeBack, given.contains(where: { $0.address == address }) {
-                let at = spend.blockTime.map(Double.init) ?? Date().timeIntervalSince1970 * 1000
+                // a spend not yet in a block reads 0: now (audit 2026-12-07-2 L1)
+                let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
                 // its time ran out and it came home (owner, 2026-12-05): in the bell, and as a notification while it's news,
                 // unless its push (`gift_opened`, worded by the extension) already said so
                 let title = AppLocalization.string("Your gift has returned")
@@ -577,6 +628,7 @@ final class KaspaGiftManager: ObservableObject {
                     GlobalNotificationCenter.shared.record(id: "gift-back-\(address)", source: .wallet, title: title, body: body,
                                                            timestamp: Int64(at), targetId: GiftLinkWatch.bellTarget)
                 }
+                GiftLinkWatch.returnedTxIds.insert(spend.transactionId.lowercased())
                 if InAppBanner.isRecent(blockTimeMs: Int64(at)) {
                     GiftLinkWatch.banner(txId: spend.transactionId, title: title, body: body, thread: "gifts")
                 }
@@ -589,11 +641,13 @@ final class KaspaGiftManager: ObservableObject {
                 let opener = spend.outputs.filter { $0.scriptPublicKeyAddress?.lowercased() != address }.max { $0.amount < $1.amount }?.scriptPublicKeyAddress
                 Task { await GiftLinkWatch.announceOpened(kind: "gift", txId: spend.transactionId, opener: opener, sompi: sompi, atMs: at, owner: owner) }
             }
+            if !isOurs { forgetUnnoted(gift, owner: owner) }
             settle(address, wentHome ? .returned(sompi) : .opened(sompi))
         } else {
             // its Kaspa left, and the history doesn't say how yet: read again over the next minutes, once per gift
             // (a funded one: `known` is nothing yet right after K opens)
-            if coins.isEmpty, given.contains(where: { $0.address == address && $0.txId != nil }),
+            // (not one whose funding is minutes old and may not be in the coins yet, audit 2026-12-07-2 L3)
+            if coins.isEmpty, given.contains(where: { $0.address == address && $0.txId != nil && $0.createdAt.timeIntervalSinceNow < -180 }),
                followedGone.insert(address).inserted {
                 GiftLinkWatch.followOpened(restart: false)
             }
@@ -605,8 +659,10 @@ final class KaspaGiftManager: ObservableObject {
     /// What's on a gift's address, without specks anyone can send there to get in the way; the largest first, as
     /// many as one transaction carries easily.
     private static func coins(at address: String) async throws -> [UTXO] {
-        Array(try await NodePoolService.shared.getUtxosByAddresses([address])
-            .filter { $0.amount >= 1_000_000 && $0.covenantId == nil }
+        // no node answered: said so, never "this gift isn't there any more" (audit 2026-12-08 L21, 2026-12-08-4 L13)
+        let read = try await ChatService.shared.nodeAnsweredUtxos([address])
+        return Array(read
+            .filter { $0.amount >= 1_000_000 && $0.isPlainSpendable }
             .sorted { $0.amount > $1.amount }
             .prefix(20))
     }
@@ -649,11 +705,16 @@ final class KaspaGiftManager: ObservableObject {
         // one's own gift taken back by hand: its push (`gift_opened`) isn't news, and isn't "Nobody opened your gift
         // link" either (audit 2026-12-06 M11)
         if entry == .open, gift.senderAddress == owner { GiftLinkWatch.noteTakenBack(txId) }
+        // someone else's gift: its note to the giver is owed until `refresh` sees the spend (audit 2026-12-07-3 M8)
+        let owesNote = entry == .open && gift.senderAddress != owner.lowercased()
+        if owesNote { rememberUnnoted(gift, owner: owner) }
         do {
             _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
         } catch {
             // an answer that was lost is thrown too: the gift's address says what happened, and a second try spends
             // the same coins
+            // the owed note stays either way: `run()` asks the chain, which says whether this went (a lost answer) or
+            // someone else's did
             guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
         }
         guard owner == account else { return txId }
@@ -663,20 +724,17 @@ final class KaspaGiftManager: ObservableObject {
         if case .opened = state {
             openedHere.insert(address)
             UserDefaults.standard.set(Array(openedHere.suffix(200)), forKey: Self.openedKey(owner))
-            // whoever gave it joins Chats, with the gift in it, so a thank-you is one tap away (owner, 2026-12-07); the
-            // giver is in the gift's own script
-            GiftRequestChat.postNote(id: txId, with: gift.senderAddress,
-                                     text: String(format: AppLocalization.string("Sent you a gift: %@"), locale: AppLocalization.locale,
-                                                  "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
-                                     icon: "gift.fill", at: Date(), accepted: true)
         }
         states[address] = state
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
-        // what the chain says of it, once it's there
+        // what the chain says of it, once it's there: the giver's chat and its note come from that (`refresh`)
         Task {
-            try? await Task.sleep(nanoseconds: 95_000_000_000)
-            guard owner == self.account else { return }
-            await self.refresh(gift)
+            for wait in [6, 20, 60] as [UInt64] {
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                guard owner == self.account else { return }
+                await self.refresh(gift)
+                if self.over[address] != nil { return }
+            }
         }
         return txId
     }
@@ -690,6 +748,8 @@ final class KaspaGiftManager: ObservableObject {
         defer { if runningFor == owner { runningFor = nil } }
         GiftRequestChat.redateEpochNotes()
         await discover()
+        guard owner == account else { return }
+        await refreshUnnoted(owner: owner)
         guard owner == account else { return }
         for item in given {
             guard owner == account else { return }
@@ -811,6 +871,9 @@ enum GiftLinkWatch {
     /// When each gift ends (address -> ms), for the extension: one back on the giver's address before then was taken
     /// back by hand, never "Nobody opened your gift link" (audit 2026-12-06 M11).
     static let expiriesKey = "shared_gift_expiries_v1"
+    /// Each link's account, so the extension words a push only for links of the account signed in (audit 2026-12-07-2
+    /// L18: the list is the whole phone's).
+    static let ownersKey = "shared_gift_link_owners_v1"
     /// Gifts this phone took back by hand (their spends' txids, newest last), which the extension leaves silent.
     static let takenBackKey = "shared_gift_taken_back_v1"
     /// A bell row's target that opens Kaspa Gifts (`GlobalNotificationCenter.open`).
@@ -818,23 +881,184 @@ enum GiftLinkWatch {
     /// What the push registration last got, so a save that changed nothing sends nothing (audit 2026-12-05-2 L10).
     private static var lastSent: [String]?
     private static var follow: Task<Void, Never>?
+    /// Bumped to start a running follow's schedule over: a running read is never cancelled, since it may be mid-way
+    /// through a take-back or a note (audit 2026-12-07-2 L3).
+    private static var followGeneration = 0
 
     /// A `gift_opened` push came, or was tapped: the gifts and invites are read now and again over the next few minutes.
     /// The push leaves as soon as the spend is seen, before the Kaspa REST API's history has it, so one read right then
     /// found no spend, filed nothing and never looked again until K's next opening: the opener never reached Message &
     /// Gift Requests (owner, 2026-12-07). A read in flight also turned the next one away (`runningFor`).
     static func followOpened(restart: Bool = true) {
-        if !restart, follow != nil { return }
-        follow?.cancel()
+        // a follow of the account that left is ending: this account's starts anew
+        // and only this account's: a follow started signed out or under another account ends, this one starts (audit
+        // 2026-12-08 L20)
+        if follow != nil, followTaskEpoch == followEpoch,
+           followTaskAccount == WalletManager.shared.currentWallet?.publicAddress {
+            if restart {
+                followGeneration += 1
+                wakeFollow()
+            }
+            return
+        }
+        let account = WalletManager.shared.currentWallet?.publicAddress
+        if follow != nil { followEpoch += 1 }
+        let epoch = followEpoch
+        followTaskEpoch = epoch
+        followTaskAccount = account
         follow = Task { @MainActor in
-            defer { if !Task.isCancelled { follow = nil } }
-            for wait in [0, 4, 10, 20, 40, 75, 150, 300] as [UInt64] {
-                if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
-                guard !Task.isCancelled else { return }
+            defer { if followTaskEpoch == epoch { follow = nil } }
+            let waits: [UInt64] = [0, 4, 10, 20, 40, 75, 150, 300]
+            var step = 0
+            var generation = followGeneration
+            while step < waits.count {
+                // a nap another push wakes, so a restart reads at once, not after the 300 s step (audit 2026-12-07-3 M2),
+                // with nothing waking the main actor every second meanwhile (audit 2026-12-07-4 L1)
+                // a follow that's been replaced never naps over the one after it (L20)
+                guard followEpoch == epoch else { return }
+                if generation == followGeneration, waits[step] > 0 { await napFollow(seconds: waits[step]) }
+                // signed out or switched: this account's follow is over
+                guard followEpoch == epoch, WalletManager.shared.currentWallet?.publicAddress == account else { return }
+                let restarted = generation != followGeneration
+                generation = followGeneration
                 await KaspaGiftManager.shared.run()
                 await InviteManager.shared.run()
+                step = restarted ? 1 : step + 1
+                // a push during those reads, the last step's too: start over rather than end (audit 2026-12-07-4 L1)
+                if step >= waits.count, generation != followGeneration { step = 1 }
             }
         }
+    }
+
+    private static var followWake: CheckedContinuation<Void, Never>?
+    private static var followNap = 0
+
+    private static func napFollow(seconds: UInt64) async {
+        followNap += 1
+        let nap = followNap
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            // one waiting already (another follow's): woken, never left without a resume (L20)
+            wakeFollow()
+            followWake = continuation
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+                guard followNap == nap else { return }
+                wakeFollow()
+            }
+        }
+    }
+
+    private static func wakeFollow() {
+        guard let wake = followWake else { return }
+        followWake = nil
+        wake.resume()
+    }
+
+    /// Log Out, a switch, Delete Account: the follow belonged to the account leaving. Woken, it finds the account gone and
+    /// ends; a read already running is never cancelled (it may be mid-way through a take-back).
+    static func stopFollowing() {
+        followEpoch += 1
+        wakeFollow()
+    }
+    private static var followEpoch = 0
+    private static var followTaskEpoch = 0
+    private static var followTaskAccount: String?
+
+    /// Who opened a gift or invite, from its push's outputs: the largest one going neither back to the link nor home.
+    static func opener(inPush userInfo: [AnyHashable: Any]) -> String? {
+        let link = (userInfo["address"] as? String)?.lowercased() ?? ""
+        let own = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        let outputs = (userInfo["outputs"] as? [[String: Any]]) ?? []
+        let paid: [(address: String, sompi: UInt64)] = outputs.compactMap { output in
+            guard let to = (output["address"] as? String)?.lowercased(), to != link, to != own else { return nil }
+            let amount = (output["amount"] as? NSNumber)?.uint64Value ?? UInt64((output["amount"] as? String) ?? "") ?? 0
+            return (to, amount)
+        }
+        return paid.max { $0.sompi < $1.sompi }?.address
+    }
+
+    /// Take-backs K announced itself this run ("Your gift has returned"): their banner's tap goes straight to Kaspa Gifts.
+    static var returnedTxIds = Set<String>()
+    /// Invite openings K announced itself: its banner carries no address, so a tap knows them by this (audit 2026-12-08 L27).
+    static var inviteOpenedTxIds = Set<String>()
+
+    /// A tapped gift notification (push or K's own banner, thread "gifts"): the opener's chat once its row is in, else
+    /// Kaspa Gifts (audit 2026-12-07-3 M1). A gift that came home goes to Kaspa Gifts at once; the wait is for this
+    /// account only, and gives up when the opener's chat was deleted or blocked.
+    static func openGiftNotification(_ info: [AnyHashable: Any], fallbackTxId: String) async {
+        let txId = ((info["tx_id"] as? String) ?? fallbackTxId).lowercased()
+        let event = info["gift_event"] as? String
+        // a cold start: the account loads first (a biometric sign-in or a big store can take a while)
+        var waitedForAccount = false
+        for _ in 0..<240 where WalletManager.shared.currentWallet == nil {
+            waitedForAccount = true
+            try? await Task.sleep(nanoseconds: 250_000_000)
+        }
+        // still none: the screen waits for it, Invites for an invite (audit 2026-12-08 L27)
+        guard let account = WalletManager.shared.currentWallet?.publicAddress else {
+            if event == "invite_opened" || inviteOpenedTxIds.contains(txId) { InvitesRoute.open() } else { GiftsRoute.open() }
+            return
+        }
+        // just signed in: the new tabs settle first, or where the user "is" was the last account's (L27)
+        if waitedForAccount { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+        // where the user is now: going somewhere else before the opener's row comes ends the wait
+        let here = Place.now
+        let opener = (info["opener"] as? String)?.lowercased() ?? opener(inPush: info)
+        // an invite opened or taken back: Chats' Invites lists it, Kaspa Gifts doesn't (audit 2026-12-07-4 L4)
+        let isInvite = event == "invite_opened" || inviteOpenedTxIds.contains(txId)
+            || ((info["address"] as? String).map { InviteManager.shared.madeAddresses.contains($0.lowercased()) } ?? false)
+        let fallback: @MainActor () -> Void = { isInvite ? InvitesRoute.open() : GiftsRoute.open() }
+        if event == "returned" || returnedTxIds.contains(txId) || (opener == nil && event == nil && (info["outputs"] == nil)) {
+            if !(await openOpenersChat(txId: txId, opener: nil, account: account, tries: 1, stayingAt: here)) { fallback() }
+            return
+        }
+        if await openOpenersChat(txId: txId, opener: opener, account: account, tries: 30, stayingAt: here) { return }
+        guard WalletManager.shared.currentWallet?.publicAddress == account, Place.now == here else { return }
+        fallback()
+    }
+
+    /// The screen the user is on, as far as a notification's late answer cares: the tab, Kaspa Hub's section and the
+    /// open chat or group.
+    struct Place: Equatable {
+        let tab: AppTab
+        let section: AppTab?
+        let chat: String?
+        let group: String?
+
+        @MainActor static var now: Place {
+            Place(tab: KaPostsDockRouter.shared.selectedTab, section: HubRouter.shared.openSection,
+                  chat: ChatService.shared.activeConversationAddress?.lowercased(), group: GroupChatService.shared.activeGroupId)
+        }
+    }
+
+    /// The opener's chat, once the opening's row is in it: the reads that file it may still be going. Tries twice a
+    /// second, `tries` times; false when it never came, the chat was deleted or blocked, the account changed, or the
+    /// user went somewhere else meanwhile (`stayingAt`, audit 2026-12-07-4 M5).
+    static func openOpenersChat(txId: String?, opener: String?, account: String? = nil, tries: Int = 1,
+                                stayingAt here: Place? = nil) async -> Bool {
+        let txId = txId?.lowercased()
+        let opener = opener?.lowercased()
+        let account = account ?? WalletManager.shared.currentWallet?.publicAddress
+        if tries > 1 { followOpened() }
+        for attempt in 0..<max(1, tries) {
+            guard WalletManager.shared.currentWallet?.publicAddress == account else { return false }
+            if let here, Place.now != here { return false }
+            if let opener, ChatService.shared.isChatBlocked(opener) || ContactsManager.shared.isAddressDeleted(opener) { return false }
+            let chats = ChatService.shared.conversations
+            if let opener, let chat = chats.first(where: { $0.contact.address.lowercased() == opener }),
+               txId.map({ id in chat.messages.contains { $0.txId == id } }) ?? !chat.messages.isEmpty {
+                KaChatLinkRouter.openChat(address: chat.contact.address)
+                return true
+            }
+            // by the transaction only now and then: it scans every chat (rows' ids are stored lowercased)
+            if let txId, opener == nil || attempt % 4 == 0,
+               let chat = chats.first(where: { $0.messages.contains { $0.txId == txId } }) {
+                KaChatLinkRouter.openChat(address: chat.contact.address)
+                return true
+            }
+            if attempt + 1 < tries { try? await Task.sleep(nanoseconds: 500_000_000) }
+        }
+        return false
     }
 
     static func waiting() -> [String: String] {
@@ -871,6 +1095,17 @@ enum GiftLinkWatch {
                 }
             }
             if known != before { defaults.set(known, forKey: sharedKey) }
+            if let account = WalletManager.shared.currentWallet?.publicAddress.lowercased() {
+                let ownersBefore = (defaults.dictionary(forKey: ownersKey) as? [String: String]) ?? [:]
+                var owners = ownersBefore.filter { known[$0.key] != nil }
+                // every link this account made, finished ones too: a chatting-address change re-stamps them all (audit
+                // 2026-12-07-3 L12)
+                let mine = Set(now.keys)
+                    .union(KaspaGiftManager.shared.given.map { $0.address.lowercased() })
+                    .union(InviteManager.shared.madeAddresses)
+                for address in mine where known[address] != nil { owners[address] = account }
+                if owners != ownersBefore { defaults.set(owners, forKey: ownersKey) }
+            }
             let endsBefore = (defaults.dictionary(forKey: expiriesKey) as? [String: Double]) ?? [:]
             var ends = endsBefore
             for item in KaspaGiftManager.shared.given where known[item.address.lowercased()] != nil {
@@ -885,12 +1120,30 @@ enum GiftLinkWatch {
         Task { await PushNotificationManager.shared.updateWatchedAddresses() }
     }
 
+    /// The chatting address changed: links made under the old one are still this account's, so their pushes keep being
+    /// worded (audit 2026-12-07-4 L22: the extension's owner check dropped them, and nothing re-stamped them).
+    static func moveOwners(from previous: String, to new: String) {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let previous = previous.lowercased()
+        let new = new.lowercased()
+        let before = (defaults.dictionary(forKey: ownersKey) as? [String: String]) ?? [:]
+        let after = before.mapValues { $0 == previous ? new : $0 }
+        if after != before { defaults.set(after, forKey: ownersKey) }
+    }
+
     /// Delete Account: the extension's list goes with it (audit 2026-12-05-2 L11).
-    static func forget() {
+    /// Only the deleted account's links (`owners`: its addresses), and any listed before owners were kept: another
+    /// account's stay, or its pushes would word wrong (audit 2026-12-07-3 L11).
+    static func forget(owners gone: Set<String>) {
         lastSent = nil
-        let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier)
-        defaults?.removeObject(forKey: sharedKey)
-        defaults?.removeObject(forKey: expiriesKey)
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let owners = (defaults.dictionary(forKey: ownersKey) as? [String: String]) ?? [:]
+        let links = (defaults.dictionary(forKey: sharedKey) as? [String: String]) ?? [:]
+        let leaving = Set(links.keys.filter { owners[$0].map { gone.contains($0) } ?? true })
+        defaults.set(links.filter { !leaving.contains($0.key) }, forKey: sharedKey)
+        let ends = (defaults.dictionary(forKey: expiriesKey) as? [String: Double]) ?? [:]
+        defaults.set(ends.filter { !leaving.contains($0.key) }, forKey: expiriesKey)
+        defaults.set(owners.filter { !leaving.contains($0.key) && !gone.contains($0.value) }, forKey: ownersKey)
         // the take-backs stay: another account's on this phone would read "Nobody opened your gift" (Android's audit
         // 2026-12-07); they're only transaction ids, the newest 100
     }
@@ -928,6 +1181,7 @@ enum GiftLinkWatch {
     /// news (under 3 minutes old) and its push didn't already show it.
     static func announceOpened(kind: String, txId: String, opener: String?, sompi: UInt64?, atMs: Double,
                                owner: String? = nil) async {
+        if kind == "invite" { inviteOpenedTxIds.insert(txId.lowercased()) }
         // a spend not yet in a block reads 0 from the REST API: now, never Dec 31, 1969 (owner, 2026-12-07)
         let atMs = atMs > 1_262_304_000_000 ? atMs : Date().timeIntervalSince1970 * 1000
         let account = owner ?? WalletManager.shared.currentWallet?.publicAddress
@@ -952,7 +1206,10 @@ enum GiftLinkWatch {
         }
         // whoever opened it, in Message & Gift Requests with what they opened (owner, 2026-12-07): a reply or Accept moves
         // them to Chats
-        if let opener, KaspaAddress.isValidOnActiveNetwork(opener.lowercased()) {
+        // only for an opening of the last week: a restore reads every gift ever opened, and dozens of old chats
+        // appearing at once is noise, not news (audit 2026-12-07-2 M2)
+        if let opener, KaspaAddress.isValidOnActiveNetwork(opener.lowercased()),
+           Date().timeIntervalSince1970 * 1000 - atMs < 7 * 86_400_000 {
             let text: String
             if kind == "invite" {
                 text = AppLocalization.string("Joined K with your invite.")
@@ -965,6 +1222,8 @@ enum GiftLinkWatch {
                                      at: Date(timeIntervalSince1970: atMs / 1000), accepted: false)
         }
         let id = "\(kind)-opened-\(txId.lowercased())"
+        // a blocked address rings nothing and isn't in the bell (audit 2026-12-08-3 L26)
+        if let opener, ChatService.shared.isChatBlocked(opener) { return }
         if Date().timeIntervalSince1970 * 1000 - atMs < 86_400_000 {
             GlobalNotificationCenter.shared.record(id: id, source: .wallet, title: title, body: body, timestamp: Int64(atMs), targetId: bellTarget)
         }

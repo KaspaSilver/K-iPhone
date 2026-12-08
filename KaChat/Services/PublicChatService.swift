@@ -96,6 +96,11 @@ final class PublicChatService: ObservableObject {
     /// (ONLINE_CHESS.md). Hidden from Public Chats, no unread, no banners.
     nonisolated static let serviceChannels: Set<String> = [ChessTournamentCodec.arenaChannel]
 
+    /// A room K runs itself, never one anyone joins as a chat.
+    nonisolated static func isReservedRoom(_ name: String) -> Bool {
+        serviceChannels.contains(name) || hiddenIndexerRooms.contains(name)
+    }
+
     /// Native-language label for a curated language room, e.g. "kaspa-espanol" -> "Español".
     /// Native names (not English ones) so a speaker scanning the list finds their own language.
     nonisolated static func languageDisplayName(for channel: String) -> String? {
@@ -811,7 +816,8 @@ final class PublicChatService: ObservableObject {
         }
         let others = channels
             .filter { !Self.featuredChannels.contains($0.channelName) }
-            .filter { !Self.serviceChannels.contains($0.channelName) }
+            // every machinery room, not only the arena: one joined by an older build never lists (audit 2026-12-07-4 L24)
+            .filter { !Self.isReservedRoom($0.channelName) }
             // A default room switched off in Public Chats settings stays out of the list.
             .filter { isCuratedChannelShown($0.channelName) }
             .sorted { sortKey($0) > sortKey($1) }
@@ -940,7 +946,11 @@ final class PublicChatService: ObservableObject {
     /// 16 Chats redraws at launch). The chess arena isn't read here: its whole history loads
     /// when a chess screen opens (`ChessTournamentService.acquire` -> `acquire`).
     func primeChannelSummaries() {
-        let rooms = channels.map(\.channelName).filter { !Self.serviceChannels.contains($0) }
+        // machinery rooms joined by a name or link before they were refused (chess bots, the arcade) are left: K never
+        // joins them itself; the arena it does, and keeps (audit 2026-12-07-4 L24)
+        let strays = channels.map(\.channelName).filter { Self.hiddenIndexerRooms.contains($0) && !Self.serviceChannels.contains($0) }
+        for name in strays { leaveChannel(name) }
+        let rooms = channels.map(\.channelName).filter { !Self.isReservedRoom($0) }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         var markers = lastReadByChannel
         for name in rooms where markers[name] == nil { markers[name] = now }
@@ -2940,7 +2950,9 @@ final class PublicChatService: ObservableObject {
         channel: String,
         audioData: Data,
         fileName: String = "voice.webm",
-        mimeType: String = "audio/webm"
+        mimeType: String = "audio/webm",
+        /// Its own fee times this (the fee panel's speed, owner 2026-12-08); 1 is the network's.
+        feeScale: Double = 1
     ) async throws {
         let base64 = audioData.base64EncodedString()
         // Deterministic field order (mimeType before content) - see MediaFileEnvelope.
@@ -2950,7 +2962,17 @@ final class PublicChatService: ObservableObject {
             mimeType: mimeType,
             dataUrlContent: "data:\(mimeType);base64,\(base64)"
         )
-        try await sendPublicChat(channel: channel, content: jsonString)
+        // the speed priced in its turn from the transaction it builds (audit 2026-12-08-5 L12)
+        try await sendPublicChat(channel: channel, content: jsonString, feeScale: feeScale)
+    }
+
+    /// A message's own fee times a speed, from its payload; nil at Normal.
+    private func scaledFee(channel: String, content: String, _ feeScale: Double) -> UInt64? {
+        guard feeScale > 1.0001 else { return nil }
+        let normalized = PublicChatChannelName.normalize(channel)
+        let payload = KasiaTransactionBuilder.buildPublicChatPayload(channel: normalized, content: content)
+        guard let base = estimatePublicChatFee(channel: normalized, payloadByteCount: payload.count) else { return nil }
+        return FeeSpeed.scaled(base, feeScale)
     }
 
     /// The fee of a recorded voice note whose parts are `partSizes` bytes of WebM - the live
@@ -2987,7 +3009,8 @@ final class PublicChatService: ObservableObject {
     /// Parts never carry a reply: the reply envelope would push a part past what one
     /// transaction holds. A note of one part goes as an ordinary voice message
     /// (`sendPublicChatAudio`) instead.
-    func sendPublicChatVoiceParts(channel rawChannel: String, parts: [Data], mimeType: String = "audio/webm") async throws {
+    func sendPublicChatVoiceParts(channel rawChannel: String, parts: [Data], mimeType: String = "audio/webm",
+                                  feeScale: Double = 1) async throws {
         let channel = PublicChatChannelName.normalize(rawChannel)
         guard PublicChatChannelName.isValid(channel) else {
             throw KasiaError.networkError("Invalid channel name")
@@ -3018,7 +3041,7 @@ final class PublicChatService: ObservableObject {
         }
 
         // The whole note first, before a single part goes out.
-        try await ensureSufficientBalanceForVoiceParts(contents, channel: channel, walletAddress: wallet.publicAddress)
+        try await ensureSufficientBalanceForVoiceParts(contents, channel: channel, walletAddress: wallet.publicAddress, feeScale: feeScale)
         // the check took a while: never this account's parts in another's room (audit 2026-12-05 M5)
         guard isStillSignedIn(as: wallet.publicAddress) else { throw SenderChangedError() }
 
@@ -3051,6 +3074,8 @@ final class PublicChatService: ObservableObject {
         replyingTo = nil
 
         let chatService = ChatService.shared
+        // every part's speed kept by its row before the first goes: a deferred or retried part keeps it (L16)
+        for part in pending { _ = rememberRetryScale(feeScale, for: part.id) }
         for (offset, part) in pending.enumerated() {
             guard isStillSignedIn(as: wallet.publicAddress) else {
                 // Cut short by a log out or switch: the parts left never went - Failed, in
@@ -3059,13 +3084,15 @@ final class PublicChatService: ObservableObject {
                 return
             }
             do {
+                // each part's own fee times the speed, priced in its turn and kept for its retries (audit 2026-12-08-4 L16)
                 _ = try await chatService.enqueueOutgoingTxOperation {
                     try await self.sendPublicChatInternal(
                         channel: channel,
                         content: part.content,
                         walletAddress: wallet.publicAddress,
                         privateKey: privateKey,
-                        pendingId: part.id
+                        pendingId: part.id,
+                        feeScale: feeScale
                     )
                 }
             } catch {
@@ -3110,13 +3137,15 @@ final class PublicChatService: ObservableObject {
     /// What all of a note's parts cost together, against the coins there are, leaving the dust
     /// threshold over so the last part still has a change output to stand on. A check that
     /// can't be made (the node unreachable) lets the send go on and fail on its own.
-    private func ensureSufficientBalanceForVoiceParts(_ contents: [String], channel: String, walletAddress: String) async throws {
+    private func ensureSufficientBalanceForVoiceParts(_ contents: [String], channel: String, walletAddress: String,
+                                                      feeScale: Double = 1) async throws {
         let chatService = ChatService.shared
         var totalFee: UInt64 = 0
         for content in contents {
             let payload = KasiaTransactionBuilder.buildPublicChatPayload(channel: channel, content: content)
             guard let fee = estimatePublicChatFee(channel: channel, payloadByteCount: payload.count) else { return }
-            totalFee = chatService.addSompiSafely(totalFee, fee)
+            // at the speed the parts go at (audit 2026-12-08 M5)
+            totalFee = chatService.addSompiSafely(totalFee, FeeSpeed.scaled(fee, feeScale))
         }
         let utxos: [UTXO]
         do {
@@ -3128,7 +3157,7 @@ final class PublicChatService: ObservableObject {
         let available = chatService.prepareMessageUtxos(confirmed: utxos)
             .reduce(UInt64(0)) { chatService.addSompiSafely($0, $1.amount) }
         guard available > 0 else {
-            throw KasiaError.networkError(chatService.noSpendableFundsYetMessage())
+            throw chatService.noSpendableError(utxos)
         }
         let required = chatService.addSompiSafely(totalFee, KasiaTransactionBuilder.dustThreshold)
         guard available >= required else {
@@ -3145,9 +3174,11 @@ final class PublicChatService: ObservableObject {
     /// nothing is sent (`SenderChangedError`), so a move, join, claim or stamp never goes out
     /// signed by the next account.
     @discardableResult
-    func sendPublicChat(channel rawChannel: String, content: String, feeOverride: UInt64? = nil, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
+    func sendPublicChat(channel rawChannel: String, content: String, feeOverride: UInt64? = nil, feeScale: Double = 1,
+                        deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
         guard let shown = try showPublicChat(channel: rawChannel, content: content, expectedSender: expectedSender) else { return nil }
-        return try await sendShownPublicChat(shown, feeOverride: feeOverride, deferNoInputRetry: deferNoInputRetry, expectedSender: expectedSender)
+        return try await sendShownPublicChat(shown, feeOverride: feeOverride, feeScale: feeScale, deferNoInputRetry: deferNoInputRetry,
+                                             expectedSender: expectedSender)
     }
 
     /// A message in its room as Sending, with nothing done for it yet.
@@ -3245,8 +3276,9 @@ final class PublicChatService: ObservableObject {
 
     /// And the rest of it: the transaction id, nil when the send was put off.
     @discardableResult
-    func sendShownPublicChat(_ shown: ShownPublicChat, feeOverride: UInt64? = nil, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
+    func sendShownPublicChat(_ shown: ShownPublicChat, feeOverride: UInt64? = nil, feeScale: Double = 1, deferNoInputRetry: Bool = true, expectedSender: String? = nil) async throws -> String? {
         let channel = shown.channel, payload = shown.payload, pendingId = shown.pendingId, privateKey = shown.privateKey, usedReply = shown.usedReply
+        // a speed: its own fee times it, priced in its turn from the transaction it builds (audit 2026-12-08-4 L21)
         // never signed by another account than the one it was shown for, however long it waits (audit 2026-12-05 L12)
         let expectedSender = expectedSender ?? shown.walletAddress
         do {
@@ -3261,7 +3293,8 @@ final class PublicChatService: ObservableObject {
                     walletAddress: shown.walletAddress,
                     privateKey: privateKey,
                     pendingId: pendingId,
-                    feeOverride: feeOverride
+                    feeOverride: feeOverride,
+                    feeScale: feeScale
                 )
             }
             // Sent: this reply has been used, and the next message isn't one. Only this reply:
@@ -3544,6 +3577,32 @@ final class PublicChatService: ObservableObject {
         }
     }
 
+    /// The fee a send went with, by its pending id, for its retries (audit 2026-12-08 L5).
+    private var retryFeeByPending: [String: UInt64] = [:]
+
+    /// A send's speed, kept by its row for retries, priced from each transaction it builds (audit 2026-12-08-4 L16, L21).
+    private var retryScaleByPending: [String: Double] = [:]
+
+    private func rememberRetryScale(_ scale: Double, for pendingId: String) -> Double {
+        guard scale > 1.0001 else { return retryScaleByPending[pendingId] ?? scale }
+        if retryScaleByPending[pendingId] == nil, retryScaleByPending.count >= 500 {
+            retryScaleByPending.remove(at: retryScaleByPending.startIndex)
+        }
+        retryScaleByPending[pendingId] = scale
+        return scale
+    }
+
+    /// The fee a send's first try had, kept for its retries: room is made before it goes in, never by dropping the one
+    /// just set (audit 2026-12-08-3 L2).
+    private func rememberRetryFee(_ fee: UInt64?, for pendingId: String) -> UInt64? {
+        guard let fee else { return retryFeeByPending[pendingId] }
+        if retryFeeByPending[pendingId] == nil, retryFeeByPending.count >= 500 {
+            retryFeeByPending.remove(at: retryFeeByPending.startIndex)
+        }
+        retryFeeByPending[pendingId] = fee
+        return fee
+    }
+
     /// Returns the submitted transaction's id. For a normal message send the pending row is
     /// resolved to it in-store; reaction sends (which have no message row - their `pendingId` is
     /// synthetic) use the returned id to stamp the reaction's `reactionTxId`.
@@ -3554,21 +3613,29 @@ final class PublicChatService: ObservableObject {
         walletAddress: String,
         privateKey: Data,
         pendingId: String,
-        feeOverride: UInt64? = nil
+        feeOverride: UInt64? = nil,
+        /// A speed, priced from each transaction it builds (audit 2026-12-08-4 L21).
+        feeScale: Double = 1
     ) async throws -> String {
         let chatService = ChatService.shared
+        // a retry keeps the fee or speed its first try had (audit 2026-12-08 L5)
+        let feeOverride = rememberRetryFee(feeOverride, for: pendingId)
+        let feeScale = rememberRetryScale(feeScale, for: pendingId)
 
         // Fetch UTXOs fresh (not the 20s-stale `fetchCachedUtxos`) and merge in any pending
         // change output from a just-submitted public chat, excluding whatever it just spent - the
         // same in-flight UTXO chaining 1:1 messages use, so sending several public chats back-to-
         // back doesn't try to double-spend the same not-yet-confirmed UTXO.
-        let freshUtxos = try await NodePoolService.shared.getUtxosByAddresses([walletAddress])
+        // the REST API alone, empty or not: "No Kaspa node answered", never "not enough KAS" (audit 2026-12-08-5 L9)
+        let freshUtxos = try await chatService.nodeAnsweredUtxos([walletAddress])
         let candidateUtxos = chatService.prepareMessageUtxos(confirmed: freshUtxos)
         guard !candidateUtxos.isEmpty else {
             // No coin that waiting frees up (one being mined, or spent by a send in flight): a
             // coin a scheduled post holds, or a mining reward, won't be free in seconds. Say so
             // instead of "wait for confirmations" - which retried in the background forever.
-            let freedByWaiting = KaPostsScheduledStore.filterReserved(freshUtxos.filter { !$0.isCoinbase })
+            // nor a covenant-bound coin; and with no node answering, it says so (audit 2026-12-07-4 L14)
+            if !freshUtxos.isEmpty, freshUtxos.allSatisfy(\.fromRest) { throw KasiaError.networkError(ChatService.noNodeAnsweredMessage) }
+            let freedByWaiting = KaPostsScheduledStore.filterReserved(freshUtxos.filter { !$0.isCoinbase && $0.covenantId == nil })
             if freedByWaiting.isEmpty { throw KasiaError.networkError(Self.notEnoughKasMessage) }
             throw KasiaError.networkError(chatService.noSpendableFundsYetMessage())
         }
@@ -3581,7 +3648,8 @@ final class PublicChatService: ObservableObject {
                 privateKey: privateKey,
                 pendingId: pendingId,
                 utxos: candidateUtxos,
-                feeOverride: feeOverride
+                feeOverride: feeOverride,
+                feeScale: feeScale
             )
         } catch {
             // The node pool hedges submits across nodes, so the node this landed on can be a few
@@ -3605,7 +3673,8 @@ final class PublicChatService: ObservableObject {
                 privateKey: privateKey,
                 pendingId: pendingId,
                 utxos: confirmedOnly,
-                feeOverride: feeOverride
+                feeOverride: feeOverride,
+                feeScale: feeScale
             )
         }
     }
@@ -3620,9 +3689,21 @@ final class PublicChatService: ObservableObject {
         privateKey: Data,
         pendingId: String,
         utxos candidateUtxos: [UTXO],
-        feeOverride: UInt64?
+        feeOverride: UInt64?,
+        feeScale: Double = 1
     ) async throws -> String {
         let chatService = ChatService.shared
+        // a speed: this transaction's own fee times it (audit 2026-12-08-4 L21)
+        var feeOverride = feeOverride
+        if feeOverride == nil, feeScale > 1.0001 {
+            let plain = try KasiaTransactionBuilder.buildPublicChatTx(
+                from: walletAddress, channel: channel, content: content, senderPrivateKey: privateKey,
+                utxos: candidateUtxos, feeOverride: nil
+            )
+            let inputs = chatService.spentMessageUtxos(from: plain, candidates: candidateUtxos).reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+            let outputs = plain.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+            if inputs > outputs { feeOverride = FeeSpeed.scaled(inputs - outputs, feeScale) }
+        }
 
         let tx = try KasiaTransactionBuilder.buildPublicChatTx(
             from: walletAddress,
@@ -3643,6 +3724,9 @@ final class PublicChatService: ObservableObject {
                 chatService.addPendingOutputs(from: tx, txId: txId, senderScriptPubKey: senderScriptPubKey)
             }
             chatService.clearNoInputRetryState(for: pendingId)
+            // sent: nothing kept for a retry (audit 2026-12-08-5 L10)
+            retryFeeByPending[pendingId] = nil
+            retryScaleByPending[pendingId] = nil
             // a room's own message keeps the time it was shown with, so its bubble is known for the one that flew (audit
             // 2026-12-05 L7); the arena's take the time they went out
             let shownAt = Self.serviceChannels.contains(channel) ? nil : messagesByChannel[channel]?.first(where: { $0.id == pendingId })?.blockTime
@@ -3677,6 +3761,9 @@ final class PublicChatService: ObservableObject {
                 chatService.addPendingOutputs(from: tx, txId: unknown.txId, senderScriptPubKey: senderScriptPubKey)
             }
             chatService.clearNoInputRetryState(for: pendingId)
+            // sent: nothing kept for a retry (audit 2026-12-08-5 L10)
+            retryFeeByPending[pendingId] = nil
+            retryScaleByPending[pendingId] = nil
             trackLocalStamp(unknown.txId)
             store.resolvePendingMessage(pendingId: pendingId, realId: unknown.txId, blockTime: Int64(Date().timeIntervalSince1970 * 1000))
             loadMessages(for: channel)

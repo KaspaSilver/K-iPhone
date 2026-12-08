@@ -362,7 +362,7 @@ struct ChatInfoView: View {
                 address: contact.address,
                 addressLabel: AppLocalization.string("Chatting Address"),
                 privacyNote: isSelf ? ReceiveNotes.chattingAddress : nil,
-                notes: [ReceiveNotes.kaspaOnly],
+                notes: [ReceiveNotes.kaspaAndKusdt],
                 icon: { KNSAvatarView(avatarURLString: kachatAvatar, fallbackText: "", size: 30, contactAddress: contact.address) }
             )
             .navigationBarTitleDisplayMode(.inline)

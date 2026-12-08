@@ -281,6 +281,7 @@ struct ExplorerAddress: Hashable {
     let address: String
     let username: String?
     let balance: UInt64
+    let kusdtUnits: UInt64?
     let received30d: UInt64
     let sent30d: UInt64
     /// Whether the history loaded reaches back 30 days, so received / sent are complete.
@@ -426,6 +427,12 @@ enum ExplorerDeepLink {
     /// A link came while a game was on screen (`GameCoverPresence`): it opens when the game closes.
     @MainActor private static var waitingForGame = false
 
+    /// Log Out or a switch: the page waiting for a game to close goes with the account (audit 2026-12-08-3 L27).
+    @MainActor static func clearForSignOut() {
+        pending = nil
+        waitingForGame = false
+    }
+
     /// Opens Kaspa Hub's Explorer on `route`. Most of these links are tapped in a sheet (a
     /// payment's details, a message's menu): the sheets close first, or the Explorer would open
     /// behind them.
@@ -442,27 +449,55 @@ enum ExplorerDeepLink {
             }
             return
         }
-        PendingTabRoute.pending = .explorer
+        // another route in the meantime wins: this one is dropped, never opening later by itself or pulling the user away
+        // from what that route opened (audit 2026-12-08-4 L35)
+        let tick = RouteTick.count
         let go = {
+            guard RouteTick.count == tick else {
+                pending = nil
+                return
+            }
+            PendingTabRoute.pending = .explorer
             NotificationCenter.default.post(name: .openHubSection, object: nil)
             NotificationCenter.default.post(name: .explorerDeepLink, object: nil)
         }
-        let root = UIApplication.shared.connectedScenes
-            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-            .first?.rootViewController
-        // A sheet that can't be swiped away (a send under way, the backup steps, a site's
-        // payment) is never closed by a link, which any app can send: the Explorer opens behind
-        // it and shows once it's closed (audit 2026-11-27 L6).
-        var presented = root?.presentedViewController
-        var locked = false
-        while let sheet = presented {
-            if sheet.isModalInPresentation { locked = true; break }
-            presented = sheet.presentedViewController
-        }
-        if let root, root.presentedViewController != nil, !locked {
-            root.dismiss(animated: true) { go() }
-        } else {
+        // a sheet that can't be swiped away (a send under way) stays: the Explorer opens behind it, as before Posts' own
+        // closing ran first (audit 2026-11-27 L6, 2026-12-08-4 M2)
+        guard TabSheets.canClose else {
             go()
+            return
+        }
+        // Posts' screens close their own way first, a composer saving its text to Drafts (audit 2026-12-08-3 L28)
+        KaPostsDeepLink.routeOut()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { dismissThenGo(go, tries: 0) }
+    }
+
+    /// Closes what's up, then opens; while a dismissal is still running (iOS 16 slides a sheet closed whatever the
+    /// transaction says) it waits, since a dismiss called mid-dismissal is dropped with its completion (audit 2026-12-08-4
+    /// L32).
+    @MainActor private static func dismissThenGo(_ go: @escaping () -> Void, tries: Int) {
+        do {
+            let root = UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+                .first?.rootViewController
+            if let dismissing = root?.presentedViewController, dismissing.isBeingDismissed, tries < 8 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { dismissThenGo(go, tries: tries + 1) }
+                return
+            }
+            // A sheet that can't be swiped away (a send under way, the backup steps, a site's
+            // payment) is never closed by a link, which any app can send: the Explorer opens behind
+            // it and shows once it's closed (audit 2026-11-27 L6).
+            var presented = root?.presentedViewController
+            var locked = false
+            while let sheet = presented {
+                if sheet.isModalInPresentation { locked = true; break }
+                presented = sheet.presentedViewController
+            }
+            if let root, root.presentedViewController != nil, !locked {
+                root.dismiss(animated: true) { go() }
+            } else {
+                go()
+            }
         }
     }
 }
@@ -771,6 +806,7 @@ enum ExplorerDemo {
             address: address,
             username: isOwn ? nil : (r.int(0...2) == 0 ? r.pick(["alice", "dag", "satoshi"]) : nil),
             balance: coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
+            kusdtUnits: r.int(0...1) == 0 ? UInt64(r.int(1...900)) * 1_000_000 + 500_000 : nil,
             received30d: UInt64(r.int(100...90_000)) * 10_000_000,
             sent30d: UInt64(r.int(50...60_000)) * 10_000_000,
             transactions: txs,

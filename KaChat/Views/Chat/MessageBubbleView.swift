@@ -960,7 +960,8 @@ struct MessageBubbleView: View, Equatable {
         .padding(12)
         .background(Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .frame(maxWidth: 300)
+        // on the sender's side of its frame, never centered in it: a gap opened beside the avatar (owner, 2026-12-08)
+        .frame(maxWidth: 300, alignment: message.isOutgoing ? .trailing : .leading)
     }
 
     @ViewBuilder
@@ -1042,13 +1043,15 @@ struct MessageBubbleView: View, Equatable {
         .padding(12)
         .background(Color(.systemGray6))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .frame(maxWidth: 300)
-        .contentShape(Rectangle())
+        // the tap and the hold are the card's own, not the frame's empty side (audit 2026-12-08-2 L28)
+        .contentShape(RoundedRectangle(cornerRadius: 16))
         .onTapGesture {
             guard !showsResponseButtons else { return }
             onOpenChessGame?()
         }
         .chessExplorerMenu(txId: message.txId, settingsViewModel: settingsViewModel, onRetry: shouldShowRetry ? { onRetry?(message) } : nil)
+        // on the sender's side of its frame, never centered in it: a gap opened beside the avatar (owner, 2026-12-08)
+        .frame(maxWidth: 300, alignment: message.isOutgoing ? .trailing : .leading)
     }
 
     private func chessLiveCard(_ summary: ChessGameSummary) -> some View {
@@ -1139,15 +1142,12 @@ struct MessageBubbleView: View, Equatable {
     struct PaymentCardParts {
         let amountText: String
         let note: String?
-        /// A token payment saved before kUSDT left K with Trestly (2026-12-07): "Sent 12.50 kUSDT".
-        /// Its symbol stands in for Kaspa's. Nil for a Kaspa payment.
-        var tokenSymbol: String? = nil
+        /// A token payment ("Sent 12.50 kUSDT", Send Dollars): its icon and symbol stand in for
+        /// Kaspa's. Nil for a Kaspa payment.
+        var token: WalletToken? = nil
 
         /// "12.50 kUSDT" or "2.5 KAS".
-        var amountWithUnit: String { "\(amountText) \(tokenSymbol ?? KaspaUnit.symbol)" }
-
-        /// The tokens a saved bubble may name.
-        static let legacyTokenSymbols = ["kUSDT"]
+        var amountWithUnit: String { "\(amountText) \(token?.symbol ?? KaspaUnit.symbol)" }
     }
 
     /// nil when the content doesn't look like a standard payment phrase (foreign/legacy data) -
@@ -1171,8 +1171,8 @@ struct MessageBubbleView: View, Equatable {
         }
         let note = noteRaw?.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = head.components(separatedBy: .whitespaces)
-        let token = PaymentCardParts.legacyTokenSymbols.first { words.contains($0) }
-        return PaymentCardParts(amountText: amountToken, note: (note?.isEmpty == false) ? note : nil, tokenSymbol: token)
+        let token = WalletToken.all.first { words.contains($0.symbol) }
+        return PaymentCardParts(amountText: amountToken, note: (note?.isEmpty == false) ? note : nil, token: token)
     }
 
     /// Apple-Pay-in-iMessage style payment card: KaspaLogo leading, the amount large and bold,
@@ -1185,8 +1185,8 @@ struct MessageBubbleView: View, Equatable {
         let outgoing = message.isOutgoing
         return HStack(spacing: 12) {
             Group {
-                if parts.tokenSymbol != nil {
-                    LegacyTokenPaymentIcon(size: 46)
+                if let token = parts.token {
+                    TokenIcon(token: token, size: 46)
                 } else {
                     Image("KaspaLogo")
                         .resizable()
@@ -1204,7 +1204,7 @@ struct MessageBubbleView: View, Equatable {
             .shadow(color: outgoing ? Color.black.opacity(0.12) : .clear, radius: 3, y: 1)
 
             VStack(alignment: .leading, spacing: 2) {
-                PaymentCardHeading(txId: message.txId, outgoing: outgoing, canBeTip: parts.tokenSymbol == nil)
+                PaymentCardHeading(txId: message.txId, outgoing: outgoing, canBeTip: parts.token == nil)
                     .font(.caption.weight(.semibold))
                     .foregroundColor(outgoing ? Color.white.opacity(0.85) : .secondary)
                 Text(verbatim: parts.amountWithUnit)
@@ -4739,19 +4739,5 @@ struct PaymentCardHeading: View {
             .task(id: txId) {
                 if canBeTip { tips.resolve(txId: txId) }
             }
-    }
-}
-
-/// A dollar token payment's mark on a bubble saved before kUSDT left (2026-12-07).
-struct LegacyTokenPaymentIcon: View {
-    let size: CGFloat
-
-    var body: some View {
-        Image(systemName: "dollarsign")
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundColor(.white)
-            .frame(width: size, height: size)
-            .background(Circle().fill(Color(red: 0.15, green: 0.63, blue: 0.48)))
-            .accessibilityHidden(true)
     }
 }

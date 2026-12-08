@@ -83,7 +83,7 @@ struct SiteConnectView: View {
     @State private var source: SendSource = .chatting
     @State private var choosing = false
     /// Its button wakes a moment after the sheet appears, so a tap meant for the page behind
-    /// can't land on it (audit 2026-12-01 L7).
+    /// can't land on it (as `TrestlyApprovalSheet`; audit 2026-12-01 L7).
     @State private var armed = false
 
     var body: some View {
@@ -167,7 +167,7 @@ struct SiteSignView: View {
     let onSign: () -> Void
     let onDecline: () -> Void
     /// Its button wakes a moment after the sheet appears, so a tap meant for the page behind
-    /// can't land on it (audit 2026-12-01 L7).
+    /// can't land on it (as `TrestlyApprovalSheet`; audit 2026-12-01 L7).
     @State private var armed = false
 
     var body: some View {

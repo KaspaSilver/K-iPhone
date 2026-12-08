@@ -1,19 +1,6 @@
 import SwiftUI
 
-// Small shared pieces, as KaPay has them (ported 2026-11-19 with kUSDT, which left K with Trestly
-// on 2026-12-07; these stayed, used all over).
-
-extension KaspaUnit {
-    /// "1,234.5 KAS": `amount`, with the thousands grouped the way this phone writes them.
-    static func groupedAmount(_ sompi: UInt64) -> String {
-        "\(KaspaAmountEntry.grouped(plain(sompi))) \(symbol)"
-    }
-
-    /// "1,234.50000000": all eight decimals, grouped (Manage Addresses' balances).
-    static func groupedExact(_ sompi: UInt64) -> String {
-        KaspaAmountEntry.grouped("\(sompi / 100_000_000).\(String(format: "%08llu", sompi % 100_000_000))")
-    }
-}
+// Small shared pieces the kUSDT screens use, as KaPay has them (ported 2026-11-19).
 
 /// A bare `kaspa:` / `kaspatest:` address in upper case ("KASPA:QR…", what a compact QR code
 /// carries) in lower case: bech32 is case-insensitive, but only in one case, so mixed case stays
@@ -27,7 +14,7 @@ func lowercasedKaspaAddress(_ text: String) -> String {
 }
 
 extension SwipeUpLabels {
-    /// A swipe-up that confirms a transaction other than a Kaspa send.
+    /// A swipe-up that confirms a transaction other than a Kaspa send (Combine Coins).
     static func transaction(done: LocalizedStringKey) -> SwipeUpLabels {
         SwipeUpLabels(
             release: "Release to Confirm",

@@ -64,6 +64,26 @@ final class PushNotificationManager: ObservableObject {
     /// After a refused or failed registration, not again before this: every chat change asked again.
     private var registrationRetryAfter: Date?
     private var registrationFailures = 0
+    /// The push service and network the backoff was earned on: a different one (fixed in Connection Settings, or the
+    /// network switched) is tried at once (audit 2026-12-07-4 L23).
+    private var registrationBackoffTarget: String?
+
+    private static var currentPushTarget: String {
+        let settings = AppSettings.load()
+        return "\(settings.networkType)|\(settings.pushIndexerURL)"
+    }
+
+    /// The backoff holds: refused before, by this same service on this network, and not long enough ago.
+    private var registrationHeldBack: Bool {
+        guard let registrationRetryAfter, registrationRetryAfter > Date(), registrationContinuation == nil else { return false }
+        guard registrationBackoffTarget == Self.currentPushTarget else {
+            registrationFailures = 0
+            self.registrationRetryAfter = nil
+            registrationBackoffTarget = nil
+            return false
+        }
+        return true
+    }
     /// The one unregister in progress. Log Out waits at most `unregisterWaitNs` for it, but it
     /// runs to the end, and a registration waits for it first: a DELETE that landed after the
     /// next account registered would wipe that account's registration.
@@ -267,14 +287,13 @@ final class PushNotificationManager: ObservableObject {
         guard hasAnythingToWatch(watchedAddresses: collectWatchedAddresses(), watchedGroupIds: []) else { return }
         // the backoff holds here too: a refused registration was sent again on every activation and every settings save
         // (Android's audit 2026-12-07, 16)
-        if let registrationRetryAfter, registrationRetryAfter > Date(), registrationContinuation == nil { return }
+        if registrationHeldBack { return }
 
         Task {
             do {
                 try await registerWithIndexer()
             } catch {
-                registrationFailures += 1
-                registrationRetryAfter = Date().addingTimeInterval(min(1800, 30 * pow(2, Double(min(registrationFailures, 6) - 1))))
+                backOffRegistration(after: error)
                 lastError = error.localizedDescription
                 AppLog.log("[Push] Refresh registration failed: %@", error.localizedDescription)
                 if registrationContinuation != nil {
@@ -712,6 +731,21 @@ final class PushNotificationManager: ObservableObject {
         }
     }
 
+    /// Only the push service refusing counts toward the backoff: no token, no service, a timeout or no network says
+    /// nothing about the next try, which then waited up to ~16 minutes (audit 2026-12-07-2 L17).
+    private func backOffRegistration(after error: Error) {
+        switch error as? PushError {
+        case .registrationFailed, .authFailed, .invalidResponse, .updateFailed:
+            let target = Self.currentPushTarget
+            if registrationBackoffTarget != target { registrationFailures = 0 }
+            registrationBackoffTarget = target
+            registrationFailures += 1
+            registrationRetryAfter = Date().addingTimeInterval(min(1800, 30 * pow(2, Double(min(registrationFailures, 6) - 1))))
+        default:
+            break
+        }
+    }
+
     /// Update watched addresses (call when contacts change)
     func updateWatchedAddresses() async {
         guard deviceToken != nil else { return }
@@ -722,12 +756,11 @@ final class PushNotificationManager: ObservableObject {
             if shouldDeferRegistrationForWalletBindingConflict() {
                 return
             }
-            if let registrationRetryAfter, registrationRetryAfter > Date(), registrationContinuation == nil { return }
+            if registrationHeldBack { return }
             do {
                 try await registerWithIndexer()
             } catch {
-                registrationFailures += 1
-                registrationRetryAfter = Date().addingTimeInterval(min(1800, 30 * pow(2, Double(min(registrationFailures, 6) - 1))))
+                backOffRegistration(after: error)
                 lastError = error.localizedDescription
                 AppLog.log("[Push] Failed to register with indexer while updating watched addresses: %@",
                       error.localizedDescription)
@@ -1165,6 +1198,9 @@ final class PushNotificationManager: ObservableObject {
         // a registration still in flight belongs to the account being left (audit 2026-12-06 M10)
         accountEpoch += 1
         isRegistered = false
+        // the account left takes its backoff with it (audit 2026-12-07-2 L17)
+        registrationFailures = 0
+        registrationRetryAfter = nil
         persistRegistrationStatus(false)
         let task = startUnregisterTask()
         // Wait a few seconds at most; the unregister itself is never cancelled. Not a task group: that one
@@ -1330,7 +1366,8 @@ final class PushNotificationManager: ObservableObject {
                         txId: txId,
                         sender: sender,
                         content: content,
-                        timestamp: timestamp
+                        timestamp: timestamp,
+                        owner: signedIn
                     )
                 }
             }
@@ -1443,7 +1480,8 @@ final class PushNotificationManager: ObservableObject {
         }
         // someone asked this account for a gift: the list reads it now
         if (userInfo["type"] as? String) == "gift_request" {
-            Task { @MainActor in await GiftRequestManager.shared.refresh(force: true) }
+            // the pot now; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
+            Task { @MainActor in await GiftRequestManager.shared.refresh(force: true, scansGifts: false) }
             return true
         }
 

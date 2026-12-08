@@ -3024,7 +3024,10 @@ extension ChatService {
         return nil
     }
 
-    func addMessageToConversation(_ message: ChatMessage, contactAddress: String) {
+    /// `local`: a row K made itself (a gift request or note, `GiftRequestChat`): its text is never read as an edit,
+    /// reaction, payment notice or gift note, whatever the asker typed (audit 2026-12-07-2 L11). `quiet`: it lands read,
+    /// with no banner (the opener's own "Sent you a gift", audit 2026-12-07-2 L2).
+    func addMessageToConversation(_ message: ChatMessage, contactAddress: String, local: Bool = false, quiet: Bool = false) {
         // Another network's message (a push from the service this device registered with on
         // the other network) never enters this network's chats.
         guard NetworkType.isOnActiveNetwork(contactAddress) else {
@@ -3065,7 +3068,7 @@ extension ChatService {
         // safety net for that direction, not its primary path.
         // An edit is never a bubble either: it changes the message it names (if the editor
         // sent that message) and is otherwise dropped - see `applyIncomingEdit`.
-        if let edit = MessageEditCodec.parse(message.content) {
+        if !local, let edit = MessageEditCodec.parse(message.content) {
             let editorAddress = message.isOutgoing
                 ? (WalletManager.shared.currentWallet?.publicAddress ?? message.senderAddress)
                 : message.senderAddress
@@ -3074,11 +3077,13 @@ extension ChatService {
             return
         }
 
-        if let reaction = MessageReactionCodec.parse(message.content) {
+        if !local, let reaction = MessageReactionCodec.parse(message.content) {
             // A reaction belongs to this chat's messages: one naming a message from another chat
             // would show this contact's emoji under someone else's message. A target not loaded
             // anywhere yet is kept (it may arrive later in the same sync).
             let target = reaction.targetTxId
+            // never under one of K's own rows (audit 2026-12-07-4 M1)
+            if GiftRequestChat.contains(target) { return }
             let inThisChat = conversations.first(where: { $0.contact.address == contactAddress })?
                 .messages.contains(where: { $0.txId == target }) ?? false
             if !inThisChat, conversations.contains(where: { conversation in
@@ -3108,18 +3113,20 @@ extension ChatService {
         }
 
         // Payment-pool envelopes are never bubbles. A payment_notice may file the payment it
-        // names in this chat (a chat payment sent From a spending address); addr_pool,
-        // addr_pool_request and token_payment_notice (kUSDT, gone with Trestly) are dropped.
-        if let envelope = PaymentPoolCodec.parse(message.content) {
+        // names in this chat (a chat payment sent From a spending address); addr_pool and
+        // addr_pool_request are retired and dropped.
+        if !local, let envelope = PaymentPoolCodec.parse(message.content) {
             if case .notice(let notice) = envelope {
                 handlePaymentNotice(notice, message: message, contactAddress: contactAddress)
+            } else if case .tokenNotice(let notice) = envelope {
+                handleTokenPaymentNotice(notice, message: message, contactAddress: contactAddress)
             }
             return
         }
 
         // A gift's note to oneself is never a bubble. One of ours, given from another phone or before the words
         // were typed in here, can then come back from here.
-        if let note = KaspaGiftNote.parse(message.content) {
+        if !local, let note = KaspaGiftNote.parse(message.content) {
             if contactAddress == WalletManager.shared.currentWallet?.publicAddress {
                 KaspaGiftManager.shared.noteOwn(note, at: message.timestamp)
             }
@@ -3129,7 +3136,7 @@ extension ChatService {
         // KaChat has no calls: another client's call messages (call_invite, call_request,
         // call_response, call_end) are dropped here, before they can become a bubble, an unread
         // or a notification.
-        if CallSignal.isCallSignal(message.content) {
+        if !local, CallSignal.isCallSignal(message.content) {
             return
         }
 
@@ -3210,8 +3217,8 @@ extension ChatService {
                     if !message.isOutgoing {
                         if isUserViewing {
                             conversation.unreadCount = 0
-                        } else if message.isHiddenPlaceholder {
-                            // never shown, so never unread: a badge nobody could clear
+                        } else if message.isHiddenPlaceholder || quiet {
+                            // never shown, so never unread: a badge nobody could clear (or a note of one's own doing)
                         } else if isLaterVoicePart {
                             // the note's first part already counted it
                         } else if countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
@@ -3247,7 +3254,7 @@ extension ChatService {
             if !message.isOutgoing {
                 let isAlreadyRead = !countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
                                                     historyFloorMs: historyFloorMs)
-                conversation.unreadCount = (isUserViewing || isAlreadyRead) ? 0 : 1
+                conversation.unreadCount = (isUserViewing || isAlreadyRead || quiet) ? 0 : 1
             }
             conversations.append(conversation)
             markConversationDirty(contactAddress)
@@ -3279,11 +3286,36 @@ extension ChatService {
         // (K Desktop 14055b4)
         if isNewMessage, message.isOutgoing, message.messageType == .payment, message.deliveryStatus == .sent,
            message.txId.count == 64, message.txId.allSatisfy(\.isHexDigit), GiftRequestChat.hasAny {
-            GiftRequestManager.shared.noteGift(to: contactAddress, txId: message.txId, at: message.timestamp)
+            // never a Posts tip, which pays them too (audit 2026-12-07-3 L5): read to know, only when they have a request
+            // waiting (the cheap test first), for this account, and asked again when it couldn't be read (audit
+            // 2026-12-07-4 L6)
+            let txId = message.txId
+            let at = message.timestamp
+            if GiftRequestManager.shared.hasWaitingRequest(from: contactAddress),
+               let owner = WalletManager.shared.currentWallet?.publicAddress {
+                Task { @MainActor in
+                    for attempt in 0..<4 {
+                        if attempt > 0 { try? await Task.sleep(nanoseconds: 20_000_000_000) }
+                        guard isActiveWallet(owner) else { return }
+                        let answer = await KaPostTipLedger.shared.tipAnswer(txId: txId)
+                        guard isActiveWallet(owner) else { return }
+                        switch answer {
+                        case .tip: return
+                        case .notTip:
+                            GiftRequestManager.shared.noteGift(to: contactAddress, txId: txId, at: at)
+                            return
+                        case .unknown: continue
+                        }
+                    }
+                }
+            }
         }
-        if isNewMessage && !message.isOutgoing && !isUserViewing && !isBackfilledHistory && !isLaterVoicePart {
+        if isNewMessage && !message.isOutgoing && !isUserViewing && !isBackfilledHistory && !isLaterVoicePart && !quiet {
             postInAppBanner(for: message, from: contact)
         }
+
+        // A quiet row (one's own doing) is read for good: `GiftRequestChat.quietSet` keeps it out of the unread count a
+        // load works out, so no cursor moves past real messages still syncing (audit 2026-12-07-3 M5, 2026-12-07-4 L10)
 
         // If user is currently viewing this chat, advance read marker immediately
         // to prevent unread counter resurrection after store reload/merge.
@@ -3628,7 +3660,7 @@ extension ChatService {
         // A KaPost tip is one notice, "Received a tip", opening this chat (its KaPost push says
         // the same and is held back as the same txid).
         if message.messageType == .payment, !message.isOutgoing,
-           let amount = MessageBubbleView.paymentCardParts(for: message), amount.tokenSymbol == nil {
+           let amount = MessageBubbleView.paymentCardParts(for: message), amount.token == nil {
             Task { @MainActor in
                 let isTip = await KaPostTipLedger.shared.tipPostId(txId: message.txId) != nil
                 InAppBanner.post(
@@ -3965,12 +3997,33 @@ extension ChatService {
         // the store (awaited, so the re-fetch cannot race the batch delete), then the cursors.
         progress(.wiping)
         var updated = conversations
+        // rows K made itself (gift requests, gift and invite notes) aren't on chain to come back, and are never posted
+        // twice: they stay (audit 2026-12-07-2 M3)
+        var keptLocal: [(row: ChatMessage, contact: String)] = []
         for index in updated.indices where targetSet.contains(updated[index].contact.address.lowercased()) {
-            updated[index].messages.removeAll(where: { !$0.isOutgoing })
+            for row in updated[index].messages where !row.isOutgoing && GiftRequestChat.contains(row.txId) {
+                keptLocal.append((row, updated[index].contact.address))
+            }
+            updated[index].messages.removeAll(where: { !$0.isOutgoing && !GiftRequestChat.contains($0.txId) })
             updated[index].unreadCount = 0
         }
         conversations = updated
+        // and the ones only in the store, trimmed out of memory (audit 2026-12-07-3 L10)
+        // one fetch, scoped to the chats wiped (audit 2026-12-07-4 L13)
+        if let key = messageEncryptionKey() {
+            let held = Set(keptLocal.map { $0.row.txId.lowercased() })
+            let stored = await messageStore.fetchIncomingMessages(txIds: GiftRequestChat.allIds.subtracting(held),
+                                                                  contactAddresses: scopeIsAll ? nil : Set(targets),
+                                                                  decryptionKey: key)
+            for (row, contact) in stored where targetSet.contains(contact.lowercased()) { keptLocal.append((row, contact)) }
+        }
+        // a switch meanwhile: nothing of the next account's is cleared or written (audit 2026-12-07-4 L13)
+        guard isActiveWallet(myAddress) else { throw IncomingResyncError.walletChanged }
         await MessageStore.shared.clearIncomingMessagesAndWait(forContacts: scopeIsAll ? nil : targets)
+        guard isActiveWallet(myAddress) else { throw IncomingResyncError.walletChanged }
+        if !keptLocal.isEmpty, let key = messageEncryptionKey() {
+            for kept in keptLocal { messageStore.upsertMessage(kept.row, contactAddress: kept.contact, encryptionKey: key) }
+        }
         removeIncomingSyncCursors(for: targets, includeIncomingHandshakes: true)
         saveMessages()
 

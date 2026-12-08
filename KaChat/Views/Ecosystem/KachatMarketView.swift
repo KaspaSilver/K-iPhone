@@ -117,6 +117,13 @@ struct KachatMarketView: View {
                     }
                 }
             }, disappear: {})
+            // hidden in Kaspa Hub (a route took the screen): its sheets go, or they stayed over the tab routed to (audit
+            // 2026-12-07-4 L20). Only then: a cover or a push over the root fired disappear too, and How It Works closed
+            // itself as it opened (audit 2026-12-08 M11). An unfinished claim comes back on its own.
+            .onHubSectionLeft {
+                showHowItWorks = false
+                claimTarget = nil
+            }
             .onReceive(KachatNamesRegistry.shared.$revision.dropFirst()) { _ in
                 guard live.isLive else { return }
                 // hidden: reload once it shows again, not now
@@ -813,7 +820,10 @@ struct KachatOfferSheet: View {
         // up to 7 days, the app's cap on offers (KachatNamesActions.maxOfferDays)
         case oneDay, threeDays, sevenDays
 
-        var title: LocalizedStringKey {
+        var title: LocalizedStringKey { LocalizedStringKey(key) }
+
+        /// The localization key.
+        var key: String {
             switch self {
             case .oneDay: return "1 Day"
             case .threeDays: return "3 Days"
@@ -861,12 +871,13 @@ struct KachatOfferSheet: View {
                 }
 
                 Section {
-                    Picker("Expires", selection: $expiry) {
-                        ForEach(Expiry.allCases, id: \.self) { option in
-                            Text(option.title).tag(option)
-                        }
+                    // the cycle button: time frames are never a row of pills (owner, 2026-12-08; audit 2026-12-08-4 L29)
+                    HStack {
+                        Spacer()
+                        CycleCapsuleButton(options: Expiry.allCases, selection: $expiry, title: { $0.key },
+                                           hint: "Switches the time period")
+                        Spacer()
                     }
-                    .pickerStyle(.segmented)
                 } header: {
                     Text("Expires after")
                 }

@@ -92,6 +92,9 @@ struct SpendingAddressEntry: Identifiable, Equatable, Codable {
     var everUsed: Bool = false
     /// User-assigned display name for this address, if any.
     var label: String?
+    /// True when the read that made this row couldn't learn its balance (its 0 isn't one): kept with the row, so saving the
+    /// list never turns it into a known 0 (audit 2026-12-08-5 L30). Optional, so lists saved before decode.
+    var balanceUnknown: Bool? = nil
     /// A quantum-safe (KIP-22) slot: public index `WalletManager.quantumIndexBase + n`. Computed,
     /// so cached entry lists from before the upgrade decode unchanged.
     var isQuantum: Bool { index >= WalletManager.quantumIndexBase }
@@ -1288,15 +1291,31 @@ struct PaymentNoticeContent: Codable, Equatable {
     static let maxMemoLength = 500
 }
 
+/// A token payment in a 1:1 chat (Send Dollars, 2026-11-20; MESSAGING.md "Token Payments in a
+/// Chat"). A token transfer is a covenant transaction with no chat payload, so right after it the
+/// payer's chatting address sends this in the chat, and both sides show it as a payment bubble.
+/// The payee checks it on chain first: output `index` of `txId` must be the coin of exactly
+/// `amount` owned by `address`, carrying the token's covenant id.
+struct TokenPaymentNoticeContent: Codable, Equatable {
+    var type: String = "token_payment_notice"
+    /// Which token: `WalletToken.id` ("kusdt").
+    let token: String
+    let txId: String
+    /// The output holding the payee's new coin (0 for a kUSDT send).
+    let index: UInt32
+    /// In the token's base units (kUSDT has 6 decimals).
+    let amount: UInt64
+    /// The address paid: the payee's chatting address.
+    let address: String
+}
+
 /// Any one of the three payment-pool envelope shapes, parsed generically - mirrors
 /// `ChessEnvelope`'s type-dispatch approach.
 enum PaymentPoolEnvelope {
     case pool(AddressPoolContent)
     case request(AddressPoolRequestContent)
     case notice(PaymentNoticeContent)
-    /// A `token_payment_notice` (kUSDT sent in a chat, until Trestly closed on 2026-12-07): read
-    /// only so it's dropped quietly, never shown as a message.
-    case tokenNotice
+    case tokenNotice(TokenPaymentNoticeContent)
 }
 
 /// Same conventions as `MessageReactionCodec`: plain JSON embedded directly as encrypted message
@@ -1306,6 +1325,7 @@ enum PaymentPoolCodec {
     static func encode(_ content: AddressPoolContent) -> String { encodeAny(content) }
     static func encode(_ content: AddressPoolRequestContent) -> String { encodeAny(content) }
     static func encode(_ content: PaymentNoticeContent) -> String { encodeAny(content) }
+    static func encode(_ content: TokenPaymentNoticeContent) -> String { encodeAny(content) }
 
     private static func encodeAny<T: Encodable>(_ content: T) -> String {
         guard let data = try? JSONEncoder().encode(content),
@@ -1331,7 +1351,8 @@ enum PaymentPoolCodec {
             guard let content = try? JSONDecoder().decode(PaymentNoticeContent.self, from: data) else { return nil }
             return .notice(content)
         case "token_payment_notice":
-            return .tokenNotice
+            guard let content = try? JSONDecoder().decode(TokenPaymentNoticeContent.self, from: data) else { return nil }
+            return .tokenNotice(content)
         default:
             return nil
         }
@@ -2852,10 +2873,10 @@ final class DefaultsBackedCache<Value>: @unchecked Sendable {
 
 // MARK: - Settings Models
 
-/// What KaPosts' Tip sends (KaPosts Settings > Tip In; from KaPost, 2026-11-21). Kaspa only since
-/// Trestly closed (2026-12-07): a saved "kusdt" no longer decodes and reads as nil.
+/// What KaPosts' Tip sends (KaPosts Settings > Tip In; from KaPost, 2026-11-21).
 enum KaPostsTipAsset: String, Codable, CaseIterable {
     case kaspa
+    case kusdt
 }
 
 struct AppSettings: Codable {
@@ -2888,8 +2909,8 @@ struct AppSettings: Codable {
     var kaPostsDefaultTipFiat: Double?
     /// The currency `kaPostsDefaultTipFiat` is in (the app's currency when it was set).
     var kaPostsDefaultTipFiatCurrency: AppCurrency?
-    /// KaPosts > Settings > Tip In, from when a tip could be kUSDT: kept so settings still decode.
-    /// Tips are always Kaspa (`kaPostsTipAssetInUse`).
+    /// KaPosts > Settings > Tip In: what a tap on Tip sends. nil = ask each time (Kaspa or kUSDT),
+    /// except that an instant tip amount (always Kaspa) makes it Kaspa; see `kaPostsTipAssetInUse`.
     var kaPostsTipAsset: KaPostsTipAsset?
     /// KaPosts > Settings > Cool down before post: every KaPosts action (post, comment, like,
     /// repost, vote, edit, delete) waits 5 seconds with an Undo before it goes on chain. Off by
@@ -2940,6 +2961,12 @@ struct AppSettings: Codable {
     var translationServiceURL: String { indexerURL }
 
     var kaspaRestAPIURL: String
+    /// Trestly's API (kusdt-open's coordinator): where kUSDT balances are looked up
+    /// (`/tokens?owner=`), each answer checked on the node. Buying and swapping happen on
+    /// Trestly's site (`trestlySiteURL`).
+    var trestlyAPIURL: String
+    /// Trestly's site, opened inside KaChat to swap stablecoins (Connection Settings > Trestly).
+    var trestlySiteURL: String
     var kaspaExplorer: KaspaExplorer
     /// A user-pinned "host:port" gRPC node - when non-blank, NodePoolService stops discovery
     /// (DNS seeds/peer-gossip/scoring) entirely and only ever connects to this address,
@@ -3026,6 +3053,15 @@ struct AppSettings: Codable {
             ? defaultTrustedNodeAddress : address
     }
 
+    /// Trestly's own deployments (kusdt-open `wallet/extension/src/config/defaults.ts`).
+    static func defaultTrestlyAPIURL(for network: NetworkType) -> String {
+        network == .mainnet ? "https://api.trestly.io/api/v1" : "https://testnet.trestly.io/api/v1"
+    }
+
+    static func defaultTrestlySiteURL(for network: NetworkType) -> String {
+        network == .mainnet ? "https://trestly.io" : "https://testnet.trestly.io"
+    }
+
     /// Fixed tapback-style default set - matches Android's `QUICK_REACTION_EMOJIS`'s default.
     static let defaultQuickReactionEmojis = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -3044,8 +3080,13 @@ struct AppSettings: Codable {
         }
     }
 
-    /// What a tap on Tip sends: always Kaspa since kUSDT left (2026-12-07).
-    var kaPostsTipAssetInUse: KaPostsTipAsset { .kaspa }
+    /// What a tap on Tip sends: the Tip In choice, or Kaspa when an instant tip amount is set
+    /// (those are always Kaspa); nil = ask each time.
+    var kaPostsTipAssetInUse: KaPostsTipAsset? {
+        if let kaPostsTipAsset { return kaPostsTipAsset }
+        if (kaPostsDefaultTipSompi ?? 0) > 0 || (kaPostsDefaultTipFiat ?? 0) > 0 { return .kaspa }
+        return nil
+    }
 
     /// What the double-tap quick-reaction bar should actually show - falls back to the default
     /// set if never customized, or if a customization somehow ended up with the wrong count
@@ -3066,7 +3107,9 @@ struct AppSettings: Codable {
             kachatNamesIndexerURL: kachatNamesIndexerURL,
             kaspaRestAPIURL: kaspaRestAPIURL,
             trustedNodeAddress: trustedNodeAddress,
-            savedNodeAddresses: savedNodeAddresses
+            savedNodeAddresses: savedNodeAddresses,
+            trestlyAPIURL: trestlyAPIURL,
+            trestlySiteURL: trestlySiteURL
         )
     }
 
@@ -3084,6 +3127,8 @@ struct AppSettings: Codable {
         kaspaRestAPIURL = next.kaspaRestAPIURL
         trustedNodeAddress = next.trustedNodeAddress
         savedNodeAddresses = next.savedNodeAddresses
+        trestlyAPIURL = next.trestlyAPIURL ?? Self.defaultTrestlyAPIURL(for: network)
+        trestlySiteURL = next.trestlySiteURL ?? Self.defaultTrestlySiteURL(for: network)
         networkType = network
     }
 
@@ -3158,6 +3203,8 @@ struct AppSettings: Codable {
         case pushIndexerURL
         case kachatNamesIndexerURL
         case kaspaRestAPIURL
+        case trestlyAPIURL
+        case trestlySiteURL
         case kaspaExplorer
         case trustedNodeAddress
         case savedNodeAddresses
@@ -3208,6 +3255,8 @@ struct AppSettings: Codable {
         pushIndexerURL: String,
         kachatNamesIndexerURL: String? = nil,
         kaspaRestAPIURL: String,
+        trestlyAPIURL: String? = nil,
+        trestlySiteURL: String? = nil,
         kaspaExplorer: KaspaExplorer = .default,
         trustedNodeAddress: String = AppSettings.defaultTrustedNodeAddress,
         savedNodeAddresses: [SavedNodeAddress] = [],
@@ -3246,6 +3295,8 @@ struct AppSettings: Codable {
         self.pushIndexerURL = pushIndexerURL
         self.kachatNamesIndexerURL = kachatNamesIndexerURL ?? indexerURL
         self.kaspaRestAPIURL = kaspaRestAPIURL
+        self.trestlyAPIURL = trestlyAPIURL ?? Self.defaultTrestlyAPIURL(for: networkType)
+        self.trestlySiteURL = trestlySiteURL ?? Self.defaultTrestlySiteURL(for: networkType)
         self.kaspaExplorer = kaspaExplorer
         self.trustedNodeAddress = trustedNodeAddress
         self.savedNodeAddresses = savedNodeAddresses
@@ -3329,7 +3380,13 @@ struct AppSettings: Codable {
 
         // A `knsBaseURL` in an older blob is ignored: K reads no .kas names (2026-11-23).
         kaspaRestAPIURL = try container.decodeIfPresent(String.self, forKey: .kaspaRestAPIURL) ?? AppSettings.defaultKaspaRestURL(for: networkType)
-        // Trestly's two URLs in settings saved before it closed (2026-12-07) are left unread
+        // blank or missing (settings from before kUSDT): this network's default
+        let storedTrestly = (try container.decodeIfPresent(String.self, forKey: .trestlyAPIURL) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        trestlyAPIURL = storedTrestly.isEmpty ? AppSettings.defaultTrestlyAPIURL(for: networkType) : storedTrestly
+        let storedSite = (try container.decodeIfPresent(String.self, forKey: .trestlySiteURL) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        trestlySiteURL = storedSite.isEmpty ? AppSettings.defaultTrestlySiteURL(for: networkType) : storedSite
         connectionProfiles = try container.decodeIfPresent([String: ConnectionProfile].self, forKey: .connectionProfiles) ?? [:]
         // Testnet moved from the retired testnet-11 to testnet-10: carry the old default forward,
         // both live and in the stashed testnet profile. A custom URL is left alone.
@@ -3408,6 +3465,8 @@ struct AppSettings: Codable {
         try container.encode(pushIndexerURL, forKey: .pushIndexerURL)
         try container.encode(kachatNamesIndexerURL, forKey: .kachatNamesIndexerURL)
         try container.encode(kaspaRestAPIURL, forKey: .kaspaRestAPIURL)
+        try container.encode(trestlyAPIURL, forKey: .trestlyAPIURL)
+        try container.encode(trestlySiteURL, forKey: .trestlySiteURL)
         try container.encode(kaspaExplorer, forKey: .kaspaExplorer)
         try container.encode(trustedNodeAddress, forKey: .trustedNodeAddress)
         try container.encode(savedNodeAddresses, forKey: .savedNodeAddresses)
@@ -3665,6 +3724,9 @@ struct ConnectionProfile: Codable, Equatable {
     var kaspaRestAPIURL: String
     var trustedNodeAddress: String
     var savedNodeAddresses: [SavedNodeAddress]
+    /// Optional, so profiles stashed by builds before kUSDT still decode (nil = the default).
+    var trestlyAPIURL: String?
+    var trestlySiteURL: String?
 
     init(
         indexerURL: String,
@@ -3672,7 +3734,9 @@ struct ConnectionProfile: Codable, Equatable {
         kachatNamesIndexerURL: String,
         kaspaRestAPIURL: String,
         trustedNodeAddress: String,
-        savedNodeAddresses: [SavedNodeAddress]
+        savedNodeAddresses: [SavedNodeAddress],
+        trestlyAPIURL: String? = nil,
+        trestlySiteURL: String? = nil
     ) {
         self.indexerURL = indexerURL
         self.pushIndexerURL = pushIndexerURL
@@ -3680,10 +3744,14 @@ struct ConnectionProfile: Codable, Equatable {
         self.kaspaRestAPIURL = kaspaRestAPIURL
         self.trustedNodeAddress = trustedNodeAddress
         self.savedNodeAddresses = savedNodeAddresses
+        self.trestlyAPIURL = trestlyAPIURL
+        self.trestlySiteURL = trestlySiteURL
     }
 
     private enum CodingKeys: String, CodingKey {
         case indexerURL, pushIndexerURL, kachatNamesIndexerURL, kaspaRestAPIURL, trustedNodeAddress, savedNodeAddresses
+        case trestlyAPIURL
+        case trestlySiteURL
     }
 
     /// A profile stashed before `.kachat` names had their own indexer field read names from its
@@ -3699,6 +3767,8 @@ struct ConnectionProfile: Codable, Equatable {
         kaspaRestAPIURL = try container.decode(String.self, forKey: .kaspaRestAPIURL)
         trustedNodeAddress = AppSettings.replacingRetiredDefaultNode(try container.decode(String.self, forKey: .trustedNodeAddress))
         savedNodeAddresses = try container.decode([SavedNodeAddress].self, forKey: .savedNodeAddresses)
+        trestlyAPIURL = try container.decodeIfPresent(String.self, forKey: .trestlyAPIURL)
+        trestlySiteURL = try container.decodeIfPresent(String.self, forKey: .trestlySiteURL)
     }
 
     /// What a network starts with. Testnet: the public testnet REST API, automatic node
@@ -3712,7 +3782,9 @@ struct ConnectionProfile: Codable, Equatable {
                 kachatNamesIndexerURL: AppSettings.defaultIndexerURL,
                 kaspaRestAPIURL: AppSettings.defaultKaspaMainnetURL,
                 trustedNodeAddress: AppSettings.defaultTrustedNodeAddress,
-                savedNodeAddresses: []
+                savedNodeAddresses: [],
+                trestlyAPIURL: AppSettings.defaultTrestlyAPIURL(for: .mainnet),
+                trestlySiteURL: AppSettings.defaultTrestlySiteURL(for: .mainnet)
             )
         case .testnet:
             return ConnectionProfile(
@@ -3721,7 +3793,9 @@ struct ConnectionProfile: Codable, Equatable {
                 kachatNamesIndexerURL: AppSettings.defaultTestnetIndexerURL,
                 kaspaRestAPIURL: AppSettings.defaultKaspaTestnetURL,
                 trustedNodeAddress: "",
-                savedNodeAddresses: []
+                savedNodeAddresses: [],
+                trestlyAPIURL: AppSettings.defaultTrestlyAPIURL(for: .testnet),
+                trestlySiteURL: AppSettings.defaultTrestlySiteURL(for: .testnet)
             )
         }
     }

@@ -23,8 +23,7 @@ final class GlobalNotificationCenter: ObservableObject {
             /// offer, a sale. In the bell since 2026-11-27 (owner: "make sure no one misses it");
             /// `targetId` is the name, and a tap opens it.
             case kachat
-            /// A token received (kUSDT, until Trestly closed on 2026-12-07): no longer recorded,
-            /// kept so rows saved before still decode and show.
+            /// A token received (kUSDT); `targetId` is the token's id.
             case token
             /// Someone @'d you in a public chat or a group (owner, 2026-11-25: every mention is in
             /// the bell). `targetId` is "room:<name>|<txid>" or "group:<id>|<txid>".
@@ -339,17 +338,26 @@ final class GlobalNotificationCenter: ObservableObject {
                 // a gift or invite someone opened: their chat, where Accept or Reject is (owner, 2026-12-07)
                 let openedTx = ["gift-opened-", "invite-opened-"].first(where: { entry.id.hasPrefix($0) })
                     .map { String(entry.id.dropFirst($0.count)) }
-                if target == GiftLinkWatch.bellTarget, let openedTx,
-                   let chat = ChatService.shared.conversations.first(where: { $0.messages.contains { $0.txId.lowercased() == openedTx } }) {
-                    KaChatLinkRouter.openChat(address: chat.contact.address)
+                if target == GiftLinkWatch.bellTarget, let openedTx {
+                    // its row may still be on its way (audit 2026-12-07-2 M1)
+                    Task { @MainActor in
+                        if await GiftLinkWatch.openOpenersChat(txId: openedTx, opener: nil) { return }
+                        // an invite's is listed in Chats' Invites, not Kaspa Gifts (audit 2026-12-07-4 L4)
+                        if entry.id.hasPrefix("invite-opened-") { InvitesRoute.open() } else { GiftsRoute.open() }
+                    }
+                } else if target == GiftLinkWatch.bellTarget {
+                    // Kaspa Hub > Covenants > Kaspa Gifts (audit 2026-12-07-2 L14)
+                    GiftsRoute.open()
+                } else if target == Covenants.bellTarget {
+                    // a send on hold nobody started here (audit 2026-12-07-2 M7)
+                    Covenants.open()
                 }
-                // Gift Requests and Kaspa Gifts rows (audit 2026-12-05-2 L8)
-                else if target == GiftRequestManager.bellTarget || target == GiftLinkWatch.bellTarget {
-                    let requests = target == GiftRequestManager.bellTarget
-                    if requests { GiftRequestRoute.pending = true } else { GiftsRoute.pending = true }
+                // Gift Requests rows (audit 2026-12-05-2 L8)
+                else if target == GiftRequestManager.bellTarget {
+                    GiftRequestRoute.pending = true
                     PendingTabRoute.pending = .wallet
                     NotificationCenter.default.post(name: .openProfile, object: nil)
-                    NotificationCenter.default.post(name: requests ? .openGiftRequests : .openGifts, object: nil)
+                    NotificationCenter.default.post(name: .openGiftRequests, object: nil)
                 } else if !target.isEmpty {
                     OwnAddressRoute.pending = target
                     NotificationCenter.default.post(name: .openOwnAddress, object: nil)
@@ -377,11 +385,12 @@ final class GlobalNotificationCenter: ObservableObject {
                 }
             }
         case .token:
-            // kUSDT has no screen any more: the Wallet tab
+            // the token's Manage screen, on the Wallet tab
             dismiss()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                PendingTabRoute.pending = .wallet
+                TokenRoute.pending = target.isEmpty ? WalletToken.kusdt.id : target
                 NotificationCenter.default.post(name: .openProfile, object: nil)
+                NotificationCenter.default.post(name: .openToken, object: nil)
             }
         }
     }

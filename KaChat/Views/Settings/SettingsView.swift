@@ -71,6 +71,8 @@ struct SettingsView: View {
         Group {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Settings")
+                    // a route elsewhere closes these (audit 2026-12-08-5 L13)
+                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false; showDonate = false }
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
@@ -553,6 +555,8 @@ struct WhoCanMessageView: View {
                         .foregroundColor(.red)
                 }
             }
+            // a route elsewhere closes these (audit 2026-12-08-5 L13)
+            .closesOnRoute { showDeleteAccountConfirmation = false; showSeedPhraseOverDeleteWarning = false; showBackupOverDeleteWarning = false; showResyncChatPicker = false }
             .sheet(isPresented: $showDeleteAccountConfirmation) {
                 DeleteAccountSheet(
                     confirmSubtitle: "Removes this account and its data from this device.",
@@ -2099,6 +2103,8 @@ struct ConnectionSettingsView: View {
     @State private var pushIndexerURL: String = ""
     @State private var kachatNamesIndexerURL: String = ""
     @State private var kaspaRestAPIURL: String = ""
+    @State private var trestlyAPIURL: String = ""
+    @State private var trestlySiteURL: String = ""
     @State private var trustedNodeValidationError: String?
 
     @State private var newSavedNodeLabel: String = ""
@@ -2334,15 +2340,55 @@ struct ConnectionSettingsView: View {
 
     }
 
+    /// Trestly's API: where kUSDT balances are looked up, each answer checked on the node.
+    /// Buying and swapping kUSDT happen on Trestly's site, opened from Swap Stablecoins.
+    @ViewBuilder
+    private var trestlySections: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Trestly API URL")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                TextField(AppSettings.defaultTrestlyAPIURL(for: settingsViewModel.settings.networkType), text: $trestlyAPIURL)
+                    .font(.system(.body, design: .monospaced))
+                    .autocapitalization(.none)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                httpsInlineError(for: trestlyAPIURL)
+            }
+        } header: {
+            Text("kUSDT Balances")
+        } footer: {
+            Text("Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default.")
+        }
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Trestly Site URL")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                TextField(AppSettings.defaultTrestlySiteURL(for: settingsViewModel.settings.networkType), text: $trestlySiteURL)
+                    .font(.system(.body, design: .monospaced))
+                    .autocapitalization(.none)
+                    .autocorrectionDisabled()
+                    .keyboardType(.URL)
+                httpsInlineError(for: trestlySiteURL)
+            }
+        } header: {
+            Text("Trestly Site")
+        } footer: {
+            Text("The site Swap Stablecoins shows inside K, connected to the address you choose. Leave it blank for this network's default.")
+        }
+    }
+
     /// The field hint: the network's default (testnet has none, so just the scheme).
     private func indexerPlaceholder(_ mainnetDefault: String) -> String {
         settingsViewModel.settings.networkType == .mainnet ? mainnetDefault : "https://"
     }
 
     /// A card per connection, each opening its own screen with Save (Node saves as you pick), as
-    /// KaPay has it (2026-11-20): Indexer, Node, Domains and Explorer.
+    /// KaPay has it (2026-11-20): Indexer, Node, Domains, Explorer and Trestly.
     enum Page: String, CaseIterable, Identifiable {
-        case indexer, node, domains, explorer
+        case indexer, node, domains, explorer, trestly
 
         var id: String { rawValue }
 
@@ -2352,6 +2398,7 @@ struct ConnectionSettingsView: View {
             case .node: return "Node"
             case .domains: return "Domains"
             case .explorer: return "Explorer"
+            case .trestly: return "Trestly"
             }
         }
 
@@ -2361,6 +2408,7 @@ struct ConnectionSettingsView: View {
             case .node: return "server.rack"
             case .domains: return "at"
             case .explorer: return "safari"
+            case .trestly: return "dollarsign.circle"
             }
         }
 
@@ -2456,6 +2504,7 @@ struct ConnectionSettingsView: View {
             return trusted
         case .domains: return host(settings.kachatNamesIndexerURL)
         case .explorer: return host(settings.kaspaRestAPIURL)
+        case .trestly: return host(settings.trestlyAPIURL)
         }
     }
 
@@ -2467,6 +2516,7 @@ struct ConnectionSettingsView: View {
             case .node: nodeSections
             case .domains: domainsSections
             case .explorer: explorerSections
+            case .trestly: trestlySections
             }
         }
         .navigationTitle(page.title)
@@ -2539,6 +2589,8 @@ struct ConnectionSettingsView: View {
         pushIndexerURL = settingsViewModel.settings.pushIndexerURL
         kachatNamesIndexerURL = settingsViewModel.settings.kachatNamesIndexerURL
         kaspaRestAPIURL = settingsViewModel.settings.kaspaRestAPIURL
+        trestlyAPIURL = settingsViewModel.settings.trestlyAPIURL
+        trestlySiteURL = settingsViewModel.settings.trestlySiteURL
     }
 
     /// Persists the endpoint fields, or returns false without saving anything when any field
@@ -2553,7 +2605,7 @@ struct ConnectionSettingsView: View {
     /// https:// (Decision 3A).
     @discardableResult
     private func saveSettings() -> Bool {
-        let allFields = [indexerURL, pushIndexerURL, kachatNamesIndexerURL, kaspaRestAPIURL]
+        let allFields = [indexerURL, pushIndexerURL, kachatNamesIndexerURL, kaspaRestAPIURL, trestlyAPIURL, trestlySiteURL]
         guard !allFields.contains(where: isCleartextHTTP) else {
             showToast(Self.httpsRequiredError, style: .error)
             return false
@@ -2571,6 +2623,8 @@ struct ConnectionSettingsView: View {
         let previousNamesIndexer = settingsViewModel.settings.kachatNamesIndexerURL
         settingsViewModel.settings.kachatNamesIndexerURL = normalizedOrDefault(kachatNamesIndexerURL, defaults.kachatNamesIndexerURL)
         settingsViewModel.settings.kaspaRestAPIURL = normalizedOrDefault(kaspaRestAPIURL, defaults.kaspaRestAPIURL)
+        settingsViewModel.settings.trestlyAPIURL = normalizedOrDefault(trestlyAPIURL, AppSettings.defaultTrestlyAPIURL(for: settingsViewModel.settings.networkType))
+        settingsViewModel.settings.trestlySiteURL = normalizedOrDefault(trestlySiteURL, AppSettings.defaultTrestlySiteURL(for: settingsViewModel.settings.networkType))
         settingsViewModel.saveSettings()
         // A new names indexer is checked right away (the refresh re-picks indexer or chain)
         // instead of at the next stale refresh, so names show from it as soon as Save is tapped.

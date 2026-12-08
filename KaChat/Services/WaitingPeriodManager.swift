@@ -4,7 +4,7 @@ import P256K
 import UIKit
 import UserNotifications
 
-/// This account's waiting periods (Wallet > Covenants): what each holds, and the sends on hold. Each is a chain of
+/// This account's waiting periods (Kaspa Hub > Covenants): what each holds, and the sends on hold. Each is a chain of
 /// addresses, one for every spend, and its Kaspa moves along it (`WaitingPeriod`). Everything comes back from the words:
 /// the addresses are worked out from them, and a send's own transaction says who it's for.
 @MainActor
@@ -269,8 +269,11 @@ final class WaitingPeriodManager: ObservableObject {
         }
         var byAddress: [String: WaitingPeriod] = [:]
         for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address] = rule } }
-        let coins = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses(Array(byAddress.keys)))
-            .filter { $0.amount >= 1_000_000 && $0.covenantId == nil && !isSpentHere(Self.name($0)) }
+        // only the backup server answered: say so, never "not enough" (audit 2026-12-08-2 L21), told by the read itself
+        // (2026-12-08-5 L26)
+        let read = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys))
+        let coins = ChatService.shared.unreservedUtxos(read)
+            .filter { $0.amount >= 1_000_000 && $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
         let groups = Dictionary(grouping: coins) { $0.address.lowercased() }
         let most = groups.max { a, b in a.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } < b.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
         return most.flatMap { group in byAddress[group.key].map { ($0, group.value, groups.count == 1) } }
@@ -353,8 +356,9 @@ final class WaitingPeriodManager: ObservableObject {
     // MARK: Cancelling, and letting one through
 
     private func coin(of hold: Hold) async throws -> UTXO? {
-        try await NodePoolService.shared.getUtxosByAddresses([hold.address])
-            .first { $0.outpoint.transactionId.lowercased() == hold.txId && $0.outpoint.index == 0 }
+        // no node answered: said so, never "it has already left" (audit 2026-12-08-3 L16, 2026-12-08-4 L13)
+        let read = try await ChatService.shared.nodeAnsweredUtxos([hold.address])
+        return read.first { $0.outpoint.transactionId.lowercased() == hold.txId && $0.outpoint.index == 0 && $0.isPlainSpendable }
     }
 
     private func rule(of hold: Hold) async -> WaitingPeriod? {
@@ -416,7 +420,7 @@ final class WaitingPeriodManager: ObservableObject {
             GlobalNotificationCenter.shared.record(
                 id: "waiting-sent-\(txId)", source: .wallet, title: AppLocalization.string("Your send left"),
                 body: String(format: AppLocalization.string("%1$@ is on its way to %2$@."), "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold)),
-                timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: nil
+                timestamp: Int64(date.timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget
             )
         }
         NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
@@ -502,8 +506,19 @@ final class WaitingPeriodManager: ObservableObject {
         } else {
             // the REST API takes one request an address: only what matters now
             asked = nearest.union(holdAddresses)
-            guard owner == account, let found = try? await NodePoolService.shared.getUtxosByAddresses(Array(asked)) else { return }
-            all = found
+            guard owner == account, let found = try? await NodePoolService.shared.getUtxosByAddressesSourced(Array(asked)) else { return }
+            // the REST API alone: an empty answer is no "nothing held", and its coins can't be spent anyway; nothing changes
+            // until a node answers (audit 2026-12-08-4 L9)
+            if found.fromRest, found.utxos.isEmpty {
+                // the holds waiting to be told cancelled or sent only need the REST history, which still answers (audit
+                // 2026-12-08-5 L25)
+                for hold in holds where hold.end == nil && hold.pending != nil {
+                    guard owner == account else { return }
+                    await settle(hold)
+                }
+                return
+            }
+            all = found.utxos
         }
         guard owner == account else { return }
         let askedPlaces = Set(ruleAt.filter { asked.contains($0.key) }.map { "\($0.value.wait):\($0.value.index)" })
@@ -623,7 +638,8 @@ final class WaitingPeriodManager: ObservableObject {
     private func moveOn(_ rule: WaitingPeriod, _ coins: [UTXO]) async {
         guard let owner = account, let root = CovenantKeys.root() else { return }
         // never a coin another refresh or a send is already spending from here (audit 2026-12-07 L20)
-        let free = ChatService.shared.unreservedUtxos(coins).filter { !isSpentHere(Self.name($0)) }
+        // never coins only the REST API listed: it can't say whether one is still there (audit 2026-12-08-2 L21)
+        let free = ChatService.shared.unreservedUtxos(coins).filter { $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
         // Down to the least a cancelled send comes back as (a hold is at least the minimum, its
         // cancel leaves at most MAX_FEE to the miners): 2 × the minimum left cancelled holds under
         // 0.4 KAS behind a shown key. `move` itself refuses when the coins can't pay its fee or
@@ -818,10 +834,10 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// A send nobody started here: there's time to stop it.
     private func warn(about hold: Hold) {
-        let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants."),
+        let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants."),
                           "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
         GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: AppLocalization.string("A send was started"), body: body,
-                                               timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: nil)
+                                               timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)
         guard AppSettings.load().notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
         content.title = AppLocalization.string("A send was started")

@@ -135,6 +135,8 @@ struct MainTabView: View {
             KaPostsDockRouter.shared.selectedTab = AppTab.allCases.first { $0.tag == selectedTab } ?? .chats
             installHubTabInterceptor()
             chatService.startPolling()
+            // kUSDT is checked while the app is open, so a token that arrives is announced
+            TokenWallet.shared.startPolling()
             // people's pictures, for their messages' notifications
             SenderPictureSync.shared.start()
             // Posts notifications for the account just signed in: a fresh launch or a launch
@@ -171,6 +173,10 @@ struct MainTabView: View {
                 // an unskippable onboarding run.
                 showWelcomeGuide = true
             }
+        }
+        .onChange(of: showWelcomeGuide) { up in
+            // a Received notification tapped during the guide (audit 2026-12-08-2 L26)
+            if !up { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { takeOwnAddressRoute() } }
         }
         .fullScreenCover(isPresented: $showWelcomeGuide) {
             WelcomeGuideView(
@@ -217,7 +223,7 @@ struct MainTabView: View {
         // checker can solve in reasonable time.
         .modifier(OwnAddressSheetPresenter(target: $ownAddressSheet, onRequest: takeOwnAddressRoute))
         // A payment request tapped or pasted anywhere: Send Kaspa with it filled in.
-        .modifier(PaymentRequestSheetPresenter())
+        .modifier(PaymentRequestSheetPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // A gift link, from anywhere: a new account's waits for its Welcome Guide.
         .modifier(KaspaGiftLinkPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
@@ -332,8 +338,8 @@ struct MainTabView: View {
 
     /// Posts' screens, and Profile's bell, Share and Edit Profile sheets (audit 2026-12-07 L16).
     private func closePostsScreens(keepingBell: Bool = false) {
-        NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil,
-                                        userInfo: [KaPostsView.closeCoversKeepsBell: keepingBell])
+        // a route out of Posts: a composer it closes drops what waited for it, whatever tab shows (audit 2026-12-08 L29)
+        KaPostsDeepLink.routeOut(keepingBell: keepingBell)
     }
 
     private func show(_ tab: AppTab) { show(tab, asTap: true) }
@@ -347,6 +353,10 @@ struct MainTabView: View {
             KaPostsDeepLink.clearPending()
             return
         }
+        // a route (never a dock tap, which doesn't come here): what a tab left up over itself goes, so it never sits over the
+        // screen routed to (audit 2026-12-08-3 M8, M9)
+        NotificationCenter.default.post(name: .routeClosesTabSheets, object: nil)
+        RouteTick.count &+= 1
         if let home = AppTab.insideTabs[tab] {
             // inside Wallet or Chats (owner, 2026-12-02): that tab, with it pushed
             InsideTabRoute.pending = tab
@@ -359,6 +369,9 @@ struct MainTabView: View {
             hubTapped()
         } else if layout.dock.contains(tab) {
             showHubMenu = false
+            // a section shown full screen with Kaspa Hub off the dock goes too (audit 2026-12-08-3 M9), never over a send
+            // under way (audit 2026-12-08-5 L14)
+            if TabSheets.canClose { sectionWithoutHub = nil }
             handleTabSelectionChange(tab.tag, asTap: asTap)
         } else {
             openHubSection(tab)
@@ -369,6 +382,9 @@ struct MainTabView: View {
     /// Not as a tap on Kaspa Hub: from inside the Hub (KaPlay's Share to KaPost) that read as "Hub
     /// tapped again" and closed the section just opened.
     private func openHubSection(_ tab: AppTab) {
+        // a Hub pick is a move of the person's own: a link waiting a moment (the Explorer's) gives way (audit 2026-12-08-5
+        // L16)
+        RouteTick.count &+= 1
         showHubMenu = false
         // no Kaspa Hub on the dock (every section off): the section full screen instead
         guard layout.dock.contains(.hub) else {
@@ -421,6 +437,8 @@ struct MainTabView: View {
     }
 
     private func handleTabSelectionChange(_ newValue: Int, asTap: Bool = true) {
+        // a dock tap too (L16)
+        RouteTick.count &+= 1
         // another tab: the Hub's menu closes
         if newValue != AppTab.hub.tag { showHubMenu = false }
         // the clock for forgetting the Hub's section (`HubRouter.rememberFor`)
@@ -484,12 +502,23 @@ struct MainTabView: View {
     /// consume the target itself; this only puts the user on the tab that mounts them.
     /// Opens the address a tapped "Received" notification named, over whatever tab is showing.
     private func takeOwnAddressRoute() {
-        guard let address = OwnAddressRoute.pending else { return }
+        // the Welcome Guide first: it waits for the guide, as payment and gift links do (audit 2026-12-08-2 L26)
+        guard !showWelcomeGuide, !walletManager.justCreatedNewWallet, !WelcomeGuideView.isOnboardingRunPending,
+              let address = OwnAddressRoute.pending else { return }
         OwnAddressRoute.pending = nil
         closePostsScreens()
-        // once anything that was over the tabs has gone
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-            ownAddressSheet = OwnAddressSheetTarget(address: address)
+        // once anything that was over the tabs has gone (as long as the payment and gift presenters wait)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            // a sheet up: over it, never lost under it (audit 2026-12-07-4 L20)
+            if let top = TopSheet.current() {
+                TopSheet.present(OwnAddressHistorySheet(address: address)
+                    .environmentObject(ChatService.shared)
+                    .environmentObject(settingsViewModel)
+                    .environmentObject(WalletManager.shared)
+                    .environmentObject(ContactsManager.shared), over: top)
+            } else {
+                ownAddressSheet = OwnAddressSheetTarget(address: address)
+            }
         }
     }
 
@@ -648,6 +677,10 @@ private struct OwnAddressSheetPresenter: ViewModifier {
         content
             .onReceive(NotificationCenter.default.publisher(for: .openOwnAddress)) { _ in
                 onRequest()
+            }
+            // another route: this sheet doesn't stay over what it opens (audit 2026-12-08-4 M7)
+            .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
+                if TabSheets.canClose { target = nil }
             }
             .sheet(item: $target) { target in
                 OwnAddressHistorySheet(address: target.address)

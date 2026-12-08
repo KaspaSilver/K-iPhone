@@ -362,6 +362,8 @@ struct SendFeeControls: View {
     /// Set: the fee shows with an Edit button that opens the screen's own fee editor (a send's
     /// review), instead of being typed here.
     var onEditFee: (() -> Void)? = nil
+    /// A fee of one's own is set: no speed is lit, so any one can be tapped to go back to it (audit 2026-12-08-3 L6).
+    var isCustomFee = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -462,9 +464,10 @@ struct SendFeeControls: View {
                     Text(verbatim: "—").foregroundColor(.secondary)
                 }
             }
-            Picker("Fee", selection: $feeTier) {
+            Picker("Fee", selection: Binding<WithdrawFeeTier?>(get: { isCustomFee ? nil : feeTier },
+                                                              set: { if let tier = $0 { feeTier = tier } })) {
                 ForEach(WithdrawFeeTier.allCases) { tier in
-                    Text(LocalizedStringKey(tier.rawValue)).tag(tier)
+                    Text(LocalizedStringKey(tier.rawValue)).tag(Optional(tier))
                 }
             }
             .pickerStyle(.segmented)
@@ -697,22 +700,116 @@ struct SendStepScreen<Content: View>: View {
     var secondaryTitle: LocalizedStringKey? = nil
     var secondaryIcon: String? = nil
     var onSecondary: (() -> Void)? = nil
+    /// Keyboard-sized, under a chat's composer (owner, 2026-12-08): one slim header line with Back or Cancel and
+    /// Continue in it, no bottom bar.
+    var compact = false
+    /// Something is going out: Back and Cancel wait for it (a chat's slim steps; audit 2026-12-08-4 H1).
+    var isBusy = false
     let onContinue: () -> Void
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(spacing: 0) {
-            SendStepHeader(titleText: title, onBack: onBack, onCancel: onBack == nil ? nil : onCancel)
-            content
-                .frame(maxHeight: .infinity, alignment: .top)
+        if compact {
+            VStack(spacing: 0) {
+                SendSlimHeader(title: title, onBack: isBusy ? nil : onBack)
+                content
+                    .frame(maxHeight: .infinity, alignment: .top)
+                // Cancel and Continue under everything, the keypad too (owner, 2026-12-08)
+                SendSlimButtons(onCancel: onCancel, actionTitle: continueTitle, canAct: canContinue && !isBusy,
+                                canCancel: !isBusy, action: onContinue)
+            }
+            .background(Color(.systemBackground))
+        } else {
+            VStack(spacing: 0) {
+                SendStepHeader(titleText: title, onBack: onBack, onCancel: onBack == nil ? nil : onCancel)
+                content
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
+            .background(Color(.systemBackground))
+            .safeAreaInset(edge: .bottom) {
+                SendContinueButton(title: continueTitle, isEnabled: canContinue,
+                                   onCancel: onBack == nil ? onCancel : nil,
+                                   secondaryTitle: secondaryTitle, secondaryIcon: secondaryIcon,
+                                   onSecondary: onSecondary, action: onContinue)
+            }
         }
-        .background(Color(.systemBackground))
-        .safeAreaInset(edge: .bottom) {
-            SendContinueButton(title: continueTitle, isEnabled: canContinue,
-                               onCancel: onBack == nil ? onCancel : nil,
-                               secondaryTitle: secondaryTitle, secondaryIcon: secondaryIcon,
-                               onSecondary: onSecondary, action: onContinue)
+    }
+}
+
+/// A keyboard-sized step's header line: Back at the left when there's a step to go back to, the title in the middle
+/// (`SendStepScreen(compact:)`).
+struct SendSlimHeader: View {
+    let title: Text
+    var onBack: (() -> Void)? = nil
+
+    var body: some View {
+        ZStack {
+            title
+                .font(.subheadline.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 48)
+            HStack {
+                if let onBack {
+                    Button(action: onBack) {
+                        Image(systemName: "chevron.left")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.accentColor)
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(.regularMaterial))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Back"))
+                }
+                Spacer()
+            }
         }
+        .frame(height: 30)
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+    }
+}
+
+/// A keyboard-sized step's Cancel and Continue, side by side at the bottom (`SendStepScreen(compact:)`).
+struct SendSlimButtons: View {
+    let onCancel: () -> Void
+    let actionTitle: LocalizedStringKey
+    let canAct: Bool
+    var canCancel = true
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: onCancel) {
+                Text("Cancel")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Capsule().fill(.regularMaterial))
+                    .overlay(Capsule().stroke(Color.accentColor.opacity(0.35), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canCancel)
+            .opacity(canCancel ? 1 : 0.5)
+            Button {
+                Haptics.impact(.light)
+                action()
+            } label: {
+                Text(actionTitle)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(canAct ? .black : .secondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 40)
+                    .background(Capsule().fill(canAct ? Color.accentColor : Color(.tertiarySystemFill)))
+            }
+            .buttonStyle(.plain)
+            .disabled(!canAct)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
     }
 }
 
@@ -938,6 +1035,8 @@ struct SendFeeEditorScreen: View {
     var minimumSompi: UInt64? = nil
     var referenceSompi: UInt64? = nil
     let onCancel: () -> Void
+    /// Keyboard-sized (`SendStepScreen(compact:)`).
+    var compact = false
     let onConfirm: (UInt64) -> Void
 
     private var draftSompi: UInt64? {
@@ -963,26 +1062,29 @@ struct SendFeeEditorScreen: View {
     var body: some View {
         // Cancel sits at the bottom, beside Confirm.
         SendStepScreen(title: Text("Network Fee"), onCancel: onCancel, continueTitle: "Confirm",
-                       canContinue: draftSompi != nil) {
+                       canContinue: draftSompi != nil, compact: compact) {
             guard let draftSompi else { return }
             Haptics.success()
             onConfirm(draftSompi)
         } content: {
             VStack(spacing: 0) {
-                Text("Set your network fee")
-                    .font(.title3.weight(.bold))
-                    .padding(.top, 8)
-                Spacer(minLength: 8)
+                if !compact {
+                    Text("Set your network fee")
+                        .font(.title3.weight(.bold))
+                        .padding(.top, 8)
+                }
+                Spacer(minLength: compact ? 2 : 8)
                 KeypadAmountText(typed: draft, unit: KaspaUnit.symbol,
-                                 accessibilityName: AppLocalization.string("Network Fee"))
+                                 accessibilityName: AppLocalization.string("Network Fee"), compact: compact)
                 Text(verbatim: footnote ?? " ")
-                    .font(.footnote)
+                    .font(compact ? .caption : .footnote)
                     .foregroundColor(isHigh ? .orange : .secondary)
                     .multilineTextAlignment(.center)
-                    .padding(.top, 10)
+                    .lineLimit(compact ? 2 : nil)
+                    .padding(.top, compact ? 2 : 10)
                     .padding(.horizontal, 24)
-                Spacer(minLength: 8)
-                KaspaKeypad { key in
+                Spacer(minLength: compact ? 4 : 8)
+                KaspaKeypad(compact: compact) { key in
                     let text = KaspaKeypad.applying(key, to: draft, maxDecimals: 8)
                     guard text != draft else {
                         Haptics.impact(.rigid)
@@ -1014,13 +1116,64 @@ struct KaspaKeypadAmountEntry: View {
     let onMax: () -> Void
     /// Any key press (not Max): the screen stops treating the amount as Max.
     var onKeyTyped: () -> Void = {}
+    /// Keyboard-sized: the amount with the switch and Max beside it, smaller keys (`SendStepScreen(compact:)`).
+    var compact = false
 
     var body: some View {
         let price = priceModel.currentPriceUsd
         VStack(spacing: 0) {
-            Spacer(minLength: 8)
-            amountLine
-            HStack(spacing: 10) {
+            Spacer(minLength: compact ? 2 : 8)
+            if compact {
+                // the amount in the middle, the currency switch on its left and Max on its right (owner, 2026-12-08),
+                // room kept on both sides so a long amount shrinks before it reaches them
+                amountLine
+                    .padding(.horizontal, 76)
+                    .overlay {
+                        HStack {
+                            switchButton(price: price)
+                            Spacer(minLength: 8)
+                            maxButton
+                        }
+                        .padding(.horizontal, 16)
+                    }
+            } else {
+                amountLine
+                HStack(spacing: 10) { controls(price: price) }
+                    .padding(.top, 12)
+            }
+            Text(verbatim: footnote ?? " ")
+                .font(compact ? .caption : .footnote)
+                .foregroundColor(footnoteIsError ? .red : .secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(compact ? 1 : 2)
+                .minimumScaleFactor(0.8)
+                .padding(.top, compact ? 2 : 10)
+                .padding(.horizontal, 20)
+            Spacer(minLength: compact ? 4 : 8)
+            KaspaKeypad(compact: compact) { key in
+                let text = KaspaKeypad.applying(key, to: fiatAmountState.displayText,
+                                                maxDecimals: fiatAmountState.isFiatMode ? 2 : 8)
+                guard text != fiatAmountState.displayText else {
+                    Haptics.impact(.rigid)
+                    return
+                }
+                onKeyTyped()
+                onAmountChange(fiatAmountState.onDisplayTextChange(text, priceInCurrency: price))
+            }
+            .padding(.horizontal, compact ? 8 : 12)
+        }
+    }
+
+    /// The KAS / your-currency switch and Max.
+    @ViewBuilder
+    private func controls(price: Double?) -> some View {
+        switchButton(price: price)
+        maxButton
+    }
+
+    /// The KAS / your-currency switch (nothing without a price).
+    @ViewBuilder
+    private func switchButton(price: Double?) -> some View {
                 if price != nil {
                     Button {
                         fiatAmountState.toggleMode(priceInCurrency: price)
@@ -1042,6 +1195,10 @@ struct KaspaKeypadAmountEntry: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Switch between Kaspa and your currency"))
                 }
+    }
+
+    @ViewBuilder
+    private var maxButton: some View {
                 if showsMax {
                     Button(action: onMax) {
                         Group {
@@ -1061,34 +1218,12 @@ struct KaspaKeypadAmountEntry: View {
                     .disabled(!maxEnabled || isEstimatingMax)
                     .opacity(maxEnabled ? 1 : 0.5)
                 }
-            }
-            .padding(.top, 12)
-            Text(verbatim: footnote ?? " ")
-                .font(.footnote)
-                .foregroundColor(footnoteIsError ? .red : .secondary)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .padding(.top, 10)
-                .padding(.horizontal, 20)
-            Spacer(minLength: 8)
-            KaspaKeypad { key in
-                let text = KaspaKeypad.applying(key, to: fiatAmountState.displayText,
-                                                maxDecimals: fiatAmountState.isFiatMode ? 2 : 8)
-                guard text != fiatAmountState.displayText else {
-                    Haptics.impact(.rigid)
-                    return
-                }
-                onKeyTyped()
-                onAmountChange(fiatAmountState.onDisplayTextChange(text, priceInCurrency: price))
-            }
-            .padding(.horizontal, 12)
-        }
     }
 
     private var amountLine: some View {
         KeypadAmountText(typed: fiatAmountState.displayText,
                          unit: fiatAmountState.isFiatMode ? priceModel.currentCurrency.code : KaspaUnit.symbol,
-                         accessibilityName: KaspaUnit.label(AppLocalization.string("Amount (KAS)")))
+                         accessibilityName: KaspaUnit.label(AppLocalization.string("Amount (KAS)")), compact: compact)
     }
 }
 
@@ -1098,10 +1233,13 @@ struct KeypadAmountText: View {
     let typed: String
     let unit: String
     let accessibilityName: String
+    var compact = false
 
     var body: some View {
         let display = typed.isEmpty ? "0" : KaspaAmountEntry.grouped(typed)
-        let fontSize: CGFloat = display.count <= 7 ? 60 : (display.count <= 10 ? 46 : 34)
+        let fontSize: CGFloat = compact
+            ? (display.count <= 7 ? 38 : (display.count <= 10 ? 30 : 24))
+            : (display.count <= 7 ? 60 : (display.count <= 10 ? 46 : 34))
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(verbatim: display)
                 .font(.system(size: fontSize, weight: .bold, design: .rounded))
@@ -1133,6 +1271,8 @@ struct KaspaKeypad: View {
         case clear
     }
 
+    /// Smaller keys, for a keyboard-sized step.
+    var compact = false
     let onKey: (Key) -> Void
 
     private static let rows: [[Key]] = [
@@ -1170,10 +1310,10 @@ struct KaspaKeypad: View {
                         .font(.title2.weight(.medium))
                 }
             }
-            .font(.system(size: 30, weight: .medium, design: .rounded))
+            .font(.system(size: compact ? 24 : 30, weight: .medium, design: .rounded))
             .foregroundColor(.primary)
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(height: compact ? 38 : 58)
             .contentShape(Rectangle())
         }
         .buttonStyle(KaspaKeypadKeyStyle())
