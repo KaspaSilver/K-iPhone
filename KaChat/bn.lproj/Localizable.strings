@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "আপনার উপহারের লিংকটি যে চ্যাটে বানিয়েছেন সেখানে অপেক্ষা করছে।";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "কোয়ান্টাম সুরক্ষিত ঠিকানা নিজেকে পাঠাতে পারে না: এই পাঠানো এর কী চেইনে প্রকাশ করে। পাঠানোর জন্য অন্য একটি বেছে নিন।";
 "Switches the time period" = "সময়কাল পরিবর্তন করে";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "আপনি রিপোস্ট করেছেন";
+"%@ reposted" = "%@ রিপোস্ট করেছেন";

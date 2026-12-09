@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Liên kết quà của bạn đang chờ trong cuộc trò chuyện nơi bạn tạo nó.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Địa chỉ được bảo vệ lượng tử không thể tự thanh toán cho chính nó: lần gửi này đưa khóa của nó lên chuỗi. Hãy chọn địa chỉ khác để gửi.";
 "Switches the time period" = "Chuyển khoảng thời gian";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "Bạn đã đăng lại";
+"%@ reposted" = "%@ đã đăng lại";

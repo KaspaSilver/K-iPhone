@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "礼物链接已放在你创建它的聊天中。";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "抗量子保护地址不能付款给自己：这次发送会把它的密钥公开在链上。请选择另一个地址来发送。";
 "Switches the time period" = "切换时间段";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "你转发了";
+"%@ reposted" = "%@ 转发了";

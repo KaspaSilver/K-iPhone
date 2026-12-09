@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Le lien de ton cadeau t'attend dans la discussion où tu l'as créé.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Une adresse protégée contre le quantique ne peut pas se payer elle-même : cet envoi met sa clé sur la chaîne. Choisis-en une autre depuis laquelle envoyer.";
 "Switches the time period" = "Change la période";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "Vous avez republié";
+"%@ reposted" = "%@ a republié";

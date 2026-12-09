@@ -238,9 +238,13 @@ everyone else's replies with no heading (nothing when there are none), ordered p
 then yours, then people you follow, then the rest, most liked first within each
 (`commentsExcludingThread`). A reply shown outside its conversation (a profile's Replies,
 Bookmarks) says "Replying to <name>" (`replyingToLabel`, from the reply's first signed mention,
-which K writes as the parent's author). Feed rows keep the full date under the actions. A plain repost is a quote with no words, so a repost of a repost shows the post that was reposted, not the middle reposter's empty card (owner, 2026-11-27: `KaPostQuotedEmbed`, `KaPostRepostOrigins` follows up to 5 reposts by `get-post`, else the chain; the quote composer does the same). Repost on a plain repost's row reposts
-the post it reposted, never the repost (owner, 2026-12-09, `repostSubject`), and the feed shows one row per person per post
-reposted (`collapsingRepeatReposts`).
+which K writes as the parent's author). Feed rows keep the full date under the actions. A plain repost is a quote with no words, so a repost of a repost shows the post that was reposted, not the middle reposter's empty card (owner, 2026-11-27: `KaPostQuotedEmbed`, `KaPostRepostOrigins` follows up to 5 reposts by `get-post`, else the chain; the quote composer does the same). **A repost is drawn as X draws
+one** (owner, 2026-12-09, `presentingReposts`): the row is the post reposted (its author, words, counts and time; every action, the
+tap and Repost act on it), with "Alice reposted" / "You reposted" above (`DraftPost.repostedBy`, `KaPostCellView.repostLine`; a tap
+opens the reposter). Its full copy is the list's own, else fetched once (`repostOriginals`, `fetchRepostOriginals`, kept current by
+`mutatePosts`), else built from the quote until then. Each post shows once per list, where it last appeared: the post itself
+further down and anyone's other repost of it go. Feeds (after Following's filter, on who reposted) and profiles' Posts; a quote
+with words stays a quote card. Repost on a repost of a repost reposts the post (`repostSubject`).
 Tapping your own @ anywhere (rooms, KaPost posts, a member's View Profile) opens the dock's
 Profile tab, never a visitor's copy in Kaspa Hub (`KaPostsDeepLink.openProfile`, owner
 2026-11-25). The dock copy over KaPost's full-screen screens has a fade under it

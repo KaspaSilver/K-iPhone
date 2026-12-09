@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Tautan hadiahmu menunggu di obrolan tempat kamu membuatnya.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Alamat terlindungi kuantum tidak bisa membayar dirinya sendiri: pengiriman ini menaruh kuncinya di chain. Pilih alamat lain untuk mengirim.";
 "Switches the time period" = "Mengganti rentang waktu";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "Anda memposting ulang";
+"%@ reposted" = "%@ memposting ulang";

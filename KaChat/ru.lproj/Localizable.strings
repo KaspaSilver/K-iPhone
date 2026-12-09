@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Ссылка на подарок ждёт в чате, где вы его создали.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Адрес с защитой от квантовых атак не может платить сам себе: эта отправка раскрывает его ключ в сети. Выберите другой для отправки.";
 "Switches the time period" = "Переключает период";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "Вы сделали репост";
+"%@ reposted" = "%@ сделал(а) репост";

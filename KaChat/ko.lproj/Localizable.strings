@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "선물 링크는 선물을 만든 채팅에서 기다리고 있습니다.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "양자 보호 주소는 자기 자신에게 보낼 수 없습니다. 이 전송으로 키가 체인에 공개됩니다. 보낼 다른 주소를 고르세요.";
 "Switches the time period" = "기간을 바꿉니다";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "내가 재게시함";
+"%@ reposted" = "%@님이 재게시함";

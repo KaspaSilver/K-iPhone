@@ -347,6 +347,15 @@ struct KaPostsView: View {
         /// Set when this post is a poll: its options, the current counts, our vote, and when
         /// voting closes (KAPOSTS_INDEXER.md §5.9).
         var poll: KaPostPoll? = nil
+        /// Who reposted this row's post, when the row is a plain repost drawn as X draws one (owner, 2026-12-09:
+        /// `presentingReposts`): the post reposted, its own counts and actions, with "Alice reposted" above it.
+        struct RepostContext: Equatable {
+            let address: String
+            let pubkey: String?
+            let repostId: String?
+            let at: Date
+        }
+        var repostedBy: RepostContext? = nil
     }
 
     @State private var selectedFeed: FeedTab = .feed
@@ -1154,6 +1163,8 @@ struct KaPostsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: KaPostRepostOrigins.originFound)) { _ in
             repostOriginsSeen &+= 1
+            // a repost of a repost now names its post: fetch that post's full copy
+            fetchRepostOriginals(remotePosts + posterProfilePosts + myProfileRemotePosts)
         }
         .onReceive(KaPostsRepostStore.shared.changes) { change in
             // a plain repost's row stands for the post it reposted (`repostSubject`)
@@ -1191,6 +1202,8 @@ struct KaPostsView: View {
             pendingNewPosts = []
             chainResolvedPosts = []
             pinnedOpenedIds = []
+            repostOriginals = [:]
+            repostOriginalsFetching = []
             feedTaskLoadedAt = nil
             feedPage.reset()
             myPostsPage.reset()
@@ -1303,6 +1316,7 @@ struct KaPostsView: View {
     private func mergeLivePosts(_ live: [KaPostsAPIClient.KPost]) {
         if let merged = livePostsMerged(live, into: remotePosts, source: loadedFeedSource) {
             remotePosts = merged
+            fetchRepostOriginals(merged)
         }
         for (source, stashed) in stashedFeeds {
             if let merged = livePostsMerged(live, into: stashed.posts, source: source) {
@@ -1448,6 +1462,10 @@ struct KaPostsView: View {
                             isFollowing: followStore.isFollowing(post.posterAddress),
                             commentCount: commentCount(of: post),
                             truncatesLongText: true,
+                            repostLine: repostLine(for: post),
+                            onOpenReposter: post.repostedBy.map { by in
+                                { kaPostsPresent { profileTarget = PosterProfileTarget(address: by.address, pubkey: by.pubkey) } }
+                            },
                             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
                             quotedAvatarURLString: quotedAvatarURL(post),
                             onComment: { replyComposerTarget = post },
@@ -1701,6 +1719,7 @@ struct KaPostsView: View {
             pendingNewPosts = []
         }
         resolveIdentities(for: additions)
+        fetchRepostOriginals(additions)
         pendingScrollToFeedTop = true
     }
 
@@ -1858,6 +1877,8 @@ struct KaPostsView: View {
         var following: Set<String> = []
         /// `repostOriginsSeen` when `result` was worked out: a repost's original found since can fold a row.
         var originsSeen = -1
+        /// `repostOriginals` when `result` was worked out: a reposted post's full copy landing redraws its row.
+        var originals: [String: DraftPost] = [:]
         var result: [DraftPost] = []
         /// Popular's row order while its sweep runs (post ids, as on screen when it started).
         /// Only the ORDER is frozen: each pass maps these ids through the current posts, so a
@@ -1901,8 +1922,47 @@ struct KaPostsView: View {
         }
     }
     @State private var myPostsMemo = ProfilePostsMemo()
+
+    /// A profile's Posts as drawn (`presentingReposts`), by list, and what each was worked out from.
+    private final class RepostPresentationMemos {
+        private struct Entry {
+            let input: [DraftPost]
+            let originals: [String: DraftPost]
+            let seen: Int
+            let muted: Set<String>
+            let blocked: Set<String>
+            let result: [DraftPost]
+        }
+        private var entries: [String: Entry] = [:]
+
+        func value(_ key: String, input: [DraftPost], originals: [String: DraftPost], seen: Int,
+                   muted: Set<String>, blocked: Set<String>, compute: () -> [DraftPost]) -> [DraftPost] {
+            if let entry = entries[key], entry.seen == seen, entry.input == input, entry.originals == originals,
+               entry.muted == muted, entry.blocked == blocked {
+                return entry.result
+            }
+            let result = compute()
+            entries[key] = Entry(input: input, originals: originals, seen: seen, muted: muted, blocked: blocked, result: result)
+            return result
+        }
+    }
+
+    /// A profile's Posts with its reposts drawn as X draws them (`presentingReposts`).
+    private func presentedProfilePosts(_ key: String, _ list: [DraftPost]) -> [DraftPost] {
+        repostPresentationMemos.value(key, input: list, originals: repostOriginals, seen: repostOriginsSeen,
+                                      muted: moderationStore.muted, blocked: moderationStore.blocked) {
+            Self.presentingReposts(list, originals: repostOriginals, isHidden: { moderationStore.isHidden($0) })
+        }
+    }
     /// Counts reposts of reposts followed to their post, so the feeds fold repeat reposts as soon as one is known.
     @State private var repostOriginsSeen = 0
+    /// Full copies of reposted posts the lists don't hold themselves, by transaction id (`presentingReposts`):
+    /// fetched once each (`fetchRepostOriginals`), kept current by `mutatePosts`, at most `repostOriginalsLimit`.
+    @State private var repostOriginals: [String: DraftPost] = [:]
+    @State private var repostOriginalsFetching: Set<String> = []
+    private static let repostOriginalsLimit = 600
+    /// Each profile list as drawn (`presentingReposts`), worked out again only when its inputs change.
+    @State private var repostPresentationMemos = RepostPresentationMemos()
 
     /// Your own session posts show in Feed and Following; Popular ranks by engagement across the
     /// whole swept window (see `deepenPopularRanking`), newest first among equal scores.
@@ -1929,6 +1989,7 @@ struct KaPostsView: View {
            memo.remotePosts == remote,
            memo.muted == moderationStore.muted,
            memo.originsSeen == repostOriginsSeen,
+           memo.originals == repostOriginals,
            memo.blocked == moderationStore.blocked,
            tab != .following || memo.following == followStore.following {
             return memo.result
@@ -1945,6 +2006,7 @@ struct KaPostsView: View {
         memo.blocked = moderationStore.blocked
         memo.following = followStore.following
         memo.originsSeen = repostOriginsSeen
+        memo.originals = repostOriginals
         memo.result = result
         return result
     }
@@ -1977,11 +2039,17 @@ struct KaPostsView: View {
         })
         // Muted and blocked authors' content is hidden EVERYWHERE (the difference between the
         // two is interaction rights, which only matters once real wiring lands).
-        let visible = Self.collapsingRepeatReposts(combined.filter { !moderationStore.isHidden($0.posterAddress) })
+        // Reposts are drawn as the posts they reposted (`presentingReposts`), after Following's filter: there the
+        // reposter is who you follow.
+        let unhidden = combined.filter { !moderationStore.isHidden($0.posterAddress) }
+        let present = { (list: [DraftPost]) in
+            Self.presentingReposts(list, originals: repostOriginals, isHidden: { moderationStore.isHidden($0) })
+        }
+        let visible = tab == .following ? [] : present(unhidden)
         switch tab {
         case .following:
             // Only posts from accounts you follow - the Follow toggle drives this live.
-            return visible.filter { followStore.isFollowing($0.posterAddress) }
+            return present(unhidden.filter { followStore.isFollowing($0.posterAddress) })
         case .feed:
             return visible
         case .popular:
@@ -2177,6 +2245,7 @@ struct KaPostsView: View {
         page.epoch = max(nextEpoch, page.epoch + 1)
         page.isLoading = false
         remotePosts = saved.posts
+        fetchRepostOriginals(saved.posts)
         feedPage = page
         pendingNewPosts = saved.pendingNewPosts
         pendingNewPostsHaveGap = saved.pendingNewPostsHaveGap
@@ -2254,6 +2323,7 @@ struct KaPostsView: View {
             refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             feedPage.apply(batch)
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
             // A pull-to-refresh or the pill's gap refresh on the global feed: Popular's sweep
             // starts again (after the one running, if any - see `deepenPopularRanking`).
             if reset, source == .global {
@@ -2383,15 +2453,118 @@ struct KaPostsView: View {
         return (originId, origin.posterPubkey ?? (originId == quotedId ? quoted.posterPubkey : nil))
     }
 
-    /// One row per person per post they reposted, the newest (the list is newest first): someone who reposted the
-    /// post and then someone's repost of it, or reposted it twice from another app, shows once.
-    static func collapsingRepeatReposts(_ list: [DraftPost]) -> [DraftPost] {
-        var seen = Set<String>()
-        return list.filter { post in
-            guard post.quoted != nil, post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, post.poll == nil,
-                  let subject = repostSubject(post) else { return true }
-            return seen.insert("\(post.posterAddress.lowercased())|\(subject.id)").inserted
+    /// Fetches the full copy of each post `list`'s reposts reposted that isn't held yet (`repostOriginals`), four at a
+    /// time, so their rows show its own counts, poll and time. A repost of a repost is followed first; its post is
+    /// fetched when `KaPostRepostOrigins.originFound` comes back. A post that can't be read keeps the copy built from
+    /// the repost's quote, and is asked for again with the next page.
+    private func fetchRepostOriginals(_ list: [DraftPost]) {
+        var wanted: [String] = []
+        let inList = Set(list.filter { !Self.isPlainRepost($0) }.compactMap(\.remoteId))
+        for post in list where Self.isPlainRepost(post) {
+            guard let quoted = post.quoted else { continue }
+            let origin: DraftPost.QuotedRef
+            if let cached = KaPostRepostOrigins.shared.cached(quoted) {
+                origin = cached
+            } else if KaPostRepostOrigins.isPlainRepost(quoted) {
+                Task { _ = await KaPostRepostOrigins.shared.original(of: quoted) }
+                continue
+            } else {
+                origin = quoted
+            }
+            guard let id = origin.remoteId, !id.isEmpty, !inList.contains(id), repostOriginals[id] == nil,
+                  !repostOriginalsFetching.contains(id), !wanted.contains(id) else { continue }
+            wanted.append(id)
         }
+        guard !wanted.isEmpty else { return }
+        repostOriginalsFetching.formUnion(wanted)
+        let account = WalletManager.shared.currentWallet?.publicAddress
+        Task {
+            var index = 0
+            while index < wanted.count {
+                let chunk = Array(wanted[index..<min(index + 4, wanted.count)])
+                index += chunk.count
+                let fetched = await withTaskGroup(of: (String, KaPostsAPIClient.KPost?).self) { group in
+                    for id in chunk {
+                        group.addTask { @MainActor in (id, try? await KaPostsAPIClient.shared.fetchPost(id: id)) }
+                    }
+                    var answers: [(String, KaPostsAPIClient.KPost?)] = []
+                    for await answer in group { answers.append(answer) }
+                    return answers
+                }
+                // the account changed under the fetch: its answers belonged to the old one
+                guard WalletManager.shared.currentWallet?.publicAddress == account else { return }
+                var updated = repostOriginals
+                for (id, post) in fetched {
+                    repostOriginalsFetching.remove(id)
+                    guard let post, post.id == id, let mapped = Self.mapRemotePost(post) else { continue }
+                    updated[id] = mapped
+                }
+                if updated.count > Self.repostOriginalsLimit {
+                    for key in updated.keys.prefix(updated.count - Self.repostOriginalsLimit) where !chunk.contains(key) {
+                        updated[key] = nil
+                    }
+                }
+                if updated != repostOriginals { repostOriginals = updated }
+            }
+        }
+    }
+
+    /// A row with no words and no poll that quotes a post: a repost.
+    static func isPlainRepost(_ post: DraftPost) -> Bool {
+        post.repostedBy == nil && post.poll == nil && post.quoted?.remoteId?.isEmpty == false
+            && post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Reposts as X draws them (owner, 2026-12-09: "It should do what X does"). A plain repost's row becomes the post
+    /// it reposted (followed past reposts of reposts, `repostSubject`): its author, words, counts and time, every action
+    /// acting on it, with "Alice reposted" above (`DraftPost.repostedBy`). Its full copy is the list's own when the
+    /// list holds it, else the one fetched for it (`repostOriginals`, `fetchRepostOriginals`), else one built from the
+    /// repost's quote until that lands. Each post shows once, where its newest appearance is (the list is in the
+    /// order it's shown): the post itself further down, or anyone's other repost of it, goes. A repost of a repost
+    /// whose post isn't known yet stays as it is until `KaPostRepostOrigins` finds it.
+    static func presentingReposts(_ list: [DraftPost], originals: [String: DraftPost],
+                                  isHidden: (String) -> Bool) -> [DraftPost] {
+        var byRemoteId: [String: DraftPost] = [:]
+        for post in list where !isPlainRepost(post) {
+            if let id = post.remoteId, byRemoteId[id] == nil { byRemoteId[id] = post }
+        }
+        var seen = Set<String>()
+        var result: [DraftPost] = []
+        result.reserveCapacity(list.count)
+        for post in list {
+            guard isPlainRepost(post), let quoted = post.quoted else {
+                if let id = post.remoteId, !seen.insert(id).inserted { continue }
+                result.append(post)
+                continue
+            }
+            let origin = KaPostRepostOrigins.shared.cached(quoted) ?? quoted
+            guard let originId = origin.remoteId, !originId.isEmpty,
+                  !origin.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                // a repost of a repost not followed yet: drawn as before, folded once its post is known
+                result.append(post)
+                continue
+            }
+            guard seen.insert(originId).inserted else { continue }
+            var shown: DraftPost
+            if let full = byRemoteId[originId] ?? originals[originId] {
+                shown = full
+            } else {
+                shown = DraftPost(text: origin.text, timestamp: origin.timestamp ?? post.timestamp,
+                                  posterAddress: origin.posterAddress)
+                shown.id = stableId(forTxId: originId)
+                shown.remoteId = originId
+                shown.posterPubkey = origin.posterPubkey
+                shown.repostedByMe = KaPostsRepostStore.shared.contains(originId)
+                shown.bookmarkedByMe = KaPostsBookmarkStore.shared.contains(originId)
+            }
+            // someone muted or blocked wrote it: gone, as their own posts are
+            guard !isHidden(shown.posterAddress) else { continue }
+            shown.repostedBy = DraftPost.RepostContext(
+                address: post.posterAddress, pubkey: post.posterPubkey, repostId: post.remoteId, at: post.timestamp
+            )
+            result.append(shown)
+        }
+        return result
     }
 
     // MARK: - Profile feed paging (own + tapped poster, Posts and Replies tabs)
@@ -2450,6 +2623,7 @@ struct KaPostsView: View {
             refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             myPostsPage.apply(batch)
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
         } catch {
             guard myPostsPage.epoch == epoch else { return }
             myPostsPage.isLoading = false
@@ -2479,6 +2653,7 @@ struct KaPostsView: View {
             refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             myRepliesPage.apply(batch)
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
         } catch {
             guard myRepliesPage.epoch == epoch else { return }
             myRepliesPage.isLoading = false
@@ -2542,6 +2717,7 @@ struct KaPostsView: View {
             refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             posterPostsPage.apply(batch)
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
         } catch {
             guard posterPostsPage.epoch == epoch else { return }
             posterPostsPage.isLoading = false
@@ -2571,6 +2747,7 @@ struct KaPostsView: View {
             refreshPins(from: batch.items)   // Desktop's audit 2026-12-07 M12
             posterRepliesPage.apply(batch)
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
         } catch {
             guard posterRepliesPage.epoch == epoch else { return }
             posterRepliesPage.isLoading = false
@@ -2658,6 +2835,7 @@ struct KaPostsView: View {
             updated.apply(batch)
             threadPages[key] = updated
             resolveIdentities(for: batch.items)
+            fetchRepostOriginals(batch.items)
         } catch {
             guard threadPages[key]?.epoch == epoch else { return }
             threadPages[key]?.isLoading = false
@@ -2683,6 +2861,14 @@ struct KaPostsView: View {
 
     /// A row's poster, looked up once: the name shown and whether they have a `.kachat` name
     /// (which decides whether their links preview).
+    /// "Alice reposted", or "You reposted" for your own, over a repost drawn as X draws it.
+    private func repostLine(for post: DraftPost) -> String? {
+        guard let by = post.repostedBy else { return nil }
+        let me = WalletManager.shared.currentWallet?.publicAddress ?? ""
+        if !me.isEmpty, by.address.lowercased() == me.lowercased() { return AppLocalization.string("You reposted") }
+        return String(format: AppLocalization.string("%@ reposted"), posterDisplayName(by.address))
+    }
+
     private func posterIdentity(_ address: String) -> (name: String, hasKachatName: Bool) {
         let kachatName = address.isEmpty ? nil : KachatLive.identityName(address)
         return (posterDisplayName(address, kachatName: .some(kachatName)), kachatName != nil)
@@ -2813,6 +2999,16 @@ struct KaPostsView: View {
         mutate(&myProfileRemotePosts)
         mutate(&myProfileRemoteReplies)
         mutate(&chainResolvedPosts)
+        // reposted posts drawn from their fetched copies (`presentingReposts`)
+        if !repostOriginals.isEmpty {
+            var updated = repostOriginals
+            for key in Array(updated.keys) {
+                guard var post = updated[key], matches(post) else { continue }
+                transform(&post)
+                updated[key] = post
+            }
+            if updated != repostOriginals { repostOriginals = updated }
+        }
         // The open thread's "Thread" section renders from threadChains COPIES (and segments
         // beyond the first exist ONLY there), so keep them in step too - otherwise an action
         // on a chain segment never renders while the thread stays open.
@@ -2844,7 +3040,7 @@ struct KaPostsView: View {
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
             ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
-            ?? search(chainResolvedPosts) {
+            ?? search(chainResolvedPosts) ?? search(Array(repostOriginals.values)) {
             return hit
         }
         for chain in threadChains.values {
@@ -2864,7 +3060,7 @@ struct KaPostsView: View {
         }
         if let hit = search(posts) ?? search(remotePosts) ?? search(posterProfilePosts)
             ?? search(posterProfileReplies) ?? search(myProfileRemotePosts) ?? search(myProfileRemoteReplies)
-            ?? search(chainResolvedPosts) {
+            ?? search(chainResolvedPosts) ?? search(Array(repostOriginals.values)) {
             return hit
         }
         for chain in threadChains.values {
@@ -5316,6 +5512,9 @@ struct KaPostsView: View {
         scrollToCommentRemoteId: String? = nil,
         ensureComment: DraftPost? = nil
     ) {
+        // A repost's row opens the post it reposted, as X does, without the repost line.
+        var post = post
+        post.repostedBy = nil
         // nil on every normal open, so a stale pending scroll target from an earlier
         // notification landing can never yank a later thread around.
         pendingThreadScrollRemoteId = scrollToCommentRemoteId
@@ -5365,6 +5564,8 @@ struct KaPostsView: View {
     /// `profileDetailTarget`, presented by the profile's own NavigationStack). Lets you comment on
     /// a person's posts/replies straight from their profile.
     private func openProfileDetail(_ post: DraftPost) {
+        var post = post
+        post.repostedBy = nil
         pendingThreadScrollRemoteId = nil
         // A REPLY tapped on a profile opens the post it REPLIES TO, with the reply itself in the
         // comments below and scrolled into view - the rule notifications and shared links already
@@ -5454,7 +5655,7 @@ struct KaPostsView: View {
             // their scrolling, which is exactly what puts the header outside them.
             profileFeedPage(
                 showsFeed: postsOn,
-                items: myProfileFeedTab == .posts ? myPosts : myProfileRemoteReplies,
+                items: myProfileFeedTab == .posts ? presentedProfilePosts("mine", myPosts) : myProfileRemoteReplies,
                 isLoading: isLoadingMyProfilePosts,
                 emptyIcon: myProfileFeedTab == .posts ? "square.and.pencil" : "bubble.left",
                 emptyTitle: myProfileFeedTab == .posts ? "No posts yet" : "No replies yet",
@@ -5723,7 +5924,7 @@ struct KaPostsView: View {
         return NavigationStack {
             // One scroll for the whole page - see myProfileSheet's note.
             profileFeedPage(
-                items: posterProfileFeedTab == .posts ? posterProfilePosts : posterProfileReplies,
+                items: posterProfileFeedTab == .posts ? presentedProfilePosts("poster", posterProfilePosts) : posterProfileReplies,
                 isLoading: isLoadingPosterProfile,
                 emptyIcon: posterProfileFeedTab == .posts ? "square.and.pencil" : "bubble.left",
                 emptyTitle: posterProfileFeedTab == .posts ? "No posts yet" : "No replies yet",
@@ -6449,6 +6650,7 @@ struct KaPostsView: View {
             isFollowing: followStore.isFollowing(post.posterAddress),
             commentCount: commentCount(of: post),
             replyingTo: replyingToLabel(for: post),
+            repostLine: repostLine(for: post),
             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
             quotedAvatarURLString: quotedAvatarURL(post),
             // Was nil, which made every post and reply on your OWN profile the one place you
@@ -6490,6 +6692,7 @@ struct KaPostsView: View {
             isFollowing: followStore.isFollowing(post.posterAddress),
             commentCount: commentCount(of: post),
             replyingTo: replyingToLabel(for: post),
+            repostLine: repostLine(for: post),
             quotedDisplayName: post.quoted.map { posterDisplayName($0.posterAddress) },
             quotedAvatarURLString: quotedAvatarURL(post),
             onComment: { profileReplyComposerTarget = post },
@@ -7391,6 +7594,11 @@ private struct KaPostCellView: View {
     /// Who this reply answers ("Replying to Alice"), for a reply shown outside its conversation.
     /// Nil inside a conversation and for posts.
     var replyingTo: String? = nil
+    /// "Alice reposted" / "You reposted" above a repost drawn as X draws it (`DraftPost.repostedBy`), worked out by
+    /// the list (it knows the names); nil for any other row.
+    var repostLine: String? = nil
+    /// Tapping the repost line: the reposter's profile. nil leaves the line still.
+    var onOpenReposter: (() -> Void)? = nil
     /// Resolved display bits for the QUOTED post's author, passed in by the parent (which
     /// observes KNSService) instead of observed here - see the observation note on `body`.
     var quotedDisplayName: String? = nil
@@ -8011,6 +8219,36 @@ private struct KaPostCellView: View {
 
     /// A post in a list: the avatar beside everything else.
     private func rowLayout(_ parts: TextParts) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            repostLineView
+            rowBody(parts)
+        }
+    }
+
+    /// X's repost line: the repost icon under the avatar's column, the name where the post's name starts.
+    @ViewBuilder
+    private var repostLineView: some View {
+        if let repostLine {
+            Button {
+                onOpenReposter?()
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.2.squarepath")
+                        .font(.caption.weight(.bold))
+                        .frame(width: 40, alignment: .trailing)
+                    Text(repostLine)
+                        .font(.caption.weight(.semibold))
+                        .lineLimit(1)
+                }
+                .foregroundColor(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(onOpenReposter == nil)
+        }
+    }
+
+    private func rowBody(_ parts: TextParts) -> some View {
         HStack(alignment: .top, spacing: 12) {
             avatarButton
             VStack(alignment: .leading, spacing: 6) {
@@ -8943,7 +9181,7 @@ final class KaPostRepostOrigins {
     private static let failedLimit = 500
     private var running: [String: Task<QuotedRef?, Never>] = [:]
 
-    /// A repost of a repost was followed to its post (`KaPostsView.collapsingRepeatReposts` reads that).
+    /// A repost of a repost was followed to its post (`KaPostsView.presentingReposts` reads that).
     static let originFound = Notification.Name("kaPostRepostOriginFound")
 
     static func isPlainRepost(_ quoted: QuotedRef) -> Bool {
@@ -9079,6 +9317,8 @@ extension KaPostCellView: Equatable {
         lhs.truncatesLongText == rhs.truncatesLongText &&
         lhs.isFocused == rhs.isFocused &&
         lhs.replyingTo == rhs.replyingTo &&
+        lhs.repostLine == rhs.repostLine &&
+        (lhs.onOpenReposter == nil) == (rhs.onOpenReposter == nil) &&
         lhs.quotedDisplayName == rhs.quotedDisplayName &&
         lhs.quotedAvatarURLString == rhs.quotedAvatarURLString &&
         (lhs.onComment == nil) == (rhs.onComment == nil) &&

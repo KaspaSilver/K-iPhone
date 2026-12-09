@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Your gift's link is waiting in the chat you made it in.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from.";
 "Switches the time period" = "Switches the time period";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "You reposted";
+"%@ reposted" = "%@ reposted";

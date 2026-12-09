@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "Hediyenin bağlantısı, onu oluşturduğun sohbette bekliyor.";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Kuantuma karşı korumalı bir adres kendine ödeme yapamaz: bu gönderim anahtarını zincire koyar. Göndermek için başka bir adres seç.";
 "Switches the time period" = "Zaman aralığını değiştirir";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "Yeniden paylaştın";
+"%@ reposted" = "%@ yeniden paylaştı";

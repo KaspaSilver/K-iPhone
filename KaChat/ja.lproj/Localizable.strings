@@ -4072,3 +4072,7 @@
 "Your gift's link is waiting in the chat you made it in." = "ギフトのリンクは、作成したチャットに入っています。";
 "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "量子耐性アドレスは自分自身に支払えません。この送金でそのアドレスの鍵がチェーン上に公開されます。送金元には別のアドレスを選んでください。";
 "Switches the time period" = "期間を切り替えます";
+
+/* Posts: the line over a repost drawn as X draws it */
+"You reposted" = "リポストしました";
+"%@ reposted" = "%@さんがリポストしました";
