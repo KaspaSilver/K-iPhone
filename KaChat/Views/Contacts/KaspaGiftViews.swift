@@ -623,7 +623,7 @@ struct KaspaGiftLinkView: View {
     }
 
     /// Your own name for the giver, else their username as "@name", only once confirmed on chain.
-    private static func giverName(_ address: String) async -> String? {
+    static func giverName(_ address: String) async -> String? {
         let saved = ContactsManager.shared.getContact(byAddress: address)?.assignedName
             ?? AddressBookManager.shared.entry(for: address)?.customName
         if let saved = saved?.trimmingCharacters(in: .whitespacesAndNewlines), !saved.isEmpty { return saved }
@@ -647,6 +647,243 @@ struct KaspaGiftLinkView: View {
                 problem = UserFacingError.message(for: error)
                 await manager.refresh(link.gift)
             }
+        }
+    }
+}
+
+/// The look every covenant link in a post shares (owner, 2026-12-09: gift, invite and referral links are native cards,
+/// as an arcade challenge is): the kind's icon with the person's picture on it, what it is, a line or two, and one
+/// button. A tap anywhere does what the button says.
+struct KaPostCovenantCard: View {
+    let icon: String
+    /// Whose picture sits on the icon: the giver, the inviter, the one asking. Nil for your own.
+    let person: String?
+    let eyebrow: LocalizedStringKey
+    let title: String
+    let detail: String?
+    let button: LocalizedStringKey
+    /// The accent pill; off, a grey one (Opened, Expired).
+    let buttonIsLive: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            Haptics.impact(.light)
+            action()
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: icon)
+                    .font(.scaled(size: 18, weight: .semibold))
+                    .foregroundColor(.accentColor)
+                    .frame(width: 40, height: 40)
+                    .background(Circle().fill(Color.accentColor.opacity(0.15)))
+                    .overlay(alignment: .bottomTrailing) {
+                        if let person {
+                            KNSAvatarView(avatarURLString: nil, fallbackText: "", size: 20, contactAddress: person)
+                                .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                                .offset(x: 4, y: 4)
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(eyebrow)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                        .textCase(.uppercase)
+                    Text(verbatim: title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.primary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    if let detail {
+                        Text(verbatim: detail)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(button)
+                    .font(.subheadline.weight(buttonIsLive ? .bold : .semibold))
+                    .foregroundColor(buttonIsLive ? .white : .secondary)
+                    .padding(.horizontal, buttonIsLive ? 16 : 14)
+                    .padding(.vertical, 8)
+                    .background(Capsule().fill(buttonIsLive ? Color.accentColor : Color.secondary.opacity(0.18)))
+                    .fixedSize()
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.08))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .stroke(Color.accentColor.opacity(0.35), lineWidth: 1)
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Who a card names: the post's own name for its author when it's them, else your name for them or their
+    /// username as the registry already has it (nothing looked up here).
+    @MainActor
+    static func name(of address: String, author: String?, authorName: String?) -> String? {
+        if address.lowercased() == author?.lowercased(), let authorName, !authorName.isEmpty { return authorName }
+        let saved = ContactsManager.shared.getContact(byAddress: address)?.assignedName
+            ?? AddressBookManager.shared.entry(for: address)?.customName
+        if let saved = saved?.trimmingCharacters(in: .whitespacesAndNewlines), !saved.isEmpty { return saved }
+        return KachatLive.identityName(address).map { "@" + KachatNameLabel.display($0) }
+    }
+}
+
+/// A gift link in a post (owner, 2026-12-09): who gave it, whether it's still there (read from the node as the gift's
+/// screen reads it, each time the card shows) and Open. The amount stays a surprise for anyone but the giver, as on
+/// the gift's screen.
+struct KaPostGiftCard: View {
+    let link: KaspaGiftLink
+    /// The post's author and the name the feed shows for them: a giver who posted their own gift is named the same.
+    var author: String? = nil
+    var authorName: String? = nil
+
+    @State private var state: KaspaGiftManager.State = .unknown
+    @State private var giverName: String?
+
+    private var address: String { link.gift.address ?? "" }
+    private var giver: String { link.gift.senderAddress }
+    private var isOwn: Bool { giver == WalletManager.shared.currentWallet?.publicAddress }
+    private var openedHere: Bool { KaspaGiftManager.shared.openedHere.contains(address) }
+
+    var body: some View {
+        KaPostCovenantCard(icon: "gift.fill", person: isOwn ? nil : giver, eyebrow: "Kaspa Gift", title: title, detail: detail,
+                           button: state.isOver ? (isReturned ? "Expired" : "Opened") : (isOwn ? "View" : "Open"),
+                           buttonIsLive: !state.isOver) {
+            KaChatLinkRouter.open(.gift(link))
+        }
+        .task(id: address) {
+            guard !address.isEmpty else { return }
+            giverName = KaPostCovenantCard.name(of: giver, author: author, authorName: authorName)
+            state = KaspaGiftManager.shared.state(of: address)
+            if !isOwn, giverName == nil { giverName = await KaspaGiftLinkView.giverName(giver) }
+            guard !state.isOver, !Task.isCancelled else { return }
+            state = await KaspaGiftManager.shared.refresh(link.gift)
+        }
+    }
+
+    private var fromLine: String? {
+        giverName.map { String(format: AppLocalization.string("From %@"), locale: AppLocalization.locale, $0) }
+    }
+
+    /// Who gave it on top (the amount for your own), what's become of it under that.
+    private var title: String {
+        if case .waiting(let sompi) = state, isOwn { return "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)" }
+        if let fromLine { return fromLine }
+        return state.isOver ? stateLine ?? "" : AppLocalization.string("The first to open it gets it.")
+    }
+
+    private var detail: String? {
+        if case .waiting = state, isOwn { return stateLine }
+        if fromLine != nil { return stateLine ?? AppLocalization.string("The first to open it gets it.") }
+        return state.isOver ? nil : stateLine
+    }
+
+    private var stateLine: String? {
+        switch state {
+        case .opened:
+            return AppLocalization.string(openedHere ? "It's yours. It's on your Chatting Address." : "This gift has already been opened.")
+        case .returned: return AppLocalization.string("This gift wasn't opened in time, so it went back.")
+        case .unknown: return NodeAnswerWatch.checking
+        case .empty: return AppLocalization.string("This gift is still on its way. Give it a moment.")
+        case .waiting: return isOwn ? AppLocalization.string("This is your own gift link. Nobody has opened it yet.") : nil
+        }
+    }
+
+    private var isReturned: Bool {
+        if case .returned = state { return true }
+        return false
+    }
+}
+
+/// An invite link in a post (owner, 2026-12-09): who it's from, whether it's still there (read as the invite's screen
+/// reads it) and Open. Its 0.2 KAS is the same for everyone, so nothing is hidden.
+struct KaPostInviteCard: View {
+    let link: InviteLink
+    var author: String? = nil
+    var authorName: String? = nil
+
+    @State private var state: InviteManager.State = .unknown
+    @State private var inviterName: String?
+
+    private var address: String { link.address ?? "" }
+    private var isOwn: Bool { InviteManager.shared.isOwn(link) }
+    private var openedHere: Bool { InviteManager.shared.openedHere.contains(address) }
+
+    var body: some View {
+        KaPostCovenantCard(icon: "envelope.fill", person: isOwn ? nil : link.inviterAddress, eyebrow: "Invite to K",
+                           title: title, detail: detail,
+                           button: state.isOver ? (isReturned ? "Expired" : "Opened") : (isOwn ? "View" : "Open"),
+                           buttonIsLive: !state.isOver) {
+            KaChatLinkRouter.open(.invite(link))
+        }
+        .task(id: address) {
+            guard !address.isEmpty else { return }
+            inviterName = KaPostCovenantCard.name(of: link.inviterAddress, author: author, authorName: authorName)
+            state = InviteManager.shared.state(of: address)
+            guard !state.isOver, !Task.isCancelled else { return }
+            state = await InviteManager.shared.refresh(link)
+        }
+    }
+
+    private var fromLine: String? {
+        inviterName.map { String(format: AppLocalization.string("From %@"), locale: AppLocalization.locale, $0) }
+    }
+
+    private var title: String {
+        if isOwn, !state.isOver { return AppLocalization.string("This is your own invite. Send it to someone new.") }
+        if let fromLine { return fromLine }
+        return state.isOver ? stateLine ?? "" : AppLocalization.string("For someone new. The first to open it gets it.")
+    }
+
+    private var detail: String? {
+        if isOwn, !state.isOver { return nil }
+        if fromLine != nil { return stateLine ?? AppLocalization.string("For someone new. The first to open it gets it.") }
+        return state.isOver ? nil : stateLine
+    }
+
+    private var stateLine: String? {
+        switch state {
+        case .opened:
+            return AppLocalization.string(openedHere ? "It's yours. It's on your Chatting Address." : "This invite has already been opened.")
+        case .returned: return AppLocalization.string("This invite wasn't opened in time, so it went back.")
+        case .unknown: return NodeAnswerWatch.checking
+        case .empty: return AppLocalization.string("This invite is still on its way. Give it a moment.")
+        case .waiting: return nil
+        }
+    }
+
+    private var isReturned: Bool {
+        if case .returned = state { return true }
+        return false
+    }
+}
+
+/// A referral (gift request) link in a post (owner, 2026-12-09): whose it is and Ask for a Gift. Nothing is read: the
+/// link never runs out, and what its pot holds is the owner's business.
+struct KaPostGiftAskCard: View {
+    let link: GiftAskLink
+    var author: String? = nil
+    var authorName: String? = nil
+
+    private var isOwn: Bool { link.address == WalletManager.shared.currentWallet?.publicAddress.lowercased() }
+
+    var body: some View {
+        KaPostCovenantCard(icon: "hand.raised.fill", person: isOwn ? nil : link.address, eyebrow: "Gift Request Link",
+                           title: KaPostCovenantCard.name(of: link.address, author: author, authorName: authorName)
+                               ?? ContactsManager.shared.displayName(for: link.address),
+                           detail: AppLocalization.string("New to K? Ask them for a gift."),
+                           button: isOwn ? "View" : "Ask for a Gift", buttonIsLive: true) {
+            KaChatLinkRouter.open(.giftAsk(link))
         }
     }
 }

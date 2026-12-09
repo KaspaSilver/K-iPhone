@@ -418,18 +418,19 @@ struct WalletPriceCard: View {
 }
 
 /// What every portfolio is worth together (a transaction held by two of them counted once),
-/// beside Wallet's Portfolio row; dots while the eye hides
+/// beside Wallet's Portfolio row; dots while Portfolio's eye or Wallet's hides
 /// amounts, nothing with no portfolio or no price yet.
 struct WalletPortfolioValueText: View {
     @ObservedObject private var viewModel = PortfolioViewModel.shared
     @ObservedObject private var portfolioManager = PortfolioManager.shared
+    @ObservedObject private var walletPrivacy = WalletPrivacy.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
     var body: some View {
         if !portfolioManager.portfolios.isEmpty, viewModel.currentPriceUsd != nil {
             // the same Kaspa in two portfolios counted once
             let total = viewModel.combinedCurrentValue(of: portfolioManager.portfolios.map(\.id))
-            Text(verbatim: viewModel.valuesHidden
+            Text(verbatim: viewModel.valuesHidden || walletPrivacy.valuesHidden
                  ? PortfolioFormat.masked
                  : PortfolioFormat.currency(total, settingsViewModel.settings.currency))
                 .monospacedDigit()

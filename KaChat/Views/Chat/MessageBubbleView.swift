@@ -1393,6 +1393,8 @@ struct KaChatInternalLinkCardView: View {
     var onSelect: (() -> Void)?
     /// Double-tap opens the owning message's quick-reaction bar, exactly like a normal bubble.
     var onDoubleTap: (() -> Void)?
+    /// The full width, as a post's other link cards are (`KaPostCellView`); a chat bubble keeps 280.
+    var fillsWidth = false
 
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     /// A KaPost link's post, once the indexer has it (`KaPostPreviewLoader`).
@@ -1525,7 +1527,7 @@ struct KaChatInternalLinkCardView: View {
                 .foregroundColor(.secondary)
         }
         .padding(12)
-        .frame(maxWidth: 280, alignment: .leading)
+        .frame(maxWidth: fillsWidth ? .infinity : 280, alignment: .leading)
         // Same glass card LinkPreviewCardView's placeholder uses, so an internal link sits in
         // the thread as a sibling of the external link cards rather than a foreign element.
         .background(

@@ -9,6 +9,8 @@ struct WalletView: View {
     @EnvironmentObject private var walletManager: WalletManager
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @ObservedObject private var priceModel = KasPriceModel.shared
+    /// The eye at the top right: what the account holds, hidden on this screen.
+    @ObservedObject private var privacy = WalletPrivacy.shared
 
     /// Every revealed spending address together. Nil until it's known, which shows as a dash.
     @State private var spendingTotalSompi: UInt64?
@@ -69,6 +71,16 @@ struct WalletView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     balanceToolbarView
+                }
+                // hides every amount on this screen but Kaspa's price (owner, 2026-12-09)
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        Haptics.impact(.light)
+                        withAnimation(.easeInOut(duration: 0.15)) { privacy.valuesHidden.toggle() }
+                    } label: {
+                        Image(systemName: privacy.valuesHidden ? "eye.slash" : "eye")
+                    }
+                    .accessibilityLabel(privacy.valuesHidden ? "Show amounts" : "Hide amounts")
                 }
             }
             .toast(message: toastMessage, style: toastStyle)
@@ -211,7 +223,8 @@ struct WalletView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: 15, height: 15)
-            Text(verbatim: sompi.map(KaspaUnit.amount) ?? "-- \(KaspaUnit.symbol)")
+            Text(verbatim: privacy.valuesHidden ? PortfolioFormat.masked
+                 : sompi.map(KaspaUnit.amount) ?? "-- \(KaspaUnit.symbol)")
                 .font(.footnote.weight(.semibold))
                 .monospacedDigit()
                 .foregroundColor(.secondary)
@@ -462,6 +475,7 @@ private struct WalletAssetsRow: View {
     let onOpen: () -> Void
     @ObservedObject private var tokens = TokenWallet.shared
     @ObservedObject private var priceModel = KasPriceModel.shared
+    @ObservedObject private var privacy = WalletPrivacy.shared
 
     var body: some View {
         Button {
@@ -489,7 +503,7 @@ private struct WalletAssetsRow: View {
                 }
                 Spacer(minLength: 8)
                 if let worth {
-                    Text(verbatim: worth)
+                    Text(verbatim: privacy.valuesHidden ? PortfolioFormat.masked : worth)
                         .font(.headline.monospacedDigit())
                         .foregroundColor(.primary)
                         .lineLimit(1)
@@ -638,6 +652,17 @@ private struct WalletTokenRows: View {
             }
         }
         .task { await tokens.refreshIfStale() }
+    }
+}
+
+/// Wallet's eye (owner, 2026-12-09): hides what the account holds on the Wallet screen (the top bar's
+/// balance, Assets' worth, Portfolio's value), never Kaspa's price. Kept across launches.
+@MainActor
+final class WalletPrivacy: ObservableObject {
+    static let shared = WalletPrivacy()
+    private static let key = "kachat_wallet_values_hidden"
+    @Published var valuesHidden = UserDefaults.standard.bool(forKey: WalletPrivacy.key) {
+        didSet { UserDefaults.standard.set(valuesHidden, forKey: Self.key) }
     }
 }
 

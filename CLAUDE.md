@@ -88,7 +88,10 @@ Chatting Address. A section's link is
 cold-storage, usernames, kapost, kaplay, websites, explorer, kasshi; also `kachat://hub/<slug>`), which opens
 that section for whoever taps it (`KaChatInternalLink.hubSection`, `.openHubSection`). **A public room's link** is a card in posts and their composer too (owner,
 2026-12-02, `PublicRoomLinkCard`: Join, or Open once it's in your list); a room's Share this room
-copies the room's link alone (owner, 2026-12-06: its preview says "Join #room on K"), no share sheet. **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
+copies the room's link alone (owner, 2026-12-06: its preview says "Join #room on K"), no share sheet. A gift, invite, gift request, profile or post link in a post (and its composer) is the card chats draw for it
+(owner, 2026-12-09: `KaChatInternalLinkCardView(fillsWidth:)`, `TextParts.kLink`), built in K with nothing fetched; gift, invite
+and referral links have their own cards, as arcade challenges do (`KaPostCovenantCard`: `KaPostGiftCard` and `KaPostInviteCard` say who it's from
+and Open, or Opened / Expired as the node says, a gift's amount only to the giver; `KaPostGiftAskCard` whose it is and Ask for a Gift). **Kasshi** (owner, 2026-11-26) is its own card (`AppTab.kasshi`, slug `kasshi`), no longer
 one of the Websites: kasshi.io in `InAppBrowserScreen` with `powersDown: false` (the node and chats keep running; the X goes back to the tab you came from). It's just the
 site: no dock (`.toolbar(.hidden, for: .tabBar)`, owner 2026-11-26). **K signs in to
 Kasshi itself** (2026-11-26, KASSHI_INTEGRATION.md): `KaChatSiteWallet` puts the K browser
@@ -166,7 +169,8 @@ History cards, with Portfolio and Cold Storage (`ColdStorageListView` on Wallet'
 every portfolio is worth beside it). Neither is a Kaspa Hub section any more, nor is Contacts, which opens from Chats' top left (`AppTab.insideTabs`,
 `AppTab.home`); their `hub/…` links open them there (`InsideTabRoute`).
 Send, Receive, Request Payment, Swap and Buy (see "Swap") rise out of Transact, a wide pill at the bottom center (owner, 2026-12-02: `actionsMenu`, a
-`FloatingActionMenu` with `pillTitle`; a row of four round buttons before). Both chart screens (KAS Price, Value Over Time) swipe back; only a
+`FloatingActionMenu` with `pillTitle`; a row of four round buttons before). The eye at Wallet's top right hides every amount on that screen but Kaspa's price
+(owner, 2026-12-09, `WalletPrivacy`: the top bar's balance, Assets' worth, Portfolio's value; kept across launches). Both chart screens (KAS Price, Value Over Time) swipe back; only a
 touch starting on the chart itself holds iOS 26's full-width swipe off (`ChartTouchOverlay`).
 Pulling Wallet down always scans every address for balances (2026-11-20, `scanAndRefresh`): Kaspa's
 `discoverSpendingAddresses` and kUSDT's `discoverHoldings` side by side, then the balances. Profile
@@ -234,7 +238,9 @@ everyone else's replies with no heading (nothing when there are none), ordered p
 then yours, then people you follow, then the rest, most liked first within each
 (`commentsExcludingThread`). A reply shown outside its conversation (a profile's Replies,
 Bookmarks) says "Replying to <name>" (`replyingToLabel`, from the reply's first signed mention,
-which K writes as the parent's author). Feed rows keep the full date under the actions. A plain repost is a quote with no words, so a repost of a repost shows the post that was reposted, not the middle reposter's empty card (owner, 2026-11-27: `KaPostQuotedEmbed`, `KaPostRepostOrigins` follows up to 5 reposts by `get-post`, else the chain; the quote composer does the same).
+which K writes as the parent's author). Feed rows keep the full date under the actions. A plain repost is a quote with no words, so a repost of a repost shows the post that was reposted, not the middle reposter's empty card (owner, 2026-11-27: `KaPostQuotedEmbed`, `KaPostRepostOrigins` follows up to 5 reposts by `get-post`, else the chain; the quote composer does the same). Repost on a plain repost's row reposts
+the post it reposted, never the repost (owner, 2026-12-09, `repostSubject`), and the feed shows one row per person per post
+reposted (`collapsingRepeatReposts`).
 Tapping your own @ anywhere (rooms, KaPost posts, a member's View Profile) opens the dock's
 Profile tab, never a visitor's copy in Kaspa Hub (`KaPostsDeepLink.openProfile`, owner
 2026-11-25). The dock copy over KaPost's full-screen screens has a fade under it

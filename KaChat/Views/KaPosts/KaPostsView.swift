@@ -1152,8 +1152,12 @@ struct KaPostsView: View {
         .onReceive(KaPostsBookmarkStore.shared.changes) { change in
             mutatePosts(remoteId: change.postId) { $0.bookmarkedByMe = change.isOn }
         }
+        .onReceive(NotificationCenter.default.publisher(for: KaPostRepostOrigins.originFound)) { _ in
+            repostOriginsSeen &+= 1
+        }
         .onReceive(KaPostsRepostStore.shared.changes) { change in
-            mutatePosts(remoteId: change.postId) { post in
+            // a plain repost's row stands for the post it reposted (`repostSubject`)
+            mutatePosts(where: { Self.repostSubject($0)?.id == change.postId }) { post in
                 guard post.repostedByMe != change.isOn else { return }
                 post.repostedByMe = change.isOn
                 post.reposts = max(0, post.reposts + (change.isOn ? 1 : -1))
@@ -1852,6 +1856,8 @@ struct KaPostsView: View {
         var muted: Set<String> = []
         var blocked: Set<String> = []
         var following: Set<String> = []
+        /// `repostOriginsSeen` when `result` was worked out: a repost's original found since can fold a row.
+        var originsSeen = -1
         var result: [DraftPost] = []
         /// Popular's row order while its sweep runs (post ids, as on screen when it started).
         /// Only the ORDER is frozen: each pass maps these ids through the current posts, so a
@@ -1895,6 +1901,8 @@ struct KaPostsView: View {
         }
     }
     @State private var myPostsMemo = ProfilePostsMemo()
+    /// Counts reposts of reposts followed to their post, so the feeds fold repeat reposts as soon as one is known.
+    @State private var repostOriginsSeen = 0
 
     /// Your own session posts show in Feed and Following; Popular ranks by engagement across the
     /// whole swept window (see `deepenPopularRanking`), newest first among equal scores.
@@ -1920,6 +1928,7 @@ struct KaPostsView: View {
            memo.posts == posts,
            memo.remotePosts == remote,
            memo.muted == moderationStore.muted,
+           memo.originsSeen == repostOriginsSeen,
            memo.blocked == moderationStore.blocked,
            tab != .following || memo.following == followStore.following {
             return memo.result
@@ -1935,6 +1944,7 @@ struct KaPostsView: View {
         memo.muted = moderationStore.muted
         memo.blocked = moderationStore.blocked
         memo.following = followStore.following
+        memo.originsSeen = repostOriginsSeen
         memo.result = result
         return result
     }
@@ -1967,7 +1977,7 @@ struct KaPostsView: View {
         })
         // Muted and blocked authors' content is hidden EVERYWHERE (the difference between the
         // two is interaction rights, which only matters once real wiring lands).
-        let visible = combined.filter { !moderationStore.isHidden($0.posterAddress) }
+        let visible = Self.collapsingRepeatReposts(combined.filter { !moderationStore.isHidden($0.posterAddress) })
         switch tab {
         case .following:
             // Only posts from accounts you follow - the Follow toggle drives this live.
@@ -2327,7 +2337,6 @@ struct KaPostsView: View {
         mapped.dislikedByMe = post.isDownvoted ?? false
         // The indexer says nothing about our own reposts, and bookmarks never leave the phone:
         // both come from this account's stores, so a refresh doesn't forget them.
-        mapped.repostedByMe = KaPostsRepostStore.shared.contains(post.id)
         mapped.bookmarkedByMe = KaPostsBookmarkStore.shared.contains(post.id)
         mapped.editedAt = post.editedAt.map { Date(timeIntervalSince1970: TimeInterval($0) / 1000) }
         if let poll = post.poll {
@@ -2348,10 +2357,41 @@ struct KaPostsView: View {
                 remoteId: quote.referencedContentId,
                 text: KaPostsAPIClient.stripMarker(quotedText),
                 posterAddress: quotedAddress,
-                timestamp: nil
+                timestamp: nil,
+                // a repost on a repost's row reposts this post, which needs its author's key
+                posterPubkey: quotedPubkey
             )
         }
+        // The indexer says nothing about our own reposts: from this account's store, so a refresh doesn't forget
+        // them. A plain repost's row shows whether you reposted the post it reposted (`repostSubject`).
+        mapped.repostedByMe = Self.repostSubject(mapped).map { KaPostsRepostStore.shared.contains($0.id) } ?? false
         return mapped
+    }
+
+    /// What Repost acts on for a row (owner, 2026-12-09: two reposts of one post by the same person showed as two
+    /// rows). A plain repost (no words, no poll) stands for the post it reposted, followed past reposts of reposts
+    /// as far as `KaPostRepostOrigins` knows, as X does: reposting it reposts that post, and undoing undoes yours of
+    /// it. Before, it reposted the repost itself, which K didn't count as having reposted the post, so the same post
+    /// could be reposted again. Any other row is itself.
+    static func repostSubject(_ post: DraftPost) -> (id: String, pubkey: String?)? {
+        guard post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, post.poll == nil,
+              let quoted = post.quoted, let quotedId = quoted.remoteId, !quotedId.isEmpty else {
+            return post.remoteId.map { ($0, post.posterPubkey) }
+        }
+        let origin = KaPostRepostOrigins.shared.cached(quoted) ?? quoted
+        guard let originId = origin.remoteId, !originId.isEmpty else { return (quotedId, quoted.posterPubkey) }
+        return (originId, origin.posterPubkey ?? (originId == quotedId ? quoted.posterPubkey : nil))
+    }
+
+    /// One row per person per post they reposted, the newest (the list is newest first): someone who reposted the
+    /// post and then someone's repost of it, or reposted it twice from another app, shows once.
+    static func collapsingRepeatReposts(_ list: [DraftPost]) -> [DraftPost] {
+        var seen = Set<String>()
+        return list.filter { post in
+            guard post.quoted != nil, post.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, post.poll == nil,
+                  let subject = repostSubject(post) else { return true }
+            return seen.insert("\(post.posterAddress.lowercased())|\(subject.id)").inserted
+        }
     }
 
     // MARK: - Profile feed paging (own + tapped poster, Posts and Replies tabs)
@@ -4367,10 +4407,12 @@ struct KaPostsView: View {
     /// text = quote with commentary. Runs AFTER the 5s undo window - the optimistic quote card
     /// (if any) was already inserted by scheduleQuote and is stamped here by id.
     private func performRepost(target: DraftPost, text: String?, localQuoteId: UUID?) {
-        guard let contentId = target.remoteId, let author = target.posterPubkey else { return }
         // A plain repost is held per post until it ends (`KaPostsActionHolds`); a quote is a
         // post of its own and isn't.
         let isPlainRepost = text == nil && localQuoteId == nil
+        // a plain repost of a repost's row reposts the post it reposted (`repostSubject`)
+        let subject = isPlainRepost ? Self.repostSubject(target) : target.remoteId.map { ($0, target.posterPubkey) }
+        guard let contentId = subject?.id, let author = subject?.pubkey else { return }
         let holds = KaPostsActionHolds.shared
         if isPlainRepost {
             guard !holds.isReposting(contentId) else { return }
@@ -4431,7 +4473,7 @@ struct KaPostsView: View {
 
     /// Withdraws our repost of `target` via the fork's unquote counter-action.
     private func performUnrepost(_ target: DraftPost) {
-        guard let contentId = target.remoteId else { return }
+        guard let contentId = Self.repostSubject(target)?.id else { return }
         let holds = KaPostsActionHolds.shared
         guard !holds.isReposting(contentId) else { return }
         holds.beginRepost(contentId)
@@ -7426,6 +7468,10 @@ private struct KaPostCellView: View {
         /// A public chat room's link (`.../broadcast/<room>`): drawn as a card
         /// (`PublicRoomLinkCard`) under the text, and left out of the text itself.
         let roomLink: (channel: String, matchedText: String)?
+        /// Any other of K's share links (a gift, an invite, a gift request, a profile, a post): drawn as
+        /// the card chats show for it (`KaChatInternalLinkCardView`), built here with nothing fetched,
+        /// and left out of the text itself (owner, 2026-12-09: a gift link showed as bare text).
+        let kLink: KaChatInternalLink.Match?
         /// A KaPlay bot challenge link: drawn as a card (`KaPostBotChallengeCard`) under the
         /// text, and left out of the text itself.
         let challengeLink: KaPlayBotChallenge.Match?
@@ -7486,12 +7532,13 @@ private struct KaPostCellView: View {
         var paymentLink: (request: PaymentRequest, matchedText: String)?
         var hubLink: (tab: AppTab, matchedText: String)?
         var roomLink: (channel: String, matchedText: String)?
+        var kLink: KaChatInternalLink.Match?
         if let match = KaChatInternalLink.match(in: displayed) {
             switch match.link {
             case .paymentRequest(let request): paymentLink = (request, match.matchedText)
             case .hubSection(let tab): hubLink = (tab, match.matchedText)
             case .publicChatRoom(let channel): roomLink = (channel, match.matchedText)
-            default: break
+            case .gift, .invite, .giftAsk, .profile, .kaPost: kLink = match
             }
         }
         let challengeLink = KaPlayBotChallenge.match(in: displayed)
@@ -7508,8 +7555,9 @@ private struct KaPostCellView: View {
         }
         // The text as drawn: the post without the links drawn as cards.
         var text = displayed
-        if paymentLink != nil || hubLink != nil || roomLink != nil || challengeLink != nil || arcadeLink != nil || siteLink != nil || webLink != nil {
+        if paymentLink != nil || hubLink != nil || roomLink != nil || kLink != nil || challengeLink != nil || arcadeLink != nil || siteLink != nil || webLink != nil {
             if let paymentLink { text = text.replacingOccurrences(of: paymentLink.matchedText, with: "") }
+            if let kLink, let range = text.range(of: kLink.matchedText) { text.removeSubrange(range) }
             if let hubLink { text = text.replacingOccurrences(of: hubLink.matchedText, with: "") }
             // Only this one: the same text can also be the start of a longer room's link.
             if let roomLink, let range = text.range(of: roomLink.matchedText) { text.removeSubrange(range) }
@@ -7533,7 +7581,7 @@ private struct KaPostCellView: View {
             }
             layout = cut + "\u{2026}"
         }
-        return TextParts(paymentLink: paymentLink, hubLink: hubLink, roomLink: roomLink, challengeLink: challengeLink, arcadeLink: arcadeLink, siteLink: siteLink,
+        return TextParts(paymentLink: paymentLink, hubLink: hubLink, roomLink: roomLink, kLink: kLink, challengeLink: challengeLink, arcadeLink: arcadeLink, siteLink: siteLink,
                          webLink: webLink, isLong: isLong, isFolded: isFolded, layoutText: layout)
     }
 
@@ -7883,6 +7931,20 @@ private struct KaPostCellView: View {
                 if let link = parts.roomLink {
                     PublicRoomLinkCard(channel: link.channel)
                         .padding(.top, 4)
+                }
+                // A gift, invite, gift request, profile or post link: the card chats show, not the link's text.
+                if let link = parts.kLink {
+                    Group {
+                        // gifts, invites and referral links: K's own cards, as arcade challenges have (owner, 2026-12-09)
+                        switch link.link {
+                        case .gift(let gift): KaPostGiftCard(link: gift, author: post.posterAddress, authorName: displayName)
+                        case .invite(let invite): KaPostInviteCard(link: invite, author: post.posterAddress, authorName: displayName)
+                        case .giftAsk(let ask): KaPostGiftAskCard(link: ask, author: post.posterAddress, authorName: displayName)
+                        default:
+                            KaChatInternalLinkCardView(match: link, txId: post.remoteId ?? "", fillsWidth: true)
+                        }
+                    }
+                    .padding(.top, 4)
                 }
                 // A KaPlay bot challenge: a card with a Challenge button, not the link's text.
                 if let link = parts.challengeLink {
@@ -8881,6 +8943,9 @@ final class KaPostRepostOrigins {
     private static let failedLimit = 500
     private var running: [String: Task<QuotedRef?, Never>] = [:]
 
+    /// A repost of a repost was followed to its post (`KaPostsView.collapsingRepeatReposts` reads that).
+    static let originFound = Notification.Name("kaPostRepostOriginFound")
+
     static func isPlainRepost(_ quoted: QuotedRef) -> Bool {
         guard let id = quoted.remoteId, !id.isEmpty else { return false }
         return quoted.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -8903,6 +8968,8 @@ final class KaPostRepostOrigins {
         if let result {
             if found[id] == nil { foundOrder.append(id) }
             found[id] = result
+            // a repost of a repost now stands for another post: the feed folds repeat reposts again
+            NotificationCenter.default.post(name: Self.originFound, object: nil)
             failedAt[id] = nil
             if foundOrder.count > Self.foundLimit {
                 let dropped = foundOrder.prefix(foundOrder.count - Self.foundLimit)
@@ -10966,7 +11033,7 @@ private struct KaPostComposerView: View {
     /// (`KaPostCellView.textParts`): a payment request always, a link to KaChat's site or another
     /// site only when you have a .kachat name (owner, 2026-11-24: the composer shows the post as
     /// it will look).
-    typealias InlinePreviews = (payment: KaChatInternalLink.Match?, payRequest: PaymentRequest?, hub: (match: KaChatInternalLink.Match, tab: AppTab)?, room: (match: KaChatInternalLink.Match, channel: String)?, site: KaChatSiteLink.Match?, web: KaPostLinkPreviewPolicy.Match?)
+    typealias InlinePreviews = (payment: KaChatInternalLink.Match?, payRequest: PaymentRequest?, hub: (match: KaChatInternalLink.Match, tab: AppTab)?, room: (match: KaChatInternalLink.Match, channel: String)?, kLink: KaChatInternalLink.Match?, site: KaChatSiteLink.Match?, web: KaPostLinkPreviewPolicy.Match?)
 
     /// The last `inlinePreviews` and what it was worked out from. `previewSource` only changes
     /// once typing pauses, but the four link matchers ran on every keystroke (audit P6). A box,
@@ -10974,13 +11041,13 @@ private struct KaPostComposerView: View {
     private final class InlinePreviewsMemo {
         var source: String?
         var hasName = false
-        var value: InlinePreviews = (nil, nil, nil, nil, nil, nil)
+        var value: InlinePreviews = (nil, nil, nil, nil, nil, nil, nil)
     }
     @State private var inlinePreviewsMemo = InlinePreviewsMemo()
 
     private var inlinePreviews: InlinePreviews {
         let source = previewSource
-        guard !source.isEmpty else { return (nil, nil, nil, nil, nil, nil) }
+        guard !source.isEmpty else { return (nil, nil, nil, nil, nil, nil, nil) }
         let me = WalletManager.shared.currentWallet?.publicAddress ?? ""
         let hasName = !me.isEmpty && KachatLive.identityName(me) != nil
         let memo = inlinePreviewsMemo
@@ -11001,6 +11068,7 @@ private struct KaPostComposerView: View {
         var request: PaymentRequest?
         var hub: (match: KaChatInternalLink.Match, tab: AppTab)?
         var room: (match: KaChatInternalLink.Match, channel: String)?
+        var kLink: KaChatInternalLink.Match?
         if let match = KaChatInternalLink.match(in: source) {
             switch match.link {
             case .paymentRequest(let r):
@@ -11010,7 +11078,8 @@ private struct KaPostComposerView: View {
                 hub = (match, tab)
             case .publicChatRoom(let channel):
                 room = (match, channel)
-            default: break
+            case .gift, .invite, .giftAsk, .profile, .kaPost:
+                kLink = match
             }
         }
         let site = hasName ? KaChatSiteLink.match(in: source) : nil
@@ -11020,7 +11089,7 @@ private struct KaPostComposerView: View {
             web = link
             KaPostLinkPreviewPolicy.markForPreview(link.url)
         }
-        return (payment, request, hub, room, site, web)
+        return (payment, request, hub, room, kLink, site, web)
     }
 
     /// A preview card with an x that takes its link out of the post.
@@ -11064,6 +11133,14 @@ private struct KaPostComposerView: View {
         }
         if let room = previews.room {
             removablePreview(PublicRoomLinkCard(channel: room.channel, interactive: false)) { removeFromText(room.match.matchedText) }
+        }
+        if let link = previews.kLink {
+            switch link.link {
+            case .gift(let gift): removablePreview(KaPostGiftCard(link: gift)) { removeFromText(link.matchedText) }
+            case .invite(let invite): removablePreview(KaPostInviteCard(link: invite)) { removeFromText(link.matchedText) }
+            case .giftAsk(let ask): removablePreview(KaPostGiftAskCard(link: ask)) { removeFromText(link.matchedText) }
+            default: removablePreview(KaChatInternalLinkCardView(match: link, txId: "", fillsWidth: true)) { removeFromText(link.matchedText) }
+            }
         }
         if let site = previews.site {
             removablePreview(LinkPreviewCardView(url: site.url, txId: "", fallbackText: site.matchedText, fillsWidth: true, tapShowsChoices: false)) { removeFromText(site.matchedText) }
