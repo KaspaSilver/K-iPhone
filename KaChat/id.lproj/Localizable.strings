@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "Hadiah masih sedang dikirim. Coba lagi sebentar lagi.";
 "Your gift's link is waiting in the chat you made it in." = "Tautan hadiahmu menunggu di obrolan tempat kamu membuatnya.";
-"This is the address you're paying. Pick another one to send from." = "Ini alamat yang kamu bayar. Pilih alamat lain untuk mengirim.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Alamat terlindungi kuantum tidak bisa membayar dirinya sendiri: pengiriman ini menaruh kuncinya di chain. Pilih alamat lain untuk mengirim.";
 "Switches the time period" = "Mengganti rentang waktu";

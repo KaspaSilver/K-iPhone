@@ -878,7 +878,7 @@ struct KaPostGiftAskCard: View {
     private var isOwn: Bool { link.address == WalletManager.shared.currentWallet?.publicAddress.lowercased() }
 
     var body: some View {
-        KaPostCovenantCard(icon: "hand.raised.fill", person: isOwn ? nil : link.address, eyebrow: "Gift Request Link",
+        KaPostCovenantCard(icon: "link", person: isOwn ? nil : link.address, eyebrow: "Gift Request Link",
                            title: KaPostCovenantCard.name(of: link.address, author: author, authorName: authorName)
                                ?? ContactsManager.shared.displayName(for: link.address),
                            detail: AppLocalization.string("New to K? Ask them for a gift."),

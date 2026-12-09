@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "מתנה עדיין נשלחת. נסו שוב בעוד רגע.";
 "Your gift's link is waiting in the chat you made it in." = "הקישור למתנה שלך ממתין בצ'אט שבו יצרת אותה.";
-"This is the address you're paying. Pick another one to send from." = "זו הכתובת שאליה אתה משלם. בחר כתובת אחרת לשליחה.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "כתובת מוגנת מפני קוונטים לא יכולה לשלם לעצמה: השליחה הזו חושפת את המפתח שלה בשרשרת. בחר כתובת אחרת לשליחה.";
 "Switches the time period" = "מחליף את פרק הזמן";

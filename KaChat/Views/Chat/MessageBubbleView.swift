@@ -1409,7 +1409,7 @@ struct KaChatInternalLinkCardView: View {
         case .hubSection(let tab): return tab.icon
         case .gift: return "gift.fill"
         case .invite: return "envelope.fill"
-        case .giftAsk: return "hand.raised.fill"
+        case .giftAsk: return "link"
         }
     }
 

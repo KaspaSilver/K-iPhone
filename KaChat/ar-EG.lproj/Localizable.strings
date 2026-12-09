@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "لسه في هدية بتتبعت. جرّب تاني بعد شوية.";
 "Your gift's link is waiting in the chat you made it in." = "لينك هديتك مستنيك في الشات اللي عملتها فيه.";
-"This is the address you're paying. Pick another one to send from." = "ده العنوان اللي إنت بتدفع له. اختار عنوان تاني تبعت منه.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "العنوان المحمي من الكمّ ما ينفعش يدفع لنفسه: الإرسال ده بيحط مفتاحه على السلسلة. اختار عنوان تاني تبعت منه.";
 "Switches the time period" = "بيغيّر الفترة الزمنية";

@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "Un regalo è ancora in invio. Riprova tra un momento.";
 "Your gift's link is waiting in the chat you made it in." = "Il link del tuo regalo ti aspetta nella chat in cui l'hai creato.";
-"This is the address you're paying. Pick another one to send from." = "Questo è l'indirizzo che stai pagando. Scegline un altro da cui inviare.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Un indirizzo protetto dai quanti non può pagare sé stesso: questo invio mette la sua chiave sulla catena. Scegline un altro da cui inviare.";
 "Switches the time period" = "Cambia il periodo di tempo";

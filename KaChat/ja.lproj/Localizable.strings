@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "ギフトをまだ送信中です。少ししてからもう一度お試しください。";
 "Your gift's link is waiting in the chat you made it in." = "ギフトのリンクは、作成したチャットに入っています。";
-"This is the address you're paying. Pick another one to send from." = "これは支払い先のアドレスです。送金元には別のアドレスを選んでください。";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "量子耐性アドレスは自分自身に支払えません。この送金でそのアドレスの鍵がチェーン上に公開されます。送金元には別のアドレスを選んでください。";
 "Switches the time period" = "期間を切り替えます";

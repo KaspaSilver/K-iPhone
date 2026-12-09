@@ -556,6 +556,8 @@ an address to my list if I explicitly added one"):
 - A forced invite look saves the book as seen only when the history shows every vanished coin spent.
 - A REST block time of 0 is `GiftRequestManager.when`, everywhere a date is filed (Waiting Period, invites).
 - K's own banners carry `k_account`, as pushes do.
+- Sending to yourself is allowed (owner, 2026-12-09; this audit's L7 had refused it), except a quantum-protected address
+  paying itself (`quantumPaysItself`): the send puts its key on chain.
 
 **Rules from the fifth 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-5.md):**
 - A panel's guard is set by its owner when it closes the panel, never by `onDisappear` (a tab switch fires it too). A send

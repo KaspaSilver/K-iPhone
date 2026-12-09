@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "A gift is still going out. Try again in a moment.";
 "Your gift's link is waiting in the chat you made it in." = "Your gift's link is waiting in the chat you made it in.";
-"This is the address you're paying. Pick another one to send from." = "This is the address you're paying. Pick another one to send from.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from.";
 "Switches the time period" = "Switches the time period";

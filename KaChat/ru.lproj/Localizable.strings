@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "Подарок ещё отправляется. Попробуйте ещё раз через минуту.";
 "Your gift's link is waiting in the chat you made it in." = "Ссылка на подарок ждёт в чате, где вы его создали.";
-"This is the address you're paying. Pick another one to send from." = "Это адрес, на который вы платите. Выберите другой для отправки.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Адрес с защитой от квантовых атак не может платить сам себе: эта отправка раскрывает его ключ в сети. Выберите другой для отправки.";
 "Switches the time period" = "Переключает период";

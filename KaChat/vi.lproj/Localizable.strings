@@ -4070,5 +4070,5 @@
 /* audit 2026-12-08-6 */
 "A gift is still going out. Try again in a moment." = "Một món quà vẫn đang được gửi. Hãy thử lại sau giây lát.";
 "Your gift's link is waiting in the chat you made it in." = "Liên kết quà của bạn đang chờ trong cuộc trò chuyện nơi bạn tạo nó.";
-"This is the address you're paying. Pick another one to send from." = "Đây là địa chỉ bạn đang thanh toán. Hãy chọn địa chỉ khác để gửi.";
+"A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from." = "Địa chỉ được bảo vệ lượng tử không thể tự thanh toán cho chính nó: lần gửi này đưa khóa của nó lên chuỗi. Hãy chọn địa chỉ khác để gửi.";
 "Switches the time period" = "Chuyển khoảng thời gian";

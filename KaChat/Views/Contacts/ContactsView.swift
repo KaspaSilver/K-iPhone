@@ -1744,7 +1744,7 @@ struct WithdrawKaspaView: View {
         SendStepScreen(title: Text(LocalizedStringKey(screenTitle)),
                        onBack: backStep(from: .from).map { back in { go(to: back) } },
                        onCancel: { close() },
-                       canContinue: !(choosingFrom && source == .chatting) && !sendsToItself, compact: inlineChat) {
+                       canContinue: !(choosingFrom && source == .chatting) && !quantumPaysItself, compact: inlineChat) {
             go(to: .amount)
         } content: {
             ScrollView {
@@ -1759,8 +1759,8 @@ struct WithdrawKaspaView: View {
                             choosingFrom = true
                         }
                     }
-                    if sendsToItself {
-                        Text("This is the address you're paying. Pick another one to send from.")
+                    if quantumPaysItself {
+                        Text("A quantum-protected address can't pay itself: this send puts its key on chain. Pick another one to send from.")
                             .font(.footnote)
                             .foregroundColor(.orange)
                     }
@@ -2169,17 +2169,14 @@ struct WithdrawKaspaView: View {
         // the exact amount is what's sent; the field shows it in whichever unit it is in
         amountInput = request.amountText
         _ = fiatAmountState.setMaxSompi(request.amountSompi, priceInCurrency: priceModel.currentPriceUsd)
-        // a request to the Chatting Address itself (kUSDT's top-up there): it can't be paid from there, so From starts on
-        // the list (audit 2026-12-08-6 L7)
-        if source == .chatting, lockedSource == nil,
-           request.address.lowercased() == WalletManager.shared.currentWallet?.publicAddress.lowercased() {
-            choosingFrom = true
-        }
     }
 
-    /// From is the address being paid: a send to itself, a fee for nothing (audit 2026-12-08-6 L7).
-    private var sendsToItself: Bool {
-        guard let from = source.address?.lowercased() else { return false }
+    /// Sending to yourself is allowed (owner, 2026-12-09; the sixth 12-08 audit's L7 had refused it as a fee for
+    /// nothing), except a quantum-protected address paying itself: the send puts its key on chain, so what came back
+    /// would sit on an exposed key.
+    private var quantumPaysItself: Bool {
+        guard let index = source.spendingIndex, WalletManager.isQuantumIndex(index),
+              let from = source.address?.lowercased() else { return false }
         return from == effectiveAddress.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
