@@ -1189,6 +1189,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             let userInfo = response.notification.request.content.userInfo
             let payload = userInfo["payload"] as? String
             let pot = (userInfo["address"] as? String)?.lowercased()
+            let txId = userInfo["tx_id"] as? String
             Task { @MainActor in
                 // a cold start: the account loads first, its tabs settle, then the key is read (audit 2026-12-08-6 L29)
                 var waited = false
@@ -1206,8 +1207,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
                     guard let payload, let pot, let key = WalletManager.shared.getPrivateKey() else { return nil }
                     return GiftRequestNote.open(payloadHex: payload, privateKey: key, pot: pot)?.a.lowercased()
                 }()
-                // the pot now; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
-                await GiftRequestManager.shared.refresh(force: true, scansGifts: false)
+                // the pot now, and again until the REST API lists the request (it often does seconds after the push),
+                // up to 25 seconds here; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
+                await GiftRequestManager.shared.waitForRequest(txId: txId, upTo: 25)
                 // somewhere else by now, or another account: left where they are (L29)
                 guard WalletManager.shared.currentWallet?.publicAddress == account, GiftLinkWatch.Place.now == here else { return }
                 if let asker, ChatService.shared.conversations.contains(where: { $0.contact.address.lowercased() == asker }) {

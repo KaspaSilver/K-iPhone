@@ -880,6 +880,59 @@ final class GiftRequestManager: ObservableObject {
         }
     }
 
+    /// Reads of a request a push named, by its transaction id: one at a time per request.
+    private var following: [String: Task<Bool, Never>] = [:]
+
+    /// Whether the request `txId` is read (listed, or deleted here).
+    func knows(_ txId: String) -> Bool {
+        let id = txId.lowercased()
+        return deletedSet.contains(id) || requests.contains { $0.id.lowercased() == id }
+    }
+
+    /// A request a `gift_request` push named, read until the pot's history has it (owner, 2026-12-09: the push came,
+    /// tapping it did nothing, and the request showed only after K was restarted). The push comes once the request is
+    /// accepted, and the Kaspa REST API often lists it seconds later, so a single read right then found nothing and
+    /// the next one was two minutes off. Reads again after 3, 5, 8, 15, 30, 60 and 120 seconds, stopping once it's in.
+    @discardableResult
+    func follow(txId: String?) async -> Bool {
+        guard let id = txId?.lowercased(), !id.isEmpty else {
+            await refresh(force: true, scansGifts: false)
+            return false
+        }
+        if knows(id) { return true }
+        if let task = following[id] { return await task.value }
+        let account = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        let task = Task { @MainActor () -> Bool in
+            for wait in [0, 3, 5, 8, 15, 30, 60, 120] as [UInt64] {
+                if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+                guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == account else { return false }
+                await self.refresh(force: true, scansGifts: false)
+                if self.knows(id) { return true }
+            }
+            AppLog.log("[GiftRequests] a pushed request was never found in the pot's history")
+            return false
+        }
+        following[id] = task
+        let found = await task.value
+        following[id] = nil
+        return found
+    }
+
+    /// A tapped request's notification: waits for `follow` to find it, at most `seconds`, so its chat can open. The
+    /// reads go on past that (a limit on a wait is never a task group around the task, which waits for both).
+    func waitForRequest(txId: String?, upTo seconds: Double) async {
+        guard let id = txId?.lowercased(), !id.isEmpty else {
+            await refresh(force: true, scansGifts: false)
+            return
+        }
+        let reading = Task { await self.follow(txId: id) }
+        let deadline = Date().addingTimeInterval(seconds)
+        while !knows(id), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        _ = reading
+    }
+
     /// The pot's coins, then any request not read yet. `force` reads again within the half minute.
     /// `scansGifts`: a forced read also looks for gifts at once; the Referral Link screen's beat reads the pot without it,
     /// so the 10-minute rule for people's histories holds (audit 2026-12-08-3 L20).

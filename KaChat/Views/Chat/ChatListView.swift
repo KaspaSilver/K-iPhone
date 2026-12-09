@@ -639,7 +639,11 @@ struct ChatListView: View {
     /// tab is showing. Anything else waits for the list (or the tab) to appear.
     private var pendingChatCanOpen: Bool {
         if showContacts || contactsClosing { return false }
-        if shouldUseSplitLayout || listOnScreen || selectedContact != nil { return true }
+        if shouldUseSplitLayout || selectedContact != nil { return true }
+        // the list on screen, once the tab switch that brought it up has settled (owner, 2026-12-09: a bell row tapped on
+        // Profile pushed the chat on the list's first turn, mid switch, and the phone showed a blank chat screen); the
+        // settle runs this again
+        if listOnScreen { return chatsTabSettled }
         if selectedGroup != nil || selectedPublicRoom != nil { return chatsTabSettled }
         return false
     }

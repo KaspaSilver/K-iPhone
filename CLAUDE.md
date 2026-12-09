@@ -1929,7 +1929,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   fail). On in every build since 2026-12-05 (owner: mainnet, while K is in TestFlight; `GiftRequests.isPreview` is the one switch), in
   all 19 languages. The site serves `/ask/` (links repo 47e73cd). Histories and the Explorer call a request Gift Request
   (`CovenantReader`). With K closed, the push service sends `gift_request` for the pot (`gift_request_pots`, registered once the pot
-  held Kaspa; indexer docs/GIFT_REQUEST_PUSH.md, open); a tap opens Gift Requests (`GiftRequestRoute`). A gift or invite opened
+  held Kaspa; indexer docs/GIFT_REQUEST_PUSH.md, open); a tap opens the asker's chat. The push comes once the request is
+  accepted, often before the REST API lists it, so K reads the pot again until the push's `tx_id` is in (owner, 2026-12-09:
+  `GiftRequestManager.follow`, 3 s to 2 minutes; a tap waits up to 25 s, `waitForRequest`), never once and then two minutes later. A gift or invite opened
   (thread `gifts`, and its bell row) opens Kaspa Gifts (`GiftsRoute`); every Wallet route clears what's pushed (`clearPushed`). An invite
   paid back to the shared pot is never announced as opened (`shared_invite_pot_v1`). The sign-in screen shows a waiting gift, invite or
   gift request link as a solid teal card (`LinkWaitingCard`, owner 2026-12-05: the tinted line could be missed). An account made in the

@@ -1480,8 +1480,10 @@ final class PushNotificationManager: ObservableObject {
         }
         // someone asked this account for a gift: the list reads it now
         if (userInfo["type"] as? String) == "gift_request" {
-            // the pot now; people's histories keep their 10-minute rule (audit 2026-12-08-4 L10)
-            Task { @MainActor in await GiftRequestManager.shared.refresh(force: true, scansGifts: false) }
+            // the pot now, and again until the REST API lists it (`follow`); people's histories keep their 10-minute
+            // rule (audit 2026-12-08-4 L10)
+            let txId = userInfo["tx_id"] as? String
+            Task { @MainActor in await GiftRequestManager.shared.follow(txId: txId) }
             return true
         }
 
