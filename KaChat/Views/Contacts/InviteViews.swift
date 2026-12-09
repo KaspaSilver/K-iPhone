@@ -51,7 +51,7 @@ struct InvitesView: View {
         }
         .panelNotice("Couldn't Make an Invite", $problem)
         .panelQuestion("Shared Pot", note: AppLocalization.string("Every invite comes out of it. Anyone can add to it, and the network lets nothing out of it but invites: one a week for each username, up to 5 saved. An invite nobody opens in 30 days goes back. Renewing, listing or moving a username starts its count over."),
-                       isPresented: $asksAboutPot, choices: [.init(title: "OK", icon: "checkmark")])
+                       isPresented: $asksAboutPot, choices: potChoices)
         .interactiveDismissDisabled(manager.isMaking)
         .task {
             manager.load()
@@ -96,6 +96,15 @@ struct InvitesView: View {
         }
         guard let next = manager.nextDate else { return what }
         return what + "\n" + String(format: AppLocalization.string("The next one comes %@."), KaspaGiftText.shortDay(UInt64(max(0, next.timeIntervalSince1970) * 1000)))
+    }
+
+    /// The pot's address in the chosen explorer (owner, 2026-12-09), then OK.
+    private var potChoices: [FloatingActionMenu.Item] {
+        var items: [FloatingActionMenu.Item] = []
+        if let address = manager.potAddress, let url = AppSettings.load().kaspaExplorer.addressURL(for: address) {
+            items.append(.init(title: "View in Explorer", icon: "globe") { UIApplication.shared.open(url) })
+        }
+        return items + [.init(title: "OK", icon: "checkmark")]
     }
 
     private var pot: some View {
