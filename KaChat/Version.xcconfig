@@ -51,8 +51,8 @@ KACHAT_BUILD_NUMBER = $(CURRENT_PROJECT_VERSION)
 // YES for the App Store release (owner, 2026-11-27): About shows plain "5.4".
 KACHAT_IS_RELEASE = YES
 CURRENT_PROJECT_VERSION = 202607032579
-// 5.4 is on the App Store; what's built now is 5.5 (owner, 2026-11-30)
-MARKETING_VERSION = 5.5
+// 5.5 is on the App Store; what's built now is the 5.5.1 bug fix (owner, 2026-12-09)
+MARKETING_VERSION = 5.5.1
 
 // Required for `agvtool` (used by ci_scripts/ci_pre_xcodebuild.sh) to be able to write
 // CURRENT_PROJECT_VERSION for every target - without this, agvtool fails with "not using

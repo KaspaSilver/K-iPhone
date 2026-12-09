@@ -6082,7 +6082,16 @@ struct KaPostsView: View {
             let postId = post.id
             guard Self.tipPriceWaits.insert(postId).inserted else { return }
             Task { @MainActor in
-                let record = await KaPostChainReader.fetch(txId: remoteId)
+                var record = await KaPostChainReader.fetch(txId: remoteId)
+                // One slow or failed read, or a post the REST API hasn't indexed yet, would
+                // refuse the tip: read once more after a short pause (K Android 5.5.1). An author
+                // that doesn't match is refused at once, with no second read.
+                if record == nil {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    if WalletManager.shared.currentWallet?.publicAddress == tipOwner, KaPostsFeature.isEnabled {
+                        record = await KaPostChainReader.fetch(txId: remoteId)
+                    }
+                }
                 Self.tipPriceWaits.remove(postId)
                 guard WalletManager.shared.currentWallet?.publicAddress == tipOwner,
                       KaPostsFeature.isEnabled else { return }

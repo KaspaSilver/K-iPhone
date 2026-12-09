@@ -820,31 +820,42 @@ private struct PortfolioRangePicker: View {
         ("1D", 1), ("1W", 7), ("1M", 30), ("3M", 90), ("YTD", PortfolioViewModel.yearToDateDays), ("1Y", 365), ("All", 0)
     ]
 
-    /// The cycle button, as every time switch in K: time frames are never a row of pills (owner, 2026-12-08; audit
-    /// 2026-12-08-4 L29).
+    /// The pick only while it's the range shown: the other screen's picker may have moved it (audit 2026-12-08-6 L38).
+    private var shown: Int {
+        if let picked, ranges.indices.contains(picked), ranges[picked].days == viewModel.priceRangeDays { return picked }
+        return ranges.lastIndex(where: { $0.days == viewModel.priceRangeDays }) ?? ranges.count - 1
+    }
+
+    /// A row of buttons, every time frame in view (owner, 2026-12-09: these two charts only; everywhere else in K a time
+    /// switch is a cycle button). Each range's points are kept once loaded, so a tap shows its chart at once.
     var body: some View {
-        HStack {
-            Spacer()
-            // by position, not day count: YTD can equal 7, 30 or 90 days, and the cycle looped (audit 2026-12-08-5 L32)
-            CycleCapsuleButton(options: Array(ranges.indices),
-                               selection: Binding(get: {
-                                   // the pick only while it's the range shown: the other screen's picker may have moved
-                                   // it (audit 2026-12-08-6 L38)
-                                   if let picked, ranges.indices.contains(picked), ranges[picked].days == viewModel.priceRangeDays {
-                                       return picked
-                                   }
-                                   return ranges.lastIndex(where: { $0.days == viewModel.priceRangeDays }) ?? ranges.count - 1
-                               }, set: { index in
-                                   picked = index
-                                   onChange()
-                                   viewModel.setPriceRangeDays(ranges[index].days)
-                               }),
-                               title: { ranges[$0].label },
-                               hint: "Switches the time period")
-            Spacer()
+        HStack(spacing: 8) {
+            // by position, not day count: YTD can equal 7, 30 or 90 days (audit 2026-12-08-5 L32)
+            ForEach(ranges.indices, id: \.self) { index in
+                let isOn = index == shown
+                Button {
+                    Haptics.impact(.light)
+                    picked = index
+                    onChange()
+                    // the range shown tapped again asks for it again, so a chart that didn't load can be retried (L38)
+                    viewModel.setPriceRangeDays(ranges[index].days)
+                } label: {
+                    Text(LocalizedStringKey(ranges[index].label))
+                        .font(.subheadline).fontWeight(.semibold)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(isOn ? Color.accentColor.opacity(0.2) : Color.clear)
+                        .foregroundColor(isOn ? .accentColor : .secondary)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
         }
-        // a range whose chart didn't load is asked for again each time this shows: the cycle always moves on, so a tap
-        // can't retry it (L38)
+        // a range whose chart didn't load is asked for again each time this shows (L38)
         .onAppear { viewModel.setPriceRangeDays(viewModel.priceRangeDays) }
     }
 }

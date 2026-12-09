@@ -574,7 +574,8 @@ an address to my list if I explicitly added one"):
 - Nothing closes a sheet that can't be swiped away (`TabSheets.canClose`), Posts' routes included.
 - A screen with sheets of its own closes them on routes: `.closesOnRoute { … }` with each sheet's state. Add it to any new
   screen with sheets.
-- Time frames are a cycle button or a choice step, never a row of pills or segments.
+- Time frames are a cycle button or a choice step, never a row of pills or segments, except Portfolio's two charts (KAS Price,
+  Value Over Time): a row of buttons, every range in view (owner, 2026-12-09, `PortfolioRangePicker`).
 
 **Rules from the third 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-3.md):**
 - A fee said yes to isn't asked about again at Send (`acceptedTextFeeSompi`); "Use It" from Send sends. Ask before the
