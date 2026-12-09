@@ -120,6 +120,7 @@
 		E810FA122D4C00010000000B /* PassphraseOptionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810FA112D4C00010000000B /* PassphraseOptionView.swift */; };
 		E810FB122D4C00010000000B /* SeedPhraseKeyboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810FB112D4C00010000000B /* SeedPhraseKeyboardView.swift */; };
 		E83000012D4C000200000006 /* OpusBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = E83000032D4C000200000008 /* OpusBridge.m */; };
+		KOBJCEXC000100000001 /* ObjCException.m in Sources */ = {isa = PBXBuildFile; fileRef = KOBJCEXC000100000003 /* ObjCException.m */; };
 		E8F100122D4C0001000000FF /* Toast.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F100112D4C0001000000FF /* Toast.swift */; };
 		E8F100152D4C0001000001FF /* QRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F100142D4C0001000001FF /* QRScannerView.swift */; };
 		E8F1A0032F4B000100000003 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8F1A0042F4B000100000004 /* Haptics.swift */; };
@@ -463,6 +464,8 @@
 		E810FB112D4C00010000000B /* SeedPhraseKeyboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedPhraseKeyboardView.swift; sourceTree = "<group>"; };
 		E83000022D4C000200000007 /* OpusBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = OpusBridge.h; sourceTree = "<group>"; };
 		E83000032D4C000200000008 /* OpusBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = OpusBridge.m; sourceTree = "<group>"; };
+		KOBJCEXC000100000002 /* ObjCException.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ObjCException.h; sourceTree = "<group>"; };
+		KOBJCEXC000100000003 /* ObjCException.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ObjCException.m; sourceTree = "<group>"; };
 		E83000042D4C000200000009 /* KaChat-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "KaChat-Bridging-Header.h"; sourceTree = "<group>"; };
 		E8F100112D4C0001000000FF /* Toast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Toast.swift; sourceTree = "<group>"; };
 		E8F100142D4C0001000001FF /* QRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QRScannerView.swift; sourceTree = "<group>"; };
@@ -1025,6 +1028,8 @@
 				CH0001A0000000000000001 /* ChessEngine.swift */,
 				E83000022D4C000200000007 /* OpusBridge.h */,
 				E83000032D4C000200000008 /* OpusBridge.m */,
+				KOBJCEXC000100000002 /* ObjCException.h */,
+				KOBJCEXC000100000003 /* ObjCException.m */,
 				SECV00010001000000000001 /* SecureView.swift */,
 				A91062000000000000000002 /* AppLog.swift */,
 				CFMT00010001000000000001 /* CurrencyFormat.swift */,
@@ -1790,6 +1795,7 @@
 				CFMT00010001000000000002 /* CurrencyFormat.swift in Sources */,
 				KFAS00010001000000000002 /* KaspaFiatAmountState.swift in Sources */,
 				E83000012D4C000200000006 /* OpusBridge.m in Sources */,
+				KOBJCEXC000100000001 /* ObjCException.m in Sources */,
 				F5A71C3C1061AA2FFE3F837F /* KaChatTransactionBuilder.swift in Sources */,
 				KFPOLICY000100010001 /* KaspaFeePolicy.swift in Sources */,
 				B2B2B2B20001000100000001 /* Blake2b.swift in Sources */,

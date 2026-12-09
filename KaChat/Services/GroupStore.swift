@@ -526,6 +526,14 @@ final class GroupStore {
     /// setting, the same cutoff `MessageStore.applyRetention` uses for 1:1 chats. Off the main
     /// thread. The groups themselves and the seen message ids stay (see `claimMessageId`).
     func applyRetentionInBackground(_ retention: MessageRetention) async {
+        guard retention.days != nil else { return }
+        // As `MessageStore.applyRetentionInBackground`: never on a launch iOS made in the background.
+        guard await AppActiveGate.isActive else {
+            await AppActiveGate.whenActive(key: "group-retention") { [weak self] in
+                await self?.applyRetentionInBackground(AppSettings.load().messageRetention)
+            }
+            return
+        }
         guard isLoaded, let days = retention.days else { return }
         let cutoffMs = Int64(Date().addingTimeInterval(TimeInterval(-days * 86_400)).timeIntervalSince1970 * 1000)
         let viewContext = self.viewContext
@@ -536,14 +544,21 @@ final class GroupStore {
                     fetch.predicate = NSPredicate(format: "blockTime < %lld", cutoffMs)
                     let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
                     deleteRequest.resultType = .resultTypeObjectIDs
-                    do {
-                        let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
-                        let objectIds = result?.result as? [NSManagedObjectID] ?? []
-                        if !objectIds.isEmpty {
-                            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [viewContext])
-                        }
-                    } catch {
-                        AppLog.log("[GroupStore] Failed to apply retention: %@", error.localizedDescription)
+                    var result: NSBatchDeleteResult?
+                    var failure: Error?
+                    if let exception = KCatchObjCException({
+                        do { result = try context.execute(deleteRequest) as? NSBatchDeleteResult } catch { failure = error }
+                    }) {
+                        AppLog.log("[GroupStore] Retention skipped, the store refused: %@", exception.reason ?? exception.name.rawValue)
+                        break
+                    }
+                    if let failure {
+                        AppLog.log("[GroupStore] Failed to apply retention: %@", failure.localizedDescription)
+                        continue
+                    }
+                    let objectIds = result?.result as? [NSManagedObjectID] ?? []
+                    if !objectIds.isEmpty {
+                        NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [viewContext])
                     }
                 }
                 continuation.resume()

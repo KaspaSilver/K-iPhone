@@ -1601,6 +1601,14 @@ of these pages, not in a row of its own on Settings:
 - **Storage**: message retention, Cache & Photos, chat history export / import, Nextcloud, Wipe and re-sync.
 - **Advanced** (`AdvancedSettingsPage`; its string key is "Advanced Settings", "Advanced" alone being a skill level elsewhere):
   Connection Settings, Kaspa Explorer, Diagnostics, Testnet.
+  Diagnostics' file is `K-diagnostics-<time>.zip` (owner, 2026-12-09; "kasia-diagnostics" before). iOS gives an app its system log for
+  the running process only, so `CrashCapture` (AppLog.swift, started first in `KaChatApp.init`) keeps what a crash needs: every `AppLog`
+  line in a log across launches (`log-history.txt`, 3 MB at most), a crash signal's or uncaught exception's stack with the binary's
+  UUID and load address, and MetricKit's crash and hang reports (`crashes/`, the newest 20).
+  The first crash it explained (build 96, 2026-12-09): Message Retention's batch delete on a launch iOS made in the background, phone locked;
+  Core Data raised "never successfully opened the database", an exception Swift can't catch. Retention (both stores) now waits for K to be
+  active (`AppActiveGate.whenActive`) and its delete runs inside `KCatchObjCException` (ObjCException.m). Store housekeeping that can wait
+  should do the same.
 - **Help & About**: the guides, then version, support and the legal pages.
 
 Under them, **Donate to K** (owner, 2026-12-02, mainnet only): Send Kaspa filled in with @kdigitalfreedom's address, which is

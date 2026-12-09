@@ -36,6 +36,8 @@ struct KaChatApp: App {
     private let activeResyncDebounce: TimeInterval = 15
 
     init() {
+        // First, so a crash anywhere after it is kept for Diagnostics.
+        CrashCapture.start()
         // A Testnet/Mainnet switch chosen in Settings takes effect here, before any service
         // reads the settings, so the whole app starts on one network (IOS-002).
         PendingNetworkSwitch.applyAtLaunch()

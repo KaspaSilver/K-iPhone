@@ -4,6 +4,7 @@ import CryptoKit
 import OSLog
 #if canImport(SQLite3)
 import SQLite3
+import UIKit
 #endif
 
 struct StoredMessage {
@@ -1540,7 +1541,17 @@ final class MessageStore {
     /// a private queue so the awaiting main actor only suspends. (The internal caller at the
     /// message-store-sync path already passes its own background `context:` and stays sync.)
     func applyRetentionInBackground(_ retention: MessageRetention) async {
-        guard ensureStoreLoaded(), retention.days != nil else { return }
+        guard retention.days != nil else { return }
+        // Never on a launch iOS made in the background: there, with the phone locked, the store
+        // couldn't be opened and Core Data's exception ended K (owner's crash report, 2026-12-09).
+        // It runs when K is next opened, with the setting as it is then.
+        guard await AppActiveGate.isActive else {
+            await AppActiveGate.whenActive(key: "message-retention") { [weak self] in
+                await self?.applyRetentionInBackground(AppSettings.load().messageRetention)
+            }
+            return
+        }
+        guard ensureStoreLoaded() else { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             container.performBackgroundTask { context in
                 _ = self.applyRetention(retention, in: context)
@@ -1573,15 +1584,23 @@ final class MessageStore {
             let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
             deleteRequest.resultType = .resultTypeObjectIDs
 
-            do {
-                let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
-                let objectIds = result?.result as? [NSManagedObjectID] ?? []
-                didDelete = !objectIds.isEmpty
-                if !objectIds.isEmpty {
-                    NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
-                }
-            } catch {
-                self.logInfo("[MessageStore] Failed to apply retention: \(error)")
+            var result: NSBatchDeleteResult?
+            var failure: Error?
+            // Core Data raises an exception, not an error, for a store it can't open; caught, retention just waits for next time.
+            if let exception = KCatchObjCException({
+                do { result = try context.execute(deleteRequest) as? NSBatchDeleteResult } catch { failure = error }
+            }) {
+                self.logInfo("[MessageStore] Retention skipped, the store refused: \(exception.name.rawValue) \(exception.reason ?? "")")
+                return
+            }
+            if let failure {
+                self.logInfo("[MessageStore] Failed to apply retention: \(failure)")
+                return
+            }
+            let objectIds = result?.result as? [NSManagedObjectID] ?? []
+            didDelete = !objectIds.isEmpty
+            if !objectIds.isEmpty {
+                NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
             }
         }
         return didDelete
@@ -2676,4 +2695,31 @@ final class CDSyncMarker: NSManagedObject {
 
     @NSManaged var walletAddress: String
     @NSManaged var updatedAt: Date?
+}
+
+/// Housekeeping that must wait for K to be open: a launch iOS makes in the background (a push, a background task)
+/// may find the phone locked, and Core Data stores can't always be opened then.
+@MainActor
+enum AppActiveGate {
+    private static var waiting: [String: () async -> Void] = [:]
+    private static var observer: NSObjectProtocol?
+
+    static var isActive: Bool { UIApplication.shared.applicationState == .active }
+
+    /// Runs `work` the next time K becomes active; one per key, the latest wins.
+    static func whenActive(key: String, _ work: @escaping () async -> Void) {
+        waiting[key] = work
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                let jobs = Array(waiting.values)
+                waiting.removeAll()
+                if let observer { NotificationCenter.default.removeObserver(observer) }
+                observer = nil
+                for job in jobs { Task { await job() } }
+            }
+        }
+    }
 }

@@ -1106,7 +1106,7 @@ struct DiagnosticsSettingsPage: View {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let timestamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let folderName = "kasia-diagnostics-\(timestamp)"
+        let folderName = "K-diagnostics-\(timestamp)"
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(folderName, isDirectory: true)
         let zipURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(folderName).zip")
 
@@ -1130,10 +1130,12 @@ struct DiagnosticsSettingsPage: View {
             let logsURL = tempDir.appendingPathComponent("app.log")
             try logData.write(to: logsURL, options: .atomic)
 
+            // The log across launches and the crash reports: app.log is this run only.
+            let kept = await Task.detached(priority: .userInitiated) { CrashCapture.exportFiles() }.value
             let zipFiles = [
                 SimpleZipWriter.FileEntry(name: "diagnostics.json", data: data),
                 SimpleZipWriter.FileEntry(name: "app.log", data: logData)
-            ]
+            ] + kept.map { SimpleZipWriter.FileEntry(name: $0.name, data: $0.data) }
             try SimpleZipWriter.createZip(at: zipURL, files: zipFiles)
             diagnosticsArchiveURL = zipURL
             showDiagnosticsShareSheet = true
