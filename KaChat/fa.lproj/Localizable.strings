@@ -119,7 +119,6 @@
 "Last Message" = "آخرین پیام";
 "Last Sync" = "آخرین همگام‌سازی";
 "Latency" = "تاخیر";
-"Let's walk through the basics so you're ready to send your first message." = "بیایید اصول اولیه را مرور کنیم تا برای ارسال اولین پیام خود آماده باشید.";
 "Listed" = "فهرست شده است";
 "Loading..." = "در حال بارگذاری...";
 "Log Out" = "خروج";
@@ -254,7 +253,6 @@
 "Voice message" = "پیام صوتی";
 "Website" = "وب‌سایت";
 "Welcome Guide" = "راهنمای خوش‌آمدگویی";
-"Welcome to K" = "به K خوش آمدید";
 "Wipe and re-sync incoming messages" = "پاک کردن و همگام‌سازی مجدد پیام‌های ورودی";
 "X handle" = "دسته X";
 "fee: -- KAS" = "کارمزد: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "آن را مثل شماره تلفن خود در K در نظر بگیرید.";
 "How People Reach You" = "چطور به شما پیام می‌دهند";
 "Share this address and people can message you. Only you can read what they send." = "این آدرس را به اشتراک بگذارید تا بتوانند به شما پیام بدهند. فقط شما می‌توانید پیام‌ها را بخوانید.";
-"Paying for Messages" = "هزینه پیام‌ها";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "هر پیامی که می‌فرستید مقدار بسیار کمی Kaspa از این آدرس برمی‌دارد. ۱ Kaspa برای حدود ۵۰۰ پیام کافی است.";
-"What Others Can See" = "دیگران چه می‌بینند";
 "Say anything to the bot to get started." = "برای شروع هر چیزی به ربات بگویید.";
 "Requested for payment" = "درخواست پرداخت";
 "Delete Chat?" = "گفتگو حذف شود؟";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "%lld آدرس با موجودی یا نام کاربری پیدا شد.";
 "Contains username" = "شامل نام کاربری";
 "Use for chatting and acquiring usernames." = "برای گفت‌وگو و گرفتن نام کاربری استفاده کنید.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "همه می‌توانند این آدرس و موجودی‌اش را در شبکه‌ی Kaspa ببینند، اما نمی‌توانند پیام‌هایتان را بخوانند. فقط برای گفت‌وگو و نام‌های کاربری از آن استفاده کنید.";
 "Search for the name you want in the Usernames tab, then claim it." = "نامی را که می‌خواهید در زبانه‌ی نام‌های کاربری جست‌وجو کنید، سپس آن را بگیرید.";
 "Your names are in Wallet > Your Usernames." = "نام‌های شما در کیف پول > نام‌های کاربری شما هستند.";
 "Claim your name in the Usernames tab whenever you're ready." = "هر وقت آماده بودید، نامتان را در زبانه‌ی نام‌های کاربری بگیرید.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "کارمزدی که می‌پردازید به استخراج‌کنندگانی می‌رسد که شبکه را ایمن نگه می‌دارند.";
 "A Little Goes a Long Way" = "کمی هم خیلی کار می‌کند";
 "5 Kaspa lets you send around 2,500 messages." = "با ۵ کسپا می‌توانید حدود ۲٬۵۰۰ پیام بفرستید.";
-"How Your Address Works" = "نشانی شما چطور کار می‌کند";
-"Two things worth knowing about it." = "دو نکته که بهتر است درباره‌اش بدانید.";
 "Bot" = "ربات";
 "Bot: %@" = "ربات: %@";
 "Claim, buy and sell usernames." = "نام‌های کاربری را ثبت کنید، بخرید و بفروشید.";

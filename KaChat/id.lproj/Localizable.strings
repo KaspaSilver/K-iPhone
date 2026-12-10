@@ -119,7 +119,6 @@
 "Last Message" = "Pesan Terakhir";
 "Last Sync" = "Sinkronisasi Terakhir";
 "Latency" = "Latensi";
-"Let's walk through the basics so you're ready to send your first message." = "Mari pelajari dasar-dasarnya agar Anda siap mengirim pesan pertama.";
 "Listed" = "Terdaftar";
 "Loading..." = "Memuat...";
 "Log Out" = "Keluar";
@@ -254,7 +253,6 @@
 "Voice message" = "Pesan suara";
 "Website" = "Situs Web";
 "Welcome Guide" = "Panduan Selamat Datang";
-"Welcome to K" = "Selamat Datang di K";
 "Wipe and re-sync incoming messages" = "Hapus bersih dan sinkronkan ulang pesan masuk";
 "X handle" = "Handle X";
 "fee: -- KAS" = "biaya: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Anggap saja ini nomor telepon Anda di K.";
 "How People Reach You" = "Cara orang menghubungi Anda";
 "Share this address and people can message you. Only you can read what they send." = "Bagikan alamat ini agar orang bisa mengirim pesan kepada Anda. Hanya Anda yang bisa membaca isinya.";
-"Paying for Messages" = "Membayar pesan";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Setiap pesan yang Anda kirim memakai sedikit sekali Kaspa dari alamat ini. 1 Kaspa cukup untuk sekitar 500 pesan.";
-"What Others Can See" = "Yang bisa dilihat orang lain";
 "Say anything to the bot to get started." = "Katakan apa saja ke bot untuk memulai.";
 "Requested for payment" = "Meminta pembayaran";
 "Delete Chat?" = "Hapus Obrolan?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Ditemukan %lld alamat dengan saldo atau nama pengguna.";
 "Contains username" = "Mengandung nama pengguna";
 "Use for chatting and acquiring usernames." = "Gunakan untuk mengobrol dan mendapatkan nama pengguna.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Siapa pun dapat melihat alamat ini dan saldonya di jaringan Kaspa, tetapi tidak dapat membaca pesan Anda. Gunakan hanya untuk mengobrol dan nama pengguna.";
 "Search for the name you want in the Usernames tab, then claim it." = "Cari nama yang Anda inginkan di tab Nama Pengguna, lalu klaim.";
 "Your names are in Wallet > Your Usernames." = "Nama Anda ada di Dompet > Nama Pengguna Anda.";
 "Claim your name in the Usernames tab whenever you're ready." = "Klaim nama Anda di tab Nama Pengguna kapan pun Anda siap.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "Biaya yang Anda bayar diberikan kepada penambang, yang mengamankan jaringan.";
 "A Little Goes a Long Way" = "Sedikit Sudah Cukup Banyak";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cukup untuk mengirim sekitar 2.500 pesan.";
-"How Your Address Works" = "Cara Kerja Alamatmu";
-"Two things worth knowing about it." = "Dua hal yang perlu kamu ketahui.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Klaim, beli, dan jual nama pengguna.";

@@ -119,7 +119,6 @@
 "Last Message" = "الرسالة الأخيرة";
 "Last Sync" = "آخر مزامنة";
 "Latency" = "زمن الاستجابة";
-"Let's walk through the basics so you're ready to send your first message." = "دعنا نستعرض الأساسيات حتى تكون جاهزًا لإرسال رسالتك الأولى.";
 "Listed" = "مدرج";
 "Loading..." = "جاري التحميل...";
 "Log Out" = "تسجيل الخروج";
@@ -254,7 +253,6 @@
 "Voice message" = "رسالة صوتية";
 "Website" = "الموقع الإلكتروني";
 "Welcome Guide" = "دليل الترحيب";
-"Welcome to K" = "مرحبًا بك في K";
 "Wipe and re-sync incoming messages" = "مسح وإعادة مزامنة الرسائل الواردة";
 "X handle" = "مقبض X";
 "fee: -- KAS" = "الرسوم: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "اعتبره رقم هاتفك على K.";
 "How People Reach You" = "كيف يصل إليك الآخرون";
 "Share this address and people can message you. Only you can read what they send." = "شارك هذا العنوان ليتمكن الآخرون من مراسلتك. أنت وحدك من يستطيع قراءة ما يرسلونه.";
-"Paying for Messages" = "دفع تكلفة الرسائل";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "كل رسالة ترسلها تأخذ مبلغًا ضئيلًا من Kaspa من هذا العنوان. يكفي 1 Kaspa لنحو 500 رسالة.";
-"What Others Can See" = "ما يمكن للآخرين رؤيته";
 "Say anything to the bot to get started." = "قل أي شيء للبوت لتبدأ.";
 "Requested for payment" = "طلب دفعة";
 "Delete Chat?" = "تمسح المحادثة؟";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "عدد العناوين اللي فيها رصيد أو اسم مستخدم: %lld.";
 "Contains username" = "فيه اسم مستخدم";
 "Use for chatting and acquiring usernames." = "استخدمه للدردشة وإنك تجيب أسماء مستخدم.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "أي حد يقدر يشوف العنوان ده ورصيده على شبكة Kaspa، بس محدش يقدر يقرا رسايلك. استخدمه للدردشة وأسماء المستخدم بس.";
 "Search for the name you want in the Usernames tab, then claim it." = "دوّر على الاسم اللي عايزه في تبويب أسماء المستخدم، وبعدين احجزه.";
 "Your names are in Wallet > Your Usernames." = "أساميك موجودة في المحفظة > أسماء المستخدم بتاعتك.";
 "Claim your name in the Usernames tab whenever you're ready." = "احجز اسمك في تبويب أسماء المستخدم وقت ما تكون جاهز.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "الرسوم اللي بتدفعها بتروح للمعدّنين اللي بيأمّنوا الشبكة.";
 "A Little Goes a Long Way" = "شوية صغيرين بيعملوا كتير";
 "5 Kaspa lets you send around 2,500 messages." = "5 كاسبا بيخلّوك تبعت حوالي 2,500 رسالة.";
-"How Your Address Works" = "عنوانك بيشتغل إزاي";
-"Two things worth knowing about it." = "حاجتين مهم تعرفهم عنه.";
 "Bot" = "بوت";
 "Bot: %@" = "بوت: %@";
 "Claim, buy and sell usernames." = "احجز واشترِ وبِع أسماء مستخدمين.";

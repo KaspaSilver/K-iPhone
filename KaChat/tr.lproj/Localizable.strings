@@ -119,7 +119,6 @@
 "Last Message" = "Son Mesaj";
 "Last Sync" = "Son Senkronizasyon";
 "Latency" = "Gecikme";
-"Let's walk through the basics so you're ready to send your first message." = "Ilk mesajinizi gondermeye hazir olmaniz icin temel bilgileri gozden gecirelim.";
 "Listed" = "Listelendi";
 "Loading..." = "Yükleniyor...";
 "Log Out" = "Çıkış Yap";
@@ -254,7 +253,6 @@
 "Voice message" = "Sesli mesaj";
 "Website" = "Web Sitesi";
 "Welcome Guide" = "Hos Geldiniz Rehberi";
-"Welcome to K" = "K'e Hos Geldiniz";
 "Wipe and re-sync incoming messages" = "Gelen mesajları sil ve yeniden senkronize et";
 "X handle" = "X kolu";
 "fee: -- KAS" = "ucret: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Bunu K'teki telefon numaran gibi düşün.";
 "How People Reach You" = "Sana nasıl ulaşılır";
 "Share this address and people can message you. Only you can read what they send." = "Bu adresi paylaş, sana mesaj gönderebilsinler. Gönderilenleri yalnızca sen okuyabilirsin.";
-"Paying for Messages" = "Mesajların ödemesi";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Gönderdiğin her mesaj bu adresten çok küçük bir miktar Kaspa alır. 1 Kaspa yaklaşık 500 mesaja yeter.";
-"What Others Can See" = "Başkaları neyi görebilir";
 "Say anything to the bot to get started." = "Başlamak için bota herhangi bir şey yaz.";
 "Requested for payment" = "Ödeme istendi";
 "Delete Chat?" = "Sohbet Silinsin mi?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Bakiyesi veya kullanıcı adı olan %lld adres bulundu.";
 "Contains username" = "Kullanıcı adı içerir";
 "Use for chatting and acquiring usernames." = "Sohbet etmek ve kullanıcı adı almak için kullan.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Bu adresi ve bakiyesini Kaspa ağında herkes görebilir ama mesajlarını kimse okuyamaz. Yalnızca sohbet ve kullanıcı adları için kullan.";
 "Search for the name you want in the Usernames tab, then claim it." = "İstediğin adı Kullanıcı Adları sekmesinde ara, sonra al.";
 "Your names are in Wallet > Your Usernames." = "Adların Cüzdan > Kullanıcı Adların bölümünde.";
 "Claim your name in the Usernames tab whenever you're ready." = "Hazır olduğunda adını Kullanıcı Adları sekmesinden al.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "Ödediğin ücret, ağı güvende tutan madencilere gider.";
 "A Little Goes a Long Way" = "Az Miktar Uzun Süre Yeter";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa ile yaklaşık 2.500 mesaj gönderebilirsin.";
-"How Your Address Works" = "Adresin Nasıl Çalışır";
-"Two things worth knowing about it." = "Bilmeye değer iki şey.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Kullanıcı adlarını al, satın al ve sat.";

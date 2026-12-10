@@ -38,8 +38,8 @@ struct WelcomeGuideView: View {
     @EnvironmentObject private var walletManager: WalletManager
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
+    // no Welcome to K step (owner, 2026-12-10): the guide opens on the language
     private enum Step: Int, CaseIterable {
-        case welcome
         case language
         case currency
         /// A new account made from a gift or invite link (owner, 2026-12-05): the gift, to open, right after the
@@ -51,15 +51,13 @@ struct WelcomeGuideView: View {
         // day): a newcomer wouldn't know what it means, so K starts on the default node and the
         // choice lives in Settings > Advanced > Connection Settings > Node.
         case addressExplainer
-        /// The rest of the address explainer (owner, 2026-12-10): its four cards didn't fit one screen, and nothing in
-        /// the guide scrolls.
-        case addressMore
+        // no How Your Address Works follow-up step (owner, 2026-12-10)
         /// The guide's final step (owner, 2026-11-26): share the chatting address so people can
         /// reach you.
         case shareAddress
     }
 
-    @State private var step: Step = .welcome
+    @State private var step: Step = .language
     /// The gift or invite link this account came in with, taken from `KaspaGiftLinkRouter` for the guide's own step.
     @State private var giftLink: KaspaGiftLinkRouter.Link?
     /// Left on the gift step without opening it: shown again once the guide is done, as any waiting link.
@@ -136,15 +134,6 @@ struct WelcomeGuideView: View {
     @ViewBuilder
     private var content: some View {
         switch step {
-        case .welcome:
-            scaffold(
-                icon: "hand.wave.fill",
-                title: "Welcome to K",
-                body: "Let's walk through the basics so you're ready to send your first message.",
-                buttonTitle: "Next",
-                extra: { EmptyView() }
-            ) { step = .language }
-
         case .language:
             languageStep
 
@@ -172,7 +161,7 @@ struct WelcomeGuideView: View {
                                   caption: "Kaspa is required to pay fees when sending your messages.")
                         guideCard(icon: "shield.lefthalf.filled", title: "Fees Secure the Network",
                                   caption: "The fee you pay goes to miners, who secure the network.")
-                        guideCard(icon: "bolt.fill", title: "A Little Goes a Long Way",
+                        guideCard(icon: "bolt.fill", logo: "KaspaLogo", title: "A Little Goes a Long Way",
                                   caption: "5 Kaspa lets you send around 2,500 messages.")
                     }
                     .padding(.horizontal, 24)
@@ -182,29 +171,6 @@ struct WelcomeGuideView: View {
 
         case .addressExplainer:
             addressExplainerStep
-
-        case .addressMore:
-            scaffold(
-                icon: "lock.shield.fill",
-                title: "How Your Address Works",
-                body: "Two things worth knowing about it.",
-                buttonTitle: "Next",
-                extra: {
-                    VStack(spacing: 12) {
-                        guideCard(
-                            icon: "paperplane.fill",
-                            title: "Paying for Messages",
-                            caption: "Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages."
-                        )
-                        guideCard(
-                            icon: "eye.fill",
-                            title: "What Others Can See",
-                            caption: "Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames."
-                        )
-                    }
-                    .padding(.horizontal, 24)
-                }
-            ) { step = .shareAddress }
 
         case .shareAddress:
             shareAddressStep
@@ -257,9 +223,8 @@ struct WelcomeGuideView: View {
 
     /// The fixed two-button bar every step ends with: Previous on the left, Next (or Finish)
     /// on the right, always in the exact same position so the guide can be tapped through
-    /// without chasing buttons. Previous goes back one step (Language returns to Welcome -
-    /// backing INTO the answered Adult/Child step stays forbidden, see goBack()); on the
-    /// Welcome step it renders disabled and dimmed rather than vanishing, so Next never moves.
+    /// without chasing buttons. Previous goes back one step; on the first step (Language) it
+    /// renders disabled and dimmed rather than vanishing, so Next never moves.
     private func guideBottomBar(title: String = "Next", action: @escaping () -> Void) -> some View {
         HStack(spacing: 12) {
             Button {
@@ -273,8 +238,8 @@ struct WelcomeGuideView: View {
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
                     .foregroundColor(.primary)
             }
-            .disabled(step == .welcome)
-            .opacity(step == .welcome ? 0.35 : 1)
+            .disabled(step == order.first)
+            .opacity(step == order.first ? 0.35 : 1)
 
             Button(action: action) {
                 Text(LocalizedStringKey(title))
@@ -443,7 +408,7 @@ struct WelcomeGuideView: View {
                 }
                 .padding(.horizontal, 24)
             }
-        ) { step = .addressMore }
+        ) { step = .shareAddress }
     }
 
     // MARK: - Share step
@@ -555,16 +520,26 @@ struct WelcomeGuideView: View {
     }
 
     /// A point on a step: its icon in a glowing badge, a bold title and a short line under it.
-    private func guideCard(icon: String, title: String, address: String = "", caption: String) -> some View {
+    /// `logo`: an image asset drawn in the badge's place (the Kaspa logo, owner 2026-12-10).
+    private func guideCard(icon: String, logo: String? = nil, title: String, address: String = "", caption: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            Image(systemName: icon)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundColor(.black)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(LinearGradient(colors: [GuideStyle.glow, Color.accentColor],
-                                                         startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .shadow(color: Color.accentColor.opacity(0.45), radius: 8, x: 0, y: 3)
-                .accessibilityHidden(true)
+            Group {
+                if let logo {
+                    Image(logo)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 40, height: 40)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(.black)
+                        .frame(width: 40, height: 40)
+                        .background(Circle().fill(LinearGradient(colors: [GuideStyle.glow, Color.accentColor],
+                                                                 startPoint: .topLeading, endPoint: .bottomTrailing)))
+                }
+            }
+            .shadow(color: Color.accentColor.opacity(0.45), radius: 8, x: 0, y: 3)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(LocalizedStringKey(title))
                     .font(.headline)

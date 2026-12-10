@@ -119,7 +119,6 @@
 "Last Message" = "最後のメッセージ";
 "Last Sync" = "最終同期";
 "Latency" = "レイテンシー";
-"Let's walk through the basics so you're ready to send your first message." = "最初のメッセージを送信する準備ができるよう、基本を確認しましょう。";
 "Listed" = "上場";
 "Loading..." = "読み込み中...";
 "Log Out" = "ログアウト";
@@ -254,7 +253,6 @@
 "Voice message" = "音声メッセージ";
 "Website" = "ウェブサイト";
 "Welcome Guide" = "ようこそガイド";
-"Welcome to K" = "Kへようこそ";
 "Wipe and re-sync incoming messages" = "受信メッセージを消去して再同期";
 "X handle" = "Xハンドル";
 "fee: -- KAS" = "手数料: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Kでの電話番号のようなものです。";
 "How People Reach You" = "連絡を受ける方法";
 "Share this address and people can message you. Only you can read what they send." = "このアドレスを共有すると、メッセージを受け取れます。届いた内容を読めるのはあなただけです。";
-"Paying for Messages" = "メッセージの支払い";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "メッセージを送るたびに、このアドレスからごく少額のKaspaが使われます。1 Kaspaで約500件送れます。";
-"What Others Can See" = "他の人に見えるもの";
 "Say anything to the bot to get started." = "ボットに何か話しかけて始めましょう。";
 "Requested for payment" = "支払いをリクエストしました";
 "Delete Chat?" = "チャットを削除しますか？";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "残高またはユーザー名のあるアドレスが%lld件見つかりました。";
 "Contains username" = "ユーザー名を含む";
 "Use for chatting and acquiring usernames." = "チャットとユーザー名の取得に使います。";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "このアドレスとその残高はKaspaネットワーク上で誰でも見られますが、メッセージは読めません。チャットとユーザー名にだけ使ってください。";
 "Search for the name you want in the Usernames tab, then claim it." = "「ユーザー名」タブで欲しい名前を検索して、取得しましょう。";
 "Your names are in Wallet > Your Usernames." = "名前は「ウォレット」>「あなたのユーザー名」にあります。";
 "Claim your name in the Usernames tab whenever you're ready." = "準備ができたら、「ユーザー名」タブで名前を取得しましょう。";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "支払った手数料は、ネットワークを保護するマイナーに渡ります。";
 "A Little Goes a Long Way" = "少しで十分";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspaで約2,500件のメッセージを送れます。";
-"How Your Address Works" = "アドレスのしくみ";
-"Two things worth knowing about it." = "知っておきたい2つのこと。";
 "Bot" = "ボット";
 "Bot: %@" = "ボット: %@";
 "Claim, buy and sell usernames." = "ユーザー名の取得・購入・販売。";

@@ -119,7 +119,6 @@
 "Last Message" = "Último mensaje";
 "Last Sync" = "Ultima sincronizacion";
 "Latency" = "Latencia";
-"Let's walk through the basics so you're ready to send your first message." = "Repasemos lo basico para que puedas enviar tu primer mensaje.";
 "Listed" = "Listado";
 "Loading..." = "Cargando...";
 "Log Out" = "Cerrar sesion";
@@ -254,7 +253,6 @@
 "Voice message" = "Mensaje de voz";
 "Website" = "Sitio web";
 "Welcome Guide" = "Guia de bienvenida";
-"Welcome to K" = "Bienvenido a K";
 "Wipe and re-sync incoming messages" = "Borrar y re-sincronizar mensajes entrantes";
 "X handle" = "mango en X";
 "fee: -- KAS" = "comision: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Piensa en ella como tu número de teléfono en K.";
 "How People Reach You" = "Cómo te contactan";
 "Share this address and people can message you. Only you can read what they send." = "Comparte esta dirección y podrán escribirte. Solo tú puedes leer lo que te envían.";
-"Paying for Messages" = "Pagar los mensajes";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Cada mensaje que envías usa una cantidad mínima de Kaspa de esta dirección. 1 Kaspa alcanza para unos 500 mensajes.";
-"What Others Can See" = "Lo que otros pueden ver";
 "Say anything to the bot to get started." = "Di cualquier cosa al bot para empezar.";
 "Requested for payment" = "Pago solicitado";
 "Delete Chat?" = "¿Eliminar chat?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Se encontraron %lld direcciones con saldo o nombre de usuario.";
 "Contains username" = "Contiene nombre de usuario";
 "Use for chatting and acquiring usernames." = "Úsala para chatear y obtener nombres de usuario.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Cualquiera puede ver esta dirección y su saldo en la red Kaspa, pero no puede leer tus mensajes. Úsala solo para chatear y para nombres de usuario.";
 "Search for the name you want in the Usernames tab, then claim it." = "Busca el nombre que quieres en la pestaña Nombres de usuario y reclámalo.";
 "Your names are in Wallet > Your Usernames." = "Tus nombres están en Billetera > Tus nombres de usuario.";
 "Claim your name in the Usernames tab whenever you're ready." = "Reclama tu nombre en la pestaña Nombres de usuario cuando quieras.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "La comisión que pagas va a los mineros, que protegen la red.";
 "A Little Goes a Long Way" = "Un poco rinde mucho";
 "5 Kaspa lets you send around 2,500 messages." = "Con 5 Kaspa puedes enviar unos 2.500 mensajes.";
-"How Your Address Works" = "Cómo funciona tu dirección";
-"Two things worth knowing about it." = "Dos cosas que conviene saber sobre ella.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Reclama, compra y vende nombres de usuario.";

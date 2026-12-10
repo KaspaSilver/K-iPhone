@@ -119,7 +119,6 @@
 "Last Message" = "Последнее сообщение";
 "Last Sync" = "Последняя синхронизация";
 "Latency" = "Задержка";
-"Let's walk through the basics so you're ready to send your first message." = "Давайте пройдёмся по основам, чтобы вы были готовы отправить своё первое сообщение.";
 "Listed" = "Внесен в список";
 "Loading..." = "Загрузка...";
 "Log Out" = "Выйти";
@@ -254,7 +253,6 @@
 "Voice message" = "Голосовое сообщение";
 "Website" = "Веб-сайт";
 "Welcome Guide" = "Приветственное руководство";
-"Welcome to K" = "Добро пожаловать в K";
 "Wipe and re-sync incoming messages" = "Очистить и повторно синхронизировать входящие сообщения";
 "X handle" = "Х-образная ручка";
 "fee: -- KAS" = "комиссия: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Считайте его своим номером телефона в K.";
 "How People Reach You" = "Как с вами связаться";
 "Share this address and people can message you. Only you can read what they send." = "Поделитесь этим адресом, и вам смогут писать. Прочитать присланное можете только вы.";
-"Paying for Messages" = "Оплата сообщений";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Каждое сообщение списывает с этого адреса крошечную сумму Kaspa. 1 Kaspa хватает примерно на 500 сообщений.";
-"What Others Can See" = "Что видят другие";
 "Say anything to the bot to get started." = "Напишите боту что угодно, чтобы начать.";
 "Requested for payment" = "Запрошена оплата";
 "Delete Chat?" = "Удалить чат?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Найдено адресов с балансом или именем пользователя: %lld.";
 "Contains username" = "Содержит имя пользователя";
 "Use for chatting and acquiring usernames." = "Для чатов и получения имён пользователя.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Любой может видеть этот адрес и его баланс в сети Kaspa, но не может читать ваши сообщения. Используйте его только для чатов и имён пользователя.";
 "Search for the name you want in the Usernames tab, then claim it." = "Найдите нужное имя на вкладке «Имена пользователей» и займите его.";
 "Your names are in Wallet > Your Usernames." = "Ваши имена — в разделе «Кошелёк» > «Ваши имена пользователя».";
 "Claim your name in the Usernames tab whenever you're ready." = "Займите своё имя на вкладке «Имена пользователей», когда будете готовы.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "Комиссия, которую вы платите, идёт майнерам, защищающим сеть.";
 "A Little Goes a Long Way" = "Немного хватает надолго";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa хватает примерно на 2 500 сообщений.";
-"How Your Address Works" = "Как работает ваш адрес";
-"Two things worth knowing about it." = "Две вещи, которые стоит знать.";
 "Bot" = "Бот";
 "Bot: %@" = "Бот: %@";
 "Claim, buy and sell usernames." = "Занимайте, покупайте и продавайте имена пользователей.";

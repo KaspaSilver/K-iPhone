@@ -119,7 +119,6 @@
 "Last Message" = "最后留言";
 "Last Sync" = "上次同步";
 "Latency" = "延迟";
-"Let's walk through the basics so you're ready to send your first message." = "让我们了解一下基本知识，以便您准备好发送第一条消息。";
 "Listed" = "上市";
 "Loading..." = "加载中...";
 "Log Out" = "退出登录";
@@ -254,7 +253,6 @@
 "Voice message" = "语音消息";
 "Website" = "网站";
 "Welcome Guide" = "欢迎指南";
-"Welcome to K" = "欢迎使用 K";
 "Wipe and re-sync incoming messages" = "清除并重新同步接收消息";
 "X handle" = "X手柄";
 "fee: -- KAS" = "手续费: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "可以把它看作你在 K 上的电话号码。";
 "How People Reach You" = "别人如何联系你";
 "Share this address and people can message you. Only you can read what they send." = "分享这个地址，别人就能给你发消息。只有你能读取他们发送的内容。";
-"Paying for Messages" = "消息费用";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "每发送一条消息，都会从这个地址扣除极少量 Kaspa。1 Kaspa 大约可发送 500 条消息。";
-"What Others Can See" = "别人能看到什么";
 "Say anything to the bot to get started." = "对机器人说点什么即可开始。";
 "Requested for payment" = "请求付款";
 "Delete Chat?" = "要删除聊天吗？";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "找到 %lld 个有余额或用户名的地址。";
 "Contains username" = "包含用户名";
 "Use for chatting and acquiring usernames." = "用于聊天和获取用户名。";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "任何人都能在 Kaspa 网络上看到此地址及其余额，但无法读取你的消息。只将它用于聊天和用户名。";
 "Search for the name you want in the Usernames tab, then claim it." = "在“用户名”标签中搜索你想要的名字，然后认领它。";
 "Your names are in Wallet > Your Usernames." = "你的名字在“钱包”>“你的用户名”中。";
 "Claim your name in the Usernames tab whenever you're ready." = "准备好后，随时在“用户名”标签中认领你的名字。";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "你支付的手续费将交给保护网络安全的矿工。";
 "A Little Goes a Long Way" = "一点点就够用很久";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa 大约可以发送 2,500 条消息。";
-"How Your Address Works" = "你的地址如何运作";
-"Two things worth knowing about it." = "关于它，有两件事值得了解。";
 "Bot" = "机器人";
 "Bot: %@" = "机器人：%@";
 "Claim, buy and sell usernames." = "领取、购买和出售用户名。";

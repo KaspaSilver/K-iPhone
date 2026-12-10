@@ -119,7 +119,6 @@
 "Last Message" = "Last Message";
 "Last Sync" = "Last Sync";
 "Latency" = "Latency";
-"Let's walk through the basics so you're ready to send your first message." = "Let's walk through the basics so you're ready to send your first message.";
 "Listed" = "Listed";
 "Loading..." = "Loading...";
 "Log Out" = "Log Out";
@@ -254,7 +253,6 @@
 "Voice message" = "Voice message";
 "Website" = "Website";
 "Welcome Guide" = "Welcome Guide";
-"Welcome to K" = "Welcome to K";
 "Wipe and re-sync incoming messages" = "Wipe and re-sync incoming messages";
 "X handle" = "X handle";
 "fee: -- KAS" = "fee: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Think of it like your phone number on K.";
 "How People Reach You" = "How People Reach You";
 "Share this address and people can message you. Only you can read what they send." = "Share this address and people can message you. Only you can read what they send.";
-"Paying for Messages" = "Paying for Messages";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages.";
-"What Others Can See" = "What Others Can See";
 "Say anything to the bot to get started." = "Say anything to the bot to get started.";
 "Requested for payment" = "Requested for payment";
 "Delete Chat?" = "Delete Chat?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Found %lld addresses with a balance or username.";
 "Contains username" = "Contains username";
 "Use for chatting and acquiring usernames." = "Use for chatting and acquiring usernames.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames.";
 "Search for the name you want in the Usernames tab, then claim it." = "Search for the name you want in the Usernames tab, then claim it.";
 "Your names are in Wallet > Your Usernames." = "Your names are in Wallet > Your Usernames.";
 "Claim your name in the Usernames tab whenever you're ready." = "Claim your name in the Usernames tab whenever you're ready.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "The fee you pay goes to miners, who secure the network.";
 "A Little Goes a Long Way" = "A Little Goes a Long Way";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa lets you send around 2,500 messages.";
-"How Your Address Works" = "How Your Address Works";
-"Two things worth knowing about it." = "Two things worth knowing about it.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Claim, buy and sell usernames.";

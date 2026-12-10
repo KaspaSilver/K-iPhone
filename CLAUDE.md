@@ -63,7 +63,8 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
   account), at most once a day, never over a sheet, and never in the launch the Welcome Guide ran in (a gift may be waiting:
   `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
 - **Welcome Guide** restyled (glow, progress dots, `GuideHero`, `guideCard`); no step scrolls but Language and Currency (`fitted`
-  shrinks the icon first); the fee step is three cards; the address explainer is two steps (`addressMore`).
+  shrinks the icon first); the fee step is three cards (the last with the Kaspa logo); its How Your Address Works follow-up is gone.
+  No Welcome to K step: the guide opens on Choose Your Language.
 - **Bots share**: a held bot row and the bot's info screen have Share, which copies its profile link alone
   (`KaChatBot.shareURL`); a profile link to a bot draws as the bot's card in chats and posts and opens its chat
   (`KaChatInternalLinkCardView.bot`, `openProfile`).

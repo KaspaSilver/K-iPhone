@@ -119,7 +119,6 @@
 "Last Message" = "শেষ বার্তা";
 "Last Sync" = "সর্বশেষ সিংক";
 "Latency" = "বিলম্ব";
-"Let's walk through the basics so you're ready to send your first message." = "আসুন মূল বিষয়গুলো দেখে নিই যাতে আপনি আপনার প্রথম বার্তা পাঠাতে প্রস্তুত হন।";
 "Listed" = "তালিকাভুক্ত";
 "Loading..." = "লোড হচ্ছে...";
 "Log Out" = "লগ আউট";
@@ -254,7 +253,6 @@
 "Voice message" = "ভয়েস মেসেজ";
 "Website" = "ওয়েবসাইট";
 "Welcome Guide" = "স্বাগত গাইড";
-"Welcome to K" = "K-এ স্বাগতম";
 "Wipe and re-sync incoming messages" = "আগত বার্তা মুছুন এবং পুনরায় সিংক করুন";
 "X handle" = "এক্স হ্যান্ডেল";
 "fee: -- KAS" = "ফি: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "এটিকে K-এ আপনার ফোন নম্বরের মতো ভাবুন।";
 "How People Reach You" = "লোকেরা কীভাবে আপনার সাথে যোগাযোগ করে";
 "Share this address and people can message you. Only you can read what they send." = "এই ঠিকানা শেয়ার করলে লোকেরা আপনাকে মেসেজ করতে পারবে। তারা যা পাঠায় তা শুধু আপনিই পড়তে পারেন।";
-"Paying for Messages" = "মেসেজের খরচ";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "প্রতিটি মেসেজ পাঠাতে এই ঠিকানা থেকে খুব সামান্য Kaspa লাগে। 1 Kaspa-তে প্রায় 500টি মেসেজ পাঠানো যায়।";
-"What Others Can See" = "অন্যরা যা দেখতে পারে";
 "Say anything to the bot to get started." = "শুরু করতে বটকে যেকোনো কিছু বলুন।";
 "Requested for payment" = "পেমেন্টের অনুরোধ করেছেন";
 "Delete Chat?" = "চ্যাট মুছবেন?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "ব্যালেন্স বা ব্যবহারকারীর নামসহ %lldটি ঠিকানা পাওয়া গেছে।";
 "Contains username" = "ব্যবহারকারীর নাম আছে";
 "Use for chatting and acquiring usernames." = "চ্যাট করা ও ব্যবহারকারীর নাম নেওয়ার জন্য ব্যবহার করুন।";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Kaspa নেটওয়ার্কে যে কেউ এই ঠিকানা ও এর ব্যালেন্স দেখতে পারে, কিন্তু আপনার বার্তা পড়তে পারে না। এটি শুধু চ্যাট ও ব্যবহারকারীর নামের জন্য ব্যবহার করুন।";
 "Search for the name you want in the Usernames tab, then claim it." = "ব্যবহারকারীর নাম ট্যাবে আপনার পছন্দের নাম খুঁজুন, তারপর সেটি নিন।";
 "Your names are in Wallet > Your Usernames." = "আপনার নামগুলো আছে ওয়ালেট > আপনার ব্যবহারকারীর নাম-এ।";
 "Claim your name in the Usernames tab whenever you're ready." = "যখন প্রস্তুত, ব্যবহারকারীর নাম ট্যাবে আপনার নাম নিন।";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "আপনি যে ফি দেন তা নেটওয়ার্ক সুরক্ষিত রাখা মাইনারদের কাছে যায়।";
 "A Little Goes a Long Way" = "অল্পতেই অনেক হয়";
 "5 Kaspa lets you send around 2,500 messages." = "5 ক্যাসপা দিয়ে প্রায় 2,500টি মেসেজ পাঠানো যায়।";
-"How Your Address Works" = "আপনার ঠিকানা কীভাবে কাজ করে";
-"Two things worth knowing about it." = "এ সম্পর্কে দুটি জানার মতো বিষয়।";
 "Bot" = "বট";
 "Bot: %@" = "বট: %@";
 "Claim, buy and sell usernames." = "ইউজারনেম নিন, কিনুন ও বিক্রি করুন।";

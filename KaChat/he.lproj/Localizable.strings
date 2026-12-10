@@ -119,7 +119,6 @@
 "Last Message" = "הודעה אחרונה";
 "Last Sync" = "סנכרון אחרון";
 "Latency" = "זמן תגובה";
-"Let's walk through the basics so you're ready to send your first message." = "בואו נעבור על היסודות כדי שתהיו מוכנים לשלוח את ההודעה הראשונה שלכם.";
 "Listed" = "רשום";
 "Loading..." = "טוען...";
 "Log Out" = "התנתק";
@@ -252,7 +251,6 @@
 "Voice message" = "הודעה קולית";
 "Website" = "אתר";
 "Welcome Guide" = "מדריך ברוכים הבאים";
-"Welcome to K" = "ברוכים הבאים ל-K";
 "Wipe and re-sync incoming messages" = "מחק וסנכרן מחדש הודעות נכנסות";
 "X handle" = "ידית X";
 "fee: -- KAS" = "עמלה: -- KAS";
@@ -803,9 +801,6 @@
 "Think of it like your phone number on K." = "חשבו על זה כמו על מספר הטלפון שלכם ב-K.";
 "How People Reach You" = "איך מגיעים אליכם";
 "Share this address and people can message you. Only you can read what they send." = "שתפו את הכתובת הזו וכך יוכלו לשלוח לכם הודעות. רק אתם יכולים לקרוא את מה שנשלח.";
-"Paying for Messages" = "תשלום על הודעות";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "כל הודעה שנשלחת גובה סכום קטן מאוד של Kaspa מהכתובת הזו. ‏1 Kaspa מספיק לכ-500 הודעות.";
-"What Others Can See" = "מה אחרים יכולים לראות";
 "Say anything to the bot to get started." = "כתבו משהו לבוט כדי להתחיל.";
 "Requested for payment" = "בקשת תשלום";
 "Delete Chat?" = "למחוק את הצ'אט?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "נמצאו %lld כתובות עם יתרה או שם משתמש.";
 "Contains username" = "מכיל שם משתמש";
 "Use for chatting and acquiring usernames." = "לשימוש בצ'אט ולהשגת שמות משתמש.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "כל אחד יכול לראות את הכתובת הזו ואת היתרה שלה ברשת Kaspa, אבל אף אחד לא יכול לקרוא את ההודעות שלכם. השתמשו בה רק לצ'אט ולשמות משתמש.";
 "Search for the name you want in the Usernames tab, then claim it." = "חפשו את השם שאתם רוצים בלשונית שמות משתמש, ואז תבעו אותו.";
 "Your names are in Wallet > Your Usernames." = "השמות שלכם נמצאים בארנק > שמות המשתמש שלכם.";
 "Claim your name in the Usernames tab whenever you're ready." = "תבעו את השם שלכם בלשונית שמות משתמש מתי שתרצו.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "העמלה שאתה משלם הולכת לכורים, שמאבטחים את הרשת.";
 "A Little Goes a Long Way" = "מעט מספיק להרבה";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa מאפשרים לשלוח כ-2,500 הודעות.";
-"How Your Address Works" = "איך הכתובת שלך עובדת";
-"Two things worth knowing about it." = "שני דברים שכדאי לדעת עליה.";
 "Bot" = "בוט";
 "Bot: %@" = "בוט: %@";
 "Claim, buy and sell usernames." = "תפסו, קנו ומכרו שמות משתמש.";

@@ -119,7 +119,6 @@
 "Last Message" = "Tin nhắn cuối cùng";
 "Last Sync" = "Đồng bộ lần cuối";
 "Latency" = "Độ trễ";
-"Let's walk through the basics so you're ready to send your first message." = "Hay cung tim hieu nhung dieu co ban de ban san sang gui tin nhan dau tien.";
 "Listed" = "Đã niêm yết";
 "Loading..." = "Đang tải...";
 "Log Out" = "Đăng xuất";
@@ -254,7 +253,6 @@
 "Voice message" = "Tin nhắn thoại";
 "Website" = "Trang web";
 "Welcome Guide" = "Hướng dẫn chào mừng";
-"Welcome to K" = "Chao mung ban den voi K";
 "Wipe and re-sync incoming messages" = "Xóa và đồng bộ lại tin nhắn đến";
 "X handle" = "Tay cầm chữ X";
 "fee: -- KAS" = "phí: -- KAS";
@@ -805,9 +803,6 @@
 "Think of it like your phone number on K." = "Hãy xem nó như số điện thoại của bạn trên K.";
 "How People Reach You" = "Cách mọi người liên hệ với bạn";
 "Share this address and people can message you. Only you can read what they send." = "Chia sẻ địa chỉ này để mọi người có thể nhắn tin cho bạn. Chỉ bạn mới đọc được nội dung họ gửi.";
-"Paying for Messages" = "Trả phí tin nhắn";
-"Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages." = "Mỗi tin nhắn bạn gửi dùng một lượng Kaspa rất nhỏ từ địa chỉ này. 1 Kaspa đủ cho khoảng 500 tin nhắn.";
-"What Others Can See" = "Người khác có thể thấy gì";
 "Say anything to the bot to get started." = "Hãy nói bất cứ điều gì với bot để bắt đầu.";
 "Requested for payment" = "Đã yêu cầu thanh toán";
 "Delete Chat?" = "Xóa cuộc trò chuyện?";
@@ -2981,7 +2976,6 @@
 "Found %lld addresses with a balance or username." = "Đã tìm thấy %lld địa chỉ có số dư hoặc tên người dùng.";
 "Contains username" = "Chứa tên người dùng";
 "Use for chatting and acquiring usernames." = "Dùng để trò chuyện và nhận tên người dùng.";
-"Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames." = "Ai cũng có thể thấy địa chỉ này và số dư của nó trên mạng Kaspa, nhưng không ai đọc được tin nhắn của bạn. Chỉ dùng nó để trò chuyện và cho tên người dùng.";
 "Search for the name you want in the Usernames tab, then claim it." = "Tìm tên bạn muốn trong thẻ Tên người dùng, rồi nhận nó.";
 "Your names are in Wallet > Your Usernames." = "Tên của bạn ở Ví > Tên người dùng của bạn.";
 "Claim your name in the Usernames tab whenever you're ready." = "Hãy nhận tên của bạn trong thẻ Tên người dùng bất cứ khi nào bạn sẵn sàng.";
@@ -4086,8 +4080,6 @@
 "The fee you pay goes to miners, who secure the network." = "Phí bạn trả sẽ đến tay các thợ đào, những người bảo vệ mạng lưới.";
 "A Little Goes a Long Way" = "Một chút cũng đi xa";
 "5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cho phép bạn gửi khoảng 2.500 tin nhắn.";
-"How Your Address Works" = "Địa chỉ của bạn hoạt động thế nào";
-"Two things worth knowing about it." = "Hai điều nên biết về nó.";
 "Bot" = "Bot";
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Nhận, mua và bán tên người dùng.";
