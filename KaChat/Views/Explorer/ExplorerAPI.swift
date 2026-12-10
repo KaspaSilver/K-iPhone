@@ -290,7 +290,9 @@ enum ExplorerAPI {
                             full: Bool = false) -> ExplorerTransaction {
         let inputs = (tx.inputs ?? []).enumerated().map { offset, input in
             ExplorerIO(index: input.index ?? offset, address: input.previous_outpoint_address ?? "",
-                       amount: input.previous_outpoint_amount ?? 0)
+                       amount: input.previous_outpoint_amount ?? 0,
+                       signatureScript: KaspaAddress(address: input.previous_outpoint_address ?? "")?.type == .scriptHash
+                           ? input.signature_script : nil)
         }
         let outputs = (tx.outputs ?? []).enumerated().map { offset, output in
             ExplorerIO(index: output.index ?? offset, address: output.script_public_key_address ?? "",

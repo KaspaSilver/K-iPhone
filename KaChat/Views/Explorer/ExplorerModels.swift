@@ -184,6 +184,9 @@ struct ExplorerIO: Identifiable, Hashable, Sendable {
     let index: Int
     let address: String
     let amount: UInt64
+    /// A script-hash input's signature script, which shows its contract: whether that contract has a key at all
+    /// (`ExplorerKeyExposureTag`). Kept only for script-hash inputs.
+    var signatureScript: String? = nil
     var id: Int { index }
 }
 

@@ -1666,6 +1666,8 @@ struct ExplorerDAAScore: View {
 ///   Receiving, however often, reveals nothing.
 /// The P2SH answer walks the history for a spend (a few pages at most, then "Couldn't Check"
 /// rather than a guess). English only, as the rest of the Explorer for now.
+/// - a contract with no key at all (no signature check in its script: the invite pot, owner 2026-12-09) shows
+///   nothing breakable when spent: Quantum Resistant, spent or not.
 struct ExplorerKeyExposureTag: View {
     let address: String
     let loaded: [ExplorerTransaction]
@@ -1679,6 +1681,8 @@ struct ExplorerKeyExposureTag: View {
         case hidden
         /// A script hash that has sent something out.
         case exposedBySpend
+        /// A contract whose script checks no signature: no key exists, whatever a spend shows.
+        case keyless
         /// Too much history to walk, or it couldn't be read.
         case unknown
     }
@@ -1717,7 +1721,7 @@ struct ExplorerKeyExposureTag: View {
         switch exposure {
         case .checking: return "Checking…"
         case .regular, .exposedBySpend: return "Public Key Exposed"
-        case .hidden: return "Quantum Resistant"
+        case .hidden, .keyless: return "Quantum Resistant"
         case .unknown: return "Couldn't Check"
         }
     }
@@ -1726,7 +1730,7 @@ struct ExplorerKeyExposureTag: View {
         switch exposure {
         case .checking: return "shield"
         case .regular, .exposedBySpend: return "lock.open.fill"
-        case .hidden: return "lock.shield.fill"
+        case .hidden, .keyless: return "lock.shield.fill"
         case .unknown: return "questionmark.circle"
         }
     }
@@ -1736,7 +1740,7 @@ struct ExplorerKeyExposureTag: View {
         case .checking, .unknown: return .secondary
         case .regular: return .red
         case .exposedBySpend: return .orange
-        case .hidden: return .green
+        case .hidden, .keyless: return .green
         }
     }
 
@@ -1751,20 +1755,26 @@ struct ExplorerKeyExposureTag: View {
         }
         let lowered = address.lowercased()
         // Any spend counts, accepted or not: a transaction in a block shows its scripts either way.
-        func spends(_ txs: [ExplorerTransaction]) -> Bool {
-            txs.contains { tx in tx.inputs.contains { $0.address.lowercased() == lowered } }
+        // What it shows decides: a contract with no signature check has no key to expose.
+        func spend(_ txs: [ExplorerTransaction]) -> Exposure? {
+            for tx in txs {
+                guard let input = tx.inputs.first(where: { $0.address.lowercased() == lowered }) else { continue }
+                if let script = input.signatureScript, revealsKey(signatureScript: script) == false { return .keyless }
+                return .exposedBySpend
+            }
+            return nil
         }
         // An input kaspa.stream left unresolved (no address) could be this address's spend, so
         // "never spent" can't be said (audit 2026-12-01 L14).
         func unresolved(_ txs: [ExplorerTransaction]) -> Bool {
             txs.contains { tx in tx.inputs.contains { $0.address.isEmpty } }
         }
-        if spends(loaded) {
-            memory[lowered] = (.exposedBySpend, Date())
-            return .exposedBySpend
+        if let found = spend(loaded) {
+            memory[lowered] = (found, Date())
+            return found
         }
         if let kept = memory[lowered],
-           kept.exposure == .exposedBySpend || Date().timeIntervalSince(kept.at) < hiddenKeptFor {
+           kept.exposure == .exposedBySpend || kept.exposure == .keyless || Date().timeIntervalSince(kept.at) < hiddenKeptFor {
             return kept.exposure
         }
         var sawUnresolved = unresolved(loaded)
@@ -1775,9 +1785,9 @@ struct ExplorerKeyExposureTag: View {
                   let (txs, following) = try? await ExplorerAPI.addressPage(address, before: before) else {
                 return .unknown
             }
-            if spends(txs) {
-                memory[lowered] = (.exposedBySpend, Date())
-                return .exposedBySpend
+            if let found = spend(txs) {
+                memory[lowered] = (found, Date())
+                return found
             }
             if unresolved(txs) { sawUnresolved = true }
             cursor = following
@@ -1786,6 +1796,62 @@ struct ExplorerKeyExposureTag: View {
         if Task.isCancelled || sawUnresolved { return .unknown }
         memory[lowered] = (.hidden, Date())
         return .hidden
+    }
+
+    /// Whether a script-hash spend's contract (its signature script's last push) checks a signature, so has a key in
+    /// play. Nil when the script can't be read. Pushes are stepped over, so key or hash bytes never read as opcodes.
+    nonisolated static func revealsKey(signatureScript hex: String) -> Bool? {
+        guard let data = Data(hexString: hex), let redeem = pushes(of: [UInt8](data))?.last, !redeem.isEmpty,
+              let opcodes = opcodes(of: redeem) else { return nil }
+        // OpCheckMultiSigECDSA, OpCheckSigECDSA, OpCheckSig, OpCheckSigVerify, OpCheckMultiSig, OpCheckMultiSigVerify
+        let signatureChecks: Set<UInt8> = [0xa9, 0xab, 0xac, 0xad, 0xae, 0xaf]
+        return opcodes.contains { signatureChecks.contains($0) }
+    }
+
+    /// The data a script pushes, in order; nil if it does anything but push.
+    private nonisolated static func pushes(of bytes: [UInt8]) -> [[UInt8]]? {
+        var out: [[UInt8]] = []
+        var at = 0
+        while at < bytes.count {
+            guard let (count, header) = pushLength(bytes, at) else {
+                // OP_0 and small numbers push no bytes we need
+                if bytes[at] == 0x00 || (0x51...0x60).contains(bytes[at]) || bytes[at] == 0x4f { at += 1; continue }
+                return nil
+            }
+            guard at + header + count <= bytes.count else { return nil }
+            out.append(Array(bytes[(at + header)..<(at + header + count)]))
+            at += header + count
+        }
+        return out
+    }
+
+    /// A script's opcodes, with what they push skipped; nil if a push runs past the end.
+    private nonisolated static func opcodes(of bytes: [UInt8]) -> [UInt8]? {
+        var out: [UInt8] = []
+        var at = 0
+        while at < bytes.count {
+            if let (count, header) = pushLength(bytes, at) {
+                guard at + header + count <= bytes.count else { return nil }
+                at += header + count
+            } else {
+                out.append(bytes[at])
+                at += 1
+            }
+        }
+        return out
+    }
+
+    /// A data push at `at`: how many bytes it pushes and how long its header is.
+    private nonisolated static func pushLength(_ bytes: [UInt8], _ at: Int) -> (count: Int, header: Int)? {
+        let op = bytes[at]
+        switch op {
+        case 0x01...0x4b: return (Int(op), 1)
+        case 0x4c where at + 1 < bytes.count: return (Int(bytes[at + 1]), 2)
+        case 0x4d where at + 2 < bytes.count: return (Int(bytes[at + 1]) | Int(bytes[at + 2]) << 8, 3)
+        case 0x4e where at + 4 < bytes.count:
+            return (Int(bytes[at + 1]) | Int(bytes[at + 2]) << 8 | Int(bytes[at + 3]) << 16 | Int(bytes[at + 4]) << 24, 5)
+        default: return nil
+        }
     }
 }
 
