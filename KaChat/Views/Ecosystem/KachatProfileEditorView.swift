@@ -338,21 +338,13 @@ struct KachatLiveProfileEditor: View {
                         }
                     }
                 } header: { Text("Links") } footer: {
-                    if badLinktree {
-                        Text("Enter your Linktree username: letters, numbers, dots, dashes or underscores.").foregroundColor(.red)
-                    }
-                }
-                Section {
-                    Button {
-                        showSave = true
-                    } label: {
-                        HStack { Spacer(); Text("Save Profile").font(.headline); Spacer() }
-                    }
-                    // Saves on every network: a profile is a self-send, with no registry behind it.
-                    .disabled(!loaded || blocked || !KachatNamesService.profilesEnabled)
-                } footer: {
-                    if hasUncheckedLinks {
-                        Text("Some links couldn't be checked from this phone right now. They're saved as entered, and people's apps load them when they can.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        if badLinktree {
+                            Text("Enter your Linktree username: letters, numbers, dots, dashes or underscores.").foregroundColor(.red)
+                        }
+                        if hasUncheckedLinks {
+                            Text("Some links couldn't be checked from this phone right now. They're saved as entered, and people's apps load them when they can.")
+                        }
                     }
                 }
                 Section {
@@ -383,6 +375,13 @@ struct KachatLiveProfileEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                }
+                // Save sits top right (owner, 2026-12-09); it was a row under Links.
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { showSave = true }
+                        .fontWeight(.semibold)
+                        // Saves on every network: a profile is a self-send, with no registry behind it.
+                        .disabled(!loaded || blocked || !KachatNamesService.profilesEnabled)
                 }
             }
             .task { await load() }

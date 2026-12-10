@@ -880,7 +880,7 @@ prices, and Trestly trading (`TrestlyProvider` for Trestly's site inside K, `Tre
 Kaspa Hub (Portfolio is inside Wallet since 2026-12-02). The `.kachat` registry is KaPay's with KaChat's own parts merged back in (contact identity
 lookups and the unnamed sweep, the chain copy walked off the main thread, the profile resolver's
 cache, the names indexer setting); Edit KaChat Profile is KaChat's own
-(`KachatProfileEditorView.swift`). The ported code's `WalletService` is `ChatService` here.
+(`KachatProfileEditorView.swift`; its Save is at the top right, owner 2026-12-09). Usernames' search field searches as you type: its key is Done and a swipe down closes the keyboard (owner, 2026-12-09). The ported code's `WalletService` is `ChatService` here.
 **Back from KaPost (phase 3, 2026-11-21):** KaPosts (`Views/KaPosts/`, the `.kaposts` tab:
 `KaPostsPageView`; KaPost's settings are in Settings > Chats & Posts (`PostsSettingsSections`), its notifications are behind Profile's
 bell, and your profile is the dock's Profile tab; Edit Profile's Username section (first, since 2026-11-23) has "Get a username", which opens the

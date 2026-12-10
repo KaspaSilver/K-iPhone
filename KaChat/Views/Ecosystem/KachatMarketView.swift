@@ -104,6 +104,8 @@ struct KachatMarketView: View {
                 }
                 .padding(.bottom, 28)
             }
+            // A swipe down takes the search keyboard away (owner, 2026-12-09).
+            .scrollDismissesKeyboard(.interactively)
             // Pull to refresh on testnet only; mainnet has nothing to refresh.
             .modifier(KachatRefreshable(enabled: live.isLive) { await live.refresh() })
             // Only while the section shows: a kept, hidden section got `.task` (a status
@@ -1087,7 +1089,7 @@ private struct KachatNameSearchCard: View {
                     .font(.title3)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .submitLabel(.search)
+                    .submitLabel(.done) // it searches as you type: the key only closes the keyboard
                 if !searchText.isEmpty {
                     Button {
                         searchText = ""
