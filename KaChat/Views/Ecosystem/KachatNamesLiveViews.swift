@@ -3928,6 +3928,9 @@ final class KachatExpiredNamesModel: ObservableObject {
     /// This account holds a username, on any of its addresses: Chats' Invite. Kept, so it's there at once on launch.
     @Published private(set) var ownsAny = KachatNamesActions.shared.myAddress.map { UserDefaults.standard.bool(forKey: ownsKey($0)) } ?? false
     nonisolated static func ownsKey(_ wallet: String) -> String { "kachat_owns_username_\(wallet.lowercased())" }
+    /// The account whose names a complete read has checked: `ownsAny` is known for it, not only kept from before
+    /// (the username tip, `StarterTips`, asks only then).
+    private(set) var ownershipKnownFor: String?
 
     var visible: [KachatNames.NameInfo] { expired.filter { !dismissed.contains(Self.key($0)) } }
 
@@ -3949,6 +3952,7 @@ final class KachatExpiredNamesModel: ObservableObject {
         if wallet != loadedFor {
             // another account (or none): nothing of the last one stays on screen
             loadedFor = wallet
+            ownershipKnownFor = nil
             if !expired.isEmpty { expired = [] }
             dismissed = []
             lastLoad = nil
@@ -3999,6 +4003,7 @@ final class KachatExpiredNamesModel: ObservableObject {
             ownsAny = owns
             UserDefaults.standard.set(owns, forKey: Self.ownsKey(wallet))
         }
+        ownershipKnownFor = wallet
         // assigned only on a change: each assignment redraws the whole Wallet scroll
         if inGrace != expired { expired = inGrace }
     }

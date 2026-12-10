@@ -48,6 +48,7 @@ struct MainTabView: View {
     @ObservedObject private var layout = DockLayout.shared
     /// The yellow dot on the dock's Profile icon while the account's backup is owed.
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
+    @Environment(\.colorScheme) private var colorScheme
     /// Your avatar for the Profile tab's icon (the person glyph until you have one).
     @ObservedObject private var dockAvatar = DockAvatar.shared
 
@@ -70,7 +71,8 @@ struct MainTabView: View {
                                     avatar: dockAvatar.image,
                                     avatarKey: dockAvatar.shownKey,
                                     backupOwed: backupStatus.isPending(WalletManager.shared.currentWallet?.publicAddress),
-                                    selected: selectedTab == tab.tag))
+                                    selected: selectedTab == tab.tag,
+                                    dark: colorScheme == .dark))
                             } else if tab == .kachatNames {
                                 // the ".kachat" wordmark, small enough to sit between the tabs
                                 Image(uiImage: KachatTabIcon.image(side: 24, fontScale: 0.42))
@@ -102,11 +104,7 @@ struct MainTabView: View {
         }
         // Profile held: the saved accounts, to slide into (owner, 2026-12-03)
         .overlay { AccountMenu() }
-        // a section closed (Kasshi's X): back to the tab you came from, never a Hub screen
-        .onReceive(HubRouter.shared.$openSection) { section in
-            guard section == nil, selectedTab == AppTab.hub.tag else { return }
-            handleTabSelectionChange(tabBeforeHub)
-        }
+        // (a section closed, Kasshi's X: Kaspa Hub's own page shows, owner 2026-12-10)
         // The dock badges, from whichever tab is showing. Its own modifier: inline, these pushed
         // the body past what the type checker can solve.
         .modifier(DockBadgeSync(selectedTab: selectedTab, dockTabs: layout.dock))
@@ -168,10 +166,12 @@ struct MainTabView: View {
                 // marker makes the next launch re-present it, for a create or an import alike.
                 WelcomeGuideView.markOnboardingRunPending()
                 showWelcomeGuide = true
+                StarterTips.heldThisLaunch = true
             } else if WelcomeGuideView.isOnboardingRunPending {
                 // Onboarding run interrupted: re-present the full guide from the top, still as
                 // an unskippable onboarding run.
                 showWelcomeGuide = true
+                StarterTips.heldThisLaunch = true
             }
         }
         .onChange(of: showWelcomeGuide) { up in
@@ -229,6 +229,8 @@ struct MainTabView: View {
         .modifier(PaymentRequestSheetPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // A gift link, from anywhere: a new account's waits for its Welcome Guide.
         .modifier(KaspaGiftLinkPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
+        // Get a Username, then Find People to Talk To, when K opens (owner, 2026-12-10)
+        .modifier(StarterTipsPresenter(isHeld: showWelcomeGuide || WelcomeGuideView.isOnboardingRunPending))
         // a .kachat name (Claim a Name, a name notification): the names tab, wherever it lives
         .onReceive(NotificationCenter.default.publisher(for: .openKachatName)) { _ in
             PendingTabRoute.pending = nil
@@ -290,33 +292,24 @@ struct MainTabView: View {
             withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { showHubMenu = true }
         }
         interceptor.profileIndex = { layout.dock.firstIndex(of: .profile) }
-        // the tap only opens or closes the menu: caught before the bar, so its glass stays put
-        interceptor.catchesTouch = {
-            showHubMenu || selectedTab == AppTab.hub.tag || HubRouter.shared.openSection == nil
-                // left over a minute ago: this tap is the menu too
-                || HubRouter.shared.isStale
-        }
+        // the tap only closes the held menu: caught before the bar, so its glass stays put
+        interceptor.catchesTouch = { showHubMenu }
         for delay in [0.0, 0.3, 1.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { interceptor.install() }
         }
     }
 
-    /// Kaspa Hub tapped (the dock, or its copy over KaPost's screens). Owner, 2026-11-27: the
-    /// section you last picked is what Kaspa Hub shows, as any tab would, and tapping Kaspa Hub
-    /// while you're in it brings up the menu to pick another:
-    /// - menu up: it closes;
-    /// - on another tab, with a section picked before: back to that section, as you left it;
-    /// - in the section, or nothing picked yet: the menu;
-    /// - the section left over a minute ago (owner, 2026-11-27): it's forgotten, and the menu.
-    /// Returns true when it went to the section (the tab bar is then really on the Hub's tab).
+    /// Kaspa Hub tapped (the dock, or its copy over KaPost's screens). Kaspa Hub is its own page again (owner,
+    /// 2026-12-10), so it's a tab like the others:
+    /// - the held menu up: it closes;
+    /// - from another tab: Kaspa Hub, on the section you were in (as you left it, within a minute), else its page;
+    /// - on Kaspa Hub in a section: back to the page, as a tab tapped again goes back to its top.
+    /// One section switched on: it opens straight away. Returns true when the tab bar is on Kaspa Hub.
     @discardableResult
     private func hubTapped() -> Bool {
         Haptics.impact(.light)
         // no section on: there's no Kaspa Hub to open (audit 2026-11-28 L4)
         guard !layout.visibleHub.isEmpty else { return false }
-        // One section left on (Settings > Appearance > Kaspa Hub, owner 2026-11-28): Kaspa Hub
-        // opens it, never the menu. True once it opened, so the tab binding's fallback stays
-        // (audit L3).
         if layout.visibleHub.count == 1, let only = layout.visibleHub.first {
             showHubMenu = false
             if selectedTab != AppTab.hub.tag || HubRouter.shared.openSection != only {
@@ -329,14 +322,17 @@ struct MainTabView: View {
             withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { showHubMenu = false }
             return false
         }
-        if selectedTab != AppTab.hub.tag { HubRouter.shared.forgetIfStale() }
-        if selectedTab != AppTab.hub.tag, HubRouter.shared.openSection != nil {
+        if selectedTab != AppTab.hub.tag {
+            HubRouter.shared.forgetIfStale()
             tabBeforeHub = selectedTab
             handleTabSelectionChange(AppTab.hub.tag)
             return true
         }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { showHubMenu = true }
-        return false
+        // in a section: back to the page, unless it holds a send that can't be left (`TabSheets.canClose`)
+        if HubRouter.shared.openSection != nil, TabSheets.canClose {
+            HubRouter.shared.close()
+        }
+        return true
     }
 
     /// Posts' screens, and Profile's bell, Share and Edit Profile sheets (audit 2026-12-07 L16).

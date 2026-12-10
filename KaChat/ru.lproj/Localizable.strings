@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Ваши посты публичны и постоянны";
 "The trade may have gone through." = "Сделка, возможно, прошла.";
 "Original message not loaded" = "Исходное сообщение не загружено";
-"Cold storage address %@ (%@)" = "Адрес холодного хранилища %@ (%@)";
 "Accepted your request to communicate" = "Запрос на общение принят";
 "Sent you a message" = "Вам пришло сообщение";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Ваши сохранённые адреса Kaspa.";
 "Track your coins and their value." = "Следите за монетами и их стоимостью.";
 "Watch and sign for your cold wallets." = "Следите за холодными кошельками и подписывайте за них.";
-"Claim, buy and sell .kachat usernames." = "Занимайте, покупайте и продавайте имена .kachat.";
 "Posts and replies on Kaspa." = "Посты и ответы в Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "Шахматы, Змейка и 2048, счёт в блокчейне.";
-"Websites built on Kaspa." = "Сайты на Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "Смотрите и слушайте, платя автору в KAS.";
 "Blocks, transactions and addresses, live." = "Блоки, транзакции и адреса в реальном времени.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Обмен через";
 "Trestly's kUSDT pool on Kaspa" = "Пул kUSDT от Trestly в Kaspa";
 "Couldn't reach the network - try again" = "Не удалось связаться с сетью — попробуйте ещё раз";
-"Balance increased by %@" = "Баланс вырос на %@";
 "%lld of your addresses" = "%lld ваших адресов";
-"Chatting address %@" = "Адрес для чатов %@";
-"Spending address %@" = "Адрес для расходов %@";
 "Back to Top" = "Наверх";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Посты пока недоступны в тестнете";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "Вы сделали репост";
 "%@ reposted" = "%@ сделал(а) репост";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "С именем пользователя людям проще узнать и найти вас в K.";
+"Don't Show Again" = "Больше не показывать";
+"Find People to Talk To" = "Найдите, с кем поговорить";
+"Public chats are where to meet other people on K and talk about anything." = "В публичных чатах можно познакомиться с другими людьми в K и поговорить о чём угодно.";
+"Find Public Chats" = "Найти публичные чаты";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K позволяет отправлять и получать сообщения прямо в сети Kaspa.";
+"Messages Cost a Tiny Fee" = "Сообщения стоят крошечную комиссию";
+"Kaspa is required to pay fees when sending your messages." = "Kaspa требуется для оплаты комиссий при отправке сообщений.";
+"Fees Secure the Network" = "Комиссии защищают сеть";
+"The fee you pay goes to miners, who secure the network." = "Комиссия, которую вы платите, идёт майнерам, защищающим сеть.";
+"A Little Goes a Long Way" = "Немного хватает надолго";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa хватает примерно на 2 500 сообщений.";
+"How Your Address Works" = "Как работает ваш адрес";
+"Two things worth knowing about it." = "Две вещи, которые стоит знать.";
+"Bot" = "Бот";
+"Bot: %@" = "Бот: %@";
+"Claim, buy and sell usernames." = "Занимайте, покупайте и продавайте имена пользователей.";
+"Kaspa based websites." = "Сайты на базе Kaspa.";
+"Received %@ on %@" = "Получено %@ на %@";
+"Balance increased by %@ on %@" = "Баланс %2$@ вырос на %1$@";
+"Theme" = "Тема";
+"Light" = "Светлая";
+"Dark" = "Тёмная";

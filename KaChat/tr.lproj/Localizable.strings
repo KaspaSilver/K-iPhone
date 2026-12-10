@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Gönderilerin herkese açık ve kalıcıdır";
 "The trade may have gone through." = "İşlem gerçekleşmiş olabilir.";
 "Original message not loaded" = "Orijinal mesaj yüklenmedi";
-"Cold storage address %@ (%@)" = "Soğuk depolama adresi %@ (%@)";
 "Accepted your request to communicate" = "İletişim isteğini kabul etti";
 "Sent you a message" = "Sana bir mesaj gönderdi";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Kayıtlı Kaspa adreslerin.";
 "Track your coins and their value." = "Coinlerini ve değerlerini takip et.";
 "Watch and sign for your cold wallets." = "Soğuk cüzdanlarını izle ve onlar için imzala.";
-"Claim, buy and sell .kachat usernames." = ".kachat kullanıcı adlarını al, satın al ve sat.";
 "Posts and replies on Kaspa." = "Kaspa'da gönderiler ve yanıtlar.";
 "Chess, Snake and 2048, scores on chain." = "Satranç, Snake ve 2048, skorlar zincirde.";
-"Websites built on Kaspa." = "Kaspa üzerine kurulu web siteleri.";
 "Watch and listen, and pay the creator in KAS." = "İzleyin, dinleyin ve içerik üreticisine KAS ile ödeyin.";
 "Blocks, transactions and addresses, live." = "Bloklar, işlemler ve adresler, canlı.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Takas Yolu";
 "Trestly's kUSDT pool on Kaspa" = "Kaspa'daki Trestly kUSDT havuzu";
 "Couldn't reach the network - try again" = "Ağa ulaşılamadı - tekrar dene";
-"Balance increased by %@" = "Bakiye %@ arttı";
 "%lld of your addresses" = "%lld adresin";
-"Chatting address %@" = "Sohbet adresi %@";
-"Spending address %@" = "Harcama adresi %@";
 "Back to Top" = "En Üste Dön";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Gönderiler henüz Testnet'te kullanılamıyor";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "Yeniden paylaştın";
 "%@ reposted" = "%@ yeniden paylaştı";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "Bir kullanıcı adı, insanların seni K'da tanımasını ve bulmasını kolaylaştırır.";
+"Don't Show Again" = "Bir Daha Gösterme";
+"Find People to Talk To" = "Konuşacak İnsanlar Bul";
+"Public chats are where to meet other people on K and talk about anything." = "Herkese açık sohbetler, K'da başka insanlarla tanışıp her şey hakkında konuşabileceğin yerlerdir.";
+"Find Public Chats" = "Herkese Açık Sohbet Bul";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K, mesajlarını doğrudan Kaspa ağı üzerinden göndermeni ve almanı sağlar.";
+"Messages Cost a Tiny Fee" = "Mesajların Ücreti Çok Küçüktür";
+"Kaspa is required to pay fees when sending your messages." = "Mesajlarını gönderirken ücret ödemek için Kaspa gereklidir.";
+"Fees Secure the Network" = "Ücretler Ağı Güvende Tutar";
+"The fee you pay goes to miners, who secure the network." = "Ödediğin ücret, ağı güvende tutan madencilere gider.";
+"A Little Goes a Long Way" = "Az Miktar Uzun Süre Yeter";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa ile yaklaşık 2.500 mesaj gönderebilirsin.";
+"How Your Address Works" = "Adresin Nasıl Çalışır";
+"Two things worth knowing about it." = "Bilmeye değer iki şey.";
+"Bot" = "Bot";
+"Bot: %@" = "Bot: %@";
+"Claim, buy and sell usernames." = "Kullanıcı adlarını al, satın al ve sat.";
+"Kaspa based websites." = "Kaspa tabanlı web siteleri.";
+"Received %@ on %@" = "%2$@ adresine %1$@ geldi";
+"Balance increased by %@ on %@" = "%2$@ bakiyesi %1$@ arttı";
+"Theme" = "Tema";
+"Light" = "Açık";
+"Dark" = "Koyu";

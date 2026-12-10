@@ -124,8 +124,6 @@
 	</array>
 	<key>ChangeNowAPIKey</key>
 	<string>$(CHANGENOW_API_KEY)</string>
-	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>

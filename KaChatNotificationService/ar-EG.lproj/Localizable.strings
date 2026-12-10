@@ -62,3 +62,6 @@
 "Someone opened your gift." = "حد فتح هديتك.";
 "Your gift has returned" = "هديتك رجعت";
 "Nobody opened your gift link, so %@ is yours again." = "محدش فتح لينك هديتك، فـ %@ رجعتلك.";
+"Leftover Kaspa Moved" = "الكاسبا الباقية اتنقلت";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS راحوا لعنوان جديد محمي من الكمّ.";
+"Received %@ on %@" = "استلمت %@ على %@";

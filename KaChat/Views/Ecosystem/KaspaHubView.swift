@@ -302,9 +302,11 @@ struct KaspaHubView: View {
     var body: some View {
         let open = openSection
         ZStack {
-            // No grid: Kaspa Hub is a menu (owner, 2026-11-26, `KaspaHubMenu`), the way into
-            // every section; the grid and its hold sheet were removed (audit 2026-11-27).
-            Color.clear
+            // Kaspa Hub is its own page again (owner, 2026-12-10): a card per section, as Wallet's squares look. Held,
+            // Kaspa Hub on the dock still brings up the menu to slide into (`KaspaHubMenu`).
+            if open == nil {
+                KaspaHubHomePage()
+            }
             // Each section owns the whole screen with its own navigation bar, exactly as it looks
             // from its own dock slot; a hidden one's bar is hidden with it. Not animated: a
             // cross-fade dimmed the bar's balance.
@@ -923,3 +925,132 @@ private struct HubMenuHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
+
+// MARK: - The Hub page
+
+/// Kaspa Hub's own page (owner, 2026-12-10): every section switched on, in the order set in Settings > Appearance >
+/// Kaspa Hub, each a card in Wallet's square style (`HubSquare`). A tap opens the section; Kaspa Hub tapped again comes
+/// back here. The slider at the top right is that Settings page.
+struct KaspaHubHomePage: View {
+    @ObservedObject private var layout = DockLayout.shared
+    @State private var showSettings = false
+
+    private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                PinnedListHeader(title: "Kaspa Hub")
+                ScrollView {
+                    LazyVGrid(columns: columns, spacing: 12) {
+                        ForEach(layout.visibleHub) { tab in
+                            Button {
+                                Haptics.impact(.light)
+                                HubRouter.shared.open(tab)
+                            } label: {
+                                HubSquare(tab: tab)
+                            }
+                            .buttonStyle(WalletSquarePressStyle())
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 24)
+                }
+            }
+            .background(Color(UIColor.systemBackground).ignoresSafeArea())
+            .navigationTitle("Kaspa Hub")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) { BalanceToolbarLabel() }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "slider.horizontal.3")
+                    }
+                    .accessibilityLabel(Text("Kaspa Hub"))
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                NavigationStack { KaspaHubSettingsView() }
+            }
+        }
+    }
+}
+
+/// A Hub section's card: Wallet's square (`WalletSquare`), its icon in a glowing circle with the name beside it, what
+/// the section holds under them, the icon faint in the corner, K's green wash and edge. Its badge, if any, top right.
+struct HubSquare: View {
+    let tab: AppTab
+    private let tint = Color.accentColor
+
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 6) {
+                Image(systemName: tab.icon)
+                    .font(.scaled(size: 16, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                                             startPoint: .topLeading, endPoint: .bottomTrailing)))
+                    .shadow(color: tint.opacity(0.55), radius: 8, x: 0, y: 3)
+                // one line, shrinking to fit: two broke "Usernames" as "User-names"
+                Text(LocalizedStringKey(tab.label))
+                    .font(.headline)
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(minHeight: 36, alignment: .leading)
+                    .padding(.leading, 4)
+                Spacer(minLength: 0)
+                if let label = AppTabBadge.dockLabel(for: tab) {
+                    Text(verbatim: label)
+                        .font(.scaled(size: 11, weight: .bold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, label.isEmpty ? 0 : 5)
+                        .frame(minWidth: label.isEmpty ? 10 : 18, minHeight: label.isEmpty ? 10 : 18)
+                        .background(Capsule().fill(Color.red))
+                } else {
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(tint.opacity(0.85))
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(LocalizedStringKey(tab.hubBlurb))
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, minHeight: 140, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            ZStack(alignment: .bottomTrailing) {
+                shape.fill(KPalette.cardBase)
+                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                // the icon again, big and faint in the corner
+                Image(systemName: tab.icon)
+                    .font(.system(size: 84, weight: .bold))
+                    .foregroundColor(tint.opacity(0.10))
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: 18, y: 18)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(shape)
+        )
+        .overlay(
+            shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.6), tint.opacity(0.08)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        )
+        .shadow(color: tint.opacity(0.14), radius: 12, x: 0, y: 6)
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
+    }
+}
+

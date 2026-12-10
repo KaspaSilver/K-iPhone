@@ -62,3 +62,6 @@
 "Someone opened your gift." = "누군가 선물을 열었어요.";
 "Your gift has returned" = "선물이 돌아왔어요";
 "Nobody opened your gift link, so %@ is yours again." = "아무도 선물 링크를 열지 않아 %@이(가) 다시 내 것이 되었습니다.";
+"Leftover Kaspa Moved" = "남은 Kaspa 이동됨";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS가 새 양자 보호 주소로 이동했습니다.";
+"Received %@ on %@" = "%2$@에서 %1$@ 받음";

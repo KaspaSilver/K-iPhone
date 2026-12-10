@@ -931,8 +931,12 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        // always dark, as K is
-        overrideUserInterfaceStyle = .dark
+        // K's Theme (Settings > Appearance), copied to the App Group by K; System follows the phone
+        switch UserDefaults(suiteName: "group.com.kachat.app")?.string(forKey: "shared_app_appearance") {
+        case "light": overrideUserInterfaceStyle = .light
+        case "dark": overrideUserInterfaceStyle = .dark
+        default: overrideUserInterfaceStyle = .unspecified
+        }
         view.backgroundColor = .systemBackground
         ShareL10n.refresh()
         let direction = ShareL10n.layoutDirection

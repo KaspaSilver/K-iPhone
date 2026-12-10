@@ -58,6 +58,9 @@ struct KaChatApp: App {
         _ = NextcloudService.shared
         // People shown as their address are asked again for a .kachat name, once a minute.
         KachatNamesRegistry.shared.startUnnamedIdentitySweep()
+        // The Appearance setting on every window from the first one on, not from the first
+        // screen's onAppear (see `WindowAppearance`).
+        WindowAppearance.install(AppSettings.load().appearance)
     }
 
     var body: some Scene {
@@ -71,6 +74,7 @@ struct KaChatApp: App {
                 .environmentObject(groupChatService)
                 .onAppear {
                     ChatService.shared.settingsViewModel = settingsViewModel
+                    applyWindowAppearanceOverride()
                     if #available(iOS 16.0, macCatalyst 16.0, *) {
                         KaChatShortcutsProvider.updateAppShortcutParameters()
                     }
@@ -90,13 +94,49 @@ struct KaChatApp: App {
                         handleIncomingURL(url)
                     }
                 }
-                // Always dark (owner, 2026-12-03). Info.plist's `UIUserInterfaceStyle` is what makes
-                // every window, sheet, keyboard and App Switcher card dark; this says it to SwiftUI.
-                .preferredColorScheme(.dark)
+                // Settings > Appearance > Theme: System, Light or Dark (owner, 2026-12-10; K was dark only from
+                // 2026-12-03). `WindowAppearance` puts the same on every UIKit window.
+                .preferredColorScheme(settingsViewModel.settings.appearance.colorScheme)
+                .onChange(of: settingsViewModel.settings.appearance) { _ in
+                    applyWindowAppearanceOverride()
+                }
                 .environment(\.locale, settingsViewModel.settings.language.locale ?? .autoupdatingCurrent)
         }
         .onChange(of: scenePhase) { newPhase in
             handleScenePhaseChange(to: newPhase)
+        }
+    }
+
+    /// `.preferredColorScheme` only themes SwiftUI content — the UIKit layer underneath (the
+    /// window background visible around sheet-presentation edges, the keyboard, share sheets,
+    /// UIKit pickers) still follows the DEVICE appearance. Overriding the windows' interface style
+    /// makes the whole window chrome match.
+    private func applyWindowAppearanceOverride() {
+        WindowAppearance.set(settingsViewModel.settings.appearance)
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                // The tab bar kept the OLD theme's colours after a switch until the app was
+                // relaunched: UIKit caches its resolved appearance. Re-applying it forces the repaint.
+                Self.refreshTabBars(in: window.rootViewController)
+            }
+        }
+    }
+
+    private static func refreshTabBars(in root: UIViewController?) {
+        guard let root else { return }
+        var queue: [UIViewController] = [root]
+        while let controller = queue.popLast() {
+            if let tabs = controller as? UITabBarController {
+                let appearance = UITabBarAppearance()
+                appearance.configureWithDefaultBackground()
+                tabs.tabBar.standardAppearance = appearance
+                tabs.tabBar.scrollEdgeAppearance = appearance
+                tabs.tabBar.setNeedsLayout()
+                tabs.tabBar.layoutIfNeeded()
+            }
+            queue.append(contentsOf: controller.children)
+            if let presented = controller.presentedViewController { queue.append(presented) }
         }
     }
 
@@ -1460,7 +1500,7 @@ enum TopSheet {
         host.view.backgroundColor = .clear
         host.modalPresentationStyle = .overFullScreen
         // K's language, as every window-level host (audit 2026-12-08-3 L25)
-        host.rootView = AnyView(TopSheetLauncher(content: content.preferredColorScheme(.dark)
+        host.rootView = AnyView(TopSheetLauncher(content: content.preferredColorScheme(AppSettings.load().appearance.colorScheme)
             .environment(\.locale, AppLocalization.locale)) { [weak host] in
             host?.dismiss(animated: false)
         })
@@ -1850,6 +1890,13 @@ enum KaChatLinkRouter {
     private static func openProfile(address: String) {
         let normalized = address.lowercased()
         guard KaspaAddress.isValid(normalized) else { return }
+        // a bot's link (its Share, owner 2026-12-10) opens its chat: a bot has no profile to see first, and starting it
+        // is safe (it's always in Chats)
+        if let bot = KaChatBot.bot(for: normalized), let contact = bot.startChat() {
+            ChatService.shared.pendingChatNavigation = contact.address
+            NotificationCenter.default.post(name: .openChat, object: nil, userInfo: ["contactAddress": contact.address])
+            return
+        }
         // User Info, for anyone - yourself included (your own link shows your own card: name,
         // avatar, KNS profile, address, Share). The same screen a chat header or a group roster
         // opens, with Open Chat on it for anyone else, and their name and
@@ -2231,5 +2278,70 @@ enum RoomVoicePushBursts {
         }
         bursts[owner] = Burst(lastPush: now, quietId: identifier)
         return true
+    }
+}
+
+/// The Appearance setting (System / Light / Dark) on every UIKit window, all the time.
+///
+/// iOS draws the App Switcher card from a snapshot it takes when K leaves the screen, and again
+/// whenever it wakes K in the background or the phone's own Light/Dark Mode flips. When that
+/// happened while a window had no override, SwiftUI's `.preferredColorScheme` and UIKit disagreed
+/// and the card came out half Light, half Dark (2026-11-23). So the override is set as each window
+/// shows, and again on every scene change.
+@MainActor
+enum WindowAppearance {
+    private static var style: UIUserInterfaceStyle = .unspecified
+    private static var observers: [NSObjectProtocol] = []
+
+    /// Called once at launch with the saved setting.
+    static func install(_ appearance: AppAppearance) {
+        style = uiStyle(for: appearance)
+        guard observers.isEmpty else { return }
+        let names: [Notification.Name] = [
+            UIWindow.didBecomeVisibleNotification,
+            UIWindow.didBecomeKeyNotification,
+            UIScene.willEnterForegroundNotification,
+            UIScene.didActivateNotification,
+            UIScene.willDeactivateNotification,
+            UIScene.didEnterBackgroundNotification,
+        ]
+        observers = names.map { name in
+            // applied right away (not in a Task), so the override is in place before iOS takes the
+            // snapshot that follows going to the background
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { applyToAllWindows() }
+            }
+        }
+        applyToAllWindows()
+    }
+
+    /// A change in Settings > Appearance.
+    static func set(_ appearance: AppAppearance) {
+        style = uiStyle(for: appearance)
+        applyToAllWindows()
+    }
+
+    private static func applyToAllWindows() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
+                // A sheet already up keeps the style it was shown with: a Theme picked inside one (the sign-in screen's
+                // App Settings) left it in the old theme until it closed. Every presented sheet gets it too.
+                var presented = window.rootViewController?.presentedViewController
+                while let controller = presented {
+                    if controller.overrideUserInterfaceStyle != style { controller.overrideUserInterfaceStyle = style }
+                    presented = controller.presentedViewController
+                }
+            }
+        }
+    }
+
+    private static func uiStyle(for appearance: AppAppearance) -> UIUserInterfaceStyle {
+        switch appearance {
+        case .system: return .unspecified
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
 }

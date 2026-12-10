@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "پست‌های شما عمومی و ماندگارند";
 "The trade may have gone through." = "ممکن است معامله انجام شده باشد.";
 "Original message not loaded" = "پیام اصلی بارگیری نشده است";
-"Cold storage address %@ (%@)" = "آدرس ذخیره سرد %@ (%@)";
 "Accepted your request to communicate" = "درخواست شما برای ارتباط را پذیرفت";
 "Sent you a message" = "برایتان پیام فرستاد";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "نشانی‌های Kaspa ذخیره‌شدهٔ شما.";
 "Track your coins and their value." = "سکه‌ها و ارزششان را دنبال کنید.";
 "Watch and sign for your cold wallets." = "کیف پول‌های سرد را زیر نظر بگیرید و برایشان امضا کنید.";
-"Claim, buy and sell .kachat usernames." = "نام‌های کاربری ‎.kachat را ثبت کنید، بخرید و بفروشید.";
 "Posts and replies on Kaspa." = "پست‌ها و پاسخ‌ها در Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "شطرنج، اسنیک و ۲۰۴۸، امتیازها روی زنجیره.";
-"Websites built on Kaspa." = "وب‌سایت‌های ساخته‌شده روی Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "تماشا کنید و گوش دهید، و به سازنده با KAS پرداخت کنید.";
 "Blocks, transactions and addresses, live." = "بلوک‌ها، تراکنش‌ها و نشانی‌ها، زنده.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "تبادل از طریق";
 "Trestly's kUSDT pool on Kaspa" = "استخر kUSDT ترستلی روی کسپا";
 "Couldn't reach the network - try again" = "دسترسی به شبکه ممکن نشد - دوباره تلاش کنید";
-"Balance increased by %@" = "موجودی %@ افزایش یافت";
 "%lld of your addresses" = "%lld آدرس از آدرس‌های شما";
-"Chatting address %@" = "آدرس گفتگو %@";
-"Spending address %@" = "آدرس خرج %@";
 "Back to Top" = "بازگشت به بالا";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "پست‌ها هنوز در تست‌نت در دسترس نیستند";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "شما بازنشر کردید";
 "%@ reposted" = "%@ بازنشر کرد";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "نام کاربری باعث می‌شود دیگران راحت‌تر شما را در K بشناسند و پیدا کنند.";
+"Don't Show Again" = "دیگر نشان نده";
+"Find People to Talk To" = "افرادی برای گفتگو پیدا کنید";
+"Public chats are where to meet other people on K and talk about anything." = "گفتگوهای عمومی جایی است که در K با دیگران آشنا می‌شوید و دربارهٔ هر چیزی حرف می‌زنید.";
+"Find Public Chats" = "پیدا کردن گفتگوهای عمومی";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K به شما امکان می‌دهد پیام‌ها را مستقیماً در شبکه Kaspa بفرستید و دریافت کنید.";
+"Messages Cost a Tiny Fee" = "هر پیام کارمزد ناچیزی دارد";
+"Kaspa is required to pay fees when sending your messages." = "برای پرداخت کارمزد هنگام ارسال پیام‌هایتان به Kaspa نیاز است.";
+"Fees Secure the Network" = "کارمزدها شبکه را ایمن می‌کنند";
+"The fee you pay goes to miners, who secure the network." = "کارمزدی که می‌پردازید به استخراج‌کنندگانی می‌رسد که شبکه را ایمن نگه می‌دارند.";
+"A Little Goes a Long Way" = "کمی هم خیلی کار می‌کند";
+"5 Kaspa lets you send around 2,500 messages." = "با ۵ کسپا می‌توانید حدود ۲٬۵۰۰ پیام بفرستید.";
+"How Your Address Works" = "نشانی شما چطور کار می‌کند";
+"Two things worth knowing about it." = "دو نکته که بهتر است درباره‌اش بدانید.";
+"Bot" = "ربات";
+"Bot: %@" = "ربات: %@";
+"Claim, buy and sell usernames." = "نام‌های کاربری را ثبت کنید، بخرید و بفروشید.";
+"Kaspa based websites." = "وب‌سایت‌های مبتنی بر Kaspa.";
+"Received %@ on %@" = "%@ در %@ دریافت شد";
+"Balance increased by %@ on %@" = "موجودی %2$@ به اندازهٔ %1$@ افزایش یافت";
+"Theme" = "پوسته";
+"Light" = "روشن";
+"Dark" = "تیره";

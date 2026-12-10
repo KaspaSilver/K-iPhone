@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Postingan Anda bersifat publik dan permanen";
 "The trade may have gone through." = "Perdagangan mungkin sudah berhasil.";
 "Original message not loaded" = "Pesan asli belum dimuat";
-"Cold storage address %@ (%@)" = "Alamat cold storage %@ (%@)";
 "Accepted your request to communicate" = "Menerima permintaan Anda untuk berkomunikasi";
 "Sent you a message" = "Mengirimi Anda pesan";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Alamat Kaspa yang kamu simpan.";
 "Track your coins and their value." = "Pantau koin dan nilainya.";
 "Watch and sign for your cold wallets." = "Pantau dompet dingin dan tanda tangani untuknya.";
-"Claim, buy and sell .kachat usernames." = "Klaim, beli, dan jual nama pengguna .kachat.";
 "Posts and replies on Kaspa." = "Postingan dan balasan di Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "Catur, Snake, dan 2048, skor di chain.";
-"Websites built on Kaspa." = "Situs web yang dibangun di Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "Tonton dan dengarkan, lalu bayar kreatornya dengan KAS.";
 "Blocks, transactions and addresses, live." = "Blok, transaksi, dan alamat, langsung.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Ditukar Melalui";
 "Trestly's kUSDT pool on Kaspa" = "Pool kUSDT Trestly di Kaspa";
 "Couldn't reach the network - try again" = "Tidak dapat menjangkau jaringan - coba lagi";
-"Balance increased by %@" = "Saldo bertambah %@";
 "%lld of your addresses" = "%lld alamat Anda";
-"Chatting address %@" = "Alamat chat %@";
-"Spending address %@" = "Alamat pengeluaran %@";
 "Back to Top" = "Kembali ke Atas";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Postingan belum tersedia di Testnet";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "Anda memposting ulang";
 "%@ reposted" = "%@ memposting ulang";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "Nama pengguna memudahkan orang mengenali dan menemukanmu di K.";
+"Don't Show Again" = "Jangan Tampilkan Lagi";
+"Find People to Talk To" = "Cari Teman Ngobrol";
+"Public chats are where to meet other people on K and talk about anything." = "Obrolan publik adalah tempat bertemu orang lain di K dan membicarakan apa saja.";
+"Find Public Chats" = "Cari Obrolan Publik";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K memungkinkan Anda mengirim dan menerima pesan di jaringan Kaspa itu sendiri.";
+"Messages Cost a Tiny Fee" = "Pesan Dikenai Biaya Kecil";
+"Kaspa is required to pay fees when sending your messages." = "Kaspa diperlukan untuk membayar biaya saat mengirim pesan.";
+"Fees Secure the Network" = "Biaya Mengamankan Jaringan";
+"The fee you pay goes to miners, who secure the network." = "Biaya yang Anda bayar diberikan kepada penambang, yang mengamankan jaringan.";
+"A Little Goes a Long Way" = "Sedikit Sudah Cukup Banyak";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cukup untuk mengirim sekitar 2.500 pesan.";
+"How Your Address Works" = "Cara Kerja Alamatmu";
+"Two things worth knowing about it." = "Dua hal yang perlu kamu ketahui.";
+"Bot" = "Bot";
+"Bot: %@" = "Bot: %@";
+"Claim, buy and sell usernames." = "Klaim, beli, dan jual nama pengguna.";
+"Kaspa based websites." = "Situs web berbasis Kaspa.";
+"Received %@ on %@" = "Menerima %@ di %@";
+"Balance increased by %@ on %@" = "Saldo bertambah %@ di %@";
+"Theme" = "Tema";
+"Light" = "Terang";
+"Dark" = "Gelap";

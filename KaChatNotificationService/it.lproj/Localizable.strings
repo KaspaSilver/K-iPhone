@@ -62,3 +62,6 @@
 "Someone opened your gift." = "Qualcuno ha aperto il tuo regalo.";
 "Your gift has returned" = "Il tuo regalo è tornato";
 "Nobody opened your gift link, so %@ is yours again." = "Nessuno ha aperto il tuo link regalo, quindi %@ sono di nuovo tuoi.";
+"Leftover Kaspa Moved" = "Kaspa rimanente spostato";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS sono andati a un nuovo indirizzo protetto dai quanti.";
+"Received %@ on %@" = "Ricevuti %@ su %@";

@@ -938,7 +938,7 @@ struct SecuritySettingsPage: View {
     }
 }
 
-/// The app-wide customization pickers (Language / Currency) as loose rows,
+/// The app-wide customization pickers (Theme / Language / Currency) as loose rows,
 /// so each host wraps them in its own Section: SettingsView's Customization page adds its own
 /// rows after them; AppSettingsView shows them alone.
 struct AppWideCustomizationPickers: View {
@@ -946,6 +946,16 @@ struct AppWideCustomizationPickers: View {
 
     var body: some View {
         Group {
+            // System, Light or Dark (owner, 2026-12-10: back after K was dark only from 2026-12-03)
+            Picker("Theme", selection: $settingsViewModel.settings.appearance) {
+                ForEach(AppAppearance.allCases, id: \.self) { option in
+                    Text(LocalizedStringKey(option.displayName)).tag(option)
+                }
+            }
+            .onChange(of: settingsViewModel.settings.appearance) { _ in
+                settingsViewModel.saveSettings()
+            }
+
             Picker("Language", selection: $settingsViewModel.settings.language) {
                 ForEach(AppLanguage.allCases, id: \.self) { option in
                     Text(option.displayName).tag(option)
@@ -2918,11 +2928,11 @@ enum DockDotIcon {
 
     /// Cached: a new image per call replaced the tab item's image on every tab switch and every
     /// Hub menu toggle (smoothness audit T2).
-    static func symbol(_ name: String, selected: Bool) -> UIImage {
-        let key = "\(name)-\(selected)"
+    static func symbol(_ name: String, selected: Bool, dark: Bool) -> UIImage {
+        let key = "\(name)-\(selected)-\(dark)"
         if let cached = symbols[key] { return cached }
         let config = UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)
-        let color: UIColor = selected ? (UIColor(named: "AccentColor") ?? .systemTeal) : .white
+        let color: UIColor = selected ? (UIColor(named: "AccentColor") ?? .systemTeal) : (dark ? .white : .black)
         let image = UIImage(systemName: name, withConfiguration: config)?
             .withTintColor(color, renderingMode: .alwaysOriginal) ?? UIImage()
         symbols[key] = image
@@ -2930,15 +2940,16 @@ enum DockDotIcon {
     }
 
     /// `base` with `dot` at its top right; `base` as is when there's no dot.
-    static func image(_ base: UIImage, dot: UIColor?, key: String) -> UIImage {
+    static func image(_ base: UIImage, dot: UIColor?, dark: Bool, key: String) -> UIImage {
         guard let dot else {
-            if let kept = plain[key], kept.base === base { return kept.image }
+            let plainKey = "\(key)-\(dark)"
+            if let kept = plain[plainKey], kept.base === base { return kept.image }
             let image = base.withRenderingMode(.alwaysOriginal)
             if plain.count > 32 { plain.removeAll() }
-            plain[key] = (base, image)
+            plain[plainKey] = (base, image)
             return image
         }
-        let cacheKey = "\(key)-\(dot.description)"
+        let cacheKey = "\(key)-\(dot.description)-\(dark)"
         if let cached = cache[cacheKey] { return cached }
         let dotSide: CGFloat = 9
         let ring: CGFloat = 1.5
@@ -2946,7 +2957,7 @@ enum DockDotIcon {
         let image = UIGraphicsImageRenderer(size: size).image { _ in
             base.draw(at: CGPoint(x: 0, y: dotSide / 2))
             let dotRect = CGRect(x: size.width - dotSide - ring, y: ring, width: dotSide, height: dotSide)
-            UIColor.black.setFill()
+            (dark ? UIColor.black : UIColor.white).setFill()
             UIBezierPath(ovalIn: dotRect.insetBy(dx: -ring, dy: -ring)).fill()
             dot.setFill()
             UIBezierPath(ovalIn: dotRect).fill()
@@ -2963,10 +2974,10 @@ enum DockDotIcon {
 enum ProfileDockIcon {
     /// `avatarKey` names the picture (`DockAvatar.shownKey`): the composite is cached by it, not
     /// by the image's object address, which a later picture can reuse (audit 2026-11-24 #29).
-    static func image(avatar: UIImage?, avatarKey: String?, backupOwed: Bool, selected: Bool) -> UIImage {
-        let base = avatar ?? DockDotIcon.symbol("person.crop.circle.fill", selected: selected)
+    static func image(avatar: UIImage?, avatarKey: String?, backupOwed: Bool, selected: Bool, dark: Bool) -> UIImage {
+        let base = avatar ?? DockDotIcon.symbol("person.crop.circle.fill", selected: selected, dark: dark)
         let key = avatar.map { _ in "profile-photo-\(avatarKey ?? "unknown")" } ?? "profile-symbol-\(selected)"
-        return DockDotIcon.image(base, dot: backupOwed ? .systemYellow : nil, key: key)
+        return DockDotIcon.image(base, dot: backupOwed ? .systemYellow : nil, dark: dark, key: key)
     }
 }
 

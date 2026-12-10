@@ -700,6 +700,9 @@ extension WalletManager {
     /// A send's change slot while the send is out: its address -> its handed-out key.
     private static var changeSlotsInFlight: [String: String] = [:]
 
+    /// The change slots sends hold right now (lowercased), for `OwnChangeLedger`.
+    static var freshChangeAddressesInFlight: Set<String> { Set(changeSlotsInFlight.keys) }
+
     /// Slots given to a send's change or a payment request in this run. A slot only joins the
     /// chain once its send is accepted, and until the chain shows it, a probe still calls it
     /// unused: this is what keeps the Receive QR off it meanwhile.

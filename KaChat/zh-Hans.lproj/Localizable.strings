@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "你的帖子是公开且永久的";
 "The trade may have gone through." = "交易可能已经完成。";
 "Original message not loaded" = "原消息未加载";
-"Cold storage address %@ (%@)" = "冷存储地址 %@（%@）";
 "Accepted your request to communicate" = "已接受你的通信请求";
 "Sent you a message" = "给你发了一条消息";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "你保存的 Kaspa 地址。";
 "Track your coins and their value." = "追踪你的币及其价值。";
 "Watch and sign for your cold wallets." = "查看冷钱包并为其签名。";
-"Claim, buy and sell .kachat usernames." = "领取、购买和出售 .kachat 用户名。";
 "Posts and replies on Kaspa." = "Kaspa 上的帖子和回复。";
 "Chess, Snake and 2048, scores on chain." = "国际象棋、贪吃蛇和 2048，分数上链。";
-"Websites built on Kaspa." = "基于 Kaspa 的网站。";
 "Watch and listen, and pay the creator in KAS." = "观看和收听，用 KAS 直接支付给创作者。";
 "Blocks, transactions and addresses, live." = "区块、交易和地址，实时更新。";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "兑换渠道";
 "Trestly's kUSDT pool on Kaspa" = "Trestly 在 Kaspa 上的 kUSDT 池";
 "Couldn't reach the network - try again" = "无法连接网络，请重试";
-"Balance increased by %@" = "余额增加了 %@";
 "%lld of your addresses" = "你的 %lld 个地址";
-"Chatting address %@" = "聊天地址 %@";
-"Spending address %@" = "支出地址 %@";
 "Back to Top" = "回到顶部";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "测试网暂不支持帖子";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "你转发了";
 "%@ reposted" = "%@ 转发了";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "有了用户名，别人在 K 上更容易认出你、找到你。";
+"Don't Show Again" = "不再显示";
+"Find People to Talk To" = "找人聊天";
+"Public chats are where to meet other people on K and talk about anything." = "在公共聊天里，你可以认识 K 上的其他人，聊任何话题。";
+"Find Public Chats" = "查找公共聊天";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K 让你直接在 Kaspa 网络上发送和接收消息。";
+"Messages Cost a Tiny Fee" = "消息只需极少手续费";
+"Kaspa is required to pay fees when sending your messages." = "发送消息时需要使用 Kaspa 支付手续费。";
+"Fees Secure the Network" = "手续费保护网络";
+"The fee you pay goes to miners, who secure the network." = "你支付的手续费将交给保护网络安全的矿工。";
+"A Little Goes a Long Way" = "一点点就够用很久";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa 大约可以发送 2,500 条消息。";
+"How Your Address Works" = "你的地址如何运作";
+"Two things worth knowing about it." = "关于它，有两件事值得了解。";
+"Bot" = "机器人";
+"Bot: %@" = "机器人：%@";
+"Claim, buy and sell usernames." = "领取、购买和出售用户名。";
+"Kaspa based websites." = "基于 Kaspa 的网站。";
+"Received %@ on %@" = "在 %2$@ 收到 %1$@";
+"Balance increased by %@ on %@" = "%2$@ 余额增加了 %1$@";
+"Theme" = "主题";
+"Light" = "浅色";
+"Dark" = "深色";

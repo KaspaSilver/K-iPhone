@@ -2455,6 +2455,31 @@ extension KaspaUnit {
     }
 }
 
+/// App-wide appearance (owner, 2026-12-10: back after K was dark only from 2026-12-03). "System" (the default) follows
+/// the device's own Light/Dark setting; Light and Dark force one, whatever the device says.
+enum AppAppearance: String, Codable, CaseIterable {
+    case system
+    case light
+    case dark
+
+    var displayName: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+
+    /// nil tells SwiftUI's `.preferredColorScheme` to defer to the device setting.
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
+
 /// In-app language override, independent of the device's system language. `.system` (the
 /// default) means "follow the device setting" - the app never touches `AppleLanguages` in that
 /// case, so it behaves exactly as it did before this setting existed. Any other case persists a
@@ -2686,8 +2711,9 @@ enum AppTab: String, CaseIterable, Identifiable, Equatable, Hashable {
     /// Screens reached from inside a dock tab (owner, 2026-12-02), so neither in the dock nor in
     /// Kaspa Hub: Portfolio and Cold Storage on Wallet, Contacts on Chats, Settings on Profile. A link to one
     /// (`.../hub/portfolio`) opens it there (`InsideTabRoute`).
+    /// Covenants is a Wallet square again (owner, 2026-12-10; a Kaspa Hub section from 2026-12-07).
     static let insideTabs: [AppTab: AppTab] = [
-        .portfolio: .wallet, .coldStorage: .wallet, .addressBook: .chats, .settings: .profile,
+        .portfolio: .wallet, .coldStorage: .wallet, .covenants: .wallet, .addressBook: .chats, .settings: .profile,
     ]
     /// Where a screen lives: its dock tab (itself, when it is one), else Kaspa Hub.
     var home: AppTab { Self.insideTabs[self] ?? (Self.defaultDock.contains(self) ? self : .hub) }
@@ -2924,6 +2950,7 @@ struct AppSettings: Codable {
     var quickReactionEmojis: [String]?
 
     // Customization
+    var appearance: AppAppearance
     var language: AppLanguage
     var currency: AppCurrency
 
@@ -3147,6 +3174,7 @@ struct AppSettings: Codable {
             addressActivityNotificationsEnabled: true,
             showFeeEstimate: true,
             quickReactionEmojis: defaultQuickReactionEmojis,
+            appearance: .system,
             language: .system,
             currency: .usDollar,
             biometricSeedPhraseEnabled: true,
@@ -3193,6 +3221,7 @@ struct AppSettings: Codable {
         /// ignored.
         case kaPostsCooldownEnabled = "kaPostsCooldownOn"
         case quickReactionEmojis
+        case appearance
         case language
         case currency
         case biometricSeedPhraseEnabled
@@ -3245,6 +3274,7 @@ struct AppSettings: Codable {
         kaPostsTipAsset: KaPostsTipAsset? = nil,
         kaPostsCooldownEnabled: Bool = false,
         quickReactionEmojis: [String]? = nil,
+        appearance: AppAppearance = .system,
         language: AppLanguage = .system,
         currency: AppCurrency = .usDollar,
         biometricSeedPhraseEnabled: Bool = true,
@@ -3285,6 +3315,7 @@ struct AppSettings: Codable {
         self.kaPostsTipAsset = kaPostsTipAsset
         self.kaPostsCooldownEnabled = kaPostsCooldownEnabled
         self.quickReactionEmojis = quickReactionEmojis
+        self.appearance = appearance
         self.language = language
         self.currency = currency
         self.biometricSeedPhraseEnabled = biometricSeedPhraseEnabled
@@ -3355,6 +3386,7 @@ struct AppSettings: Codable {
         kaPostsTipAsset = (try? container.decodeIfPresent(KaPostsTipAsset.self, forKey: .kaPostsTipAsset)) ?? nil
         kaPostsCooldownEnabled = (try? container.decodeIfPresent(Bool.self, forKey: .kaPostsCooldownEnabled)) ?? false
         quickReactionEmojis = try container.decodeIfPresent([String].self, forKey: .quickReactionEmojis)
+        appearance = (try? container.decodeIfPresent(AppAppearance.self, forKey: .appearance)) ?? .system
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         currency = try container.decodeIfPresent(AppCurrency.self, forKey: .currency) ?? .usDollar
         biometricSeedPhraseEnabled = try container.decodeIfPresent(Bool.self, forKey: .biometricSeedPhraseEnabled) ?? true
@@ -3455,6 +3487,7 @@ struct AppSettings: Codable {
         try container.encodeIfPresent(kaPostsTipAsset, forKey: .kaPostsTipAsset)
         try container.encode(kaPostsCooldownEnabled, forKey: .kaPostsCooldownEnabled)
         try container.encodeIfPresent(quickReactionEmojis, forKey: .quickReactionEmojis)
+        try container.encode(appearance, forKey: .appearance)
         try container.encode(language, forKey: .language)
         try container.encode(currency, forKey: .currency)
         try container.encode(biometricSeedPhraseEnabled, forKey: .biometricSeedPhraseEnabled)

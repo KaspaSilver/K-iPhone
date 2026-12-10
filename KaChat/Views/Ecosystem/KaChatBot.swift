@@ -46,6 +46,10 @@ struct KaChatBot: Identifiable, Equatable {
 
     private static let addresses = Set(all.map { $0.address.lowercased() })
 
+    /// What Share copies (owner, 2026-12-10): the bot's profile link, `https://share.kdigitalfreedom.app/u/<address>`.
+    /// K draws it as the bot's card in chats and posts and opens the bot's chat from it; the site shows its profile page.
+    var shareURL: URL? { KaChatInternalLink.profileShareURL(for: address) }
+
     static func bot(for address: String) -> KaChatBot? {
         let key = address.lowercased()
         return all.first { $0.address.lowercased() == key }

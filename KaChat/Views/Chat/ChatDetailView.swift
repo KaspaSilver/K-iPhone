@@ -4009,7 +4009,7 @@ struct ChatDetailView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KPalette.subtleFill))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
         // its text one element, its X its own: a double-tap never cancels it (audit 2026-12-08-4 L5)
         .accessibilityElement(children: .contain)
@@ -4380,7 +4380,7 @@ struct ChatDetailView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(KPalette.subtleFill))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.accentColor.opacity(0.4), lineWidth: 1))
         .contentShape(Rectangle())
         .onTapGesture(perform: openStagedCoins)

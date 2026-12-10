@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Your posts are public and permanent";
 "The trade may have gone through." = "The trade may have gone through.";
 "Original message not loaded" = "Original message not loaded";
-"Cold storage address %@ (%@)" = "Cold storage address %@ (%@)";
 "Accepted your request to communicate" = "Accepted your request to communicate";
 "Sent you a message" = "Sent you a message";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Your saved Kaspa addresses.";
 "Track your coins and their value." = "Track your coins and their value.";
 "Watch and sign for your cold wallets." = "Watch and sign for your cold wallets.";
-"Claim, buy and sell .kachat usernames." = "Claim, buy and sell .kachat usernames.";
 "Posts and replies on Kaspa." = "Posts and replies on Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "Chess, Snake and 2048, scores on chain.";
-"Websites built on Kaspa." = "Websites built on Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "Watch and listen, and pay the creator in KAS.";
 "Blocks, transactions and addresses, live." = "Blocks, transactions and addresses, live.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Swapped Through";
 "Trestly's kUSDT pool on Kaspa" = "Trestly's kUSDT pool on Kaspa";
 "Couldn't reach the network - try again" = "Couldn't reach the network - try again";
-"Balance increased by %@" = "Balance increased by %@";
 "%lld of your addresses" = "%lld of your addresses";
-"Chatting address %@" = "Chatting address %@";
-"Spending address %@" = "Spending address %@";
 "Back to Top" = "Back to Top";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Posts aren't available on Testnet yet";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "You reposted";
 "%@ reposted" = "%@ reposted";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "A username makes it easier for people to recognize you and find you on K.";
+"Don't Show Again" = "Don't Show Again";
+"Find People to Talk To" = "Find People to Talk To";
+"Public chats are where to meet other people on K and talk about anything." = "Public chats are where to meet other people on K and talk about anything.";
+"Find Public Chats" = "Find Public Chats";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K lets you send and receive messages on the Kaspa network itself.";
+"Messages Cost a Tiny Fee" = "Messages Cost a Tiny Fee";
+"Kaspa is required to pay fees when sending your messages." = "Kaspa is required to pay fees when sending your messages.";
+"Fees Secure the Network" = "Fees Secure the Network";
+"The fee you pay goes to miners, who secure the network." = "The fee you pay goes to miners, who secure the network.";
+"A Little Goes a Long Way" = "A Little Goes a Long Way";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa lets you send around 2,500 messages.";
+"How Your Address Works" = "How Your Address Works";
+"Two things worth knowing about it." = "Two things worth knowing about it.";
+"Bot" = "Bot";
+"Bot: %@" = "Bot: %@";
+"Claim, buy and sell usernames." = "Claim, buy and sell usernames.";
+"Kaspa based websites." = "Kaspa based websites.";
+"Received %@ on %@" = "Received %@ on %@";
+"Balance increased by %@ on %@" = "Balance increased by %@ on %@";
+"Theme" = "Theme";
+"Light" = "Light";
+"Dark" = "Dark";

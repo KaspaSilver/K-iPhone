@@ -1615,7 +1615,7 @@ struct WithdrawKaspaView: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(.regularMaterial)
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(isPicked ? Color.accentColor : Color.white.opacity(0.12), lineWidth: isPicked ? 1.5 : 0.8))
+                        .stroke(isPicked ? Color.accentColor : KPalette.hairline, lineWidth: isPicked ? 1.5 : 0.8))
             )
             .contentShape(Rectangle())
         }

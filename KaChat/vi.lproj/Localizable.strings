@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Bài đăng của bạn là công khai và vĩnh viễn";
 "The trade may have gone through." = "Giao dịch có thể đã được thực hiện.";
 "Original message not loaded" = "Chưa tải tin nhắn gốc";
-"Cold storage address %@ (%@)" = "Địa chỉ lưu trữ lạnh %@ (%@)";
 "Accepted your request to communicate" = "Đã chấp nhận yêu cầu liên lạc của bạn";
 "Sent you a message" = "Đã gửi cho bạn một tin nhắn";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Các địa chỉ Kaspa bạn đã lưu.";
 "Track your coins and their value." = "Theo dõi coin và giá trị của chúng.";
 "Watch and sign for your cold wallets." = "Theo dõi ví lạnh và ký cho chúng.";
-"Claim, buy and sell .kachat usernames." = "Nhận, mua và bán tên người dùng .kachat.";
 "Posts and replies on Kaspa." = "Bài đăng và trả lời trên Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "Cờ vua, Snake và 2048, điểm số trên chuỗi.";
-"Websites built on Kaspa." = "Các trang web xây dựng trên Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "Xem và nghe, rồi trả cho người sáng tạo bằng KAS.";
 "Blocks, transactions and addresses, live." = "Khối, giao dịch và địa chỉ, trực tiếp.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Hoán đổi qua";
 "Trestly's kUSDT pool on Kaspa" = "Pool kUSDT của Trestly trên Kaspa";
 "Couldn't reach the network - try again" = "Không kết nối được mạng - hãy thử lại";
-"Balance increased by %@" = "Số dư tăng %@";
 "%lld of your addresses" = "%lld địa chỉ của bạn";
-"Chatting address %@" = "Địa chỉ trò chuyện %@";
-"Spending address %@" = "Địa chỉ chi tiêu %@";
 "Back to Top" = "Lên đầu trang";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Bài viết chưa có trên Testnet";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "Bạn đã đăng lại";
 "%@ reposted" = "%@ đã đăng lại";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "Tên người dùng giúp mọi người dễ nhận ra và tìm thấy bạn trên K hơn.";
+"Don't Show Again" = "Không hiện lại";
+"Find People to Talk To" = "Tìm người để trò chuyện";
+"Public chats are where to meet other people on K and talk about anything." = "Trò chuyện công khai là nơi gặp gỡ những người khác trên K và nói về bất cứ điều gì.";
+"Find Public Chats" = "Tìm trò chuyện công khai";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K cho phép bạn gửi và nhận tin nhắn ngay trên mạng lưới Kaspa.";
+"Messages Cost a Tiny Fee" = "Tin nhắn chỉ tốn một khoản phí nhỏ";
+"Kaspa is required to pay fees when sending your messages." = "Cần có Kaspa để trả phí khi gửi tin nhắn của bạn.";
+"Fees Secure the Network" = "Phí giúp bảo vệ mạng lưới";
+"The fee you pay goes to miners, who secure the network." = "Phí bạn trả sẽ đến tay các thợ đào, những người bảo vệ mạng lưới.";
+"A Little Goes a Long Way" = "Một chút cũng đi xa";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa cho phép bạn gửi khoảng 2.500 tin nhắn.";
+"How Your Address Works" = "Địa chỉ của bạn hoạt động thế nào";
+"Two things worth knowing about it." = "Hai điều nên biết về nó.";
+"Bot" = "Bot";
+"Bot: %@" = "Bot: %@";
+"Claim, buy and sell usernames." = "Nhận, mua và bán tên người dùng.";
+"Kaspa based websites." = "Các trang web dựa trên Kaspa.";
+"Received %@ on %@" = "Đã nhận %@ vào %@";
+"Balance increased by %@ on %@" = "Số dư tăng %@ trên %@";
+"Theme" = "Chủ đề";
+"Light" = "Sáng";
+"Dark" = "Tối";

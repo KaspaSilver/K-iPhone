@@ -51,6 +51,9 @@ struct WelcomeGuideView: View {
         // day): a newcomer wouldn't know what it means, so K starts on the default node and the
         // choice lives in Settings > Advanced > Connection Settings > Node.
         case addressExplainer
+        /// The rest of the address explainer (owner, 2026-12-10): its four cards didn't fit one screen, and nothing in
+        /// the guide scrolls.
+        case addressMore
         /// The guide's final step (owner, 2026-11-26): share the chatting address so people can
         /// reach you.
         case shareAddress
@@ -97,9 +100,17 @@ struct WelcomeGuideView: View {
 
     var body: some View {
         NavigationStack {
+            // Bolder and easier to read (owner, 2026-12-10): a teal glow behind every step, the steps as dots at the
+            // top, a big glowing icon, larger and brighter text, cards with their icon in a badge.
             content
+                .id(step)
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.22), value: step)
+                .background(GuideBackdrop())
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbarBackground(.hidden, for: .navigationBar)
                 .toolbar {
+                    ToolbarItem(placement: .principal) { progressDots }
                     // Skip exists ONLY on replays (Profile > Help). EVERY account-onboarding
                     // run - create or import, fresh or re-presented after a kill - is fully
                     // unskippable: every step must be advanced through to Finish, at which
@@ -149,16 +160,51 @@ struct WelcomeGuideView: View {
             }
 
         case .fees:
+            // three short cards in place of one long paragraph (owner, 2026-12-10)
             scaffold(
                 icon: "network",
                 title: "How K Uses Kaspa",
-                body: "K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages.",
+                body: "K lets you send and receive messages on the Kaspa network itself.",
                 buttonTitle: "Next",
-                extra: { changeChattingAddressLink }
+                extra: {
+                    VStack(spacing: 12) {
+                        guideCard(icon: "paperplane.fill", title: "Messages Cost a Tiny Fee",
+                                  caption: "Kaspa is required to pay fees when sending your messages.")
+                        guideCard(icon: "shield.lefthalf.filled", title: "Fees Secure the Network",
+                                  caption: "The fee you pay goes to miners, who secure the network.")
+                        guideCard(icon: "bolt.fill", title: "A Little Goes a Long Way",
+                                  caption: "5 Kaspa lets you send around 2,500 messages.")
+                    }
+                    .padding(.horizontal, 24)
+                    changeChattingAddressLink
+                }
             ) { step = .addressExplainer }
 
         case .addressExplainer:
             addressExplainerStep
+
+        case .addressMore:
+            scaffold(
+                icon: "lock.shield.fill",
+                title: "How Your Address Works",
+                body: "Two things worth knowing about it.",
+                buttonTitle: "Next",
+                extra: {
+                    VStack(spacing: 12) {
+                        guideCard(
+                            icon: "paperplane.fill",
+                            title: "Paying for Messages",
+                            caption: "Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages."
+                        )
+                        guideCard(
+                            icon: "eye.fill",
+                            title: "What Others Can See",
+                            caption: "Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames."
+                        )
+                    }
+                    .padding(.horizontal, 24)
+                }
+            ) { step = .shareAddress }
 
         case .shareAddress:
             shareAddressStep
@@ -167,63 +213,41 @@ struct WelcomeGuideView: View {
 
     // MARK: - Shared step scaffold
 
-    /// Every fixed-content step's body goes through here. On a tall screen the two zero-length
-    /// Spacers absorb the slack and the content sits vertically centred exactly as it did when
-    /// this was a plain VStack; on a short one (iPhone SE at 375x667, or any device at a large
-    /// Dynamic Type size) the content simply exceeds `minHeight`, the Spacers collapse and the
-    /// step scrolls instead of overflowing its container and being clipped top and bottom.
-    ///
-    /// Deliberately NOT applied to the language / currency / Adult-Child steps: those already
-    /// host their own inner ScrollView for the option list, which is the flexible element that
-    /// absorbs the squeeze there - nesting a second vertical scroll view around it would fight
-    /// with it for the drag gesture.
-    ///
-    /// The Previous/Next bar stays OUTSIDE this container so it remains fixed at the bottom.
-    private func centeringScroll<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        // Built ONCE here, outside the GeometryReader: its closure is @escaping, so calling a
-        // non-escaping parameter inside it does not compile. Capturing the finished view is
-        // also the more correct shape - the builder runs once per body pass rather than on
-        // every geometry change.
-        let built = content()
-        return GeometryReader { geo in
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    built
-                    Spacer(minLength: 0)
-                }
-                .frame(maxWidth: .infinity, minHeight: geo.size.height)
-            }
+    /// Every step fits the screen, with nothing to scroll (owner, 2026-12-10): its big icon shrinks, then goes, before
+    /// anything would. Only past that (a small phone at a very large text size) does the step scroll, rather than cut
+    /// anything off. The Previous / Next bar stays outside, fixed at the bottom.
+    private func fitted<Content: View>(heroSize: CGFloat, @ViewBuilder content: @escaping (CGFloat?) -> Content) -> some View {
+        ViewThatFits(in: .vertical) {
+            content(heroSize)
+            content(min(heroSize, 64))
+            content(nil)
+            ScrollView(.vertical, showsIndicators: false) { content(nil) }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
     private func scaffold(
         icon: String,
+        heroSize: CGFloat = 104,
         title: String,
         body: String,
         buttonTitle: String,
         @ViewBuilder extra: () -> some View,
         action: @escaping () -> Void
     ) -> some View {
+        let more = extra()
         VStack(spacing: 0) {
-            centeringScroll {
-                VStack(spacing: 20) {
-                    Image(systemName: icon)
-                        .font(.scaled(size: 56))
-                        .foregroundColor(.accentColor)
-                    Text(LocalizedStringKey(title))
-                        .font(.title2.weight(.bold))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                    Text(LocalizedStringKey(body))
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-                    extra()
+            fitted(heroSize: heroSize) { hero in
+                VStack(spacing: 22) {
+                    if let hero { GuideHero(icon: icon, size: hero) }
+                    VStack(spacing: 12) {
+                        guideTitle(title)
+                        guideBody(body)
+                    }
+                    more
                 }
-                .padding(.vertical, 24)
+                .padding(.vertical, 20)
             }
             guideBottomBar(title: buttonTitle, action: action)
         }
@@ -244,25 +268,30 @@ struct WelcomeGuideView: View {
                 Text("Previous")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color(.systemGray5))
+                    .frame(minHeight: 54)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(0.08)))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
                     .foregroundColor(.primary)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
             }
             .disabled(step == .welcome)
             .opacity(step == .welcome ? 0.35 : 1)
 
             Button(action: action) {
                 Text(LocalizedStringKey(title))
-                    .font(.headline)
+                    .font(.headline.weight(.bold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Color.accentColor)
-                    .foregroundColor(.white)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .frame(minHeight: 54)
+                    .background(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(colors: [GuideStyle.glow, Color.accentColor],
+                                                 startPoint: .top, endPoint: .bottom))
+                            .shadow(color: Color.accentColor.opacity(0.5), radius: 14, x: 0, y: 5)
+                    )
+                    .foregroundColor(.black)
             }
         }
         .padding(.horizontal, 24)
+        .padding(.top, 8)
         .padding(.bottom, 24)
     }
 
@@ -288,21 +317,15 @@ struct WelcomeGuideView: View {
     /// whole app re-renders in the new language right away via `.environment(\.locale, ...)` in
     /// `KaChatApp.swift`, so the rest of this guide continues normally in the newly-picked
     /// language with no restart and no need to re-launch the guide from the top.
+    /// The one step, with currency, whose list scrolls (owner, 2026-12-10: every other step fits the screen).
     private var languageStep: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "globe")
-                .font(.scaled(size: 56))
-                .foregroundColor(.accentColor)
-            Text("Choose Your Language")
-                .font(.title2.weight(.bold))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            Text("Select the language you'd like to use in K.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
+        VStack(spacing: 18) {
+            GuideHero(icon: "globe", size: 80)
+                .padding(.top, 12)
+            VStack(spacing: 10) {
+                guideTitle("Choose Your Language")
+                guideBody("Select the language you'd like to use in K.")
+            }
 
             ScrollView {
                 VStack(spacing: 8) {
@@ -326,19 +349,7 @@ struct WelcomeGuideView: View {
             settingsViewModel.saveSettings()
             settingsViewModel.applyLanguagePreference(language)
         } label: {
-            HStack {
-                Text(language.displayName)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(.primary)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(.accentColor)
-                }
-            }
-            .padding(12)
-            .background(Color(.systemGray6))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            GuideChoiceRow(title: language.displayName, isSelected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -348,20 +359,13 @@ struct WelcomeGuideView: View {
     /// Only affects the KAS price shown on the Send screens (see `KasPriceModel`) - unlike language, this takes effect immediately with no restart, so
     /// there's no restart alert here and the guide simply continues to Fees on tap.
     private var currencyStep: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "dollarsign.circle")
-                .font(.scaled(size: 56))
-                .foregroundColor(.accentColor)
-            Text("Choose Your Currency")
-                .font(.title2.weight(.bold))
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
-            Text("Select the currency you'd like prices displayed in.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 24)
+        VStack(spacing: 18) {
+            GuideHero(icon: "dollarsign.circle", size: 80)
+                .padding(.top, 12)
+            VStack(spacing: 10) {
+                guideTitle("Choose Your Currency")
+                guideBody("Select the currency you'd like prices displayed in.")
+            }
 
             ScrollView {
                 VStack(spacing: 8) {
@@ -384,19 +388,7 @@ struct WelcomeGuideView: View {
             settingsViewModel.settings.currency = currency
             settingsViewModel.saveSettings()
         } label: {
-            HStack {
-                Text(currency.displayName)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundColor(.primary)
-                Spacer()
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .foregroundColor(.accentColor)
-                }
-            }
-            .padding(12)
-            .background(Color(.systemGray6))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            GuideChoiceRow(title: currency.displayName, isSelected: isSelected)
         }
         .buttonStyle(.plain)
     }
@@ -426,56 +418,32 @@ struct WelcomeGuideView: View {
 
     /// The tallest fixed-content step in the guide (title + illustration + two captioned address
     /// cards). On an iPhone SE it does not fit the space above the Previous/Next bar, so it goes
-    /// through `centeringScroll` - unchanged and centred on roomy screens, scrollable instead of
+    /// through `fitted` - unchanged and centred on roomy screens, scrollable instead of
     /// clipped on short ones.
     private var addressExplainerStep: some View {
-        VStack(spacing: 0) {
-            centeringScroll {
-                VStack(spacing: 20) {
-                    Text("Your Chatting Address")
-                        .font(.title2.weight(.bold))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-
-                    Text("Think of it like your phone number on K.")
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 24)
-
-                    VStack(spacing: 12) {
-                        addressMockRow(
-                            icon: "bubble.left.and.bubble.right.fill",
-                            title: "How People Reach You",
-                            address: chattingAddress,
-                            caption: "Share this address and people can message you. Only you can read what they send."
-                        )
-                        // a username makes the address easy to find (owner, 2026-11-26)
-                        addressMockRow(
-                            icon: "at",
-                            title: "Get a Username",
-                            address: "",
-                            caption: "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames."
-                        )
-                        addressMockRow(
-                            icon: "paperplane.fill",
-                            title: "Paying for Messages",
-                            address: "",
-                            caption: "Each message you send takes a tiny amount of Kaspa from this address. 1 Kaspa covers about 500 messages."
-                        )
-                        addressMockRow(
-                            icon: "eye.fill",
-                            title: "What Others Can See",
-                            address: "",
-                            caption: "Anyone can see this address and its balance on the Kaspa network, but they can't read your messages. Use it only for chatting and usernames."
-                        )
-                    }
-                    .padding(.horizontal, 24)
+        scaffold(
+            icon: "person.text.rectangle.fill",
+            title: "Your Chatting Address",
+            body: "Think of it like your phone number on K.",
+            buttonTitle: "Next",
+            extra: {
+                VStack(spacing: 12) {
+                    guideCard(
+                        icon: "bubble.left.and.bubble.right.fill",
+                        title: "How People Reach You",
+                        address: chattingAddress,
+                        caption: "Share this address and people can message you. Only you can read what they send."
+                    )
+                    // a username makes the address easy to find (owner, 2026-11-26)
+                    guideCard(
+                        icon: "at",
+                        title: "Get a Username",
+                        caption: "Claim a username, like @alice, so people can find and message you without your long address. Get one in Kaspa Hub > Usernames."
+                    )
                 }
-                .padding(.vertical, 24)
+                .padding(.horizontal, 24)
             }
-            guideBottomBar { step = .shareAddress }
-        }
+        ) { step = .addressMore }
     }
 
     // MARK: - Share step
@@ -486,6 +454,8 @@ struct WelcomeGuideView: View {
         let shareURL = KaChatInternalLink.profileShareURL(for: chattingAddress)
         return scaffold(
             icon: "square.and.arrow.up",
+            // small: the QR, the address and its buttons fit above the bar
+            heroSize: 64,
             title: "Share Your Chatting Address",
             body: "Send it to someone so they can find and message you on K.",
             buttonTitle: "Finish",
@@ -501,12 +471,14 @@ struct WelcomeGuideView: View {
                             ProgressView()
                         }
                     }
-                    .frame(width: 180, height: 180)
+                    .frame(width: 168, height: 168)
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
+                    .shadow(color: GuideStyle.glow.opacity(0.35), radius: 22, x: 0, y: 6)
 
                     Text(verbatim: chattingAddress.wrappingAnywhere)
-                        .font(.footnote.monospaced())
+                        .font(.subheadline.monospaced())
+                        .foregroundColor(.primary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 24)
@@ -549,30 +521,72 @@ struct WelcomeGuideView: View {
         )
     }
 
-    private func addressMockRow(icon: String, title: String, address: String, caption: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
+    private func guideTitle(_ key: String) -> some View {
+        Text(LocalizedStringKey(key))
+            .font(.title.weight(.bold))
+            .foregroundColor(.primary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+    }
+
+    private func guideBody(_ key: String) -> some View {
+        Text(LocalizedStringKey(key))
+            .font(.body)
+            .foregroundColor(GuideStyle.bodyText)
+            .multilineTextAlignment(.center)
+            .lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 28)
+    }
+
+    /// Where this step is among the run's steps, as dots at the top.
+    private var progressDots: some View {
+        let at = order.firstIndex(of: step) ?? 0
+        return HStack(spacing: 6) {
+            ForEach(order.indices, id: \.self) { index in
+                Capsule()
+                    .fill(index <= at ? Color.accentColor : Color.primary.opacity(0.18))
+                    .frame(width: index == at ? 22 : 8, height: 8)
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: at)
+        .accessibilityHidden(true)
+    }
+
+    /// A point on a step: its icon in a glowing badge, a bold title and a short line under it.
+    private func guideCard(icon: String, title: String, address: String = "", caption: String) -> some View {
+        HStack(alignment: .top, spacing: 14) {
             Image(systemName: icon)
-                .font(.title3)
-                .foregroundColor(.accentColor)
-                .frame(width: 28)
-            VStack(alignment: .leading, spacing: 4) {
+                .font(.system(size: 17, weight: .bold))
+                .foregroundColor(.black)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(LinearGradient(colors: [GuideStyle.glow, Color.accentColor],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .shadow(color: Color.accentColor.opacity(0.45), radius: 8, x: 0, y: 3)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
                 Text(LocalizedStringKey(title))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.headline)
+                    .foregroundColor(.primary)
                 if !address.isEmpty {
                     Text(address)
-                        .font(.caption.monospaced())
-                        .foregroundColor(.secondary)
+                        .font(.footnote.monospaced())
+                        .foregroundColor(GuideStyle.glow)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Text(LocalizedStringKey(caption))
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .font(.subheadline)
+                    .foregroundColor(GuideStyle.bodyText)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
         }
-        .padding(12)
-        .background(Color(.systemGray6))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(16)
+        .background(GuideStyle.cardBackground)
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: - Toast
@@ -592,3 +606,87 @@ struct WelcomeGuideView: View {
         }
     }
 }
+
+// MARK: - Look
+
+/// The Welcome Guide's colors: the sign-in screen's page and globe teal.
+private enum GuideStyle {
+    /// The sign-in screen's dark teal in Dark; the system's white in Light.
+    static let page = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.027, green: 0.051, blue: 0.055, alpha: 1) : .systemBackground })
+    static let glow = Color(red: 0.42, green: 0.93, blue: 0.80)
+    /// Body text: near the title's color, so it reads at a glance (it was the system's grey).
+    static let bodyText = Color.primary.opacity(0.84)
+
+    static var cardBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return ZStack {
+            shape.fill(KPalette.cardBase)
+            shape.fill(LinearGradient(colors: [Color.accentColor.opacity(0.20), Color.accentColor.opacity(0.03)],
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+            shape.stroke(Color.accentColor.opacity(0.28), lineWidth: 1)
+        }
+    }
+}
+
+/// The page behind every step: dark teal with the globe's glow at the top.
+private struct GuideBackdrop: View {
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                GuideStyle.page
+                RadialGradient(colors: [GuideStyle.glow.opacity(0.20), .clear],
+                               center: UnitPoint(x: 0.5, y: 0.2), startRadius: 0, endRadius: geo.size.width * 0.85)
+            }
+        }
+        .ignoresSafeArea()
+    }
+}
+
+/// A step's icon, big, in a glowing teal circle.
+private struct GuideHero: View {
+    let icon: String
+    var size: CGFloat = 104
+
+    var body: some View {
+        ZStack {
+            Circle()
+                .fill(GuideStyle.glow.opacity(0.10))
+                .frame(width: size + 34, height: size + 34)
+            Circle()
+                .fill(LinearGradient(colors: [GuideStyle.glow, Color.accentColor],
+                                     startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: size, height: size)
+                .shadow(color: Color.accentColor.opacity(0.6), radius: 24, x: 0, y: 6)
+            Image(systemName: icon)
+                .font(.system(size: size * 0.42, weight: .bold))
+                .foregroundColor(.black)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A language or currency to pick: bigger, and the picked one lit in teal.
+private struct GuideChoiceRow: View {
+    let title: String
+    let isSelected: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        HStack {
+            Text(title)
+                .font(.body.weight(isSelected ? .bold : .medium))
+                .foregroundColor(.primary)
+            Spacer()
+            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                .font(.title3)
+                .foregroundColor(isSelected ? .accentColor : Color.primary.opacity(0.25))
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 52)
+        .background(shape.fill(isSelected ? Color.accentColor.opacity(0.18) : KPalette.cardBase))
+        .overlay(shape.stroke(isSelected ? Color.accentColor : KPalette.hairline, lineWidth: isSelected ? 1.5 : 1))
+        .contentShape(shape)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+

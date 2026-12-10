@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "投稿は公開され、永久に残ります";
 "The trade may have gone through." = "取引は成立している可能性があります。";
 "Original message not loaded" = "元のメッセージは読み込まれていません";
-"Cold storage address %@ (%@)" = "コールドストレージのアドレス %@（%@）";
 "Accepted your request to communicate" = "通信リクエストを承認しました";
 "Sent you a message" = "メッセージが届きました";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "保存した Kaspa アドレス。";
 "Track your coins and their value." = "コインとその価値を追跡。";
 "Watch and sign for your cold wallets." = "コールドウォレットを監視し、署名します。";
-"Claim, buy and sell .kachat usernames." = ".kachat ユーザー名の取得・購入・販売。";
 "Posts and replies on Kaspa." = "Kaspa の投稿と返信。";
 "Chess, Snake and 2048, scores on chain." = "チェス、スネーク、2048。スコアはチェーンに記録。";
-"Websites built on Kaspa." = "Kaspa で作られたウェブサイト。";
 "Watch and listen, and pay the creator in KAS." = "見て、聴いて、クリエイターに KAS で支払おう。";
 "Blocks, transactions and addresses, live." = "ブロック、取引、アドレスをライブで。";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "交換元";
 "Trestly's kUSDT pool on Kaspa" = "Kaspa上のTrestlyのkUSDTプール";
 "Couldn't reach the network - try again" = "ネットワークに接続できません。もう一度お試しください";
-"Balance increased by %@" = "残高が%@増えました";
 "%lld of your addresses" = "あなたのアドレス %lld 件";
-"Chatting address %@" = "チャット用アドレス %@";
-"Spending address %@" = "支払い用アドレス %@";
 "Back to Top" = "トップに戻る";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "投稿はまだテストネットでは利用できません";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "リポストしました";
 "%@ reposted" = "%@さんがリポストしました";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "ユーザー名があると、K でほかの人があなたを見分けたり見つけたりしやすくなります。";
+"Don't Show Again" = "今後表示しない";
+"Find People to Talk To" = "話し相手を見つけよう";
+"Public chats are where to meet other people on K and talk about anything." = "パブリックチャットでは、K のほかの人と出会って、なんでも話せます。";
+"Find Public Chats" = "パブリックチャットを探す";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "Kでは、Kaspaネットワーク上で直接メッセージを送受信できます。";
+"Messages Cost a Tiny Fee" = "メッセージの手数料はごくわずか";
+"Kaspa is required to pay fees when sending your messages." = "メッセージを送信する際の手数料を支払うためにKaspaが必要です。";
+"Fees Secure the Network" = "手数料がネットワークを守る";
+"The fee you pay goes to miners, who secure the network." = "支払った手数料は、ネットワークを保護するマイナーに渡ります。";
+"A Little Goes a Long Way" = "少しで十分";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspaで約2,500件のメッセージを送れます。";
+"How Your Address Works" = "アドレスのしくみ";
+"Two things worth knowing about it." = "知っておきたい2つのこと。";
+"Bot" = "ボット";
+"Bot: %@" = "ボット: %@";
+"Claim, buy and sell usernames." = "ユーザー名の取得・購入・販売。";
+"Kaspa based websites." = "Kaspaベースのウェブサイト。";
+"Received %@ on %@" = "%2$@ で %1$@ を受け取りました";
+"Balance increased by %@ on %@" = "%2$@ の残高が %1$@ 増えました";
+"Theme" = "テーマ";
+"Light" = "ライト";
+"Dark" = "ダーク";

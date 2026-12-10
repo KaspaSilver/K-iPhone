@@ -62,3 +62,6 @@
 "Someone opened your gift." = "किसी ने आपका उपहार खोला।";
 "Your gift has returned" = "आपका उपहार वापस आ गया";
 "Nobody opened your gift link, so %@ is yours again." = "आपका उपहार लिंक किसी ने नहीं खोला, इसलिए %@ फिर आपका है।";
+"Leftover Kaspa Moved" = "बचा हुआ कास्पा भेजा गया";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS एक नए क्वांटम सुरक्षित पते पर गए।";
+"Received %@ on %@" = "%2$@ पर %1$@ प्राप्त हुए";

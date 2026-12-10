@@ -637,6 +637,9 @@ final class ColdStorageSendEngine {
         return nil
     }
 
+    /// The change addresses reserved this session (lowercased), for `OwnChangeLedger`.
+    var reservedChangeAddresses: Set<String> { Set(reservedQuantumChange.map { $0.lowercased() }) }
+
     /// Hands back a change address `freshQuantumChangeAddress` reserved, for a request that was
     /// rebuilt, failed or abandoned before it went out.
     func releaseQuantumChange(_ address: String?) {

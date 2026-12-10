@@ -346,6 +346,15 @@ class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // Received KAS (`address_activity`): a send's leftover landing on a fresh quantum-protected address of this
+        // account, which K noted before it went out (`OwnChangeLedger`), says so (owner, 2026-12-10); anything else
+        // shows as the push service sent it.
+        if (userInfo["type"] as? String) == "address_activity" {
+            describeOwnChange(content, userInfo: userInfo)
+            contentHandler(content)
+            return
+        }
+
         guard let txId = userInfo["tx_id"] as? String,
               let senderAddress = userInfo["sender"] as? String,
               let messageType = userInfo["type"] as? String else {
@@ -854,6 +863,29 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     // MARK: - Push arrival ledger
+
+    /// A Received push in K's words, and one for a send's own leftover (`shared_own_change_v1`, written by K's
+    /// `OwnChangeLedger` before the send went out) as what happened: "Leftover Kaspa Moved", the amount gone to a fresh
+    /// quantum-protected address.
+    private func describeOwnChange(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any]) {
+        // Every Received push reads as K's own notice does (owner, 2026-12-10): "Received 50 KAS on kaspa:qq…", the address
+        // it landed on, nothing under it (the service sends "Funds received" with the address and the amount apart).
+        if let amount = userInfo["amount_kas"] as? String, !amount.isEmpty,
+           let landed = userInfo["address"] as? String, !landed.isEmpty {
+            let short = landed.count > 20 ? landed.prefix(14) + "..." + landed.suffix(6) : Substring(landed)
+            content.title = String(format: localizedPushString("Received %@ on %@", comment: ""), "\(amount) KAS", String(short))
+            content.subtitle = ""
+            content.body = ""
+        }
+        guard let txId = (userInfo["tx_id"] as? String)?.lowercased(),
+              let address = (userInfo["address"] as? String)?.lowercased(),
+              let ledger = UserDefaults(suiteName: "group.com.kachat.app")?.dictionary(forKey: "shared_own_change_v1") as? [String: Double],
+              ledger["\(txId)|\(address)"] != nil else { return }
+        content.title = localizedPushString("Leftover Kaspa Moved", comment: "")
+        if let amount = userInfo["amount_kas"] as? String, !amount.isEmpty {
+            content.body = String(format: localizedPushString("%@ KAS went to a fresh quantum-protected address.", comment: ""), amount)
+        }
+    }
 
     /// App Group ledger the app's `PushArrivals` reads: key -> arrival time. Keys are the push's
     /// `tx_id` (chats, groups, Received KAS), its request id (a room push's collapse id is the

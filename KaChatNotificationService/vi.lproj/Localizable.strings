@@ -62,3 +62,6 @@
 "Someone opened your gift." = "Ai đó đã mở quà của bạn.";
 "Your gift has returned" = "Món quà của bạn đã quay về";
 "Nobody opened your gift link, so %@ is yours again." = "Không ai mở liên kết quà của bạn, nên %@ lại là của bạn.";
+"Leftover Kaspa Moved" = "Đã chuyển Kaspa còn lại";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS đã chuyển đến một địa chỉ mới được bảo vệ lượng tử.";
+"Received %@ on %@" = "Đã nhận %@ vào %@";

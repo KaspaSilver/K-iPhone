@@ -134,7 +134,18 @@ struct ChatInfoView: View {
                 }
 
                 if isBot {
-                    Section { addressRows }
+                    Section {
+                        // the bot's link, copied: pasted in a chat or a post it's the bot's card (owner, 2026-12-10)
+                        if let url = KaChatBot.bot(for: contact.address)?.shareURL {
+                            infoCard("Share", systemImage: "square.and.arrow.up", opensMore: false) {
+                                // the link alone (owner, 2026-12-10)
+                                UIPasteboard.general.string = url.absoluteString
+                                Haptics.success()
+                                showToast(localized("Copied to clipboard"))
+                            }
+                        }
+                        addressRows
+                    }
                 } else {
                     Section {
                         // Each section is a card that opens a half sheet. The form had grown to

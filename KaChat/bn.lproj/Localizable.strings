@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "আপনার পোস্ট সর্বজনীন ও স্থায়ী";
 "The trade may have gone through." = "ট্রেডটি হয়তো হয়ে গেছে।";
 "Original message not loaded" = "মূল বার্তা লোড হয়নি";
-"Cold storage address %@ (%@)" = "কোল্ড স্টোরেজ ঠিকানা %@ (%@)";
 "Accepted your request to communicate" = "আপনার যোগাযোগের অনুরোধ গ্রহণ করা হয়েছে";
 "Sent you a message" = "আপনাকে একটি বার্তা পাঠিয়েছেন";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "আপনার সংরক্ষিত Kaspa ঠিকানা।";
 "Track your coins and their value." = "আপনার কয়েন ও তাদের মূল্য ট্র্যাক করুন।";
 "Watch and sign for your cold wallets." = "আপনার কোল্ড ওয়ালেট দেখুন ও তাদের জন্য সই করুন।";
-"Claim, buy and sell .kachat usernames." = ".kachat ইউজারনেম নিন, কিনুন ও বিক্রি করুন।";
 "Posts and replies on Kaspa." = "Kaspa-তে পোস্ট ও উত্তর।";
 "Chess, Snake and 2048, scores on chain." = "দাবা, স্নেক ও 2048, স্কোর চেইনে।";
-"Websites built on Kaspa." = "Kaspa-র উপর তৈরি ওয়েবসাইট।";
 "Watch and listen, and pay the creator in KAS." = "দেখুন ও শুনুন, আর নির্মাতাকে KAS-এ পেমেন্ট করুন।";
 "Blocks, transactions and addresses, live." = "ব্লক, লেনদেন ও ঠিকানা, লাইভ।";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "যার মাধ্যমে বদল হয়েছে";
 "Trestly's kUSDT pool on Kaspa" = "ক্যাসপায় Trestly-র kUSDT পুল";
 "Couldn't reach the network - try again" = "নেটওয়ার্কে পৌঁছানো যায়নি - আবার চেষ্টা করুন";
-"Balance increased by %@" = "ব্যালান্স %@ বেড়েছে";
 "%lld of your addresses" = "আপনার %lldটি ঠিকানা";
-"Chatting address %@" = "চ্যাটিং ঠিকানা %@";
-"Spending address %@" = "খরচের ঠিকানা %@";
 "Back to Top" = "উপরে ফিরে যান";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "টেস্টনেটে পোস্ট এখনও উপলব্ধ নয়";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "আপনি রিপোস্ট করেছেন";
 "%@ reposted" = "%@ রিপোস্ট করেছেন";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "একটি ইউজারনেম থাকলে মানুষ K-তে আপনাকে সহজে চিনতে ও খুঁজে পায়।";
+"Don't Show Again" = "আর দেখাবেন না";
+"Find People to Talk To" = "কথা বলার মানুষ খুঁজুন";
+"Public chats are where to meet other people on K and talk about anything." = "পাবলিক চ্যাটে K-তে অন্যদের সাথে দেখা করে যেকোনো বিষয়ে কথা বলতে পারেন।";
+"Find Public Chats" = "পাবলিক চ্যাট খুঁজুন";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K আপনাকে সরাসরি Kaspa নেটওয়ার্কে বার্তা পাঠাতে ও গ্রহণ করতে দেয়।";
+"Messages Cost a Tiny Fee" = "বার্তায় সামান্য ফি লাগে";
+"Kaspa is required to pay fees when sending your messages." = "আপনার বার্তা পাঠানোর সময় ফি পরিশোধ করতে Kaspa প্রয়োজন।";
+"Fees Secure the Network" = "ফি নেটওয়ার্ক সুরক্ষিত রাখে";
+"The fee you pay goes to miners, who secure the network." = "আপনি যে ফি দেন তা নেটওয়ার্ক সুরক্ষিত রাখা মাইনারদের কাছে যায়।";
+"A Little Goes a Long Way" = "অল্পতেই অনেক হয়";
+"5 Kaspa lets you send around 2,500 messages." = "5 ক্যাসপা দিয়ে প্রায় 2,500টি মেসেজ পাঠানো যায়।";
+"How Your Address Works" = "আপনার ঠিকানা কীভাবে কাজ করে";
+"Two things worth knowing about it." = "এ সম্পর্কে দুটি জানার মতো বিষয়।";
+"Bot" = "বট";
+"Bot: %@" = "বট: %@";
+"Claim, buy and sell usernames." = "ইউজারনেম নিন, কিনুন ও বিক্রি করুন।";
+"Kaspa based websites." = "Kaspa-ভিত্তিক ওয়েবসাইট।";
+"Received %@ on %@" = "%2$@-এ %1$@ পাওয়া গেছে";
+"Balance increased by %@ on %@" = "%2$@-এ ব্যালেন্স %1$@ বেড়েছে";
+"Theme" = "থিম";
+"Light" = "লাইট";
+"Dark" = "ডার্ক";

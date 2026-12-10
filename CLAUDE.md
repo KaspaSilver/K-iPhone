@@ -39,9 +39,38 @@ before the Info.plist was written and their number was lost.
 The app icon is dark only (owner, 2026-11-22): `AppIcon` has the dark globe (`dark.png`) for every
 appearance plus the tinted one; the teal light-mode icon is gone, so don't add one back.
 
-**K is always dark** (owner, 2026-12-03: no time spent on light mode). There is no Theme setting and no light variant of
-anything: `UIUserInterfaceStyle` is Dark in the app's and the share extension's Info.plist, whatever the phone is set to. Don't add
-light colors, `colorScheme` checks or a theme picker; a new color needs only its dark value.
+**Light and Dark are both back** (owner, 2026-12-10; K was dark only from 2026-12-03 to 2026-12-10). Settings > Appearance >
+Theme: System (the default, follows the phone), Light or Dark (`AppAppearance`, `AppSettings.appearance`). `KaChatApp` applies it
+with `.preferredColorScheme` and `WindowAppearance` puts it on every UIKit window; no Info.plist forces a style. The share extension
+reads it from the App Group (`shared_app_appearance`). The accent is #0E8C80 in Light (the dark teal is too pale for text on
+white) and #70C7BA in Dark. Every new color needs both values: use the system colors, or `KPalette` (ActionSheet.swift:
+`cardBase`, `hairline`, `subtleFill`) where code would reach for near-black or faint white. Black text on the accent reads in
+both; white text belongs only on a colored fill. The sign-in screen has both too: its dark teal page, or a white with the
+same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with a sheet open repaints the sheet too
+(`WindowAppearance` sets it on every presented controller, not only the windows).
+
+**2026-12-10 (owner), read these over anything older below:**
+- **Kaspa Hub is its own page again** (`KaspaHubHomePage`, KaspaHubView.swift): a card per section switched on, in the order
+  set in Settings, each `HubSquare` (Wallet's square look: glowing icon, name, `hubBlurb`, faint corner icon); the slider at
+  the top right opens Kaspa Hub's settings. A tap on Kaspa Hub from another tab goes to the section you were in (within a
+  minute), else the page; on Kaspa Hub in a section, back to the page (`hubTapped`). Closing a section (Kasshi's X) shows the
+  page. Held, Kaspa Hub still brings up the slide-to-pick menu (`KaspaHubMenu`). This replaces "Kaspa Hub is a menu" below.
+- **Covenants is a Wallet square** again (`AppTab.insideTabs[.covenants] = .wallet`, `CovenantsHeldText`: what gifts and any
+  waiting period hold), in Buy/Sell History's place; Buy/Sell History is the clock at Wallet's top left. `Covenants.open` and
+  `GiftsRoute` reach it through `InsideTabRoute`.
+- **Starter tips** (`StarterTipsPresenter`, ActionSheet.swift): when K opens, Get a Username (an account with no username,
+  once a read of its names says so) then Find People to Talk To (no public chat joined), each with Don't Show Again (per
+  account), at most once a day, never over a sheet, and never in the launch the Welcome Guide ran in (a gift may be waiting:
+  `StarterTips.heldThisLaunch`). Debug: `KACHAT_SHOW_TIPS=1`.
+- **Welcome Guide** restyled (glow, progress dots, `GuideHero`, `guideCard`); no step scrolls but Language and Currency (`fitted`
+  shrinks the icon first); the fee step is three cards; the address explainer is two steps (`addressMore`).
+- **Bots share**: a held bot row and the bot's info screen have Share, which copies its profile link alone
+  (`KaChatBot.shareURL`); a profile link to a bot draws as the bot's card in chats and posts and opens its chat
+  (`KaChatInternalLinkCardView.bot`, `openProfile`).
+- **Received notices** read "Received 50 KAS on kaspa:qq…" (the address it landed on), in the bell, K's banner and the push
+  (the extension rewrites `address_activity`); a send's leftover going to a fresh quantum-protected address is "Leftover
+  Kaspa Moved" (`OwnChangeLedger` notes it in the App Group before the send goes out).
+- Hub blurbs: Usernames "Claim, buy and sell usernames.", Websites "Kaspa based websites." (no ".kachat").
 
 **Section names (owner, 2026-11-26):** the chats tab is **Chats** (dock, title), KaPost is **Posts**
 (Hub tile, title) and KaPlay is **Arcade** (Hub tile, title, the chess invite
@@ -1599,7 +1628,7 @@ of these pages, not in a row of its own on Settings:
 - **Account** (`accountPage`): Account Name, Back Up Account, Security's biometric switches, Delete Account last.
 - **Notifications** (`NotificationsHubPage`): one page, no sub-pages: the master switch, sound and vibration, Wallet, Posts.
 - **Chats & Posts**: Who Can Message You?, Quick Reactions, Tipping, the cool down, Muted, Blocked.
-- **Appearance**: Language, Currency, Show Fee Estimate, Show Profile Badge, Kaspa Hub.
+- **Appearance**: Theme, Language, Currency, Show Fee Estimate, Show Profile Badge, Kaspa Hub.
 - **Storage**: message retention, Cache & Photos, chat history export / import, Nextcloud, Wipe and re-sync.
 - **Advanced** (`AdvancedSettingsPage`; its string key is "Advanced Settings", "Advanced" alone being a skill level elsewhere):
   Connection Settings, Kaspa Explorer, Diagnostics, Testnet.

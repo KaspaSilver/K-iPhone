@@ -749,8 +749,10 @@ final class AddressActivityNotifier: ObservableObject {
         guard total > 0 else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = String(format: AppLocalization.string("Received %@"), locale: AppLocalization.locale, "\(Self.formatKas(total)) \(KaspaUnit.symbol)")
-        content.body = bodyDescribing(addresses: hits.map { $0.address })
+        // "Received 50 KAS on kaspa:qq…" (owner, 2026-12-10): the address it landed on, no "Chatting address" label, which
+        // read like where it came from
+        content.title = String(format: AppLocalization.string("Received %@ on %@"), locale: AppLocalization.locale,
+                               "\(Self.formatKas(total)) \(KaspaUnit.symbol)", place(of: hits.map { $0.address }))
         content.threadIdentifier = Self.notificationThreadIdentifier
         // The tap opens the history of the address that got the Kaspa - with several, the one
         // that got the most (the body names them all).
@@ -789,8 +791,8 @@ final class AddressActivityNotifier: ObservableObject {
         // notifications off for this address: not even the bell (owner, 2026-12-01)
         guard listsInBell(address) else { return }
         let content = UNMutableNotificationContent()
-        content.title = String(format: AppLocalization.string("Balance increased by %@"), locale: AppLocalization.locale, "\(Self.formatKas(delta)) \(KaspaUnit.symbol)")
-        content.body = describe(address: address)
+        content.title = String(format: AppLocalization.string("Balance increased by %@ on %@"), locale: AppLocalization.locale,
+                               "\(Self.formatKas(delta)) \(KaspaUnit.symbol)", Self.shortAddress(address))
         content.threadIdentifier = Self.notificationThreadIdentifier
         let opensAddress = !isColdOnly(address)
         var info: [String: Any] = ["kind": kindKey(for: address)]
@@ -814,23 +816,11 @@ final class AddressActivityNotifier: ObservableObject {
         }
     }
 
-    private func bodyDescribing(addresses: [String]) -> String {
+    /// Where Kaspa landed, for a notice's title: the address, or how many of yours with several.
+    private func place(of addresses: [String]) -> String {
         let unique = Array(Set(addresses))
-        if unique.count == 1, let only = unique.first {
-            return describe(address: only)
-        }
+        if unique.count == 1, let only = unique.first { return Self.shortAddress(only) }
         return String(format: AppLocalization.string("%lld of your addresses"), locale: AppLocalization.locale, Int64(unique.count))
-    }
-
-    private func describe(address: String) -> String {
-        if address == WalletManager.shared.currentWallet?.publicAddress {
-            return String(format: AppLocalization.string("Chatting address %@"), Self.shortAddress(address))
-        }
-        if let label = coldAccountLabels[address], !spendingAddressSet.contains(address) {
-            // e.g. "Cold storage address kaspa:qq... (Savings)"
-            return String(format: AppLocalization.string("Cold storage address %@ (%@)"), Self.shortAddress(address), label)
-        }
-        return String(format: AppLocalization.string("Spending address %@"), Self.shortAddress(address))
     }
 
     private func kindKey(for address: String) -> String {
@@ -1269,4 +1259,32 @@ extension Notification.Name {
     /// and regardless of the Address Activity notification setting. UserInfo carries the
     /// involved addresses under `AddressActivityNotifier.utxoActivityAddressesKey`.
     static let ownAddressUtxoActivity = Notification.Name("ownAddressUtxoActivity")
+}
+
+/// A send's leftover going to a fresh quantum-protected address of this account (owner, 2026-12-10). The push service
+/// announces it as "Funds received" with the address, which read like money from someone else. Every send K submits
+/// (`NodePoolService.submitTransaction`) is checked here first: an output to a change slot a send holds (the hot wallet's
+/// `freshChangeAddressesInFlight`, Cold Storage's reserved change) is noted in the App Group, and the push extension words
+/// that push "Leftover Kaspa Moved". `shared_own_change_v1`: "<txid>|<address>" -> when, 2 hours, the newest 200.
+@MainActor
+enum OwnChangeLedger {
+    static let key = "shared_own_change_v1"
+
+    static func note(_ transaction: KaspaRpcTransaction) {
+        let candidates = WalletManager.freshChangeAddressesInFlight
+            .union(ColdStorageSendEngine.shared.reservedChangeAddresses)
+        let change = candidates.filter { transaction.pays(to: $0) }
+        guard !change.isEmpty,
+              let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
+        let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
+        let now = Date().timeIntervalSince1970
+        var ledger = (defaults.dictionary(forKey: key) as? [String: Double]) ?? [:]
+        ledger = ledger.filter { now - $0.value < 2 * 60 * 60 }
+        for address in change { ledger["\(txId)|\(address)"] = now }
+        if ledger.count > 200 {
+            ledger = Dictionary(ledger.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) },
+                                uniquingKeysWith: { first, _ in first })
+        }
+        defaults.set(ledger, forKey: key)
+    }
 }

@@ -502,6 +502,8 @@ struct ChatListView: View {
             createSheet(open)
                 .environmentObject(walletManager)
         }
+        // the public chats tip's Find Public Chats (`AddPublicChatRoute`, owner 2026-12-10)
+        .modifier(AddPublicChatRouteTaker { createOpen = .publicRoom })
         .onChange(of: editMode) { newValue in
             if newValue == .inactive {
                 selectedEntryIDs = []
@@ -1679,6 +1681,15 @@ struct ChatListView: View {
                 setSilent(!isSilent, for: contact)
             })
         }
+        // its link, copied, as a room's Share (owner, 2026-12-10): pasted anywhere in K it's the bot's card
+        if let url = entry.bot.shareURL {
+            items.append(.init(title: "Share", icon: "square.and.arrow.up") {
+                // the link alone (owner, 2026-12-10)
+                UIPasteboard.general.string = url.absoluteString
+                Haptics.success()
+                showToast(AppLocalization.string("Copied to clipboard"))
+            })
+        }
         return items
     }
 
@@ -2792,8 +2803,13 @@ struct ConversationRowContent: View, Equatable {
         // renders for it (see `KaChatInternalLinkCardView`).
         if let internalLink = KaChatInternalLink.match(in: unwrapped), internalLink.coversWholeMessage {
             switch internalLink.link {
-            case .profile:
-                result = AppLocalization.string("Shared a KaChat profile")
+            case .profile(let address):
+                // a bot's link names the bot (owner, 2026-12-10)
+                if let bot = KaChatBot.bot(for: address) {
+                    result = String(format: AppLocalization.string("Bot: %@"), bot.name)
+                } else {
+                    result = AppLocalization.string("Shared a KaChat profile")
+                }
             case .paymentRequest(let request):
                 result = KaspaUnit.label(String(format: AppLocalization.string("Payment request: %@ KAS"), request.amountText))
             case .kaPost:
@@ -2984,13 +3000,16 @@ private struct ChatsRoomRow: View, Equatable {
 
 /// The pressed look of a chat or group row (Chats, Group Chats).
 struct ChatRowPressStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let overlayColor = colorScheme == .dark ? Color.white.opacity(0.22) : Color.black.opacity(0.10)
+        return configuration.label
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background(
                 Rectangle()
-                    .fill(configuration.isPressed ? Color.white.opacity(0.22) : .clear)
+                    .fill(configuration.isPressed ? overlayColor : .clear)
             )
             .opacity(configuration.isPressed ? 0.96 : 1.0)
             .animation(.linear(duration: 0.06), value: configuration.isPressed)

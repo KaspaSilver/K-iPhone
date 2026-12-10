@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "Seus posts são públicos e permanentes";
 "The trade may have gone through." = "A troca pode ter sido concluída.";
 "Original message not loaded" = "Mensagem original não carregada";
-"Cold storage address %@ (%@)" = "Endereço de armazenamento a frio %@ (%@)";
 "Accepted your request to communicate" = "Aceitou sua solicitação de comunicação";
 "Sent you a message" = "Enviou uma mensagem para você";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "Seus endereços Kaspa salvos.";
 "Track your coins and their value." = "Acompanhe suas moedas e o valor delas.";
 "Watch and sign for your cold wallets." = "Acompanhe suas carteiras frias e assine por elas.";
-"Claim, buy and sell .kachat usernames." = "Reivindique, compre e venda nomes de usuário .kachat.";
 "Posts and replies on Kaspa." = "Posts e respostas na Kaspa.";
 "Chess, Snake and 2048, scores on chain." = "Xadrez, Snake e 2048, pontuações na blockchain.";
-"Websites built on Kaspa." = "Sites construídos na Kaspa.";
 "Watch and listen, and pay the creator in KAS." = "Assista e ouça, e pague o criador em KAS.";
 "Blocks, transactions and addresses, live." = "Blocos, transações e endereços, ao vivo.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "Trocado por meio de";
 "Trestly's kUSDT pool on Kaspa" = "O pool de kUSDT da Trestly na Kaspa";
 "Couldn't reach the network - try again" = "Não foi possível acessar a rede - tente de novo";
-"Balance increased by %@" = "Saldo aumentou %@";
 "%lld of your addresses" = "%lld dos seus endereços";
-"Chatting address %@" = "Endereço de chat %@";
-"Spending address %@" = "Endereço de gastos %@";
 "Back to Top" = "Voltar ao topo";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "Os posts ainda não estão disponíveis na Testnet";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "Você repostou";
 "%@ reposted" = "%@ repostou";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "Um nome de usuário facilita que as pessoas reconheçam e encontrem você no K.";
+"Don't Show Again" = "Não mostrar novamente";
+"Find People to Talk To" = "Encontre pessoas para conversar";
+"Public chats are where to meet other people on K and talk about anything." = "Os chats públicos são onde você conhece outras pessoas no K e fala sobre qualquer coisa.";
+"Find Public Chats" = "Encontrar chats públicos";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "O K permite enviar e receber mensagens diretamente na rede Kaspa.";
+"Messages Cost a Tiny Fee" = "Mensagens custam uma taxa mínima";
+"Kaspa is required to pay fees when sending your messages." = "É necessário Kaspa para pagar as taxas ao enviar suas mensagens.";
+"Fees Secure the Network" = "As taxas protegem a rede";
+"The fee you pay goes to miners, who secure the network." = "A taxa que você paga vai para os mineradores, que protegem a rede.";
+"A Little Goes a Long Way" = "Um pouco rende muito";
+"5 Kaspa lets you send around 2,500 messages." = "Com 5 Kaspa você envia cerca de 2.500 mensagens.";
+"How Your Address Works" = "Como seu endereço funciona";
+"Two things worth knowing about it." = "Duas coisas que vale a pena saber.";
+"Bot" = "Bot";
+"Bot: %@" = "Bot: %@";
+"Claim, buy and sell usernames." = "Reivindique, compre e venda nomes de usuário.";
+"Kaspa based websites." = "Sites baseados em Kaspa.";
+"Received %@ on %@" = "Recebeu %@ em %@";
+"Balance increased by %@ on %@" = "Saldo aumentou %@ em %@";
+"Theme" = "Tema";
+"Light" = "Claro";
+"Dark" = "Escuro";

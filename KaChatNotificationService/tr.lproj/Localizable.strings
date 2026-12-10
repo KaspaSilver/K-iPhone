@@ -62,3 +62,6 @@
 "Someone opened your gift." = "Biri hediyeni açtı.";
 "Your gift has returned" = "Hediyen geri döndü";
 "Nobody opened your gift link, so %@ is yours again." = "Hediye bağlantını kimse açmadı, %@ yeniden senin.";
+"Leftover Kaspa Moved" = "Kalan Kaspa Taşındı";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS yeni bir kuantuma karşı korumalı adrese gitti.";
+"Received %@ on %@" = "%2$@ adresine %1$@ geldi";

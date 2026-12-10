@@ -21,14 +21,17 @@ struct OnboardingView: View {
     @State private var renameText = ""
     @State private var showAppSettings = false
 
-    /// The near-black of the K app icon's dark version, with its green cast, rather than the
-    /// app's usual true black. Scoped to this screen only, and applied in both appearances on
-    /// purpose - it is the sign-in screen, the one place the product introduces itself.
-    private static let pageBackground = Color(red: 0.027, green: 0.051, blue: 0.055)
+    /// Dark: the near-black of the K app icon's dark version, with its green cast, rather than the
+    /// app's usual true black. Light (owner, 2026-12-10): a white with the same faint green cast.
+    private static let pageBackground = Color(UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.027, green: 0.051, blue: 0.055, alpha: 1)
+        : UIColor(red: 0.965, green: 0.984, blue: 0.980, alpha: 1) })
     /// The globe's teal (its nodes), for the glow behind the logo.
     private static let logoGlow = Color(red: 0.42, green: 0.93, blue: 0.80)
-    /// One step up from the page, same cast, for the account rows.
-    private static let rowBackground = Color(red: 0.102, green: 0.149, blue: 0.141)
+    /// One step up from the page, same cast, for the account rows (white in Light).
+    private static let rowBackground = Color(UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.102, green: 0.149, blue: 0.141, alpha: 1)
+        : .white })
 
     var body: some View {
         NavigationStack {
@@ -374,6 +377,8 @@ struct OnboardingView: View {
         .frame(height: Self.savedAccountRowHeight)
         .background(Self.rowBackground)
         .clipShape(RoundedRectangle(cornerRadius: 12))
+        // an edge, so a white row shows on the pale page in Light
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(KPalette.hairline, lineWidth: 0.8))
     }
 
     private func signIn(_ account: SavedAccountSummary) {

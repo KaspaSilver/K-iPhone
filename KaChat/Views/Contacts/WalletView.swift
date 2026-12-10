@@ -37,6 +37,8 @@ struct WalletView: View {
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
     /// separate start: a flag's cover read the start before it was set, so Swap History opened Swap.
     @State private var swapCover: SwapView.Start?
+    /// Covenants, pushed from its square (owner, 2026-12-10) or a route to it (`Covenants.open`, `InsideTabRoute`).
+    @State private var showCovenants = false
     /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
     @State private var showSwapChoice = false
     /// Swap's sheet (`SwapStartSheet`, owner 2026-12-01): kUSDT or Other Cryptos, going on in it.
@@ -71,6 +73,16 @@ struct WalletView: View {
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     balanceToolbarView
+                }
+                // Buy/Sell History, at the top left (owner, 2026-12-10; a square before, which is Covenants now)
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button {
+                        Haptics.impact(.light)
+                        swapCover = .history
+                    } label: {
+                        Image(systemName: "clock.arrow.circlepath")
+                    }
+                    .accessibilityLabel(Text("Buy/Sell History"))
                 }
                 // hides every amount on this screen but Kaspa's price (owner, 2026-12-09)
                 ToolbarItem(placement: .navigationBarTrailing) {
@@ -109,6 +121,9 @@ struct WalletView: View {
             }
             .navigationDestination(isPresented: $showColdStorage) {
                 ColdStorageListView()
+            }
+            .navigationDestination(isPresented: $showCovenants) {
+                MoneyRulesView()
             }
             .navigationDestination(isPresented: $showGiftRequests) {
                 GiftRequestsView()
@@ -295,6 +310,7 @@ struct WalletView: View {
             showGiftRequests = false
             showPortfolio = tab == .portfolio
             showColdStorage = tab == .coldStorage
+            showCovenants = tab == .covenants
         }
     }
 
@@ -325,9 +341,9 @@ struct WalletView: View {
         ReceiveSwitcherSheet()
     }
 
-    /// Portfolio, Cold Storage, Your Usernames and Buy/Sell History as squares, two across: two rows, the same height
-    /// three across took with Covenants (owner, 2026-12-07: Covenants moved to Kaspa Hub, and four fill the width
-    /// evenly). Portfolio and Cold Storage left Kaspa Hub for here.
+    /// Portfolio, Cold Storage, Your Usernames and Covenants as squares, two across (owner, 2026-12-10: Covenants back from
+    /// Kaspa Hub in Buy/Sell History's place, which is an icon at the top left now). Portfolio and Cold Storage left
+    /// Kaspa Hub for here.
     private var squares: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
             square("Portfolio", systemImage: AppTab.portfolio.icon, tint: WalletSquare.Tint.portfolio,
@@ -340,9 +356,10 @@ struct WalletView: View {
             }
             // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
             YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-            square("Buy/Sell History", systemImage: "clock.arrow.circlepath", tint: WalletSquare.Tint.history,
-                   detail: AnyView(SwapHistoryCountText())) {
-                swapCover = .history
+            // what's held under covenants: gifts not yet opened, and any waiting period
+            square("Covenants", systemImage: AppTab.covenants.icon, tint: WalletSquare.Tint.history,
+                   detail: AnyView(CovenantsHeldText())) {
+                showCovenants = true
             }
         }
     }
@@ -731,7 +748,7 @@ struct WalletSquare: View {
         .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .leading)
         .background(
             ZStack(alignment: .bottomTrailing) {
-                shape.fill(Color(white: 0.08))
+                shape.fill(KPalette.cardBase)
                 shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
                                           startPoint: .topLeading, endPoint: .bottomTrailing))
                 // the icon again, big and faint in the corner
@@ -775,19 +792,18 @@ private struct ColdStorageCountText: View {
     }
 }
 
-/// How many swaps Buy/Sell History holds, on its square (owner, 2026-12-01). Read from
-/// what's saved (`SwapService.savedHistoryCount`), not the service, which would hold a fresh payout
-/// address just to show a number; again on every history change and account switch.
-private struct SwapHistoryCountText: View {
-    @EnvironmentObject private var walletManager: WalletManager
-    @State private var count = 0
+/// The Kaspa held under covenants, on Wallet's Covenants square: gifts not yet opened and any waiting period. Hidden with
+/// the eye, as every amount on Wallet is.
+private struct CovenantsHeldText: View {
+    @ObservedObject private var gifts = KaspaGiftManager.shared
+    @ObservedObject private var waiting = WaitingPeriodManager.shared
+    @ObservedObject private var privacy = WalletPrivacy.shared
 
     var body: some View {
-        Text(verbatim: "\(count)")
-            .task(id: walletManager.currentWallet?.publicAddress) { count = SwapService.savedHistoryCount() }
-            .onReceive(NotificationCenter.default.publisher(for: SwapService.historyDidChange)) { _ in
-                count = SwapService.savedHistoryCount()
-            }
+        let (held, overflow) = gifts.lockedSompi.addingReportingOverflow(waiting.totalSompi)
+        Text(verbatim: privacy.valuesHidden ? PortfolioFormat.masked : "\(KaspaUnit.plain(overflow ? UInt64.max : held)) \(KaspaUnit.symbol)")
+            .monospacedDigit()
+            .lineLimit(1)
     }
 }
 

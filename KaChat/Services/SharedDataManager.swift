@@ -88,6 +88,8 @@ final class SharedDataManager {
         /// processes and can't read the app's `AppleLanguages`, so pushes and the share sheet
         /// followed the phone instead (audit 2026-12-01 M11).
         static let appLanguage = "shared_app_language"
+        /// Settings > Appearance > Theme ("system", "light", "dark"), for the share sheet (owner, 2026-12-10).
+        static let appAppearance = "shared_app_appearance"
     }
 
     /// Copies the language picked in K for the notification and share extensions (nil: follow
@@ -355,6 +357,7 @@ final class SharedDataManager {
         setIfChanged(settings.kaspaRestAPIURL, forKey: Keys.kaspaRestAPIURL)
         // every activation: a language picked before the extensions read it reaches them too
         syncAppLanguageForExtensions(settings.language.appleLanguageCode)
+        setIfChanged(settings.appearance.rawValue, forKey: Keys.appAppearance)
         if !settings.verboseAPILogging {
             // Turning verbose logging off also clears the last captured push payload, so no
             // encrypted-payload residue outlives the diagnostics session that recorded it.

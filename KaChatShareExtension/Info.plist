@@ -6,8 +6,6 @@
 	<string>$(KACHAT_BUILD_NUMBER)</string>
 	<key>AppIdentifierPrefix</key>
 	<string>$(AppIdentifierPrefix)</string>
-	<key>UIUserInterfaceStyle</key>
-	<string>Dark</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

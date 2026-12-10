@@ -2656,7 +2656,6 @@
 "Your posts are public and permanent" = "게시물은 공개되며 영구적입니다";
 "The trade may have gone through." = "거래가 이미 처리되었을 수 있습니다.";
 "Original message not loaded" = "원본 메시지를 불러오지 않았습니다";
-"Cold storage address %@ (%@)" = "콜드 스토리지 주소 %@ (%@)";
 "Accepted your request to communicate" = "통신 요청을 수락했습니다";
 "Sent you a message" = "메시지를 보냈습니다";
 
@@ -3042,10 +3041,8 @@
 "Your saved Kaspa addresses." = "저장한 Kaspa 주소.";
 "Track your coins and their value." = "코인과 그 가치를 추적하세요.";
 "Watch and sign for your cold wallets." = "콜드 월렛을 지켜보고 서명하세요.";
-"Claim, buy and sell .kachat usernames." = ".kachat 사용자 이름을 받고, 사고, 파세요.";
 "Posts and replies on Kaspa." = "Kaspa의 게시물과 답글.";
 "Chess, Snake and 2048, scores on chain." = "체스, 스네이크, 2048. 점수는 체인에 기록.";
-"Websites built on Kaspa." = "Kaspa로 만든 웹사이트.";
 "Watch and listen, and pay the creator in KAS." = "보고 듣고, 크리에이터에게 KAS로 지불하세요.";
 "Blocks, transactions and addresses, live." = "블록, 거래, 주소를 실시간으로.";
 
@@ -3219,10 +3216,7 @@
 "Swapped Through" = "교환 경로";
 "Trestly's kUSDT pool on Kaspa" = "Kaspa의 Trestly kUSDT 풀";
 "Couldn't reach the network - try again" = "네트워크에 연결할 수 없습니다. 다시 시도하세요";
-"Balance increased by %@" = "잔액이 %@ 늘었습니다";
 "%lld of your addresses" = "내 주소 %lld개";
-"Chatting address %@" = "채팅 주소 %@";
-"Spending address %@" = "지출 주소 %@";
 "Back to Top" = "맨 위로";
 "1 KAS = %@%@" = "1 KAS = %@%@";
 "Posts aren't available on Testnet yet" = "게시물은 아직 테스트넷에서 사용할 수 없습니다";
@@ -4076,3 +4070,30 @@
 /* Posts: the line over a repost drawn as X draws it */
 "You reposted" = "내가 재게시함";
 "%@ reposted" = "%@님이 재게시함";
+
+/* Starter tips (owner, 2026-12-10) */
+"A username makes it easier for people to recognize you and find you on K." = "사용자 이름이 있으면 사람들이 K에서 당신을 더 쉽게 알아보고 찾을 수 있습니다.";
+"Don't Show Again" = "다시 보지 않기";
+"Find People to Talk To" = "대화할 사람 찾기";
+"Public chats are where to meet other people on K and talk about anything." = "공개 채팅에서 K의 다른 사람들을 만나 무엇이든 이야기할 수 있습니다.";
+"Find Public Chats" = "공개 채팅 찾기";
+
+/* Welcome Guide's fee step, as cards (owner, 2026-12-10) */
+"K lets you send and receive messages on the Kaspa network itself." = "K를 사용하면 Kaspa 네트워크 자체에서 메시지를 보내고 받을 수 있습니다.";
+"Messages Cost a Tiny Fee" = "메시지에는 아주 적은 수수료가 듭니다";
+"Kaspa is required to pay fees when sending your messages." = "메시지를 보낼 때 수수료를 지불하려면 Kaspa가 필요합니다.";
+"Fees Secure the Network" = "수수료가 네트워크를 지킵니다";
+"The fee you pay goes to miners, who secure the network." = "지불하는 수수료는 네트워크를 보호하는 채굴자에게 전달됩니다.";
+"A Little Goes a Long Way" = "조금으로도 충분합니다";
+"5 Kaspa lets you send around 2,500 messages." = "5 Kaspa로 약 2,500개의 메시지를 보낼 수 있습니다.";
+"How Your Address Works" = "주소는 이렇게 작동합니다";
+"Two things worth knowing about it." = "알아 두면 좋은 두 가지.";
+"Bot" = "봇";
+"Bot: %@" = "봇: %@";
+"Claim, buy and sell usernames." = "사용자 이름을 받고, 사고, 파세요.";
+"Kaspa based websites." = "Kaspa 기반 웹사이트.";
+"Received %@ on %@" = "%2$@에서 %1$@ 받음";
+"Balance increased by %@ on %@" = "%2$@의 잔액이 %1$@ 늘었습니다";
+"Theme" = "테마";
+"Light" = "라이트";
+"Dark" = "다크";

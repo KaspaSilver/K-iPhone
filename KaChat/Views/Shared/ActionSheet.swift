@@ -2439,3 +2439,221 @@ struct ChatHeaderChipButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
+
+// MARK: - Starter tips
+
+/// Two tips in the app's panel when K opens (owner, 2026-12-10): first, to an account with no username, that one makes
+/// it easier for people to recognize you; then that public chats are where to find other people to talk to. Each has
+/// Don't Show Again (per account) and shows at most once a day. Never over the Welcome Guide, a sheet or another panel,
+/// and never in the launch the Welcome Guide ran in: someone new may have come with a gift to open, and the tips would
+/// get in its way. They first come once K has been closed and opened again (`heldThisLaunch`).
+/// Debug builds launched with `KACHAT_SHOW_TIPS=1` show both every launch, owning a username or not.
+struct StarterTipsPresenter: ViewModifier {
+    let isHeld: Bool
+
+    @State private var showUsername = false
+    @State private var showPublicChats = false
+    @State private var task: Task<Void, Never>?
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .panelQuestion("Get a Username", note: "A username makes it easier for people to recognize you and find you on K.",
+                           isPresented: $showUsername, choices: [
+                .init(title: "Claim a Username", icon: "at") {
+                    NotificationCenter.default.post(name: .openKachatName, object: nil)
+                },
+                .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.username.neverAgain(); askPublicChatsNext() },
+                .init(title: "Not Now", icon: "xmark") { askPublicChatsNext() },
+            ])
+            .panelQuestion("Find People to Talk To", note: "Public chats are where to meet other people on K and talk about anything.",
+                           isPresented: $showPublicChats, choices: [
+                .init(title: "Find Public Chats", icon: "number") { AddPublicChatRoute.open() },
+                .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.publicChats.neverAgain() },
+                .init(title: "Not Now", icon: "xmark") {},
+            ])
+            .onAppear { schedule(held: isHeld) }
+            // the new value, passed in: `self` in this closure is the view as it was before the change, so reading
+            // `isHeld` there still saw the Welcome Guide up when it closed, and nothing came
+            .onChange(of: isHeld) { held in schedule(held: held) }
+            .onChange(of: scenePhase) { phase in if phase == .active { schedule(held: isHeld) } }
+            .onDisappear { task?.cancel() }
+    }
+
+    /// The username tip closed with Not Now or Don't Show Again: the public chats one comes next. Get a Username
+    /// leaves for Usernames, so nothing follows it.
+    private func askPublicChatsNext() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
+            if StarterTips.publicChats.isDue(), await StarterTips.lacksPublicChat(wallet: wallet), StarterTips.screenIsFree() {
+                StarterTips.publicChats.markShown()
+                showPublicChats = true
+            }
+        }
+    }
+
+    private func schedule(held: Bool) {
+        guard !held, !StarterTips.heldThisLaunch, task == nil else { return }
+        task = Task { @MainActor in
+            defer { task = nil }
+            // the tabs settle first: a launch's routes, a notification's screen
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            // read live, never `isHeld`: a task outlives the view value it started from (the guide is a cover, which
+            // `screenIsFree` sees)
+            guard !Task.isCancelled, !StarterTips.heldThisLaunch, !WelcomeGuideView.isOnboardingRunPending,
+                  UIApplication.shared.applicationState == .active,
+                  let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
+            let usernameDue = StarterTips.username.isDue()
+            let lacksName = usernameDue ? await StarterTips.lacksUsername(wallet: wallet) : false
+            AppLog.log("[Tips] username due=%@ lacks=%@ free=%@", "\(usernameDue)", "\(lacksName)", "\(StarterTips.screenIsFree())")
+            if lacksName {
+                guard !Task.isCancelled, StarterTips.screenIsFree(),
+                      WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
+                StarterTips.username.markShown()
+                showUsername = true
+                return
+            }
+            let roomsDue = StarterTips.publicChats.isDue()
+            let lacksRoom = roomsDue ? await StarterTips.lacksPublicChat(wallet: wallet) : false
+            AppLog.log("[Tips] public chats due=%@ lacks=%@ free=%@", "\(roomsDue)", "\(lacksRoom)", "\(StarterTips.screenIsFree())")
+            guard lacksRoom, !Task.isCancelled, StarterTips.screenIsFree(),
+                  WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
+            StarterTips.publicChats.markShown()
+            showPublicChats = true
+        }
+    }
+}
+
+enum StarterTips: String {
+    case username
+    case publicChats = "public_chats"
+
+    /// The Welcome Guide ran in this launch (a new account, or one whose guide was cut short): no tips until K is
+    /// closed and opened again.
+    @MainActor static var heldThisLaunch = false
+
+    #if DEBUG
+    static let alwaysShow = ProcessInfo.processInfo.environment["KACHAT_SHOW_TIPS"] == "1"
+    #else
+    static let alwaysShow = false
+    #endif
+
+    @MainActor private var wallet: String? { WalletManager.shared.currentWallet?.publicAddress.lowercased() }
+    @MainActor private var neverKey: String? { wallet.map { "kachat_tip_never_\(rawValue)_\($0)" } }
+    @MainActor private var shownKey: String? { wallet.map { "kachat_tip_shown_\(rawValue)_\($0)" } }
+
+    /// Not turned off, and not shown in the last 20 hours.
+    @MainActor
+    func isDue() -> Bool {
+        if Self.alwaysShow { return true }
+        guard let neverKey, let shownKey, !UserDefaults.standard.bool(forKey: neverKey) else { return false }
+        let last = UserDefaults.standard.double(forKey: shownKey)
+        return Date().timeIntervalSince1970 - last > 20 * 60 * 60
+    }
+
+    @MainActor
+    func markShown() {
+        // the debug switch shows them without counting it as today's showing
+        guard !Self.alwaysShow, let shownKey else { return }
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: shownKey)
+    }
+
+    @MainActor
+    func neverAgain() {
+        guard let neverKey else { return }
+        UserDefaults.standard.set(true, forKey: neverKey)
+    }
+
+    /// Only once a complete read of the account's names says it holds none (up to 30 s); a failed read asks nothing.
+    @MainActor
+    static func lacksUsername(wallet: String) async -> Bool {
+        if alwaysShow { return true }
+        guard KachatNamesService.isLaunched else { return false }
+        let model = KachatExpiredNamesModel.shared
+        // `ownsAny` alone may still be the last account's, kept from before a switch: only a read for this one counts
+        for _ in 0..<15 {
+            if model.ownershipKnownFor?.lowercased() == wallet.lowercased() { return !model.ownsAny }
+            await model.load()
+            if model.ownershipKnownFor?.lowercased() == wallet.lowercased() { return !model.ownsAny }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return false }
+        }
+        return false
+    }
+
+    /// The public chats tip only while this account has joined no public chat: read from its own room store, once that's
+    /// open for it (up to 20 s; the list on screen can still be the last account's). Unknown asks nothing.
+    @MainActor
+    static func lacksPublicChat(wallet: String) async -> Bool {
+        if alwaysShow { return true }
+        let store = PublicChatStore.shared
+        for _ in 0..<20 {
+            if store.isReady, store.currentWalletAddress?.lowercased() == wallet.lowercased() {
+                return !store.joinedChannels().contains { !PublicChatService.isReservedRoom($0.channelName) }
+            }
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return false }
+        }
+        return false
+    }
+
+    /// Nothing over the tabs: no sheet or cover, and no other panel.
+    @MainActor
+    static func screenIsFree() -> Bool {
+        let root = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?.rootViewController
+        return root?.presentedViewController == nil
+    }
+}
+
+/// Add Public Chat from outside Chats (the public chats tip): Chats comes up and opens it.
+enum AddPublicChatRoute {
+    @MainActor static var pending = false
+
+    @MainActor
+    static func open() {
+        pending = true
+        PendingTabRoute.pending = .chats
+        NotificationCenter.default.post(name: .openHubSection, object: nil)
+        NotificationCenter.default.post(name: .openAddPublicChat, object: nil)
+    }
+}
+
+extension Notification.Name {
+    static let openAddPublicChat = Notification.Name("openAddPublicChat")
+}
+
+/// Chats' side of `AddPublicChatRoute`: opens Add Public Chat once Chats is up.
+struct AddPublicChatRouteTaker: ViewModifier {
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .openAddPublicChat)) { _ in take() }
+            .onAppear { take() }
+    }
+
+    private func take() {
+        guard AddPublicChatRoute.pending else { return }
+        AddPublicChatRoute.pending = false
+        // after Chats comes up (the route's tap on it closes what was open)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open() }
+    }
+}
+
+// MARK: - Theme-aware colors
+
+/// Colors that follow the theme (owner, 2026-12-10: Light is back beside Dark). Code written while K was dark only
+/// used near-black and faint white for these; on a white screen those vanished.
+enum KPalette {
+    /// A card's base, under its tint (Wallet's squares, Kaspa Hub's cards, the Welcome Guide's cards).
+    static let cardBase = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 0.08, alpha: 1) : .white })
+    /// A faint line around a card, field or button.
+    static let hairline = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.12) : UIColor(white: 0, alpha: 0.10) })
+    /// A faint fill behind a field, a row or a quiet button.
+    static let subtleFill = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.06) : UIColor(white: 0, alpha: 0.05) })
+}
+

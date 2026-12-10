@@ -62,3 +62,6 @@
 "Someone opened your gift." = "מישהו פתח את המתנה שלך.";
 "Your gift has returned" = "המתנה שלך חזרה";
 "Nobody opened your gift link, so %@ is yours again." = "אף אחד לא פתח את קישור המתנה, ולכן %@ שוב שלך.";
+"Leftover Kaspa Moved" = "יתרת הקספה הועברה";
+"%@ KAS went to a fresh quantum-protected address." = "%@ KAS עברו לכתובת חדשה מוגנת מפני קוונטים.";
+"Received %@ on %@" = "התקבלו %@ ב-%@";

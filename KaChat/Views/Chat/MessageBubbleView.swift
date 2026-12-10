@@ -1400,7 +1400,14 @@ struct KaChatInternalLinkCardView: View {
     /// A KaPost link's post, once the indexer has it (`KaPostPreviewLoader`).
     @State private var kaPostPreview: KaPostPreview?
 
+    /// A profile link to one of K's bots is drawn as the bot (owner, 2026-12-10): its icon, name and what it does.
+    private var bot: KaChatBot? {
+        if case .profile(let address) = match.link { return KaChatBot.bot(for: address) }
+        return nil
+    }
+
     private var iconName: String {
+        if let bot { return bot.systemImage }
         switch match.link {
         case .profile: return "person.crop.circle"
         case .paymentRequest: return "arrow.up.circle"
@@ -1414,6 +1421,7 @@ struct KaChatInternalLinkCardView: View {
     }
 
     private var eyebrow: String {
+        if bot != nil { return AppLocalization.string("Bot") }
         switch match.link {
         case .profile: return AppLocalization.string("KaChat Profile")
         case .paymentRequest: return AppLocalization.string("Payment Request")
@@ -1427,6 +1435,7 @@ struct KaChatInternalLinkCardView: View {
     }
 
     private var title: String {
+        if let bot { return bot.name }
         switch match.link {
         case .profile(let address):
             return ContactsManager.shared.displayName(for: address)
@@ -1452,6 +1461,8 @@ struct KaChatInternalLinkCardView: View {
     }
 
     private var subtitle: String {
+        // what it does, whole (a "Tap to…" line after it was cut off at three lines; the chevron says it opens)
+        if let bot { return bot.summary }
         switch match.link {
         case .profile(let address):
             let isContact = ContactsManager.shared.contacts.contains { $0.address.lowercased() == address }

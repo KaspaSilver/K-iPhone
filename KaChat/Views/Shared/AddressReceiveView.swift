@@ -32,9 +32,13 @@ struct ReceiveNote: Identifiable {
     }
 }
 
-/// Every full-screen QR's background (owner, 2026-12-02): a very dark green.
+/// Every full-screen QR's background (owner, 2026-12-02): a very dark green in dark mode; light mode keeps the system's.
 enum QRScreenStyle {
-    static let background = Color(red: 21 / 255, green: 25 / 255, blue: 19 / 255)
+    static let background = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 21 / 255, green: 25 / 255, blue: 19 / 255, alpha: 1)
+            : .systemBackground
+    })
 }
 
 extension View {

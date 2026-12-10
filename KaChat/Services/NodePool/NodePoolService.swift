@@ -811,6 +811,9 @@ final class NodePoolService: ObservableObject {
     /// that may already be spent, refused as a double spend (audit 2026-12-01-2 L3).
     func submitTransaction(_ transaction: KaspaRpcTransaction, allowOrphan: Bool = false, escalateOrphan: Bool = true, marksUnknownOutcome: Bool = false) async throws -> (txId: String, endpoint: String) {
         let spent = transaction.inputs.map(\.previousOutpoint)
+        // Its leftover going to a fresh quantum-protected address is noted before it goes out, so
+        // the push for it reads as that, not "Funds received" (owner, 2026-12-10).
+        OwnChangeLedger.note(transaction)
         // Held from before the submit, not after: a send running beside this one must not pick
         // the same coins while it is on its way.
         let hold = ChatService.shared.holdOutpointsForSubmit(spent)
