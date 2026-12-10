@@ -193,6 +193,18 @@ final class KaPostsAPIClient: ObservableObject {
         let pagination: KPagination?
     }
 
+    /// One row per action (its txid, `id`), as the bell shows them. A K reply signs the parent's author as a mention, so
+    /// the indexer lists it twice, as a reply and as a mention: the reply's push came, then the mention row rang again
+    /// once K opened (owner, 2026-12-09). The row that isn't the mention is kept; order is otherwise unchanged.
+    static func oneRowPerAction(_ rows: [KNotification]) -> [KNotification] {
+        var preferred: [String: Int] = [:]
+        for (index, row) in rows.enumerated() {
+            guard let kept = preferred[row.id] else { preferred[row.id] = index; continue }
+            if rows[kept].contentType == "mention", row.contentType != "mention" { preferred[row.id] = index }
+        }
+        return rows.enumerated().compactMap { preferred[$0.element.id] == $0.offset ? $0.element : nil }
+    }
+
     struct KNotification: Decodable {
         let id: String
         let userPublicKey: String
@@ -1973,7 +1985,7 @@ final class KaPostsNotificationService {
             // Per-type toggles (Settings > Notifications > KaPosts): disabled kinds are
             // dropped HERE, after lastSeen already advanced past them above - silently
             // skipped for good, never counted later.
-            let fresh = notifications.filter {
+            let fresh = KaPostsAPIClient.oneRowPerAction(notifications).filter {
                 $0.timestamp > lastSeen &&
                 settings.shouldNotifyKaPostsAction(contentType: $0.contentType, voteType: $0.voteType)
             }

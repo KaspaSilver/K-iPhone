@@ -466,6 +466,8 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   (owner, 2026-11-25): with push registered, the push is the notice and asks for a poll
   (`pollSoon`); K also polls when it opens or comes back, when Profile (the bell) shows, and every
   5 minutes as a safety net. Without push, on every foreground beat. Markdown links are parsed in linear time.
+  The indexer lists a K reply twice (a reply, and a mention of the parent's author, which K signs): the poll and the bell keep one
+  row per action, the reply (`KaPostsAPIClient.oneRowPerAction`, owner 2026-12-09: its mention row rang again after the reply's push).
 **Rules from the release audit (2026-11-27, AUDIT_RELEASE_2026-11-27.md):**
 - Received Kaspa and kUSDT go in the bell whatever the app-wide switches say; those decide only the
   ping. An address whose own notifications are off (or a Cold Storage account with Alerts Off) is
@@ -1045,7 +1047,7 @@ other transaction the network didn't accept
 (`ExplorerTransaction.isAccepted`, from kaspa.stream's `is_accepted`; above all the coinbase copies
 every block merging a found block carries) reads Not Accepted, dimmed with its amount struck
 through, and doesn't count in an address's Received / Sent. Address
-pages carry a small tag under the address saying whether it shows its public key (`ExplorerKeyExposureTag`, owner 2026-11-30, a tag, no explanation): a regular (P2PK) address is Public Key Exposed from the start; a script-hash one is Quantum Resistant until it has sent something out (any input spending from it, found by walking its history, up to 25 more pages, else Couldn't Check), then Public Key Exposed. Address
+pages carry a small tag under the address saying whether it shows its public key (`ExplorerKeyExposureTag`, owner 2026-11-30, a tag, no explanation): a regular (P2PK) address is Public Key Exposed from the start; a script-hash one is Quantum Resistant until it has sent something out (any input spending from it, found by walking its history, up to 25 more pages, else Couldn't Check), then Public Key Exposed. A contract whose script checks no signature (the invite pot: no key exists) stays Quantum Resistant when spent (owner, 2026-12-09, `revealsKey`, read from the spend's signature script). Address
 pages cycle History and Assets (Kaspa and kUSDT, kUSDT shown at 0 too; the Coins page was removed,
 owner 2026-11-25). A dollar value is the Explorer's price, else the app's saved one (`KasPriceModel`), "–" with neither, never $0.00 (`ExplorerFormat.usd`: an address opened from a link before the Explorer home ran read $0.00). Hashrate, KAS Price,
 Block Reward, Market Cap and Network Fee open a full chart (`ExplorerChartView`: 24 Hours / 7 Days

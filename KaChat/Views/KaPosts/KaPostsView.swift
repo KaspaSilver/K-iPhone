@@ -13429,7 +13429,8 @@ struct KaPostsNotificationsView: View {
                     // Read once per page rather than per row - AppSettings.load() reads and
                     // decodes UserDefaults, and this runs over every notification fetched.
                     let settings = AppSettings.load()
-                    return notifications.compactMap { notification in
+                    // a reply listed as a reply and as a mention reads "replied" (`oneRowPerAction`)
+                    return KaPostsAPIClient.oneRowPerAction(notifications).compactMap { notification in
                         newestSeenTimestamp = max(newestSeenTimestamp, notification.timestamp)
                         oldestSeenTimestamp = min(oldestSeenTimestamp, notification.timestamp)
                         guard !seen.contains(notification.id),
