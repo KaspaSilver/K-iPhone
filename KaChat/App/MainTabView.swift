@@ -284,7 +284,7 @@ struct MainTabView: View {
     /// One section switched on: it opens straight away. Returns true when the tab bar is on Kaspa Hub.
     @discardableResult
     private func hubTapped() -> Bool {
-        Haptics.impact(.light)
+        // no tap on the dock buzzes, Kaspa Hub's included: its haptic was the old menu's (owner, 2026-12-10)
         // no section on: there's no Kaspa Hub to open (audit 2026-11-28 L4)
         guard !layout.visibleHub.isEmpty else { return false }
         if layout.visibleHub.count == 1, let only = layout.visibleHub.first {
