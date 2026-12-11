@@ -20,6 +20,19 @@ enum SharedFormatting {
         return formatter
     }()
 
+    static let chatDayWithYear: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM d, yyyy"
+        return formatter
+    }()
+
+    /// "Dec 31" this year, "Dec 31, 2025" any other: without the year an old date read as one to come (2026-12-11).
+    static func chatDayLabel(_ date: Date) -> String {
+        Calendar.current.isDate(date, equalTo: Date(), toGranularity: .year)
+            ? chatDay.string(from: date)
+            : chatDayWithYear.string(from: date)
+    }
+
     static let mediumDateShortTime: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium

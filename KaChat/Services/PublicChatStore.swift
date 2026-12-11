@@ -342,8 +342,9 @@ final class PublicChatStore {
     func insertMessages(
         _ messages: [(id: String, channel: String, senderAddress: String, content: String, blockTime: Int64)]
     ) async -> Set<String> {
-        // never a message its sender deleted for everyone
-        let messages = messages.filter { !isDeleted($0.id, channel: $0.channel, sender: $0.senderAddress) }
+        // never a message its sender deleted for everyone, and never one with no time: it showed as Dec 31 (1969)
+        // and never moved (2026-12-11)
+        let messages = messages.filter { $0.blockTime > 0 && !isDeleted($0.id, channel: $0.channel, sender: $0.senderAddress) }
         guard isLoaded, !messages.isEmpty, let store = currentStore else { return [] }
         return await withCheckedContinuation { continuation in
             container.performBackgroundTask { context in
@@ -359,6 +360,8 @@ final class PublicChatStore {
                     request.predicate = NSPredicate(format: "id == %@", message.id)
                     request.fetchLimit = 1
                     if let existing = (try? context.fetch(request))?.first {
+                        // one an older build saved with no time takes the real one, quietly: it isn't new
+                        if existing.blockTime <= 0 { existing.blockTime = message.blockTime }
                         if existing.deliveryStatus == PublicChatMessage.DeliveryStatus.unconfirmed.rawValue {
                             existing.deliveryStatus = PublicChatMessage.DeliveryStatus.sent.rawValue
                             existing.blockTime = message.blockTime
@@ -613,14 +616,17 @@ final class PublicChatStore {
 
     /// Which of `ids` a channel holds, lowercased, for "which of these rows are new" checks. Asked for by id: a
     /// room is kept for good, and reading every id it ever had on each beat only grew (audit 2026-12-03 L13).
-    func heldIds(among ids: [String], inChannel channel: String) async -> Set<String> {
+    /// `timed`: only rows with a time, so one saved with none goes on to `insertMessages`, which gives it the real one.
+    func heldIds(among ids: [String], inChannel channel: String, timed: Bool = false) async -> Set<String> {
         guard isLoaded, !ids.isEmpty else { return [] }
         let wanted = Array(Set(ids).union(ids.map { $0.lowercased() }))
         let normalized = PublicChatChannelName.normalize(channel)
         return await withCheckedContinuation { continuation in
             container.performBackgroundTask { context in
                 let request = NSFetchRequest<NSDictionary>(entityName: CDPublicChatMessage.entityName)
-                request.predicate = NSPredicate(format: "channelName == %@ AND id IN %@", normalized, wanted)
+                request.predicate = timed
+                    ? NSPredicate(format: "channelName == %@ AND id IN %@ AND blockTime > 0", normalized, wanted)
+                    : NSPredicate(format: "channelName == %@ AND id IN %@", normalized, wanted)
                 request.resultType = .dictionaryResultType
                 request.propertiesToFetch = ["id"]
                 let rows = (try? context.fetch(request)) ?? []

@@ -2721,7 +2721,7 @@ struct ConversationRowContent: View, Equatable {
         } else if calendar.isDateInYesterday(date) {
             return AppLocalization.string("Yesterday")
         } else {
-            return SharedFormatting.chatDay.string(from: date)
+            return SharedFormatting.chatDayLabel(date)
         }
     }
 

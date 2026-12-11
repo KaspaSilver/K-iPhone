@@ -711,7 +711,7 @@ final class PublicChatService: ObservableObject {
             let rows = page.messages
                 .filter { !hidden.contains($0.senderAddress) && !Self.isControlEnvelope($0.content) }
                 .map { (id: $0.txId, channel: channel, senderAddress: $0.senderAddress, content: $0.content, blockTime: $0.blockTime) }
-            let known = await store.heldIds(among: rows.map(\.id), inChannel: channel)
+            let known = await store.heldIds(among: rows.map(\.id), inChannel: channel, timed: true)
             guard isCurrentWallet(generation) else { return false }
             let fresh = rows.filter { !known.contains($0.id.lowercased()) }
             let firstPass = !sweptChannels.contains(channel)
@@ -4162,7 +4162,7 @@ final class PublicChatService: ObservableObject {
                 if inserted.contains(hit.txId) {
                     touchedChannels.insert(hit.channel)
                     postInAppBanner(channel: hit.channel, senderAddress: hit.senderAddress, content: hit.content, txId: hit.txId, blockTime: hit.blockTime)
-                } else if takesStreamTime,
+                } else if takesStreamTime, hit.blockTime > 0,
                           !wasApplied(Self.indexerTimedKey(hit.txId), channel: hit.channel),
                           store.updateBlockTime(id: hit.txId, blockTime: hit.blockTime) {
                     // Our own arena row, stamped with this phone's clock when it was submitted:

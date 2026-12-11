@@ -843,7 +843,7 @@ struct PublicChatChannelView: View {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return AppLocalization.string("Today") }
         if calendar.isDateInYesterday(date) { return AppLocalization.string("Yesterday") }
-        return SharedFormatting.chatDay.string(from: date)
+        return SharedFormatting.chatDayLabel(date)
     }
 
     /// Reply text -> the underlying content, or voice-message placeholder if applicable.

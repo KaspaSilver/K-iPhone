@@ -293,7 +293,7 @@ struct GroupChatRowContent: View, Equatable {
             // translated, as the Chats rows' (audit 2026-12-10-2 L13)
             return AppLocalization.string("Yesterday")
         } else {
-            return SharedFormatting.chatDay.string(from: date)
+            return SharedFormatting.chatDayLabel(date)
         }
     }
 }

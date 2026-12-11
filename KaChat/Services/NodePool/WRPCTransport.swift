@@ -163,7 +163,9 @@ enum WRPCJSON {
                 rpcBlock.transactions = (block["transactions"] as? [[String: Any]] ?? []).map(transaction)
             } else if BlockScanRegistry.shared.hasHandlers {
                 // Only what a payload scan reads (`ScannedBlock`): the transactions that carry
-                // one. Ten blocks a second arrive.
+                // one. Ten blocks a second arrive. And the block's time: a transaction sent with none takes it
+                // (`ScannedBlock`), never 0 (2026-12-11).
+                if let header = block["header"] as? [String: Any] { rpcBlock.header.timestamp = i64(header["timestamp"]) }
                 rpcBlock.transactions = (block["transactions"] as? [[String: Any]] ?? [])
                     .filter { !((($0["payload"] as? String) ?? "").isEmpty) }
                     .map(transaction)

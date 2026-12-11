@@ -143,8 +143,9 @@ struct ScannedBlock: Sendable {
             let input = tx.inputs.first?.previousOutpoint
             kept.append(Transaction(
                 txId: txId,
-                // From a node found through peer gossip: clamp, never trap on a value past Int64.
-                blockTime: Int64(clamping: tx.verboseData.blockTime),
+                // From a node found through peer gossip: clamp, never trap on a value past Int64. Some nodes send no
+                // time on a block's transactions: the block's own time then, never 0 (a room message dated 1969, 2026-12-11).
+                blockTime: tx.verboseData.blockTime > 0 ? Int64(clamping: tx.verboseData.blockTime) : notification.block.header.timestamp,
                 payloadHex: tx.payload,
                 firstOutputScriptHex: tx.outputs.first?.scriptPublicKey.scriptPublicKey ?? "",
                 firstInputTxId: input?.transactionID ?? "",

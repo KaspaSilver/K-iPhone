@@ -602,7 +602,7 @@ struct MessageTimeLine<Status: View>: View {
         guard showsDay, !Calendar.current.isDateInToday(date) else { return time }
         let day = Calendar.current.isDateInYesterday(date)
             ? AppLocalization.string("Yesterday")
-            : SharedFormatting.chatDay.string(from: date)
+            : SharedFormatting.chatDayLabel(date)
         return "\(day), \(time)"
     }
 }
