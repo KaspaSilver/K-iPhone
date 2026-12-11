@@ -693,8 +693,11 @@ final class KaspaGiftManager: ObservableObject {
             // one's own link opened by oneself is a gift taken back early
             // its largest output, never any: whoever opens it picks the outputs, and a speck sent to the giver read as
             // "returned" (Desktop's audit 2026-12-07 L8)
+            // or taken back by hand on this phone: its spend's txid was noted before it went out, so a REST answer that
+            // doesn't name the outputs yet never makes it "opened" (found testing, 2026-12-10)
             let wentHome = entry == .takeBack
-                || spend.outputs.max(by: { $0.amount < $1.amount })?.scriptPublicKeyAddress?.lowercased() == gift.senderAddress
+                || GiftLinkWatch.wasTakenBackHere(spend.transactionId)
+                || spend.outputs.max(by: { $0.amount < $1.amount })?.scriptPublicKeyAddress?.lowercased() == gift.senderAddress.lowercased()
             // two people can open one at the same moment: whose it is, the chain says (audit 2026-12-04 M7)
             let isOurs = !wentHome && spend.outputs.contains { $0.scriptPublicKeyAddress?.lowercased() == owner.lowercased() }
             if isOurs != openedHere.contains(address) {
@@ -1273,6 +1276,12 @@ enum GiftLinkWatch {
         // 2026-12-07); they're only transaction ids, the newest 100
     }
 
+    /// Whether this phone took a gift back with that spend (`noteTakenBack`): never news, never "opened".
+    static func wasTakenBackHere(_ txId: String) -> Bool {
+        guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return false }
+        return (defaults.stringArray(forKey: takenBackKey) ?? []).contains(txId.lowercased())
+    }
+
     /// Before its spend goes out: a gift taken back by hand on this phone.
     static func noteTakenBack(_ txId: String) {
         guard let defaults = UserDefaults(suiteName: SharedDataManager.appGroupIdentifier) else { return }
@@ -1306,6 +1315,8 @@ enum GiftLinkWatch {
     /// news (under 3 minutes old) and its push didn't already show it.
     static func announceOpened(kind: String, txId: String, opener: String?, sompi: UInt64?, atMs: Double,
                                owner: String? = nil) async {
+        // a gift or invite this phone took back is never "opened" (found testing, 2026-12-10)
+        if wasTakenBackHere(txId) { return }
         if kind == "invite" { inviteOpenedTxIds.insert(txId.lowercased()) }
         // a spend not yet in a block reads 0 from the REST API: now, never Dec 31, 1969 (owner, 2026-12-07)
         let atMs = atMs > 1_262_304_000_000 ? atMs : Date().timeIntervalSince1970 * 1000
