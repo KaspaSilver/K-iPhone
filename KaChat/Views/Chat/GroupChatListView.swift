@@ -76,18 +76,43 @@ struct GroupChatDetailNavigationDestination: ViewModifier {
     }
 }
 
-/// One group in the chat list: photo, name, the latest message (or reaction) and the unread count.
+/// One group in the chat list for screens that don't work out its values themselves: it observes what the row shows and
+/// hands it to `GroupChatRowContent`. The Chats list builds the content itself (`GroupChatRowValues.content`), so its
+/// rows observe nothing (audit 2026-12-10-2 L13).
 struct GroupChatRow: View {
     let group: GroupChat
+    var dayStamp: Int = ConversationRowContent.todayStamp()
     @EnvironmentObject var groupChatService: GroupChatService
     @EnvironmentObject var contactsManager: ContactsManager
     @EnvironmentObject var walletManager: WalletManager
 
-    /// Messages are stored oldest-first (loaded sorted, then appended), so the newest is the
-    /// last element. This used to be a `max` scan of the whole array - evaluated several times
-    /// per row body, on every one of the service's frequent publishes during a sync.
-    private var lastMessage: GroupMessage? {
-        groupChatService.groupMessages[group.id]?.last
+    var body: some View {
+        GroupChatRowValues.content(for: group, service: groupChatService, contacts: contactsManager,
+                                   myAddress: walletManager.currentWallet?.publicAddress, dayStamp: dayStamp)
+            .equatable()
+    }
+}
+
+/// Works out what a group's row shows, from the services, once per pass of whoever observes them (the Chats list).
+@MainActor
+enum GroupChatRowValues {
+    static func content(for group: GroupChat, service: GroupChatService, contacts: ContactsManager,
+                        myAddress: String?, dayStamp: Int) -> GroupChatRowContent {
+        // Messages are stored oldest-first (loaded sorted, then appended), so the newest is the
+        // last element. This used to be a `max` scan of the whole array - evaluated several times
+        // per row body, on every one of the service's frequent publishes during a sync.
+        let lastMessage = service.groupMessages[group.id]?.last
+        let preview = reactionPreviewText(group: group, lastMessage: lastMessage, service: service, contacts: contacts,
+                                          myAddress: myAddress)
+            ?? lastMessage.map { previewText(for: $0, group: group, service: service, contacts: contacts) }
+        return GroupChatRowContent(
+            group: group,
+            isSilenced: service.silentNotifications(for: group.id),
+            lastMessageDate: lastMessage?.timestamp,
+            preview: preview,
+            unreadCount: service.unreadCount(for: group),
+            dayStamp: dayStamp
+        )
     }
 
     /// The last message's preview line, worked out once per message: for a photo or voice part
@@ -99,18 +124,22 @@ struct GroupChatRow: View {
         return cache
     }()
 
-    private func previewText(for message: GroupMessage) -> String {
+    private static func previewText(for message: GroupMessage, group: GroupChat, service: GroupChatService,
+                                    contacts: ContactsManager) -> String {
         // an edited message reads with its newest text, as in the thread
-        let message = groupChatService.editsByGroupId[group.id]?[message.txId]
+        let message = service.editsByGroupId[group.id]?[message.txId]
             .map { message.replacingContent(MessageEditCodec.apply($0.text, to: message.content)) } ?? message
-        let key = "\(group.id)|\(message.id.uuidString)|\(groupMemoContentStamp(message.content))|\(group.members.count)|\(KachatNamesRegistry.shared.identityRevision)|\(GroupDisplayNamesRevision.shared.value)" as NSString
-        if let cached = Self.previewMemo.object(forKey: key) { return cached as String }
+        let key = "\(group.id)|\(message.id.uuidString)|\(groupMemoContentStamp(message.content))|\(group.members.count)|\(KachatNamesRegistry.shared.identityRevision)|\(GroupDisplayNamesRevision.shared.value)|\(AppLocalization.locale.identifier)" as NSString
+        // the language is in the key: a switch shows previews in the new one (audit 2026-12-10-3 L12)
+        if let cached = previewMemo.object(forKey: key) { return cached as String }
+        // Same resolution as `GroupChatDetailView.displayName(for:)`: the app's one rule (ContactsManager.displayName).
+        let name: (String) -> String = { contacts.displayName(for: $0) }
         // a membership line ("<address> joined the group") reads as it does in the thread
         let text = message.senderAddress == GroupChatService.systemSender
-            ? GroupSystemLine.display(message.content, name: resolveDisplayName(for:))
+            ? GroupSystemLine.display(message.content, name: name)
             : GroupMentionCodec.decodeForDisplay(LinkSafePreview.apply(to: MessageReplyCodec.previewText(for: message.content)),
-                                                 members: group.members, resolveDisplayName: resolveDisplayName(for:))
-        Self.previewMemo.setObject(text as NSString, forKey: key)
+                                                 members: group.members, resolveDisplayName: name)
+        previewMemo.setObject(text as NSString, forKey: key)
         return text
     }
 
@@ -132,17 +161,17 @@ struct GroupChatRow: View {
         return cache
     }()
 
-    private var newestReaction: NewestReactionBox {
-        let messages = groupChatService.groupMessages[group.id]
-        let key = "\(group.id)|\(groupChatService.reactionsRevision)|\(messages?.count ?? 0)|\(messages?.last?.id.uuidString ?? "-")" as NSString
-        if let cached = Self.newestReactionMemo.object(forKey: key) { return cached }
-        let box = computeNewestReaction()
-        Self.newestReactionMemo.setObject(box, forKey: key)
+    private static func newestReaction(group: GroupChat, service: GroupChatService) -> NewestReactionBox {
+        let messages = service.groupMessages[group.id]
+        let key = "\(group.id)|\(service.reactionsRevision)|\(messages?.count ?? 0)|\(messages?.last?.id.uuidString ?? "-")" as NSString
+        if let cached = newestReactionMemo.object(forKey: key) { return cached }
+        let box = computeNewestReaction(group: group, service: service)
+        newestReactionMemo.setObject(box, forKey: key)
         return box
     }
 
-    private func computeNewestReaction() -> NewestReactionBox {
-        guard let byTarget = groupChatService.reactionsByGroupId[group.id], !byTarget.isEmpty else {
+    private static func computeNewestReaction(group: GroupChat, service: GroupChatService) -> NewestReactionBox {
+        guard let byTarget = service.reactionsByGroupId[group.id], !byTarget.isEmpty else {
             return NewestReactionBox(nil, targetIsMine: false)
         }
         // Pick the newest reaction purely from the reaction snapshots, then resolve its target
@@ -156,7 +185,7 @@ struct GroupChatRow: View {
             }
         }
         guard let newestSnapshot else { return NewestReactionBox(nil, targetIsMine: false) }
-        let targetIsMine = groupChatService.groupMessages[group.id]?
+        let targetIsMine = service.groupMessages[group.id]?
             .first(where: { $0.txId == newestSnapshot.targetTxId })?.isOutgoing == true
         return NewestReactionBox(newestSnapshot.snapshot, targetIsMine: targetIsMine)
     }
@@ -166,8 +195,9 @@ struct GroupChatRow: View {
     /// become messages (they render as a corner pill), so without this the row would keep
     /// showing an older message as if nothing happened. `nil` when the newest activity is a
     /// regular message.
-    private var reactionPreviewText: String? {
-        let found = newestReaction
+    private static func reactionPreviewText(group: GroupChat, lastMessage: GroupMessage?, service: GroupChatService,
+                                            contacts: ContactsManager, myAddress: String?) -> String? {
+        let found = newestReaction(group: group, service: service)
         guard let snapshot = found.snapshot else { return nil }
         let newest = (snapshot: snapshot, targetIsMine: found.targetIsMine)
         // Same rule as 1:1 (ConversationRow.reactionPreviewText): chain time on both sides, a
@@ -178,19 +208,26 @@ struct GroupChatRow: View {
             if lastMs + 1000 >= Int64(newest.snapshot.blockTime) { return nil }
         }
         // Shown as Text(String), which skips the lookup: localized here (audit 2026-11-24 #33).
-        if newest.snapshot.reactorAddress == walletManager.currentWallet?.publicAddress {
+        if newest.snapshot.reactorAddress == myAddress {
             return AppLocalization.string(newest.targetIsMine ? "You reacted to your message" : "You reacted to a message")
         }
-        let name = resolveDisplayName(for: newest.snapshot.reactorAddress)
+        let name = contacts.displayName(for: newest.snapshot.reactorAddress)
         return String(format: AppLocalization.string(newest.targetIsMine ? "%@ reacted to your message" : "%@ reacted to a message"), name)
     }
+}
 
-    /// Same resolution as `GroupChatDetailView.displayName(for:)`.
-    private func resolveDisplayName(for address: String) -> String {
-        // The app's one rule (ContactsManager.displayName): your name for them, else their
-        // .kachat name on testnet (KNS elsewhere), else the short address.
-        contactsManager.displayName(for: address)
-    }
+/// One group in the chat list, from values only, as `ConversationRowContent` (audit 2026-12-10-2 L13): it observes
+/// nothing, so a publish from the group service compares rows instead of redrawing every one.
+struct GroupChatRowContent: View, Equatable {
+    let group: GroupChat
+    let isSilenced: Bool
+    let lastMessageDate: Date?
+    /// The reaction or last message line; nil when the group has neither.
+    let preview: String?
+    let unreadCount: Int
+    /// The day and language the row's text was made for, as `ConversationRowContent`'s.
+    var dayStamp: Int = ConversationRowContent.todayStamp()
+    var localeId: String = AppLocalization.locale.identifier
 
     var body: some View {
         HStack(spacing: 12) {
@@ -202,27 +239,22 @@ struct GroupChatRow: View {
                         .font(.headline)
                         .lineLimit(1)
                     // Silenced: no banner from this group, mentioned or not.
-                    if groupChatService.silentNotifications(for: group.id) {
+                    if isSilenced {
                         SilencedPill()
                     }
 
                     Spacer()
 
-                    if let lastMessage {
-                        Text(formatDate(lastMessage.timestamp))
+                    if let lastMessageDate {
+                        Text(formatDate(lastMessageDate))
                             .font(.caption)
                             .foregroundColor(.secondary)
                     }
                 }
 
                 HStack {
-                    if let reactionPreview = reactionPreviewText {
-                        Text(reactionPreview)
-                            .font(.subheadline)
-                            .foregroundColor(.secondary)
-                            .lineLimit(1)
-                    } else if let lastMessage {
-                        Text(previewText(for: lastMessage))
+                    if let preview {
+                        Text(preview)
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .lineLimit(1)
@@ -235,16 +267,16 @@ struct GroupChatRow: View {
 
                     Spacer()
 
-                    let unreadCount = groupChatService.unreadCount(for: group)
                     if unreadCount > 0 {
                         Text("\(unreadCount)")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundColor(.white)
+                            .foregroundColor(.black) // black on the accent (audit 2026-12-10-6 UI3)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color.accentColor)
                             .clipShape(Capsule())
+                            .accessibilityLabel(String(format: AppLocalization.string("%lld unread"), Int64(unreadCount)))  // (audit 2026-12-10-3 L11)
                     }
                 }
             }
@@ -258,7 +290,8 @@ struct GroupChatRow: View {
         if calendar.isDateInToday(date) {
             return SharedFormatting.chatTime.string(from: date)
         } else if calendar.isDateInYesterday(date) {
-            return "Yesterday"
+            // translated, as the Chats rows' (audit 2026-12-10-2 L13)
+            return AppLocalization.string("Yesterday")
         } else {
             return SharedFormatting.chatDay.string(from: date)
         }

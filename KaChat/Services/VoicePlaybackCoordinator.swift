@@ -13,7 +13,7 @@ import AVFoundation
 /// (`NextcloudMediaPlayback`). Audio that doesn't go through here keeps the session as it leaves
 /// it. An interruption (a call, Siri) stops whichever of them is playing.
 ///
-/// The recorders (`PublicChatAudioRecorder`, `VoiceNoteRecorder`, ChatDetailView's) set
+/// The recorders (`VoiceNoteRecorder`, ChatDetailView's) set
 /// `.playAndRecord` only while they record: `recordingWillStart` stops any note playing, nothing
 /// plays until `recordingDidEnd`, and each recorder deactivates the session itself (with
 /// `.notifyOthersOnDeactivation`, back to `.soloAmbient`) before calling it. Nothing needs a

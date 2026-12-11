@@ -11,7 +11,6 @@ final class PublicChatUnreadBadge: ObservableObject {
 
     @Published private(set) var count = 0
 
-    var badgeText: String { count > 99 ? "99+" : "\(count)" }
 
     private var cancellable: AnyCancellable?
 

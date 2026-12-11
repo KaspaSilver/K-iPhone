@@ -67,6 +67,7 @@ struct GroupChatDetailView: View {
     /// The account the draft was loaded for, so leaving after an account switch doesn't file
     /// this group's draft under the new account (audit 2026-11-24 #16).
     @State private var draftOwnerAddress: String?
+    @State private var draftSaver = ComposerDraftSaver()
     private var draft: String {
         get { composerBox.text }
         nonmutating set {
@@ -74,6 +75,19 @@ struct GroupChatDetailView: View {
             composerHasText = !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             syncComposerPaymentRequest(newValue)
             composerRevision &+= 1
+            saveDraftSoon()
+        }
+    }
+    /// The draft is saved as it's typed, not only on leaving, so a background kill keeps it; only for the account it was
+    /// typed in (audit 2026-12-10-2 M12).
+    private func saveDraftSoon() {
+        guard let owner = draftOwnerAddress else { return }
+        let box = composerBox
+        let key = "group:\(group.id)"
+        draftSaver.schedule {
+            guard owner == WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return }
+            // already waited here: written now, not after a second wait (audit 2026-12-10-5 L7)
+            ChatService.shared.setDraft(box.text, for: key, immediate: true)
         }
     }
     private var composerTextBinding: Binding<String> {
@@ -193,6 +207,11 @@ struct GroupChatDetailView: View {
         return nextcloudPhotoRequested ? .any(of: [.images, .videos]) : .images
     }
     @State private var nextcloudVoiceRequested = false
+    /// A "via Nextcloud" voice note whose upload failed: it stays in the composer with this
+    /// error and the choices (audit 2026-12-10-5 M10).
+    @State private var nextcloudVoiceFailure: String?
+    /// That note's upload is running.
+    @State private var isUploadingVoice = false
     @State private var showPhotoPicker = false
     @State private var showCamera = false
     /// Camera or microphone access is off: `mediaAccessAlert` explains it and opens Settings.
@@ -254,7 +273,6 @@ struct GroupChatDetailView: View {
     @State private var feeOverrideSompi: UInt64?
     @State private var showFeeTooHigh = false
     @State private var pendingHighFeeSompi: UInt64?
-    @State private var showFeeEditor = false
     /// The Network Fee panel under the composer, the keyboard's size (owner, 2026-12-08, as in a 1:1 chat): the speeds and
     /// Edit for a text's, a voice note's or an on-chain photo's fee.
     @State private var showFeePanel = false
@@ -294,6 +312,8 @@ struct GroupChatDetailView: View {
     @State private var showPhotoQualitySheet = false
     @State private var photoTierData: [PhotoTier: Data] = [:]
     @State private var photoTierImageID: ObjectIdentifier?
+    /// No quality could be made: the fee pill says so instead of waiting forever (audit 2026-12-10-6 B8).
+    @State private var photoTierFailed = false
     @State private var photoTierTask: Task<Void, Never>?
 
     private var myAddress: String? { walletManager.currentWallet?.publicAddress }
@@ -375,6 +395,17 @@ struct GroupChatDetailView: View {
     /// (group, sender, voicePart.id): each note shows as one row, its earliest part; the other
     /// parts are left out of `cachedMessages`.
     @State private var cachedVoiceGroups = VoicePartGrouping.Result<GroupMessage>()
+    /// `cachedMessages` by txId, for reply quotes: built on the first quote drawn after a change
+    /// (audit 2026-12-10-3 M2). A box, so filling it from `body` changes no state.
+    private final class ReplyOriginalIndex {
+        var byTxId: [String: GroupMessage] = [:]
+        var isStale = true
+        /// Originals already asked of the store (`GroupChatService.loadStoredOriginal`).
+        var storeLookups = Set<String>()
+    }
+    @State private var replyOriginalIndex = ReplyOriginalIndex()
+    /// Moves when a quoted original was found in the store, to draw its quote again.
+    @State private var replyOriginalStoreTick = 0
 
     private var messages: [GroupMessage] { cachedMessages }
     @State private var arrivals = ChatArrivals()
@@ -476,6 +507,7 @@ struct GroupChatDetailView: View {
             let voiceGroups = VoicePartGrouping.group(visible)
             cachedVoiceGroups = voiceGroups
             cachedMessages = voiceGroups.hiddenIds.isEmpty ? visible : visible.filter { !voiceGroups.hiddenIds.contains($0.id) }
+            replyOriginalIndex.isStale = true
         }
         cachedTimelineItems = buildTimelineItems(from: renderWindow(of: cachedMessages))
     }
@@ -751,7 +783,7 @@ struct GroupChatDetailView: View {
                         Circle()
                             .fill(.regularMaterial)
                             .overlay(
-                                Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                                Circle().stroke(KPalette.hairline, lineWidth: 0.8)
                             )
                             .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
                             .frame(width: 36, height: 36)
@@ -761,6 +793,7 @@ struct GroupChatDetailView: View {
                                     .foregroundColor(.primary)
                             )
                     }
+                    .accessibilityLabel(AppLocalization.string("Go to the newest message"))  // (audit 2026-12-10-3 L11)
                     .padding(.trailing, 12)
                     // Clear the compose bar (now hosted in the ScrollView's bottom safeAreaInset, so
                     // this button's ZStack extends down behind it): ~76pt for the composer, plus an
@@ -816,24 +849,13 @@ struct GroupChatDetailView: View {
                 }
             }
         }
-        .alert(
-            deleteMessagesAlertTitle,
-            isPresented: $showDeleteMessagesConfirmation
-        ) {
-            Button("Delete", role: .destructive) {
-                // A long voice note goes with every part.
-                var txIds = selectedMessageIDs
-                for txId in selectedMessageIDs {
-                    if let members = cachedVoiceGroups.groupTxIdsByAnchorTxId[txId] { txIds.formUnion(members) }
-                }
-                groupChatService.deleteMessages(txIds, groupId: group.id)
-                isSelectingMessages = false
-                selectedMessageIDs = []
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This only deletes the message from this device - other members still have their own copy, and the encrypted transaction remains permanently on the Kaspa blockchain, visible to anyone but unreadable without your keys. This cannot be undone.")
-        }
+        // the app's panel, never a system alert, as 1:1's (audit 2026-12-10-6 UI4)
+        .panelQuestion(deleteMessagesAlertTitle,
+                       note: "This only deletes the message from this device - other members still have their own copy, and the encrypted transaction remains permanently on the Kaspa blockchain, visible to anyone but unreadable without your keys. This cannot be undone.",
+                       isPresented: $showDeleteMessagesConfirmation, choices: [
+            .init(title: "Delete", icon: "trash", isDestructive: true) { deleteSelectedMessages() },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
         // Body extracted to a method with an explicit return type: inline, the nested
         // optional-chained dictionary lookup inside a closure inside this already-long modifier
         // chain pushed the type checker past its budget and it failed the whole expression.
@@ -843,7 +865,11 @@ struct GroupChatDetailView: View {
         .panelQuestion(senderPanelTitle, note: senderSheetTarget?.address ?? "", isPresented: senderPanelShown,
                        choices: senderChoices(for: senderSheetTarget))
         // a route elsewhere closes these (audit 2026-12-08-5 L13)
-        .closesOnRoute { emojiPickerTarget = nil; reactionsSheetTarget = nil; showInfo = false; showCamera = false; showNextcloudPicker = false }
+        // User Info and the Photos picker too (audit 2026-12-10-2 M6)
+        .closesOnRoute {
+            emojiPickerTarget = nil; reactionsSheetTarget = nil; showInfo = false; showCamera = false; showNextcloudPicker = false
+            profileContact = nil; showPhotoPicker = false
+        }
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }
@@ -940,6 +966,7 @@ struct GroupChatDetailView: View {
             groupChatService.markGroupAsRead(group.id)
         }
         .onDisappear {
+            draftSaver.cancel()
             // Only for the account it was typed in: after a switch it would land in the new
             // account's drafts (audit 2026-11-24 #16).
             if let draftOwnerAddress,
@@ -958,6 +985,8 @@ struct GroupChatDetailView: View {
             if case .failed(let message) = state {
                 errorMessage = message
             }
+            // the note it was about is gone (thrown away, sent, a new one) (M10)
+            if state != .ready { nextcloudVoiceFailure = nil }
             // Stopped and encoded: the fee of the parts it will actually go as.
             if state == .ready, let sizes = recorder.readyPartSizes {
                 var total: UInt64 = 0
@@ -1178,7 +1207,8 @@ struct GroupChatDetailView: View {
             CameraCaptureView(
                 onCapture: { data in
                     showCamera = false
-                    guard let image = UIImage(data: data) else {
+                    // downsampled, not the camera's full bitmap (audit 2026-12-10-3 M9)
+                    guard let image = ChatImageAttachmentLoader.image(from: data) else {
                         nextcloudPhotoRequested = false
                         errorMessage = "Couldn't load that photo. Please try another."
                         return
@@ -1215,8 +1245,17 @@ struct GroupChatDetailView: View {
         Task {
             defer { try? FileManager.default.removeItem(at: fileURL) }
             let data: Data
+            let ext: String
+            let contentType: String
             do {
-                data = try await Task.detached { try Data(contentsOf: fileURL) }.value
+                // its location and other metadata out first: the share link is public (audit 2026-12-10-4 M5)
+                guard let clean = await MediaLocationStrip.videoWithoutLocation(fileURL) else { throw CocoaError(.fileReadUnknown) }
+                defer { try? FileManager.default.removeItem(at: clean.url) }
+                let cleanURL = clean.url
+                data = try await Task.detached { try Data(contentsOf: cleanURL) }.value
+                // the name and type of the file as cleaned, not as picked (audit 2026-12-10-5 L1)
+                ext = clean.ext
+                contentType = clean.contentType
             } catch {
                 await MainActor.run {
                     nextcloudPhotoRequested = false
@@ -1225,8 +1264,6 @@ struct GroupChatDetailView: View {
                 return
             }
             let thumbnail = await VideoThumbnail.image(for: fileURL)
-            let ext = fileURL.pathExtension.isEmpty ? "mov" : fileURL.pathExtension.lowercased()
-            let contentType = ext == "mp4" ? "video/mp4" : "video/quicktime"
             let filename = "video_\(Self.mediaTimestampFormatter.string(from: Date())).\(ext)"
             await MainActor.run {
                 guard canAcceptImageAttachment else { return }
@@ -1259,7 +1296,22 @@ struct GroupChatDetailView: View {
         let staged = NextcloudStagedMedia(kind: kind)
         nextcloudStaged = staged
         nextcloudUploadTask = Task {
+            // a GIF whose location couldn't be removed: not uploaded, and said so (audit 2026-12-10-5 L1)
+            var gifNotCleaned = false
             do {
+                // a photo's GPS out before it goes to a public link (M5); a video was cleaned when staged
+                var data = data, filename = filename, contentType = contentType
+                if kind == .image {
+                    let (raw, name, type) = (data, filename, contentType)
+                    guard let clean = await Task.detached(priority: .userInitiated, operation: {
+                        MediaLocationStrip.shareablePhoto(raw, filename: name, contentType: type)
+                    }).value else {
+                        gifNotCleaned = MediaLocationStrip.isGIF(raw)
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                    try Task.checkCancellation()
+                    (data, filename, contentType) = (clean.data, clean.filename, clean.contentType)
+                }
                 let shareURL = try await NextcloudService.shared.uploadMediaAndShare(
                     data: data,
                     filename: filename,
@@ -1282,7 +1334,10 @@ struct GroupChatDetailView: View {
                         nextcloudStaged?.phase = .failed
                         nextcloudPhotoRequested = false
                         schedulePhotoFeeEstimate()
-                        showToast("Nextcloud upload failed. Send puts the photo on chain instead.", style: .error)
+                        showToast(gifNotCleaned
+                                  ? AppLocalization.string("This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead.")
+                                  : AppLocalization.string("Nextcloud upload failed. Send puts the photo on chain instead."),
+                                  style: .error)
                     }
                 }
             }
@@ -1295,6 +1350,7 @@ struct GroupChatDetailView: View {
         photoTierTask = nil
         photoTierData = [:]
         photoTierImageID = nil
+        photoTierFailed = false
         nextcloudUploadTask?.cancel()
         nextcloudUploadTask = nil
         nextcloudStaged = nil
@@ -1586,10 +1642,17 @@ struct GroupChatDetailView: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// The photo in the composer now is the one that failed (B8).
+    private var photoPrepFailed: Bool {
+        photoTierFailed && photoTierImageID != nil && photoTierImageID == pendingPhotoImage.map { ObjectIdentifier($0) }
+    }
+
     private var photoFeePill: some View {
         HStack(spacing: 6) {
             if let fee = scaledPhotoFeeSompi {
                 Text(localizedFeeText(fee)).underline()
+            } else if photoPrepFailed {
+                Text("Couldn't prepare this photo.").foregroundColor(.red)
             } else {
                 KaspaUnit.text("fee: -------- KAS")
             }
@@ -1600,7 +1663,8 @@ struct GroupChatDetailView: View {
         .padding(.vertical, 6)
         .background(glassBackground(cornerRadius: 14))
         .overlay {
-            if scaledPhotoFeeSompi == nil {
+            // no shimmer once it failed (B8)
+            if scaledPhotoFeeSompi == nil, !photoPrepFailed {
                 FeeShimmerOverlay()
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .allowsHitTesting(false)
@@ -1858,6 +1922,7 @@ struct GroupChatDetailView: View {
                     isFocused: $isComposerFocused,
                     onTextChange: { newValue in
                         scheduleTextFeeEstimate(for: newValue)
+                        saveDraftSoon()
                     },
                     onHeightChange: { height in
                         if abs(height - composerHeight) > 0.5 { composerHeight = height }
@@ -1989,7 +2054,7 @@ struct GroupChatDetailView: View {
 
     private var senderPanelTitle: String {
         guard let target = senderSheetTarget else { return "" }
-        return target.isOwnMessage ? "You" : displayName(for: target.address)
+        return target.isOwnMessage ? AppLocalization.string("You") : displayName(for: target.address)
     }
 
     private var senderPanelShown: Binding<Bool> {
@@ -2038,7 +2103,7 @@ struct GroupChatDetailView: View {
                     return
                 }
                 guard let data = try? await newItem.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else {
+                      let image = ChatImageAttachmentLoader.image(from: data) else {
                     await MainActor.run {
                         gifPickerRequested = false
                         errorMessage = "Couldn't load that photo. Please try another."
@@ -2165,6 +2230,10 @@ struct GroupChatDetailView: View {
     /// "Audio ready • 00:12", with the trash at its end; the button beside it stops the
     /// recording, then sends it.
     private var recordingRow: some View {
+        VStack(spacing: 8) {
+        if let failure = nextcloudVoiceFailure, recorder.state == .ready, !isUploadingVoice {
+            nextcloudVoiceFailureNote(failure)
+        }
         HStack(spacing: 8) {
             HStack {
                 switch recorder.state {
@@ -2208,6 +2277,8 @@ struct GroupChatDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Discard"))
+                // not while its upload reads the recording
+                .disabled(isUploadingVoice)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -2224,16 +2295,23 @@ struct GroupChatDetailView: View {
                 }
             } label: {
                 // While recording its only job is "stop"; once there's a preview, it sends.
-                Image(systemName: recorder.state == .recording ? "stop.circle.fill" : "arrow.up.circle.fill")
-                    .font(.title)
-                    .foregroundColor(recorder.state == .encoding ? .secondary : .accentColor)
-                    .frame(width: 44, height: 44)
-                    .background(glassBackground(cornerRadius: 14))
+                if isUploadingVoice {
+                    ProgressView()
+                        .frame(width: 44, height: 44)
+                        .background(glassBackground(cornerRadius: 14))
+                } else {
+                    Image(systemName: recorder.state == .recording ? "stop.circle.fill" : "arrow.up.circle.fill")
+                        .font(.title)
+                        .foregroundColor(recorder.state == .encoding ? .secondary : .accentColor)
+                        .frame(width: 44, height: 44)
+                        .background(glassBackground(cornerRadius: 14))
+                }
             }
             .buttonStyle(.plain)
-            .disabled(recorder.state == .encoding)
+            .disabled(recorder.state == .encoding || isUploadingVoice)
             .opacity(recorder.state == .encoding ? 0.5 : 1.0)
             .accessibilityLabel(recorder.state == .recording ? Text("Stop Recording") : Text("Send Voice Message"))
+        }
         }
         .onChange(of: recorder.elapsedSeconds) { elapsed in
             // At the limit the recording stops into its preview, as in 1:1; it isn't sent.
@@ -2272,7 +2350,9 @@ struct GroupChatDetailView: View {
     }
 
     private func send() {
-        let text = encodeMentions(draft.trimmingCharacters(in: .whitespacesAndNewlines))
+        // the draft as typed ("@alice"), what an unsealed send gives back (audit 2026-12-10-4 L5)
+        let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = encodeMentions(typed)
         guard !text.isEmpty else { return }
         // a speed with no current estimate (one being worked out, or none): Send waits for it (M2)
         if groupChatService.editing(in: group.id) == nil, feeOverrideSompi == nil, textFeeScale > 1.0001,
@@ -2334,7 +2414,7 @@ struct GroupChatDetailView: View {
             } catch {
                 errorMessage = UserFacingError.message(for: error)
                 // never sealed, so never sent: the text comes back to the composer (audit 2026-12-05 L9)
-                if error is GroupChatService.NotSealedError, draft.isEmpty { draft = text }
+                if error is GroupChatService.NotSealedError, draft.isEmpty { draft = typed }
             }
         }
     }
@@ -2351,10 +2431,12 @@ struct GroupChatDetailView: View {
     private func preparePhotoTiers() {
         guard let image = pendingPhotoImage else { return }
         let imageID = ObjectIdentifier(image)
-        guard photoTierImageID != imageID else { return }
+        // a failed photo tries again (its quality pill, B8)
+        guard photoTierImageID != imageID || photoTierFailed else { return }
         photoTierTask?.cancel()
         photoTierImageID = imageID
         photoTierData = [:]
+        photoTierFailed = false
         let budgets = Dictionary(uniqueKeysWithValues: PhotoTier.allCases.map { ($0, $0.maxBytes(forGroup: true)) })
         let gifData = pendingPhotoIsGIF ? pendingPhotoOriginalData : nil
         photoTierTask = Task.detached(priority: .userInitiated) {
@@ -2364,7 +2446,13 @@ struct GroupChatDetailView: View {
             } else {
                 prepared = try? ImagePrep.prepareJPEGForTiers(image, budgets: Array(budgets.values))
             }
-            guard let results = prepared else { return }
+            guard let results = prepared else {
+                await MainActor.run {
+                    guard photoTierImageID == imageID, !Task.isCancelled else { return }
+                    photoTierFailed = true
+                }
+                return
+            }
             await MainActor.run {
                 guard photoTierImageID == imageID, !Task.isCancelled else { return }
                 var byTier: [PhotoTier: Data] = [:]
@@ -2468,20 +2556,33 @@ struct GroupChatDetailView: View {
     }
 
     /// Sends the `.ready` voice note: on chain as its parts (MESSAGING.md, "Long voice notes";
-    /// a note one part long is one untagged message), or via Nextcloud as a link with the
-    /// on-chain fallback when the upload fails.
-    private func sendRecording() {
+    /// a note one part long is one untagged message), or via Nextcloud as a link. A failed
+    /// upload keeps the note in the composer with Retry Upload and "Send the first 0:09 on
+    /// chain" (audit 2026-12-10-5 M10: it went on chain cut short, without asking).
+    private func sendRecording(onChainFallback: Bool = false) {
+        if case .nextcloud(let originalPCMURL, let fallback) = recorder.readyRecording {
+            if onChainFallback {
+                sendTakenRecording(feeScale: 1)   // at Normal: its speed was checked against the link's fee (audit 2026-12-08-2 L1)
+            } else {
+                uploadNextcloudRecording(originalPCMURL: originalPCMURL, fallback: fallback)
+            }
+            return
+        }
+        sendTakenRecording(feeScale: voiceFeeScale)
+    }
+
+    /// Takes the `.ready` note and sends it on chain (a Nextcloud note as its one-part fallback).
+    private func sendTakenRecording(feeScale: Double) {
         guard let recording = recorder.takeRecording() else { return }
-        // the speed picked in the fee panel, taken now
-        let feeScale = voiceFeeScale
         nextcloudVoiceRequested = false
+        nextcloudVoiceFailure = nil
         feeEstimateSompi = nil
         let owner = walletManager.currentWallet?.publicAddress
         let reply = groupChatService.takeReply(in: group.id)
         Task {
-            switch recording {
-            case .onChain(let parts):
-                do {
+            do {
+                switch recording {
+                case .onChain(let parts):
                     if parts.count > 1 {
                         try await groupChatService.sendGroupVoiceNoteParts(parts, to: group.id, mimeType: "audio/webm", owner: owner,
                                                                            feeScale: feeScale)
@@ -2489,52 +2590,101 @@ struct GroupChatDetailView: View {
                         try await groupChatService.sendGroupAudio(only, to: group.id, fileName: "voice.webm", mimeType: "audio/webm",
                                                                   replyTo: reply, owner: owner, feeScale: feeScale)
                     }
-                } catch {
-                    await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
+                case .nextcloud(let originalPCMURL, let fallback):
+                    // taken: the original is this send's to delete
+                    try? FileManager.default.removeItem(at: originalPCMURL)
+                    try await groupChatService.sendGroupAudio(fallback, to: group.id, fileName: "voice.webm", mimeType: "audio/webm",
+                                                              replyTo: reply, owner: owner)
                 }
-            case .nextcloud(let originalPCMURL, let fallback):
-                // The original is this send's to delete (success, upload failure and send failure
-                // all pass through here).
-                defer { try? FileManager.default.removeItem(at: originalPCMURL) }
-                do {
-                    // "Record via Nextcloud": upload an AAC .m4a of the full-length recording and
-                    // send the public share link. The .m4a matters: the recipients' link-preview
-                    // audio card streams through AVPlayer, which can't decode WebM/Opus. Any
-                    // failure falls back to the on-chain note below, with a toast. Mirrors
-                    // `ChatDetailView.sendAudioAsync`.
-                    var shareURL: URL?
-                    do {
-                        let m4aURL = try await exportRecordingAsM4A(originalPCMURL: originalPCMURL, webmData: fallback)
-                        // Deleted even when reading it throws.
-                        defer { try? FileManager.default.removeItem(at: m4aURL) }
-                        let m4aData = try Data(contentsOf: m4aURL)
-                        let stamp = Self.mediaTimestampFormatter.string(from: Date())
-                        shareURL = try await NextcloudService.shared.uploadMediaAndShare(
-                            data: m4aData,
-                            filename: "voice_\(stamp).m4a",
-                            contentType: "audio/mp4"
-                        )
-                    } catch {
-                        AppLog.log("[GroupChatDetailView] Nextcloud audio upload failed, falling back to on-chain: %@",
-                                   error.localizedDescription)
-                        await MainActor.run {
-                            showToast(AppLocalization.string("Nextcloud upload failed — sending on-chain instead"), style: .error)
-                        }
-                    }
-                    if let shareURL {
-                        try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: group.id, replyTo: reply, owner: owner,
-                                                                    feeScale: feeScale)
-                        return
-                    }
-                    // No share link: the on-chain fallback (payload-capped, so a long recording
-                    // arrives cut short - the same trade-off as 1:1's fallback).
-                    // at Normal: its speed was checked against the link's fee (audit 2026-12-08-2 L1)
-                    try await groupChatService.sendGroupAudio(fallback, to: group.id, fileName: "voice.webm", mimeType: "audio/webm", replyTo: reply, owner: owner)
-                } catch {
-                    await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
-                }
+            } catch {
+                await MainActor.run { errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error)) }
             }
         }
+    }
+
+    /// "Record via Nextcloud": uploads an AAC .m4a of the full-length recording and sends the
+    /// public share link. The .m4a matters: the recipients' link-preview audio card streams
+    /// through AVPlayer, which can't decode WebM/Opus. The note stays with the recorder until the
+    /// upload worked. Mirrors `ChatDetailView.sendAudioAsync`.
+    private func uploadNextcloudRecording(originalPCMURL: URL, fallback: Data) {
+        guard !isUploadingVoice else { return }
+        isUploadingVoice = true
+        nextcloudVoiceFailure = nil
+        let groupId = group.id
+        Task {
+            let shareURL: URL
+            do {
+                let m4aURL = try await exportRecordingAsM4A(originalPCMURL: originalPCMURL, webmData: fallback)
+                // Deleted even when reading it throws.
+                defer { try? FileManager.default.removeItem(at: m4aURL) }
+                let m4aData = try Data(contentsOf: m4aURL)
+                let stamp = Self.mediaTimestampFormatter.string(from: Date())
+                shareURL = try await NextcloudService.shared.uploadMediaAndShare(
+                    data: m4aData,
+                    filename: "voice_\(stamp).m4a",
+                    contentType: "audio/mp4"
+                )
+            } catch {
+                AppLog.log("[GroupChatDetailView] Nextcloud audio upload failed: %@", error.localizedDescription)
+                isUploadingVoice = false
+                // still the note in the composer: kept, with the choices (M10)
+                if group.id == groupId, recorder.state == .ready {
+                    nextcloudVoiceFailure = UserFacingError.message(for: error)
+                }
+                return
+            }
+            isUploadingVoice = false
+            // the note is gone (thrown away, or another chat's): nothing to send it for
+            guard group.id == groupId, case .nextcloud(let taken, _)? = recorder.takeRecording() else { return }
+            try? FileManager.default.removeItem(at: taken)
+            nextcloudVoiceRequested = false
+            feeEstimateSompi = nil
+            let feeScale = voiceFeeScale
+            let owner = walletManager.currentWallet?.publicAddress
+            let reply = groupChatService.takeReply(in: groupId)
+            do {
+                try await groupChatService.sendGroupMessage(shareURL.absoluteString, to: groupId, replyTo: reply, owner: owner,
+                                                            feeScale: feeScale)
+            } catch {
+                errorMessage = String(format: AppLocalization.string("Failed to send voice message: %@"), UserFacingError.message(for: error))
+            }
+        }
+    }
+
+    /// A failed Nextcloud upload of a voice note: what went wrong, Retry Upload, and the on-chain
+    /// choice with how much of the note it keeps (audit 2026-12-10-5 M10).
+    private func nextcloudVoiceFailureNote(_ failure: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nextcloud upload failed.")
+                .font(.subheadline.weight(.semibold))
+            Text(failure)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button {
+                    sendRecording()
+                } label: {
+                    Text("Retry Upload")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                Button {
+                    sendRecording(onChainFallback: true)
+                } label: {
+                    Text(String(format: AppLocalization.string("Send the first %@ on chain"), Self.clock(recorder.fallbackSeconds)))
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(glassBackground(cornerRadius: 16))
     }
 
     // MARK: - Nextcloud media send helpers ("via Nextcloud" in the "+" panel)
@@ -2674,7 +2824,48 @@ struct GroupChatDetailView: View {
     }
 
     private func replyDisplayName(for address: String) -> String {
-        address == myAddress ? "You" : displayName(for: address)
+        address == myAddress ? AppLocalization.string("You") : displayName(for: address)
+    }
+
+    /// The message a reply quotes, as this group holds it (with its edit), or nil when it isn't
+    /// loaded. The quote's sender and text come from here, never from the reply's envelope, which
+    /// says whatever its author typed (audit 2026-12-10-3 M2).
+    private func storedReplyOriginal(_ reply: MessageReplyContent) -> (sender: String, preview: String)? {
+        guard !reply.replyToId.isEmpty else { return nil }
+        let index = replyOriginalIndex
+        if index.isStale {
+            index.byTxId = Dictionary(cachedMessages.map { ($0.txId, $0) }, uniquingKeysWith: { first, _ in first })
+            index.isStale = false
+        }
+        _ = replyOriginalStoreTick
+        let groupId = group.id
+        let replyToId = reply.replyToId
+        guard let original = index.byTxId[replyToId]
+                ?? groupChatService.storedOriginal(replyToId: replyToId, groupId: groupId) else {
+            // not in memory: read the store once, and draw again if it's there
+            if index.storeLookups.insert(replyToId).inserted {
+                Task { @MainActor in
+                    if await groupChatService.loadStoredOriginal(replyToId: replyToId, groupId: groupId) != nil {
+                        replyOriginalStoreTick &+= 1
+                    }
+                }
+            }
+            return nil
+        }
+        // A hidden placeholder counts as not loaded: the quote stays neutral (audit 2026-12-10-4 M6).
+        guard !ChatMessage.isHiddenPlaceholder(original.content) else { return nil }
+        let edit = groupChatService.editsByGroupId[group.id]?[original.txId]
+        let content = edit.map { MessageEditCodec.apply($0.text, to: original.content) } ?? original.content
+        let sender: String
+        if original.isOutgoing || original.senderAddress == myAddress {
+            sender = AppLocalization.string("You")
+        } else if let address = original.senderAddress {
+            sender = displayName(for: address)
+        } else {
+            return nil
+        }
+        let preview = String(MessageReplyCodec.previewText(for: content).prefix(MessageReplyCodec.previewMaxLength * 2))
+        return (sender, preview)
     }
 
     /// Settles the initial scroll position on cold open. A single fixed-delay retry (the previous
@@ -2901,7 +3092,7 @@ struct GroupChatDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
                         .lineLimit(1)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(.secondary.opacity(0.6))
                 }
@@ -2944,15 +3135,17 @@ struct GroupChatDetailView: View {
         // combined status. Reply and react target this, its first part.
         let voiceGroup = cachedVoiceGroups.groupsByAnchorId[message.id]
         let reactions = groupChatService.reactionsByGroupId[group.id]?[message.txId] ?? []
+        let replyOriginal = MessageReplyCodec.parse(message.content).flatMap { storedReplyOriginal($0) }
         let bubble = GroupMessageBubbleRow(
             message: voiceGroup?.displayMessage ?? message,
             autoLoadsLinkPreviews: GroupMessageBubbleRow.autoLoadsLinkPreviews(message),
             namesRevision: GroupDisplayNamesRevision.shared.value &+ KachatNamesRegistry.shared.identityRevision,
             group: group,
             avatarURLString: nil,
-            senderDisplayName: message.senderAddress.map { $0 == myAddress ? "You" : displayName(for: $0) } ?? "Unknown",
+            senderDisplayName: message.senderAddress.map { $0 == myAddress ? AppLocalization.string("You") : displayName(for: $0) } ?? AppLocalization.string("Unknown"),
             myAvatarURLString: nil,
-            replySenderDisplayName: MessageReplyCodec.parse(message.content).map { replyDisplayName(for: $0.replyToSender) },
+            replySenderDisplayName: replyOriginal?.sender,
+            replyQuotePreview: replyOriginal?.preview,
             onCopy: showToast,
             onViewProfile: viewProfile,
             onOpenChat: { openChat(with: $0) },
@@ -3049,6 +3242,17 @@ struct GroupChatDetailView: View {
     /// Pulled out of the `.alert(...)` call site as a plain computed property - an inline ternary
     /// nested inside string interpolation there was making the compiler unable to type-check the
     /// `.alert` expression in reasonable time (same fix as `ChatListView`'s bulk-delete alert).
+    /// The selected messages, a long voice note with every part (UI4).
+    private func deleteSelectedMessages() {
+        var txIds = selectedMessageIDs
+        for txId in selectedMessageIDs {
+            if let members = cachedVoiceGroups.groupTxIdsByAnchorTxId[txId] { txIds.formUnion(members) }
+        }
+        groupChatService.deleteMessages(txIds, groupId: group.id)
+        isSelectingMessages = false
+        selectedMessageIDs = []
+    }
+
     private var deleteMessagesAlertTitle: String {
         // One key per form, not an English "s" glued on (audit 2026-11-24 #34).
         let count = selectedMessageIDs.count
@@ -3133,7 +3337,11 @@ private struct GroupMessageBubbleRow: View, Equatable {
     /// Own avatar, shown on outgoing messages - `avatarButton` shows on both sides depending on
     /// `isOwnMessage`.
     let myAvatarURLString: String?
+    /// The quoted message's sender as this group holds it, or nil when it isn't loaded: then the
+    /// quote names nobody (audit 2026-12-10-3 M2).
     let replySenderDisplayName: String?
+    /// The quoted message's own text when it's loaded; else the envelope's preview.
+    var replyQuotePreview: String? = nil
     let onCopy: (String, ToastStyle) -> Void
     let onViewProfile: (String) -> Void
     let onOpenChat: (String) -> Void
@@ -3174,14 +3382,18 @@ private struct GroupMessageBubbleRow: View, Equatable {
     /// As `MessageBubbleView`'s: the screen redraws for anything, and drew every bubble in view again with it.
     static func == (a: Self, b: Self) -> Bool {
         guard a.message == b.message, a.group == b.group, a.autoLoadsLinkPreviews == b.autoLoadsLinkPreviews, a.namesRevision == b.namesRevision else { return false }
-        guard a.senderDisplayName == b.senderDisplayName, a.replySenderDisplayName == b.replySenderDisplayName, a.avatarURLString == b.avatarURLString,
+        guard a.senderDisplayName == b.senderDisplayName, a.replySenderDisplayName == b.replySenderDisplayName,
+              a.replyQuotePreview == b.replyQuotePreview, a.avatarURLString == b.avatarURLString,
               a.myAvatarURLString == b.myAvatarURLString, a.isEdited == b.isEdited, (a.onEdit == nil) == (b.onEdit == nil) else { return false }
         guard a.reactions == b.reactions, a.myReactorAddress == b.myReactorAddress, a.shownReactionStatus == b.shownReactionStatus,
               a.showQuickReactionBar == b.showQuickReactionBar else { return false }
         guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
-        // a card for one of K's own links shows things from elsewhere
-        return KaChatInternalLink.match(in: MessageReplyCodec.unwrappedText(b.message.content)) == nil
+        // a card for one of K's own links shows things from elsewhere. A photo or voice note (hundreds of KB) can't
+        // hold one, so it isn't scanned on every compare (audit 2026-12-10 M14); a reply's envelope may double the text.
+        let content = b.message.content
+        guard content.utf8.count <= KaChatInternalLink.maxLinkTextBytes * 2 else { return true }
+        return KaChatInternalLink.match(in: MessageReplyCodec.unwrappedText(content)) == nil
     }
     /// Called with the original message's txId when the reply quote (if any) is tapped -
     /// `GroupChatDetailView` scrolls to and highlights it.
@@ -3562,7 +3774,7 @@ private struct GroupMessageBubbleRow: View, Equatable {
                             }
                             actions.append(.reply(onReply))
                             return actions
-                        }) {
+                        }, linkText: displayContent) {
                             var actions: [MessageAction] = [.reply(onReply)]
                             if let onEdit { actions.append(.edit(onEdit)) }
                             actions.append(.copyMessage {
@@ -3638,12 +3850,22 @@ private struct GroupMessageBubbleRow: View, Equatable {
     /// highlights the original message, matching 1:1 chat's identical tap behavior.
     private func replyQuoteView(_ reply: MessageReplyContent) -> some View {
         VStack(alignment: message.isOutgoing ? .trailing : .leading, spacing: 2) {
-            Text(replySenderDisplayName ?? Contact.generateDefaultAlias(from: reply.replyToSender))
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundColor(.accentColor)
-            Text(GroupMentionCodec.decodeForDisplay(reply.shownPreview, members: group.members, resolveDisplayName: resolveDisplayName(for:)))
+            // The stored original's sender, or nobody: never the name the envelope claims
+            // (audit 2026-12-10-3 M2, as rooms do).
+            if let replySenderDisplayName {
+                Text(verbatim: replySenderDisplayName)
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.accentColor)
+            } else {
+                Text(AppLocalization.string("Original message not loaded"))
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+            }
+            Text(GroupMentionCodec.decodeForDisplay(replyQuotePreview ?? reply.shownPreview, members: group.members, resolveDisplayName: resolveDisplayName(for:)))
                 .font(.caption)
+                .italic(replySenderDisplayName == nil)
                 .foregroundColor(.secondary)
                 .lineLimit(2)
                 .multilineTextAlignment(message.isOutgoing ? .trailing : .leading)
@@ -3697,6 +3919,13 @@ struct GroupChatInfoView: View {
     @State private var showRename = false
     @State private var renameText = ""
     @State private var renameError: String?
+    /// The name is a field in the header while renaming: in place, never a pop-up (audit 2026-12-10-6 L). A rename is
+    /// paid for, so ending it asks about the fee first (`showRename`).
+    @State private var renamingInPlace = false
+    @FocusState private var renameFocused: Bool
+    /// The fee question was answered (Save, Cancel or a tap outside). Put back unanswered (another panel was up), the
+    /// field opens again with what was typed, never dropped (audit 2026-12-10-7).
+    @State private var renameAnswered = false
     @State private var resendMessage: String?
     @State private var showAddMembers = false
     // Members list is a collapsed-by-default dropdown; per-member actions confirm first.
@@ -3708,6 +3937,11 @@ struct GroupChatInfoView: View {
     @State private var pendingPhotoHex: String?
     @State private var showRemovePhotoConfirm = false
     @State private var groupPhotoError: String?
+    /// Members whose removal is under way: their trash is off and shows progress (audit 2026-12-10-4 M9).
+    @State private var removingMembers: Set<String> = []
+    /// A removal's own result, never under "Resend Invites" (M9).
+    @State private var removeMemberError: String?
+    @State private var removeMemberDone: String?
 
     /// The admin-set group photo, downsampled and cached (3x the 76 pt header), or nil.
     private var groupPhotoImage: UIImage? {
@@ -3758,9 +3992,18 @@ struct GroupChatInfoView: View {
 
     /// Remove one member (admin), rotating the group key so they can't decrypt future messages.
     private func removeMember(_ member: GroupMember) {
-        Task {
-            do { try await groupChatService.removeMember(member, from: group.id) }
-            catch { await MainActor.run { resendMessage = UserFacingError.message(for: error) } }
+        let address = member.address
+        guard !removingMembers.contains(address) else { return }
+        removingMembers.insert(address)
+        let name = displayName(for: address)
+        Task { @MainActor in
+            defer { removingMembers.remove(address) }
+            do {
+                try await groupChatService.removeMember(member, from: group.id)
+                removeMemberDone = String(format: AppLocalization.string("%@ was removed from the group chat"), name)
+            } catch {
+                removeMemberError = UserFacingError.message(for: error)
+            }
         }
     }
 
@@ -3826,9 +4069,17 @@ struct GroupChatInfoView: View {
                 } else {
                     groupHeaderAvatar
                 }
-                Text(group.name)
-                    .font(.title3).fontWeight(.semibold)
-                Text("\(group.members.count) members")
+                if renamingInPlace {
+                    InlineRenameField(placeholder: group.name, draft: $renameText, focused: $renameFocused,
+                                      font: .title3.weight(.semibold)) { finishRenameInPlace() }
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                } else {
+                    Text(group.name)
+                        .font(.title3).fontWeight(.semibold)
+                }
+                // "1 member", not "1 members" (audit 2026-12-10-3 L12)
+                Text(verbatim: String(format: AppLocalization.string("%lld member%@"), Int64(group.members.count), pluralS(group.members.count)))
                     .font(.caption).foregroundColor(.secondary)
                 // On the photo being set, not drawn, so an admin can still remove one that won't decode.
                 if group.isAdmin && groupChatService.groupPhotos[group.id] != nil {
@@ -3866,8 +4117,13 @@ struct GroupChatInfoView: View {
         Binding(get: { memberToRemove != nil }, set: { if !$0 { memberToRemove = nil } })
     }
 
-    private var isGroupPhotoErrorPresented: Binding<Bool> {
-        Binding(get: { groupPhotoError != nil }, set: { if !$0 { groupPhotoError = nil } })
+    /// The photo captured now: picking a choice clears `pendingPhotoHex` before its action runs.
+    private var setPhotoChoices: [FloatingActionMenu.Item] {
+        let hex = pendingPhotoHex
+        return [
+            .init(title: "Send", icon: "photo") { if let hex { sendGroupPhoto(hex) } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
     }
 
     /// Admin picked a new group photo: shrink to a ~10 KB JPEG and broadcast it via gctl_photo.
@@ -3876,7 +4132,7 @@ struct GroupChatInfoView: View {
         Task {
             do {
                 guard let data = try await newItem.loadTransferable(type: Data.self),
-                      let image = UIImage(data: data) else { return }
+                      let image = ChatImageAttachmentLoader.downsampledImage(from: data, maxPixel: ImagePrep.chatMaxDimension) else { return }
                 let jpeg = try ImagePrep.prepareJPEGForChatMessage(image, targetBytes: 10_000)
                 // Stash the compressed photo and confirm (with the estimated fee) before sending.
                 await MainActor.run { pendingPhotoHex = jpeg.hexString }
@@ -3950,7 +4206,8 @@ struct GroupChatInfoView: View {
                     Button {
                         renameText = group.name
                         renameError = nil
-                        showRename = true
+                        renamingInPlace = true
+                        DispatchQueue.main.async { renameFocused = true }
                     } label: {
                         Label("Rename Group", systemImage: "pencil")
                     }
@@ -4007,27 +4264,56 @@ struct GroupChatInfoView: View {
             default:
                 EmptyView()
             }
+            // A membership change still owes them the group's current key (a kill or an outage
+            // midway): said here, with Resend (audit 2026-12-10-5 M5).
+            let notDelivered = group.isAdmin && member.address != myAddress
+                && groupChatService.undeliveredMembers(in: group.id).contains(member.address)
+            if notDelivered {
+                Text("Not delivered")
+                    .font(.caption)
+                    .foregroundColor(.orange)
+            }
             // Admin-only per-member actions (visible buttons, each confirmed first),
             // matching Android/desktop. .borderless so each taps independently of the row.
             if group.isAdmin && member.address != myAddress {
                 // Named for VoiceOver and given a 44 pt target: icon only, they were ~20 pt
                 // and unnamed (audit 2026-11-24 #39).
-                Button { memberToResend = member } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                if notDelivered {
+                    Button { memberToResend = member } label: {
+                        Text("Resend")
+                            .font(.caption.weight(.bold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(.accentColor)
+                    .accessibilityLabel(Text("Resend invite"))
+                } else {
+                    Button { memberToResend = member } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.accentColor)
+                    .accessibilityLabel(Text("Resend invite"))
                 }
-                .buttonStyle(.borderless)
-                .tint(.accentColor)
-                .accessibilityLabel(Text("Resend invite"))
-                Button { memberToRemove = member } label: {
-                    Image(systemName: "trash")
+                if removingMembers.contains(member.address) {
+                    // the key rotation is on its way (M9)
+                    ProgressView()
                         .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                        .accessibilityLabel(Text("Removing…"))
+                } else {
+                    Button { memberToRemove = member } label: {
+                        Image(systemName: "trash")
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .tint(.red)
+                    .disabled(!removingMembers.isEmpty)
+                    .accessibilityLabel(Text("Remove member"))
                 }
-                .buttonStyle(.borderless)
-                .tint(.red)
-                .accessibilityLabel(Text("Remove member"))
             }
         }
         .contentShape(Rectangle())
@@ -4057,7 +4343,8 @@ struct GroupChatInfoView: View {
                 GroupRefreshProgressModal(groupId: group.id)
             }
             // a route elsewhere closes these (audit 2026-12-08-5 L13)
-            .closesOnRoute { showHiddenMembers = false; showAddMembers = false }
+            // the member profile too (audit 2026-12-10-2 M6)
+            .closesOnRoute { showHiddenMembers = false; showAddMembers = false; profileContact = nil }
             .sheet(isPresented: $showHiddenMembers) {
                 NavigationStack {
                     HiddenGroupMembersView(group: group)
@@ -4074,71 +4361,81 @@ struct GroupChatInfoView: View {
 
     private var infoFormWithMemberAlerts: some View {
         infoFormWithSheets
-            .alert("Resend Invites", isPresented: isResendMessagePresented) {
-                Button("OK", role: .cancel) { resendMessage = nil }
-            } message: {
-                // Already translated where it's set; a String would show as is.
-                Text(verbatim: resendMessage ?? "")
-            }
-            .alert("Resend invite", isPresented: isResendMemberPresented) {
-                Button("Send") { if let m = memberToResend { resendInvites(to: m.address) }; memberToResend = nil }
-                Button("Cancel", role: .cancel) { memberToResend = nil }
-            } message: {
-                Text("Resend the group invite to \(memberName(memberToResend))?\(groupFeeSuffix(controlTx: 1))")
-            }
+            // already translated where it's set
+            .panelNotice("Resend Invites", $resendMessage)
+            // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+            .panelQuestion("Resend invite",
+                           note: String(format: AppLocalization.string("Resend the group invite to %@?%@"),
+                                        memberName(memberToResend), groupFeeSuffix(controlTx: 1)),
+                           isPresented: isResendMemberPresented, choices: resendMemberChoices)
             // the app's panel (L18; a system alert before)
             .panelQuestion("Remove member", note: removeMemberNote, isPresented: isRemoveMemberPresented, choices: removeMemberChoices)
-            .alert("Resend invites to all", isPresented: $showResendAllConfirm) {
-                Button("Send") { resendInvites(to: nil) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                let hasPhoto = groupChatService.groupPhotos[group.id] != nil
-                Text("Resend the group invite to every member? Use this if someone didn't receive the group.\(groupFeeSuffix(controlTx: otherMemberCount + 1, photoTx: hasPhoto ? otherMemberCount : 0))")
-            }
+            .panelQuestion("Resend invites to all", note: resendAllNote, isPresented: $showResendAllConfirm, choices: [
+                .init(title: "Send", icon: "arrow.clockwise") { resendInvites(to: nil) },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true),
+            ])
+            // a removal's own result (M9)
+            .panelNotice("Couldn't remove", $removeMemberError)
+            .panelNotice("Remove member", $removeMemberDone)
+    }
+
+    private var resendAllNote: String {
+        let hasPhoto = groupChatService.groupPhotos[group.id] != nil
+        return String(format: AppLocalization.string("Resend the group invite to every member? Use this if someone didn't receive the group.%@"),
+                      groupFeeSuffix(controlTx: otherMemberCount + 1, photoTx: hasPhoto ? otherMemberCount : 0))
+    }
+
+    /// The member captured now: picking a choice clears `memberToResend` before its action runs.
+    private var resendMemberChoices: [FloatingActionMenu.Item] {
+        let member = memberToResend
+        return [
+            .init(title: "Send", icon: "arrow.clockwise") { if let member { resendInvites(to: member.address) } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
+    }
+
+    /// Sends the group photo (or "" to remove it) and says when it didn't reach everyone (audit 2026-12-10-4 L5).
+    private func sendGroupPhoto(_ hex: String) {
+        Task { @MainActor in
+            do { try await groupChatService.setGroupPhoto(group.id, photoHex: hex) }
+            catch { groupPhotoError = UserFacingError.message(for: error) }
+        }
     }
 
     // MARK: Layer 4 - admin alerts (photo, rename, delete)
 
     private var infoFormWithAdminAlerts: some View {
         infoFormWithMemberAlerts
-            .alert("Group photo", isPresented: isGroupPhotoErrorPresented) {
-                Button("OK", role: .cancel) { groupPhotoError = nil }
-            } message: {
-                Text(groupPhotoError ?? "")
-            }
+            .panelNotice("Group photo", $groupPhotoError)
             .onChange(of: groupPhotoPickerItem) { newItem in
                 handleGroupPhotoSelection(newItem)
             }
-            .alert("Rename Group", isPresented: $showRename) {
-                TextField("Group name", text: $renameText)
-                Button("Save") { saveRename() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Every member will see the new name.\(groupFeeSuffix(controlTx: otherMemberCount + 1))")
+            // the keyboard going away ends the rename, as every in-place rename (L)
+            .onChange(of: renameFocused) { focused in
+                if !focused, renamingInPlace { finishRenameInPlace() }
             }
-            .alert("Set group photo", isPresented: Binding(get: { pendingPhotoHex != nil }, set: { if !$0 { pendingPhotoHex = nil } })) {
-                Button("Send") {
-                    if let hex = pendingPhotoHex { Task { try? await groupChatService.setGroupPhoto(group.id, photoHex: hex) } }
-                    pendingPhotoHex = nil
-                }
-                Button("Cancel", role: .cancel) { pendingPhotoHex = nil }
-            } message: {
-                Text("Set this as the group photo for everyone?\(groupPhotoFeeSuffix(hexLength: pendingPhotoHex?.count ?? 0))")
-            }
+            // the new name costs a fee per member: asked in the app's panel (audit 2026-12-10-6 L)
+            .panelQuestion("Rename Group",
+                           note: String(format: AppLocalization.string("Every member will see the new name.%@"),
+                                        groupFeeSuffix(controlTx: otherMemberCount + 1)),
+                           isPresented: renameQuestionBinding, choices: [
+                .init(title: "Save", icon: "checkmark") { renameAnswered = true; saveRename() },
+                .init(title: "Cancel", icon: "xmark", startsGroup: true) { renameAnswered = true },
+            ])
+            // the app's panel, never a system alert (L6)
+            .panelQuestion("Set group photo",
+                           note: String(format: AppLocalization.string("Set this as the group photo for everyone?%@"),
+                                        groupPhotoFeeSuffix(hexLength: pendingPhotoHex?.count ?? 0)),
+                           isPresented: Binding(get: { pendingPhotoHex != nil }, set: { if !$0 { pendingPhotoHex = nil } }),
+                           choices: setPhotoChoices)
             .panelQuestion("Remove group photo",
                            note: String(format: AppLocalization.string("Remove the group photo for everyone?%@"),
                                         groupFeeSuffix(controlTx: otherMemberCount)),
                            isPresented: $showRemovePhotoConfirm, choices: [
-                .init(title: "Remove", icon: "trash", isDestructive: true) {
-                    Task { try? await groupChatService.setGroupPhoto(group.id, photoHex: "") }
-                },
+                .init(title: "Remove", icon: "trash", isDestructive: true) { sendGroupPhoto("") },
                 .init(title: "Cancel", icon: "xmark", startsGroup: true),
             ])
-            .alert("Couldn't Rename Group", isPresented: isRenameErrorPresented) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(renameError ?? "")
-            }
+            .panelNotice("Couldn't Rename Group", $renameError)  // (audit 2026-12-10-6 UI4)
             .panelQuestion(String(format: AppLocalization.string("Delete \"%@\""), group.name),
                            note: "This removes the group and its messages from this device. This cannot be undone, and other members won't be notified.",
                            isPresented: $showDeleteConfirmation, choices: [
@@ -4175,16 +4472,36 @@ struct GroupChatInfoView: View {
         Binding(get: { profileContact ?? contact }, set: { profileContact = $0 })
     }
 
-    private var isResendMessagePresented: Binding<Bool> {
-        Binding(get: { resendMessage != nil }, set: { if !$0 { resendMessage = nil } })
-    }
-
     private var isResendMemberPresented: Binding<Bool> {
         Binding(get: { memberToResend != nil }, set: { if !$0 { memberToResend = nil } })
     }
 
-    private var isRenameErrorPresented: Binding<Bool> {
-        Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })
+    /// The field closes; a new name (not empty, not the same) asks about the fee before it's sent.
+    private func finishRenameInPlace() {
+        guard renamingInPlace else { return }
+        renamingInPlace = false
+        renameFocused = false
+        let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let current = groupChatService.groups.first(where: { $0.id == group.id })?.name ?? group.name
+        guard !trimmed.isEmpty, trimmed != current else { return }
+        renameAnswered = false
+        showRename = true
+    }
+
+    /// `showRename`, with a question put back unanswered (refused while another panel is up, or the screen hidden)
+    /// reopening the field with the typed name (audit 2026-12-10-7).
+    private var renameQuestionBinding: Binding<Bool> {
+        Binding(get: { showRename }, set: { shown in
+            showRename = shown
+            guard !shown else { return }
+            // a pick sets its flag before the panel puts the binding back; checked a turn later, as `highFeeQuestion`
+            DispatchQueue.main.async {
+                guard !renameAnswered, !showRename, !renamingInPlace else { return }
+                renameAnswered = true
+                renamingInPlace = true
+                DispatchQueue.main.async { renameFocused = true }
+            }
+        })
     }
 
     private func memberName(_ member: GroupMember?) -> String {
@@ -4193,7 +4510,9 @@ struct GroupChatInfoView: View {
 
     private func saveRename() {
         let trimmed = renameText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        // the same name pays N+1 fees for nothing (audit 2026-12-10-4 L5)
+        let current = groupChatService.groups.first(where: { $0.id == group.id })?.name ?? group.name
+        guard !trimmed.isEmpty, trimmed != current else { return }
         Task {
             do {
                 try await groupChatService.renameGroup(group.id, to: trimmed)
@@ -4418,6 +4737,10 @@ private struct AddGroupMembersView: View {
                         }
                     }
                     progress.set(address, .done)
+                } catch let photo as GroupPhotoNotDelivered {
+                    // added, and the key went out: only the photo missed some members (audit 2026-12-10-5 L5)
+                    progress.set(address, .done)
+                    progress.setDetail(address, photo.localizedDescription)
                 } catch {
                     failures += 1
                     progress.set(address, .failed(UserFacingError.message(for: error)))
@@ -4659,7 +4982,7 @@ private func groupRefreshGlassBackground(cornerRadius: CGFloat) -> some View {
         .fill(.regularMaterial)
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                .stroke(KPalette.hairline, lineWidth: 0.8)
         )
         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
 }

@@ -357,7 +357,8 @@ struct PortfolioTransactionsView<Header: View>: View {
                     if needsPrice {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundColor(.yellow)
+                            // orange: yellow is lost on Light's white (audit 2026-12-10-6 L12)
+                            .foregroundColor(.orange)
                             .accessibilityLabel("Price still loading, tap to set manually")
                     }
                 }
@@ -541,36 +542,18 @@ struct PortfolioTransactionsView<Header: View>: View {
     /// No portfolio yet: name one, then the +'s choices open on it.
     private var createFirstPortfolioSheet: some View {
         let trimmed = firstPortfolioName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return NavigationStack {
-            Form {
-                Section {
-                    TextField("Portfolio Name", text: $firstPortfolioName)
-                } footer: {
-                    Text("You don't have a portfolio yet. Create one to add transactions to it.")
-                }
+        // measured to its content (audit 2026-12-10-6 L9)
+        return PortfolioNameSheet(title: "Create a Portfolio", text: $firstPortfolioName,
+                                  footer: "You don't have a portfolio yet. Create one to add transactions to it.",
+                                  confirmTitle: "Create", onConfirm: {
+            guard portfolioManager.addPortfolio(name: trimmed) != nil else {
+                showCreateFirst = false
+                return
             }
-            .navigationTitle("Create a Portfolio")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showCreateFirst = false }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Create") {
-                        guard portfolioManager.addPortfolio(name: trimmed) != nil else {
-                            showCreateFirst = false
-                            return
-                        }
-                        Haptics.success()
-                        showCreateFirst = false
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { actionsRequest += 1 }
-                    }
-                    .fontWeight(.semibold)
-                    .disabled(trimmed.isEmpty)
-                }
-            }
-        }
-        .fittedSheetDetents(220, scrolls: false)
+            Haptics.success()
+            showCreateFirst = false
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { actionsRequest += 1 }
+        }, onCancel: { showCreateFirst = false })
     }
 
     /// The Portfolio tab's own formatting (`PortfolioFormat.currency`), so a row reads the same

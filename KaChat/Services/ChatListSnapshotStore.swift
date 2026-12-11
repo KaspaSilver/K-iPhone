@@ -14,7 +14,10 @@ enum ChatListSnapshotStore {
         let unreadCount: Int
     }
 
-    private static let currentVersion = 1
+    /// 2 since media stubs (audit 2026-12-10-4 M12): an older build reads only 1, so it never loads a stub and saves it over
+    /// the real message (audit 2026-12-10-5 U1). This build reads both.
+    private static let currentVersion = 2
+    private static let readableVersions: Set<Int> = [1, 2]
     /// The UserDefaults key the snapshot lived under until 2026-10-20 (see `dropFromUserDefaults`).
     private static let keyPrefix = "kachat_chat_list_snapshot_"
     /// The files from before they were sealed (see `removePlaintextSnapshots`).
@@ -54,9 +57,12 @@ enum ChatListSnapshotStore {
               let sealed = try? Data(contentsOf: url),
               let data = try? CryptoUtils.decrypt(sealed, using: key),
               let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
-              snapshot.version == currentVersion else {
+              readableVersions.contains(snapshot.version) else {
             return []
         }
+        // the stubs this file holds: only these count as stubs, never a message someone sent that carries the marker
+        // (audit 2026-12-10-5 U2)
+        noteLoadedStubs(snapshot.conversations.compactMap { $0.lastMessage?.content }.filter(isStubShaped))
 
         return snapshot.conversations.map { cached in
             Conversation(
@@ -76,18 +82,89 @@ enum ChatListSnapshotStore {
         directory: URL? = defaultDirectory
     ) {
         guard let key = sealingKey(for: walletAddress) else { return }
+        // A preview, not the chat (audit 2026-12-10-4 M12): a photo or voice note's file is left
+        // out and the contact's backup photo too, so the file stays small and decodes fast at launch.
         let cachedConversations = conversations.map { conversation in
-            SnapshotConversation(
+            var contact = conversation.contact
+            contact.backupPhoto = nil
+            return SnapshotConversation(
                 id: conversation.id,
-                contact: conversation.contact,
-                lastMessage: conversation.lastMessage,
+                contact: contact,
+                lastMessage: conversation.lastMessage.map(previewOnly),
                 unreadCount: conversation.unreadCount
             )
         }
         let snapshot = Snapshot(version: currentVersion, conversations: cachedConversations)
-        guard let data = try? JSONEncoder().encode(snapshot),
-              let sealed = try? CryptoUtils.encrypt(data, using: key) else { return }
-        write(sealed, walletAddress: walletAddress, directory: directory)
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        // nothing changed since the last write: no seal, no write (audit 2026-12-10-4 M12)
+        let digest = Data(SHA256.hash(data: data))
+        let digestKey = walletAddress + "|" + (directory?.path ?? "")
+        digestLock.lock()
+        let unchanged = lastWrittenDigest[digestKey] == digest
+        digestLock.unlock()
+        guard !unchanged, let sealed = try? CryptoUtils.encrypt(data, using: key) else { return }
+        // a write that failed (disk full, the phone locked) is tried again next time (audit 2026-12-10-5 L1)
+        guard write(sealed, walletAddress: walletAddress, directory: directory) else { return }
+        digestLock.lock()
+        lastWrittenDigest[digestKey] = digest
+        digestLock.unlock()
+    }
+
+    /// The digest of what each account's snapshot last wrote (audit 2026-12-10-4 M12).
+    private static var lastWrittenDigest: [String: Data] = [:]
+    private static let digestLock = NSLock()
+
+    /// Marks a snapshot's media message whose file was left out. Such a row is only ever a preview:
+    /// the store's copy wins every merge (`ChatService.preferMessage`), the store never takes it
+    /// (`MessageStore`), and a copy read again replaces it (audit 2026-12-10-4 M12).
+    private static let stubMarker = "\"kSnapshotStub\":true"
+
+    /// The stub contents the snapshot loaded this run. A message carrying the marker is a stub only if it came from the
+    /// snapshot: a sender can put the marker in their own text (audit 2026-12-10-5 U2).
+    private static var loadedStubs: Set<String> = []
+    private static let stubsLock = NSLock()
+
+    /// Only what `previewOnly` writes: a file message whose content was emptied, carrying the marker. A v1
+    /// snapshot's real message whose text holds the marker isn't one (audit 2026-12-10-6 R8).
+    private static func isStubShaped(_ content: String) -> Bool {
+        guard content.first == "{", content.utf8.count < 8192, content.contains(stubMarker),
+              let data = content.data(using: .utf8),
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        return object["type"] as? String == "file"
+            && object["content"] as? String == ""
+            && object["kSnapshotStub"] as? Bool == true
+    }
+
+    private static func noteLoadedStubs(_ contents: [String]) {
+        guard !contents.isEmpty else { return }
+        stubsLock.lock()
+        defer { stubsLock.unlock() }
+        if loadedStubs.count > 2_000 { loadedStubs.removeAll() }
+        loadedStubs.formUnion(contents)
+    }
+
+    /// True for a snapshot media message whose file was left out (`previewOnly`), loaded from the snapshot this run.
+    static func isStub(_ content: String) -> Bool {
+        guard content.first == "{", content.utf8.count < 8192, content.contains(stubMarker) else { return false }
+        stubsLock.lock()
+        defer { stubsLock.unlock() }
+        return loadedStubs.contains(content)
+    }
+
+    /// `message` with a media file's bytes left out: its JSON keeps every other key (type, name,
+    /// mimeType, the part tag), so the list's preview reads the same. Anything else as it was.
+    private static func previewOnly(_ message: ChatMessage) -> ChatMessage {
+        let content = message.content
+        guard content.first == "{", content.utf8.count > 2048,
+              let data = content.data(using: .utf8),
+              var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              object["type"] as? String == "file", object["content"] != nil else { return message }
+        object["content"] = ""
+        guard let slim = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]),
+              var text = String(data: slim, encoding: .utf8), text.hasSuffix("}") else { return message }
+        text.removeLast()
+        text += (text.hasSuffix("{") ? "" : ",") + stubMarker + "}"
+        return message.replacingContent(text)
     }
 
     /// The pinned groups and public chats as last shown, so their circles are there the moment K
@@ -131,6 +208,9 @@ enum ChatListSnapshotStore {
     }
 
     static func clear(walletAddress: String, directory: URL? = defaultDirectory) {
+        digestLock.lock()
+        lastWrittenDigest = lastWrittenDigest.filter { !$0.key.hasPrefix(walletAddress + "|") }
+        digestLock.unlock()
         if let pins = pinsURL(walletAddress, directory) { try? FileManager.default.removeItem(at: pins) }
         if let url = fileURL(walletAddress, directory) {
             try? FileManager.default.removeItem(at: url)
@@ -168,14 +248,16 @@ enum ChatListSnapshotStore {
         directory?.appendingPathComponent(walletAddress.replacingOccurrences(of: ":", with: "_") + ".sealed")
     }
 
-    private static func write(_ data: Data, walletAddress: String, directory: URL?) {
-        guard let directory, let url = fileURL(walletAddress, directory) else { return }
+    @discardableResult
+    private static func write(_ data: Data, walletAddress: String, directory: URL?) -> Bool {
+        guard let directory, let url = fileURL(walletAddress, directory) else { return false }
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return false }
         // rebuilt from the message store at any time: kept out of device backups
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         var target = url
         try? target.setResourceValues(values)
+        return true
     }
 }

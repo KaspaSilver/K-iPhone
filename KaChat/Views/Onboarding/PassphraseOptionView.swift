@@ -87,17 +87,15 @@ struct PassphraseOptionView: View {
             }
         }
         .interactiveDismissDisabled(isBusy)
-        .alert("Error", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: {
-            if let error { Text(error) }
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Error", $error)
     }
 
     // MARK: - 1. The question
 
+    /// Translated: a String in Text is shown as is (audit 2026-12-10-3 M12).
     private var questionTitle: String {
-        "Did you create these words with a passphrase?"
+        AppLocalization.string("Did you create these words with a passphrase?")
     }
 
     private var questionScreen: some View {
@@ -108,7 +106,7 @@ struct PassphraseOptionView: View {
                 .font(.scaled(size: 56))
                 .foregroundColor(.accentColor)
 
-            Text(questionTitle)
+            Text(verbatim: questionTitle)
                 .font(.title2.weight(.bold))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -135,7 +133,8 @@ struct PassphraseOptionView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
                         .background(Color.accentColor)
-                        .foregroundColor(.white)
+                        // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                        .foregroundColor(.black)
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
@@ -310,10 +309,10 @@ struct PassphraseOptionView: View {
         Button(action: action) {
             Group {
                 if isBusy {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(enabled ? .black : .white)
                 } else if searching {
                     HStack(spacing: 8) {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(enabled ? .black : .white)
                         Text("Finding your address...")
                             .font(.headline)
                     }
@@ -325,7 +324,8 @@ struct PassphraseOptionView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
             .background(enabled ? Color.accentColor : Color.gray)
-            .foregroundColor(.white)
+            // black on the accent, white on the grey (audit 2026-12-10-3 L15)
+            .foregroundColor(enabled ? .black : .white)
             .clipShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -363,6 +363,8 @@ struct PassphraseOptionView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
+                // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+                .accessibilityLabel(Text(reveal ? "Hide passphrase" : "Show passphrase"))
             }
             .padding()
             .background(Color(.systemGray6))
@@ -451,11 +453,11 @@ struct PassphraseOptionView: View {
     private func submitFromEntry(skippingSearch: Bool = false) {
         guard skippingSearch || !isSearchingAddresses else { return }
         guard !passphrase.isEmpty else {
-            error = "Enter a passphrase, or go back and choose No."
+            error = AppLocalization.string("Enter a passphrase, or go back and choose No.")
             return
         }
         if mode == .create, passphrase != confirmPassphrase {
-            error = "The passphrases do not match. Please re-enter them."
+            error = AppLocalization.string("The passphrases do not match. Please re-enter them.")
             return
         }
         if skippingSearch { importChoice?.wrappedValue = ImportAccountChoice() }
@@ -530,7 +532,7 @@ struct PassphraseAddressPreview: View {
             // Every character, wrapped over as many lines as it takes. This is the one place the
             // address has to be readable in full: truncating it would hide exactly the part that
             // changes when the passphrase does, which is the whole reason it is on screen.
-            Text(previewAddress ?? "Checking...")
+            Text(verbatim: previewAddress ?? AppLocalization.string("Checking..."))
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundColor(previewAddress == nil ? .secondary : .primary)
                 .lineLimit(nil)
@@ -541,8 +543,13 @@ struct PassphraseAddressPreview: View {
             if foundAddresses.count > 1 || showsEveryWalletType {
                 foundAddressRows
             }
-            if selection != nil, isSearching?.wrappedValue != true, !everyWalletType.isEmpty, !showsEveryWalletType {
-                Button("See Every Wallet Type") { showsEveryWalletType = true }
+            if selection != nil, isSearching?.wrappedValue != true, previewAddress != nil, !showsEveryWalletType {
+                Button("See Every Wallet Type") {
+                    // worked out when asked for, not on every typing pause: one seed derivation fewer each time
+                    // (audit 2026-12-10 L6)
+                    everyWalletType = walletManager.importAddressesAtZero(words: words, passphrase: passphrase)
+                    showsEveryWalletType = true
+                }
                     .font(.caption.weight(.semibold))
                     .padding(.top, 4)
             }
@@ -721,7 +728,6 @@ struct PassphraseAddressPreview: View {
             try? await Task.sleep(nanoseconds: 450_000_000)
             guard !Task.isCancelled else { return }
             if selection != nil {
-                everyWalletType = walletManager.importAddressesAtZero(words: words, passphrase: typed)
                 // A slow or unreachable node lets Import go after the timeout, onto #0, and says
                 // so; an answer that comes later is ignored.
                 let token = UUID()

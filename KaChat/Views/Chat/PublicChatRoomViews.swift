@@ -402,7 +402,7 @@ struct PublicRoomLinkCard: View {
             Spacer(minLength: 8)
             Text(LocalizedStringKey(isJoined ? "Open" : "Join"))
                 .font(.subheadline.weight(.bold))
-                .foregroundColor(.white)
+                .foregroundColor(.black)  // black on the accent reads in both themes (audit 2026-12-10-2 L14)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(Color.accentColor))

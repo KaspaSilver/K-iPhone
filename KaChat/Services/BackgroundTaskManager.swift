@@ -2,7 +2,7 @@ import Foundation
 import BackgroundTasks
 import UserNotifications
 
-/// Wakes K in the background for the one thing that needs it: a send on hold (Kaspa Hub > Covenants) whose wait is over,
+/// Wakes K in the background for the one thing that needs it: a send on hold (Wallet > Covenants) whose wait is over,
 /// which nothing but K pushes on. iOS decides when, or whether; the reminder is there for when it doesn't. Messages come
 /// by push.
 @MainActor

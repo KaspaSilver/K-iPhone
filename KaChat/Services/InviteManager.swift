@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import P256K
+import UIKit
 
 /// Invites for the signed-in account: how many are free, making one, opening one, and sending back the ones nobody
 /// opened. Everything shown is what the network says; what's saved here only remembers which links were made.
@@ -76,6 +77,8 @@ final class InviteManager: ObservableObject {
 
     private var account: String?
     private var over: [String: String] = [:]
+    /// Saved invites this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
+    private var unreadableMade: [Data] = []
     /// What this phone just spent or sent, until every node shows it.
     private var spent: [String: Date] = [:]
     /// Links whose Kaspa was seen gone before the history showed the spend, followed once (`refresh`).
@@ -109,16 +112,15 @@ final class InviteManager: ObservableObject {
     static func triedInvitersKey(_ wallet: String) -> String { "kachat_invites_tried_inviters_\(wallet.lowercased())" }
     /// The saved invites' coins as last read: one gone that this phone didn't spend was made into a link elsewhere.
     static func bookSeenKey(_ wallet: String) -> String { "kachat_invites_book_seen_\(wallet.lowercased())" }
-    static func keys(_ wallet: String) -> [String] {
-        [madeKey(wallet), overKey(wallet), openedKey(wallet), lookedKey(wallet), triedKey(wallet), triedInvitersKey(wallet), bookSeenKey(wallet)]
-    }
 
     func reset() {
         account = nil
+        linkCache = [:]
         potSompi = nil
         earners = []
         savedCount = 0
         made = []
+        unreadableMade = []
         states = [:]
         isLoaded = false
         isMaking = false
@@ -135,6 +137,11 @@ final class InviteManager: ObservableObject {
         expectedSaved = nil
         forcedLookAt = nil
         discoveringFor = nil
+        namesSeen = nil
+        discoveryOwed = nil
+        owedLook?.cancel()
+        owedLook = nil
+        owedLookToken = UUID()
         ownsUsername = false
         isOwner = nil
         ownerCheck = nil
@@ -148,7 +155,11 @@ final class InviteManager: ObservableObject {
         reset()
         account = current
         guard let current else { return }
-        made = UserDefaults.standard.data(forKey: Self.madeKey(current)).flatMap { try? JSONDecoder().decode([Made].self, from: $0) } ?? []
+        // entry by entry: one invite this build can't read no longer empties the list for the next save (audit
+        // 2026-12-10-3 M1)
+        let saved = SavedList.load(Made.self, key: Self.madeKey(current))
+        made = saved?.items ?? []
+        unreadableMade = saved?.unreadable ?? []
         over = UserDefaults.standard.dictionary(forKey: Self.overKey(current)) as? [String: String] ?? [:]
         openedHere = Set(UserDefaults.standard.stringArray(forKey: Self.openedKey(current)) ?? [])
         tried = Set(UserDefaults.standard.stringArray(forKey: Self.triedKey(current)) ?? []).union(openedHere)
@@ -158,7 +169,7 @@ final class InviteManager: ObservableObject {
 
     private func save() {
         guard let account else { return }
-        if let data = try? JSONEncoder().encode(made) { UserDefaults.standard.set(data, forKey: Self.madeKey(account)) }
+        SavedList.save(made, keeping: unreadableMade, key: Self.madeKey(account))
         UserDefaults.standard.set(over, forKey: Self.overKey(account))
         GiftLinkWatch.changed()
     }
@@ -185,9 +196,16 @@ final class InviteManager: ObservableObject {
         return (try? P256K.Schnorr.PrivateKey(dataRepresentation: key)).map { (key, Data($0.xonly.bytes)) }
     }
 
+    /// Links made again from the words, by account and coin: each was derived on every look (audit 2026-12-10-2 L10).
+    private var linkCache: [String: InviteLink] = [:]
+
     func link(_ item: Made) -> InviteLink? {
+        let cacheKey = "\(account ?? ""):\(item.coin)"
+        if let cached = linkCache[cacheKey], cached.address == item.address { return cached }
         guard let root = CovenantKeys.root(), let own = KaspaGiftManager.ownKey,
               let link = InviteLink(root: root, coin: item.coin, inviter: own), link.address == item.address else { return nil }
+        if linkCache.count > 500 { linkCache.removeAll() }
+        linkCache[cacheKey] = link
         return link
     }
 
@@ -234,7 +252,10 @@ final class InviteManager: ObservableObject {
                 savedCount = count
             }
         }
-        if let found { earners = found }
+        if let found {
+            earners = found
+            noteNames(found, owner: owner)
+        }
         if potCoins != nil, bookCoins != nil, found != nil {
             isLoaded = true
             refreshedAt = Date()
@@ -243,6 +264,14 @@ final class InviteManager: ObservableObject {
 
     /// When everything was last read in full, for this account (`reset()` clears it).
     private var refreshedAt: Date?
+
+    /// Pull to refresh on Invites: everything read again, and the links made on any device looked for now, whatever the
+    /// book or the usernames show (owner, 2026-12-10: one made on Desktop didn't show on the iPhone).
+    func rescan() async {
+        await refresh()
+        guard account != nil else { return }
+        await discover(force: true, userAsked: true)
+    }
 
     /// Read ahead, from the Invite button on Chats: the usernames and their ages take a while, so Invites opens ready
     /// instead of on "…" (owner, 2026-12-06). At most every two minutes; the screen itself still reads on opening.
@@ -362,6 +391,9 @@ final class InviteManager: ObservableObject {
         Task {
             for wait in [5, 15, 40] as [UInt64] {
                 try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                // never in the background (audit 2026-12-10-2 L10), and waited for rather than skipped: from .inactive no
+                // activation comes to look (audit 2026-12-10-5 M12)
+                await AppActiveGate.untilActive()
                 guard let item = made.first(where: { $0.address == address }), item.txId == nil, let link = link(item) else { return }
                 await refresh(link)
             }
@@ -494,7 +526,8 @@ final class InviteManager: ObservableObject {
     }
 
     @discardableResult
-    func refresh(_ link: InviteLink) async -> State {
+    /// `prefetched`: the link address's coins from `run`'s one read for all of them (audit 2026-12-10-2 L10).
+    func refresh(_ link: InviteLink, prefetched: [UTXO]? = nil) async -> State {
         load()
         #if DEBUG
         if Self.isFake, let address = link.address {
@@ -510,7 +543,13 @@ final class InviteManager: ObservableObject {
         guard over[address] == nil else { return known }
         let coins: [UTXO]
         do {
-            coins = try await self.coins(at: contracts.linkScript(key: link.key))
+            let script = contracts.linkScript(key: link.key)
+            if let prefetched {
+                spent = spent.filter { Date().timeIntervalSince($0.value) < 120 }
+                coins = prefetched.filter { $0.isPlainSpendable && $0.scriptPublicKey == script && spent[Self.id($0)] == nil }
+            } else {
+                coins = try await self.coins(at: script)
+            }
         } catch {
             AppLog.log("[Invites] check: couldn't read the link's coins: %@", error.localizedDescription)
             return known
@@ -691,7 +730,9 @@ final class InviteManager: ObservableObject {
     }
 
     /// Whoever invited them joins Chats, with the invite in it (owner, 2026-12-07): read, with no banner, since the
-    /// opener did it (audit 2026-12-07-2 L2). One per link.
+    /// opener did it (audit 2026-12-07-2 L2). One per link. Known Low: the inviter is only what the link says, so a forged
+    /// link can name anyone; proving it needs a signed-funding design (K Desktop and K Android have the same gap). The
+    /// sixth pass's Message Requests placement was undone (audit 2026-12-10-7 G1).
     private static func postInvitedNote(link: String, inviter: String, at: Date = Date()) {
         GiftRequestChat.postNote(id: GiftRequestChat.noteId("invite:\(link)"), with: inviter,
                                  text: AppLocalization.string("Invited you to K."), icon: "person.badge.plus",
@@ -823,10 +864,19 @@ final class InviteManager: ObservableObject {
         let isDue = savedLookedAt.map { Date().timeIntervalSince($0) > 43_200 } ?? true
         guard owner == account, isDue || made.contains(where: { over[$0.address] == nil }),
               let now = await NodePoolService.shared.currentVirtualDaaScore(), owner == account else { return }
+        // One node read for every link still out, not one an address (audit 2026-12-10-2 L10); a failed one leaves each to
+        // read its own.
+        let out = made.filter { over[$0.address] == nil }.compactMap { link($0)?.address }
+        var batch: [String: [UTXO]]?
+        if !out.isEmpty, let read = try? await ChatService.shared.nodeAnsweredUtxos(out) {
+            guard owner == account else { return }
+            // by the asked address, also when the pool left a coin's address empty (audit 2026-12-10-3 R4)
+            batch = UTXOsByAddress.group(read, asked: out)
+        }
         for item in made where over[item.address] == nil {
             guard owner == account else { return }
             guard let link = link(item) else { continue }
-            let state = await refresh(link)
+            let state = await refresh(link, prefetched: batch.map { $0[item.address.lowercased()] ?? [] })
             guard owner == account else { return }
             if case .waiting = state {
                 await sendBack(link, now: now)
@@ -891,20 +941,74 @@ final class InviteManager: ObservableObject {
         }
     }
 
+    /// The usernames' coins as last read this session. Making invites elsewhere starts with taking them out of the pot,
+    /// which spends a username's coin; when the book had none saved, the link is made from the coin that came in, so the
+    /// book shows nothing before and nothing after, and only this says another device made one (owner, 2026-12-10: an
+    /// invite made on Desktop didn't show on the iPhone until the daily look). The first read of a session looks too.
+    private var namesSeen: Set<String>?
+
+    private func noteNames(_ found: [Earner], owner: String) {
+        let now = Set(found.map { "\(KachatNames.hex($0.record.utxo.outpoint.txid).lowercased()):\($0.record.utxo.outpoint.index)" })
+        let before = namesSeen
+        namesSeen = now
+        let movedElsewhere = before.map { !$0.subtracting(now).filter { spent[$0] == nil }.isEmpty } ?? true
+        guard movedElsewhere, !now.isEmpty || before != nil else { return }
+        Task { guard owner == account else { return }; await discover(force: true) }
+    }
+
     /// When a forced look last started, so a book that keeps changing doesn't read its history over and over. Both are
     /// this account's: `reset()` clears them (audit 2026-12-08-6 L25).
     private var forcedLookAt: Date?
     private var discoveringFor: String?
+    /// A forced look asked for while one ran, or within the minute after the last: owed to this account, and run once the
+    /// minute is up, so a change `noteNames` marked seen is never left unlooked at (audit 2026-12-10-5 L1).
+    private var discoveryOwed: String?
+    private var owedLook: Task<Void, Never>?
+    private var owedLookToken = UUID()
+
+    private func oweDiscovery(_ owner: String) {
+        discoveryOwed = owner
+        guard owedLook == nil else { return }
+        let token = UUID()
+        owedLookToken = token
+        owedLook = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let manager = self else { break }
+                let since = manager.forcedLookAt.map { last in Date().timeIntervalSince(last) } ?? 60
+                try? await Task.sleep(nanoseconds: UInt64((max(0, 60 - since) + 1) * 1_000_000_000))
+                guard !Task.isCancelled else { break }
+                await AppActiveGate.untilActive()
+                guard let self, !Task.isCancelled, self.discoveryOwed == owner, self.account == owner else { break }
+                // a look still running: wait for it to end, then look again
+                if self.discoveringFor == owner { continue }
+                // a look that starts clears the debt; one refused again owes it again and this waits on
+                await self.discover(force: true)
+                if self.discoveryOwed != owner { break }
+            }
+            if let self, self.owedLookToken == token { self.owedLook = nil }
+        }
+    }
 
     /// Finds the links made from this account's saved invites on any device, from the book's history and the words.
     /// Once a day by itself; `force` when the book shows a spend this phone doesn't know of. Whether the history was read in
     /// full and shows every coin `expecting` names spent.
     @discardableResult
-    private func discover(force: Bool = false, expecting: Set<String> = []) async -> Bool {
-        guard let owner = account, discoveringFor != owner else { return false }
+    private func discover(force: Bool = false, userAsked: Bool = false, expecting: Set<String> = []) async -> Bool {
+        guard let owner = account else { return false }
+        guard discoveringFor != owner else {
+            // the look running may have read the history before the change that asked for this one (audit 2026-12-10-5 L1)
+            if force { oweDiscovery(owner) }
+            return false
+        }
         if force {
-            if let forcedLookAt, Date().timeIntervalSince(forcedLookAt) < 60 { return false }
+            // a pull to refresh waits 10 s between looks, anything else a minute; a look refused for it is owed, not
+            // dropped (audit 2026-12-10-5 L1)
+            if let forcedLookAt, Date().timeIntervalSince(forcedLookAt) < (userAsked ? 10 : 60) {
+                oweDiscovery(owner)
+                return false
+            }
             forcedLookAt = Date()
+            if discoveryOwed == owner { discoveryOwed = nil }
         } else if Date().timeIntervalSince1970 - UserDefaults.standard.double(forKey: Self.lookedKey(owner)) <= 86_400 {
             return false
         }

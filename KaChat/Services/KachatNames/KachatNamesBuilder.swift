@@ -210,11 +210,7 @@ extension KachatNames {
         /// `offer`: the offer to track once accepted.
         var newOffer: OfferRecord?
 
-        var fee: UInt64 { priceFee + networkFee }
         var txid: Data { unsignedTx.id }
-
-        /// Every input's SIGHASH_ALL Schnorr sighash (signature scripts do not enter it).
-        var sighashes: [Data] { (0..<inputs.count).map { unsignedTx.sighash(inputIndex: $0, entries: entries) } }
 
         /// The signed transaction. `sign` returns the 64-byte BIP-340 Schnorr signature of a
         /// 32-byte sighash by `Env.me`'s key; it is called once per input that needs one.
@@ -224,17 +220,6 @@ extension KachatNames {
                 let sig = try sign(unsignedTx.sighash(inputIndex: i, entries: entries))
                 guard sig.count == 64 else { throw Failure("a Schnorr signature is 64 bytes") }
                 tx.inputs[i].signatureScript = input.unlock.signatureScript(signature: sig + Data([sighashAll]))
-            }
-            return tx
-        }
-
-        /// The signed transaction from ready 65-byte signatures (signature + sighash type) by
-        /// input index (test vectors, external signers).
-        func signed(signatures: [Int: Data]) throws -> Tx {
-            var tx = unsignedTx
-            for (i, input) in inputs.enumerated() where input.unlock.needsSignature {
-                guard let sig = signatures[i], sig.count == 65 else { throw Failure("no 65-byte signature for input \(i)") }
-                tx.inputs[i].signatureScript = input.unlock.signatureScript(signature: sig)
             }
             return tx
         }
@@ -342,8 +327,14 @@ extension KachatNames {
             let networkFee: UInt64
             switch fee {
             case .funded(let maxInputs):
-                let fixedIn = d.inputs.reduce(UInt64(0)) { $0 + $1.utxo.entry.amount }
-                let fixedOut = d.outputs.reduce(UInt64(0)) { $0 + $1.output.value }
+                // every amount here, summed, well inside UInt64: the sums below then can't overflow, whatever a node
+                // says a coin holds (audit 2026-12-10 L7)
+                guard let fixedIn = checkedSum(d.inputs.map { $0.utxo.entry.amount }),
+                      let fixedOut = checkedSum(d.outputs.map { $0.output.value }),
+                      let walletTotal = checkedSum(wallet.map { $0.entry.amount }),
+                      let grand = checkedSum([fixedIn, fixedOut, walletTotal, d.priceFee]), grand <= UInt64.max / 4 else {
+                    throw Failure("\(d.op): fee bookkeeping does not balance")
+                }
                 let used = d.inputs.map { $0.utxo.outpoint }
                 let slots = max(0, maxInputs - d.inputs.count)
                 var est: UInt64 = 0
@@ -373,9 +364,19 @@ extension KachatNames {
                     }
                     let change = fixedIn + have - required
                     var outputs = d.outputs
-                    let withChange = change >= minChange
+                    let changeOutput = PlannedOutput(output: TxOutput(value: change, script: Codec.p2pkScript(env.me)), label: "change")
+                    // Change under `minChange` stays whenever the storage mass allows it (audit 2026-12-10-6 MO8); what
+                    // can't stand goes to the miners, as before the sixth pass (under `minChange`, 0.2 KAS, with a note;
+                    // the sixth pass's refusal above 0.1 KAS was undone, audit 2026-12-10-7). The plan's fee counts it.
+                    var withChange = change >= minChange
+                    if !withChange && change > 0 {
+                        let (trial, trialEntries) = assemble(inputs, outputs + [changeOutput], lockTime: d.lockTime, payload: d.payload, env: env)
+                        if let m = Mass.storageMass(trial, entries: trialEntries), m <= maxChangeStorageMass {
+                            withChange = true
+                        }
+                    }
                     if withChange {
-                        outputs.append(PlannedOutput(output: TxOutput(value: change, script: Codec.p2pkScript(env.me)), label: "change"))
+                        outputs.append(changeOutput)
                     }
                     let (tx, _) = assemble(inputs, outputs, lockTime: d.lockTime, payload: d.payload, env: env)
                     let feeNow = Mass.networkFee(tx, feerate: env.feerate)
@@ -393,8 +394,12 @@ extension KachatNames {
                 d.outputs = l.outputs
                 networkFee = l.withChange ? est : est + l.change
             case .fromOutput(let index, let cap, let floor):
-                let totalIn = d.inputs.reduce(UInt64(0)) { $0 + $1.utxo.entry.amount }
-                let others = d.outputs.enumerated().filter { $0.offset != index }.reduce(UInt64(0)) { $0 + $1.element.output.value }
+                // (audit 2026-12-10 L7)
+                guard let totalIn = checkedSum(d.inputs.map { $0.utxo.entry.amount }),
+                      let others = checkedSum(d.outputs.enumerated().filter { $0.offset != index }.map { $0.element.output.value }),
+                      let grand = checkedSum([totalIn, others, d.priceFee]), grand <= UInt64.max / 4 else {
+                    throw Failure("\(d.op): fee bookkeeping does not balance")
+                }
                 // provisional value (zero would break the KIP-9 storage-mass formula)
                 let taken = others + d.priceFee
                 d.outputs[index].output.value = max(totalIn > taken ? totalIn - taken : 0, 1)
@@ -411,9 +416,9 @@ extension KachatNames {
             }
             guard d.inputs.count <= 255, d.outputs.count <= 255 else { throw Failure("too many inputs/outputs") }
             let (tx, entries) = assemble(d.inputs, d.outputs, lockTime: d.lockTime, payload: d.payload, env: env)
-            let totalIn = entries.reduce(UInt64(0)) { $0 + $1.amount }
-            let totalOut = tx.outputs.reduce(UInt64(0)) { $0 + $1.value }
-            guard totalIn >= totalOut, totalIn - totalOut == d.priceFee + networkFee else {
+            guard let totalIn = checkedSum(entries.map { $0.amount }), let totalOut = checkedSum(tx.outputs.map { $0.value }),
+                  let fees = checkedSum([d.priceFee, networkFee]),
+                  totalIn >= totalOut, totalIn - totalOut == fees else {
                 throw Failure("\(d.op): fee bookkeeping does not balance")
             }
             return Plan(

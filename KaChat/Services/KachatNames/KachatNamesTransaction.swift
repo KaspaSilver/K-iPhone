@@ -2,6 +2,17 @@ import Foundation
 
 extension KachatNames {
 
+    /// A sum of amounts a node or server gave, nil when it overflows instead of trapping (audit 2026-12-10 L7).
+    static func checkedSum<S: Sequence>(_ values: S) -> UInt64? where S.Element == UInt64 {
+        var total: UInt64 = 0
+        for value in values {
+            let (sum, overflow) = total.addingReportingOverflow(value)
+            if overflow { return nil }
+            total = sum
+        }
+        return total
+    }
+
     // MARK: - Version-1 transaction model (rusty-kaspa a41a333, consensus/core/src/tx.rs)
 
     struct Outpoint: Equatable, Hashable {
@@ -111,9 +122,6 @@ extension KachatNames {
             }
         }
 
-        /// The TransactionHash preimage (`write_transaction(tx, FULL)`).
-        var fullPreimage: Data { write(excludeSignatureScripts: false, excludeMassCommit: false, excludePayload: false) }
-
         /// `transaction_v1_rest_preimage`: no payload, signature scripts or mass commitments.
         var restPreimage: Data { write(excludeSignatureScripts: true, excludeMassCommit: true, excludePayload: true) }
 
@@ -125,9 +133,6 @@ extension KachatNames {
         }
 
         var idHex: String { hex(id) }
-
-        /// The transaction hash (commits to signature scripts, budgets and the storage mass).
-        var hash: Data { blake2bKeyed("TransactionHash", fullPreimage) }
 
         // MARK: Sighash (consensus/core/src/hashing/sighash.rs, SIGHASH_ALL, version >= 1)
 
@@ -247,7 +252,7 @@ extension KachatNames {
             } else if ins.count > 2 {
                 relaxed = false
             } else {
-                let insPlurality = ins.reduce(UInt64(0)) { $0 + $1.p }
+                let insPlurality = checkedSum(ins.map { $0.p }) ?? .max
                 relaxed = insPlurality == 1 || (outsPlurality == 2 && insPlurality == 2)
             }
             if relaxed {
@@ -260,8 +265,9 @@ extension KachatNames {
                 }
                 return harmonicOuts > harmonicIns ? harmonicOuts - harmonicIns : 0
             }
-            let insPlurality = ins.reduce(UInt64(0)) { $0 + $1.p }
-            let sumIns = ins.reduce(UInt64(0)) { $0 + $1.amount }
+            // saturated, never trapping: a larger sum only makes the mass come out larger (audit 2026-12-10 L7)
+            let insPlurality = checkedSum(ins.map { $0.p }) ?? .max
+            let sumIns = checkedSum(ins.map { $0.amount }) ?? .max
             let meanIns = max(sumIns / insPlurality, 1)
             let (arith, o) = insPlurality.multipliedReportingOverflow(by: c / meanIns)
             let arithmeticIns = o ? UInt64.max : arith

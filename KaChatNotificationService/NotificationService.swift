@@ -134,7 +134,56 @@ class NotificationService: UNNotificationServiceExtension {
         var isAccepted: Bool { accepted ?? true }
     }
 
+    // MARK: - One worker per push
+
+    /// The pushes this instance is working on, oldest first, each on its own worker: an instance of
+    /// this class that handles that one push. Everything kept per push (`bestAttemptContent`,
+    /// `receivedAt`, `voicePartKey`, `partBurstOwner`, `soundChoice`, …) is the worker's, so a second
+    /// push iOS hands this instance can't change the first's while its chain reads run
+    /// (audit 2026-12-10-2 L15). A worker leaves once its push is delivered.
+    private let workersLock = NSLock()
+    private var workers: [NotificationService] = []
+
+    /// One push's content goes to iOS once.
+    private final class DeliverOnce: @unchecked Sendable {
+        private let lock = NSLock()
+        private var done = false
+        func claim() -> Bool {
+            lock.lock(); defer { lock.unlock() }
+            guard !done else { return false }
+            done = true
+            return true
+        }
+    }
+
     override func didReceive(_ request: UNNotificationRequest, withContentHandler deliver: @escaping (UNNotificationContent) -> Void) {
+        let worker = NotificationService()
+        let workerId = ObjectIdentifier(worker)
+        let once = DeliverOnce()
+        workersLock.lock()
+        workers.append(worker)
+        workersLock.unlock()
+        // Holds this instance until the push is delivered; the worker leaves the list then, which
+        // ends the cycle (instance -> worker -> handler -> instance). The handler doesn't hold the
+        // worker, so it goes once its own reads are done.
+        worker.process(request) { content in
+            guard once.claim() else { return }
+            self.workersLock.lock()
+            self.workers.removeAll { ObjectIdentifier($0) == workerId }
+            self.workersLock.unlock()
+            deliver(content)
+        }
+    }
+
+    override func serviceExtensionTimeWillExpire() {
+        // Every push still in the works hands back its best attempt, the latest included.
+        workersLock.lock()
+        let pending = workers
+        workersLock.unlock()
+        for worker in pending { worker.expire() }
+    }
+
+    private func process(_ request: UNNotificationRequest, withContentHandler deliver: @escaping (UNNotificationContent) -> Void) {
         // Every banner this push leaves goes out without bidi controls, so a sender's name or
         // text can't reorder what the lock screen shows (audit 2026-11-21, #16).
         // And every one goes through the app's Push Notifications and Play sound switches here,
@@ -464,9 +513,18 @@ class NotificationService: UNNotificationServiceExtension {
         }
 
         let sharedContact = getSharedContact(address: senderAddress)
-        let senderName = sharedContact?.alias ?? formatAddress(senderAddress)
-        content.title = senderName
-        soundChoice.sender = (senderAddress, false)
+        // Who sent a 1:1 message or payment is only the push server's word here: 1:1 messages carry
+        // no sender signature, and the extension can't check the transaction's inputs in time. So
+        // the name and picture are shown only for K's own push server; with another one the banner
+        // says "New message" (or "Received payment") until K has checked it (audit 2026-12-10-6 S1).
+        if Self.pushServerIsBuiltIn {
+            content.title = sharedContact?.alias ?? formatAddress(senderAddress)
+            soundChoice.sender = (senderAddress, false)
+        } else {
+            content.title = messageType == "payment"
+                ? localizedPushString("Received payment", comment: "Push title for a payment whose sender isn't checked yet")
+                : localizedPushString("New message", comment: "Push title for a message whose sender isn't checked yet")
+        }
 
         // Set thread identifier for grouping
         content.threadIdentifier = senderAddress
@@ -689,8 +747,16 @@ class NotificationService: UNNotificationServiceExtension {
     static func recordTip(txId: String, postId: String) {
         guard let defaults = UserDefaults(suiteName: "group.com.kachat.app"), !txId.isEmpty, !postId.isEmpty else { return }
         var tips = (defaults.dictionary(forKey: tipsKey) as? [String: String]) ?? [:]
-        tips[txId.lowercased()] = postId.lowercased()
-        if tips.count > 2000 { tips = Dictionary(uniqueKeysWithValues: tips.prefix(2000).map { ($0.key, $0.value) }) }
+        let key = txId.lowercased()
+        tips[key] = postId.lowercased()
+        // Over the limit: others go, never the tip just filed, as the app's `KaPostTipLedger` does
+        // (audit 2026-12-10-2 L15).
+        if tips.count > 2000 {
+            for other in tips.keys where other != key {
+                tips[other] = nil
+                if tips.count <= 2000 { break }
+            }
+        }
         defaults.set(tips, forKey: tipsKey)
     }
 
@@ -844,9 +910,15 @@ class NotificationService: UNNotificationServiceExtension {
             content.sound = .default
             soundChoice.contactChoseSound = contact?.notificationModeOverride == EffectiveNotificationMode.sound.rawValue
         }
-        content.title = kaPostsActorName(userInfo["actor_pubkey"] as? String) ?? formatAddress(address)
+        // Who tipped is only the push server's word here, as for a 1:1 payment: named only for K's
+        // own push server (audit 2026-12-10-7 L, the sixth pass's S1 rule).
+        if Self.pushServerIsBuiltIn {
+            content.title = kaPostsActorName(userInfo["actor_pubkey"] as? String) ?? formatAddress(address)
+            soundChoice.sender = (address, false)
+        } else {
+            content.title = localizedPushString("Received payment", comment: "Push title for a payment whose sender isn't checked yet")
+        }
         content.subtitle = ""
-        soundChoice.sender = (address, false)
         // "tipped your post: 0.2 KAS" -> "0.2"
         let amount = request.content.body.components(separatedBy: ": ").last?
             .components(separatedBy: " ").first
@@ -1092,7 +1164,8 @@ class NotificationService: UNNotificationServiceExtension {
         return (id, index, count)
     }
 
-    override func serviceExtensionTimeWillExpire() {
+    /// This worker's push, about to run out of time (`serviceExtensionTimeWillExpire`).
+    private func expire() {
         // Called just before the extension is terminated. Whatever we hand back here is the
         // SERVER's payload, not ours - decryption never finished - so at minimum make its title
         // legible rather than a full wrapped address.
@@ -1791,6 +1864,13 @@ class NotificationService: UNNotificationServiceExtension {
     }
 
     /// The app's Push Notifications switch, as mirrored to the App Group. Absent = on.
+    /// Whether pushes come from K's own push server (`shared_push_server_is_builtin`, written by the
+    /// app with the notification settings). Absent = yes: an app from before this never changed it
+    /// unasked, and the next time K opens it writes the real answer (audit 2026-12-10-6 S1).
+    private static var pushServerIsBuiltIn: Bool {
+        (UserDefaults(suiteName: "group.com.kachat.app")?.object(forKey: "shared_push_server_is_builtin") as? Bool) ?? true
+    }
+
     private static var notificationsEnabledOnDevice: Bool {
         (UserDefaults(suiteName: "group.com.kachat.app")?.object(forKey: notificationsEnabledKey) as? Bool) ?? true
     }
@@ -2007,18 +2087,9 @@ class NotificationService: UNNotificationServiceExtension {
     private func addPendingMessage(txId: String, sender: String, type: String) {
         guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return }
 
-        // Load existing pending messages
-        var pending: [[String: Any]] = []
-        if let data = defaults.data(forKey: "pending_messages"),
-           let existing = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
-            pending = existing
-        }
-
-        // Check for duplicates
-        guard !pending.contains(where: { ($0["txId"] as? String) == txId }) else { return }
-
-        // Add new message, stamped with the account it came for (the one signed in), so the app
-        // never files it under another account (audit 2026-12-01 L10).
+        // The new entry, stamped with the account it came for (the one signed in), so the app
+        // never files it under another account (audit 2026-12-01 L10). Built before the list is
+        // read, so nothing slow sits between reading and writing it back.
         var entry: [String: Any] = [
             "txId": txId,
             "sender": sender,
@@ -2026,14 +2097,20 @@ class NotificationService: UNNotificationServiceExtension {
             "timestamp": Int64(Date().timeIntervalSince1970 * 1000)
         ]
         if let wallet = getWalletAddress()?.lowercased() { entry["wallet"] = wallet }
-        pending.append(entry)
 
+        // The app removes entries it handled from the same key, so read it right before writing,
+        // and write only when something was added (audit 2026-12-10-4 L2).
+        var pending: [[String: Any]] = []
+        if let data = defaults.data(forKey: "pending_messages"),
+           let existing = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] {
+            pending = existing
+        }
+        guard !pending.contains(where: { ($0["txId"] as? String) == txId }) else { return }
+        pending.append(entry)
         // Keep only last 100 pending messages
         if pending.count > 100 {
             pending = Array(pending.suffix(100))
         }
-
-        // Save back
         if let data = try? JSONSerialization.data(withJSONObject: pending) {
             defaults.set(data, forKey: "pending_messages")
         }
@@ -2041,8 +2118,9 @@ class NotificationService: UNNotificationServiceExtension {
 
     private func incrementUnreadCountIfNeeded() -> Int? {
         guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return nil }
-        let current = defaults.integer(forKey: unreadCountKey)
-        let updated = max(0, current + 1)
+        // Read and written back with nothing in between, so an app write is lost only in that instant
+        // (audit 2026-12-10-4 L2).
+        let updated = max(0, defaults.integer(forKey: unreadCountKey) + 1)
         defaults.set(updated, forKey: unreadCountKey)
         return updated
     }
@@ -2074,7 +2152,8 @@ class NotificationService: UNNotificationServiceExtension {
     private func sanitizeUnprocessedTitle(_ content: UNMutableNotificationContent) {
         let title = content.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard title.hasPrefix("kaspa:") || title.hasPrefix("kaspatest:") else { return }
-        if let alias = getSharedContact(address: title)?.alias, !alias.isEmpty {
+        // a contact's name only on K's own push server's word (audit 2026-12-10-6 S1)
+        if Self.pushServerIsBuiltIn, let alias = getSharedContact(address: title)?.alias, !alias.isEmpty {
             content.title = alias
             return
         }
@@ -2100,6 +2179,7 @@ class NotificationService: UNNotificationServiceExtension {
         let type: String
         let text: String
         let replyToSender: String?
+        let replyToId: String?
     }
 
     private func unwrapReplyText(_ content: String) -> String {
@@ -2131,18 +2211,22 @@ class NotificationService: UNNotificationServiceExtension {
         return localizedPushString("Requested for payment", comment: "Push body for a message holding a payment request link")
     }
 
-    /// True when `content` is a reply envelope (see `PushReplyEnvelope`) whose `replyToSender` is
-    /// the wallet's own address - i.e. someone replied to one of MY messages. Counts the same as
-    /// an explicit `@mention` for "Only Notify if I'm Mentioned" (see `isMentionsOnlyEnabled`),
-    /// since getting replied to and not hearing about it would be a worse surprise than the
-    /// setting's name literally promising.
+    /// True when `content` is a reply envelope (see `PushReplyEnvelope`) quoting one of this
+    /// account's own group sends - i.e. someone replied to one of MY messages. Counts the same as
+    /// an explicit `@mention` for "Only Notify if I'm Mentioned" (see `isMentionsOnlyEnabled`).
+    /// The envelope's `replyToSender` is only the sender's claim, so the quoted `replyToId` must be
+    /// in the list K keeps of this account's sends (`shared_group_own_sends_v1`, by account), as
+    /// the app asks the stored original (audit 2026-12-10-5 M4). No list yet: no reply rule.
     private func isReplyToMe(_ content: String) -> Bool {
-        guard let myAddress = getWalletAddress() else { return false }
+        guard let myAddress = getWalletAddress()?.lowercased(), !myAddress.isEmpty else { return false }
         let trimmed = content.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.first == "{", let data = trimmed.data(using: .utf8),
               let parsed = try? JSONDecoder().decode(PushReplyEnvelope.self, from: data),
-              parsed.type == "reply" else { return false }
-        return parsed.replyToSender == myAddress
+              parsed.type == "reply", let target = parsed.replyToId, !target.isEmpty,
+              let defaults = UserDefaults(suiteName: appGroupIdentifier),
+              let byAccount = defaults.dictionary(forKey: "shared_group_own_sends_v1") as? [String: [String]],
+              let ownSends = byAccount[myAddress] else { return false }
+        return ownSends.contains(target)
     }
 
     /// Mirrors the main app's `MessageReplyCodec.previewText`'s voice/image detection - the

@@ -37,8 +37,6 @@ struct SwapView: View {
     enum Step: Hashable {
         /// Buying Kaspa: where it lands, before the amounts.
         case destination
-        /// Swap > kUSDT: the address the swap is made on (owner, 2026-12-01).
-        case kusdtAddress
         /// Buy kUSDT's address step, paying with Kaspa (owner, 2026-11-29).
         case buyKusdtFirst
         /// Buy kUSDT: pay with Kaspa or a debit card (owner, 2026-11-29).
@@ -281,6 +279,8 @@ struct SwapView: View {
             formScreen
         case .history:
             swapHistoryPage
+                // a kUSDT swap "Sending" an hour on that never landed is marked failed (audit 2026-12-10-5 L6)
+                .task { await swapService.checkStuckTrestlySwaps() }
                 .navigationTitle("Buy/Sell History")
                 .navigationBarTitleDisplayMode(.inline)
         case .form:
@@ -298,8 +298,6 @@ struct SwapView: View {
             } else {
                 SwapDestinationStep { path.append(.form) }
             }
-        case .kusdtAddress:
-            SwapSellFromStep(title: "Swap", kusdtSwap: true) { path.append(.form) }
         case .buyKusdtFirst:
             buyKusdtWithKaspaStep
         case .buyKusdtHow:
@@ -330,6 +328,19 @@ struct SwapView: View {
         return swapFormPage
             .navigationTitle(Text(verbatim: title))
             .navigationBarTitleDisplayMode(.inline)
+            // a ChangeNOW quote is asked again on coming back to K and about every minute while
+            // the order shows, so it never sits there old; a failed one too (audit 2026-12-10-5 M11)
+            // on becoming active: the service asks only while K is active (audit 2026-12-10-6 R7)
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                swapService.refreshQuoteIfStale()
+            }
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    guard !Task.isCancelled else { return }
+                    swapService.refreshQuoteIfStale()
+                }
+            }
             // the coin's whole name, on two lines if it needs them (owner, 2026-11-29: "USDC
             // Coin (Polygon)" was cut to "USDC Co…")
             .toolbar {
@@ -752,6 +763,19 @@ struct SwapView: View {
             Text(rateText)
                 .font(.caption)
                 .foregroundColor(swapService.estimateState.status == .failed ? .red : .secondary)
+            // a failed quote can be asked again (audit 2026-12-10-5 M11)
+            if swapService.estimateState.status == .failed {
+                Button {
+                    Haptics.impact(.light)
+                    swapService.retryQuote()
+                } label: {
+                    Text("Retry")
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -869,6 +893,8 @@ struct SwapView: View {
         if swapService.kasIsSendSide {
             return swapService.kusdtFromKasSompi.map { KaspaUnit.amount($0) }
         }
+        // while the holdings aren't known, "--", never "0 kUSDT" (audit 2026-12-10-5 L6)
+        guard TokenWallet.shared.holdingsKnown else { return "--" }
         return TokenAmount.amount(swapService.kusdtFromUnits, token: .kusdt)
     }
 
@@ -995,7 +1021,7 @@ struct SwapView: View {
             .fill(.regularMaterial)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                    .stroke(KPalette.hairline, lineWidth: 0.8)
             )
     }
 
@@ -1130,6 +1156,8 @@ private struct SwapDetailView: View {
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
     @State private var isRefreshingStatus = false
+    /// Send KAS from K for a sale whose deposit wasn't paid before its screen was left (audit 2026-12-10-4 L5).
+    @State private var showSendKas = false
 
     /// The LIVE history entry - the sheet used to render the captured value, so Refresh
     /// updated storage but the visible status never changed.
@@ -1156,6 +1184,8 @@ private struct SwapDetailView: View {
                             .padding(12)
                             .background(Color.white)
                             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            // an edge, so the white card shows on a white page in Light (audit 2026-12-10-6 UI)
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
                         Spacer()
                     }
                     }
@@ -1184,12 +1214,34 @@ private struct SwapDetailView: View {
                     }
                 }
 
+                // a sale from one of K's addresses still waiting for its deposit: paid from here too
+                // (audit 2026-12-10-4 L5)
+                if !swap.isTrestly, SwapDepositSendSheet.canSend(swap) {
+                    Section {
+                        Button {
+                            Haptics.impact(.light)
+                            showSendKas = true
+                        } label: {
+                            Label("Send KAS from K", systemImage: "arrow.up.circle.fill")
+                                .font(.headline)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 50)
+                                .foregroundColor(.black)
+                                .background(Capsule().fill(Color.accentColor))
+                        }
+                        .buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                    }
+                }
+
                 if swap.isTrestly {
                     trestlySections
                 } else {
                 changeNowSections
                 }
             }
+            .sheet(isPresented: $showSendKas) { SwapDepositSendSheet(swap: swap) }
             // under the swap's key or its Kaspa transaction's (added from an address's history:
             // audit 2026-12-01-2 M11), read again once Add to Portfolio saved
             .onAppear {
@@ -1243,7 +1295,7 @@ private struct SwapDetailView: View {
         Section {
             refreshButton(failure: "Couldn't reach the network - try again")
             if let url = AppSettings.load().kaspaExplorer.txURL(for: swap.id) {
-                Button("View in Explorer") { UIApplication.shared.open(url) }
+                Button("View in Explorer") { KaChatLinkRouter.openAnywhere(url) }
                     .foregroundColor(.accentColor)
             }
         }
@@ -1674,6 +1726,8 @@ struct SwapCoinChoiceList: View {
     static func everyCoin(includingKaspa: Bool) -> [SwapCoin] {
         var list: [SwapCoin] = includingKaspa ? [.kas] : []
         list.append(.kusdt)
+        // ChangeNOW's coins are mainnet only (audit 2026-12-10-5 M2)
+        guard AppSettings.activeNetwork == .mainnet else { return list }
         for ticker in ["usdc", "usdt"] {
             list += SwapCoin.curated.filter { $0.ticker == ticker }
         }
@@ -1782,7 +1836,7 @@ struct SwapCoinChoiceList: View {
                         .foregroundColor(.secondary)
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -1839,7 +1893,7 @@ private func swapQRImage(_ string: String) -> UIImage? {
     filter.setValue(Data(string.utf8), forKey: "inputMessage")
     guard let output = filter.outputImage else { return nil }
     let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-    guard let cgImage = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+    guard let cgImage = ByteModeQRCode.ciContext.createCGImage(scaled, from: scaled.extent) else { return nil }
     return UIImage(cgImage: cgImage)
 }
 
@@ -1885,6 +1939,41 @@ private struct SwapQRCodeView: View {
     }
 }
 
+/// Send KAS from K for a sale's deposit, from the address it was sold from: the deposit screen's, and the swap's
+/// details' once that screen was left (audit 2026-12-10-4 L5).
+private struct SwapDepositSendSheet: View {
+    let swap: SwapTransaction
+    @ObservedObject private var swapService = SwapService.shared
+
+    /// Kaspa sold from one of K's addresses, not paid yet.
+    @MainActor
+    static func canSend(_ swap: SwapTransaction) -> Bool {
+        swap.fromTicker == "kas" && swap.kasSendTxId == nil && SwapService.shared.sellSourceBySwapId[swap.id] != nil
+            && ["new", "waiting"].contains(swap.status.lowercased())
+            && KaspaUnit.sompi(fromUserText: swap.fromAmount) != nil
+    }
+
+    var body: some View {
+        if let wallet = WalletManager.shared.currentWallet,
+           let from = swapService.sellSourceBySwapId[swap.id],
+           let sompi = KaspaUnit.sompi(fromUserText: swap.fromAmount) {
+            WithdrawKaspaView(
+                fromAddress: wallet.publicAddress,
+                availableBalanceSompi: nil,
+                prefillName: "ChangeNOW",
+                paymentRequest: PaymentRequest(address: swap.payinAddress, amountSompi: sompi, memo: "",
+                                               toChattingAddress: false, creator: nil, signature: nil),
+                isSwapDeposit: true,
+                lockedSource: from.spendingIndex.map { .spending(index: $0, address: from.address, label: from.label) } ?? .chatting,
+                onSent: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) },
+                // no answer: "Not confirmed", never "Sent from K" (audit 2026-12-10-5 L6)
+                onOutcomeUnknown: { txId in swapService.recordDepositOutcomeUnknown(swapId: swap.id, txId: txId) }
+            )
+            .environmentObject(ContactsManager.shared)
+        }
+    }
+}
+
 /// A ChangeNOW swap's deposit: what to send and where (QR and address, the tag if the coin needs
 /// one), waiting for payment, and the transaction ID. Checks ChangeNOW every 10 s while it shows,
 /// and moves on to the completion screen once the swap finishes. Drawn from the exchange made,
@@ -1898,6 +1987,12 @@ private struct SwapDepositScreen: View {
     @State private var showSendKas = false
     /// Its Review opened by itself once: closed, it's the button's to open again.
     @State private var offeredSend = false
+    /// ChangeNOW reads that failed in a row, and the last one that answered: after three, the
+    /// screen says it couldn't reach ChangeNOW (audit 2026-12-10-5 M11).
+    @State private var failedPolls = 0
+    @State private var lastChecked: Date?
+    /// Retry restarts the status loop at once.
+    @State private var pollToken = UUID()
 
     private var swap: SwapTransaction? { swapService.history.first { $0.id == swapId } }
 
@@ -1914,22 +2009,7 @@ private struct SwapDepositScreen: View {
         // On the screen, not on its button: the button goes once the send is recorded, and its
         // sheet went with it before Sent (or Not confirmed) could be read
         .sheet(isPresented: $showSendKas) {
-            if let swap, let wallet = WalletManager.shared.currentWallet,
-               let from = swapService.sellSourceBySwapId[swap.id],
-               let sompi = KaspaUnit.sompi(fromUserText: swap.fromAmount) {
-                WithdrawKaspaView(
-                    fromAddress: wallet.publicAddress,
-                    availableBalanceSompi: nil,
-                    prefillName: "ChangeNOW",
-                    paymentRequest: PaymentRequest(address: swap.payinAddress, amountSompi: sompi, memo: "",
-                                                   toChattingAddress: false, creator: nil, signature: nil),
-                    isSwapDeposit: true,
-                    lockedSource: from.spendingIndex.map { .spending(index: $0, address: from.address, label: from.label) } ?? .chatting,
-                    onSent: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) },
-                    onOutcomeUnknown: { txId in swapService.recordDepositSent(swapId: swap.id, txId: txId) }
-                )
-                .environmentObject(ContactsManager.shared)
-            }
+            if let swap { SwapDepositSendSheet(swap: swap) }
         }
         // Sold from one of K's addresses: straight on to the swipe that sends it (owner,
         // 2026-12-04), once this screen has slid in
@@ -1940,20 +2020,30 @@ private struct SwapDepositScreen: View {
             offeredSend = true
             showSendKas = true
         }
-        .task(id: swapId) {
+        .task(id: "\(swapId)|\(pollToken)") {
             while !Task.isCancelled {
                 // only while K is in front: in the background (or under Control Center) the
                 // screen sits still and asks again on the next turn (audit 2026-12-01 L27)
-                if UIApplication.shared.applicationState == .active,
-                   let status = await swapService.refreshSwapStatusAsync(id: swapId) {
-                    if status.lowercased() == "finished" {
-                        Haptics.success()
-                        onFinished()
-                        return
+                if UIApplication.shared.applicationState == .active {
+                    let status = await swapService.refreshSwapStatusAsync(id: swapId)
+                    guard !Task.isCancelled else { return }
+                    // a deposit with no answer is checked against the network (audit 2026-12-10-5 L6)
+                    await swapService.checkUnconfirmedDeposit(swapId: swapId)
+                    guard !Task.isCancelled else { return }
+                    if let status {
+                        failedPolls = 0
+                        lastChecked = Date()
+                        if status.lowercased() == "finished" {
+                            Haptics.success()
+                            onFinished()
+                            return
+                        }
+                        // failed, refunded or expired: nothing more will happen, so stop asking
+                        // (audit 2026-11-27 L18)
+                        if SwapService.isEndStatus(status) { return }
+                    } else {
+                        failedPolls += 1
                     }
-                    // failed, refunded or expired: nothing more will happen, so stop asking
-                    // (audit 2026-11-27 L18)
-                    if SwapService.isEndStatus(status) { return }
                 }
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
@@ -1961,11 +2051,7 @@ private struct SwapDepositScreen: View {
     }
 
     /// Kaspa sold from one of K's addresses, not paid yet.
-    private func canSendFromK(_ swap: SwapTransaction) -> Bool {
-        swap.fromTicker == "kas" && swap.kasSendTxId == nil && swapService.sellSourceBySwapId[swap.id] != nil
-            && ["new", "waiting"].contains(swap.status.lowercased())
-            && KaspaUnit.sompi(fromUserText: swap.fromAmount) != nil
-    }
+    private func canSendFromK(_ swap: SwapTransaction) -> Bool { SwapDepositSendSheet.canSend(swap) }
 
     private func content(_ swap: SwapTransaction) -> some View {
         let from = swapCoinFor(ticker: swap.fromTicker, network: swap.fromNetwork)
@@ -1987,9 +2073,17 @@ private struct SwapDepositScreen: View {
 
                 statusCard(swap, to: to)
 
+                // ChangeNOW didn't answer three times in a row: said, with Retry and its own page
+                // (audit 2026-12-10-5 M11)
+                if failedPolls >= 3 {
+                    unreachableCard(swap)
+                }
+
                 SwapQRCodeView(text: swap.payinAddress, side: 200)
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                    // an edge, so the white card shows on a white page in Light (audit 2026-12-10-6 UI)
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Deposit Address")
@@ -2034,10 +2128,22 @@ private struct SwapDepositScreen: View {
                 // ChangeNOW has seen a deposit, the button is gone: a second tap paid it twice
                 // (audit 2026-11-27 M1). Paid from another wallet, there's no button at all.
                 if from == .kas, let sent = swap.kasSendTxId {
+                    // a send that got no answer reads Not confirmed until it's seen (audit 2026-12-10-5 L6)
+                    let unconfirmed = swapService.unconfirmedDeposits[swap.id]?.txId == sent
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("Sent from K", systemImage: "checkmark.circle.fill")
-                            .font(.headline)
-                            .foregroundColor(.green)
+                        if unconfirmed {
+                            Label("Not confirmed", systemImage: "exclamationmark.triangle.fill")
+                                .font(.headline)
+                                .foregroundColor(.orange)
+                            Text("Not confirmed yet. It may still go through.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Label("Sent from K", systemImage: "checkmark.circle.fill")
+                                .font(.headline)
+                                .foregroundColor(.green)
+                        }
                         Text(verbatim: sent)
                             .font(.system(.caption, design: .monospaced))
                             .foregroundColor(.secondary)
@@ -2112,6 +2218,53 @@ private struct SwapDepositScreen: View {
                 .background(Capsule().fill(Color.accentColor.opacity(0.15)))
         }
         .buttonStyle(.plain)
+    }
+
+    /// ChangeNOW couldn't be reached: when it last answered, Retry, and its own page.
+    private func unreachableCard(_ swap: SwapTransaction) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.title3)
+                    .foregroundColor(.orange)
+                Text(verbatim: unreachableText)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Button {
+                    Haptics.impact(.light)
+                    failedPolls = 0
+                    pollToken = UUID()
+                } label: {
+                    Text("Retry")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.accentColor)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                }
+                .buttonStyle(.plain)
+                Spacer()
+                if let url = URL(string: "https://changenow.io/exchange/txs/\(swap.id)") {
+                    Link("View on ChangeNOW", destination: url)
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(.accentColor)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(glassBackground(cornerRadius: 18))
+    }
+
+    private var unreachableText: String {
+        guard let lastChecked else { return AppLocalization.string("Couldn't reach ChangeNOW - try again") }
+        let formatter = DateFormatter()
+        formatter.locale = AppLocalization.locale
+        formatter.dateStyle = Calendar.current.isDateInToday(lastChecked) ? .none : .medium
+        formatter.timeStyle = .short
+        return String(format: AppLocalization.string("Couldn't reach ChangeNOW. Last checked %@."), formatter.string(from: lastChecked))
     }
 
     /// Where the swap is: waiting for payment until ChangeNOW sees it, then each step.
@@ -2267,7 +2420,8 @@ private struct SwapSendingOverlay: View {
                         .foregroundColor(.accentColor)
                         .multilineTextAlignment(.center)
                 }
-                Text("Trestly's pool is taking your trade. Keep K open; this takes a few seconds.")
+                // it can take up to four minutes (audit 2026-12-10-5 M7)
+                Text("Trestly's pool is taking your trade. Keep K open; this can take a minute or two.")
                     .font(.footnote)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -2832,7 +2986,13 @@ struct BuyKaspaFlow: ViewModifier {
             .onChange(of: isPresented) { open in
                 guard open else { return }
                 isPresented = false
-                if DebitCardBuy.isOffered || offersReceive { showSheet = true } else { swapCover = .buy }
+                // off mainnet there's no crypto buy (ChangeNOW): the sheet says buying is mainnet
+                // only, never straight to the coin list (audit 2026-12-10-5 M2)
+                if DebitCardBuy.isOffered || offersReceive || AppSettings.activeNetwork != .mainnet {
+                    showSheet = true
+                } else {
+                    swapCover = .buy
+                }
                 syncPresence()
             }
             .onChange(of: showSheet) { _ in syncPresence() }
@@ -2846,7 +3006,9 @@ struct BuyKaspaFlow: ViewModifier {
                 syncPresence()
             }) {
                 BuyKaspaSheet(
-                    onCrypto: { choose { swapCover = .buy } },
+                    // mainnet only: ChangeNOW's payout and refund on testnet would be kaspatest:
+                    // addresses (audit 2026-12-10-5 M2)
+                    onCrypto: AppSettings.activeNetwork == .mainnet ? { choose { swapCover = .buy } } : nil,
                     onDebitCard: DebitCardBuy.isOffered ? {
                         choose {
                             DebitCardBuy.open(openSwap: { swapCover = $0 },

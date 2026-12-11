@@ -442,33 +442,83 @@ extension ChatService {
     /// unresolved get their spent output's address and amount from the previous transaction.
     func verifyIncomingPaymentSignatures(_ tx: KaspaFullTransactionResponse, myAddress: String)
         async -> (check: KasiaTransactionBuilder.SignatureCheck, sender: String?) {
-        guard let inputs = tx.inputs, !inputs.isEmpty else { return (.unknown, nil) }
+        let details = await incomingSignatureDetails(tx, myAddress: myAddress, resolveMissingInputs: true)
+        return (details.check, details.sender)
+    }
+
+    /// `verifyIncomingPaymentSignatures`, plus every verified input's address that isn't this account's
+    /// (lowercased; empty unless `.valid`). `resolveMissingInputs: false` reads no previous transaction:
+    /// an input the REST API left unresolved leaves the answer unknown.
+    struct IncomingSignatureDetails {
+        let check: KasiaTransactionBuilder.SignatureCheck
+        let sender: String?
+        let verifiedOthers: Set<String>
+
+        static let unknown = IncomingSignatureDetails(check: .unknown, sender: nil, verifiedOthers: [])
+    }
+
+    func incomingSignatureDetails(_ tx: KaspaFullTransactionResponse, myAddress: String, resolveMissingInputs: Bool)
+        async -> IncomingSignatureDetails {
+        guard var verificationInputs = Self.restVerificationInputs(of: tx) else { return .unknown }
+        if resolveMissingInputs {
+            for (position, input) in verificationInputs.enumerated()
+            where input.previousOutpointAddress == nil || input.previousOutpointAmount == nil {
+                let idx = input.previousOutpointIndex
+                guard let previous = await fetchFullTransaction(txId: input.previousOutpointHash, resolvePrevious: false),
+                      let spent = previous.outputs.first(where: { $0.index.flatMap { UInt32(exactly: $0) } == idx })
+                        ?? (Int(idx) < previous.outputs.count ? previous.outputs[Int(idx)] : nil) else { continue }
+                verificationInputs[position] = KasiaTransactionBuilder.VerificationInput(
+                    previousOutpointHash: input.previousOutpointHash,
+                    previousOutpointIndex: idx,
+                    signatureScript: input.signatureScript,
+                    previousOutpointAddress: input.previousOutpointAddress ?? spent.scriptPublicKeyAddress,
+                    previousOutpointAmount: input.previousOutpointAmount ?? spent.amount,
+                    sequence: input.sequence,
+                    sigOpCount: input.sigOpCount
+                )
+            }
+        }
+        return Self.signatureDetails(tx, inputs: verificationInputs, myAddress: myAddress)
+    }
+
+    /// `incomingSignatureDetails` with no previous transaction read: pure, so it runs off the main
+    /// actor (the background sender check, audit 2026-12-10-7 review).
+    nonisolated static func restSignatureDetails(_ tx: KaspaFullTransactionResponse, myAddress: String)
+        -> IncomingSignatureDetails {
+        guard let inputs = restVerificationInputs(of: tx) else { return .unknown }
+        return signatureDetails(tx, inputs: inputs, myAddress: myAddress)
+    }
+
+    /// Every input as the REST API described it; nil when an outpoint is missing (the outpoint itself
+    /// is part of every input's signature hash).
+    nonisolated static func restVerificationInputs(of tx: KaspaFullTransactionResponse)
+        -> [KasiaTransactionBuilder.VerificationInput]? {
+        guard let inputs = tx.inputs, !inputs.isEmpty else { return nil }
         var verificationInputs: [KasiaTransactionBuilder.VerificationInput] = []
         for input in inputs {
             guard let hash = input.previousOutpointHash,
                   let idxStr = input.previousOutpointIndex,
-                  let idx = UInt32(idxStr) else {
-                return (.unknown, nil) // the outpoint itself is part of every input's signature hash
-            }
-            var address = input.previousOutpointAddress
-            var amount = input.previousOutpointAmount
-            if address == nil || amount == nil,
-               let previous = await fetchFullTransaction(txId: hash, resolvePrevious: false),
-               let spent = previous.outputs.first(where: { $0.index.flatMap { UInt32(exactly: $0) } == idx })
-                ?? (Int(idx) < previous.outputs.count ? previous.outputs[Int(idx)] : nil) {
-                address = address ?? spent.scriptPublicKeyAddress
-                amount = amount ?? spent.amount
-            }
+                  let idx = UInt32(idxStr) else { return nil }
             verificationInputs.append(KasiaTransactionBuilder.VerificationInput(
                 previousOutpointHash: hash,
                 previousOutpointIndex: idx,
                 signatureScript: input.signatureScript ?? "",
-                previousOutpointAddress: address,
-                previousOutpointAmount: amount,
+                previousOutpointAddress: input.previousOutpointAddress,
+                previousOutpointAmount: input.previousOutpointAmount,
                 sequence: input.sequence?.value ?? 0,
                 sigOpCount: input.sigOpCount?.value ?? 1
             ))
         }
+        return verificationInputs
+    }
+
+    /// The signature check itself, over inputs already resolved as far as they'll go. Pure.
+    nonisolated static func signatureDetails(
+        _ tx: KaspaFullTransactionResponse,
+        inputs verificationInputs: [KasiaTransactionBuilder.VerificationInput],
+        myAddress: String
+    ) -> IncomingSignatureDetails {
+        guard !verificationInputs.isEmpty else { return .unknown }
         let verificationOutputs = tx.outputs.map { output in
             KasiaTransactionBuilder.VerificationOutput(
                 amount: output.amount,
@@ -499,7 +549,11 @@ extension ChatService {
                 .compactMap { verificationInputs[$0].previousOutpointAddress }
                 .first { $0.lowercased() != me }
             : nil
-        return (check, sender)
+        let verifiedOthers: Set<String> = check == .valid
+            ? Set(verifiedInputs.compactMap { verificationInputs[$0].previousOutpointAddress?.lowercased() }
+                .filter { $0 != me })
+            : []
+        return IncomingSignatureDetails(check: check, sender: sender, verifiedOthers: verifiedOthers)
     }
 
     /// Received payments filed on a node confirmation (no signature checked): such a payment may
@@ -641,6 +695,9 @@ extension ChatService {
         UserDefaults.standard.removeObject(forKey: heldPaymentsKey(wallet: wallet))
         UserDefaults.standard.removeObject(forKey: Self.selfStashHighWaterKeyPrefix + wallet)
         UserDefaults.standard.removeObject(forKey: Self.selfStashFullScanKeyPrefix + wallet)
+        // the sender checks still owed, the first version's forged marks and the sixth pass's old hints
+        // key (audit 2026-12-10-7 review)
+        UnverifiedSenders.shared.removeAll(account: wallet)
     }
 
     func fetchFullTransactionsPaginated(
@@ -1998,7 +2055,11 @@ extension ChatService {
                 // A wallet switch may have happened during the fetch await above; don't append
                 // this wallet's history to the now-active wallet's conversation list.
                 guard isActiveWallet(myAddress) else { return false }
-                addMessageToConversation(message, contactAddress: contactAddress)
+                // Shown now; who sent it is checked against the transaction's inputs afterwards
+                // (audit 2026-12-10-7: never held, never lost).
+                if addMessageToConversation(message, contactAddress: contactAddress) {
+                    noteUnverifiedSender(message, contact: contactAddress, myAddress: myAddress)
+                }
 
                 // A message on an old-style alias keeps that contact's legacy aliases in the
                 // every-sync lane for a while (see `shouldPollAlias`).
@@ -2111,6 +2172,7 @@ extension ChatService {
                 // that same outgoing tx here (this wallet's own catch-up sync) would otherwise
                 // create a "📤 Sent via another device" placeholder that can never resolve, since
                 // no real message content will ever arrive for it - skip it outright instead.
+                if isHandledSideTx(contextMsg.txId) { continue }
                 if await isKnownReaction(txId: contextMsg.txId) {
                     continue
                 }
@@ -2260,7 +2322,10 @@ extension ChatService {
                     // A wallet switch may have happened during the fetch and decrypt awaits above;
                     // don't append this wallet's history to the now-active wallet's list.
                     guard isActiveWallet(myAddress) else { return false }
-                    addMessageToConversation(message, contactAddress: contactAddress)
+                    // shown now, its sender checked afterwards (audit 2026-12-10-7)
+                    if addMessageToConversation(message, contactAddress: contactAddress) {
+                        noteUnverifiedSender(message, contact: contactAddress, myAddress: myAddress)
+                    }
 
                     // Capability detection: if message arrived on deterministic alias, mark peer
                     if let state = routingStates[contactAddress], alias == state.deterministicMyAlias {
@@ -2342,6 +2407,8 @@ extension ChatService {
                 }
 
                 for contextMsg in sortedMessages {
+                    // handled already, before any decrypt (audit 2026-12-10 H2)
+                    if isHandledSideTx(contextMsg.txId) { continue }
                     let existingMessage = await findLocalMessage(txId: contextMsg.txId)
                     // Same by-alias attribution, same guard - see the sibling loop in
                     // `fetchOutgoingContextualMessages` for why an ambiguous alias must not
@@ -2442,6 +2509,8 @@ extension ChatService {
                     markChatFetchLoading(contactAddress)
                 }
                 for contextMsg in messages {
+                    // An edit, reaction or notice handled already, before any decrypt (audit 2026-12-10 H2)
+                    if isHandledSideTx(contextMsg.txId) { continue }
                     // Skip if already have this message
                     if await findLocalMessage(txId: contextMsg.txId, inConversationWith: contactAddress) != nil {
                         continue
@@ -2467,8 +2536,12 @@ extension ChatService {
 
                     // A wallet switch may have happened during the fetch and decrypt awaits above.
                     guard isActiveWallet(myAddress) else { return .success(added: false) }
-                    addMessageToConversation(message, contactAddress: contactAddress)
-                    newMessagesAdded = true
+                    // only a row that went in counts (audit 2026-12-10 H2); shown now, its sender
+                    // checked afterwards (audit 2026-12-10-7)
+                    if addMessageToConversation(message, contactAddress: contactAddress) {
+                        newMessagesAdded = true
+                        noteUnverifiedSender(message, contact: contactAddress, myAddress: myAddress)
+                    }
 
                     // Capability detection
                     if let state = routingStates[contactAddress], alias == state.deterministicMyAlias {
@@ -2606,6 +2679,8 @@ extension ChatService {
                 } else {
                     let shouldPromoteStatus = deliveryStatus.priority > existing.deliveryStatus.priority
                     let shouldKeepPending = incomingResolutionPendingTxIds.contains(payment.txId) && deliveryStatus == .sent
+                    // the chain's time over the phone's (audit 2026-12-10-3 L2)
+                    adoptChainBlockTime(txId: payment.txId, blockTime: payment.blockTime ?? 0, acceptingBlock: payment.acceptingBlock)
                     if shouldPromoteStatus && !shouldKeepPending {
                         if updateIncomingPaymentStatus(txId: payment.txId, deliveryStatus: deliveryStatus, content: paymentContent(payment, isOutgoing: isOutgoing)) {
                             saveMessages()
@@ -2856,6 +2931,64 @@ extension ChatService {
         return await messageStore.fetchMessage(txId: txId, decryptionKey: key)
     }
 
+    /// The message a reply in `contactAddress`'s chat points at, from memory only (cheap enough
+    /// for a view's body): that chat's loaded messages, then what `loadStoredOriginal` already read.
+    /// Nil means "original not loaded": the quote then shows no name, never the envelope's claim
+    /// (audit 2026-12-10-3 M2).
+    /// A hidden placeholder (sent from another device, unreadable) counts as not loaded; callers
+    /// show a payment with `readableContent` (audit 2026-12-10-4 M6).
+    func storedOriginal(replyToId: String, contactAddress: String) -> ChatMessage? {
+        guard !replyToId.isEmpty else { return nil }
+        if let conversation = conversations.first(where: { $0.contact.address == contactAddress }),
+           let message = conversation.messages.last(where: { $0.txId == replyToId }) {
+            return message.isHiddenPlaceholder ? nil : message
+        }
+        return storedOriginalMemo[storedOriginalKey(replyToId: replyToId, contactAddress: contactAddress)]
+    }
+
+    /// `storedOriginal`, then the store; a row from another chat doesn't count. Remembered for the
+    /// next sync read (audit 2026-12-10-3 M2).
+    @discardableResult
+    func loadStoredOriginal(replyToId: String, contactAddress: String) async -> ChatMessage? {
+        if let found = storedOriginal(replyToId: replyToId, contactAddress: contactAddress) { return found }
+        guard !replyToId.hasPrefix("pending_"), let key = messageEncryptionKey() else { return nil }
+        let memoKey = storedOriginalKey(replyToId: replyToId, contactAddress: contactAddress)
+        guard let message = await messageStore.fetchMessage(txId: replyToId, decryptionKey: key),
+              message.senderAddress.lowercased() == contactAddress.lowercased()
+                || message.receiverAddress.lowercased() == contactAddress.lowercased(),
+              !message.isHiddenPlaceholder else { return nil }
+        // the account may have changed while the store was read (audit 2026-12-10-4 L1)
+        guard storedOriginalKey(replyToId: replyToId, contactAddress: contactAddress) == memoKey else { return nil }
+        if storedOriginalMemo.count >= 500 { storedOriginalMemo.removeAll(keepingCapacity: true) }
+        storedOriginalMemo[memoKey] = message
+        return message
+    }
+
+    private func storedOriginalKey(replyToId: String, contactAddress: String) -> String {
+        "\(WalletManager.shared.currentWallet?.publicAddress ?? "")|\(contactAddress)|\(replyToId)"
+    }
+
+    /// Stores or removes a reaction once its chat is known (audit 2026-12-10-3 L3).
+    func applyIncomingReaction(_ reaction: MessageReactionContent, message: ChatMessage, reactorAddress: String, contactAddress: String) {
+        if reaction.action == "add" {
+            // its own time, so applying it again changes nothing (audit 2026-12-10 H2)
+            let reactedAt = message.blockTime > 0 ? Int64(clamping: message.blockTime) : Int64(Date().timeIntervalSince1970 * 1000)
+            applyLocalReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress, emoji: reaction.emoji,
+                               blockTime: reactedAt)
+            if let key = messageEncryptionKey() {
+                messageStore.upsertReaction(
+                    targetTxId: reaction.targetTxId, reactorAddress: reactorAddress, contactAddress: contactAddress,
+                    emoji: reaction.emoji, reactionTxId: message.txId, blockTime: Int64(clamping: message.blockTime), encryptionKey: key
+                )
+                noteHandledSideTx(message.txId)
+            }
+        } else {
+            removeLocalReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress)
+            messageStore.removeReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress)
+            noteHandledSideTx(message.txId)
+        }
+    }
+
     func hasLocalMessage(txId: String) async -> Bool {
         return await findLocalMessage(txId: txId) != nil
     }
@@ -2940,7 +3073,7 @@ extension ChatService {
                 receiverAddress: contactAddress,
                 content: ChatMessage.sentViaOtherDevicePlaceholder,
                 timestamp: Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000),
-                blockTime: UInt64(timestamp),
+                blockTime: UInt64(clamping: timestamp),
                 acceptingBlock: nil,
                 isOutgoing: true,
                 messageType: .contextual
@@ -2956,7 +3089,7 @@ extension ChatService {
             newTxId: txId,
             content: decrypted,
             messageType: msgType,
-            copyTimeMs: timestamp > 0 ? UInt64(timestamp) : nil
+            copyTimeMs: timestamp > 0 ? UInt64(clamping: timestamp) : nil
         ) {
             saveMessages()
             AppLog.log("[ChatService] Outgoing push updated pending message: %@ to %@", txId, String(contactAddress.suffix(10)))
@@ -2969,7 +3102,7 @@ extension ChatService {
             receiverAddress: contactAddress,
             content: decrypted,
             timestamp: Date(timeIntervalSince1970: TimeInterval(timestamp) / 1000),
-            blockTime: UInt64(timestamp),
+            blockTime: UInt64(clamping: timestamp),
             acceptingBlock: nil,
             isOutgoing: true,
             messageType: msgType
@@ -3027,27 +3160,30 @@ extension ChatService {
     /// `local`: a row K made itself (a gift request or note, `GiftRequestChat`): its text is never read as an edit,
     /// reaction, payment notice or gift note, whatever the asker typed (audit 2026-12-07-2 L11). `quiet`: it lands read,
     /// with no banner (the opener's own "Sent you a gift", audit 2026-12-07-2 L2).
-    func addMessageToConversation(_ message: ChatMessage, contactAddress: String, local: Bool = false, quiet: Bool = false) {
+    /// Returns whether a chat's rows changed (a row added, or a pending or unreadable one replaced): an edit, reaction or
+    /// notice is never a row (audit 2026-12-10 H2).
+    @discardableResult
+    func addMessageToConversation(_ message: ChatMessage, contactAddress: String, local: Bool = false, quiet: Bool = false) -> Bool {
         // Another network's message (a push from the service this device registered with on
         // the other network) never enters this network's chats.
         guard NetworkType.isOnActiveNetwork(contactAddress) else {
             AppLog.log("[ChatService] Dropped a message from the other network: %@", String(contactAddress.prefix(14)))
-            return
+            return false
         }
         // A deleted contact's address is tombstoned - this check must run before
         // `getOrCreateContact`, which would otherwise silently resurrect it. Time-aware for the
         // same reason the handshake gate is: a message mined AFTER the deletion is new traffic,
         // not the indexer re-serving history.
-        if contactsManager.isDeletedAsOf(contactAddress, txId: message.txId, blockTime: Int64(message.blockTime)) {
-            return
+        if contactsManager.isDeletedAsOf(contactAddress, txId: message.txId, blockTime: Int64(clamping: message.blockTime)) {
+            return false
         }
         // A message deleted on this device: the chain still serves it, so syncs keep offering it.
         if DeletedMessageLog.contains(message.txId, kind: .chat) {
-            return
+            return false
         }
         // Rejected in Message Requests: nothing they send is kept, until the user writes to them.
         if !message.isOutgoing, isChatBlocked(contactAddress) {
-            return
+            return false
         }
         // Someone first seen through a push or the live subscription gets routing state like any
         // other contact, so every sync and sweep looks for their messages from now on (both cover
@@ -3068,13 +3204,14 @@ extension ChatService {
         // safety net for that direction, not its primary path.
         // An edit is never a bubble either: it changes the message it names (if the editor
         // sent that message) and is otherwise dropped - see `applyIncomingEdit`.
+        // Handled already: the live tail reads it again on every poll (audit 2026-12-10 H2).
+        if !local, isHandledSideTx(message.txId) { return false }
         if !local, let edit = MessageEditCodec.parse(message.content) {
             let editorAddress = message.isOutgoing
                 ? (WalletManager.shared.currentWallet?.publicAddress ?? message.senderAddress)
                 : message.senderAddress
-            applyIncomingEdit(edit, editorAddress: editorAddress, contactAddress: contactAddress, editTxId: message.txId, blockTime: Int64(message.blockTime))
-            recordLocalSave()
-            return
+            applyIncomingEdit(edit, editorAddress: editorAddress, contactAddress: contactAddress, editTxId: message.txId, blockTime: Int64(clamping: message.blockTime))
+            return false
         }
 
         if !local, let reaction = MessageReactionCodec.parse(message.content) {
@@ -3082,62 +3219,76 @@ extension ChatService {
             // would show this contact's emoji under someone else's message. A target not loaded
             // anywhere yet is kept (it may arrive later in the same sync).
             let target = reaction.targetTxId
+            // noted handled only once it's dealt with: a reaction not stored for want of the store key
+            // is read again (audit 2026-12-10-2 L3)
             // never under one of K's own rows (audit 2026-12-07-4 M1)
-            if GiftRequestChat.contains(target) { return }
-            let inThisChat = conversations.first(where: { $0.contact.address == contactAddress })?
-                .messages.contains(where: { $0.txId == target }) ?? false
+            if GiftRequestChat.contains(target) {
+                noteHandledSideTx(message.txId)
+                return false
+            }
+            // This chat through its ingest index; the other chats are scanned only when it isn't here, once per
+            // reaction now that a handled one isn't read again (audit 2026-12-10 H2, L9).
+            let inThisChat = conversationIndexForIngest(contactAddress: contactAddress)
+                .map { ingestTxIds(forConversationAt: $0).contains(target) } ?? false
             if !inThisChat, conversations.contains(where: { conversation in
                 conversation.contact.address != contactAddress && conversation.messages.contains(where: { $0.txId == target })
             }) {
-                return
+                noteHandledSideTx(message.txId)
+                return false
             }
             let reactorAddress = message.isOutgoing
                 ? (WalletManager.shared.currentWallet?.publicAddress ?? message.senderAddress)
                 : message.senderAddress
-            if reaction.action == "add" {
-                applyLocalReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress, emoji: reaction.emoji)
-                if let key = messageEncryptionKey() {
-                    messageStore.upsertReaction(
-                        targetTxId: reaction.targetTxId, reactorAddress: reactorAddress, contactAddress: contactAddress,
-                        emoji: reaction.emoji, reactionTxId: message.txId, blockTime: Int64(message.blockTime), encryptionKey: key
-                    )
+            // Not in memory here: the store says which chat the target is in, and one from another
+            // chat is dropped, as `applyIncomingEdit` checks (audit 2026-12-10-3 L3).
+            if !inThisChat {
+                let owner = WalletManager.shared.currentWallet?.publicAddress
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let targetChat = await self.messageStore.contactAddress(ofTxId: target)
+                    guard WalletManager.shared.currentWallet?.publicAddress == owner else { return }
+                    if let targetChat, targetChat.lowercased() != contactAddress.lowercased() {
+                        self.noteHandledSideTx(message.txId)
+                        return
+                    }
+                    self.applyIncomingReaction(reaction, message: message, reactorAddress: reactorAddress, contactAddress: contactAddress)
                 }
-            } else {
-                removeLocalReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress)
-                messageStore.removeReaction(targetTxId: reaction.targetTxId, reactorAddress: reactorAddress)
+                return false
             }
-            // Same self-triggered-notification suppression as every other local Core Data write -
-            // see `ChatService+Reactions.swift`'s identical call for why this matters.
-            recordLocalSave()
-            return
+            applyIncomingReaction(reaction, message: message, reactorAddress: reactorAddress, contactAddress: contactAddress)
+            return false
         }
 
         // Payment-pool envelopes are never bubbles. A payment_notice may file the payment it
         // names in this chat (a chat payment sent From a spending address); addr_pool and
         // addr_pool_request are retired and dropped.
         if !local, let envelope = PaymentPoolCodec.parse(message.content) {
+            // one still unverified is forgotten again by its handler, to be checked on the next read
+            noteHandledSideTx(message.txId)
             if case .notice(let notice) = envelope {
                 handlePaymentNotice(notice, message: message, contactAddress: contactAddress)
             } else if case .tokenNotice(let notice) = envelope {
                 handleTokenPaymentNotice(notice, message: message, contactAddress: contactAddress)
             }
-            return
+            return false
         }
 
         // A gift's note to oneself is never a bubble. One of ours, given from another phone or before the words
         // were typed in here, can then come back from here.
         if !local, let note = KaspaGiftNote.parse(message.content) {
+            noteHandledSideTx(message.txId)
             if contactAddress == WalletManager.shared.currentWallet?.publicAddress {
                 KaspaGiftManager.shared.noteOwn(note, at: message.timestamp)
             }
-            return
+            return false
         }
 
         // KaChat has no calls: another client's call messages (call_invite, call_request,
         // call_response, call_end) are dropped here, before they can become a bubble, an unread
         // or a notification.
         if !local, CallSignal.isCallSignal(message.content) {
-            return
+            noteHandledSideTx(message.txId)
+            return false
         }
 
         let contact = contactsManager.getOrCreateContact(address: contactAddress)
@@ -3157,7 +3308,7 @@ extension ChatService {
 
         if message.isOutgoing && message.deliveryStatus == .sent {
             if settleUnconfirmedSend(txId: message.txId, contactAddress: contactAddress) {
-                return
+                return true
             }
             if updateOutgoingPendingMessageIfMatch(
                 contactAddress: contactAddress,
@@ -3166,21 +3317,35 @@ extension ChatService {
                 messageType: message.messageType,
                 copyTimeMs: message.blockTime
             ) {
-                return
+                return true
             }
+            // Taken over by queue order only with the same text sent near the copy's time; queue
+            // order alone only when the copy can't be read (audit 2026-12-10-3 M4).
+            // A payment's bubble text is written here in the phone's language, so it's matched by time alone.
+            let readableContent: String? = (message.content.isEmpty || message.isSentPlaceholder || message.messageType == .payment)
+                ? nil : message.content
             if updatePendingFromQueue(
                 contactAddress: contactAddress,
                 newTxId: message.txId,
-                messageType: message.messageType
+                messageType: message.messageType,
+                content: readableContent,
+                copyTimeMs: message.blockTime
             ) {
-                return
+                return true
             }
             if updateOldestPendingOutgoingMessage(
                 contactAddress: contactAddress,
                 newTxId: message.txId,
-                messageType: message.messageType
+                messageType: message.messageType,
+                content: readableContent,
+                copyTimeMs: message.blockTime
             ) {
-                return
+                return true
+            }
+            // the clock was off: the only pending payment of this amount (audit 2026-12-10-4 L1)
+            if message.messageType == .payment,
+               takeOverOnlyPendingPayment(contactAddress: contactAddress, newTxId: message.txId, copyContent: message.content) {
+                return true
             }
         }
 
@@ -3198,7 +3363,7 @@ extension ChatService {
             // Membership via the ingest txId index instead of a linear scan of the thread: a
             // catch-up sync calls this once per fetched message, so scanning the whole thread
             // each time made a sync quadratic in the conversation's length.
-            let alreadyPresent = ingestTxIds(for: conversations[index].messages).contains(message.txId)
+            let alreadyPresent = ingestTxIds(forConversationAt: index).contains(message.txId)
             if !alreadyPresent && !message.isOutgoing {
                 isLaterVoicePart = VoicePartGrouping.isLaterPart(message, among: conversations[index].messages)
             }
@@ -3208,7 +3373,13 @@ extension ChatService {
             if alreadyPresent, !message.isHiddenPlaceholder,
                Self.ingestUnreadableTxIds.contains(message.txId) {
                 replaceUnreadableMessage(with: message, at: index, contactAddress: contactAddress)
-                return
+                return true
+            }
+            // A live copy filed with the phone's clock takes the chain's time once a copy with
+            // an accepting block comes (audit 2026-12-10-3 L2).
+            if alreadyPresent {
+                adoptChainBlockTime(txId: message.txId, blockTime: message.blockTime, acceptingBlock: message.acceptingBlock,
+                                    conversationIndex: index)
             }
             updateConversation(at: index) { conversation in
                 if !alreadyPresent {
@@ -3221,7 +3392,7 @@ extension ChatService {
                             // never shown, so never unread: a badge nobody could clear (or a note of one's own doing)
                         } else if isLaterVoicePart {
                             // the note's first part already counted it
-                        } else if countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
+                        } else if countsAsUnread(blockTime: Int64(clamping: message.blockTime), contactAddress: contactAddress,
                                                  historyFloorMs: historyFloorMs) {
                             // Only bump for messages newer than the persisted read cursor (floored
                             // at the wallet-import baseline) - a re-fetched already-read message
@@ -3237,10 +3408,17 @@ extension ChatService {
                 // Carry the index forward onto the array `updateConversation` just wrote back,
                 // so the next message in the batch hits it instead of rebuilding. In-place
                 // insert, not `union`: that would copy the whole set per message.
-                Self.ingestTxIdIndex.txIds.insert(message.txId)
-                Self.ingestTxIdIndex.messages = conversations[index].messages
-                if message.content == ChatMessage.unreadablePlaceholder {
-                    Self.ingestUnreadableTxIds.insert(message.txId)
+                // Changed in place (no binding), so the set isn't copied per message.
+                if Self.ingestTxIdIndex?.address == contactAddress,
+                   conversations.indices.contains(index), conversations[index].contact.address == contactAddress {
+                    Self.ingestTxIdIndex?.txIds.insert(message.txId)
+                    Self.ingestTxIdIndex?.count = conversations[index].messages.count
+                    Self.ingestTxIdIndex?.generation = conversationsGeneration
+                    if message.content == ChatMessage.unreadablePlaceholder {
+                        Self.ingestUnreadableTxIds.insert(message.txId)
+                    }
+                } else {
+                    Self.resetIngestIndex()
                 }
             }
             // Mark for batched save if sync in progress
@@ -3252,7 +3430,7 @@ extension ChatService {
             isNewMessage = true
             isNewConversation = true
             if !message.isOutgoing {
-                let isAlreadyRead = !countsAsUnread(blockTime: Int64(message.blockTime), contactAddress: contactAddress,
+                let isAlreadyRead = !countsAsUnread(blockTime: Int64(clamping: message.blockTime), contactAddress: contactAddress,
                                                     historyFloorMs: historyFloorMs)
                 conversation.unreadCount = (isUserViewing || isAlreadyRead || quiet) ? 0 : 1
             }
@@ -3281,7 +3459,7 @@ extension ChatService {
 
         // While the app is open, a new incoming message gets its banner from here at once
         // (`InAppBanner`), unless that very chat is on screen.
-        let isBackfilledHistory = message.blockTime > 0 && Int64(message.blockTime) <= historyFloorMs
+        let isBackfilledHistory = message.blockTime > 0 && Int64(clamping: message.blockTime) <= historyFloorMs
         // our payment to someone with a gift request waiting (made on another device, read back): Gifted at once
         // (K Desktop 14055b4)
         if isNewMessage, message.isOutgoing, message.messageType == .payment, message.deliveryStatus == .sent,
@@ -3326,6 +3504,7 @@ extension ChatService {
                 lastReadBlockTime: message.blockTime
             )
         }
+        return isNewMessage
     }
 
     // MARK: - Incomplete multi-part recovery
@@ -3481,16 +3660,13 @@ extension ChatService {
 
     // MARK: - Ingest lookup indexes
 
-    /// The txIds of the message array most recently ingested into, plus a retained copy of that
-    /// array. Conversations are mutated from many places (pending-promotion rewrites, deletes,
-    /// a store reload swapping the whole array), none of which can be asked to
-    /// invalidate this, so it validates itself instead: the retained copy keeps the storage
-    /// buffer alive and shared, which forces every mutation anywhere - in place or by
-    /// replacement - to copy-on-write into a fresh buffer. Same buffer therefore means same
-    /// contents, and a mismatch just rebuilds. `addMessageToConversation` re-points it at the
-    /// array it wrote back after each append, so a batch for one contact rebuilds once.
-    private static var ingestTxIdIndex: (messages: [ChatMessage], txIds: Set<String>) = ([], [])
-    /// The txIds in `ingestTxIdIndex.messages` stored as the unreadable placeholder, rebuilt and
+    /// The txIds of the conversation most recently ingested into, so a batch for one contact
+    /// doesn't scan the thread per message. It holds no messages (audit 2026-12-10-4 M12: it used
+    /// to keep that chat's whole array alive, across trims, switches and Log Out): it's valid only
+    /// for the same chat, message count and `conversationsGeneration`, which every change to
+    /// `conversations` bumps, so any mutation anywhere just rebuilds it.
+    private static var ingestTxIdIndex: (address: String, count: Int, generation: UInt64, txIds: Set<String>)?
+    /// The txIds in that chat stored as the unreadable placeholder, rebuilt and
     /// kept with it, so a readable copy can replace one without scanning the thread (audit 2026-12-06 H2).
     private static var ingestUnreadableTxIds: Set<String> = []
 
@@ -3499,23 +3675,26 @@ extension ChatService {
     /// simply recomputed - the result is always an index whose conversation has this address.
     private static var ingestConversationIndex: [String: Int] = [:]
 
-    private static func sameStorage(_ lhs: [ChatMessage], _ rhs: [ChatMessage]) -> Bool {
-        guard lhs.count == rhs.count else { return false }
-        return lhs.withUnsafeBufferPointer { lhsBuffer in
-            rhs.withUnsafeBufferPointer { rhsBuffer in
-                lhsBuffer.baseAddress == rhsBuffer.baseAddress
-            }
-        }
+    /// Forgets the ingest indexes: a trim, a chat left, another account, Log Out (audit 2026-12-10-4 M12).
+    static func resetIngestIndex() {
+        ingestTxIdIndex = nil
+        ingestUnreadableTxIds = []
+        ingestConversationIndex = [:]
     }
 
-    private func ingestTxIds(for messages: [ChatMessage]) -> Set<String> {
-        if Self.sameStorage(Self.ingestTxIdIndex.messages, messages) {
-            return Self.ingestTxIdIndex.txIds
+    private func ingestTxIds(forConversationAt index: Int) -> Set<String> {
+        guard conversations.indices.contains(index) else { return [] }
+        let conversation = conversations[index]
+        if let held = Self.ingestTxIdIndex, held.address == conversation.contact.address,
+           held.count == conversation.messages.count, held.generation == conversationsGeneration {
+            return held.txIds
         }
+        let messages = conversation.messages
         let txIds = Set(messages.map(\.txId))
-        Self.ingestTxIdIndex = (messages, txIds)
+        Self.ingestTxIdIndex = (conversation.contact.address, messages.count, conversationsGeneration, txIds)
+        // a chat-list snapshot's preview row is replaced by a readable copy the same way (audit 2026-12-10-4 M12)
         Self.ingestUnreadableTxIds = Set(messages.lazy
-            .filter { $0.content == ChatMessage.unreadablePlaceholder }
+            .filter { $0.content == ChatMessage.unreadablePlaceholder || ChatListSnapshotStore.isStub($0.content) }
             .map(\.txId))
         return txIds
     }
@@ -3529,7 +3708,7 @@ extension ChatService {
         updateConversation(at: index) { conversation in
             guard let row = conversation.messages.lastIndex(where: { $0.txId == message.txId }) else { return }
             let old = conversation.messages[row]
-            guard old.content == ChatMessage.unreadablePlaceholder else { return }
+            guard old.content == ChatMessage.unreadablePlaceholder || ChatListSnapshotStore.isStub(old.content) else { return }
             let fixed = ChatMessage(
                 id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
                 content: message.content, timestamp: old.timestamp, blockTime: old.blockTime,
@@ -3561,6 +3740,50 @@ extension ChatService {
         }
         Self.ingestConversationIndex[contactAddress] = index
         return index
+    }
+
+    /// A row delivered live (the UTXO stream, the fast resolve) is filed with the phone's clock
+    /// and no accepting block. When a copy read from the indexer or the REST API brings the chain's
+    /// block time, the row takes it, in memory and (through the dirty sync) the store, so the read
+    /// cursor and a deletion tombstone use the chain's clock (audit 2026-12-10-3 L2). Replacing
+    /// is safer than skipping those rows: the cursor and tombstone keep every row, and a row only
+    /// ever moves to the chain's own time.
+    /// `conversationIndex`: the chat it's in, when known, so a catch-up's re-reads look in one chat only.
+    @discardableResult
+    func adoptChainBlockTime(txId: String, blockTime: UInt64, acceptingBlock: String?, conversationIndex: Int? = nil) -> Bool {
+        guard blockTime > 0, let acceptingBlock, !acceptingBlock.isEmpty, acceptingBlock != "mempool" else { return false }
+        let indices: [Int] = conversationIndex.map { conversations.indices.contains($0) ? [$0] : [] } ?? Array(conversations.indices)
+        for index in indices {
+            guard let row = conversations[index].messages.lastIndex(where: { $0.txId == txId }) else { continue }
+            let existing = conversations[index].messages[row]
+            guard existing.acceptingBlock == nil || existing.acceptingBlock == "mempool",
+                  existing.blockTime != blockTime else { return false }
+            let address = conversations[index].contact.address
+            updateConversation(at: index) { conversation in
+                guard let i = conversation.messages.lastIndex(where: { $0.txId == txId }) else { return }
+                let old = conversation.messages[i]
+                conversation.messages[i] = ChatMessage(
+                    id: old.id, txId: old.txId, senderAddress: old.senderAddress, receiverAddress: old.receiverAddress,
+                    content: old.content, timestamp: old.timestamp, blockTime: blockTime,
+                    acceptingBlock: acceptingBlock, isOutgoing: old.isOutgoing,
+                    messageType: old.messageType, deliveryStatus: old.deliveryStatus
+                )
+            }
+            // A message already read stays read: when its old time was at or under the chat's read
+            // cursor, the cursor moves up to its new time too, in memory and the store (audit 2026-12-10-4 L1).
+            let cursor = readCursorByAddress[address] ?? 0
+            let newTime = Int64(clamping: blockTime)
+            // Not when another incoming message sits between the two: that one wasn't read.
+            let unreadBetween = conversations.first(where: { $0.contact.address == address })?.messages.contains {
+                !$0.isOutgoing && $0.txId != txId && Int64(clamping: $0.blockTime) > cursor && Int64(clamping: $0.blockTime) <= newTime
+            } ?? false
+            if !existing.isOutgoing, cursor > 0, Int64(clamping: existing.blockTime) <= cursor, newTime > cursor, !unreadBetween {
+                readCursorByAddress[address] = newTime
+                ReadStatusSyncManager.shared.markAsRead(contactAddress: address, lastReadTxId: txId, lastReadBlockTime: blockTime)
+            }
+            return true
+        }
+        return false
     }
 
     func updateIncomingPaymentStatus(
@@ -3641,7 +3864,7 @@ extension ChatService {
               settings.shouldDeliverIncomingNotification(for: contact),
               message.deliveryStatus != .pending,
               !message.isHiddenPlaceholder,
-              InAppBanner.isRecent(blockTimeMs: Int64(message.blockTime)),
+              InAppBanner.isRecent(blockTimeMs: Int64(clamping: message.blockTime)),
               !isChatBlocked(contact.address),
               !conversations.contains(where: { $0.contact.address == contact.address && isMessageRequest($0) })
         else { return }
@@ -3962,6 +4185,8 @@ extension ChatService {
         let myAddress = wallet.publicAddress
         let privateKey = WalletManager.shared.getPrivateKey()
         let scopeIsAll = selectedAddresses == nil
+        // everything is read again, edits and reactions too (audit 2026-12-10 H2)
+        Self.handledSideTxIds.removeAll()
 
         // Target set: the picked chats, or (for All Chats) the same contact universe the full
         // sync sweeps - routing states + legacy aliases + every live conversation. Ordered by
@@ -4162,5 +4387,640 @@ final class FullTransactionCache {
 
     private static func isComplete(_ tx: KaspaFullTransactionResponse) -> Bool {
         (tx.inputs ?? []).allSatisfy { !($0.previousOutpointAddress ?? "").isEmpty }
+    }
+}
+
+
+// MARK: - Show now, check later (audit 2026-12-10-7, made conservative by the audit 2026-12-10-7 review)
+
+/// Incoming 1:1 rows from the last day whose sender only the message indexer, a push or the
+/// subscription's indexer fallback named. 1:1 messages carry no sender signature, so only the
+/// transaction's own inputs prove who sent one. Such a row is filed and shown at once, like any
+/// other, and checked here afterwards against the REST API. The check only ever tags the bubble:
+/// it never removes, hides, holds or rewrites a row, and it never says someone else sent it: a REST
+/// server could fake that (audit 2026-12-10-7 review).
+/// - proven (the contact signed an input): the tag goes, and the txId is remembered this run;
+/// - not proven: "Sender not verified", only once settled: a definite answer naming only others'
+///   inputs, a transaction too big to check, or 6 unknown answers;
+/// - until then: "Checking sender…", tried again on a backoff.
+/// Per account, saved (`kachat_unverified_senders_<account>`: txId -> [contact, filedAt, blockTime,
+/// attempts, state]), at most `cap` rows.
+@MainActor
+final class UnverifiedSenders: ObservableObject {
+    static let shared = UnverifiedSenders()
+
+    enum RowState: Int {
+        case open = 0
+        /// Settled as not proven: "Sender not verified" for the rest of its day.
+        case settled = 1
+    }
+
+    struct Entry {
+        let txId: String
+        let contact: String
+        let filedAt: Date
+        /// The message's own time (ms since 1970), 0 when unknown.
+        let blockTimeMs: UInt64
+        var attempts: Int = 0
+        var nextTryAt: Date
+        var state: RowState = .open
+
+        var filedMs: UInt64 {
+            UInt64(clamping: Int64(filedAt.timeIntervalSince1970 * 1000))
+        }
+
+        /// The message's time, never later than when it was filed, so a future-dated row still
+        /// expires a day after filing (audit 2026-12-10-7 review).
+        var timeMs: UInt64 {
+            blockTimeMs > 0 ? min(blockTimeMs, filedMs) : filedMs
+        }
+    }
+
+    /// What a 1:1 bubble shows under itself. Ordered: `notVerified` is the worse of the two.
+    enum Tag: Int, Equatable, Comparable {
+        case checking = 1
+        case notVerified = 2
+
+        static func < (a: Tag, b: Tag) -> Bool { a.rawValue < b.rawValue }
+    }
+
+    /// What the open chat's bubbles need about one row.
+    struct Info: Equatable {
+        let timeMs: UInt64
+        let state: RowState
+    }
+
+    /// txId (lowercased) -> its row, for the chat on screen only (`ChatService.activeConversationAddress`):
+    /// what the chat screen reads (`tag(txId:)`) and hands its bubbles as a value. Published at most
+    /// once a second, and only when it changed (audit 2026-12-10-7 review).
+    @Published private(set) var openChatInfo: [String: Info] = [:]
+
+    private var entries: [String: Entry] = [:]
+    private var owner: String?
+    /// txIds (lowercased) proven this run for `owner`: never noted again, so a re-filed or replaced row
+    /// doesn't go back to "Checking sender…" (audit 2026-12-10-7 review). Memory only.
+    private var provenKeys: Set<String> = []
+    /// Accounts whose old keys were already removed this run.
+    private var legacyCleared: Set<String> = []
+    private var saveTask: Task<Void, Never>?
+    private var publishTask: Task<Void, Never>?
+    private var lastPublishAt = Date.distantPast
+    /// The running loop (`ChatService.senderVerificationLoop`).
+    var runTask: Task<Void, Never>?
+    /// A pass is reading the REST API right now: nothing starts another meanwhile.
+    var isInPass = false
+    /// When the last pass ended: passes are at least half a beat apart.
+    var lastPassAt: Date?
+    /// A pass 3 s after a new row is on its way (at most one per beat).
+    var earlyPending = false
+    private var activeObserver: NSObjectProtocol?
+
+    /// At most this many rows saved per account (audit 2026-12-10-7 review).
+    static let cap = 500
+    static let provenCap = 5_000
+    /// At most this many transactions read per pass, this many at a time.
+    static let perPass = 10
+    static let concurrency = 3
+    /// A transaction with more inputs than this isn't verified: settled as not proven.
+    static let maxInputs = 40
+    /// Seconds before a row is checked again after an unknown answer; the last repeats.
+    static let backoff: [TimeInterval] = [30, 60, 120, 300, 600]
+    /// Unknown answers before a row is settled as "Sender not verified".
+    static let maxUnknown = 6
+    /// Only messages this recent are noted, tagged and checked.
+    static let recentWindowMs: UInt64 = 24 * 60 * 60 * 1000
+    /// Coming back to K checks again at once only rows this young.
+    static let freshWindowMs: UInt64 = 10 * 60 * 1000
+
+    nonisolated static func defaultsKey(account: String) -> String {
+        "kachat_unverified_senders_\(account.lowercased())"
+    }
+    /// The first version's forged marks: no longer written or read, only removed (audit 2026-12-10-7 review).
+    nonisolated static func forgedKey(account: String) -> String {
+        "kachat_forged_sender_rows_\(account.lowercased())"
+    }
+    /// The sixth pass's re-read hints: no longer written or read, only removed.
+    nonisolated static func legacyHintsKey(account: String) -> String {
+        "kachat_unproven_rows_\(account.lowercased())"
+    }
+
+    private init() {
+        // Coming back checks the youngest rows again on the next pass; older ones keep their
+        // backoff. Nothing runs in the background (push wakes included).
+        activeObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            Task { @MainActor in
+                UnverifiedSenders.shared.retryFreshRowsSoon()
+                ChatService.shared.scheduleSenderVerification()
+            }
+        }
+    }
+
+    private static func nowMs(_ now: Date = Date()) -> UInt64 {
+        UInt64(clamping: Int64(now.timeIntervalSince1970 * 1000))
+    }
+
+    /// Whether a message of `timeMs` is younger than `window` (a time ahead of the clock counts as young).
+    private static func isWithin(_ timeMs: UInt64, _ window: UInt64, nowMs: UInt64) -> Bool {
+        nowMs <= timeMs || nowMs - timeMs < window
+    }
+
+    /// Whether the row is still worth keeping: a day from its (clamped) time.
+    private static func isKept(_ entry: Entry, nowMs: UInt64) -> Bool {
+        isWithin(entry.timeMs, recentWindowMs, nowMs: nowMs)
+    }
+
+    // MARK: Account
+
+    /// Loads `account`'s saved rows when another account's (or none) are in memory.
+    func ensureLoaded(account: String) {
+        let lowered = account.lowercased()
+        guard owner != lowered else { return }
+        // another account's rows still waiting to be written go to its own key first (the running
+        // loop isn't stopped here: it checks its account after every await)
+        flushSave()
+        owner = lowered
+        entries = [:]
+        provenKeys = []
+        let now = Date()
+        let nowMs = Self.nowMs(now)
+        if let saved = UserDefaults.standard.dictionary(forKey: Self.defaultsKey(account: lowered)) {
+            for (key, value) in saved {
+                guard let fields = value as? [Any], fields.count >= 2,
+                      let contact = fields[0] as? String, !contact.isEmpty,
+                      let filed = (fields[1] as? NSNumber)?.doubleValue else { continue }
+                let blockTime = fields.count >= 3 ? ((fields[2] as? NSNumber)?.uint64Value ?? 0) : 0
+                var attempts = fields.count >= 4 ? max(0, (fields[3] as? NSNumber)?.intValue ?? 0) : 0
+                // an older build's "mismatch" (2) isn't a state any more: checked again from the start
+                // (audit 2026-12-10-7 review)
+                let rawState = fields.count >= 5 ? ((fields[4] as? NSNumber)?.intValue ?? 0) : 0
+                let state = RowState(rawValue: rawState) ?? .open
+                if RowState(rawValue: rawState) == nil { attempts = 0 }
+                let entry = Entry(
+                    txId: key, contact: contact, filedAt: Date(timeIntervalSince1970: filed),
+                    blockTimeMs: blockTime, attempts: attempts, nextTryAt: now, state: state
+                )
+                guard Self.isKept(entry, nowMs: nowMs) else { continue }
+                entries[key.lowercased()] = entry
+            }
+            trimToCap()
+        }
+        // the first version's forged marks and the sixth pass's hints: gone for good, once per run
+        if legacyCleared.insert(lowered).inserted {
+            UserDefaults.standard.removeObject(forKey: Self.forgedKey(account: lowered))
+            UserDefaults.standard.removeObject(forKey: Self.legacyHintsKey(account: lowered))
+        }
+        publishNow()
+    }
+
+    /// An account switch or sign-out: nothing of the last account's stays in memory (it's saved).
+    func resetInMemory() {
+        flushSave()
+        cancelTasks()
+        owner = nil
+        entries = [:]
+        provenKeys = []
+        lastPassAt = nil
+        if !openChatInfo.isEmpty { openChatInfo = [:] }
+    }
+
+    /// Delete Account: the account's rows, the first version's forged marks and the sixth pass's old hints.
+    func removeAll(account: String) {
+        if owner == account.lowercased() {
+            saveTask?.cancel()
+            saveTask = nil
+            resetInMemory()
+        }
+        UserDefaults.standard.removeObject(forKey: Self.defaultsKey(account: account))
+        UserDefaults.standard.removeObject(forKey: Self.forgedKey(account: account))
+        UserDefaults.standard.removeObject(forKey: Self.legacyHintsKey(account: account))
+    }
+
+    private func cancelTasks() {
+        runTask?.cancel()
+        runTask = nil
+        publishTask?.cancel()
+        publishTask = nil
+        isInPass = false
+        earlyPending = false
+    }
+
+    // MARK: Rows
+
+    /// Notes `txId` as shown but not yet checked. False when it's already noted (a re-filed or
+    /// replaced row keeps its entry), proven this run, or over a day old.
+    @discardableResult
+    func note(txId: String, contact: String, blockTimeMs: UInt64, account: String) -> Bool {
+        ensureLoaded(account: account)
+        let key = txId.lowercased()
+        guard entries[key] == nil, !provenKeys.contains(key) else { return false }
+        let now = Date()
+        let entry = Entry(txId: txId, contact: contact, filedAt: now, blockTimeMs: blockTimeMs, attempts: 0, nextTryAt: now)
+        // only the last day's rows: older ones are never tagged (audit 2026-12-10-7 review)
+        guard Self.isWithin(entry.timeMs, Self.recentWindowMs, nowMs: Self.nowMs(now)) else { return false }
+        entries[key] = entry
+        if entries.count > Self.cap + 50 { trimToCap() }
+        schedulePublish()
+        scheduleSave()
+        return true
+    }
+
+    /// The oldest messages go first.
+    private func trimToCap() {
+        guard entries.count > Self.cap else { return }
+        let excess = entries.count - Self.cap
+        let oldest = entries.sorted { $0.value.timeMs < $1.value.timeMs }.prefix(excess).map { $0.key }
+        for old in oldest {
+            entries.removeValue(forKey: old)
+        }
+    }
+
+    /// Forgets the row's tag (the row itself is never touched here).
+    func remove(_ txId: String) {
+        guard entries.removeValue(forKey: txId.lowercased()) != nil else { return }
+        schedulePublish()
+        scheduleSave()
+    }
+
+    /// The contact signed it: the tag goes, and it's never noted again this run (audit 2026-12-10-7 review).
+    func markProven(_ txId: String) {
+        let key = txId.lowercased()
+        if provenKeys.count >= Self.provenCap { provenKeys.removeAll() }
+        provenKeys.insert(key)
+        remove(txId)
+    }
+
+    /// A definite answer that doesn't prove the contact: "Sender not verified", no more checks.
+    func settleNotProven(_ key: String) {
+        guard var entry = entries[key], entry.state == .open else { return }
+        entry.state = .settled
+        entries[key] = entry
+        schedulePublish()
+        scheduleSave()
+    }
+
+    // MARK: Scheduling
+
+    /// K came back: rows under ten minutes old may be checked again on the next pass; older ones
+    /// keep their backoff (audit 2026-12-10-7 review).
+    func retryFreshRowsSoon() {
+        let now = Date()
+        let nowMs = Self.nowMs(now)
+        for (key, entry) in entries where entry.state == .open
+            && Self.isWithin(entry.timeMs, Self.freshWindowMs, nowMs: nowMs) {
+            entries[key]?.nextTryAt = now
+        }
+    }
+
+    /// One more unknown answer: later on the backoff, or settled after `maxUnknown`.
+    func recordUnknown(_ key: String) {
+        guard var entry = entries[key], entry.state == .open else { return }
+        entry.attempts += 1
+        if entry.attempts >= Self.maxUnknown {
+            entry.state = .settled
+            schedulePublish()
+        } else {
+            let delays = Self.backoff
+            entry.nextTryAt = Date().addingTimeInterval(delays[min(entry.attempts - 1, delays.count - 1)])
+        }
+        entries[key] = entry
+        scheduleSave()
+    }
+
+    /// A row still to be checked: open (not settled), under a day old.
+    private func isCheckable(_ entry: Entry, nowMs: UInt64) -> Bool {
+        entry.state == .open && Self.isWithin(entry.timeMs, Self.recentWindowMs, nowMs: nowMs)
+    }
+
+    /// Whether any row is still to be checked (else the loop ends; a new row starts it again).
+    func hasRowsToCheck() -> Bool {
+        let nowMs = Self.nowMs()
+        return entries.values.contains { isCheckable($0, nowMs: nowMs) }
+    }
+
+    /// The next rows to check now: the open chat's, newest first, then the rest, newest first.
+    func dueBatch(activeContact: String?, limit: Int) -> [Entry] {
+        let now = Date()
+        let nowMs = Self.nowMs(now)
+        let open = activeContact?.lowercased()
+        let due = entries.values.filter { isCheckable($0, nowMs: nowMs) && $0.nextTryAt <= now }
+        let ordered = due.sorted { a, b in
+            let aOpen = open != nil && a.contact.lowercased() == open
+            let bOpen = open != nil && b.contact.lowercased() == open
+            if aOpen != bOpen { return aOpen }
+            return a.timeMs > b.timeMs
+        }
+        return Array(ordered.prefix(limit))
+    }
+
+    /// Whether a pass would read anything now.
+    func hasDueRows() -> Bool {
+        let now = Date()
+        let nowMs = Self.nowMs(now)
+        return entries.values.contains { isCheckable($0, nowMs: nowMs) && $0.nextTryAt <= now }
+    }
+
+    /// An early pass 3 s after a new row: only when no pass ran within the last beat, one per beat.
+    func earlyPassAllowed() -> Bool {
+        guard !earlyPending else { return false }
+        guard let lastPassAt else { return true }
+        return Date().timeIntervalSince(lastPassAt) >= ForegroundBeat.interval
+    }
+
+    // MARK: The tag
+
+    /// The bubble's tag for an incoming message of the open chat, for a day: "Checking sender…" until
+    /// it's settled, "Sender not verified" once settled as not proven, nothing once proven. Never
+    /// from time passing alone (audit 2026-12-10-7 review).
+    func tag(txId: String, now: Date = Date()) -> Tag? {
+        guard !openChatInfo.isEmpty, let info = openChatInfo[txId.lowercased()] else { return nil }
+        guard Self.isWithin(info.timeMs, Self.recentWindowMs, nowMs: Self.nowMs(now)) else { return nil }
+        return info.state == .settled ? .notVerified : .checking
+    }
+
+    /// The chat on screen changed: the current account's rows are loaded (after a switch), then the
+    /// chat's are published at once (audit 2026-12-10-7 review).
+    func openChatChanged() {
+        publishTask?.cancel()
+        publishTask = nil
+        if let wallet = WalletManager.shared.currentWallet?.publicAddress {
+            ensureLoaded(account: wallet)
+        }
+        publishNow()
+    }
+
+    /// At most one publish a second, after any send in flight has landed (audit 2026-12-10-7 review).
+    private func schedulePublish() {
+        guard publishTask == nil else { return }
+        let wait = max(0, 1 - Date().timeIntervalSince(lastPublishAt))
+        publishTask = Task { @MainActor [weak self] in
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }
+            await SendFlight.shared.rest()
+            guard !Task.isCancelled, let self else { return }
+            self.publishTask = nil
+            self.publishNow()
+        }
+    }
+
+    private func publishNow() {
+        lastPublishAt = Date()
+        let open = ChatService.shared.activeConversationAddress?.lowercased()
+        var map: [String: Info] = [:]
+        if let open {
+            for (key, entry) in entries where entry.contact.lowercased() == open {
+                map[key] = Info(timeMs: entry.timeMs, state: entry.state)
+            }
+        }
+        if map != openChatInfo { openChatInfo = map }
+    }
+
+    // MARK: Saving
+
+    /// At most one write every 5 s (audit 2026-12-10-7 review).
+    private func scheduleSave() {
+        guard saveTask == nil, let owner else { return }
+        saveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.saveTask = nil
+            // only while that account's rows are still the ones in memory
+            guard self.owner == owner else { return }
+            self.write(owner: owner)
+        }
+    }
+
+    private func flushSave() {
+        guard let pending = saveTask else { return }
+        pending.cancel()
+        saveTask = nil
+        if let owner { write(owner: owner) }
+    }
+
+    /// Writes the rows still worth keeping (a day, at most `cap`) and drops the rest from memory too.
+    private func write(owner: String) {
+        let nowMs = Self.nowMs()
+        for (key, entry) in entries where !Self.isKept(entry, nowMs: nowMs) {
+            entries.removeValue(forKey: key)
+        }
+        trimToCap()
+        let key = Self.defaultsKey(account: owner)
+        guard !entries.isEmpty else {
+            UserDefaults.standard.removeObject(forKey: key)
+            return
+        }
+        var saved: [String: [Any]] = [:]
+        for entry in entries.values {
+            saved[entry.txId.lowercased()] = [
+                entry.contact,
+                entry.filedAt.timeIntervalSince1970,
+                NSNumber(value: entry.blockTimeMs),
+                NSNumber(value: entry.attempts),
+                NSNumber(value: entry.state.rawValue)
+            ]
+        }
+        UserDefaults.standard.set(saved, forKey: key)
+    }
+}
+
+extension ChatService {
+    /// What the background check says about a row's sender (audit 2026-12-10-7 review). Never "someone
+    /// else sent it": only proven, or not proven.
+    enum BackgroundSenderVerdict: Sendable {
+        case proven
+        /// A definite answer without the contact (or a transaction too big to check): settled.
+        case notProven
+        case unknown
+    }
+
+    /// An incoming 1:1 row from the last day just filed on someone else's word (the indexer, a push):
+    /// its sender is checked afterwards (`UnverifiedSenders`). Your own notes and sends aren't.
+    func noteUnverifiedSender(_ message: ChatMessage, contact: String, myAddress: String) {
+        guard !message.isOutgoing, !message.txId.isEmpty, !message.txId.hasPrefix("pending_"),
+              contact.lowercased() != myAddress.lowercased(),
+              isActiveWallet(myAddress) else { return }
+        guard UnverifiedSenders.shared.note(
+            txId: message.txId, contact: contact, blockTimeMs: message.blockTime, account: myAddress
+        ) else { return }
+        scheduleSenderVerification(early: true)
+    }
+
+    /// A payment row just filed on the word of `expectedSender` (the indexer, a push, an unchecked input):
+    /// noted only when the chat actually holding it is that sender's and it's an incoming row there
+    /// (a payment a notice filed in another chat is never checked against the wrong contact).
+    func noteUnverifiedFiledRow(txId: String, expectedSender: String, myAddress: String) async {
+        let expected = expectedSender.lowercased()
+        guard !txId.isEmpty, expected != myAddress.lowercased(), isActiveWallet(myAddress) else { return }
+        var holder: (address: String, message: ChatMessage)?
+        for conversation in conversations {
+            if let message = conversation.messages.last(where: { $0.txId == txId }) {
+                holder = (address: conversation.contact.address, message: message)
+                break
+            }
+        }
+        if holder == nil {
+            guard let stored = await messageStore.contactAddress(ofTxId: txId),
+                  let message = await findLocalMessage(txId: txId, inConversationWith: stored) else { return }
+            holder = (address: stored, message: message)
+        }
+        guard isActiveWallet(myAddress), let holder,
+              holder.address.lowercased() == expected, !holder.message.isOutgoing,
+              conversations.contains(where: { $0.contact.address.lowercased() == expected }) else { return }
+        noteUnverifiedSender(holder.message, contact: holder.address, myAddress: myAddress)
+    }
+
+    /// Makes sure the checking loop runs while K is active. `early`: a new row, checked 3 s from now when
+    /// no pass ran within the last beat (one such pass per beat); else on the next beat.
+    func scheduleSenderVerification(early: Bool = false) {
+        let gate = UnverifiedSenders.shared
+        guard AppActiveGate.isActive, WalletManager.shared.currentWallet != nil else { return }
+        // a pass reading now: the running loop takes the new rows on its next beat
+        if gate.isInPass { return }
+        if early, gate.earlyPassAllowed() {
+            gate.earlyPending = true
+            // the loop is only ever sleeping here (a pass sets `isInPass` before any await)
+            gate.runTask?.cancel()
+            gate.runTask = Task { @MainActor [weak self] in
+                await self?.senderVerificationLoop(firstWait: 3)
+            }
+            return
+        }
+        guard gate.runTask == nil else { return }
+        gate.runTask = Task { @MainActor [weak self] in
+            await self?.senderVerificationLoop(firstWait: nil)
+        }
+    }
+
+    /// One pass per foreground beat while K is active and a row is due, never two back to back (at least
+    /// half a beat apart). Ends when K isn't active (coming back starts it again) or when no row is left
+    /// to check (a new one starts it again) (audit 2026-12-10-7 review).
+    private func senderVerificationLoop(firstWait: TimeInterval?) async {
+        let gate = UnverifiedSenders.shared
+        defer {
+            if !Task.isCancelled { gate.runTask = nil }
+        }
+        var wait = firstWait
+        while !Task.isCancelled {
+            if let seconds = wait {
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            } else {
+                await ForegroundBeat.sleepUntilNextBeat(offset: 2.5)
+            }
+            wait = nil
+            guard !Task.isCancelled else { return }
+            gate.earlyPending = false
+            guard AppActiveGate.isActive,
+                  let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
+            gate.ensureLoaded(account: wallet)
+            guard gate.hasRowsToCheck() else { return }
+            if let last = gate.lastPassAt, Date().timeIntervalSince(last) < ForegroundBeat.interval / 2 { continue }
+            guard gate.hasDueRows() else { continue }
+            gate.isInPass = true
+            // nothing while a message is flying in (audit 2026-12-10-7 review)
+            await SendFlight.shared.rest()
+            if !Task.isCancelled, AppActiveGate.isActive, isActiveWallet(wallet) {
+                await verifySenderPass(wallet: wallet)
+            }
+            // a cancelled loop leaves the flag to whoever cancelled it
+            guard !Task.isCancelled else { return }
+            gate.isInPass = false
+            gate.lastPassAt = Date()
+        }
+    }
+
+    /// One pass: at most `UnverifiedSenders.perPass` transactions read from the REST API, three at a
+    /// time, one request each. Returns how many were read.
+    @discardableResult
+    private func verifySenderPass(wallet: String) async -> Int {
+        let gate = UnverifiedSenders.shared
+        let batch = gate.dueBatch(activeContact: activeConversationAddress, limit: UnverifiedSenders.perPass)
+        guard !batch.isEmpty else { return 0 }
+
+        // A row no longer in its chat (deleted, its chat gone) isn't read for; its tag is forgotten.
+        var toCheck: [UnverifiedSenders.Entry] = []
+        for entry in batch {
+            let lowered = entry.contact.lowercased()
+            let inMemory = conversations.first(where: { $0.contact.address.lowercased() == lowered })?
+                .messages.contains(where: { $0.txId == entry.txId }) ?? false
+            if inMemory {
+                toCheck.append(entry)
+                continue
+            }
+            let holder = await messageStore.contactAddress(ofTxId: entry.txId)
+            guard !Task.isCancelled, isActiveWallet(wallet) else { return 0 }
+            if holder?.lowercased() == lowered {
+                toCheck.append(entry)
+            } else {
+                gate.remove(entry.txId)
+            }
+        }
+        guard !toCheck.isEmpty else { return 0 }
+
+        // what each read needs, taken here on the main actor
+        let jobs: [(key: String, txId: String, contact: String)] = toCheck.map {
+            (key: $0.txId.lowercased(), txId: $0.txId, contact: $0.contact)
+        }
+        var verdicts: [String: BackgroundSenderVerdict] = [:]
+        await withTaskGroup(of: (String, BackgroundSenderVerdict).self) { group in
+            var iterator = jobs.makeIterator()
+
+            func startNext() {
+                guard let job = iterator.next() else { return }
+                let key = job.key
+                let txId = job.txId
+                let contact = job.contact
+                group.addTask { [weak self] in
+                    guard let self else { return (key, .unknown) }
+                    let verdict = await self.backgroundSenderVerdict(txId: txId, contact: contact, myAddress: wallet)
+                    return (key, verdict)
+                }
+            }
+
+            for _ in 0..<min(UnverifiedSenders.concurrency, jobs.count) {
+                startNext()
+            }
+            while let result = await group.next() {
+                verdicts[result.0] = result.1
+                startNext()
+            }
+        }
+        guard !Task.isCancelled, isActiveWallet(wallet) else { return toCheck.count }
+
+        for entry in toCheck {
+            let key = entry.txId.lowercased()
+            switch verdicts[key] ?? .unknown {
+            case .unknown:
+                gate.recordUnknown(key)
+            case .proven:
+                gate.markProven(entry.txId)
+            case .notProven:
+                gate.settleNotProven(key)
+            }
+        }
+        return toCheck.count
+    }
+
+    /// The background check of one row, from one REST read (no previous transactions looked up)
+    /// (audit 2026-12-10-7 review):
+    /// - proven: the answer's id is the one asked for, every input carries a signature script, every
+    ///   signature checked verified, and one verified input is the contact's;
+    /// - not proven: the same, with verified inputs only of others; or more than
+    ///   `UnverifiedSenders.maxInputs` inputs, which aren't verified on the phone;
+    /// - anything else is unknown.
+    /// The signatures are verified off the main actor.
+    func backgroundSenderVerdict(txId: String, contact: String, myAddress: String) async -> BackgroundSenderVerdict {
+        guard let tx = await fetchKaspaFullTransaction(txId: txId, retries: 1, delayNs: 200_000_000) else { return .unknown }
+        guard tx.transactionId.lowercased() == txId.lowercased() else { return .unknown }
+        guard let inputs = tx.inputs, !inputs.isEmpty,
+              inputs.allSatisfy({ !($0.signatureScript ?? "").isEmpty }) else { return .unknown }
+        // too many to verify on a phone: settled as not proven, nothing verified
+        guard inputs.count <= UnverifiedSenders.maxInputs else { return .notProven }
+        let me = myAddress
+        let details = await Task.detached(priority: .utility) {
+            Self.restSignatureDetails(tx, myAddress: me)
+        }.value
+        // `.invalid` (a failed or malformed signature) proves nobody: unknown here
+        guard details.check == .valid, !details.verifiedOthers.isEmpty else { return .unknown }
+        return details.verifiedOthers.contains(contact.lowercased()) ? .proven : .notProven
     }
 }

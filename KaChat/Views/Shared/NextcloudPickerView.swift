@@ -97,7 +97,7 @@ private struct NextcloudFolderListView: View {
                             Text(folder.name)
                                 .foregroundColor(.primary)
                             Spacer()
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
                         }
@@ -253,25 +253,31 @@ private struct NextcloudThumbnailCell: View {
             .contentShape(Rectangle())
             .task(id: file.path) {
                 guard !finished, thumbnail == nil else { return }
-                defer { finished = true }
+                // a cell scrolled away tries again when it's back (its turn in the download line was given up)
+                defer { if !Task.isCancelled { finished = true } }
+                let service = NextcloudService.shared
 
-                // 1. Server-generated preview (fast, covers most formats).
-                if let data = await NextcloudService.shared.thumbnailData(for: file.path),
-                   let image = UIImage(data: data) {
+                // 1. Server-generated preview (fast, covers most formats), or the one kept on disk.
+                // Decoded off the main actor (audit 2026-12-10-6 B2).
+                if let data = await service.thumbnailData(for: file.path, modified: file.modified),
+                   let image = await Task.detached(priority: .userInitiated, operation: { UIImage(data: data).map { $0.preparingForDisplay() ?? $0 } }).value {
                     thumbnail = image
                     return
                 }
 
-                // 2. HEIC/odd images the server can't preview: fetch the original and decode
-                // locally (iOS reads HEIC natively), downscaled to grid size. (The service is
-                // main-actor like this view, so its synchronous helpers need no `await`.)
+                // 2. HEIC/odd images the server can't preview: fetch the original (at most 3 at
+                // once) and decode it off the main actor, downscaled to grid size (iOS reads HEIC
+                // natively); kept on disk so it's made once (B2).
                 if file.isImage {
-                    if let data = await NextcloudService.shared.fileData(for: file.path),
-                       let original = UIImage(data: data) {
-                        let thumb = await original.byPreparingThumbnail(ofSize: CGSize(width: 512, height: 512)) ?? original
-                        thumbnail = thumb
-                        if let jpeg = thumb.jpegData(compressionQuality: 0.8) {
-                            NextcloudService.shared.storeThumbnail(jpeg, for: file.path)
+                    if let data = await service.fileData(for: file.path, knownSize: file.size) {
+                        let made = await Task.detached(priority: .utility) { () -> (UIImage, Data?)? in
+                            guard let original = ChatImageAttachmentLoader.downsampledImage(from: data, maxPixel: 1024) else { return nil }
+                            let thumb = original.preparingThumbnail(of: CGSize(width: 512, height: 512)) ?? original
+                            return (thumb, thumb.jpegData(compressionQuality: 0.8))
+                        }.value
+                        if let made {
+                            thumbnail = made.0
+                            if let jpeg = made.1 { service.storeThumbnail(jpeg, for: file.path, modified: file.modified) }
                         }
                     }
                     return
@@ -280,11 +286,11 @@ private struct NextcloudThumbnailCell: View {
                 // 3. Videos (e.g. .mov) without a server preview provider: grab a frame from
                 // the authenticated stream — no full download needed.
                 if file.isVideo,
-                   let request = NextcloudService.shared.authenticatedFileRequest(for: file.path),
+                   let request = service.authenticatedFileRequest(for: file.path),
                    let frame = await Self.videoFrame(from: request) {
                     thumbnail = frame
-                    if let jpeg = frame.jpegData(compressionQuality: 0.8) {
-                        NextcloudService.shared.storeThumbnail(jpeg, for: file.path)
+                    if let jpeg = await Task.detached(priority: .utility, operation: { frame.jpegData(compressionQuality: 0.8) }).value {
+                        service.storeThumbnail(jpeg, for: file.path, modified: file.modified)
                     }
                 }
             }
@@ -503,7 +509,7 @@ private struct NextcloudFileSelectList: View {
     private func detail(for file: NextcloudFile) -> String? {
         var parts: [String] = []
         if let size = file.size { parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
-        if let modified = file.modified { parts.append(modified.formatted(date: .abbreviated, time: .shortened)) }
+        if let modified = file.modified { parts.append(modified.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale))) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

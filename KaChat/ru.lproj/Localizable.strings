@@ -74,7 +74,6 @@
 "Delete Account" = "Удалить аккаунт";
 "Delete Group" = "Удалить группу";
 "Diagnostics" = "Диагностика";
-"Disabled" = "Неполноценный";
 "Discord user id" = "Идентификатор пользователя Discord";
 "Distance" = "Дистанция";
 "Domain" = "Домен";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "Как K использует Kaspa";
 "IP Address Book" = "Адресная книга IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Если сеть загружена, тариф Быстрый или Приоритетный платит более высокую комиссию, чтобы это подтвердилось быстрее. Нажмите на сумму комиссии, чтобы задать свою.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "Если сеть загружена, более высокая комиссия может ускорить подтверждение транзакции.";
 "Import" = "Импорт";
 "Import Account" = "Импортировать аккаунт";
 "Import Chat History" = "Импорт истории чатов";
 "Import Existing Account" = "Импортировать существующий аккаунт";
-"Incoming Notifications" = "Входящие уведомления";
 "Indexer" = "Индексатор";
 "Indexer URL" = "URL индексатора";
 "Info" = "Инфо";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K позволяет отправлять и получать сообщения прямо в сети Kaspa. Kaspa требуется для оплаты комиссий при отправке сообщений. Комиссия, которую вы платите, идёт майнерам, защищающим сеть. 5 Kaspa хватает примерно на 2 500 сообщений.";
 "Kaspa Explorer" = "Kaspa Explorer";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Узел Kaspa";
@@ -186,7 +182,6 @@
 "Reconnect" = "Переподключиться";
 "Redirect URL" = "URL-адрес перенаправления";
 "Refresh Pool" = "Обновить пул";
-"Remote push" = "Дистанционное нажатие";
 "Remove" = "Удалить";
 "Rename" = "Переименовать";
 "Rename Account" = "Переименовать аккаунт";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Запросы на переписку";
 "No message requests" = "Нет запросов на переписку";
 "Reject" = "Отклонить";
 "Reject this request?" = "Отклонить этот запрос?";
@@ -417,7 +411,6 @@
 "Send From" = "Отправить с";
 "Choose which spending address to send from" = "Выберите адрес для трат, с которого отправить";
 "Unpin" = "Открепить";
-"Hold for options" = "Удерживайте для действий";
 "This address is on a different network than the app." = "Этот адрес из другой сети, чем приложение.";
 "Claim Testnet Kaspa" = "Получить тестовые Kaspa";
 "Waiting for the faucet's payment..." = "Ждём платёж от крана...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "Освободит %@. Сохранённые адреса сохранят имена и будут показывать аватар, указанный владельцем.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Сохраните этот адрес под понятным именем.";
-"Edit or remove this saved address." = "Изменить или убрать этот сохранённый адрес.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Добавить (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Импорт из файла";
 "Export File" = "Экспорт в файл";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Сохранить в папку K в Nextcloud, чтобы импортировать на любом устройстве.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Подключите Nextcloud в Настройки > Хранилище, чтобы сохранять туда и импортировать на другом устройстве.";
 "Couldn't read that file." = "Не удалось прочитать этот файл.";
 "Nothing to export yet. Add a contact first." = "Пока нечего экспортировать. Сначала добавьте контакт.";
 "Export failed. Couldn't write the file." = "Экспорт не удался. Не получилось записать файл.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Убирает значок непрочитанного с этого чата.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Запросить оплату";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "Объединить UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Закрепить в верхнем ряду";
-"Moves it into the row above your chats." = "Переносит чат в ряд над вашими чатами.";
-"Moves it back into your chats list." = "Возвращает чат в список чатов.";
 "Pinned to the top row" = "Закреплено в верхнем ряду";
 "You can pin up to 8. Unpin one first." = "Можно закрепить до 8. Сначала открепите один.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "Настройки приложения";
 "Account name" = "Имя аккаунта";
 "Advanced: Create with a Passphrase" = "Дополнительно: создать с парольной фразой";
-"Customization" = "Персонализация";
 "Security" = "Безопасность";
 "Show Fee Estimate" = "Показывать оценку комиссии";
 "Quick Reactions" = "Быстрые реакции";
 "Local storage used: %@" = "Занято на устройстве: %@";
 "On This Device" = "На этом устройстве";
-"Cache" = "Кэш";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Облачное хранилище";
 "Complete Your Backup" = "Завершите резервное копирование";
@@ -911,7 +895,7 @@
 "%lld people" = "Человек: %lld";
 "Transaction" = "Транзакция";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "У этого аккаунта нет резервной копии. Если удалить его сейчас, аккаунт и его средства будут потеряны навсегда.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "Чтобы сначала сделать резервную копию, войдите в него и нажмите на баннер резервной копии под балансом.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Чтобы сначала сделать резервную копию, войдите в него и нажмите на баннер резервной копии вверху профиля.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Убедитесь, что ваши 12 или 24 слова сохранены, а также парольная фраза, если она есть. Это единственный способ вернуть этот аккаунт и его средства.";
 "Couldn't load the coins at this address" = "Не удалось загрузить монеты на этом адресе";
 "Failed to send. Tap to retry." = "Не отправлено. Нажмите, чтобы повторить.";
@@ -926,7 +910,6 @@
 "Editing message" = "Редактирование сообщения";
 "Replying to %@" = "Ответ для %@";
 "edited" = "изменено";
-"%lld members" = "Участников: %lld";
 "Remove photo" = "Удалить фото";
 "Group photo" = "Фото группы";
 "Set group photo" = "Установить фото группы";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Редактирование завершено";
 "Enter account name" = "Введите имя аккаунта";
 "Confirm deleting this account" = "Подтвердите удаление этого аккаунта";
-"Fee (KAS)" = "Комиссия (KAS)";
 "fee: %@ KAS" = "комиссия: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "Это навсегда удалит с этого устройства все сообщения в каждом выбранном чате. Это нельзя отменить.";
 "[Payment]" = "[Платёж]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Изменяет текст. Все увидят новую версию.";
 "Clear %@?" = "Очистить «%@»?";
 "Clear All Cache?" = "Очистить весь кэш?";
-"Clears the unread badge on this group." = "Убирает значок непрочитанного у этой группы.";
 "Copies the address to your clipboard." = "Копирует адрес в буфер обмена.";
 "Copies the name to your clipboard." = "Копирует имя в буфер обмена.";
 "Copies the text to your clipboard." = "Копирует текст в буфер обмена.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Даёт этому аккаунту ваше собственное имя.";
 "Hide Address" = "Скрыть адрес";
 "Invite this contact to a game on chain." = "Пригласить этот контакт на партию в блокчейне.";
-"KaChat Link" = "Ссылка KaChat";
 "Leave everything as it is." = "Оставить всё как есть.";
 "Leave your messages as they are." = "Оставить ваши сообщения как есть.";
 "Link" = "Ссылка";
 "Message them directly, one to one." = "Написать напрямую, один на один.";
-"Moves it back into your chats." = "Возвращает в ваши чаты.";
 "Mute User" = "Отключить уведомления от пользователя";
 "Nextcloud upload failed — sending on-chain instead" = "Не удалось загрузить в Nextcloud — отправляем через блокчейн";
-"No notification from this chat, whatever your app-wide setting says." = "Никаких уведомлений из этого чата, какой бы ни была общая настройка.";
-"No notification from this group, mentions included." = "Никаких уведомлений из этой группы, включая упоминания.";
 "No timer." = "Без часов.";
 "Node address copied." = "Адрес узла скопирован.";
-"Notifications from this chat resume." = "Уведомления из этого чата возобновятся.";
-"Notifications from this group resume, including mentions." = "Уведомления из этой группы возобновятся, включая упоминания.";
 "One minute each, plus one second a move." = "По одной минуте каждому, плюс одна секунда за ход.";
 "Open in Explorer" = "Открыть в обозревателе";
 "Open in K" = "Открыть в K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Подготовка...";
 "Private key copied. Clipboard will clear in 30s." = "Закрытый ключ скопирован. Буфер обмена очистится через 30 с.";
 "Public key copied" = "Открытый ключ скопирован";
-"Puts the unread badge back so you come across it again." = "Возвращает значок непрочитанного, чтобы вы снова на него наткнулись.";
 "Quotes this message above your reply." = "Цитирует это сообщение над вашим ответом.";
 "Re-fetching handshakes..." = "Повторная загрузка рукопожатий...";
 "Re-fetching payments..." = "Повторная загрузка платежей...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Убирает его из этого списка. Снова включить можно в разделе «Видимость адреса».";
 "Removes this account and its data from this device." = "Удаляет этот аккаунт и его данные с этого устройства.";
 "Removes this account and its local data from this device." = "Удаляет этот аккаунт и его локальные данные с этого устройства.";
-"Removes this chat and its messages from this device." = "Удаляет этот чат и его сообщения с этого устройства.";
-"Removes this group and its messages from this device." = "Удаляет эту группу и её сообщения с этого устройства.";
-"Reply to this message instead." = "Ответить на это сообщение вместо этого.";
 "Saves or shares the recording as a file." = "Сохраняет запись как файл или делится ею.";
 "Select Chats..." = "Выбрать чаты...";
 "Sends this message again." = "Отправляет это сообщение ещё раз.";
-"Shared File" = "Общий файл";
 "Signs out of this account. Wallet and message data stay on this device." = "Выход из этого аккаунта. Данные кошелька и сообщения остаются на этом устройстве.";
 "Silence" = "Без звука";
 "Start a group with the people you choose." = "Создать группу с выбранными вами людьми.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "Созданная транзакция не совпала с тем, что вы подтвердили, поэтому ничего не отправлено.";
 "The transaction couldn't be built. Nothing was sent." = "Не удалось создать транзакцию. Ничего не отправлено.";
 "This address needs a little KAS for the network fee." = "Этому адресу нужно немного KAS для комиссии сети.";
-"This address on the Kaspa explorer." = "Этот адрес в обозревателе Kaspa.";
 "This address's key isn't available on this phone." = "Ключ этого адреса недоступен на этом телефоне.";
 "Total KAS" = "Всего KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Цена за монету";
 "Quantity" = "Количество";
 "Registered" = "Зарегистрирован";
-"Remove Cold Storage Account" = "Удалить аккаунт холодного хранилища";
 "Scan" = "Сканировать";
 "Scan Signed Transaction" = "Сканировать подписанную транзакцию";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Отсканируйте или вставьте kpub, экспортированный с вашего устройства KasSigner, чтобы отслеживать его баланс.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Записывается вместе со строкой, чтобы эту транзакцию можно было распознать при повторном добавлении.";
 "Portfolio Name" = "Название портфеля";
 "Reorder Portfolios" = "Изменить порядок портфелей";
-"This is your only portfolio, so it can't be deleted or reordered." = "Это ваш единственный портфель, поэтому его нельзя удалить или переместить.";
 "Only the name changes. Transactions stay where they are." = "Меняется только название. Транзакции остаются на своих местах.";
 "Drag a portfolio to change the order its card appears in." = "Перетащите портфель, чтобы изменить порядок его карточки.";
 "Import failed. Check the CSV format" = "Ошибка импорта. Проверьте формат CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Отсканируйте это на вашем KasSigner";
 "Record a buy or a sell by hand." = "Внести покупку или продажу вручную.";
 "Track an address's balance as part of this portfolio." = "Отслеживать баланс адреса в составе этого портфеля.";
-"Import & Export" = "Импорт и экспорт";
 "Read transactions in from a file." = "Загрузить транзакции из файла.";
 "Write this portfolio's transactions out to a file." = "Сохранить транзакции этого портфеля в файл.";
 "Delete 1 Transaction?" = "Удалить 1 транзакцию?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Присоединиться";
-"Menu" = "Меню";
 "Record voice message" = "Записать голосовое сообщение";
 "Translate" = "Перевести";
 "Show Original" = "Показать оригинал";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Вызов";
 "Chat" = "Чат";
 "Checking the indexer..." = "Проверка индексатора...";
-"Close menu" = "Закрыть меню";
 "Close the composer with something written and you'll be offered a draft." = "Если закрыть редактор с написанным текстом, вам предложат сохранить черновик.";
 "Comments" = "Комментарии";
 "Connected, and it has this room's messages." = "Подключено, и в нём есть сообщения этой комнаты.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "Вы будете получать уведомления о новых сообщениях в этом публичном чате, даже когда приложение закрыто";
 "You're notified of new messages here while the app is open." = "Вы получаете уведомления о новых сообщениях здесь, пока приложение открыто.";
 "You're notified of new messages here, even when the app is closed." = "Вы получаете уведомления о новых сообщениях здесь, даже когда приложение закрыто.";
-"Your post" = "Ваш пост";
 "Your posts will show up here." = "Здесь появятся ваши посты.";
 "the Level %lld bot" = "бот уровня %lld";
 "· edited" = "· изменено";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Шахматный сервер недоступен. Ходы приходят из сети, и доска может немного отставать.";
 "Chess server unreachable. Showing what this phone has." = "Шахматный сервер недоступен. Показываем то, что есть на этом телефоне.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Шахматный сервер недоступен. Следим за сетью в поиске игроков, поэтому тот, кто присоединился, пока приложение было закрыто, может не отображаться.";
-"Choose your game" = "Выберите игру";
 "Claim win" = "Забрать победу";
 "Claiming…" = "Забираем…";
 "Climb the ladder" = "Поднимайтесь по лестнице";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Это не действительный kpub";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Убирает значок непрочитанных у этого публичного чата.";
-"No notifications from this public chat." = "Никаких уведомлений из этого публичного чата.";
-"Notifications from this public chat resume." = "Уведомления из этого публичного чата возобновятся.";
-"Removes this public chat from your chats." = "Убирает этот публичный чат из ваших чатов.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Если эти слова уже хранят вашу личность на другом адресе - имя .kachat или пополненный баланс для чатов, - выберите его здесь. Показаны только адреса с балансом или именами.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Адрес для депозита";
 "Status: %@" = "Статус: %@";
 "Swap failed" = "Обмен не удался";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "Покупка %@ KAS по %@ – выберите портфель, в который её добавить.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "Продажа %@ KAS по %@ – выберите портфель, в который её добавить.";
 "Destination tag (optional)" = "Тег назначения (необязательно)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Только если он нужен адресу получения, как на большинстве бирж. Без него биржа не сможет зачислить ваши монеты.";
 "Amount to Send" = "Сумма к отправке";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Искать в более старых постах";
 "%lld read" = "Прочитано: %lld";
 "followed you" = "подписался(-ась) на вас";
-"tipped your post" = "отправил(а) чаевые за ваш пост";
 "Bold" = "Жирный";
 "Italic" = "Курсив";
 "Underline" = "Подчёркнутый";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Чат без звука.";
 "Group silenced." = "Группа без звука.";
 "Notifications on." = "Уведомления включены.";
-"Accounts" = "Аккаунты";
 "Add Another Account" = "Добавить другой аккаунт";
 "Add Another Account?" = "Добавить другой аккаунт?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "Откроется экран аккаунтов, где можно создать или импортировать аккаунт. Этот аккаунт останется сохранённым на телефоне.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "Как работает созданная вами комната";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Любой, кто введёт то же имя, попадёт в ту же комнату. У неё нет владельца и приглашений.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Её историю не хранит ни один индексатор. K читает её из сети Kaspa, пока комната открыта, и хранит на телефоне.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Пока K закрыт, уведомлений нет. С включённым колокольчиком K уведомляет только пока открыт.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Всё сказанное там публично: любой может прочитать это в сети Kaspa.";
 "Create Room" = "Создать комнату";
 "Name Your Room" = "Назовите комнату";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Комната, которую хранит индексатор. Вы её добавили, и писать в ней может любой в K.";
 "K Explorer" = "Обозреватель K";
 "An address holding Kaspa stays on the list." = "Адрес с Kaspa остаётся в списке.";
-"Remove Account" = "Удалить аккаунт";
 "kpub QR" = "QR kpub";
 "Alerts On" = "Уведомления вкл.";
 "Alerts Off" = "Уведомления выкл.";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Для этой отправки нужно UTXO: %lld, но KasSigner поддерживает не более %lld входов в транзакции. Отправьте меньшую сумму или сначала объедините этот адрес.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Для тестовой сети нет индексатора постов. Выключите тестовую сеть в Настройки > Дополнительно, чтобы читать и публиковать в основной сети.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Сервер постов не отвечает. Показаны сохранённые посты и новые из сети.";
-"Opens Posts, where everyone's posts are." = "Открывает посты, где публикуют все.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Посты, публичные чаты и шахматы тоже читаются с этого индексатора.";
 "No K backup was found on this Nextcloud server." = "На этом сервере Nextcloud не найдена резервная копия K.";
 "That file isn't a K contacts export." = "Этот файл не является экспортом контактов K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Удалить обмены (%lld)?";
-"Selected" = "Выбрано";
-"Not Selected" = "Не выбрано";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "Что вы хотите купить?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Открыт";
 "This gift isn't there any more. It may have been opened or gone back." = "Этого подарка больше нет. Возможно, его открыли или он вернулся.";
 "Sign in again to do this." = "Для этого войдите снова.";
-"Your gift came back" = "Ваш подарок вернулся";
 "How long do they have to open it?" = "Сколько времени есть, чтобы открыть?";
 "Choose a Date" = "Выбрать дату";
 "Gift Link" = "Ссылка на подарок";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Снова ваш";
 "Your Gift Is Ready" = "Ваш подарок готов";
 "Not opened by %@, it's yours again." = "Если его не откроют до %@, он снова ваш.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Он останется в разделе Kaspa Hub > Covenants > Подарки Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "Он останется в разделе Кошелёк > Covenants > Подарки Kaspa.";
 "Whoever Opens It First" = "Кто откроет первым";
 "A QR code or link anyone can open. Yours again if they don't." = "QR-код или ссылка, которую может открыть любой. Иначе подарок снова ваш.";
 "%@ Wait" = "Ожидание: %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Задайте правило для части своих Kaspa. Его соблюдает сама сеть Kaspa, и обойти его не может никто. Даже вы.";
 "Waiting Period" = "Период ожидания";
-"A send waits before it leaves, so you have time to cancel it." = "Перевод ждёт, прежде чем уйти, и его можно успеть отменить.";
 "Covenants" = "Covenants";
 "On Hold" = "Ожидают";
 "Your Waiting Periods" = "Ваши периоды ожидания";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "Для Kaspa, которые вы не собираетесь трогать.";
 "How long should every send wait?" = "Сколько должен ждать каждый перевод?";
 "Leaves %@" = "Уйдёт: %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Передумали? Отмените его до этого в разделе Kaspa Hub > Covenants. После этого K отправит его, когда будет открыт, и напомнит вам.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Передумали? Отмените его до этого в разделе Кошелёк > Covenants. После этого K отправит его, когда будет открыт, и напомнит вам.";
 "Send at least %@." = "Отправьте не меньше %@.";
 "Leave at least %@, or send everything." = "Оставьте не меньше %@ или отправьте всё.";
 "This is more than this rule holds." = "Это больше, чем лежит под этим правилом.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ на пути к %2$@.";
 "Your send can leave now" = "Ваш перевод может уйти";
 "Open K for a moment and %1$@ goes to %2$@." = "Откройте K на минуту, и %1$@ уйдут к %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ ожидают отправки для %2$@, и начато это не на этом телефоне. Не вы? Отмените в разделе Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ ожидают отправки для %2$@, и начато это не на этом телефоне. Не вы? Отмените в разделе Кошелёк > Covenants.";
 "A send was started" = "Начат перевод";
 "Add at least %@." = "Добавьте не меньше %@.";
 "Putting It on Hold" = "Ставим на ожидание";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Сначала он ждёт: %@. Пока он не ушёл, его можно отменить в разделе Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Сначала он ждёт: %@. Пока он не ушёл, его можно отменить в разделе Кошелёк > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "После этого отправить их можно только через «Covenants», и всегда с ожиданием. Это касается и вас.";
 
 "Couldn't reach the network. Try again in a moment." = "Не удалось связаться с сетью. Попробуйте ещё раз чуть позже.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ дарит Kaspa тем, кто только пришёл в K. Они просят, вы решаете.";
 "%@ waiting to be opened" = "%@ ждут, пока их откроют";
 "%d Given" = "Подарено: %d";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Ссылка или QR-код с Kaspa внутри. Получит тот, кто откроет первым.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "Ссылка, которая не заканчивается, для вашего профиля или любого места, где вы публикуете. Новичок в K нажимает на неё, создаёт аккаунт и просит у вас подарок. Вы видите каждый запрос и решаете, кому отправить Kaspa. Ничего не оплачивается, пока вы не скажете.";
-"A permanent link for others to request a gift from you." = "Постоянная ссылка, по которой другие могут попросить у вас подарок.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "Постоянная ссылка, по которой другие могут попросить у вас подарок. Ждут вас: %d.";
 "A request pot's owner took its Kaspa out. Only they can." = "Владелец фонда запросов забрал из него Kaspa. Это может сделать только он.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "Сообщение и адрес запроса запечатаны так, что прочитать их можете только вы. В сети любой видит, что ваш фонд оплатил запрос, но не видит, кто просил и что написал.";
 "About %@ requests" = "Около %@ запросов";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Просили раньше";
 "Couldn't Do That" = "Не удалось";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Создайте новый аккаунт, чтобы попросить подарок. Просить могут только совсем новые аккаунты.";
-"Create or View Your Gift Request Link" = "Создать или посмотреть ссылку для запроса подарка";
-"Delete All" = "Удалить все";
-"Delete All Ignored Requests?" = "Удалить все игнорируемые запросы?";
-"Each gift shows here until it's opened, or yours again." = "Каждый подарок остаётся здесь, пока его не откроют или он снова не станет вашим.";
 "For your bio. You decide who gets a gift." = "Для вашего профиля. Вы решаете, кто получит подарок.";
-"Gift" = "Подарить";
-"Gift Anyway" = "Всё равно подарить";
 "Gift Request" = "Запрос подарка";
 "Gift Request Link" = "Ссылка для запроса подарка";
 "Gift Request Pot" = "Фонд запросов подарков";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Подарено";
 "Gifted %@" = "Подарено: %@";
 "Gifting" = "Дарение";
-"Gifts You've Given" = "Ваши подарки";
-"Has History" = "Есть история";
 "How Gift Requests Work" = "Как работают запросы подарков";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "Если %@ отправит вам Kaspa, он придёт на ваш Адрес для чата, и вы получите уведомление. Больше ничего делать не нужно.";
 "If Someone Abuses It" = "Если кто-то злоупотребляет";
 "Ignore" = "Игнорировать";
-"Ignore This Request?" = "Игнорировать этот запрос?";
 "Ignored" = "Игнорируется";
 "Lots of people are asking right now. Try again in a minute." = "Сейчас просит очень много людей. Попробуйте ещё раз через минуту.";
 "New Account" = "Новый аккаунт";
 "New to K? Ask them for a gift." = "Впервые в K? Попросите у них подарок.";
 "No Server" = "Нет сервера";
-"No requests waiting. Share your link to get some." = "Нет ожидающих запросов. Поделитесь ссылкой, чтобы получить их.";
-"Nobody gifted yet. Who you gift shows here." = "Пока никому не дарили. Здесь будет видно, кому вы дарите.";
-"None Yet" = "Пока нет";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Ничего не игнорируется. Запросы, которые вы проигнорируете, появятся здесь, и вы всё равно сможете сделать подарок.";
 "Only %@ can read it, with your new address." = "Прочитать его с вашим новым адресом может только %@.";
 "Only Brand-New Accounts" = "Только совсем новые аккаунты";
 "Pays each request's fee. The rest only ever comes back to you." = "Оплачивает комиссию каждого запроса. Остальное может вернуться только к вам.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Выберите «Подарить» в запросе, укажите, с какого из ваших адресов отправить и сколько, и смахните вверх для отправки. Подарок уходит сразу на их Адрес для чата, без ссылки, и они получают уведомление. Или выберите «Игнорировать»: им ничего не сообщат, и вы всё равно сможете сделать подарок позже.";
 "Privacy" = "Конфиденциальность";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Разместите её в профиле или покажите. Новичок сканирует её, создаёт аккаунт K и просит у вас подарок.";
 "QR Code" = "QR-код";
-"Receive a Kaspa Gift" = "Получить подарок Kaspa";
 "Request Pot" = "Фонд запросов";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "Запросы идут по сети Kaspa, а не через сервер K. K читает ваш фонд из сети, а его историю из публичного API обозревателя Kaspa, которое может запустить любой. Когда K закрыт, push-служба K сообщает вам о новом запросе: она следит за адресом вашего фонда и больше ни за чем.";
 "Say hi (optional)" = "Поздоровайтесь (необязательно)";
-"Scan or paste a gift someone gave you." = "Отсканируйте или вставьте подарок, который вам сделали.";
-"Send a Kaspa Gift" = "Отправить подарок Kaspa";
-"Someone New" = "Новичок";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Новичок попросил подарок через фонд запросов, который оплатил комиссию сети. Заметка запечатана для владельца фонда; остальное в фонде остаётся.";
-"Someone new asked you for a gift." = "Новичок попросил у вас подарок.";
 "Take Everything Out?" = "Забрать всё?";
 "Take It Out" = "Забрать";
 "Taken Out of Request Pots" = "Забрано из фондов запросов";
 "Taken Out of a Request Pot" = "Забрано из фонда запросов";
 "Taking Out…" = "Забираем…";
 "The Request Pot" = "Фонд запросов";
-"They aren't told. It moves to Ignored, where you can still gift them." = "Им ничего не сообщат. Запрос переходит в «Игнорируется», где вы всё равно сможете сделать подарок.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "Они навсегда исчезнут из этого списка. Если человек попросит снова, он появится как новый запрос.";
 "This is your own gift request link." = "Это ваша собственная ссылка для запроса подарка.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "Это ваша собственная ссылка для запроса подарка. Новичок, нажавший на неё, может попросить у вас подарок.";
 "This link isn't accepting requests right now." = "Эта ссылка сейчас не принимает запросы.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "Ждём очереди: фонд принимает один запрос в минуту. Держите K открытым.";
 "What Someone New Does" = "Что делает новичок";
 "What You See" = "Что вы видите";
-"What do you want to do?" = "Что вы хотите сделать?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "Вы уже просили подарок у %@. Если они отправят вам Kaspa, он придёт на ваш Адрес для чата.";
 "You've already asked for a gift with this link." = "Вы уже просили подарок по этой ссылке.";
-"Your Gift Request Link" = "Ваша ссылка для запроса подарка";
-"Your Link" = "Ваша ссылка";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Ваш фонд пуст, поэтому ваша ссылка не принимает запросы. Добавьте Kaspa, чтобы открыть её снова.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Kaspa из вашего фонда уйдёт на ваш Адрес для чата, и ваша ссылка перестанет принимать запросы, пока вы снова не добавите Kaspa.";
 "Your message is too long. Make it shorter and try again." = "Ваше сообщение слишком длинное. Сократите его и попробуйте снова.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K не смог прочитать записи этого телефона. Разблокируйте телефон и попробуйте снова.";
-"Gift Request Sent" = "Запрос подарка отправлен";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "Ваш запрос подарка отправлен. Если вам пришлют Kaspa, вы получите уведомление.";
 "K couldn't check your account just now. Check your connection and try again." = "K не смог проверить ваш аккаунт. Проверьте соединение и попробуйте снова.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "Ваш запрос уйдёт через %@, когда подойдёт очередь фонда. Держите K открытым, иначе он уйдёт при следующем открытии K.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "Эта ссылка принимает один запрос раз в 10 минут. Следующая очередь через %@: попросите сейчас, и запрос уйдёт тогда.";
 "Waiting for Its Turn…" = "Ждёт своей очереди…";
 "Asking…" = "Запрашиваем…";
 "%@ opened your gift." = "%@ открыл(а) ваш подарок.";
 "Someone opened your gift." = "Кто-то открыл ваш подарок.";
 "Remove Cold Storage Account?" = "Удалить аккаунт холодного хранилища?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "Они нажимают на вашу ссылку, устанавливают K и создают аккаунт. K предлагает попросить у вас подарок в начале работы, при желании с короткой запиской. Для запроса Kaspa не нужен. Фонд принимает один запрос раз в 10 минут, поэтому запросу, возможно, придётся ждать своей очереди; K ведёт отсчёт.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "В каждом запросе видны новый адрес, имя пользователя (если есть), сообщение и время запроса. Каждый запрос подписан адресом, который в нём указан, поэтому никто не может просить от чужого имени. Метки помогают решить: Новый аккаунт или Есть история, Имя пользователя и Просили раньше, если тот же человек или телефон уже просил.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "У новичка нет Kaspa, а каждый запрос требует небольшой комиссии сети. Её оплачивает ваш фонд, примерно 0,001–0,002 KAS за запрос, один запрос раз в 10 минут. K хранит ваш фонд одной монетой. Правила фонда обеспечивает сама сеть Kaspa: всё, что не потрачено на комиссии, может вернуться только к вам, поэтому никто не может это забрать, даже с вашей ссылкой. Пополняйте его в любое время или забирайте оттуда. Пока в нём есть Kaspa, ваша ссылка принимает запросы; когда он пуст, ссылка сообщает, что сейчас не принимает запросы.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "Программа может отправлять поддельные запросы, но никогда не сможет забрать Kaspa: каждый подарок решаете вы. Худшее, что она может, — заполнить ваш список и потратить часть фонда на комиссии, не больше около 0,36 KAS в сутки, ведь фонд оплачивает один запрос раз в 10 минут не дороже 0,0025 KAS. Держите фонд небольшим и пополняйте его. Заберите свой Kaspa из фонда в любой момент, и ваша ссылка перестанет принимать запросы.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "Они нажимают на вашу ссылку, устанавливают K и создают аккаунт. K предлагает попросить у вас подарок в начале работы, при желании с короткой запиской. Для запроса Kaspa не нужен. Фонд принимает до 5 запросов подряд, а затем примерно по одному раз в 2 минуты, поэтому запросу, возможно, придётся ждать своей очереди; K ведёт отсчёт.";
 "A Kaspa Gift Is Waiting" = "Вас ждёт подарок в Kaspa";
 "You're Invited to K" = "Вас пригласили в K";
 "Ask %@ for a Gift" = "Попросить подарок у %@";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Всё ещё проверяем. Если ничего не изменится, проверьте подключение.";
 "Tap to Manage Addresses" = "Нажмите, чтобы управлять адресами";
 "Sending your gift request…" = "Отправляем запрос подарка…";
-"Gift request sent" = "Запрос подарка отправлен";
 "Your gift request goes out the next time you open K." = "Запрос подарка уйдёт, когда вы снова откроете K.";
 "Request your gift in %@" = "Запрос подарка через %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K не удалось создать новый адрес для этого подарка, поэтому ничего не отправлено. Выберите другое время.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Чтобы хранить историю, комнате нужен индексатор. Укажите его в сведениях о комнате, и все, кто использует тот же, увидят одну и ту же историю.";
 "No notifications while K is closed." = "Пока K закрыт, уведомлений нет.";
 "Want a new room in the default list everyone can join? Ask %@." = "Хотите новую комнату в общем списке, куда может зайти каждый? Спросите %@.";
-"Share Your Referral Link" = "Поделиться реферальной ссылкой";
 "Your link takes its next request in %@." = "Ваша ссылка примет следующий запрос через %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "У новичка нет Kaspa, а каждому запросу нужна небольшая сетевая комиссия. Её платит ваша копилка — примерно 0,001–0,002 KAS за запрос. Она принимает до 5 запросов подряд, а затем примерно по одному раз в 2 минуты. K держит копилку не более чем в 5 монетах. Её правила соблюдает сама сеть Kaspa: всё, что не ушло на комиссии, может вернуться только к вам, поэтому никто не заберёт это даже с вашей ссылкой. Пополняйте её или выводите средства когда угодно. Пока в ней есть Kaspa, ссылка принимает запросы; когда она пуста, ссылка сообщает, что сейчас запросы не принимаются.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Программа может присылать поддельные запросы, но никогда не сможет забрать Kaspa: каждый подарок решаете вы. Худшее, что она может, — заполнить ваш список и потратить часть копилки на комиссии, не больше примерно 1,8 KAS в день. Держите копилку небольшой и пополняйте её. Если ссылку заваливают спамом, нажмите «Вывести»: ссылка перестанет принимать запросы, пока вы снова не добавите Kaspa.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "Вы попросили подарок.";
 "Send a Gift" = "Отправить подарок";
 "Your Referral Link" = "Ваша реферальная ссылка";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Каждый запрос приходит в Чаты как сообщение от того, кто попросил, с тем, что он написал. Каждый подписан адресом, который в нём указан, поэтому никто не может просить от чужого имени. Строка на нём помогает решить: Новый аккаунт, его имя пользователя и Уже просил, если тот же человек или тот же телефон просил раньше.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Каждый запрос приходит в «Запросы на переписку и подарки» как сообщение от того, кто попросил, с тем, что он написал. Каждый подписан адресом, который в нём указан, поэтому никто не может просить от чужого имени. Строка на нём помогает решить: Новый аккаунт, его имя пользователя и Уже просил, если тот же человек или тот же телефон просил раньше.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Нажмите «Отправить подарок» на запросе, выберите, с какого из ваших адресов и сколько, затем смахните вверх, чтобы отправить. Он появится в вашем чате с этим человеком. Или нажмите «Игнорировать»: ему не сообщат, и вы всё ещё сможете отправить ему Kaspa позже.";
 "This request couldn't go out. Ask again from the link." = "Этот запрос не удалось отправить. Попросите ещё раз по ссылке.";
 "Message & Gift Requests" = "Запросы на переписку и подарки";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Пригласил(а) вас в K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "Обычный адрес Kaspa.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Когда кто-то лайкает, отвечает на ваши посты или делится ими, или в ваш кошелёк приходит Kaspa, это появится здесь.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Обмен использует сервис, которым K не управляет. Прочитайте и примите его условия, прежде чем продолжить.";
-"Pay with another coin, like Bitcoin or USDT." = "Заплатите другой монетой, например Bitcoin или USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Правила для ваших Kaspa, которые соблюдает сама сеть Kaspa, поэтому их никто не обойдёт.";
-"Send Kaspa or a Kaspa Gift." = "Отправьте Kaspa или подарок Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Отправьте Kaspa, kUSDT или подарок Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ отправил(а) вам подарок Kaspa.";
 "That name is K's own. Pick another." = "Это имя занято самим K. Выберите другое.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Где K проверяет ваши kUSDT. Каждая монета из списка сверяется с узлом Kaspa, прежде чем учитываться. Оставьте пустым, чтобы использовать значение по умолчанию для этой сети.";
 "Shown for kUSDT" = "Показан для kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Этот адрес есть в вашем списке kUSDT, поэтому он остаётся здесь. Сначала скройте его в «Управление kUSDT».";
-"Send Dollars" = "Отправить доллары";
-"Which stablecoin are you sending?" = "Какой стейблкоин вы отправляете?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Не отправляйте сюда kUSDT: Cold Storage не может его перемещать.";
 "Open Trestly" = "Открыть Trestly";
 "Which address should Trestly use?" = "Какой адрес использовать в Trestly?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Бот: %@";
 "Claim, buy and sell usernames." = "Занимайте, покупайте и продавайте имена пользователей.";
 "Kaspa based websites." = "Сайты на базе Kaspa.";
-"Received %@ on %@" = "Получено %@ на %@";
 "Balance increased by %@ on %@" = "Баланс %2$@ вырос на %1$@";
 "Theme" = "Тема";
 "Light" = "Светлая";
 "Dark" = "Тёмная";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "Перейти к последнему сообщению";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Нравится";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Не нравится";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Закладка";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Установите код-пароль на этом iPhone (Настройки > Face ID и код-пароль), чтобы входить с биометрией для входа в аккаунт, или отключите её в Настройках приложения > Безопасность.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "Используйте wss://. Незашифрованные подключения разрешены только в вашей собственной сети.";
+"Pinned Node" = "Закреплённый узел";
+"Not Used" = "Не используется";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K не смог использовать закреплённый узел %@ и ищет узлы сам. Выберите узел снова в настройках подключения.";
+"Failing" = "Сбой";
+"Not Registered" = "Не зарегистрировано";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud больше не принимает пароль приложения K, поэтому автоматическая синхронизация остановлена. Отключитесь, затем подключитесь снова с новым паролем приложения.";
+"Couldn't check for a backup: %@" = "Не удалось проверить наличие резервной копии: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Ваш сервер Nextcloud не разрешает публичные ссылки, поэтому файлом нельзя поделиться в чате. Попросите администратора включить общий доступ по ссылке.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Хранилище Nextcloud заполнено. Освободите там место и попробуйте снова.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "Вы уже получаете %@. Ход процесса — в разделе «Имена в процессе получения».";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Другое изменение этой группы ещё отправляется. Попробуйте снова, когда оно завершится.";
+"%lld member(s) didn't get the new photo." = "Новое фото не дошло до участников: %lld.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Не удалось загрузить историю этой комнаты.";
+"Nextcloud upload failed." = "Не удалось загрузить в Nextcloud.";
+"Retry Upload" = "Повторить загрузку";
+"Send the first %@ on chain" = "Отправить первые %@ в блокчейн";
+"The price is out of date." = "Цена устарела.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "Вы не вступите в эту группу. Ваш ответ уйдёт небольшой зашифрованной транзакцией.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Не удалось убрать местоположение из этого GIF, поэтому он не загружен. При отправке он уйдёт в блокчейн.";
+"Offline: showing saved posts" = "Нет сети: показаны сохранённые посты";
+"Not delivered" = "Не доставлено";
+"Resend" = "Отправить снова";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Обмен на другие криптовалюты доступен только в mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Пул Trestly принимает вашу сделку. Не закрывайте K; это может занять минуту-другую.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "на %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K не удалось составить запрос к ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW сейчас получает слишком много запросов. Попробуйте снова через минуту.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW временно недоступен. Попробуйте снова через несколько минут.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW сейчас не предлагает эту пару. Попробуйте другую монету.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "Эта сумма вне диапазона, который ChangeNOW принимает для этой пары. Попробуйте другую сумму.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW сообщает, что этот адрес недействителен для этой монеты. Проверьте его и попробуйте снова.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW сейчас не удалось это выполнить. Попробуйте снова чуть позже.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K не может торговать с адреса такого типа.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Ваша последняя сделка с этого адреса не получила ответа и ещё может пройти. Проверьте историю адреса. K снова примет сделки с него, как только та появится в сети, или примерно через %lld мин.";
+"K couldn't unlock this address's key." = "K не удалось разблокировать ключ этого адреса.";
+"Trestly's pool code gave no result." = "Код пула Trestly не дал результата.";
+"You declined in K. Nothing was sent." = "Вы отказались в K. Ничего не отправлено.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Код пула Trestly остановился, не сообщив, ушла ли сделка.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Пулу Trestly не удалось провести эту сделку. Ничего не отправлено.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "Не удалось связаться с ChangeNOW. Последняя проверка: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Не удалось получить котировку. Попробуйте ещё раз.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Не удалось подготовить это фото.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Портфель не смог прочитать сохранённые записи, поэтому ваше изменение ещё не сохранено. Разблокируйте телефон и попробуйте снова.";
+"Show passphrase" = "Показать парольную фразу";
+"Hide passphrase" = "Скрыть парольную фразу";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// или wss://";
+"Checking sender…" = "Проверка отправителя…";
+"Sender not verified" = "Отправитель не подтверждён";
+"Couldn't read the network's progress. Try again in a moment." = "Не удалось узнать состояние сети. Попробуйте ещё раз через минуту.";

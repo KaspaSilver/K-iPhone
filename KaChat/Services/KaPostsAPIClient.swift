@@ -24,6 +24,11 @@ final class KaPostsAPIClient: ObservableObject {
     static let shared = KaPostsAPIClient()
     private init() {}
 
+    /// The last page read came from what's saved on the phone (offline, or the indexer down), not
+    /// the indexer: screens say so instead of showing it as live (audit 2026-12-10-5 L6). A live
+    /// page turns it off.
+    @Published private(set) var servingSavedPages = false
+
     /// The indexer's clock less the phone's (seconds), from its last answer's Date header, and
     /// when that answer came (`indexerAwareNow`, audit 2026-12-01-2 L15).
     private var indexerClock: (offset: TimeInterval, at: Date)?
@@ -508,6 +513,7 @@ final class KaPostsAPIClient: ObservableObject {
             let decoded = try await Self.decodeOffMain(T.self, from: data)
             health.noteAnswered()
             if let pageKey { KaPostsPageCache.save(data, key: pageKey) }
+            if servingSavedPages { servingSavedPages = false }
             return decoded
         } catch {
             // The indexer answered, with something this build can't read: no outage.
@@ -517,8 +523,11 @@ final class KaPostsAPIClient: ObservableObject {
     }
 
     private func savedPage<T: Decodable>(_ key: String?) async -> T? {
-        guard let key, let data = await KaPostsPageCache.load(key: key) else { return nil }
-        return try? await Self.decodeOffMain(T.self, from: data)
+        guard let key, let data = await KaPostsPageCache.load(key: key),
+              let page = try? await Self.decodeOffMain(T.self, from: data) else { return nil }
+        // served from the phone, not live (audit 2026-12-10-5 L6)
+        if !servingSavedPages { servingSavedPages = true }
+        return page
     }
 
     /// Whether the indexer answers. A placeholder key, since the answer isn't read for anyone.
@@ -936,9 +945,6 @@ enum KaPostsProtocol {
     /// The options field: each option base64 (no `,` or `:` in the alphabet), comma-joined.
     static func pollOptionsCSV(_ options: [String]) -> String {
         options.map { b64($0) }.joined(separator: ",")
-    }
-    static func pollOptions(fromCSV csv: String) -> [String] {
-        csv.split(separator: ",").map { Data(base64Encoded: String($0)).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
     }
 
     /// The on-chain record behind one post id, read straight off the transaction payload.
@@ -1859,6 +1865,26 @@ final class KaPostsNotificationService {
         return "kaposts_notifications_last_seen_\(address)"
     }
 
+    /// The ids of the notifications polls have already read, per wallet, newest last (audit
+    /// 2026-12-10-3 L9): the timestamp cursor alone never counted an action the indexer listed
+    /// late, under a newer one already seen.
+    private func seenIdsKey(forLastSeenKey key: String) -> String { key + "_ids" }
+    /// The cursor the id list was last written against: a build that moves the cursor without the
+    /// list (an older one after a downgrade) leaves them apart, and the list then isn't trusted
+    /// until a poll writes both again (audit 2026-12-10-5 L2).
+    private static func seenIdsCursorKey(forLastSeenKey key: String) -> String { key + "_ids_cursor" }
+    private static let maxSeenIds = 500
+
+    /// Delete Account: the cursor, the id list and its stamp go with the account (audit 2026-12-10-5 L2).
+    static func removeSeenState(forWallet address: String) {
+        let key = "kaposts_notifications_last_seen_\(address)"
+        for name in [key, key + "_ids", seenIdsCursorKey(forLastSeenKey: key)] {
+            UserDefaults.standard.removeObject(forKey: name)
+        }
+    }
+    /// How far under the timestamp cursor a late-listed action still counts: the banner window.
+    private static let lateListedWindowSeconds: Double = bannerMaxAgeSeconds
+
     func start() {
         // No KaPost indexer on this network (testnet): nothing to poll.
         guard KaPostsAPIClient.hasIndexer else { return }
@@ -1945,6 +1971,11 @@ final class KaPostsNotificationService {
         let current = (UserDefaults.standard.object(forKey: key) as? NSNumber)?.int64Value ?? 0
         if timestamp > current {
             UserDefaults.standard.set(NSNumber(value: timestamp), forKey: key)
+            // the id list still matches the cursor this build moved (audit 2026-12-10-5 L2)
+            let stampKey = Self.seenIdsCursorKey(forLastSeenKey: key)
+            if (UserDefaults.standard.object(forKey: stampKey) as? NSNumber)?.int64Value == current {
+                UserDefaults.standard.set(NSNumber(value: timestamp), forKey: stampKey)
+            }
         }
     }
 
@@ -1977,23 +2008,54 @@ final class KaPostsNotificationService {
             if settings.notificationMode == .remotePush,
                UIApplication.shared.applicationState != .active { return }
             guard let newest = notifications.map(\.timestamp).max() else { return }
+            let idsKey = seenIdsKey(forLastSeenKey: key)
+            let stampKey = Self.seenIdsCursorKey(forLastSeenKey: key)
+            let savedIds = UserDefaults.standard.array(forKey: idsKey) as? [String]
+            // Every id read this time joins the seen list (newest 500), whatever is counted below.
+            func rememberIds() {
+                var ids = savedIds ?? []
+                let known = Set(ids)
+                ids.append(contentsOf: notifications.map(\.id).filter { !$0.isEmpty && !known.contains($0) })
+                if ids.count > Self.maxSeenIds { ids.removeFirst(ids.count - Self.maxSeenIds) }
+                UserDefaults.standard.set(ids, forKey: idsKey)
+            }
+            // The cursor and the stamp saying the id list was written against it (audit 2026-12-10-5 L2).
+            func saveCursor(_ value: Int64) {
+                UserDefaults.standard.set(NSNumber(value: value), forKey: key)
+                UserDefaults.standard.set(NSNumber(value: value), forKey: stampKey)
+            }
             guard let lastSeen = (UserDefaults.standard.object(forKey: key) as? NSNumber)?.int64Value else {
                 // First run for this wallet: baseline silently instead of replaying history.
-                UserDefaults.standard.set(NSNumber(value: newest), forKey: key)
+                rememberIds()
+                saveCursor(newest)
                 return
+            }
+            // Trusted only when written against this very cursor: else the cursor alone, this once
+            // (audit 2026-12-10-5 L2).
+            let storedIds = (UserDefaults.standard.object(forKey: stampKey) as? NSNumber)?.int64Value == lastSeen ? savedIds : nil
+            // Newer than the cursor, or a late-listed action under it within the banner window
+            // whose id no poll has read (audit 2026-12-10-3 L9). With no id list yet (the first
+            // poll of this build), the cursor alone, so nothing counts twice.
+            let seenIds = Set(storedIds ?? [])
+            let lateFloorMs = Self.milliseconds(lastSeen) - Self.lateListedWindowSeconds * 1000
+            func isUnseen(_ notification: KaPostsAPIClient.KNotification) -> Bool {
+                if notification.timestamp > lastSeen { return storedIds == nil || !seenIds.contains(notification.id) }
+                guard storedIds != nil, !notification.id.isEmpty, !seenIds.contains(notification.id) else { return false }
+                return Self.milliseconds(notification.timestamp) >= lateFloorMs
             }
             // Per-type toggles (Settings > Notifications > KaPosts): disabled kinds are
             // dropped HERE, after lastSeen already advanced past them above - silently
             // skipped for good, never counted later.
             let fresh = KaPostsAPIClient.oneRowPerAction(notifications).filter {
-                $0.timestamp > lastSeen &&
+                isUnseen($0) &&
                 settings.shouldNotifyKaPostsAction(contentType: $0.contentType, voteType: $0.voteType)
             }
+            rememberIds()
             guard !fresh.isEmpty else {
-                UserDefaults.standard.set(NSNumber(value: max(newest, lastSeen)), forKey: key)
+                saveCursor(max(newest, lastSeen))
                 return
             }
-            UserDefaults.standard.set(NSNumber(value: max(newest, lastSeen)), forKey: key)
+            saveCursor(max(newest, lastSeen))
             // The bell's unseen count: what arrived, less your own actions and hidden people.
             // Nothing is unseen while the notifications screen is open.
             let me = WalletManager.shared.currentWallet?.publicAddress

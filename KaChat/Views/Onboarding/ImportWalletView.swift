@@ -172,13 +172,14 @@ struct ImportWalletView: View {
                 advanceToPassphrase()
             } label: {
                 HStack {
-                    Image(systemName: "arrow.right.circle.fill")
+                    Image(systemName: "arrow.forward.circle.fill")
                     Text("Continue")
                 }
                 .frame(maxWidth: .infinity)
                 .padding()
                 .background(canImport ? Color.accentColor : Color.gray)
-                .foregroundColor(.white)
+                // black on the accent, white on the grey (audit 2026-12-10-3 L15)
+                .foregroundColor(canImport ? .black : .white)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             }
             .disabled(!canImport)
@@ -197,13 +198,8 @@ struct ImportWalletView: View {
                 try await commitImport(passphrase: passphrase)
             }
         }
-        .alert("Error", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: {
-            if let error = error {
-                Text(error)
-            }
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Error", $error)
     }
 
     /// Validates the phrase (incl. BIP39 checksum) up front so a mistake surfaces here rather than

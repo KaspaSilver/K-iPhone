@@ -19,6 +19,15 @@ final class ContactsManager: ObservableObject {
     /// first occurrence of an address, matching what `first(where:)` returned.
     private var contactsByAddress: [String: Contact] = [:]
 
+    /// The saved entries of `key` this build couldn't read, written back unchanged with every save (audit 2026-12-10-4 M1).
+    private var unreadableContacts: (key: String?, entries: [Data]) = (nil, [])
+
+    /// Saves `list` under `key` with that key's unreadable entries kept (audit 2026-12-10-4 M1).
+    private func writeContacts(_ list: [Contact], key: String) {
+        let kept = unreadableContacts.key == key ? unreadableContacts.entries : []
+        SavedList.save(list, keeping: kept, key: key, defaults: userDefaults)
+    }
+
     private func rebuildAddressIndex() {
         var index: [String: Contact] = [:]
         index.reserveCapacity(contacts.count)
@@ -99,11 +108,6 @@ final class ContactsManager: ObservableObject {
         saveDeletedAddresses()
     }
 
-    /// When `address` was deleted, in the indexer's block-time clock (ms), or nil if never.
-    func deletedAt(_ address: String) -> Int64? {
-        deletedAtByAddress[address]
-    }
-
     /// Whether activity mined at `blockTime` should be suppressed for `address`.
     ///
     /// A tombstone exists to stop a DELETED conversation silently coming back when the indexer
@@ -133,10 +137,6 @@ final class ContactsManager: ObservableObject {
     /// any device (fresh install included) skips chats the user deleted.
     var deletedAddressSnapshot: [String] {
         Array(deletedAddresses)
-    }
-
-    func balanceSompi(for address: String) -> UInt64? {
-        contactBalances[address]
     }
 
     func refreshBalance(for address: String, force: Bool = false) async {
@@ -214,6 +214,8 @@ final class ContactsManager: ObservableObject {
         guard let normalizedAddress = normalizeWalletAddress(walletAddress) else { return }
         let key = contactsKey(forNormalizedWalletAddress: normalizedAddress)
         userDefaults.removeObject(forKey: key)
+        // the copy set aside unreadable goes too (audit 2026-12-10-5 L3)
+        userDefaults.removeObject(forKey: key + "_unreadable")
         userDefaults.removeObject(forKey: deletedAddressesKey(forNormalizedWalletAddress: normalizedAddress))
         userDefaults.removeObject(forKey: deletedAtKey(forNormalizedWalletAddress: normalizedAddress))
         userDefaults.removeObject(forKey: deletedTxIdsKey(forNormalizedWalletAddress: normalizedAddress))
@@ -247,14 +249,18 @@ final class ContactsManager: ObservableObject {
             return
         }
 
-        if let scopedData = userDefaults.data(forKey: contactsKey),
-           let decodedContacts = try? JSONDecoder().decode([Contact].self, from: scopedData) {
-            let migrated = migrateLegacyDefaultAliases(decodedContacts, contactsKey: contactsKey)
+        // Read one entry at a time: an entry this build can't read is kept as it was and written
+        // back with every save, never dropped; a blob that isn't a list is set aside (audit 2026-12-10-4 M1).
+        unreadableContacts = (contactsKey, [])
+        if let scopedData = userDefaults.data(forKey: contactsKey) {
+            let saved = SavedList.read(Contact.self, from: scopedData, key: contactsKey, defaults: userDefaults)
+            unreadableContacts = (contactsKey, saved.unreadable)
+            let migrated = migrateLegacyDefaultAliases(saved.items, contactsKey: contactsKey)
             // Contacts of the other network (created for mainnet senders whose pushes reached
             // this account after a switch to testnet) are not this account's - drop them.
             let onNetwork = migrated.filter { NetworkType.isOnActiveNetwork($0.address) }
-            if onNetwork.count < migrated.count, let data = try? JSONEncoder().encode(onNetwork) {
-                userDefaults.set(data, forKey: contactsKey)
+            if onNetwork.count < migrated.count {
+                writeContacts(onNetwork, key: contactsKey)
                 AppLog.log("[ContactsManager] Removed %d contacts that belong to the other network",
                       migrated.count - onNetwork.count)
             }
@@ -284,11 +290,12 @@ final class ContactsManager: ObservableObject {
             return
         }
         if let legacyData = userDefaults.data(forKey: legacyContactsKey),
-           let decodedLegacy = try? JSONDecoder().decode([Contact].self, from: legacyData) {
-            let migrated = migrateLegacyDefaultAliases(decodedLegacy, contactsKey: nil)
+           let decodedLegacy = SavedList.decodeEach(Contact.self, from: legacyData) {
+            let migrated = migrateLegacyDefaultAliases(decodedLegacy.items, contactsKey: nil)
             contacts = sortContacts(migrated)
-            if let migratedData = try? JSONEncoder().encode(migrated) {
-                userDefaults.set(migratedData, forKey: contactsKey)
+            // unreadable legacy entries move with the rest (audit 2026-12-10-4 M1)
+            unreadableContacts = (contactsKey, decodedLegacy.unreadable)
+            if SavedList.save(migrated, keeping: decodedLegacy.unreadable, key: contactsKey, defaults: userDefaults) {
                 userDefaults.removeObject(forKey: legacyContactsKey)
             }
             return
@@ -313,8 +320,8 @@ final class ContactsManager: ObservableObject {
             didMigrate = true
             return updated
         }
-        if didMigrate, let contactsKey, let data = try? JSONEncoder().encode(migrated) {
-            userDefaults.set(data, forKey: contactsKey)
+        if didMigrate, let contactsKey {
+            writeContacts(migrated, key: contactsKey)
         }
         return migrated
     }
@@ -338,8 +345,8 @@ final class ContactsManager: ObservableObject {
             didClear = true
             return updated
         }
-        if didClear, let data = try? JSONEncoder().encode(cleared) {
-            userDefaults.set(data, forKey: contactsKey)
+        if didClear {
+            writeContacts(cleared, key: contactsKey)
             // The notification extension names senders from its own copy - refresh it too.
             scheduleSharedSync()
         }
@@ -442,12 +449,12 @@ final class ContactsManager: ObservableObject {
         let conversationMessages = ChatService.shared.conversations
             .first(where: { $0.contact.address == contact.address })?
             .messages ?? []
-        let newestSeen = conversationMessages.map { Int64($0.blockTime) }.max() ?? 0
+        let newestSeen = conversationMessages.map { Int64(clamping: $0.blockTime) }.max() ?? 0
         let deletedAt = newestSeen > 0 ? newestSeen : Int64(Date().timeIntervalSince1970 * 1000)
         deletedAtByAddress[contact.address] = deletedAt
         // The ids already ours at that instant, so a new transaction sharing it is recognisable.
         deletedTxIdsByAddress[contact.address] = Set(
-            conversationMessages.filter { Int64($0.blockTime) == deletedAt }.map(\.txId).filter { !$0.isEmpty }
+            conversationMessages.filter { Int64(clamping: $0.blockTime) == deletedAt }.map(\.txId).filter { !$0.isEmpty }
         )
         saveDeletedAddresses()
         // A deleted chat is no longer one you accepted: if they start a new one, it's a Message
@@ -464,6 +471,7 @@ final class ContactsManager: ObservableObject {
 
     func deleteAllContacts() {
         contacts.removeAll()
+        unreadableContacts = (nil, [])
         if let contactsKey = activeContactsKey {
             userDefaults.removeObject(forKey: contactsKey)
         } else {
@@ -576,6 +584,11 @@ final class ContactsManager: ObservableObject {
                     try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
                     continue
                 }
+                // not while K isn't in front: the turn waits (audit 2026-12-10 M8)
+                guard UIApplication.shared.applicationState == .active else {
+                    try? await Task.sleep(nanoseconds: 60_000_000_000)
+                    continue
+                }
                 await self.rescanProfiles()
             }
         }
@@ -602,12 +615,50 @@ final class ContactsManager: ObservableObject {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: key)
         var addresses = Set(activeContacts.map(\.address))
         addresses.formUnion(AddressBookManager.shared.entries.map(\.address))
+        guard !addresses.isEmpty else { return }
+        if KachatNamesService.isEnabled, await rescanProfilesInBatch(Array(addresses)) { return }
         for address in addresses {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return }
             await rescanProfile(address: address)
             // One at a time, with room between them: this runs alongside everything else.
             try? await Task.sleep(nanoseconds: 300_000_000)
         }
+    }
+
+    /// Everyone's profile in one request per 200 (`/identity/batch`), not one per contact (audit 2026-12-10 M8). The
+    /// social pictures are looked up afresh only where the profile's links changed; the rest come from the resolver's
+    /// cache (which asks again once its answer is old), and the pictures held get their conditional check as before.
+    /// False when the batch isn't served: the caller asks one by one.
+    private func rescanProfilesInBatch(_ addresses: [String]) async -> Bool {
+        let registry = KachatNamesRegistry.shared
+        var before: [String: (avatar: String?, banner: String?, bio: String?)] = [:]
+        for address in addresses {
+            let key = address.lowercased()
+            guard let links = registry.cachedIdentityWithoutLookup(for: key)?.profile else { continue }
+            before[key] = (links.avatar, links.banner, links.bio)
+        }
+        guard let found = await registry.refreshIdentities(addresses: addresses) else { return false }
+        let resolver = KachatSocialImageResolver.shared
+        for (address, identity) in found {
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active else { return true }
+            guard let links = identity.profile else { continue }
+            let old = before[address]
+            let linksChanged = old?.avatar != links.avatar || old?.banner != links.banner || old?.bio != links.bio
+            var pictures: [String] = []
+            if linksChanged {
+                let answers = await resolver.rescan([links.avatar, links.banner, links.bio])
+                if let link = links.avatar, let url = answers[link]?.avatar { pictures.append(url) }
+                if let link = links.banner, let url = answers[link]?.banner { pictures.append(url) }
+            } else {
+                if let url = resolver.profile(for: links.avatar, address: address, allowLookUp: true)?.avatar { pictures.append(url) }
+                if let url = resolver.profile(for: links.banner, address: address, allowLookUp: true)?.banner { pictures.append(url) }
+            }
+            guard !pictures.isEmpty else { continue }
+            await KNSProfileImageCacheControl.refreshIfChanged(pictures)
+            // room between them: this runs alongside everything else
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        return true
     }
 
     /// The on-chain profile (which links it uses) asked for again, each link's avatar, banner and
@@ -683,9 +734,8 @@ final class ContactsManager: ObservableObject {
             contacts = Array(contacts)
         }
 
-        if let contactsKey = activeContactsKey,
-           let data = try? JSONEncoder().encode(contacts) {
-            userDefaults.set(data, forKey: contactsKey)
+        if let contactsKey = activeContactsKey {
+            writeContacts(contacts, key: contactsKey)
         }
 
         // Sync contacts to shared container for notification extension

@@ -241,11 +241,6 @@ actor NodeRegistry {
         records[endpoint.key]
     }
 
-    /// Get a node record by key
-    func get(key: String) -> NodeRecord? {
-        records[key]
-    }
-
     /// Get all records
     func allRecords() -> [NodeRecord] {
         Array(records.values)
@@ -254,11 +249,6 @@ actor NodeRegistry {
     /// Get records filtered by state
     func records(inState state: NodeState) -> [NodeRecord] {
         records.values.filter { $0.state == state }
-    }
-
-    /// Get records that can handle an operation
-    func records(canHandle op: OperationClass) -> [NodeRecord] {
-        records.values.filter { $0.canHandle(op) }
     }
 
     /// Pins the registry to exactly one node (Kaspium-style fixed-node mode) - clears
@@ -942,11 +932,6 @@ actor NodeRegistry {
             if let at = record.health.lastFailureAt, at >= cutoff { failures += 1 }
         }
         return (lastSuccess, failures)
-    }
-
-    /// Snapshot of all records (for export/debugging)
-    func snapshot() -> [NodeRecord] {
-        Array(records.values)
     }
 }
 

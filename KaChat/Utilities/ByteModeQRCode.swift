@@ -23,6 +23,9 @@ enum ByteModeQRCode {
     private static let dataCodewordsByVersion: [Int: Int] = [1: 19, 2: 34, 3: 55, 4: 80, 5: 108, 6: 136]
     private static let byteCapacityByVersion: [Int: Int] = [1: 17, 2: 32, 3: 53, 4: 78, 5: 106, 6: 134]
     private static let maxSupportedVersion = 6
+    /// One context for every QR code K draws: making one per image is costly, and a multi-frame code drew one per frame
+    /// (audit 2026-12-10-6 B3). CIContext is thread-safe.
+    static let ciContext = CIContext()
 
     enum QRError: LocalizedError {
         case tooLargeForSupportedVersions(Int)
@@ -84,8 +87,7 @@ enum ByteModeQRCode {
 
         let scale: CGFloat = 10
         let scaled = withQuietZone.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let context = CIContext()
-        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else {
+        guard let cgImage = ciContext.createCGImage(scaled, from: scaled.extent) else {
             throw QRError.renderFailed
         }
         return UIImage(cgImage: cgImage)
@@ -142,15 +144,6 @@ enum ByteModeQRCode {
             out.append(UInt8(reader.readBits(8)))
         }
         return Data(out)
-    }
-
-    /// Extracts the raw byte-mode payload directly from a CIQRCodeFeature (still-image decode,
-    /// e.g. CIDetector on a captured frame).
-    static func extractPayload(from feature: CIQRCodeFeature) throws -> Data {
-        guard let descriptor = feature.symbolDescriptor else {
-            throw QRError.truncated
-        }
-        return try extractPayload(errorCorrectedPayload: descriptor.errorCorrectedPayload, symbolVersion: descriptor.symbolVersion)
     }
 }
 

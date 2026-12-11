@@ -1,17 +1,8 @@
 import Foundation
 
-enum EmojiInputPresentationMode: Equatable {
-    case desktopEmojiPicker
-    case keyboardEmojiInput
-}
-
 enum EmojiInputSupport {
     static func shouldShowDesktopEmojiButton(isMacCatalyst: Bool) -> Bool {
         isMacCatalyst
-    }
-
-    static func presentationMode(isMacCatalyst: Bool) -> EmojiInputPresentationMode {
-        isMacCatalyst ? .desktopEmojiPicker : .keyboardEmojiInput
     }
 
     static var shouldShowDesktopEmojiButton: Bool {

@@ -220,12 +220,23 @@ enum InviteOpenedHere {
         }
         set {
             guard KachatNamesService.addressPrefix == "kaspa" else { return }
-            SecItemDelete(query as CFDictionary)
-            guard let newValue, let data = try? JSONEncoder().encode(newValue) else { return }
-            var item = query
-            item[kSecValueData as String] = data
-            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-            SecItemAdd(item as CFDictionary, nil)
+            guard let newValue else {
+                SecItemDelete(query as CFDictionary)
+                return
+            }
+            guard let data = try? JSONEncoder().encode(newValue) else { return }
+            // updated in place, added only when there is none: a delete first lost the mark whenever the add then
+            // failed (the phone locked), and with it what stops one phone opening every invite (audit 2026-12-10-4 L2)
+            let attributes: [String: Any] = [
+                kSecValueData as String: data,
+                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            ]
+            if SecItemUpdate(query as CFDictionary, attributes as CFDictionary) == errSecItemNotFound {
+                var item = query
+                item[kSecValueData as String] = data
+                item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+                SecItemAdd(item as CFDictionary, nil)
+            }
         }
     }
 }

@@ -16,7 +16,7 @@ struct TokenActivityRow: View {
             guard let txid = row.txid,
                   let url = settingsViewModel.settings.kaspaExplorer.txURL(for: txid) else { return }
             Haptics.impact(.light)
-            UIApplication.shared.open(url)
+            KaChatLinkRouter.openAnywhere(url)
         } label: {
             content
         }

@@ -30,9 +30,10 @@ extension SwipeUpLabels {
 // MARK: - Half sheets that follow the user's text size
 
 extension View {
-    /// A fixed-height half sheet that grows with larger text, and at the accessibility sizes
-    /// becomes a full, scrolling sheet, so its rows are never cut off. `scrolls: false` for content
-    /// that scrolls itself (a Form or List has no height inside a ScrollView).
+    /// A half sheet as tall as its content (`height` is only the first frame's guess), and at the
+    /// accessibility sizes a full, scrolling sheet, so its rows are never cut off. `scrolls: false`
+    /// measures without a scroll view around it: the content must size itself (never a Form or
+    /// List, which have no height of their own) (audit 2026-12-10-6 L9: it was a fixed height).
     func fittedSheetDetents(_ height: CGFloat, scrolls: Bool = true) -> some View {
         modifier(FittedSheetDetents(height: height, scrolls: scrolls))
     }
@@ -42,6 +43,8 @@ private struct FittedSheetDetents: ViewModifier {
     let height: CGFloat
     let scrolls: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// `scrolls: false`'s measured height, 0 until the first layout (L9).
+    @State private var measured: CGFloat = 0
 
     /// Roughly how much taller the rows get above the default size.
     private var scale: CGFloat {
@@ -67,8 +70,25 @@ private struct FittedSheetDetents: ViewModifier {
             content
                 .fittedSheetDetent(estimate: height * scale)
         } else {
+            // measured in place, no scroll view: its own ideal height (L9)
             content
-                .presentationDetents([.height(height * scale)])
+                .fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: MeasuredSheetHeightKey.self, value: proxy.size.height)
+                })
+                .frame(maxHeight: .infinity, alignment: .top)
+                .onPreferenceChange(MeasuredSheetHeightKey.self) { value in
+                    if value > 0, abs(value - measured) > 0.5 { measured = value }
+                }
+                .presentationDetents([.height(measured > 0 ? measured : height * scale)])
         }
+    }
+}
+
+/// The height `FittedSheetDetents(scrolls: false)` measured its content at.
+private struct MeasuredSheetHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

@@ -291,28 +291,9 @@ struct ChatInfoView: View {
                 shownAlias = editedAlias
                 shownNotificationMode = notificationModeOverride
             }
-            .alert(
-                "Not Saved",
-                isPresented: Binding(
-                    get: { saveRefusal != nil },
-                    set: { if !$0 { saveRefusal = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: saveRefusal ?? "")
-            }
-            .alert(
-                "Not Saved",
-                isPresented: Binding(
-                    get: { notificationRefusal != nil },
-                    set: { if !$0 { notificationRefusal = nil } }
-                )
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(verbatim: notificationRefusal ?? "")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelNotice("Not Saved", $saveRefusal)
+            .panelNotice("Not Saved", $notificationRefusal)
             .task {
                 let stats = await MessageStore.shared.messageStats(contactAddress: contact.address)
                 messageSent = stats.sent
@@ -542,7 +523,7 @@ struct ChatInfoView: View {
                 Spacer(minLength: 8)
                 // not on a row that acts right here (Copy Address)
                 if opensMore {
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }

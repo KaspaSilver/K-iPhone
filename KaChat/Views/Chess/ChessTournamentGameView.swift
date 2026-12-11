@@ -81,7 +81,7 @@ struct ChessTournamentGameView: View {
                     Button {
                         showLeaveWarning = true
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.body.weight(.semibold))
                     }
                     .accessibilityLabel("Back")
@@ -524,6 +524,8 @@ struct ChessTournamentBoard: View, Equatable {
                         }
                     }
                 }
+                // never mirrored in right-to-left languages (audit 2026-12-10-3 M8)
+                .environment(\.layoutDirection, .leftToRight)
                 if showsWaiting {
                     WaitingOnOpponentOverlay()
                 }

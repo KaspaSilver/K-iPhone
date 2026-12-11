@@ -74,7 +74,6 @@
 "Delete Account" = "계정 삭제";
 "Delete Group" = "그룹 삭제";
 "Diagnostics" = "진단";
-"Disabled" = "장애가 있는";
 "Discord user id" = "디스코드 사용자 아이디";
 "Distance" = "거리";
 "Domain" = "도메인";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "K이 Kaspa를 사용하는 방법";
 "IP Address Book" = "IP 주소록";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "네트워크가 혼잡한 경우 빠름 또는 우선순위는 더 빨리 확인되도록 더 높은 수수료를 지불합니다. 사용자 지정 수수료를 설정하려면 수수료 금액을 탭하세요.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "네트워크가 혼잡한 경우 더 높은 수수료가 거래를 더 빨리 확인하는 데 도움이 될 수 있습니다.";
 "Import" = "가져오기";
 "Import Account" = "계정 가져오기";
 "Import Chat History" = "채팅 기록 가져오기";
 "Import Existing Account" = "기존 계정 가져오기";
-"Incoming Notifications" = "수신 알림";
 "Indexer" = "인덱서";
 "Indexer URL" = "Indexer URL";
 "Info" = "정보";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K을 사용하면 Kaspa 네트워크 자체에서 직접 메시지를 보내고 받을 수 있습니다. 메시지를 보낼 때 수수료를 지불하려면 Kaspa가 필요합니다. 지불하는 수수료는 네트워크를 보호하는 채굴자에게 전달됩니다. 5 Kaspa로 약 2,500개의 메시지를 보낼 수 있습니다.";
 "Kaspa Explorer" = "Kaspa 탐색기";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Kaspa 노드";
@@ -186,7 +182,6 @@
 "Reconnect" = "재연결";
 "Redirect URL" = "리디렉션 URL";
 "Refresh Pool" = "풀 새로고침";
-"Remote push" = "원격 푸시";
 "Remove" = "제거";
 "Rename" = "이름 변경";
 "Rename Account" = "계정 이름 변경";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "메시지 요청";
 "No message requests" = "메시지 요청이 없습니다";
 "Reject" = "거절";
 "Reject this request?" = "이 요청을 거절할까요?";
@@ -417,7 +411,6 @@
 "Send From" = "보내는 주소";
 "Choose which spending address to send from" = "보낼 지출 주소를 선택합니다";
 "Unpin" = "고정 해제";
-"Hold for options" = "길게 눌러 옵션 보기";
 "This address is on a different network than the app." = "이 주소는 앱과 다른 네트워크에 있습니다.";
 "Claim Testnet Kaspa" = "테스트넷 Kaspa 받기";
 "Waiting for the faucet's payment..." = "포싯 송금을 기다리는 중...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "%@ 확보됩니다. 저장한 주소의 이름은 유지되고, 대신 주인이 설정한 아바타가 표시됩니다.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "이 주소를 알아보기 쉬운 이름으로 저장합니다.";
-"Edit or remove this saved address." = "저장한 이 주소를 편집하거나 제거합니다.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "추가 (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "파일 가져오기";
 "Export File" = "파일로 내보내기";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Nextcloud의 K 폴더에 저장해 어느 기기에서든 가져올 수 있습니다.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "설정 > 저장 공간에서 Nextcloud를 연결하면 그곳에도 저장하고 다른 기기에서 가져올 수 있습니다.";
 "Couldn't read that file." = "그 파일을 읽을 수 없습니다.";
 "Nothing to export yet. Add a contact first." = "아직 내보낼 항목이 없습니다. 먼저 연락처를 추가하세요.";
 "Export failed. Couldn't write the file." = "내보내기에 실패했습니다. 파일을 쓸 수 없습니다.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "이 채팅의 읽지 않음 배지를 지웁니다.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "결제 요청";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "UTXO 통합";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "위쪽 줄에 고정";
-"Moves it into the row above your chats." = "채팅 위의 줄로 옮깁니다.";
-"Moves it back into your chats list." = "채팅 목록으로 되돌립니다.";
 "Pinned to the top row" = "위쪽 줄에 고정됨";
 "You can pin up to 8. Unpin one first." = "최대 8개까지 고정할 수 있습니다. 먼저 하나를 해제하세요.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "앱 설정";
 "Account name" = "계정 이름";
 "Advanced: Create with a Passphrase" = "고급: 패스프레이즈로 만들기";
-"Customization" = "맞춤 설정";
 "Security" = "보안";
 "Show Fee Estimate" = "예상 수수료 표시";
 "Quick Reactions" = "빠른 반응";
 "Local storage used: %@" = "사용 중인 로컬 저장 공간: %@";
 "On This Device" = "이 기기에";
-"Cache" = "캐시";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "클라우드 저장소";
 "Complete Your Backup" = "백업 완료하기";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld명";
 "Transaction" = "거래";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "이 계정은 백업되어 있지 않습니다. 지금 삭제하면 계정과 자금을 다시는 복구할 수 없습니다.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "먼저 백업하려면 그 계정에 로그인한 뒤 잔액 아래의 백업 알림을 탭하세요.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "먼저 백업하려면 그 계정에 로그인한 뒤 프로필 맨 위의 백업 알림을 탭하세요.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "12개 또는 24개 단어가 백업되어 있는지 확인하고, 패스프레이즈가 있다면 그것도 확인하세요. 이것이 이 계정과 자금을 복구하는 유일한 방법입니다.";
 "Couldn't load the coins at this address" = "이 주소의 코인을 불러올 수 없습니다";
 "Failed to send. Tap to retry." = "전송하지 못했습니다. 탭하여 다시 시도";
@@ -926,7 +910,6 @@
 "Editing message" = "메시지 편집 중";
 "Replying to %@" = "%@님에게 답장 중";
 "edited" = "수정됨";
-"%lld members" = "멤버 %lld명";
 "Remove photo" = "사진 제거";
 "Group photo" = "그룹 사진";
 "Set group photo" = "그룹 사진 설정";
@@ -1172,7 +1155,6 @@
 "Done editing" = "편집 완료";
 "Enter account name" = "계정 이름 입력";
 "Confirm deleting this account" = "이 계정 삭제 확인";
-"Fee (KAS)" = "수수료 (KAS)";
 "fee: %@ KAS" = "수수료: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "선택한 각 채팅의 모든 메시지가 이 기기에서 영구 삭제됩니다. 이 작업은 되돌릴 수 없습니다.";
 "[Payment]" = "[결제]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "내용을 변경합니다. 모두에게 새 버전이 보입니다.";
 "Clear %@?" = "%@을(를) 지우시겠습니까?";
 "Clear All Cache?" = "모든 캐시를 지우시겠습니까?";
-"Clears the unread badge on this group." = "이 그룹의 읽지 않음 배지를 지웁니다.";
 "Copies the address to your clipboard." = "주소를 클립보드에 복사합니다.";
 "Copies the name to your clipboard." = "이름을 클립보드에 복사합니다.";
 "Copies the text to your clipboard." = "텍스트를 클립보드에 복사합니다.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "이 계정에 원하는 이름을 붙입니다.";
 "Hide Address" = "주소 숨기기";
 "Invite this contact to a game on chain." = "이 연락처를 온체인 게임에 초대합니다.";
-"KaChat Link" = "KaChat 링크";
 "Leave everything as it is." = "모두 그대로 둡니다.";
 "Leave your messages as they are." = "메시지를 그대로 둡니다.";
 "Link" = "링크";
 "Message them directly, one to one." = "일대일로 직접 메시지를 보냅니다.";
-"Moves it back into your chats." = "채팅 목록으로 되돌립니다.";
 "Mute User" = "사용자 음소거";
 "Nextcloud upload failed — sending on-chain instead" = "Nextcloud 업로드 실패, 대신 온체인으로 전송합니다";
-"No notification from this chat, whatever your app-wide setting says." = "앱 전체 설정과 상관없이 이 채팅의 알림을 받지 않습니다.";
-"No notification from this group, mentions included." = "멘션을 포함해 이 그룹의 알림을 받지 않습니다.";
 "No timer." = "시간 제한 없음.";
 "Node address copied." = "노드 주소를 복사했습니다.";
-"Notifications from this chat resume." = "이 채팅의 알림을 다시 받습니다.";
-"Notifications from this group resume, including mentions." = "멘션을 포함해 이 그룹의 알림을 다시 받습니다.";
 "One minute each, plus one second a move." = "각자 1분, 수마다 1초 추가.";
 "Open in Explorer" = "탐색기에서 열기";
 "Open in K" = "K에서 열기";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "준비하는 중...";
 "Private key copied. Clipboard will clear in 30s." = "개인 키를 복사했습니다. 클립보드는 30초 후에 지워집니다.";
 "Public key copied" = "공개 키를 복사했습니다";
-"Puts the unread badge back so you come across it again." = "다시 눈에 띄도록 읽지 않음 배지를 되돌립니다.";
 "Quotes this message above your reply." = "답장 위에 이 메시지를 인용합니다.";
 "Re-fetching handshakes..." = "핸드셰이크를 다시 가져오는 중...";
 "Re-fetching payments..." = "결제를 다시 가져오는 중...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "이 목록에서 제거합니다. 주소 공개 설정에서 다시 켤 수 있습니다.";
 "Removes this account and its data from this device." = "이 기기에서 이 계정과 데이터를 삭제합니다.";
 "Removes this account and its local data from this device." = "이 기기에서 이 계정과 로컬 데이터를 삭제합니다.";
-"Removes this chat and its messages from this device." = "이 기기에서 이 채팅과 메시지를 삭제합니다.";
-"Removes this group and its messages from this device." = "이 기기에서 이 그룹과 메시지를 삭제합니다.";
-"Reply to this message instead." = "대신 이 메시지에 답장합니다.";
 "Saves or shares the recording as a file." = "녹음을 파일로 저장하거나 공유합니다.";
 "Select Chats..." = "채팅 선택...";
 "Sends this message again." = "이 메시지를 다시 보냅니다.";
-"Shared File" = "공유 파일";
 "Signs out of this account. Wallet and message data stay on this device." = "이 계정에서 로그아웃합니다. 지갑과 메시지 데이터는 이 기기에 남습니다.";
 "Silence" = "음소거";
 "Start a group with the people you choose." = "원하는 사람들과 그룹을 시작합니다.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "만들어진 트랜잭션이 승인한 내용과 달라서 아무것도 보내지 않았어요.";
 "The transaction couldn't be built. Nothing was sent." = "트랜잭션을 만들 수 없었어요. 아무것도 보내지 않았어요.";
 "This address needs a little KAS for the network fee." = "이 주소에는 네트워크 수수료용 KAS가 조금 필요해요.";
-"This address on the Kaspa explorer." = "Kaspa 탐색기에서 이 주소 보기.";
 "This address's key isn't available on this phone." = "이 주소의 키가 이 폰에 없어요.";
 "Total KAS" = "총 KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "코인당 가격";
 "Quantity" = "수량";
 "Registered" = "등록됨";
-"Remove Cold Storage Account" = "콜드 스토리지 계정 제거";
 "Scan" = "스캔";
 "Scan Signed Transaction" = "서명된 거래 스캔";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "잔액을 확인하려면 KasSigner 기기에서 내보낸 kpub를 스캔하거나 붙여넣으세요.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "이 거래를 다시 추가할 때 인식할 수 있도록 행과 함께 기록됩니다.";
 "Portfolio Name" = "포트폴리오 이름";
 "Reorder Portfolios" = "포트폴리오 순서 변경";
-"This is your only portfolio, so it can't be deleted or reordered." = "유일한 포트폴리오이므로 삭제하거나 순서를 바꿀 수 없습니다.";
 "Only the name changes. Transactions stay where they are." = "이름만 바뀝니다. 거래는 그대로 유지됩니다.";
 "Drag a portfolio to change the order its card appears in." = "포트폴리오를 드래그하여 카드 표시 순서를 변경하세요.";
 "Import failed. Check the CSV format" = "가져오기 실패. CSV 형식을 확인하세요";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "KasSigner에서 이것을 스캔하세요";
 "Record a buy or a sell by hand." = "매수나 매도를 직접 기록합니다.";
 "Track an address's balance as part of this portfolio." = "주소의 잔액을 이 포트폴리오의 일부로 추적합니다.";
-"Import & Export" = "가져오기 및 내보내기";
 "Read transactions in from a file." = "파일에서 거래를 불러옵니다.";
 "Write this portfolio's transactions out to a file." = "이 포트폴리오의 거래를 파일로 내보냅니다.";
 "Delete 1 Transaction?" = "거래 1건을 삭제할까요?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "참여";
-"Menu" = "메뉴";
 "Record voice message" = "음성 메시지 녹음";
 "Translate" = "번역";
 "Show Original" = "원문 보기";
@@ -2166,7 +2131,6 @@
 "Challenge" = "챌린지";
 "Chat" = "채팅";
 "Checking the indexer..." = "인덱서를 확인하는 중...";
-"Close menu" = "메뉴 닫기";
 "Close the composer with something written and you'll be offered a draft." = "내용을 쓴 채로 작성 창을 닫으면 임시 저장 여부를 묻습니다.";
 "Comments" = "댓글";
 "Connected, and it has this room's messages." = "연결되었고, 이 방의 메시지가 있습니다.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "앱이 닫혀 있어도 이 공개 채팅의 새 메시지를 알려 드립니다";
 "You're notified of new messages here while the app is open." = "앱이 열려 있는 동안 여기의 새 메시지가 알림으로 옵니다.";
 "You're notified of new messages here, even when the app is closed." = "앱이 닫혀 있어도 여기의 새 메시지가 알림으로 옵니다.";
-"Your post" = "내 게시물";
 "Your posts will show up here." = "내 게시물이 여기에 표시됩니다.";
 "the Level %lld bot" = "레벨 %lld 봇";
 "· edited" = "· 편집됨";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "체스 서버에 연결할 수 없습니다. 수는 네트워크에서 가져오므로 보드가 잠시 늦을 수 있습니다.";
 "Chess server unreachable. Showing what this phone has." = "체스 서버에 연결할 수 없습니다. 이 휴대폰에 있는 정보를 표시합니다.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "체스 서버에 연결할 수 없습니다. 네트워크에서 플레이어를 확인하고 있어, 앱을 떠나 있던 동안 참여한 사람은 표시되지 않을 수 있습니다.";
-"Choose your game" = "게임 선택";
 "Claim win" = "승리 확정";
 "Claiming…" = "확정 중…";
 "Climb the ladder" = "사다리 오르기";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "유효한 kpub이 아닙니다";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "이 공개 채팅의 읽지 않음 배지를 지웁니다.";
-"No notifications from this public chat." = "이 공개 채팅의 알림을 받지 않습니다.";
-"Notifications from this public chat resume." = "이 공개 채팅의 알림이 다시 옵니다.";
-"Removes this public chat from your chats." = "이 공개 채팅을 내 채팅에서 제거합니다.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "이 단어가 이미 다른 주소에 당신의 신원을 갖고 있다면(.kachat 이름 또는 잔액이 있는 채팅 주소) 여기서 선택하세요. 잔액이나 이름이 있는 주소만 표시됩니다.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "입금 주소";
 "Status: %@" = "상태: %@";
 "Swap failed" = "스왑 실패";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "%2$@에 %1$@ KAS 매수 - 추가할 포트폴리오를 선택하세요.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "%2$@에 %1$@ KAS 매도 - 추가할 포트폴리오를 선택하세요.";
 "Destination tag (optional)" = "대상 태그 (선택 사항)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "받는 주소에 필요한 경우에만 입력하세요(대부분의 거래소가 필요로 합니다). 없으면 거래소가 코인을 입금 처리할 수 없습니다.";
 "Amount to Send" = "보낼 금액";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "이전 게시물 검색";
 "%lld read" = "%lld개 읽음";
 "followed you" = "님이 나를 팔로우했습니다";
-"tipped your post" = "님이 내 게시물에 팁을 보냈습니다";
 "Bold" = "굵게";
 "Italic" = "기울임꼴";
 "Underline" = "밑줄";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "채팅을 무음으로 설정했습니다.";
 "Group silenced." = "그룹을 무음으로 설정했습니다.";
 "Notifications on." = "알림이 켜졌습니다.";
-"Accounts" = "계정";
 "Add Another Account" = "다른 계정 추가";
 "Add Another Account?" = "다른 계정을 추가할까요?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "계정 화면으로 이동해 계정을 만들거나 가져옵니다. 이 계정은 이 휴대폰에 계속 저장됩니다.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "직접 만든 방의 작동 방식";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "같은 이름을 입력한 사람은 같은 방에 들어옵니다. 주인도 초대도 없습니다.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "기록을 보관하는 인덱서가 없습니다. 방이 열려 있는 동안 K가 Kaspa 네트워크에서 읽고, 휴대폰에 보관합니다.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K가 닫혀 있으면 알림이 없습니다. 벨을 켜면 K가 열려 있을 때만 알립니다.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "그곳에서 한 말은 모두 공개됩니다. 누구나 Kaspa 네트워크에서 읽을 수 있습니다.";
 "Create Room" = "방 만들기";
 "Name Your Room" = "방 이름 정하기";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "인덱서가 보관하는 방입니다. 직접 추가했으며, K의 누구나 글을 올릴 수 있습니다.";
 "K Explorer" = "K 익스플로러";
 "An address holding Kaspa stays on the list." = "Kaspa가 있는 주소는 목록에 남습니다.";
-"Remove Account" = "계정 제거";
 "kpub QR" = "kpub QR";
 "Alerts On" = "알림 켬";
 "Alerts Off" = "알림 끔";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "이 전송에는 UTXO %lld개가 필요하지만 KasSigner는 거래당 입력 %lld개까지만 지원합니다. 더 적은 금액을 보내거나 먼저 이 주소를 통합하세요.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "테스트넷용 게시물 인덱서가 없습니다. 메인넷에서 읽고 게시하려면 설정 > 고급에서 테스트넷을 끄세요.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "게시물 서버가 응답하지 않습니다. 저장된 게시물과 네트워크의 새 게시물을 보여 줍니다.";
-"Opens Posts, where everyone's posts are." = "모든 사람의 게시물이 있는 게시물을 엽니다.";
 "Posts, Public Chats and Chess are read from this indexer too." = "게시물, 공개 채팅, 체스도 이 인덱서에서 읽어 옵니다.";
 "No K backup was found on this Nextcloud server." = "이 Nextcloud 서버에서 K 백업을 찾지 못했습니다.";
 "That file isn't a K contacts export." = "이 파일은 K 연락처 내보내기 파일이 아닙니다.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "스왑 %lld개를 삭제할까요?";
-"Selected" = "선택됨";
-"Not Selected" = "선택 안 됨";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "무엇을 구매하시겠어요?";
@@ -3653,7 +3602,6 @@
 "Opened" = "열었음";
 "This gift isn't there any more. It may have been opened or gone back." = "이 선물은 더 이상 없습니다. 열렸거나 돌아갔을 수 있습니다.";
 "Sign in again to do this." = "다시 로그인한 후 시도하세요.";
-"Your gift came back" = "선물이 돌아왔습니다";
 "How long do they have to open it?" = "언제까지 열 수 있게 할까요?";
 "Choose a Date" = "날짜 선택";
 "Gift Link" = "선물 링크";
@@ -3682,13 +3630,11 @@
 "Yours again" = "다시 내 것";
 "Your Gift Is Ready" = "선물이 준비되었습니다";
 "Not opened by %@, it's yours again." = "%@까지 열리지 않으면 다시 내 것이 됩니다.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Kaspa Hub > Covenants > Kaspa 선물에서 다시 찾을 수 있습니다.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "지갑 > Covenants > Kaspa 선물에서 다시 찾을 수 있습니다.";
 "Whoever Opens It First" = "먼저 여는 사람";
 "A QR code or link anyone can open. Yours again if they don't." = "누구나 열 수 있는 QR 코드나 링크. 열지 않으면 다시 내 것입니다.";
 "%@ Wait" = "%@ 대기";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspa 일부에 규칙을 정하세요. Kaspa 네트워크가 직접 지키므로 누구도 피할 수 없습니다. 나 자신도요.";
 "Waiting Period" = "대기 시간";
-"A send waits before it leaves, so you have time to cancel it." = "송금이 나가기 전에 기다리므로 취소할 시간이 있습니다.";
 "Covenants" = "Covenants";
 "On Hold" = "대기 중";
 "Your Waiting Periods" = "내 대기 시간";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "그대로 둘 Kaspa에.";
 "How long should every send wait?" = "송금마다 얼마나 기다릴까요?";
 "Leaves %@" = "%@에 나감";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "마음이 바뀌었나요? 그 전에 Kaspa Hub > Covenants에서 취소하세요. 그 뒤에는 K가 열려 있을 때 보내고 알려 드립니다.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "마음이 바뀌었나요? 그 전에 지갑 > Covenants에서 취소하세요. 그 뒤에는 K가 열려 있을 때 보내고 알려 드립니다.";
 "Send at least %@." = "최소 %@ 이상 보내세요.";
 "Leave at least %@, or send everything." = "최소 %@을(를) 남기거나 모두 보내세요.";
 "This is more than this rule holds." = "이 규칙에 있는 것보다 많습니다.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@이(가) %2$@에게 가는 중입니다.";
 "Your send can leave now" = "이제 송금이 나갈 수 있습니다";
 "Open K for a moment and %1$@ goes to %2$@." = "K를 잠깐 열면 %1$@이(가) %2$@에게 갑니다.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@이(가) %2$@에게 가려고 대기 중이며, 이 휴대폰에서 시작한 것이 아닙니다. 내가 아닌가요? Kaspa Hub > Covenants에서 취소하세요.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@이(가) %2$@에게 가려고 대기 중이며, 이 휴대폰에서 시작한 것이 아닙니다. 내가 아닌가요? 지갑 > Covenants에서 취소하세요.";
 "A send was started" = "송금이 시작되었습니다";
 "Add at least %@." = "최소 %@ 이상 추가하세요.";
 "Putting It on Hold" = "대기에 넣는 중";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "먼저 %@ 기다립니다. 나가기 전까지 Kaspa Hub > Covenants에서 취소할 수 있습니다.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "먼저 %@ 기다립니다. 나가기 전까지 지갑 > Covenants에서 취소할 수 있습니다.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "그때부터는 Covenants에서만 보낼 수 있고 항상 먼저 기다립니다. 나에게도 마찬가지입니다.";
 
 "Couldn't reach the network. Try again in a moment." = "네트워크에 연결할 수 없습니다. 잠시 후 다시 시도하세요.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ 님은 K를 처음 쓰는 사람들에게 Kaspa를 선물합니다. 요청하면 선물할지는 상대가 정합니다.";
 "%@ waiting to be opened" = "열리기를 기다리는 %@";
 "%d Given" = "%d건 선물함";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Kaspa가 담긴 링크 또는 QR 코드입니다. 가장 먼저 여는 사람이 받습니다.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "절대 만료되지 않는 링크로, 프로필이나 게시하는 어디에든 둘 수 있습니다. K를 처음 쓰는 사람이 탭해 계정을 만들고 선물을 요청합니다. 요청을 확인하고 누구에게 Kaspa를 줄지 직접 결정합니다. 승인하기 전에는 아무것도 지급되지 않습니다.";
-"A permanent link for others to request a gift from you." = "다른 사람이 나에게 선물을 요청할 수 있는 영구 링크입니다.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "다른 사람이 나에게 선물을 요청할 수 있는 영구 링크입니다. %d건이 답을 기다리고 있습니다.";
 "A request pot's owner took its Kaspa out. Only they can." = "요청 포트의 주인이 Kaspa를 꺼냈습니다. 주인만 꺼낼 수 있습니다.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "요청의 메시지와 주소는 봉인되어 나만 읽을 수 있습니다. 풀이 요청의 수수료를 냈다는 사실은 네트워크에서 누구나 볼 수 있지만, 누가 요청했는지, 무슨 말을 했는지는 알 수 없습니다.";
 "About %@ requests" = "약 %@건의 요청";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "이전에 요청함";
 "Couldn't Do That" = "처리할 수 없습니다";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "선물을 요청하려면 새 계정을 만드세요. 새 계정만 요청할 수 있습니다.";
-"Create or View Your Gift Request Link" = "선물 요청 링크 만들기 또는 보기";
-"Delete All" = "모두 삭제";
-"Delete All Ignored Requests?" = "무시한 요청을 모두 삭제할까요?";
-"Each gift shows here until it's opened, or yours again." = "각 선물은 열리거나 내게 돌아올 때까지 여기에 표시됩니다.";
 "For your bio. You decide who gets a gift." = "프로필에 넣어 두세요. 누구에게 선물할지는 직접 정합니다.";
-"Gift" = "선물";
-"Gift Anyway" = "그래도 선물하기";
 "Gift Request" = "선물 요청";
 "Gift Request Link" = "선물 요청 링크";
 "Gift Request Pot" = "선물 요청 포트";
@@ -3829,75 +3766,50 @@
 "Gifted" = "선물함";
 "Gifted %@" = "%@ 선물함";
 "Gifting" = "선물하기";
-"Gifts You've Given" = "내가 준 선물";
-"Has History" = "기록 있음";
 "How Gift Requests Work" = "선물 요청의 작동 방식";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "%@ 님이 Kaspa를 보내면 채팅 주소로 도착하고 알림이 옵니다. 더 할 일은 없습니다.";
 "If Someone Abuses It" = "악용될 경우";
 "Ignore" = "무시";
-"Ignore This Request?" = "이 요청을 무시할까요?";
 "Ignored" = "무시됨";
 "Lots of people are asking right now. Try again in a minute." = "지금 요청하는 사람이 많습니다. 잠시 후 다시 시도하세요.";
 "New Account" = "새 계정";
 "New to K? Ask them for a gift." = "K가 처음이신가요? 선물을 요청해 보세요.";
 "No Server" = "서버 없음";
-"No requests waiting. Share your link to get some." = "대기 중인 요청이 없습니다. 링크를 공유해 요청을 받아 보세요.";
-"Nobody gifted yet. Who you gift shows here." = "아직 선물한 사람이 없습니다. 선물한 사람이 여기에 표시됩니다.";
-"None Yet" = "아직 없음";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "무시한 요청이 없습니다. 무시한 요청은 여기에 표시되며, 나중에 선물할 수도 있습니다.";
 "Only %@ can read it, with your new address." = "새 주소와 함께, %@ 님만 읽을 수 있습니다.";
 "Only Brand-New Accounts" = "새 계정만";
 "Pays each request's fee. The rest only ever comes back to you." = "각 요청의 수수료를 냅니다. 나머지는 항상 나에게만 돌아옵니다.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "요청에서 선물을 선택하고, 어느 주소에서 얼마를 보낼지 고른 뒤 위로 스와이프해 보내세요. 열어야 할 링크 없이 상대의 채팅 주소로 바로 가며, 상대에게 알림이 갑니다. 또는 무시할 수 있습니다. 상대에게는 알리지 않으며, 나중에 선물할 수도 있습니다.";
 "Privacy" = "개인정보 보호";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "프로필에 넣거나 보여 주세요. 새로 온 사람이 스캔해 K 계정을 만들고 선물을 요청합니다.";
 "QR Code" = "QR 코드";
-"Receive a Kaspa Gift" = "Kaspa 선물 받기";
 "Request Pot" = "요청 풀";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "요청은 K 서버가 아닌 Kaspa 네트워크를 통해 전달됩니다. K는 풀 정보를 네트워크에서, 기록은 누구나 운영할 수 있는 Kaspa 공개 탐색기 API에서 읽습니다. K가 닫혀 있을 때는 K의 푸시 서비스가 요청이 왔음을 알려 줍니다. 풀의 주소만 지켜볼 뿐입니다.";
 "Say hi (optional)" = "인사말 (선택)";
-"Scan or paste a gift someone gave you." = "받은 선물을 스캔하거나 붙여넣으세요.";
-"Send a Kaspa Gift" = "Kaspa 선물 보내기";
-"Someone New" = "새로 온 사람";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "새로 온 사람이 요청 풀을 통해 선물을 요청했고, 풀이 네트워크 수수료를 냈습니다. 메모는 풀의 주인에게만 보이도록 봉인되며, 풀의 나머지는 그대로 남습니다.";
-"Someone new asked you for a gift." = "새로 온 사람이 선물을 요청했습니다.";
 "Take Everything Out?" = "모두 꺼낼까요?";
 "Take It Out" = "꺼내기";
 "Taken Out of Request Pots" = "요청 포트에서 꺼냄";
 "Taken Out of a Request Pot" = "요청 포트에서 꺼냄";
 "Taking Out…" = "꺼내는 중…";
 "The Request Pot" = "요청 포트";
-"They aren't told. It moves to Ignored, where you can still gift them." = "상대에게는 알리지 않습니다. 무시됨으로 이동하며, 나중에 선물할 수 있습니다.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "이 목록에서 완전히 사라집니다. 같은 사람이 다시 요청하면 새 요청으로 표시됩니다.";
 "This is your own gift request link." = "내 선물 요청 링크입니다.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "내 선물 요청 링크입니다. 새로 온 사람이 탭하면 나에게 선물을 요청할 수 있습니다.";
 "This link isn't accepting requests right now." = "이 링크는 지금 요청을 받지 않습니다.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "차례를 기다리는 중: 풀은 1분에 한 건의 요청을 받습니다. K를 열어 두세요.";
 "What Someone New Does" = "새로 온 사람이 하는 일";
 "What You See" = "보이는 내용";
-"What do you want to do?" = "무엇을 하시겠어요?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "이미 %@ 님에게 선물을 요청했습니다. Kaspa를 보내 주면 채팅 주소로 도착합니다.";
 "You've already asked for a gift with this link." = "이 링크로 이미 선물을 요청했습니다.";
-"Your Gift Request Link" = "내 선물 요청 링크";
-"Your Link" = "내 링크";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "풀이 비어 있어 링크가 요청을 받지 않습니다. Kaspa를 추가하면 다시 열립니다.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "풀의 Kaspa는 채팅 주소로 가고, Kaspa를 다시 추가할 때까지 링크는 요청을 받지 않습니다.";
 "Your message is too long. Make it shorter and try again." = "메시지가 너무 길어요. 줄여서 다시 시도해 주세요.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K가 이 휴대폰의 기록을 읽지 못했어요. 휴대폰 잠금을 해제하고 다시 시도해 주세요.";
-"Gift Request Sent" = "선물 요청을 보냈어요";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "선물 요청을 보냈어요. 상대가 Kaspa를 보내면 알림을 받아요.";
 "K couldn't check your account just now. Check your connection and try again." = "K가 지금 계정을 확인하지 못했어요. 연결을 확인하고 다시 시도해 주세요.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "요청은 풀의 다음 차례가 오는 %@ 후에 전송돼요. K를 열어 두세요. 닫으면 다음에 K를 열 때 전송돼요.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "이 링크는 10분에 한 건의 요청을 받아요. 다음 차례는 %@ 후예요. 지금 요청하면 그때 전송돼요.";
 "Waiting for Its Turn…" = "차례 기다리는 중…";
 "Asking…" = "요청하는 중…";
 "%@ opened your gift." = "%@님이 선물을 열었어요.";
 "Someone opened your gift." = "누군가 선물을 열었어요.";
 "Remove Cold Storage Account?" = "콜드 스토리지 계정을 제거할까요?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "링크를 탭하고 K를 설치해 계정을 만듭니다. 시작 과정에서 K가 원하면 짧은 메시지와 함께 선물을 요청하도록 안내합니다. 요청에 Kaspa는 필요 없습니다. 풀은 10분에 한 건의 요청을 받기 때문에 요청이 차례를 기다릴 수 있으며, K가 카운트다운을 보여 줍니다.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "각 요청에는 새 주소, 사용자 이름(있는 경우), 메시지, 요청 시각이 표시됩니다. 각 요청은 그 안에 적힌 주소로 서명되므로 다른 사람의 이름으로 요청할 수 없습니다. 태그가 판단을 도와줍니다: 새 계정 또는 기록 있음, 사용자 이름, 같은 사람이나 휴대폰이 이전에 요청한 경우의 이전에 요청함.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "새로 온 사람은 Kaspa가 없고, 모든 요청에는 작은 네트워크 수수료가 듭니다. 풀이 건당 약 0.001~0.002 KAS를 내며, 10분에 한 건의 요청을 처리합니다. K는 풀을 코인 하나로 보관합니다. 규칙은 Kaspa 네트워크 자체가 지킵니다. 수수료로 쓰이지 않은 금액은 나에게만 돌아오므로, 링크가 있어도 아무도 가져갈 수 없습니다. 언제든 Kaspa를 추가하거나 꺼낼 수 있습니다. Kaspa가 있는 동안 링크는 요청을 받고, 비면 지금은 요청을 받지 않는다고 표시됩니다.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "프로그램이 가짜 요청을 보낼 수는 있지만 Kaspa를 가져갈 수는 없습니다. 모든 선물은 직접 결정합니다. 최악의 경우 목록이 가득 차고 수수료로 풀이 조금 줄어드는 정도입니다. 풀은 10분에 한 건, 건당 최대 0.0025 KAS의 수수료를 내므로 하루 최대 약 0.36 KAS입니다. 풀은 작게 유지하고 필요할 때 채우세요. 풀에서 언제든 Kaspa를 꺼낼 수 있으며, 꺼내면 링크는 요청을 받지 않습니다.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "링크를 탭하고 K를 설치해 계정을 만듭니다. 시작 과정에서 K가 원하면 짧은 메시지와 함께 선물을 요청하도록 안내합니다. 요청에 Kaspa는 필요 없습니다. 풀은 연속으로 최대 5건까지 받고 그 뒤로는 약 2분마다 1건을 받기 때문에 요청이 차례를 기다릴 수 있으며, K가 카운트다운을 보여 줍니다.";
 "A Kaspa Gift Is Waiting" = "Kaspa 선물이 기다리고 있어요";
 "You're Invited to K" = "K에 초대받았어요";
 "Ask %@ for a Gift" = "%@에게 선물 요청하기";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "아직 확인 중입니다. 바뀌지 않으면 연결 상태를 확인하세요.";
 "Tap to Manage Addresses" = "탭하여 주소 관리";
 "Sending your gift request…" = "선물 요청을 보내는 중…";
-"Gift request sent" = "선물 요청을 보냈습니다";
 "Your gift request goes out the next time you open K." = "다음에 K를 열면 선물 요청이 전송됩니다.";
 "Request your gift in %@" = "%@ 후에 선물을 요청합니다";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K가 이 선물을 위한 새 주소를 만들지 못해 아무것도 보내지 않았습니다. 다른 시간을 선택하세요.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "기록을 남기려면 방에 인덱서가 필요합니다. 방 정보에서 설정하면 같은 인덱서를 쓰는 모두가 같은 기록을 봅니다.";
 "No notifications while K is closed." = "K가 닫혀 있는 동안에는 알림이 없습니다.";
 "Want a new room in the default list everyone can join? Ask %@." = "누구나 참여할 수 있는 기본 목록에 새 방을 넣고 싶나요? %@에게 물어보세요.";
-"Share Your Referral Link" = "추천 링크 공유하기";
 "Your link takes its next request in %@." = "%@ 후에 링크가 다음 요청을 받습니다.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "새로 온 사람은 Kaspa가 없고, 요청마다 작은 네트워크 수수료가 필요합니다. 당신의 팟이 이를 내며, 요청당 약 0.001~0.002 KAS입니다. 연속으로 최대 5건까지 받고, 그 뒤로는 약 2분마다 1건입니다. K는 팟을 최대 5개의 코인으로 유지합니다. 규칙은 Kaspa 네트워크 자체가 지킵니다. 수수료로 쓰이지 않은 금액은 당신에게만 돌아갈 수 있어, 당신의 링크로도 아무도 가져갈 수 없습니다. 언제든 Kaspa를 추가하거나 꺼낼 수 있어요. Kaspa가 있는 동안 링크는 요청을 받고, 비면 지금은 요청을 받지 않는다고 표시합니다.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "프로그램이 가짜 요청을 보낼 수는 있지만 Kaspa를 가져갈 수는 없습니다. 모든 선물은 당신이 결정해요. 최악의 경우 목록이 채워지고 팟 일부가 수수료로 쓰이며, 하루 최대 약 1.8 KAS입니다. 팟은 적게 유지하고 채워 주세요. 링크가 스팸을 받고 있다면 꺼내기를 탭하세요. 다시 Kaspa를 추가할 때까지 링크는 요청을 받지 않습니다.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "선물을 요청했어요.";
 "Send a Gift" = "선물 보내기";
 "Your Referral Link" = "내 추천 링크";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "각 요청은 요청한 사람이 쓴 내용과 함께 그 사람의 메시지로 채팅에 들어옵니다. 각 요청은 거기 적힌 주소로 서명되어 있어서 아무도 다른 사람의 이름으로 요청할 수 없습니다. 판단을 돕는 한 줄이 붙습니다: 새 계정, 사용자 이름, 그리고 같은 사람이나 같은 폰이 전에 요청했다면 이전에 요청함.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "각 요청은 요청한 사람이 쓴 내용과 함께 그 사람의 메시지로 메시지 및 선물 요청에 들어옵니다. 각 요청은 거기 적힌 주소로 서명되어 있어서 아무도 다른 사람의 이름으로 요청할 수 없습니다. 판단을 돕는 한 줄이 붙습니다: 새 계정, 사용자 이름, 그리고 같은 사람이나 같은 폰이 전에 요청했다면 이전에 요청함.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "요청에서 선물 보내기를 탭하고, 어느 주소에서 얼마를 보낼지 고른 다음 위로 밀어 보내세요. 그 사람과의 채팅에 표시됩니다. 또는 무시를 탭하세요: 상대에게 알려지지 않으며, 나중에 Kaspa를 보낼 수도 있습니다.";
 "This request couldn't go out. Ask again from the link." = "이 요청을 보내지 못했습니다. 링크에서 다시 요청하세요.";
 "Message & Gift Requests" = "메시지 및 선물 요청";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "K에 초대했어요.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "일반 Kaspa 주소.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "누군가 내 게시물에 좋아요, 답글, 공유를 하거나 지갑에 Kaspa가 들어오면 여기에 표시됩니다.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "스왑은 K가 운영하지 않는 서비스를 사용합니다. 계속하기 전에 읽고 동의하세요.";
-"Pay with another coin, like Bitcoin or USDT." = "비트코인이나 USDT 같은 다른 코인으로 결제하세요.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Kaspa 네트워크가 직접 지키는 내 Kaspa의 규칙이라 누구도 피해 갈 수 없습니다.";
-"Send Kaspa or a Kaspa Gift." = "Kaspa 또는 Kaspa 선물을 보냅니다.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Kaspa, kUSDT 또는 Kaspa 선물을 보냅니다.";
 "%@ sent you a Kaspa gift." = "%@님이 Kaspa 선물을 보냈습니다.";
 "That name is K's own. Pick another." = "그 이름은 K 전용입니다. 다른 이름을 고르세요.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K이 kUSDT를 조회하는 곳이에요. 목록의 모든 코인은 잔액에 넣기 전에 Kaspa 노드에서 확인해요. 이 네트워크의 기본값을 쓰려면 비워 두세요.";
 "Shown for kUSDT" = "kUSDT 때문에 표시됨";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "이 주소는 kUSDT 목록에 있으므로 여기에 남습니다. 먼저 kUSDT 관리에서 숨기세요.";
-"Send Dollars" = "달러 보내기";
-"Which stablecoin are you sending?" = "어떤 스테이블코인을 보내시나요?";
 "Don't send kUSDT here: Cold Storage can't move it." = "여기로 kUSDT를 보내지 마세요. Cold Storage는 옮길 수 없어요.";
 "Open Trestly" = "Trestly 열기";
 "Which address should Trestly use?" = "Trestly에서 어떤 주소를 쓸까요?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "봇: %@";
 "Claim, buy and sell usernames." = "사용자 이름을 받고, 사고, 파세요.";
 "Kaspa based websites." = "Kaspa 기반 웹사이트.";
-"Received %@ on %@" = "%2$@에서 %1$@ 받음";
 "Balance increased by %@ on %@" = "%2$@의 잔액이 %1$@ 늘었습니다";
 "Theme" = "테마";
 "Light" = "라이트";
 "Dark" = "다크";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "최신 메시지로 이동";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "좋아요";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "싫어요";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "북마크";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "계정 로그인 생체 인증으로 로그인하려면 이 iPhone에 암호를 설정하세요(설정 > Face ID 및 암호). 또는 앱 설정 > 보안에서 끄세요.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "wss://를 사용하세요. 암호화되지 않은 연결은 내 네트워크에서만 허용됩니다.";
+"Pinned Node" = "고정된 노드";
+"Not Used" = "사용 안 함";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K가 고정된 노드 %@을(를) 사용할 수 없어 직접 노드를 찾고 있습니다. 연결 설정에서 노드를 다시 선택하세요.";
+"Failing" = "실패 중";
+"Not Registered" = "등록 안 됨";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud가 더 이상 K의 앱 비밀번호를 받지 않아 자동 동기화가 중지되었습니다. 연결을 해제한 뒤 새 앱 비밀번호로 다시 연결하세요.";
+"Couldn't check for a backup: %@" = "백업을 확인할 수 없습니다: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud 서버가 공개 링크를 허용하지 않아 채팅에서 파일을 공유할 수 없습니다. 관리자에게 링크 공유를 켜 달라고 요청하세요.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud 저장 공간이 가득 찼습니다. 공간을 확보한 뒤 다시 시도하세요.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "이미 %@ 이름을 받는 중입니다. 진행 상황은 '받는 중인 이름'에서 볼 수 있습니다.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "이 그룹의 다른 변경 사항을 아직 보내는 중입니다. 완료된 후 다시 시도하세요.";
+"%lld member(s) didn't get the new photo." = "멤버 %lld명이 새 사진을 받지 못했습니다.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "이 방의 기록을 불러올 수 없습니다.";
+"Nextcloud upload failed." = "Nextcloud 업로드에 실패했습니다.";
+"Retry Upload" = "업로드 다시 시도";
+"Send the first %@ on chain" = "처음 %@ 체인으로 보내기";
+"The price is out of date." = "가격이 오래되었습니다.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "이 그룹에 참여하지 않습니다. 답변은 작은 암호화 트랜잭션으로 전송됩니다.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "이 GIF의 위치 정보를 지울 수 없어 업로드하지 않았습니다. 보내면 체인으로 전송됩니다.";
+"Offline: showing saved posts" = "오프라인: 저장된 게시물 표시 중";
+"Not delivered" = "전달되지 않음";
+"Resend" = "다시 보내기";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "다른 암호화폐와의 스왑은 메인넷에서만 이용할 수 있습니다.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Trestly 풀이 거래를 받고 있습니다. K를 열어 두세요. 1~2분 걸릴 수 있습니다.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "%@ 기준";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K가 ChangeNOW 요청을 만들지 못했습니다.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "지금 ChangeNOW에 요청이 너무 많습니다. 1분 후 다시 시도하세요.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW를 잠시 사용할 수 없습니다. 몇 분 후 다시 시도하세요.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW가 지금은 이 페어를 제공하지 않습니다. 다른 코인을 시도해 보세요.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "이 금액은 ChangeNOW가 이 페어에서 받는 범위를 벗어납니다. 다른 금액을 시도해 보세요.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW에 따르면 이 주소는 이 코인에 유효하지 않습니다. 확인 후 다시 시도하세요.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW가 지금은 이 작업을 하지 못했습니다. 잠시 후 다시 시도하세요.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K는 이런 종류의 주소에서 거래할 수 없습니다.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "이 주소에서 한 마지막 거래가 응답을 받지 못했으며 아직 처리될 수 있습니다. 주소 기록을 확인하세요. 그 거래가 네트워크에 나타나거나 약 %lld분 후에 K가 이 주소의 거래를 다시 받습니다.";
+"K couldn't unlock this address's key." = "K가 이 주소의 키를 잠금 해제하지 못했습니다.";
+"Trestly's pool code gave no result." = "Trestly 풀 코드가 결과를 주지 않았습니다.";
+"You declined in K. Nothing was sent." = "K에서 거절했습니다. 아무것도 보내지 않았습니다.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Trestly 풀 코드가 거래가 나갔는지 알려주기 전에 멈췄습니다.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Trestly 풀이 이 거래를 하지 못했습니다. 아무것도 보내지 않았습니다.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "ChangeNOW에 연결할 수 없습니다. 마지막 확인: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "견적을 받지 못했습니다. 다시 시도하세요.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "이 사진을 준비할 수 없습니다.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "포트폴리오가 저장된 항목을 읽지 못해 변경 사항이 아직 저장되지 않았습니다. 휴대폰 잠금을 해제한 후 다시 시도하세요.";
+"Show passphrase" = "패스프레이즈 보기";
+"Hide passphrase" = "패스프레이즈 숨기기";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// 또는 wss://";
+"Checking sender…" = "보낸 사람 확인 중…";
+"Sender not verified" = "보낸 사람 확인 안 됨";
+"Couldn't read the network's progress. Try again in a moment." = "네트워크 진행 상황을 읽지 못했습니다. 잠시 후 다시 시도하세요.";

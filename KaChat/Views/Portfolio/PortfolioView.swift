@@ -10,6 +10,8 @@ struct PortfolioView: View {
     @State private var showValueChart = false
     /// A portfolio card's gear: its panel (`PanelMenuOverlay`, over the whole page). Held, not observed.
     @State private var cardMenu = PanelMenu()
+    /// The view model's "couldn't read Portfolio" notice, shown once each time it's set (audit 2026-12-10-6 R2).
+    @State private var shownLedgerNotice: String?
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
 
@@ -76,7 +78,10 @@ struct PortfolioView: View {
                 // empty until the person makes one (the + asks first)
                 viewModel.ensureActivePortfolio(seedIfNone: false)
                 viewModel.refreshSpotPriceIfStale()
+                viewModel.retryUnreadableLedger()
             }
+            .onReceive(viewModel.$ledgerNotice) { shownLedgerNotice = $0 }
+            .panelNotice("Portfolio", $shownLedgerNotice)
             // The destination lives HERE, on the stack's root, not on the buttons that
             // present them. Those buttons sit inside the transactions List, and a lazy container
             // only builds a child when it is about to be drawn - so the navigation stack could
@@ -104,7 +109,8 @@ struct PortfolioView: View {
     }
 
     private func cardModel(for portfolio: Portfolio) -> PortfolioCardModel {
-        let change = viewModel.todayChange(for: portfolio.id)
+        // no change off mainnet, as no value (audit 2026-12-10-5 L4)
+        let change = viewModel.valuesOnMainnet ? viewModel.todayChange(for: portfolio.id) : nil
         return PortfolioCardModel(
             id: portfolio.id,
             name: portfolio.name,
@@ -116,9 +122,10 @@ struct PortfolioView: View {
 
     // MARK: - Value
 
-    /// Worth nothing is only said with a price: without one it's a dash (audit 2026-12-03 M21).
+    /// Worth nothing is only said with a price: without one it's a dash (audit 2026-12-03 M21),
+    /// and off mainnet too (audit 2026-12-10-5 L4).
     private func worth(_ value: Double) -> String {
-        viewModel.currentPriceUsd == nil ? "—" : PortfolioFormat.currency(value, currency)
+        viewModel.currentPriceUsd == nil || !viewModel.valuesOnMainnet ? "—" : PortfolioFormat.currency(value, currency)
     }
 
     private var valueCard: some View {
@@ -129,10 +136,12 @@ struct PortfolioView: View {
             title: "Value",
             value: hidden ? PortfolioFormat.masked : worth(viewModel.summary.currentValue),
             // at 24 hours, the cards' own figure: the value shown against 24 hours ago (they disagreed before)
-            changePercent: (viewModel.priceRangeDays == 1 ? PortfolioManager.shared.activePortfolioId.flatMap { viewModel.todayChange(for: $0)?.percent } : nil)
+            changePercent: !viewModel.valuesOnMainnet ? nil
+                : (viewModel.priceRangeDays == 1 ? PortfolioManager.shared.activePortfolioId.flatMap { viewModel.todayChange(for: $0)?.percent } : nil)
                 ?? PortfolioViewModel.computeRangeChange(history)?.percent,
             rangeLabel: viewModel.priceRangeLabel,
-            points: history,
+            // no line off mainnet: it's the holdings at mainnet's price (audit 2026-12-10-5 L4)
+            points: viewModel.valuesOnMainnet ? history : [],
             placeholder: "Not enough history yet - check back after a few days of activity."
         ) {
             showValueChart = true
@@ -251,14 +260,19 @@ struct PortfolioView: View {
     }
 
     /// Fees are fractions of a KAS - up to eight places, so a month of messages doesn't read 0.
-    private static func feeKas(_ value: Double) -> String {
+    /// Built once, not on every redraw (audit 2026-12-10-2 L16).
+    private static let feeKasFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = true
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 8
         formatter.locale = Locale(identifier: "en_US")
-        return (formatter.string(from: NSNumber(value: value)) ?? String(format: "%.8f", value)) + " " + KaspaUnit.symbol
+        return formatter
+    }()
+
+    private static func feeKas(_ value: Double) -> String {
+        (feeKasFormatter.string(from: NSNumber(value: value)) ?? String(format: "%.8f", value)) + " " + KaspaUnit.symbol
     }
 
 }
@@ -279,6 +293,9 @@ struct TrendCard: View {
     let points: [PricePoint]
     /// In the line's place while there's too little to draw.
     var placeholder: LocalizedStringKey? = nil
+    /// "as of 2:14 PM" under a value that is old: the value is dimmed and no change is shown
+    /// (audit 2026-12-10-5 M8).
+    var staleNote: String? = nil
     let onTap: () -> Void
 
     var body: some View {
@@ -304,10 +321,16 @@ struct TrendCard: View {
                     VStack(alignment: .trailing, spacing: 2) {
                         Text(verbatim: value)
                             .font(.headline.monospacedDigit())
-                            .foregroundColor(.primary)
+                            .foregroundColor(staleNote == nil ? .primary : .secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
-                        if let changePercent {
+                        if let staleNote {
+                            Text(verbatim: staleNote)
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        } else if let changePercent {
                             HStack(spacing: 3) {
                                 Image(systemName: changePercent >= 0 ? "arrow.up" : "arrow.down")
                                     .font(.caption2.weight(.bold))
@@ -320,7 +343,7 @@ struct TrendCard: View {
                             .foregroundColor(changePercent >= 0 ? .green : .red)
                         }
                     }
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -393,6 +416,22 @@ private struct TrendLine: View {
     }
 }
 
+/// "as of 2:14 PM" (today) or "as of Dec 9, 2:14 PM", for a price that is old (audit 2026-12-10-5 M8).
+enum PriceAge {
+    static func asOf(_ date: Date?) -> String? {
+        guard let date else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = AppLocalization.locale
+        if Calendar.current.isDateInToday(date) {
+            formatter.dateStyle = .none
+        } else {
+            formatter.dateStyle = .medium
+        }
+        formatter.timeStyle = .short
+        return String(format: AppLocalization.string("as of %@"), formatter.string(from: date))
+    }
+}
+
 /// Kaspa's price on the Wallet tab, above what the account holds (owner, 2026-12-02; it was one of
 /// Portfolio's two squares). Its own view, so a price landing redraws only this card.
 struct WalletPriceCard: View {
@@ -406,11 +445,14 @@ struct WalletPriceCard: View {
             iconIsLogo: true,
             title: "Kaspa Price",
             value: viewModel.currentPriceUsd.map { PortfolioFormat.price($0, currency: settingsViewModel.settings.currency) } ?? "—",
-            // the live 24 h figure where that's the range: the line can be a quarter of an hour behind it
-            changePercent: (viewModel.priceRangeDays == 1 ? viewModel.priceChange24h : nil)
+            // the live 24 h figure where that's the range: the line can be a quarter of an hour behind it.
+            // None for a stale price, which shows "as of" its time instead (audit 2026-12-10-5 M8)
+            changePercent: viewModel.priceIsStale ? nil : (viewModel.priceRangeDays == 1 ? viewModel.priceChange24h : nil)
                 ?? PortfolioViewModel.computeRangeChange(viewModel.priceHistory)?.percent ?? viewModel.priceChange24h,
             rangeLabel: viewModel.priceHistory.count >= 2 ? viewModel.priceRangeLabel : "24h",
             points: viewModel.priceHistory,
+            staleNote: viewModel.priceIsStale && viewModel.currentPriceUsd != nil
+                ? PriceAge.asOf(viewModel.priceFetchedAt) : nil,
             onTap: onOpen
         )
         .onAppear { viewModel.refreshChartIfStale() }
@@ -427,7 +469,8 @@ struct WalletPortfolioValueText: View {
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
     var body: some View {
-        if !portfolioManager.portfolios.isEmpty, viewModel.currentPriceUsd != nil {
+        // nothing off mainnet: testnet Kaspa isn't worth mainnet's price (audit 2026-12-10-5 L4)
+        if !portfolioManager.portfolios.isEmpty, viewModel.currentPriceUsd != nil, viewModel.valuesOnMainnet {
             // the same Kaspa in two portfolios counted once
             let total = viewModel.combinedCurrentValue(of: portfolioManager.portfolios.map(\.id))
             Text(verbatim: viewModel.valuesHidden || walletPrivacy.valuesHidden
@@ -604,18 +647,19 @@ private struct PortfolioValueChartScreen: View {
 
     var body: some View {
         let summary = viewModel.summary
-        let history = viewModel.chartValueHistory
+        // off mainnet nothing is drawn at mainnet's price (audit 2026-12-10-5 L4)
+        let history = viewModel.valuesOnMainnet ? viewModel.chartValueHistory : []
 
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 PortfolioScrubReader(scrub: scrub) { scrubbed, range in
-                    header(currentValue: viewModel.chartCurrentValue, scrubbed: scrubbed, range: range)
+                    header(currentValue: viewModel.valuesOnMainnet ? viewModel.chartCurrentValue : nil, scrubbed: scrubbed, range: range)
                 }
 
                 if history.count >= 2 {
                     PortfolioAreaChart(points: history, hideValues: viewModel.valuesHidden, preciseAxis: viewModel.chartFlipped, scrub: scrub)
                         .frame(height: 240)
-                } else if viewModel.chartFlipped, viewModel.valueHistory.count >= 2 {
+                } else if viewModel.chartFlipped, viewModel.valuesOnMainnet, viewModel.valueHistory.count >= 2 {
                     // The pair's series for this range is still on its way.
                     ProgressView()
                         .frame(height: 240)
@@ -642,7 +686,7 @@ private struct PortfolioValueChartScreen: View {
     private func header(currentValue: Double?, scrubbed: PricePoint?, range: ChartRangeSelection?) -> some View {
         // The move across the SELECTED range, so pressing 1W answers "how did this do this week"
         // rather than repeating the 24h figure under every button.
-        let rangeChange = viewModel.chartValueRangeChange
+        let rangeChange = viewModel.valuesOnMainnet ? viewModel.chartValueRangeChange : nil
         return VStack(alignment: .leading, spacing: 4) {
             HStack {
                 Text("Portfolio Value").font(.title3).fontWeight(.semibold)
@@ -692,7 +736,7 @@ private struct PortfolioValueChartScreen: View {
         VStack(spacing: 0) {
             statRow("Holdings", viewModel.valuesHidden ? "\(PortfolioFormat.masked) \(KaspaUnit.symbol)" : PortfolioFormat.kas(summary.holdingsKas))
             Divider()
-            statRow("Current Value", viewModel.currentPriceUsd == nil ? "—" : money(summary.currentValue))
+            statRow("Current Value", viewModel.currentPriceUsd == nil || !viewModel.valuesOnMainnet ? "—" : money(summary.currentValue))
             Divider()
             // Rows in another currency: the figures built from what was paid would add two
             // currencies together, so they read as a dash with a note (audit 2026-11-29).
@@ -703,7 +747,7 @@ private struct PortfolioValueChartScreen: View {
             statRow("Total Invested", mixed || pending ? "—" : money(summary.totalInvested))
             Divider()
             let shownPL = PortfolioFormat.displayed(summary.totalPL, currency)
-            let plUnknown = mixed || pending || viewModel.currentPriceUsd == nil
+            let plUnknown = mixed || pending || viewModel.currentPriceUsd == nil || !viewModel.valuesOnMainnet
             statRow(
                 "Total P&L",
                 plUnknown ? "—" : (viewModel.valuesHidden
@@ -1032,7 +1076,7 @@ private func portfolioGlassBackground(cornerRadius: CGFloat) -> some View {
         .fill(.regularMaterial)
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                .stroke(KPalette.hairline, lineWidth: 0.8)
         )
         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
 }
@@ -1067,7 +1111,7 @@ private struct ChartRangeSummary: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
                 Text(range.start.timestamp, format: sameDay ? .dateTime.month().day().hour().minute() : .dateTime.month().day().year())
-                Image(systemName: "arrow.right").font(.caption2)
+                Image(systemName: "arrow.forward").font(.caption2)
                 Text(range.end.timestamp, format: sameDay ? .dateTime.month().day().hour().minute() : .dateTime.month().day().year())
             }
             .font(.subheadline).foregroundColor(.secondary)

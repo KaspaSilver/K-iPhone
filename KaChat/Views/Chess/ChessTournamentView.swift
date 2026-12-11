@@ -153,7 +153,8 @@ struct ChessTournamentView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(Color.accentColor)
-                            .foregroundColor(.white)
+                            // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                            .foregroundColor(.black)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
@@ -272,7 +273,7 @@ struct ChessTournamentView: View {
                         .font(.caption.monospacedDigit())
                         .foregroundColor(.secondary)
                 }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundColor(.secondary)
             }
             .contentShape(Rectangle())
         }

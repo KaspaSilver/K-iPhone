@@ -34,7 +34,7 @@ struct AccountBackupBanner: View {
                             .multilineTextAlignment(.leading)
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
@@ -137,11 +137,11 @@ struct AccountBackupView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
             if step == .words || step == .passphrase { showScreenshotWarning = true }
         }
-        .alert("Delete That Screenshot", isPresented: $showScreenshotWarning) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead.")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Delete That Screenshot", Binding(
+            get: { showScreenshotWarning ? "A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead." : nil },
+            set: { if $0 == nil { showScreenshotWarning = false } }
+        ))
     }
 
     private func load() {
@@ -436,6 +436,8 @@ struct AccountBackupView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
+                // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+                .accessibilityLabel(Text(revealPassphraseAnswer ? "Hide passphrase" : "Show passphrase"))
             }
             .padding(12)
             .background(Color(.systemGray6))
@@ -528,7 +530,7 @@ struct BackupHygieneCard: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -565,6 +567,8 @@ struct BackupHygieneView: View {
     @State private var revealPassphraseAnswer = false
     @State private var passed = false
     @State private var redoingBackup = false
+    /// The words couldn't be read: said, never "Enter these 0 of your words" (audit 2026-12-10-4 L5).
+    @State private var loadFailed = false
 
     private var allFilled: Bool {
         !asked.isEmpty && answers.allSatisfy { BIP39.shared.isValidWord($0) }
@@ -578,6 +582,14 @@ struct BackupHygieneView: View {
                 Group {
                     if passed {
                         passedScreen
+                    } else if loadFailed {
+                        Text("This account's 12 or 24 words aren't available on this phone.")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(24)
+                    } else if asked.isEmpty {
+                        ProgressView()
                     } else if checkingPassphrase {
                         passphraseScreen
                     } else {
@@ -655,6 +667,8 @@ struct BackupHygieneView: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
+                    // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+                    .accessibilityLabel(Text(revealPassphraseAnswer ? "Hide passphrase" : "Show passphrase"))
                 }
                 .padding(12)
                 .background(Color(.systemGray6))
@@ -707,7 +721,11 @@ struct BackupHygieneView: View {
     }
 
     private func load() {
-        guard asked.isEmpty, let seedPhrase = try? walletManager.getSeedPhrase(), !seedPhrase.words.isEmpty else { return }
+        guard asked.isEmpty else { return }
+        guard let seedPhrase = try? walletManager.getSeedPhrase(), !seedPhrase.words.isEmpty else {
+            loadFailed = true
+            return
+        }
         let words = seedPhrase.words
         seedWords = words
         passphrase = seedPhrase.passphrase.flatMap { $0.isEmpty ? nil : $0 }

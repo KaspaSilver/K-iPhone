@@ -261,11 +261,6 @@ final class GlobalNotificationCenter: ObservableObject {
         persist()
     }
 
-    /// The bell's Clear All (owner, 2026-11-28).
-    func clearAll() {
-        remove(ids: entries.map(\.id))
-    }
-
     /// The bell's Clear All of the rows it showed: rows held back while older Posts pages were
     /// still to come weren't seen, so they stay (audit 2026-11-29). The mention cut-off is set
     /// from the removed rows only.
@@ -346,18 +341,17 @@ final class GlobalNotificationCenter: ObservableObject {
                         if entry.id.hasPrefix("invite-opened-") { InvitesRoute.open() } else { GiftsRoute.open() }
                     }
                 } else if target == GiftLinkWatch.bellTarget {
-                    // Kaspa Hub > Covenants > Kaspa Gifts (audit 2026-12-07-2 L14)
+                    // Wallet > Covenants > Kaspa Gifts (audit 2026-12-07-2 L14)
                     GiftsRoute.open()
                 } else if target == Covenants.bellTarget {
                     // a send on hold nobody started here (audit 2026-12-07-2 M7)
                     Covenants.open()
                 }
-                // Gift Requests rows (audit 2026-12-05-2 L8)
+                // Old Gift Requests rows (audit 2026-12-05-2 L8): Gift Requests live on Profile's
+                // Referral Link now, so the row opens Profile, not Wallet (audit 2026-12-10-4 L6).
                 else if target == GiftRequestManager.bellTarget {
-                    GiftRequestRoute.pending = true
-                    PendingTabRoute.pending = .wallet
-                    NotificationCenter.default.post(name: .openProfile, object: nil)
-                    NotificationCenter.default.post(name: .openGiftRequests, object: nil)
+                    PendingTabRoute.pending = .profile
+                    NotificationCenter.default.post(name: .openHubSection, object: nil)
                 } else if !target.isEmpty {
                     OwnAddressRoute.pending = target
                     NotificationCenter.default.post(name: .openOwnAddress, object: nil)

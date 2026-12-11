@@ -359,8 +359,14 @@ final class ArcadeLeaderboardService: ObservableObject {
     /// The most rows a board keeps, and the most bytes an answer may be (audit 2026-11-24 #22).
     private static let limit = 100
     private static let maxResponseBytes = 512 * 1024
+    /// Shared by every board read; the size cap is each task's own delegate (audit 2026-12-10-2 M11).
+    private static let session = URLSession(configuration: .ephemeral)
 
     func serverUnreachable(_ game: ArcadeGame) -> Bool { unreachable.contains(game) }
+    /// A board read under way: "No scores yet" waits for its answer (audit 2026-12-10-3 L13).
+    /// Reads in flight per game: an overlapping refresh doesn't clear it early (audit 2026-12-10-4 L1).
+    @Published private var loading: [ArcadeGame: Int] = [:]
+    func isLoading(_ game: ArcadeGame) -> Bool { (loading[game] ?? 0) > 0 }
 
     /// Boards are kept per network: a network switch never shows the other network's board.
     private static func key(_ game: ArcadeGame, _ period: ChessLeaderboardPeriod,
@@ -379,7 +385,12 @@ final class ArcadeLeaderboardService: ObservableObject {
         if base.hasSuffix("/") { base = String(base.dropLast()) }
         guard !base.isEmpty else { return }
         lastFetch[Self.fetchKey(game, network: network)] = Date()
+        loading[game, default: 0] += 1
         Task {
+            defer {
+                let left = (loading[game] ?? 1) - 1
+                loading[game] = left > 0 ? left : nil
+            }
             var answered = false
             for period in ChessLeaderboardPeriod.allCases {
                 guard var components = URLComponents(string: "\(base)/arcade/leaderboard") else { return }
@@ -391,12 +402,10 @@ final class ArcadeLeaderboardService: ObservableObject {
                 guard let url = components.url else { return }
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 15
-                // An ephemeral session that stops reading past `maxResponseBytes` (audit
-                // 2026-11-24 #22).
+                // Stops reading past `maxResponseBytes` (audit 2026-11-24 #22), on one ephemeral
+                // session kept for every read (audit 2026-12-10-2 M11).
                 let reader = CappedResponseReader(limit: Self.maxResponseBytes, onOverflow: .fail)
-                let session = URLSession(configuration: .ephemeral, delegate: reader, delegateQueue: nil)
-                let result = try? await reader.read(request, using: session)
-                session.finishTasksAndInvalidate()
+                let result = try? await reader.read(request, using: Self.session)
                 guard let (data, response) = result, let http = response as? HTTPURLResponse else { continue }
                 // Not served yet (ARCADE.md §5 is still open): an answer, of no scores; the own
                 // stamped best still shows (audit 2026-11-24 #19).

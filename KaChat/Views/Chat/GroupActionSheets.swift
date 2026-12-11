@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Creating a group and adding members, as half sheets (owner, 2026-11-24): a confirmation sheet
-// in place of the old alert, then a progress sheet that shows every transaction as it goes out
+// Creating a group and adding members (owner, 2026-11-24): once confirmed, a progress half sheet
+// that shows every transaction as it goes out
 // (setting up, inviting each person, the recovery copy, the photo), so a slow network reads as
 // "working", not "broken". The steps come from `GroupChatService`'s `GroupActionReport`.
 
@@ -33,6 +33,11 @@ final class GroupActionProgress: ObservableObject, Identifiable {
     }
 
     var failedCount: Int { steps.filter { if case .failed = $0.state { return true } else { return false } }.count }
+    /// False only for a creation whose setup step didn't finish: there's no group to resend from.
+    @MainActor var groupExists: Bool {
+        guard let setUp = steps.first(where: { $0.id == GroupChatService.GroupActionStep.setUp }) else { return true }
+        return setUp.state == .done
+    }
     var settledCount: Int { steps.filter { $0.state != .waiting && $0.state != .working }.count }
 
     func set(_ id: String, _ state: State, detail: String? = nil) {
@@ -61,55 +66,6 @@ final class GroupActionProgress: ObservableObject, Identifiable {
             steps[index].state = .failed(message ?? AppLocalization.string("Not sent"))
         }
         isFinished = true
-    }
-}
-
-/// "Create group" / "Add members": what will happen and what it costs, with the button that does it.
-struct GroupActionConfirmSheet: View {
-    let title: LocalizedStringKey
-    let message: String
-    let feeLine: String?
-    let confirmTitle: LocalizedStringKey
-    let onConfirm: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(title)
-                .font(.headline)
-                .padding(.top, 20)
-            Text(verbatim: message)
-                .font(.body)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-            if let feeLine {
-                Text(verbatim: feeLine)
-                    .font(.subheadline)
-                    .foregroundColor(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Button {
-                Haptics.impact(.medium)
-                onConfirm()
-                dismiss()
-            } label: {
-                Text(confirmTitle)
-                    .font(.headline)
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 52)
-                    .background(Capsule().fill(Color.accentColor))
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 6)
-            Button("Cancel") { dismiss() }
-                .font(.headline)
-                .padding(.vertical, 6)
-        }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .fittedSheetDetent(estimate: 320)
     }
 }
 
@@ -192,7 +148,8 @@ struct GroupActionProgressSheet: View {
     @ViewBuilder
     private var footer: some View {
         if progress.isFinished {
-            if progress.failedCount > 0 {
+            // only when the group exists: a creation whose setup failed has no Group Info (audit 2026-12-10-4 L5)
+            if progress.failedCount > 0, progress.groupExists {
                 Text("Some steps didn't go through. You can send them again from Group Info > Resend invites to all.")
                     .font(.footnote)
                     .foregroundColor(.secondary)

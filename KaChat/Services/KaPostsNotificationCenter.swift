@@ -109,7 +109,6 @@ final class KaPostsNotificationCenter: ObservableObject {
 
     /// Capped in the label rather than in the stored value, so the real number survives a
     /// long absence and only its rendering is abbreviated.
-    var badgeText: String { unseenCount > 99 ? "99+" : "\(unseenCount)" }
 
     private func persist() {
         UserDefaults.standard.set(unseenCount, forKey: unseenKey)

@@ -79,8 +79,13 @@ final class MessageHold: ObservableObject {
         Haptics.impact(.medium)
         held = Held(snapshot: snapshot, cornerRadius: cornerRadius, items: items, frame: frame, insets: window.safeAreaInsets)
 
+        // The overlay places things by the window's own (physical) frames, so it's laid out left to
+        // right; the menu itself reads in K's language and its direction (audit 2026-12-10-3 M7, L10).
+        let direction = AppSettings.load().language.layoutDirection   // the shared helper (audit 2026-12-10-5 L7)
         let host = UIHostingController(rootView: AnyView(
-            MessageHoldOverlay(hold: self).environment(\.locale, AppLocalization.locale)
+            MessageHoldOverlay(hold: self, direction: direction)
+                .environment(\.locale, AppLocalization.locale)
+                .environment(\.layoutDirection, .leftToRight)
         ))
         host.view.backgroundColor = .clear
         host.view.frame = window.bounds
@@ -202,6 +207,8 @@ final class MessageHold: ObservableObject {
 /// there's no room, and shrinks when it's too tall for both.
 private struct MessageHoldOverlay: View {
     @ObservedObject var hold: MessageHold
+    /// K's language's direction, for the menu's own rows.
+    let direction: LayoutDirection
     @State private var panelSize: CGSize = .zero
 
     private static let width: CGFloat = 236
@@ -248,6 +255,7 @@ private struct MessageHoldOverlay: View {
                 .accessibilityHidden(true)
             FloatingActionPanel(items: held.items, width: Self.width, highlighted: hold.highlighted,
                                 maxHeight: max(120, bottom - top - Self.gap - 60)) { hold.pick($0) }
+                .environment(\.layoutDirection, direction)
                 .onPreferenceChange(FloatingActionRowFrames.self) { hold.rowFrames = $0 }
                 .background(GeometryReader { panel in
                     Color.clear
@@ -393,8 +401,11 @@ private struct MessageActionsModifier: ViewModifier {
     /// A link in the text that was held, and what to offer for it.
     let link: Binding<URL?>
     let linkActions: (URL) -> [MessageAction]
+    /// The message's text, scanned for links only while VoiceOver runs.
+    let linkText: String?
     let actions: () -> [MessageAction]
 
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     @State private var isPressed = false
     @State private var isLifted = false
     @State private var probe = MessageHoldProbe.Reference()
@@ -421,6 +432,47 @@ private struct MessageActionsModifier: ViewModifier {
                 link.wrappedValue = nil
                 lift(linkActions(url))
             }
+            // VoiceOver: each choice of the hold menu as an action, and Open Link for each link in
+            // the text, which a hold can't reach (audit 2026-12-10-3 M10). Built only while it runs.
+            .accessibilityActions {
+                if voiceOverOn {
+                    ForEach(actions()) { action in
+                        Button(AppLocalization.string(action.title), action: action.action)
+                    }
+                    ForEach(Self.links(in: linkText), id: \.self) { url in
+                        Button(Self.openLinkLabel(url)) { openLink(url) }
+                    }
+                }
+            }
+    }
+
+    /// The http(s) links in the text, in order, each once.
+    private static func links(in text: String?) -> [URL] {
+        guard let text, !text.isEmpty, text.utf8.count <= 20_000, let detector = SharedDetectors.link else { return [] }
+        var seen = Set<URL>()
+        var found: [URL] = []
+        for match in detector.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let url = match.url, let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                  seen.insert(url).inserted else { continue }
+            found.append(url)
+            if found.count == 10 { break }
+        }
+        return found
+    }
+
+    private static func openLinkLabel(_ url: URL) -> String {
+        let open = AppLocalization.string("Open Link")
+        guard let host = url.host, !host.isEmpty else { return open }
+        return "\(open): \(host)"
+    }
+
+    /// The link's own Open Link, as its hold menu has it; else the app's link router.
+    private func openLink(_ url: URL) {
+        if let open = linkActions(url).first(where: { $0.title == "Open Link" }) {
+            open.action()
+        } else {
+            KaChatLinkRouter.openAnywhere(url, fromChat: true)
+        }
     }
 
     /// It sinks a beat after the touch, so a flick or a tap never shows it.
@@ -452,9 +504,11 @@ extension View {
     /// The message's hold menu, in place of `.contextMenu`. `actions` is built at the hold, so it sees
     /// the message as it is then. `cornerRadius` is the bubble's. `link` is a link in its text that was
     /// held instead, with `linkActions` for it.
+    /// `linkText` is the message's text, whose links VoiceOver offers to open.
     func messageActions(cornerRadius: CGFloat = 16, link: Binding<URL?> = .constant(nil),
                         linkActions: @escaping (URL) -> [MessageAction] = { _ in [] },
+                        linkText: String? = nil,
                         actions: @escaping () -> [MessageAction]) -> some View {
-        modifier(MessageActionsModifier(cornerRadius: cornerRadius, link: link, linkActions: linkActions, actions: actions))
+        modifier(MessageActionsModifier(cornerRadius: cornerRadius, link: link, linkActions: linkActions, linkText: linkText, actions: actions))
     }
 }

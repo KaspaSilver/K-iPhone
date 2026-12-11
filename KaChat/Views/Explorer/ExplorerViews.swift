@@ -24,7 +24,6 @@ extension EnvironmentValues {
 }
 
 struct ExplorerView: View {
-    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var walletManager = WalletManager.shared
     /// Not observed here: it publishes with every block, and the whole home redrew each second.
     /// `ExplorerStatsObserver` and `ExplorerFeedObserver` watch it for the parts that change
@@ -119,25 +118,28 @@ struct ExplorerView: View {
                 ExplorerPage(route: route)
                     .id(route)
             }
-            .alert("Nothing Found", isPresented: $notFound) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("Search for an address, a transaction or block ID, or a .kachat username.")
-            }
-            // the live numbers tick only while the Explorer shows (a hidden Hub section is gone)
-            // and the app is active
-            .onScreenPresence(appear: { onScreen = true; updateLive() },
-                              disappear: { onScreen = false; updateLive() })
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelNotice("Nothing Found", Binding(
+                get: { notFound ? "Search for an address, a transaction or block ID, or a .kachat username." : nil },
+                set: { if $0 == nil { notFound = false } }
+            ))
             .onHubSectionLeft { notFound = false }
             .onChange(of: scenePhase) { _ in updateLive() }
             // a K Explorer link (`ExplorerDeepLink`): its transaction or address
             .onAppear { takeDeepLink() }
             .onReceive(NotificationCenter.default.publisher(for: .explorerDeepLink)) { _ in takeDeepLink() }
         }
+        // the live numbers tick only while the Explorer shows (a hidden Hub section is gone) and the app is active.
+        // On the stack, not its root: a page pushed in the Explorer keeps the feed live and its "12s ago" ticking,
+        // where it stopped and resubscribed on every push (audit 2026-12-10 L4)
+        .onScreenPresence(appear: { onScreen = true; updateLive() },
+                          disappear: { onScreen = false; updateLive() })
         .environment(\.explorerPaused, !running)
     }
 
-    private var running: Bool { onScreen && scenePhase == .active }
+    /// Only the background stops it: Control Center or the shade (`.inactive`) stopped and resubscribed it each time
+    /// (audit 2026-12-10-2 L10).
+    private var running: Bool { onScreen && scenePhase != .background }
 
     /// The page a K Explorer link asked for, on top of the Explorer's home.
     private func takeDeepLink() {
@@ -210,7 +212,7 @@ struct ExplorerView: View {
                                 ExplorerMonoText(own, middle: true)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.secondary)
                         }
@@ -287,7 +289,7 @@ struct ExplorerView: View {
                                 ExplorerMonoText(id, middle: true)
                             }
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.secondary)
                         }
@@ -371,7 +373,7 @@ struct ExplorerView: View {
                         .monospacedDigit()
                         .lineLimit(1)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -396,7 +398,7 @@ struct ExplorerView: View {
                 }
                 Spacer(minLength: 0)
                 if searching { ProgressView() } else {
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption.weight(.semibold))
                         .foregroundColor(.secondary)
                 }
@@ -802,7 +804,8 @@ struct ExplorerLoader<Value, Content: View>: View {
         do {
             value = try await load()
         } catch {
-            failure = error.localizedDescription
+            // a sentence, translated, never the raw error (audit 2026-12-10-5 L6)
+            failure = UserFacingError.message(for: error)
         }
     }
 }
@@ -1061,7 +1064,8 @@ struct ExplorerBlockView: View {
         VStack(spacing: 8) {
             Image(systemName: "cube.transparent.fill")
                 .font(.system(size: 26, weight: .semibold))
-                .foregroundColor(.white)
+                // black on the accent, in Light and Dark (audit 2026-12-10-6 UI3)
+                .foregroundColor(.black)
                 .frame(width: 58, height: 58)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.accentColor))
             Text(verbatim: ExplorerFormat.grouped(block.blueScore))
@@ -1142,7 +1146,7 @@ struct ExplorerBlockView: View {
                                     .frame(width: 26)
                                 ExplorerMonoText(hash, middle: true)
                                 Spacer(minLength: 0)
-                                Image(systemName: "chevron.right")
+                                Image(systemName: "chevron.forward")
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(.secondary)
                             }
@@ -1171,7 +1175,6 @@ struct ExplorerBlockView: View {
 // MARK: Address
 
 struct ExplorerAddressView: View {
-    @Environment(\.hubSectionHidden) private var hubHidden
     let info: ExplorerAddress
     /// `info.transactions` as shown, filtered once here rather than on every read in `body`.
     private let firstPage: [ExplorerTransaction]
@@ -1198,6 +1201,8 @@ struct ExplorerAddressView: View {
     @State private var morePages: [ExplorerTransaction] = []
     @State private var nextBefore: Int64??
     @State private var loadingMore = false
+    /// Load More failed: said under the list, with a retry (audit 2026-12-10-5 L6: it failed silently).
+    @State private var loadMoreFailure: String?
 
     /// Unaccepted mining rewards are left out (owner, 2026-11-25): every block merging a found
     /// block carries one, and only one counts. Other unaccepted transactions stay, marked.
@@ -1212,13 +1217,25 @@ struct ExplorerAddressView: View {
     private var historyFooter: some View {
         VStack(spacing: 10) {
             if cursor != nil {
+                if let loadMoreFailure, !loadingMore {
+                    VStack(spacing: 4) {
+                        Text("Couldn't load more")
+                            .font(.subheadline.weight(.semibold))
+                        Text(loadMoreFailure)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+                }
                 Button {
                     loadMore()
                 } label: {
                     if loadingMore {
                         ProgressView()
                     } else {
-                        Text("Load More")
+                        Text(loadMoreFailure == nil ? LocalizedStringKey("Load More") : LocalizedStringKey("Try Again"))
                             .font(.subheadline.weight(.semibold))
                     }
                 }
@@ -1239,11 +1256,15 @@ struct ExplorerAddressView: View {
     private func loadMore() {
         guard let before = cursor, !loadingMore else { return }
         loadingMore = true
+        loadMoreFailure = nil
         Task {
-            if let (txs, next) = try? await ExplorerAPI.addressPage(info.address, before: before) {
+            do {
+                let (txs, next) = try await ExplorerAPI.addressPage(info.address, before: before)
                 let known = Set(history.map(\.id))
                 morePages += Self.shown(txs.filter { !known.contains($0.id) })
                 nextBefore = .some(next)
+            } catch {
+                loadMoreFailure = UserFacingError.message(for: error)
             }
             loadingMore = false
         }
@@ -1453,6 +1474,8 @@ struct ExplorerAddressView: View {
                     .frame(width: 220, height: 220)
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 18).fill(Color.white))
+                    // an edge, so the white card shows on Light's white page (audit 2026-12-10-6 L10)
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(KPalette.hairline, lineWidth: 1))
             }
             Text(verbatim: info.address)
                 .font(.system(.footnote, design: .monospaced))
@@ -1475,7 +1498,8 @@ struct ExplorerBlockRow: View {
         HStack(spacing: 12) {
             Image(systemName: "cube.transparent.fill")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundColor(.white)
+                // black on the accent (audit 2026-12-10-6 UI3)
+                .foregroundColor(.black)
                 .frame(width: 36, height: 36)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.accentColor))
@@ -1987,7 +2011,8 @@ struct ExplorerStatTile: View {
                 } else {
                     Image(systemName: icon)
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(.white)
+                        // black on the accent (audit 2026-12-10-6 UI3)
+                        .foregroundColor(.black)
                         .frame(width: 22, height: 22)
                         .background(Circle().fill(color))
                 }
@@ -1997,7 +2022,7 @@ struct ExplorerStatTile: View {
                     .lineLimit(1)
                 if showsChevron {
                     Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.bold))
                         .foregroundColor(Color(.tertiaryLabel))
                 }
@@ -2203,7 +2228,8 @@ struct ExplorerKindBadge: View {
                 Image(systemName: kind.icon).font(.system(size: size * 0.42, weight: .bold))
             }
         }
-            .foregroundColor(.white)
+            // black on the accent, every kind's color (audit 2026-12-10-6 UI3)
+            .foregroundColor(.black)
             .frame(width: size, height: size)
             .background(Circle().fill(kind.color))
             .accessibilityHidden(true)
@@ -2282,7 +2308,7 @@ struct ExplorerDetailRow<Value: View>: View {
             value()
                 .foregroundColor(.primary)
             if chevron {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }

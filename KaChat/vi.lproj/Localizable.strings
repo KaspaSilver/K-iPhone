@@ -74,7 +74,6 @@
 "Delete Account" = "Xóa tài khoản";
 "Delete Group" = "Xóa nhóm";
 "Diagnostics" = "Chẩn đoán";
-"Disabled" = "Tàn tật";
 "Discord user id" = "Id người dùng Discord";
 "Distance" = "Khoảng cách";
 "Domain" = "Lãnh địa";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "Cach K su dung Kaspa";
 "IP Address Book" = "Sổ địa chỉ IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Nếu mạng bận, tùy chọn Nhanh hoặc Ưu tiên sẽ trả phí cao hơn để giúp xác nhận nhanh hơn. Chạm vào số tiền phí để đặt phí tùy chỉnh.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "Nếu mạng bận, phí cao hơn có thể giúp giao dịch của bạn xác nhận nhanh hơn.";
 "Import" = "Nhập";
 "Import Account" = "Nhập tài khoản";
 "Import Chat History" = "Nhập lịch sử trò chuyện";
 "Import Existing Account" = "Nhập tài khoản hiện có";
-"Incoming Notifications" = "Thông báo đến";
 "Indexer" = "Trình lập chỉ mục";
 "Indexer URL" = "URL bộ lập chỉ mục";
 "Info" = "Thông tin";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K cho phep ban gui va nhan tin nhan truc tiep tren mang luoi Kaspa. Can co Kaspa de tra phi khi gui tin nhan cua ban. Phi ban tra se den tay cac thợ dao bao mat mang luoi. 5 Kaspa cho phép bạn gửi khoảng 2.500 tin nhắn.";
 "Kaspa Explorer" = "Trình khám phá Kaspa";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Nút Kaspa";
@@ -186,7 +182,6 @@
 "Reconnect" = "Kết nối lại";
 "Redirect URL" = "URL chuyển hướng";
 "Refresh Pool" = "Làm mới nhóm";
-"Remote push" = "Đẩy từ xa";
 "Remove" = "Xóa";
 "Rename" = "Đổi tên";
 "Rename Account" = "Đổi tên tài khoản";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Yêu cầu nhắn tin";
 "No message requests" = "Không có yêu cầu nhắn tin";
 "Reject" = "Từ chối";
 "Reject this request?" = "Từ chối yêu cầu này?";
@@ -417,7 +411,6 @@
 "Send From" = "Gửi từ";
 "Choose which spending address to send from" = "Chọn địa chỉ chi tiêu để gửi";
 "Unpin" = "Bỏ ghim";
-"Hold for options" = "Giữ để xem tùy chọn";
 "This address is on a different network than the app." = "Địa chỉ này thuộc mạng khác với ứng dụng.";
 "Claim Testnet Kaspa" = "Nhận Kaspa testnet";
 "Waiting for the faucet's payment..." = "Đang chờ vòi thanh toán...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "Giải phóng %@. Các địa chỉ đã lưu vẫn giữ tên và sẽ hiển thị ảnh đại diện do chủ sở hữu đặt.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Lưu địa chỉ này với một cái tên dễ nhận ra.";
-"Edit or remove this saved address." = "Sửa hoặc gỡ địa chỉ đã lưu này.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Thêm (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Nhập tệp";
 "Export File" = "Xuất tệp";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Lưu vào thư mục K trên Nextcloud để nhập trên mọi thiết bị.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Kết nối Nextcloud trong Cài đặt > Lưu trữ để lưu ở đó và nhập trên thiết bị khác.";
 "Couldn't read that file." = "Không đọc được tệp đó.";
 "Nothing to export yet. Add a contact first." = "Chưa có gì để xuất. Hãy thêm một liên hệ trước.";
 "Export failed. Couldn't write the file." = "Xuất thất bại. Không ghi được tệp.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Xóa huy hiệu chưa đọc của cuộc trò chuyện này.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Yêu cầu thanh toán";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "Hợp nhất UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Ghim lên hàng trên cùng";
-"Moves it into the row above your chats." = "Chuyển nó lên hàng phía trên các cuộc trò chuyện.";
-"Moves it back into your chats list." = "Đưa nó trở lại danh sách trò chuyện.";
 "Pinned to the top row" = "Đã ghim lên hàng trên cùng";
 "You can pin up to 8. Unpin one first." = "Bạn có thể ghim tối đa 8. Hãy bỏ ghim một mục trước.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "Cài đặt ứng dụng";
 "Account name" = "Tên tài khoản";
 "Advanced: Create with a Passphrase" = "Nâng cao: Tạo bằng cụm mật khẩu";
-"Customization" = "Tùy chỉnh";
 "Security" = "Bảo mật";
 "Show Fee Estimate" = "Hiện ước tính phí";
 "Quick Reactions" = "Cảm xúc nhanh";
 "Local storage used: %@" = "Bộ nhớ cục bộ đã dùng: %@";
 "On This Device" = "Trên thiết bị này";
-"Cache" = "Bộ nhớ đệm";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Lưu trữ đám mây";
 "Complete Your Backup" = "Hoàn tất sao lưu";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld người";
 "Transaction" = "Giao dịch";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Tài khoản này chưa được sao lưu. Nếu bạn xóa bây giờ, tài khoản và tiền trong đó sẽ không bao giờ khôi phục được.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "Để sao lưu trước, hãy đăng nhập vào tài khoản đó và chạm vào thông báo sao lưu bên dưới số dư.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Để sao lưu trước, hãy đăng nhập vào tài khoản đó và chạm vào thông báo sao lưu ở đầu Hồ sơ.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Hãy chắc chắn 12 hoặc 24 từ của bạn đã được sao lưu, và cả cụm mật khẩu nếu bạn có. Đó là cách duy nhất để khôi phục tài khoản này và tiền trong đó.";
 "Couldn't load the coins at this address" = "Không thể tải các coin tại địa chỉ này";
 "Failed to send. Tap to retry." = "Gửi không thành công. Chạm để thử lại.";
@@ -926,7 +910,6 @@
 "Editing message" = "Đang sửa tin nhắn";
 "Replying to %@" = "Đang trả lời %@";
 "edited" = "đã sửa";
-"%lld members" = "%lld thành viên";
 "Remove photo" = "Xóa ảnh";
 "Group photo" = "Ảnh nhóm";
 "Set group photo" = "Đặt ảnh nhóm";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Đã chỉnh sửa xong";
 "Enter account name" = "Nhập tên tài khoản";
 "Confirm deleting this account" = "Xác nhận xóa tài khoản này";
-"Fee (KAS)" = "Phí (KAS)";
 "fee: %@ KAS" = "phí: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "Thao tác này xóa vĩnh viễn mọi tin nhắn trong từng cuộc trò chuyện đã chọn khỏi thiết bị này. Không thể hoàn tác.";
 "[Payment]" = "[Thanh toán]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Thay đổi nội dung. Mọi người đều thấy phiên bản mới.";
 "Clear %@?" = "Xóa %@?";
 "Clear All Cache?" = "Xóa toàn bộ bộ nhớ đệm?";
-"Clears the unread badge on this group." = "Xóa huy hiệu chưa đọc của nhóm này.";
 "Copies the address to your clipboard." = "Sao chép địa chỉ vào bộ nhớ tạm.";
 "Copies the name to your clipboard." = "Sao chép tên vào bộ nhớ tạm.";
 "Copies the text to your clipboard." = "Sao chép văn bản vào bộ nhớ tạm.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Đặt cho tài khoản này một tên của riêng bạn.";
 "Hide Address" = "Ẩn địa chỉ";
 "Invite this contact to a game on chain." = "Mời liên hệ này chơi một ván trên chuỗi.";
-"KaChat Link" = "Liên kết KaChat";
 "Leave everything as it is." = "Giữ nguyên mọi thứ.";
 "Leave your messages as they are." = "Giữ nguyên tin nhắn của bạn.";
 "Link" = "Liên kết";
 "Message them directly, one to one." = "Nhắn trực tiếp cho họ, một với một.";
-"Moves it back into your chats." = "Chuyển lại vào các cuộc trò chuyện của bạn.";
 "Mute User" = "Tắt tiếng người dùng";
 "Nextcloud upload failed — sending on-chain instead" = "Tải lên Nextcloud thất bại, chuyển sang gửi trên chuỗi";
-"No notification from this chat, whatever your app-wide setting says." = "Không có thông báo từ cuộc trò chuyện này, bất kể cài đặt chung của ứng dụng.";
-"No notification from this group, mentions included." = "Không có thông báo từ nhóm này, kể cả khi được nhắc đến.";
 "No timer." = "Không tính giờ.";
 "Node address copied." = "Đã sao chép địa chỉ nút.";
-"Notifications from this chat resume." = "Thông báo từ cuộc trò chuyện này được bật lại.";
-"Notifications from this group resume, including mentions." = "Thông báo từ nhóm này được bật lại, bao gồm cả nhắc đến.";
 "One minute each, plus one second a move." = "Mỗi bên một phút, cộng một giây mỗi nước đi.";
 "Open in Explorer" = "Mở trong trình khám phá";
 "Open in K" = "Mở trong K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Đang chuẩn bị...";
 "Private key copied. Clipboard will clear in 30s." = "Đã sao chép khóa riêng. Bộ nhớ tạm sẽ được xóa sau 30 giây.";
 "Public key copied" = "Đã sao chép khóa công khai";
-"Puts the unread badge back so you come across it again." = "Đặt lại huy hiệu chưa đọc để bạn thấy lại nó.";
 "Quotes this message above your reply." = "Trích dẫn tin nhắn này phía trên câu trả lời của bạn.";
 "Re-fetching handshakes..." = "Đang tải lại các handshake...";
 "Re-fetching payments..." = "Đang tải lại các khoản thanh toán...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Xóa khỏi danh sách này. Bật lại trong Hiển thị địa chỉ.";
 "Removes this account and its data from this device." = "Xóa tài khoản này và dữ liệu của nó khỏi thiết bị.";
 "Removes this account and its local data from this device." = "Xóa tài khoản này và dữ liệu cục bộ của nó khỏi thiết bị.";
-"Removes this chat and its messages from this device." = "Xóa cuộc trò chuyện này và tin nhắn của nó khỏi thiết bị.";
-"Removes this group and its messages from this device." = "Xóa nhóm này và tin nhắn của nó khỏi thiết bị.";
-"Reply to this message instead." = "Thay vào đó, trả lời tin nhắn này.";
 "Saves or shares the recording as a file." = "Lưu hoặc chia sẻ bản ghi dưới dạng tệp.";
 "Select Chats..." = "Chọn cuộc trò chuyện...";
 "Sends this message again." = "Gửi lại tin nhắn này.";
-"Shared File" = "Tệp được chia sẻ";
 "Signs out of this account. Wallet and message data stay on this device." = "Đăng xuất khỏi tài khoản này. Dữ liệu ví và tin nhắn vẫn ở trên thiết bị.";
 "Silence" = "Tắt tiếng";
 "Start a group with the people you choose." = "Tạo nhóm với những người bạn chọn.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "Giao dịch được tạo không khớp với điều bạn đã duyệt, nên không có gì được gửi.";
 "The transaction couldn't be built. Nothing was sent." = "Không tạo được giao dịch. Không có gì được gửi.";
 "This address needs a little KAS for the network fee." = "Địa chỉ này cần một ít KAS cho phí mạng.";
-"This address on the Kaspa explorer." = "Địa chỉ này trên trình khám phá Kaspa.";
 "This address's key isn't available on this phone." = "Khóa của địa chỉ này không có trên điện thoại này.";
 "Total KAS" = "Tổng KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Giá mỗi đồng";
 "Quantity" = "Số lượng";
 "Registered" = "Đã đăng ký";
-"Remove Cold Storage Account" = "Xóa tài khoản lưu trữ lạnh";
 "Scan" = "Quét";
 "Scan Signed Transaction" = "Quét giao dịch đã ký";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Quét hoặc dán một kpub được xuất từ thiết bị KasSigner của bạn để theo dõi số dư của nó.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Được ghi cùng với hàng, để giao dịch này được nhận ra nếu bạn thêm lại.";
 "Portfolio Name" = "Tên danh mục đầu tư";
 "Reorder Portfolios" = "Sắp xếp lại danh mục đầu tư";
-"This is your only portfolio, so it can't be deleted or reordered." = "Đây là danh mục đầu tư duy nhất của bạn nên không thể xóa hay sắp xếp lại.";
 "Only the name changes. Transactions stay where they are." = "Chỉ tên thay đổi. Các giao dịch vẫn giữ nguyên chỗ.";
 "Drag a portfolio to change the order its card appears in." = "Kéo một danh mục đầu tư để thay đổi thứ tự hiển thị thẻ của nó.";
 "Import failed. Check the CSV format" = "Nhập thất bại. Hãy kiểm tra định dạng CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Quét mã này trên KasSigner của bạn";
 "Record a buy or a sell by hand." = "Ghi một lần mua hoặc bán thủ công.";
 "Track an address's balance as part of this portfolio." = "Theo dõi số dư của một địa chỉ như một phần của danh mục này.";
-"Import & Export" = "Nhập & Xuất";
 "Read transactions in from a file." = "Đọc giao dịch từ một tệp.";
 "Write this portfolio's transactions out to a file." = "Ghi giao dịch của danh mục này ra một tệp.";
 "Delete 1 Transaction?" = "Xóa 1 giao dịch?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Tham gia";
-"Menu" = "Menu";
 "Record voice message" = "Ghi âm tin nhắn thoại";
 "Translate" = "Dịch";
 "Show Original" = "Xem bản gốc";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Thách đấu";
 "Chat" = "Trò chuyện";
 "Checking the indexer..." = "Đang kiểm tra bộ lập chỉ mục...";
-"Close menu" = "Đóng menu";
 "Close the composer with something written and you'll be offered a draft." = "Nếu bạn đóng trình soạn thảo khi đã viết gì đó, bạn sẽ được đề nghị lưu bản nháp.";
 "Comments" = "Bình luận";
 "Connected, and it has this room's messages." = "Đã kết nối, và có tin nhắn của phòng này.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "Bạn sẽ nhận thông báo tin nhắn mới trong cuộc trò chuyện công khai này, kể cả khi ứng dụng đã đóng";
 "You're notified of new messages here while the app is open." = "Bạn được thông báo tin nhắn mới ở đây khi ứng dụng đang mở.";
 "You're notified of new messages here, even when the app is closed." = "Bạn được thông báo tin nhắn mới ở đây, kể cả khi ứng dụng đã đóng.";
-"Your post" = "Bài đăng của bạn";
 "Your posts will show up here." = "Các bài đăng của bạn sẽ hiện ở đây.";
 "the Level %lld bot" = "Bot Cấp %lld";
 "· edited" = "· đã chỉnh sửa";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Không kết nối được máy chủ cờ vua. Các nước đi đang lấy từ mạng nên bàn cờ có thể chậm một chút.";
 "Chess server unreachable. Showing what this phone has." = "Không kết nối được máy chủ cờ vua. Đang hiển thị dữ liệu có trên điện thoại này.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Không kết nối được máy chủ cờ vua. Đang theo dõi người chơi trên mạng, nên người tham gia trong lúc ứng dụng không mở có thể không hiện.";
-"Choose your game" = "Chọn trò chơi";
 "Claim win" = "Nhận chiến thắng";
 "Claiming…" = "Đang nhận…";
 "Climb the ladder" = "Leo thang";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Không phải kpub hợp lệ";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Xóa huy hiệu chưa đọc của cuộc trò chuyện công khai này.";
-"No notifications from this public chat." = "Không có thông báo từ cuộc trò chuyện công khai này.";
-"Notifications from this public chat resume." = "Thông báo từ cuộc trò chuyện công khai này sẽ tiếp tục.";
-"Removes this public chat from your chats." = "Xóa cuộc trò chuyện công khai này khỏi danh sách trò chuyện của bạn.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Nếu các từ này đã giữ danh tính của bạn ở một địa chỉ khác - một tên .kachat hoặc số dư trò chuyện có tiền - hãy chọn nó ở đây. Chỉ hiển thị các địa chỉ có số dư hoặc tên.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Địa chỉ nạp";
 "Status: %@" = "Trạng thái: %@";
 "Swap failed" = "Hoán đổi thất bại";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "Mua %@ KAS với giá %@ - chọn danh mục để thêm vào.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "Bán %@ KAS với giá %@ - chọn danh mục để thêm vào.";
 "Destination tag (optional)" = "Thẻ đích (không bắt buộc)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Chỉ khi địa chỉ nhận cần, như hầu hết các sàn. Nếu thiếu, sàn không thể ghi có coin cho bạn.";
 "Amount to Send" = "Số tiền cần gửi";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Tìm trong các bài cũ hơn";
 "%lld read" = "Đã đọc %lld";
 "followed you" = "đã theo dõi bạn";
-"tipped your post" = "đã tip cho bài đăng của bạn";
 "Bold" = "In đậm";
 "Italic" = "In nghiêng";
 "Underline" = "Gạch chân";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Đã tắt thông báo cuộc trò chuyện.";
 "Group silenced." = "Đã tắt thông báo nhóm.";
 "Notifications on." = "Đã bật thông báo.";
-"Accounts" = "Tài khoản";
 "Add Another Account" = "Thêm tài khoản khác";
 "Add Another Account?" = "Thêm tài khoản khác?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "Bạn sẽ đến màn hình tài khoản để tạo hoặc nhập một tài khoản. Tài khoản này vẫn được lưu trên điện thoại.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "Phòng bạn tạo hoạt động thế nào";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Ai gõ cùng tên sẽ vào cùng phòng. Phòng không có chủ và không cần lời mời.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Không indexer nào lưu lịch sử của phòng. K đọc từ mạng Kaspa khi phòng đang mở và giữ trên điện thoại của bạn.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Không có thông báo khi K đóng. Khi bật chuông, K chỉ thông báo lúc đang mở.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Mọi điều nói ở đó đều công khai: ai cũng đọc được trên mạng Kaspa.";
 "Create Room" = "Tạo phòng";
 "Name Your Room" = "Đặt tên phòng";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Một phòng do indexer lưu. Bạn đã thêm phòng này, và bất kỳ ai trên K đều có thể đăng ở đây.";
 "K Explorer" = "Trình khám phá K";
 "An address holding Kaspa stays on the list." = "Địa chỉ đang có Kaspa vẫn nằm trong danh sách.";
-"Remove Account" = "Gỡ tài khoản";
 "kpub QR" = "QR kpub";
 "Alerts On" = "Thông báo bật";
 "Alerts Off" = "Thông báo tắt";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Lần gửi này cần %lld UTXO, nhưng KasSigner chỉ hỗ trợ %lld đầu vào mỗi giao dịch. Hãy gửi số tiền nhỏ hơn hoặc gộp địa chỉ này trước.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Chưa có trình lập chỉ mục Bài đăng cho testnet. Tắt Testnet trong Cài đặt > Nâng cao để đọc và đăng trên mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Máy chủ Bài đăng không phản hồi. Đang hiển thị bài đã lưu và bài mới từ mạng.";
-"Opens Posts, where everyone's posts are." = "Mở Bài đăng, nơi có bài của mọi người.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Bài đăng, Trò chuyện công khai và Cờ vua cũng được đọc từ trình lập chỉ mục này.";
 "No K backup was found on this Nextcloud server." = "Không tìm thấy bản sao lưu K trên máy chủ Nextcloud này.";
 "That file isn't a K contacts export." = "Tệp này không phải bản xuất danh bạ của K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Xóa %lld giao dịch hoán đổi?";
-"Selected" = "Đã chọn";
-"Not Selected" = "Chưa chọn";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "Bạn muốn mua gì?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Đã mở";
 "This gift isn't there any more. It may have been opened or gone back." = "Món quà này không còn nữa. Có thể nó đã được mở hoặc quay lại.";
 "Sign in again to do this." = "Hãy đăng nhập lại để làm việc này.";
-"Your gift came back" = "Quà của bạn đã quay lại";
 "How long do they have to open it?" = "Họ có bao lâu để mở?";
 "Choose a Date" = "Chọn ngày";
 "Gift Link" = "Liên kết quà";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Lại là của bạn";
 "Your Gift Is Ready" = "Quà của bạn đã sẵn sàng";
 "Not opened by %@, it's yours again." = "Nếu chưa mở trước %@, quà lại là của bạn.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Bạn có thể tìm lại trong Kaspa Hub > Covenants > Quà Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "Bạn có thể tìm lại trong Ví > Covenants > Quà Kaspa.";
 "Whoever Opens It First" = "Người mở trước";
 "A QR code or link anyone can open. Yours again if they don't." = "Mã QR hoặc liên kết ai cũng mở được. Không ai mở thì lại là của bạn.";
 "%@ Wait" = "Chờ %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Đặt quy tắc cho một phần Kaspa của bạn. Mạng Kaspa giữ quy tắc đó nên không ai lách được. Kể cả bạn.";
 "Waiting Period" = "Thời gian chờ";
-"A send waits before it leaves, so you have time to cancel it." = "Lệnh gửi chờ trước khi đi, để bạn kịp hủy.";
 "Covenants" = "Covenants";
 "On Hold" = "Đang chờ";
 "Your Waiting Periods" = "Các thời gian chờ của bạn";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "Cho Kaspa bạn định để yên.";
 "How long should every send wait?" = "Mỗi lệnh gửi nên chờ bao lâu?";
 "Leaves %@" = "Đi lúc %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Đổi ý? Hủy trước đó trong Kaspa Hub > Covenants. Sau đó K gửi khi được mở và nhắc bạn.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Đổi ý? Hủy trước đó trong Ví > Covenants. Sau đó K gửi khi được mở và nhắc bạn.";
 "Send at least %@." = "Gửi ít nhất %@.";
 "Leave at least %@, or send everything." = "Để lại ít nhất %@, hoặc gửi hết.";
 "This is more than this rule holds." = "Nhiều hơn số đang có trong quy tắc này.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ đang đến %2$@.";
 "Your send can leave now" = "Lệnh gửi của bạn đi được rồi";
 "Open K for a moment and %1$@ goes to %2$@." = "Mở K một lát và %1$@ sẽ đến %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ đang chờ gửi cho %2$@ và không được bắt đầu trên điện thoại này. Không phải bạn? Hủy trong Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ đang chờ gửi cho %2$@ và không được bắt đầu trên điện thoại này. Không phải bạn? Hủy trong Ví > Covenants.";
 "A send was started" = "Một lệnh gửi đã bắt đầu";
 "Add at least %@." = "Thêm ít nhất %@.";
 "Putting It on Hold" = "Đang đưa vào chờ";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Nó chờ %@ trước. Trước khi nó đi, bạn có thể hủy trong Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Nó chờ %@ trước. Trước khi nó đi, bạn có thể hủy trong Ví > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "Từ đó chỉ gửi được từ Covenants và luôn chờ trước. Với bạn cũng vậy.";
 
 "Couldn't reach the network. Try again in a moment." = "Không thể kết nối với mạng. Hãy thử lại sau giây lát.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ tặng Kaspa cho người mới dùng K. Bạn đề nghị, họ quyết định.";
 "%@ waiting to be opened" = "%@ đang chờ được mở";
 "%d Given" = "Đã tặng %d";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Một liên kết hoặc mã QR chứa Kaspa. Ai mở đầu tiên sẽ nhận được.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "Một liên kết không bao giờ hết hạn, để trong tiểu sử hoặc bất cứ nơi nào bạn đăng. Người mới dùng K nhấn vào, tạo tài khoản và xin bạn một món quà. Bạn xem từng yêu cầu và quyết định tặng Kaspa cho ai. Sẽ không có khoản nào được trả cho đến khi bạn đồng ý.";
-"A permanent link for others to request a gift from you." = "Một liên kết cố định để người khác xin quà từ bạn.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "Một liên kết cố định để người khác xin quà từ bạn. %d yêu cầu đang chờ bạn.";
 "A request pot's owner took its Kaspa out. Only they can." = "Chủ của một quỹ yêu cầu đã rút Kaspa của nó. Chỉ họ mới làm được.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "Tin nhắn và địa chỉ trong yêu cầu được niêm phong để chỉ bạn đọc được. Ai cũng thấy trên mạng rằng quỹ của bạn đã trả phí cho một yêu cầu, nhưng không biết ai đã yêu cầu hay họ nói gì.";
 "About %@ requests" = "Khoảng %@ yêu cầu";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Đã xin trước đây";
 "Couldn't Do That" = "Không thể thực hiện";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Hãy tạo tài khoản mới để xin quà. Chỉ tài khoản hoàn toàn mới mới được xin.";
-"Create or View Your Gift Request Link" = "Tạo hoặc xem liên kết xin quà của bạn";
-"Delete All" = "Xóa tất cả";
-"Delete All Ignored Requests?" = "Xóa tất cả yêu cầu đã bỏ qua?";
-"Each gift shows here until it's opened, or yours again." = "Mỗi món quà hiển thị ở đây cho đến khi được mở, hoặc trở lại với bạn.";
 "For your bio. You decide who gets a gift." = "Dành cho tiểu sử của bạn. Bạn quyết định ai nhận quà.";
-"Gift" = "Tặng quà";
-"Gift Anyway" = "Vẫn tặng";
 "Gift Request" = "Yêu cầu quà";
 "Gift Request Link" = "Liên kết xin quà";
 "Gift Request Pot" = "Quỹ yêu cầu quà";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Đã tặng";
 "Gifted %@" = "Đã tặng %@";
 "Gifting" = "Tặng quà";
-"Gifts You've Given" = "Quà bạn đã tặng";
-"Has History" = "Có lịch sử";
 "How Gift Requests Work" = "Cách yêu cầu quà hoạt động";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "Nếu %@ gửi Kaspa cho bạn, nó sẽ đến Địa chỉ trò chuyện của bạn và bạn sẽ nhận được thông báo. Không cần làm gì thêm.";
 "If Someone Abuses It" = "Nếu có người lạm dụng";
 "Ignore" = "Bỏ qua";
-"Ignore This Request?" = "Bỏ qua yêu cầu này?";
 "Ignored" = "Đã bỏ qua";
 "Lots of people are asking right now. Try again in a minute." = "Hiện có rất nhiều người đang xin. Hãy thử lại sau một phút.";
 "New Account" = "Tài khoản mới";
 "New to K? Ask them for a gift." = "Mới dùng K? Hãy xin họ một món quà.";
 "No Server" = "Không có máy chủ";
-"No requests waiting. Share your link to get some." = "Không có yêu cầu nào đang chờ. Hãy chia sẻ liên kết để nhận yêu cầu.";
-"Nobody gifted yet. Who you gift shows here." = "Chưa tặng ai. Người bạn tặng quà sẽ hiển thị ở đây.";
-"None Yet" = "Chưa có";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Chưa bỏ qua gì. Các yêu cầu bạn bỏ qua sẽ hiển thị ở đây và bạn vẫn có thể tặng quà cho họ.";
 "Only %@ can read it, with your new address." = "Chỉ %@ đọc được, cùng với địa chỉ mới của bạn.";
 "Only Brand-New Accounts" = "Chỉ tài khoản hoàn toàn mới";
 "Pays each request's fee. The rest only ever comes back to you." = "Trả phí cho mỗi yêu cầu. Phần còn lại chỉ có thể quay về với bạn.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Chọn Tặng quà ở một yêu cầu, chọn địa chỉ nào của bạn sẽ gửi và số tiền, rồi vuốt lên để gửi. Quà đi thẳng đến Địa chỉ trò chuyện của họ, không cần mở liên kết, và họ nhận được thông báo. Hoặc chọn Bỏ qua: họ không được báo và bạn vẫn có thể tặng quà sau.";
 "Privacy" = "Quyền riêng tư";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Đặt nó trong tiểu sử của bạn, hoặc cho mọi người xem. Người mới quét, tạo tài khoản K và xin bạn một món quà.";
 "QR Code" = "Mã QR";
-"Receive a Kaspa Gift" = "Nhận quà Kaspa";
 "Request Pot" = "Quỹ yêu cầu";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "Yêu cầu đi qua mạng Kaspa, không qua máy chủ của K. K đọc quỹ của bạn từ mạng và lịch sử từ API trình khám phá công khai của Kaspa mà ai cũng có thể vận hành. Khi K đóng, dịch vụ đẩy thông báo của K cho bạn biết có yêu cầu mới: nó chỉ theo dõi địa chỉ quỹ của bạn, không gì khác.";
 "Say hi (optional)" = "Lời chào (tùy chọn)";
-"Scan or paste a gift someone gave you." = "Quét hoặc dán món quà ai đó đã tặng bạn.";
-"Send a Kaspa Gift" = "Tặng quà Kaspa";
-"Someone New" = "Người mới";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Một người mới đã xin quà qua quỹ yêu cầu, quỹ đã trả phí mạng. Ghi chú được niêm phong cho chủ quỹ; phần còn lại của quỹ vẫn ở trong đó.";
-"Someone new asked you for a gift." = "Một người mới đã xin bạn một món quà.";
 "Take Everything Out?" = "Rút hết ra?";
 "Take It Out" = "Rút ra";
 "Taken Out of Request Pots" = "Đã rút khỏi quỹ yêu cầu";
 "Taken Out of a Request Pot" = "Đã rút khỏi một quỹ yêu cầu";
 "Taking Out…" = "Đang rút ra…";
 "The Request Pot" = "Quỹ yêu cầu";
-"They aren't told. It moves to Ignored, where you can still gift them." = "Họ không được báo. Yêu cầu chuyển sang Đã bỏ qua, nơi bạn vẫn có thể tặng quà cho họ.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "Chúng rời khỏi danh sách này vĩnh viễn. Ai xin lại sẽ hiện như một yêu cầu mới.";
 "This is your own gift request link." = "Đây là liên kết xin quà của chính bạn.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "Đây là liên kết xin quà của chính bạn. Người mới nhấn vào có thể xin bạn một món quà.";
 "This link isn't accepting requests right now." = "Liên kết này hiện không nhận yêu cầu.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "Đang chờ đến lượt: quỹ nhận một yêu cầu mỗi phút. Hãy giữ K mở.";
 "What Someone New Does" = "Người mới làm gì";
 "What You See" = "Bạn thấy gì";
-"What do you want to do?" = "Bạn muốn làm gì?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "Bạn đã xin %@ một món quà. Nếu họ gửi Kaspa cho bạn, nó sẽ đến Địa chỉ trò chuyện của bạn.";
 "You've already asked for a gift with this link." = "Bạn đã xin quà bằng liên kết này rồi.";
-"Your Gift Request Link" = "Liên kết xin quà của bạn";
-"Your Link" = "Liên kết của bạn";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Quỹ của bạn đang trống nên liên kết không nhận yêu cầu. Hãy thêm Kaspa để mở lại.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Kaspa trong quỹ của bạn sẽ về Địa chỉ trò chuyện của bạn, và liên kết ngừng nhận yêu cầu cho đến khi bạn thêm Kaspa lại.";
 "Your message is too long. Make it shorter and try again." = "Tin nhắn của bạn quá dài. Hãy rút ngắn và thử lại.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K không đọc được dữ liệu của điện thoại này. Hãy mở khóa điện thoại và thử lại.";
-"Gift Request Sent" = "Đã gửi yêu cầu quà";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "Yêu cầu quà của bạn đã được gửi. Nếu họ gửi Kaspa cho bạn, bạn sẽ nhận được thông báo.";
 "K couldn't check your account just now. Check your connection and try again." = "K không thể kiểm tra tài khoản của bạn lúc này. Hãy kiểm tra kết nối và thử lại.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "Yêu cầu của bạn sẽ được gửi sau %@, khi đến lượt tiếp theo của quỹ. Hãy để K mở, nếu không yêu cầu sẽ được gửi vào lần bạn mở K tiếp theo.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "Liên kết này nhận một yêu cầu mỗi 10 phút. Lượt tiếp theo sau %@: hãy xin ngay và yêu cầu sẽ được gửi khi đó.";
 "Waiting for Its Turn…" = "Đang chờ đến lượt…";
 "Asking…" = "Đang xin…";
 "%@ opened your gift." = "%@ đã mở quà của bạn.";
 "Someone opened your gift." = "Ai đó đã mở quà của bạn.";
 "Remove Cold Storage Account?" = "Xóa tài khoản lưu trữ lạnh?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "Họ nhấn vào liên kết của bạn, cài K và tạo tài khoản. K đề nghị họ xin bạn một món quà trong lúc làm quen, kèm một tin nhắn ngắn nếu muốn. Họ không cần Kaspa để xin. Quỹ nhận một yêu cầu mỗi 10 phút, nên yêu cầu có thể phải chờ đến lượt; K đếm ngược cho bạn.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "Mỗi yêu cầu cho thấy địa chỉ mới của họ, tên người dùng nếu có, tin nhắn và thời điểm họ xin. Mỗi yêu cầu được ký bởi địa chỉ mà nó nêu, nên không ai xin được dưới tên người khác. Các thẻ giúp bạn quyết định: Tài khoản mới hoặc Có lịch sử, Tên người dùng, và Đã xin trước đây khi cùng một người hoặc điện thoại đã xin trước đó.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Người mới không có Kaspa, mà mỗi yêu cầu cần một khoản phí mạng nhỏ. Quỹ của bạn trả khoản đó, khoảng 0,001 đến 0,002 KAS mỗi yêu cầu, một yêu cầu mỗi 10 phút. K giữ quỹ của bạn dưới dạng một đồng xu. Quy tắc do chính mạng Kaspa giữ: phần không dùng cho phí chỉ có thể quay về với bạn, nên không ai lấy được, kể cả khi có liên kết của bạn. Bạn có thể thêm Kaspa bất cứ lúc nào, hoặc rút ra. Khi quỹ còn Kaspa, liên kết nhận yêu cầu; khi hết, liên kết sẽ báo hiện không nhận yêu cầu.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "Một chương trình có thể gửi yêu cầu giả, nhưng không bao giờ lấy được Kaspa: bạn quyết định mọi món quà. Tệ nhất là làm đầy danh sách và dùng hết một ít quỹ của bạn cho phí, tối đa khoảng 0,36 KAS mỗi ngày, vì quỹ chỉ trả cho một yêu cầu mỗi 10 phút, tối đa 0,0025 KAS. Hãy giữ quỹ ở mức nhỏ và nạp thêm khi cần. Bạn có thể rút Kaspa khỏi quỹ bất cứ lúc nào, khi đó liên kết sẽ ngừng nhận yêu cầu.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "Họ nhấn vào liên kết của bạn, cài K và tạo tài khoản. K đề nghị họ xin bạn một món quà trong lúc làm quen, kèm một tin nhắn ngắn nếu muốn. Họ không cần Kaspa để xin. Quỹ nhận tối đa 5 yêu cầu liên tiếp, sau đó khoảng mỗi 2 phút một yêu cầu, nên yêu cầu có thể phải chờ đến lượt; K đếm ngược cho bạn.";
 "A Kaspa Gift Is Waiting" = "Một món quà Kaspa đang chờ bạn";
 "You're Invited to K" = "Bạn được mời tham gia K";
 "Ask %@ for a Gift" = "Xin %@ một món quà";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Vẫn đang kiểm tra. Nếu không thay đổi, hãy kiểm tra kết nối của bạn.";
 "Tap to Manage Addresses" = "Chạm để quản lý địa chỉ";
 "Sending your gift request…" = "Đang gửi yêu cầu quà…";
-"Gift request sent" = "Đã gửi yêu cầu quà";
 "Your gift request goes out the next time you open K." = "Yêu cầu quà sẽ được gửi khi bạn mở K lần tới.";
 "Request your gift in %@" = "Yêu cầu quà của bạn sau %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K không thể tạo địa chỉ mới cho món quà này nên chưa gửi gì. Hãy chọn thời điểm khác.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Để giữ lịch sử, phòng cần một indexer. Đặt nó trong Thông tin phòng, và mọi người dùng cùng indexer sẽ thấy cùng lịch sử.";
 "No notifications while K is closed." = "Không có thông báo khi K đang đóng.";
 "Want a new room in the default list everyone can join? Ask %@." = "Muốn có phòng mới trong danh sách mặc định mà ai cũng tham gia được? Hãy hỏi %@.";
-"Share Your Referral Link" = "Chia sẻ liên kết giới thiệu của bạn";
 "Your link takes its next request in %@." = "Liên kết của bạn nhận yêu cầu tiếp theo sau %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Người mới chưa có Kaspa, và mỗi yêu cầu cần một khoản phí mạng nhỏ. Quỹ của bạn trả khoản này, khoảng 0,001 đến 0,002 KAS mỗi yêu cầu. Quỹ nhận tối đa 5 yêu cầu liên tiếp, sau đó khoảng mỗi 2 phút một yêu cầu. K giữ quỹ của bạn trong tối đa 5 đồng xu. Quy tắc của nó do chính mạng Kaspa thực thi: phần không dùng cho phí chỉ có thể quay về với bạn, nên không ai lấy được, kể cả có liên kết của bạn. Thêm Kaspa bất cứ lúc nào, hoặc rút ra. Khi còn Kaspa, liên kết nhận yêu cầu; khi trống, liên kết báo hiện không nhận yêu cầu.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Một chương trình có thể gửi yêu cầu giả, nhưng không bao giờ lấy được Kaspa: bạn quyết định mọi món quà. Tệ nhất nó chỉ làm đầy danh sách và tiêu một phần quỹ vào phí, tối đa khoảng 1,8 KAS mỗi ngày. Giữ quỹ nhỏ và nạp thêm. Nếu liên kết của bạn bị spam, hãy chạm Rút ra: liên kết ngừng nhận yêu cầu cho đến khi bạn thêm Kaspa lại.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "Bạn đã xin một món quà.";
 "Send a Gift" = "Gửi quà";
 "Your Referral Link" = "Liên kết giới thiệu của bạn";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Mỗi yêu cầu đến mục Trò chuyện như một tin nhắn của người đã xin, kèm những gì họ viết. Mỗi yêu cầu được ký bởi địa chỉ nó nêu, nên không ai có thể xin dưới tên người khác. Một dòng trên đó giúp bạn quyết định: Tài khoản mới, tên người dùng của họ, và Đã xin trước đó khi cùng người hoặc cùng điện thoại đã xin trước.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Mỗi yêu cầu đến mục Yêu cầu nhắn tin & quà như một tin nhắn của người đã xin, kèm những gì họ viết. Mỗi yêu cầu được ký bởi địa chỉ nó nêu, nên không ai có thể xin dưới tên người khác. Một dòng trên đó giúp bạn quyết định: Tài khoản mới, tên người dùng của họ, và Đã xin trước đó khi cùng người hoặc cùng điện thoại đã xin trước.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Chạm Gửi quà trên yêu cầu, chọn gửi từ địa chỉ nào của bạn và bao nhiêu, rồi vuốt lên để gửi. Quà hiện trong cuộc trò chuyện của bạn với họ. Hoặc chạm Bỏ qua: họ không được báo, và bạn vẫn có thể gửi Kaspa cho họ sau.";
 "This request couldn't go out. Ask again from the link." = "Không gửi được yêu cầu này. Hãy xin lại từ liên kết.";
 "Message & Gift Requests" = "Yêu cầu nhắn tin & quà";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Đã mời bạn tham gia K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "Một địa chỉ Kaspa thông thường.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Khi ai đó thích, trả lời hoặc chia sẻ bài viết của bạn, hoặc Kaspa đến ví của bạn, nó sẽ hiện ở đây.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Hoán đổi dùng một dịch vụ không do K vận hành. Hãy đọc và đồng ý trước khi tiếp tục.";
-"Pay with another coin, like Bitcoin or USDT." = "Thanh toán bằng đồng coin khác, như Bitcoin hoặc USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Các quy tắc cho Kaspa của bạn do chính mạng Kaspa giữ, nên không ai lách được.";
-"Send Kaspa or a Kaspa Gift." = "Gửi Kaspa hoặc một món quà Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Gửi Kaspa, kUSDT hoặc một món quà Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ đã gửi cho bạn một món quà Kaspa.";
 "That name is K's own. Pick another." = "Tên đó thuộc về K. Hãy chọn tên khác.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Nơi K tra cứu kUSDT của bạn. Mỗi đồng được liệt kê đều được kiểm tra trên nút Kaspa trước khi tính. Để trống để dùng mặc định của mạng này.";
 "Shown for kUSDT" = "Hiển thị vì kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Địa chỉ này nằm trong danh sách kUSDT của bạn nên vẫn ở đây. Hãy ẩn nó trong Quản lý kUSDT trước.";
-"Send Dollars" = "Gửi đô la";
-"Which stablecoin are you sending?" = "Bạn gửi stablecoin nào?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Đừng gửi kUSDT đến đây: Cold Storage không chuyển được.";
 "Open Trestly" = "Mở Trestly";
 "Which address should Trestly use?" = "Trestly nên dùng địa chỉ nào?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Nhận, mua và bán tên người dùng.";
 "Kaspa based websites." = "Các trang web dựa trên Kaspa.";
-"Received %@ on %@" = "Đã nhận %@ vào %@";
 "Balance increased by %@ on %@" = "Số dư tăng %@ trên %@";
 "Theme" = "Chủ đề";
 "Light" = "Sáng";
 "Dark" = "Tối";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "Đến tin nhắn mới nhất";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Thích";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Không thích";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Dấu trang";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Hãy đặt mật mã trên iPhone này (Cài đặt > Face ID & Mật mã) để đăng nhập bằng Sinh trắc học cho đăng nhập tài khoản, hoặc tắt nó trong Cài đặt ứng dụng > Bảo mật.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "Hãy dùng wss://. Kết nối không mã hóa chỉ được phép trong mạng của riêng bạn.";
+"Pinned Node" = "Nút đã ghim";
+"Not Used" = "Không dùng";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K không thể dùng nút đã ghim %@, nên đang tự tìm nút. Hãy chọn lại một nút trong Cài đặt kết nối.";
+"Failing" = "Đang lỗi";
+"Not Registered" = "Chưa đăng ký";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud không còn chấp nhận mật khẩu ứng dụng của K, nên Đồng bộ tự động đã dừng. Hãy ngắt kết nối, rồi kết nối lại bằng mật khẩu ứng dụng mới.";
+"Couldn't check for a backup: %@" = "Không thể kiểm tra bản sao lưu: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Máy chủ Nextcloud của bạn không cho phép liên kết công khai, nên không thể chia sẻ tệp trong cuộc trò chuyện. Hãy nhờ quản trị viên bật chia sẻ bằng liên kết.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Bộ nhớ Nextcloud của bạn đã đầy. Hãy giải phóng dung lượng ở đó rồi thử lại.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "Bạn đang nhận %@ rồi. Tiến trình nằm trong mục Các tên đang được nhận.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Một thay đổi khác của nhóm này vẫn đang được gửi. Hãy thử lại khi hoàn tất.";
+"%lld member(s) didn't get the new photo." = "%lld thành viên chưa nhận được ảnh mới.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Không tải được lịch sử của phòng này.";
+"Nextcloud upload failed." = "Tải lên Nextcloud thất bại.";
+"Retry Upload" = "Thử tải lên lại";
+"Send the first %@ on chain" = "Gửi %@ đầu tiên qua chuỗi";
+"The price is out of date." = "Giá đã cũ.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "Bạn sẽ không tham gia nhóm này. Câu trả lời của bạn được gửi dưới dạng một giao dịch nhỏ đã mã hóa.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Không xóa được vị trí trong ảnh GIF này nên nó chưa được tải lên. Khi gửi, nó sẽ đi qua chuỗi.";
+"Offline: showing saved posts" = "Ngoại tuyến: đang hiện bài đã lưu";
+"Not delivered" = "Chưa gửi tới";
+"Resend" = "Gửi lại";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Hoán đổi với các loại tiền mã hóa khác chỉ có trên mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Pool của Trestly đang nhận giao dịch của bạn. Hãy giữ K mở; việc này có thể mất một hai phút.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "lúc %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K không thể tạo yêu cầu gửi tới ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW đang nhận quá nhiều yêu cầu. Hãy thử lại sau một phút.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW tạm thời không khả dụng. Hãy thử lại sau vài phút.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW hiện không hỗ trợ cặp này. Hãy thử đồng khác.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "Số tiền này nằm ngoài mức ChangeNOW chấp nhận cho cặp này. Hãy thử số tiền khác.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW cho biết địa chỉ này không hợp lệ với đồng này. Hãy kiểm tra và thử lại.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW hiện không thực hiện được. Hãy thử lại sau giây lát.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K không thể giao dịch từ loại địa chỉ này.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Giao dịch gần nhất của bạn từ địa chỉ này không có phản hồi và có thể vẫn được thực hiện. Hãy kiểm tra lịch sử của địa chỉ. K sẽ nhận giao dịch từ địa chỉ này trở lại khi giao dịch đó xuất hiện trên mạng, hoặc sau khoảng %lld phút.";
+"K couldn't unlock this address's key." = "K không thể mở khóa khóa của địa chỉ này.";
+"Trestly's pool code gave no result." = "Mã pool của Trestly không trả về kết quả.";
+"You declined in K. Nothing was sent." = "Bạn đã từ chối trong K. Không có gì được gửi.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Mã pool của Trestly đã dừng trước khi cho biết giao dịch đã được gửi hay chưa.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Pool của Trestly không thực hiện được giao dịch này. Không có gì được gửi.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "Không thể kết nối ChangeNOW. Kiểm tra lần cuối lúc %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Không lấy được báo giá. Hãy thử lại.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Không thể chuẩn bị ảnh này.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Danh mục đầu tư không đọc được các mục đã lưu, nên thay đổi của bạn chưa được lưu. Hãy mở khóa điện thoại và thử lại.";
+"Show passphrase" = "Hiện cụm mật khẩu";
+"Hide passphrase" = "Ẩn cụm mật khẩu";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// hoặc wss://";
+"Checking sender…" = "Đang kiểm tra người gửi…";
+"Sender not verified" = "Chưa xác minh người gửi";
+"Couldn't read the network's progress. Try again in a moment." = "Không đọc được tiến độ của mạng. Hãy thử lại sau giây lát.";

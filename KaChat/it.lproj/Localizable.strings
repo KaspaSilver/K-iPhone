@@ -74,7 +74,6 @@
 "Delete Account" = "Elimina account";
 "Delete Group" = "Elimina gruppo";
 "Diagnostics" = "Diagnostica";
-"Disabled" = "Disabilitato";
 "Discord user id" = "ID utente discorde";
 "Distance" = "Distanza";
 "Domain" = "Dominio";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "Come K usa Kaspa";
 "IP Address Book" = "Rubrica IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Se la rete e occupata, Veloce o Priorita paga una commissione piu alta per aiutare questo a confermarsi prima. Tocca l'importo della commissione per impostarne una personalizzata.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "Se la rete e occupata, una commissione piu alta puo aiutare la tua transazione a confermarsi piu velocemente.";
 "Import" = "Importa";
 "Import Account" = "Importa account";
 "Import Chat History" = "Importa cronologia chat";
 "Import Existing Account" = "Importa account esistente";
-"Incoming Notifications" = "Notifiche in arrivo";
 "Indexer" = "Indexer";
 "Indexer URL" = "URL indicizzatore";
 "Info" = "Info";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K ti permette di inviare e ricevere messaggi direttamente sulla rete Kaspa. Kaspa e necessario per pagare le commissioni quando invii i tuoi messaggi. La commissione che paghi va ai miner che proteggono la rete. Con 5 Kaspa puoi inviare circa 2.500 messaggi.";
 "Kaspa Explorer" = "Kaspa Explorer";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Nodo Kaspa";
@@ -186,7 +182,6 @@
 "Reconnect" = "Riconnetti";
 "Redirect URL" = "URL di reindirizzamento";
 "Refresh Pool" = "Aggiorna pool";
-"Remote push" = "Spinta remota";
 "Remove" = "Rimuovi";
 "Rename" = "Rinomina";
 "Rename Account" = "Rinomina account";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Richieste di messaggi";
 "No message requests" = "Nessuna richiesta di messaggi";
 "Reject" = "Rifiuta";
 "Reject this request?" = "Rifiutare questa richiesta?";
@@ -417,7 +411,6 @@
 "Send From" = "Invia da";
 "Choose which spending address to send from" = "Scegli da quale indirizzo di spesa inviare";
 "Unpin" = "Sblocca";
-"Hold for options" = "Tieni premuto per le opzioni";
 "This address is on a different network than the app." = "Questo indirizzo è su una rete diversa da quella dell’app.";
 "Claim Testnet Kaspa" = "Richiedi Kaspa di testnet";
 "Waiting for the faucet's payment..." = "In attesa del pagamento del faucet...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "Libera %@. Gli indirizzi salvati mantengono il nome e mostrano invece l'avatar scelto dal proprietario.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Salva questo indirizzo con un nome che riconosci.";
-"Edit or remove this saved address." = "Modifica o rimuovi questo indirizzo salvato.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Aggiungi (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Importa file";
 "Export File" = "Esporta file";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Salvala nella cartella K del tuo Nextcloud, per importarla su qualsiasi dispositivo.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Collega Nextcloud in Impostazioni > Spazio per salvarla anche lì e importarla su un altro dispositivo.";
 "Couldn't read that file." = "Impossibile leggere quel file.";
 "Nothing to export yet. Add a contact first." = "Niente da esportare per ora. Aggiungi prima un contatto.";
 "Export failed. Couldn't write the file." = "Esportazione non riuscita. Impossibile scrivere il file.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Rimuove il badge non letto da questa chat.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Richiedi pagamento";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "Consolida UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Fissa nella riga in alto";
-"Moves it into the row above your chats." = "Lo sposta nella riga sopra le tue chat.";
-"Moves it back into your chats list." = "Lo riporta nell'elenco delle chat.";
 "Pinned to the top row" = "Fissato nella riga in alto";
 "You can pin up to 8. Unpin one first." = "Puoi fissarne fino a 8. Prima rimuovine uno.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "Impostazioni app";
 "Account name" = "Nome dell'account";
 "Advanced: Create with a Passphrase" = "Avanzate: crea con una passphrase";
-"Customization" = "Personalizzazione";
 "Security" = "Sicurezza";
 "Show Fee Estimate" = "Mostra stima commissione";
 "Quick Reactions" = "Reazioni rapide";
 "Local storage used: %@" = "Spazio locale usato: %@";
 "On This Device" = "Su questo dispositivo";
-"Cache" = "Cache";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Archiviazione cloud";
 "Complete Your Backup" = "Completa il tuo backup";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld persone";
 "Transaction" = "Transazione";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Questo account non ha un backup. Se lo elimini ora, l'account e i suoi fondi non potranno mai più essere recuperati.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "Per eseguirne prima il backup, accedi e tocca l'avviso di backup sotto il saldo.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Per eseguirne prima il backup, accedi e tocca l'avviso di backup in cima al Profilo.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Assicurati di aver salvato le tue 12 o 24 parole, e anche la passphrase se ne hai una. Sono l'unico modo per recuperare questo account e i suoi fondi.";
 "Couldn't load the coins at this address" = "Impossibile caricare le monete di questo indirizzo";
 "Failed to send. Tap to retry." = "Invio non riuscito. Tocca per riprovare.";
@@ -926,7 +910,6 @@
 "Editing message" = "Modifica del messaggio";
 "Replying to %@" = "Risposta a %@";
 "edited" = "modificato";
-"%lld members" = "%lld membri";
 "Remove photo" = "Rimuovi foto";
 "Group photo" = "Foto del gruppo";
 "Set group photo" = "Imposta foto del gruppo";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Modifica terminata";
 "Enter account name" = "Inserisci il nome dell'account";
 "Confirm deleting this account" = "Conferma l'eliminazione di questo account";
-"Fee (KAS)" = "Commissione (KAS)";
 "fee: %@ KAS" = "commissione: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "Questo elimina definitivamente da questo dispositivo tutti i messaggi di ogni chat selezionata. Non si può annullare.";
 "[Payment]" = "[Pagamento]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Modifica il testo. Tutti vedono la nuova versione.";
 "Clear %@?" = "Cancellare %@?";
 "Clear All Cache?" = "Cancellare tutta la cache?";
-"Clears the unread badge on this group." = "Toglie il badge dei non letti da questo gruppo.";
 "Copies the address to your clipboard." = "Copia l'indirizzo negli appunti.";
 "Copies the name to your clipboard." = "Copia il nome negli appunti.";
 "Copies the text to your clipboard." = "Copia il testo negli appunti.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Dà a questo account un nome scelto da te.";
 "Hide Address" = "Nascondi indirizzo";
 "Invite this contact to a game on chain." = "Invita questo contatto a una partita sulla catena.";
-"KaChat Link" = "Link KaChat";
 "Leave everything as it is." = "Lascia tutto com'è.";
 "Leave your messages as they are." = "Lascia i messaggi come sono.";
 "Link" = "Link";
 "Message them directly, one to one." = "Scrivigli direttamente, a tu per tu.";
-"Moves it back into your chats." = "La riporta tra le tue chat.";
 "Mute User" = "Silenzia utente";
 "Nextcloud upload failed — sending on-chain instead" = "Caricamento su Nextcloud non riuscito: invio sulla catena";
-"No notification from this chat, whatever your app-wide setting says." = "Nessuna notifica da questa chat, qualunque sia l'impostazione generale.";
-"No notification from this group, mentions included." = "Nessuna notifica da questo gruppo, menzioni comprese.";
 "No timer." = "Senza orologio.";
 "Node address copied." = "Indirizzo del nodo copiato.";
-"Notifications from this chat resume." = "Le notifiche di questa chat riprendono.";
-"Notifications from this group resume, including mentions." = "Le notifiche di questo gruppo riprendono, menzioni comprese.";
 "One minute each, plus one second a move." = "Un minuto a testa, più un secondo per mossa.";
 "Open in Explorer" = "Apri nell'explorer";
 "Open in K" = "Apri in K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Preparazione...";
 "Private key copied. Clipboard will clear in 30s." = "Chiave privata copiata. Gli appunti verranno svuotati tra 30 s.";
 "Public key copied" = "Chiave pubblica copiata";
-"Puts the unread badge back so you come across it again." = "Rimette il badge dei non letti così lo ritrovi.";
 "Quotes this message above your reply." = "Cita questo messaggio sopra la tua risposta.";
 "Re-fetching handshakes..." = "Nuovo recupero degli handshake...";
 "Re-fetching payments..." = "Nuovo recupero dei pagamenti...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Lo rimuove da questo elenco. Riattivalo in Visibilità dell'indirizzo.";
 "Removes this account and its data from this device." = "Rimuove questo account e i suoi dati da questo dispositivo.";
 "Removes this account and its local data from this device." = "Rimuove questo account e i suoi dati locali da questo dispositivo.";
-"Removes this chat and its messages from this device." = "Rimuove questa chat e i suoi messaggi da questo dispositivo.";
-"Removes this group and its messages from this device." = "Rimuove questo gruppo e i suoi messaggi da questo dispositivo.";
-"Reply to this message instead." = "Rispondi invece a questo messaggio.";
 "Saves or shares the recording as a file." = "Salva o condivide la registrazione come file.";
 "Select Chats..." = "Seleziona chat...";
 "Sends this message again." = "Invia di nuovo questo messaggio.";
-"Shared File" = "File condiviso";
 "Signs out of this account. Wallet and message data stay on this device." = "Esci da questo account. I dati del wallet e i messaggi restano su questo dispositivo.";
 "Silence" = "Silenzia";
 "Start a group with the people you choose." = "Crea un gruppo con le persone che scegli.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "La transazione creata non corrispondeva a ciò che hai approvato, quindi non è stato inviato nulla.";
 "The transaction couldn't be built. Nothing was sent." = "Impossibile creare la transazione. Non è stato inviato nulla.";
 "This address needs a little KAS for the network fee." = "Questo indirizzo ha bisogno di un po’ di KAS per la commissione di rete.";
-"This address on the Kaspa explorer." = "Questo indirizzo nell’explorer di Kaspa.";
 "This address's key isn't available on this phone." = "La chiave di questo indirizzo non è disponibile su questo telefono.";
 "Total KAS" = "KAS totali";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Prezzo per moneta";
 "Quantity" = "Quantita";
 "Registered" = "Registrato";
-"Remove Cold Storage Account" = "Rimuovi account cold storage";
 "Scan" = "Scansiona";
 "Scan Signed Transaction" = "Scansiona transazione firmata";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Scansiona o incolla una kpub esportata dal tuo dispositivo KasSigner per monitorarne il saldo.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Registrato con la riga, così questa transazione viene riconosciuta se la aggiungi di nuovo.";
 "Portfolio Name" = "Nome del portafoglio";
 "Reorder Portfolios" = "Riordina portafogli";
-"This is your only portfolio, so it can't be deleted or reordered." = "Questo è il tuo unico portafoglio, quindi non può essere eliminato né riordinato.";
 "Only the name changes. Transactions stay where they are." = "Cambia solo il nome. Le transazioni restano dove sono.";
 "Drag a portfolio to change the order its card appears in." = "Trascina un portafoglio per cambiare l'ordine in cui appare la sua scheda.";
 "Import failed. Check the CSV format" = "Importazione non riuscita. Controlla il formato CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Scansiona questo sul tuo KasSigner";
 "Record a buy or a sell by hand." = "Registra a mano un acquisto o una vendita.";
 "Track an address's balance as part of this portfolio." = "Segui il saldo di un indirizzo come parte di questo portafoglio.";
-"Import & Export" = "Importa ed esporta";
 "Read transactions in from a file." = "Leggi le transazioni da un file.";
 "Write this portfolio's transactions out to a file." = "Scrivi le transazioni di questo portafoglio in un file.";
 "Delete 1 Transaction?" = "Eliminare 1 transazione?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Unisciti";
-"Menu" = "Menu";
 "Record voice message" = "Registra messaggio vocale";
 "Translate" = "Traduci";
 "Show Original" = "Mostra originale";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Sfida";
 "Chat" = "Chat";
 "Checking the indexer..." = "Verifica dell'indicizzatore...";
-"Close menu" = "Chiudi menu";
 "Close the composer with something written and you'll be offered a draft." = "Se chiudi l'editor con del testo scritto, ti verrà proposta una bozza.";
 "Comments" = "Commenti";
 "Connected, and it has this room's messages." = "Connesso, e contiene i messaggi di questa stanza.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "Riceverai notifiche per i nuovi messaggi in questa chat pubblica, anche con l'app chiusa";
 "You're notified of new messages here while the app is open." = "Qui ricevi notifiche dei nuovi messaggi mentre l'app è aperta.";
 "You're notified of new messages here, even when the app is closed." = "Qui ricevi notifiche dei nuovi messaggi, anche con l'app chiusa.";
-"Your post" = "Il tuo post";
 "Your posts will show up here." = "I tuoi post compariranno qui.";
 "the Level %lld bot" = "il bot di livello %lld";
 "· edited" = "· modificato";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Server degli scacchi non raggiungibile. Le mosse arrivano dalla rete e la scacchiera potrebbe essere un po' in ritardo.";
 "Chess server unreachable. Showing what this phone has." = "Server degli scacchi non raggiungibile. Viene mostrato ciò che ha questo telefono.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Server degli scacchi non raggiungibile. La rete viene controllata per trovare giocatori, quindi chi si è unito mentre l'app era chiusa potrebbe non comparire.";
-"Choose your game" = "Scegli il tuo gioco";
 "Claim win" = "Rivendica vittoria";
 "Claiming…" = "Rivendicazione…";
 "Climb the ladder" = "Sali la scala";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Non è un kpub valido";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Rimuove il badge dei non letti da questa chat pubblica.";
-"No notifications from this public chat." = "Nessuna notifica da questa chat pubblica.";
-"Notifications from this public chat resume." = "Le notifiche da questa chat pubblica riprendono.";
-"Removes this public chat from your chats." = "Rimuove questa chat pubblica dalle tue chat.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Se queste parole contengono già la tua identità in un altro indirizzo - un nome .kachat o un saldo di chat finanziato -, sceglilo qui. Sono mostrati solo gli indirizzi con un saldo o dei nomi.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Indirizzo di deposito";
 "Status: %@" = "Stato: %@";
 "Swap failed" = "Scambio non riuscito";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "Acquisto di %@ KAS a %@: scegli a quale portafoglio aggiungerlo.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "Vendita di %@ KAS a %@: scegli a quale portafoglio aggiungerla.";
 "Destination tag (optional)" = "Tag di destinazione (facoltativo)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Solo se l’indirizzo di ricezione lo richiede, come fa la maggior parte degli exchange. Senza, l’exchange non può accreditare le tue monete.";
 "Amount to Send" = "Importo da inviare";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Cerca post più vecchi";
 "%lld read" = "%lld letti";
 "followed you" = "ha iniziato a seguirti";
-"tipped your post" = "ha lasciato una mancia al tuo post";
 "Bold" = "Grassetto";
 "Italic" = "Corsivo";
 "Underline" = "Sottolineato";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Chat silenziata.";
 "Group silenced." = "Gruppo silenziato.";
 "Notifications on." = "Notifiche attive.";
-"Accounts" = "Account";
 "Add Another Account" = "Aggiungi un altro account";
 "Add Another Account?" = "Aggiungere un altro account?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "Andrai alla schermata degli account per crearne o importarne uno. Questo account resta salvato su questo telefono.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "Come funziona una stanza che crei";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Chiunque digiti lo stesso nome entra nella stessa stanza. Non ha proprietario né inviti.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Nessun indicizzatore ne conserva la cronologia. K la legge dalla rete Kaspa mentre la stanza è aperta e la tiene sul telefono.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Nessuna notifica a K chiuso. Con la campanella attiva, K ti avvisa solo mentre è aperto.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Tutto ciò che vi si scrive è pubblico: chiunque può leggerlo sulla rete Kaspa.";
 "Create Room" = "Crea stanza";
 "Name Your Room" = "Dai un nome alla stanza";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Una stanza conservata dall'indicizzatore. L'hai aggiunta tu, e chiunque su K può scriverci.";
 "K Explorer" = "Explorer di K";
 "An address holding Kaspa stays on the list." = "Un indirizzo con Kaspa resta nell'elenco.";
-"Remove Account" = "Rimuovi account";
 "kpub QR" = "QR del kpub";
 "Alerts On" = "Avvisi attivi";
 "Alerts Off" = "Avvisi disattivati";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Questo invio richiederebbe %lld UTXO, ma KasSigner supporta solo %lld input per transazione. Invia un importo minore o consolida prima questo indirizzo.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Non esiste un indicizzatore dei Post per la testnet. Disattiva Testnet in Impostazioni > Avanzate per leggere e pubblicare sulla mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Il server dei Post non risponde. Vengono mostrati i post salvati e quelli nuovi dalla rete.";
-"Opens Posts, where everyone's posts are." = "Apre Post, dove ci sono i post di tutti.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Anche Post, Chat pubbliche e Scacchi vengono letti da questo indicizzatore.";
 "No K backup was found on this Nextcloud server." = "Nessun backup di K trovato su questo server Nextcloud.";
 "That file isn't a K contacts export." = "Quel file non è un'esportazione dei contatti di K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Eliminare %lld scambi?";
-"Selected" = "Selezionato";
-"Not Selected" = "Non selezionato";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "Cosa vuoi comprare?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Aperto";
 "This gift isn't there any more. It may have been opened or gone back." = "Questo regalo non c'è più. Potrebbe essere stato aperto o tornato indietro.";
 "Sign in again to do this." = "Accedi di nuovo per farlo.";
-"Your gift came back" = "Il tuo regalo è tornato";
 "How long do they have to open it?" = "Quanto tempo ha per aprirlo?";
 "Choose a Date" = "Scegli una data";
 "Gift Link" = "Link regalo";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Di nuovo tuo";
 "Your Gift Is Ready" = "Il tuo regalo è pronto";
 "Not opened by %@, it's yours again." = "Se non viene aperto entro il %@, torna tuo.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Lo ritrovi in Kaspa Hub > Covenants > Regali Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "Lo ritrovi in Wallet > Covenants > Regali Kaspa.";
 "Whoever Opens It First" = "Chi lo apre per primo";
 "A QR code or link anyone can open. Yours again if they don't." = "Un codice QR o un link che chiunque può aprire. Altrimenti torna tuo.";
 "%@ Wait" = "Attesa di %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Imposta una regola per parte dei tuoi Kaspa. La fa rispettare la rete Kaspa, quindi nessuno può aggirarla. Nemmeno tu.";
 "Waiting Period" = "Periodo di attesa";
-"A send waits before it leaves, so you have time to cancel it." = "Un invio aspetta prima di partire, così hai il tempo di annullarlo.";
 "Covenants" = "Covenants";
 "On Hold" = "In attesa";
 "Your Waiting Periods" = "I tuoi periodi di attesa";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "Per Kaspa che pensi di non toccare.";
 "How long should every send wait?" = "Quanto deve aspettare ogni invio?";
 "Leaves %@" = "Parte il %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Hai cambiato idea? Annullalo prima in Kaspa Hub > Covenants. Dopo, K lo invia quando è aperta, e te lo ricorda.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Hai cambiato idea? Annullalo prima in Wallet > Covenants. Dopo, K lo invia quando è aperta, e te lo ricorda.";
 "Send at least %@." = "Invia almeno %@.";
 "Leave at least %@, or send everything." = "Lascia almeno %@, oppure invia tutto.";
 "This is more than this rule holds." = "È più di quanto c'è sotto questa regola.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ sono in viaggio verso %2$@.";
 "Your send can leave now" = "Il tuo invio può partire";
 "Open K for a moment and %1$@ goes to %2$@." = "Apri K un momento e %1$@ vanno a %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ sono in attesa per %2$@, e non è partito da questo telefono. Non eri tu? Annullalo in Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ sono in attesa per %2$@, e non è partito da questo telefono. Non eri tu? Annullalo in Wallet > Covenants.";
 "A send was started" = "È stato avviato un invio";
 "Add at least %@." = "Aggiungi almeno %@.";
 "Putting It on Hold" = "Messa in attesa";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Prima aspetta %@. Finché non parte puoi annullarlo in Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Prima aspetta %@. Finché non parte puoi annullarlo in Wallet > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "Da allora si può inviare solo da Covenants, e aspetta sempre prima. Vale anche per te.";
 
 "Couldn't reach the network. Try again in a moment." = "Impossibile raggiungere la rete. Riprova tra un momento.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ regala Kaspa a chi è nuovo su K. Chiedi, e decidono loro.";
 "%@ waiting to be opened" = "%@ in attesa di essere aperti";
 "%d Given" = "%d regalati";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Un link o un codice QR con dentro del Kaspa. Il primo che lo apre lo riceve.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "Un link che non scade mai, per la tua bio o ovunque pubblichi. Chi è nuovo su K lo tocca, crea un account e ti chiede un regalo. Vedi ogni richiesta e decidi chi riceve Kaspa. Non si paga nulla finché non lo dici tu.";
-"A permanent link for others to request a gift from you." = "Un link permanente con cui gli altri possono chiederti un regalo.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "Un link permanente con cui gli altri possono chiederti un regalo. %d in attesa di te.";
 "A request pot's owner took its Kaspa out. Only they can." = "Il proprietario di un fondo richieste ne ha prelevato il Kaspa. Solo lui può farlo.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "Il messaggio e l'indirizzo di una richiesta sono sigillati, così solo tu puoi leggerli. Chiunque può vedere sulla rete che il tuo fondo ha pagato una richiesta, ma non chi l'ha fatta né cosa ha scritto.";
 "About %@ requests" = "Circa %@ richieste";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Ha già chiesto";
 "Couldn't Do That" = "Non è stato possibile";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Crea un nuovo account per chiedere un regalo. Solo gli account nuovi di zecca possono chiedere.";
-"Create or View Your Gift Request Link" = "Crea o vedi il tuo link per richiedere regali";
-"Delete All" = "Elimina tutto";
-"Delete All Ignored Requests?" = "Eliminare tutte le richieste ignorate?";
-"Each gift shows here until it's opened, or yours again." = "Ogni regalo resta qui finché non viene aperto, o finché non torna tuo.";
 "For your bio. You decide who gets a gift." = "Per la tua bio. Decidi tu chi riceve un regalo.";
-"Gift" = "Regala";
-"Gift Anyway" = "Regala comunque";
 "Gift Request" = "Richiesta di regalo";
 "Gift Request Link" = "Link per richiedere regali";
 "Gift Request Pot" = "Fondo richieste di regalo";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Regalato";
 "Gifted %@" = "Regalato %@";
 "Gifting" = "Regalo";
-"Gifts You've Given" = "Regali che hai fatto";
-"Has History" = "Con storico";
 "How Gift Requests Work" = "Come funzionano le richieste di regalo";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "Se %@ ti invia Kaspa, arriva sul tuo Indirizzo di chat e ricevi una notifica. Non devi fare altro.";
 "If Someone Abuses It" = "Se qualcuno ne abusa";
 "Ignore" = "Ignora";
-"Ignore This Request?" = "Ignorare questa richiesta?";
 "Ignored" = "Ignorata";
 "Lots of people are asking right now. Try again in a minute." = "Molte persone stanno chiedendo in questo momento. Riprova tra un minuto.";
 "New Account" = "Nuovo account";
 "New to K? Ask them for a gift." = "Sei nuovo su K? Chiedi loro un regalo.";
 "No Server" = "Nessun server";
-"No requests waiting. Share your link to get some." = "Nessuna richiesta in attesa. Condividi il tuo link per riceverne.";
-"Nobody gifted yet. Who you gift shows here." = "Non hai ancora regalato a nessuno. Qui vedrai a chi regali.";
-"None Yet" = "Ancora nessuno";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Niente di ignorato. Le richieste che ignori compaiono qui e puoi ancora fare loro un regalo.";
 "Only %@ can read it, with your new address." = "Solo %@ può leggerlo, con il tuo nuovo indirizzo.";
 "Only Brand-New Accounts" = "Solo account nuovi di zecca";
 "Pays each request's fee. The rest only ever comes back to you." = "Paga la commissione di ogni richiesta. Il resto può solo tornare a te.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Scegli Regala su una richiesta, seleziona da quale dei tuoi indirizzi parte e quanto, poi scorri verso l'alto per inviare. Va direttamente al loro Indirizzo di chat, senza link da aprire, e ricevono una notifica. Oppure Ignorala: non ne sono informati e puoi comunque fare loro un regalo più tardi.";
 "Privacy" = "Privacy";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Mettilo nella tua bio, o mostralo. Chi è nuovo lo scansiona, crea un account K e ti chiede un regalo.";
 "QR Code" = "Codice QR";
-"Receive a Kaspa Gift" = "Ricevi un regalo Kaspa";
 "Request Pot" = "Fondo richieste";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "Le richieste viaggiano sulla rete di Kaspa, non attraverso un server di K. K legge il tuo fondo dalla rete e il suo storico dall'API pubblica dell'explorer di Kaspa, che chiunque può gestire. Con K chiuso, il servizio push di K ti avvisa che è arrivata una richiesta: controlla l'indirizzo del tuo fondo e nient'altro.";
 "Say hi (optional)" = "Saluta (facoltativo)";
-"Scan or paste a gift someone gave you." = "Scansiona o incolla un regalo che qualcuno ti ha fatto.";
-"Send a Kaspa Gift" = "Invia un regalo Kaspa";
-"Someone New" = "Un nuovo utente";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Un nuovo utente ha chiesto un regalo tramite un fondo richieste, che ha pagato la commissione di rete. La nota è sigillata per il proprietario del fondo; il resto del fondo rimane al suo interno.";
-"Someone new asked you for a gift." = "Un nuovo utente ti ha chiesto un regalo.";
 "Take Everything Out?" = "Prelevare tutto?";
 "Take It Out" = "Preleva";
 "Taken Out of Request Pots" = "Prelevato dai fondi richieste";
 "Taken Out of a Request Pot" = "Prelevato da un fondo richieste";
 "Taking Out…" = "Prelievo in corso…";
 "The Request Pot" = "Il fondo richieste";
-"They aren't told. It moves to Ignored, where you can still gift them." = "Non ne sono informati. Passa a Ignorate, dove puoi ancora fare loro un regalo.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "Escono da questa lista per sempre. Chi chiede di nuovo compare come nuova richiesta.";
 "This is your own gift request link." = "Questo è il tuo link per richiedere regali.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "Questo è il tuo link per richiedere regali. Chi è nuovo e lo tocca può chiederti un regalo.";
 "This link isn't accepting requests right now." = "Questo link al momento non accetta richieste.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "In attesa del turno: il fondo accetta una richiesta al minuto. Tieni K aperto.";
 "What Someone New Does" = "Cosa fa un nuovo utente";
 "What You See" = "Cosa vedi";
-"What do you want to do?" = "Cosa vuoi fare?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "Hai già chiesto un regalo a %@. Se ti invia Kaspa, arriva sul tuo Indirizzo di chat.";
 "You've already asked for a gift with this link." = "Hai già chiesto un regalo con questo link.";
-"Your Gift Request Link" = "Il tuo link per richiedere regali";
-"Your Link" = "Il tuo link";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Il tuo fondo è vuoto, quindi il tuo link non accetta richieste. Aggiungi Kaspa per riaprirlo.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Il Kaspa del tuo fondo va al tuo Indirizzo di chat, e il tuo link smette di accettare richieste finché non aggiungi di nuovo Kaspa.";
 "Your message is too long. Make it shorter and try again." = "Il tuo messaggio è troppo lungo. Accorcialo e riprova.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K non è riuscito a leggere i dati di questo telefono. Sblocca il telefono e riprova.";
-"Gift Request Sent" = "Richiesta di regalo inviata";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "La tua richiesta di regalo è partita. Se ti mandano Kaspa, riceverai una notifica.";
 "K couldn't check your account just now. Check your connection and try again." = "K non è riuscito a controllare il tuo account ora. Controlla la connessione e riprova.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "La tua richiesta parte tra %@, quando arriva il prossimo turno del fondo. Tieni K aperto, altrimenti parte la prossima volta che apri K.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "Questo link accetta una richiesta ogni 10 minuti. Il prossimo turno è tra %@: chiedi ora e partirà allora.";
 "Waiting for Its Turn…" = "In attesa del turno…";
 "Asking…" = "Richiesta in corso…";
 "%@ opened your gift." = "%@ ha aperto il tuo regalo.";
 "Someone opened your gift." = "Qualcuno ha aperto il tuo regalo.";
 "Remove Cold Storage Account?" = "Rimuovere l'account cold storage?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "Toccano il tuo link, installano K e creano un account. K offre di chiederti un regalo durante l'avvio, con un breve messaggio se vogliono. Non serve Kaspa per chiedere. Il fondo accetta una richiesta ogni 10 minuti, quindi una richiesta può aspettare il suo turno; K fa il conto alla rovescia.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "Ogni richiesta mostra il nuovo indirizzo, il nome utente se c'è, il messaggio e quando ha chiesto. Ognuna è firmata dall'indirizzo che nomina, quindi nessuno può chiedere a nome di un altro. Le etichette ti aiutano a decidere: Nuovo account o Con storico, Nome utente e Ha già chiesto quando la stessa persona o lo stesso telefono ha chiesto prima.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Chi è nuovo non ha Kaspa, e ogni richiesta richiede una piccola commissione di rete. La paga il tuo fondo, circa 0,001–0,002 KAS a richiesta, una richiesta ogni 10 minuti. K tiene il tuo fondo come una sola moneta. Le sue regole sono garantite dalla rete di Kaspa stessa: ciò che non viene speso in commissioni può solo tornare a te, quindi nessuno può prenderlo, nemmeno con il tuo link. Aggiungi Kaspa quando vuoi, oppure preleva. Finché contiene Kaspa il tuo link accetta richieste; quando è vuoto, il tuo link dice che al momento non accetta richieste.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "Un programma può inviare richieste false, ma non può mai prendere Kaspa: decidi tu ogni regalo. Il peggio che può fare è riempire la tua lista e consumare parte del tuo fondo in commissioni, circa 0,36 KAS al giorno al massimo, perché il fondo paga una richiesta ogni 10 minuti a 0,0025 KAS al massimo. Tieni il fondo piccolo e ricaricalo. Preleva il tuo Kaspa dal fondo quando vuoi e il tuo link smetterà di accettare richieste.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "Toccano il tuo link, installano K e creano un account. K offre di chiederti un regalo durante l'avvio, con un breve messaggio se vogliono. Non serve Kaspa per chiedere. Il fondo accetta fino a 5 richieste di fila, poi circa una ogni 2 minuti, quindi una richiesta può aspettare il suo turno; K fa il conto alla rovescia.";
 "A Kaspa Gift Is Waiting" = "Ti aspetta un regalo in Kaspa";
 "You're Invited to K" = "Sei invitato su K";
 "Ask %@ for a Gift" = "Chiedi un regalo a %@";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Ancora in verifica. Se non cambia, controlla la connessione.";
 "Tap to Manage Addresses" = "Tocca per gestire gli indirizzi";
 "Sending your gift request…" = "Invio della richiesta di regalo…";
-"Gift request sent" = "Richiesta di regalo inviata";
 "Your gift request goes out the next time you open K." = "La tua richiesta di regalo parte la prossima volta che apri K.";
 "Request your gift in %@" = "Richiedi il tuo regalo tra %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K non è riuscito a creare un nuovo indirizzo per questo regalo, quindi non è stato inviato nulla. Scegli un altro orario.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Per conservare la cronologia, una stanza ha bisogno di un indexer. Impostane uno in Info stanza: chi usa lo stesso vede la stessa cronologia.";
 "No notifications while K is closed." = "Nessuna notifica quando K è chiuso.";
 "Want a new room in the default list everyone can join? Ask %@." = "Vuoi una nuova stanza nell'elenco predefinito a cui tutti possono unirsi? Chiedi a %@.";
-"Share Your Referral Link" = "Condividi il tuo link di invito";
 "Your link takes its next request in %@." = "Il tuo link accetta la prossima richiesta tra %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Chi è nuovo non ha Kaspa, e ogni richiesta richiede una piccola commissione di rete. La paga il tuo salvadanaio, circa 0,001–0,002 KAS a richiesta. Accetta fino a 5 richieste di fila, poi circa una ogni 2 minuti. K tiene il tuo salvadanaio in al massimo 5 monete. Le sue regole le fa rispettare la rete Kaspa stessa: ciò che non si spende in commissioni può tornare solo a te, quindi nessuno può prenderlo, nemmeno con il tuo link. Aggiungi Kaspa quando vuoi o ritiralo. Finché contiene Kaspa il tuo link accetta richieste; quando è vuoto, il link dice che al momento non accetta richieste.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Un programma può inviare richieste false, ma non può mai prendere Kaspa: decidi tu ogni regalo. Il peggio che può fare è riempire la tua lista e consumare un po' del salvadanaio in commissioni, al massimo circa 1,8 KAS al giorno. Tieni il salvadanaio piccolo e ricaricalo. Se il tuo link riceve spam, tocca Ritira: il link smette di accettare richieste finché non aggiungi di nuovo Kaspa.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "Hai chiesto un regalo.";
 "Send a Gift" = "Invia un regalo";
 "Your Referral Link" = "Il tuo link di invito";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Ogni richiesta arriva in Chat come un messaggio di chi l'ha fatta, con quello che ha scritto. Ognuna è firmata dall'indirizzo che indica, quindi nessuno può chiedere a nome di un altro. Una riga ti aiuta a decidere: Nuovo account, il suo nome utente e Ha già chiesto se la stessa persona o lo stesso telefono ha chiesto prima.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Ogni richiesta arriva in Richieste di messaggi e regali come un messaggio di chi l'ha fatta, con quello che ha scritto. Ognuna è firmata dall'indirizzo che indica, quindi nessuno può chiedere a nome di un altro. Una riga ti aiuta a decidere: Nuovo account, il suo nome utente e Ha già chiesto se la stessa persona o lo stesso telefono ha chiesto prima.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Tocca Invia un regalo sulla richiesta, scegli da quale dei tuoi indirizzi parte e quanto, poi scorri in alto per inviare. Compare nella tua chat con quella persona. Oppure tocca Ignora: non viene avvisata, e puoi comunque inviarle Kaspa più tardi.";
 "This request couldn't go out. Ask again from the link." = "Questa richiesta non è potuta partire. Chiedi di nuovo dal link.";
 "Message & Gift Requests" = "Richieste di messaggi e regali";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Ti ha invitato su K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "Un normale indirizzo Kaspa.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Quando qualcuno mette mi piace, risponde o condivide i tuoi post, o arrivano Kaspa nel tuo wallet, appare qui.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Lo scambio usa un servizio che K non gestisce. Leggilo e accettalo prima di continuare.";
-"Pay with another coin, like Bitcoin or USDT." = "Paga con un'altra moneta, come Bitcoin o USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Regole per i tuoi Kaspa che la rete di Kaspa stessa fa rispettare, così nessuno può aggirarle.";
-"Send Kaspa or a Kaspa Gift." = "Invia Kaspa o un regalo Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Invia Kaspa, kUSDT o un regalo Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ ti ha inviato un regalo Kaspa.";
 "That name is K's own. Pick another." = "Quel nome è di K. Scegline un altro.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Dove K cerca i tuoi kUSDT. Ogni moneta elencata viene verificata sul nodo Kaspa prima di contare. Lascia vuoto per il valore predefinito di questa rete.";
 "Shown for kUSDT" = "Mostrato per kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Questo indirizzo è nella tua lista kUSDT, quindi resta qui. Nascondilo prima in Gestisci kUSDT.";
-"Send Dollars" = "Invia dollari";
-"Which stablecoin are you sending?" = "Quale stablecoin stai inviando?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Non inviare kUSDT qui: Cold Storage non può spostarli.";
 "Open Trestly" = "Apri Trestly";
 "Which address should Trestly use?" = "Quale indirizzo deve usare Trestly?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Rivendica, compra e vendi nomi utente.";
 "Kaspa based websites." = "Siti web basati su Kaspa.";
-"Received %@ on %@" = "Ricevuti %@ su %@";
 "Balance increased by %@ on %@" = "Saldo aumentato di %@ su %@";
 "Theme" = "Tema";
 "Light" = "Chiaro";
 "Dark" = "Scuro";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "Vai al messaggio più recente";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Mi piace";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Non mi piace";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Segnalibro";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Imposta un codice su questo iPhone (Impostazioni > Face ID e codice) per accedere con la Biometria per l'accesso all'account, oppure disattivala in Impostazioni app > Sicurezza.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "Usa wss://. Le connessioni non cifrate sono consentite solo sulla tua rete.";
+"Pinned Node" = "Nodo fissato";
+"Not Used" = "Non usato";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K non è riuscito a usare il nodo fissato %@, quindi sta cercando i nodi da solo. Scegli di nuovo un nodo in Impostazioni di connessione.";
+"Failing" = "Non riesce";
+"Not Registered" = "Non registrato";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud non accetta più la password per app di K, quindi la sincronizzazione automatica si è fermata. Disconnettiti, poi riconnettiti con una nuova password per app.";
+"Couldn't check for a backup: %@" = "Impossibile verificare la presenza di un backup: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Il tuo server Nextcloud non consente link pubblici, quindi il file non può essere condiviso in una chat. Chiedi all'amministratore di attivare la condivisione tramite link.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Lo spazio su Nextcloud è pieno. Libera spazio lì e riprova.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "Stai già rivendicando %@. L'avanzamento è in Nomi in rivendicazione.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Un'altra modifica a questo gruppo è ancora in invio. Riprova quando è terminata.";
+"%lld member(s) didn't get the new photo." = "%lld membri non hanno ricevuto la nuova foto.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Impossibile caricare la cronologia di questa stanza.";
+"Nextcloud upload failed." = "Caricamento su Nextcloud non riuscito.";
+"Retry Upload" = "Riprova caricamento";
+"Send the first %@ on chain" = "Invia i primi %@ sulla chain";
+"The price is out of date." = "Il prezzo non è aggiornato.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "Non entrerai in questo gruppo. La tua risposta parte come una piccola transazione cifrata.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Non è stato possibile rimuovere la posizione da questa GIF, quindi non è stata caricata. All'invio andrà sulla chain.";
+"Offline: showing saved posts" = "Offline: post salvati";
+"Not delivered" = "Non consegnato";
+"Resend" = "Invia di nuovo";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Lo scambio con altre criptovalute è disponibile solo sulla mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Il pool di Trestly sta ricevendo il tuo scambio. Tieni K aperto; può richiedere un paio di minuti.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "aggiornato: %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K non è riuscito a preparare la richiesta a ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW sta ricevendo troppe richieste in questo momento. Riprova tra un minuto.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW non è disponibile al momento. Riprova tra qualche minuto.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW non offre questa coppia in questo momento. Prova un'altra criptovaluta.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "Questo importo è fuori da ciò che ChangeNOW accetta per questa coppia. Prova un importo diverso.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "Secondo ChangeNOW questo indirizzo non è valido per questa criptovaluta. Controllalo e riprova.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW non è riuscito a farlo in questo momento. Riprova tra poco.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K non può scambiare da questo tipo di indirizzo.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Il tuo ultimo scambio da questo indirizzo non ha avuto risposta e potrebbe ancora andare a buon fine. Controlla la cronologia dell'indirizzo. K accetta di nuovo scambi da esso quando quello compare sulla rete, o tra circa %lld min.";
+"K couldn't unlock this address's key." = "K non è riuscito a sbloccare la chiave di questo indirizzo.";
+"Trestly's pool code gave no result." = "Il codice del pool di Trestly non ha dato alcun risultato.";
+"You declined in K. Nothing was sent." = "Hai rifiutato in K. Non è stato inviato nulla.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Il codice del pool di Trestly si è fermato prima di dire se lo scambio è partito.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Il pool di Trestly non è riuscito a fare questo scambio. Non è stato inviato nulla.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "Impossibile raggiungere ChangeNOW. Ultimo controllo: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Impossibile ottenere una quotazione. Riprova.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Impossibile preparare questa foto.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Investimenti non è riuscito a leggere le voci salvate, quindi la tua modifica non è ancora salvata. Sblocca il telefono e riprova.";
+"Show passphrase" = "Mostra passphrase";
+"Hide passphrase" = "Nascondi passphrase";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// o wss://";
+"Checking sender…" = "Verifica del mittente…";
+"Sender not verified" = "Mittente non verificato";
+"Couldn't read the network's progress. Try again in a moment." = "Impossibile leggere l’avanzamento della rete. Riprova tra un momento.";

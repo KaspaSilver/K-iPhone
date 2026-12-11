@@ -161,6 +161,8 @@ struct AddressReceiveView<Icon: View, Choices: View>: View {
                 .modifier(QRFrame(size: qr, minimum: Self.minimumQRSide))
                 .padding(fitsScreen ? 12 : 16)
                 .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                // an edge, so the white card doesn't melt into a white page (audit 2026-12-10-6 L)
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
                 .layoutPriority(shrinks(qr) ? -1 : 0)
 
                 VStack(spacing: 6) {
@@ -262,7 +264,8 @@ extension AddressReceiveView {
         filter.setValue(Data(string.utf8), forKey: "inputMessage")
         guard let output = filter.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        guard let cgImage = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
+        // the shared context, not one per code (audit 2026-12-10-6 B3)
+        guard let cgImage = ByteModeQRCode.ciContext.createCGImage(scaled, from: scaled.extent) else { return nil }
         return UIImage(cgImage: cgImage)
     }
 

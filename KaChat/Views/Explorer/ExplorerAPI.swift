@@ -223,10 +223,12 @@ enum ExplorerAPI {
     /// signature check included (audit 2026-11-25 E1). Safe off the main actor.
     /// `signatureScripts` and `outputs` (addresses) tell K's own covenants: gifts and waiting periods.
     static func classify(payloadHex: String?, subnetwork: String?, covenants: [String],
-                         signatureScripts: [String] = [], outputs: [String] = [],
+                         signatureScripts: [String] = [], outputs: [String] = [], outputAmounts: [UInt64] = [],
                          network: NetworkType, full: Bool = false) -> (ExplorerTxKind, String?) {
         if let subnetwork, subnetwork.hasPrefix("01") { return (.coinbase, nil) }
-        if let kind = CovenantReader.kind(signatureScripts: signatureScripts, outputs: outputs, payloadHex: payloadHex ?? "") { return (kind, nil) }
+        // the amounts let the largest output decide a gift's opening from its take-back (audit 2026-12-10-2 L8)
+        if let kind = CovenantReader.kind(signatureScripts: signatureScripts, outputs: outputs, outputAmounts: outputAmounts,
+                                          payloadHex: payloadHex ?? "") { return (kind, nil) }
         let ids = network == .mainnet ? mainnetKusdt : testnetKusdt
         if covenants.contains(where: { $0.lowercased() == ids.pool }) { return (.kusdtSwap, nil) }
         if covenants.contains(where: { $0.lowercased() == ids.token }) { return (.kusdtTransfer, nil) }
@@ -301,7 +303,8 @@ enum ExplorerAPI {
         let covenants = (tx.inputs ?? []).compactMap(\.covenant_id) + (tx.outputs ?? []).compactMap(\.covenant_id)
         let (kind, decoded) = classify(payloadHex: tx.payload, subnetwork: tx.subnetwork_id, covenants: covenants,
                                        signatureScripts: (tx.inputs ?? []).compactMap(\.signature_script),
-                                       outputs: outputs.map(\.address), network: network, full: full)
+                                       outputs: outputs.map(\.address), outputAmounts: outputs.map(\.amount),
+                                       network: network, full: full)
         // the fee is only known when every input's amount came back
         let resolved = !(tx.inputs ?? []).isEmpty && (tx.inputs ?? []).allSatisfy { $0.previous_outpoint_amount != nil }
         // third-party amounts: summed without trapping (audit 2026-11-27 L4)
@@ -310,7 +313,9 @@ enum ExplorerAPI {
         let fee: UInt64? = kind == .coinbase ? 0 : (resolved && inSum >= outSum ? inSum - outSum : nil)
         var confirmations = 0
         if tx.is_accepted == true, let accepted = tx.accepting_block_blue_score, let virtual = virtualBlueScore {
-            confirmations = Int(clamping: virtual > accepted ? virtual - accepted : 0) + 1
+            // saturating: a garbage blue score clamps to Int.max, and + 1 trapped (audit 2026-12-10-3 L5)
+            let depth = Int(clamping: virtual > accepted ? virtual - accepted : 0)
+            confirmations = depth == Int.max ? depth : depth + 1
         }
         return ExplorerTransaction(
             id: tx.transaction_id,
@@ -502,10 +507,11 @@ enum ExplorerAPI {
                 URLQueryItem(name: "inputs", value: "true"), URLQueryItem(name: "outputs", value: "true"),
             ])
             let covenants = (tx.outputs ?? []).compactMap(\.covenant_id)
+            let paid = (tx.outputs ?? []).compactMap { out in out.script_public_key_address.map { ($0, out.amount ?? 0) } }
             return .transaction(classify(payloadHex: tx.payload, subnetwork: tx.subnetwork_id,
                                          covenants: covenants,
                                          signatureScripts: (tx.inputs ?? []).compactMap(\.signature_script),
-                                         outputs: (tx.outputs ?? []).compactMap(\.script_public_key_address), network: network).0)
+                                         outputs: paid.map(\.0), outputAmounts: paid.map(\.1), network: network).0)
         } catch Failure.notFound {
         } catch {
             unreachable = error
@@ -743,7 +749,23 @@ final class ExplorerLive: ObservableObject {
     /// The DAA score now, run on from the newest block at the measured rate.
     func daaScore(at now: Date) -> UInt64 {
         guard let anchor = daaAnchor else { return 0 }
-        return anchor.score + UInt64(max(0, min(now.timeIntervalSince(anchor.at), 5)) * blocksPerSecond)
+        // saturating, the rate already clamped (audit 2026-12-10-3 L5)
+        return anchor.score.addingSaturated(UInt64(max(0, min(now.timeIntervalSince(anchor.at), 5)) * blocksPerSecond))
+    }
+
+    /// The node's or the API's rate, kept to what a Kaspa network can do (audit 2026-12-10-3 L5).
+    private static func clampedRate(_ rate: Double) -> Double {
+        guard rate.isFinite else { return 10 }
+        return min(max(rate, 1), 100)
+    }
+
+    /// A DAA score far past the anchor at the fastest rate for the time since is garbage, not a block: refused
+    /// (audit 2026-12-10-3 L5).
+    private func isPlausibleDaaJump(to score: UInt64, at now: Date) -> Bool {
+        guard let anchor = daaAnchor, score > anchor.score else { return true }
+        let elapsed = min(max(now.timeIntervalSince(anchor.at), 1), 365 * 24 * 3600)
+        let allowed = UInt64(elapsed * 100 * 2) + 10_000
+        return score - anchor.score <= allowed
     }
 
     /// For confirmations: the virtual chain's blue score, asked for again when it's more than
@@ -775,10 +797,11 @@ final class ExplorerLive: ObservableObject {
         pending = []
         let now = Date()
         if let newest = fresh.max(by: { $0.daaScore < $1.daaScore }),
-           newest.daaScore >= daaAnchor?.score ?? 0 {
+           newest.daaScore >= daaAnchor?.score ?? 0,
+           isPlausibleDaaJump(to: newest.daaScore, at: now) {
             daaAnchor = (newest.daaScore, now)
             if let start = rateStart, newest.daaScore > start.score, now.timeIntervalSince(start.at) >= 10 {
-                blocksPerSecond = Double(newest.daaScore - start.score) / now.timeIntervalSince(start.at)
+                blocksPerSecond = Self.clampedRate(Double(newest.daaScore - start.score) / now.timeIntervalSince(start.at))
                 rateStart = (newest.daaScore, now)
             } else if rateStart == nil {
                 rateStart = (newest.daaScore, now)
@@ -842,7 +865,8 @@ final class ExplorerLive: ObservableObject {
             let dag = try? await ExplorerAPI.get(ExplorerAPI.BlockDag.self, "/info/blockdag")
             let blue = try? await ExplorerAPI.get(ExplorerAPI.BlueScoreAnswer.self, "/info/virtual-chain-blue-score")
             guard started == self.generation, !Task.isCancelled else { return }
-            if let dag, let score = UInt64(dag.virtualDaaScore), score > daaAnchor?.score ?? 0 {
+            if let dag, let score = UInt64(dag.virtualDaaScore), score > daaAnchor?.score ?? 0,
+               isPlausibleDaaJump(to: score, at: Date()) {
                 daaAnchor = (score, Date())
                 difficulty = dag.difficulty ?? difficulty
             }

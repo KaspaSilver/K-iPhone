@@ -65,9 +65,18 @@ final class KachatNamesRegistry: ObservableObject {
     /// Not `@Published`: a re-check that finds the same identity only stamps it, and stamping
     /// must not redraw every avatar and name on screen. `objectWillChange` is sent by hand when
     /// an identity really changes.
-    private var identities: [String: CachedIdentity] = KachatNamesRegistry.loadIdentities() {
+    /// Starts empty: the saved file is read off the main thread right after `init` (`loadSavedIdentities`), since
+    /// `.shared` is first touched in `KaChatApp.init` (audit 2026-12-10-4 L7).
+    private var identities: [String: CachedIdentity] = [:] {
         didSet { identityRevision &+= 1 }
     }
+    /// The saved file has been read in (or cleared): only then is the map written back, so an early save can't
+    /// write a few lookups over the whole file.
+    private var identitiesLoaded = false
+    /// A save asked for before the file was read in: made once it is.
+    private var identitiesPersistWanted = false
+    /// The most identities kept in memory; the least recently stamped go first (audit 2026-12-10-4 L7).
+    private static let identitiesInMemoryCap = 1_500
     /// Moves whenever an identity is filed, so a cached answer built from names (the chat list's
     /// Message Requests count) knows to work itself out again.
     private(set) var identityRevision = 0
@@ -112,7 +121,9 @@ final class KachatNamesRegistry: ObservableObject {
     /// The last write of the chain copy: the next one waits for it, so they land in order.
     private var chainCopySaveTask: Task<Void, Never>?
 
-    private init() {}
+    private init() {
+        loadSavedIdentities()
+    }
 
     private var service: KachatNamesService { KachatNamesService.shared }
 
@@ -132,6 +143,7 @@ final class KachatNamesRegistry: ObservableObject {
             preparedNetwork = m.network
         }
         if source == nil || forceSourceCheck {
+            sourceCheckedAt = Date()
             let chosen = await chooseSource(m)
             if let was = source, was != chosen {
                 AppLog.log("[KachatNames] registry source: %@", chosen == .chain ? "the chain (the indexer is behind or elsewhere)" : "the indexer")
@@ -144,6 +156,9 @@ final class KachatNamesRegistry: ObservableObject {
 
     /// Reads the saved chain copy off the main thread: the whole registry is a large JSON file.
     private func loadChainCopyIfNeeded(_ m: KachatNames.Manifest) async {
+        guard chainState == nil || cacheNetwork != m.network else { return }
+        // a copy let go while the indexer answers may still be on its way to disk: read what it wrote
+        await chainCopySaveTask?.value
         guard chainState == nil || cacheNetwork != m.network else { return }
         let saved = await Task.detached(priority: .utility) { Self.loadCache(m) }.value
         // another caller may have loaded it (or a walk filled it in) meanwhile
@@ -166,9 +181,26 @@ final class KachatNamesRegistry: ObservableObject {
     /// The network `prepare` last ran for.
     private var preparedNetwork: String?
 
+    /// When `prepare` last asked the indexer's `/names/status` (and the node's DAA) which source to use.
+    private var sourceCheckedAt: Date?
+    /// An automatic refresh asks again only this often while the indexer is the source; one on the chain asks
+    /// every time, to go back to the indexer as soon as it can (audit 2026-12-10-4 M13).
+    private static let sourceRecheckInterval: TimeInterval = 300
+
+    /// The chain copy is only a fallback while the indexer answers: once saved, it isn't kept in memory, and is read
+    /// back from disk (off the main thread, `loadChainCopyIfNeeded`) when something needs it (audit 2026-12-10-4
+    /// M13). Not while a walk, a fee rebuild or a rebuild's totals still need it.
+    private func releaseChainCopyIfIndexerServes() {
+        guard source?.isIndexer == true, chainState != nil, walkTask == nil, feeRebuildTask == nil,
+              rebuiltFeeDays == nil, offersTrackedDuringWalk.isEmpty else { return }
+        chainState = nil
+        cacheNetwork = nil
+    }
+
     /// Forget everything in memory (network switch, logout).
     func reset() {
         preparedNetwork = nil
+        sourceCheckedAt = nil
         source = nil
         chainState = nil
         cacheNetwork = nil
@@ -243,12 +275,15 @@ final class KachatNamesRegistry: ObservableObject {
         let previousError = lastError
         let previousSource = source
         do {
-            let m = try await prepare(forceSourceCheck: true)
+            // an automatic refresh with the indexer in use asks `/names/status` at most every 5 minutes; pull to refresh,
+            // read-your-writes and a refresh on the chain always ask (audit 2026-12-10-4 M13)
+            let sourceCheckDue = sourceCheckedAt.map { Date().timeIntervalSince($0) >= Self.sourceRecheckInterval } ?? true
+            let m = try await prepare(forceSourceCheck: announce || source?.isIndexer != true || sourceCheckDue)
             var walkedChanges = false
             if source == .chain {
                 walkedChanges = try await walkShared(m)
             } else {
-                await walkStandbyCopyIfDue(m)
+                if await !walkStandbyCopyIfDue(m) { releaseChainCopyIfIndexerServes() }
             }
             lastError = nil
             refreshedAt = Date()
@@ -258,8 +293,10 @@ final class KachatNamesRegistry: ObservableObject {
                 revision += 1
                 revisionBumpedAt = Date()
             }
-            // what changed for this wallet's names and offers, into the Profile bell
-            Task { await KachatNamesNotifier.shared.check() }
+            // what changed for this wallet's names and offers, into the Profile bell: after something may have
+            // changed (asked for, walked, the source moved), else at most every 20 minutes (audit 2026-12-10-4 M13)
+            let notifierDue = announce || walkedChanges || source != previousSource || previousError != nil
+            Task { await KachatNamesNotifier.shared.checkAfterRefresh(force: notifierDue) }
         } catch {
             let message = error.localizedDescription
             lastError = message
@@ -317,38 +354,63 @@ final class KachatNamesRegistry: ObservableObject {
         let task = Task { @MainActor in try await self.walk(m) }
         walkTask = task
         walkTaskNetwork = m.network
-        defer { walkTask = nil }
+        // only this walk's own mark: a walk started after it (another network's) keeps its own (audit 2026-12-10-4 L2)
+        defer { if walkTask == task { walkTask = nil } }
         return try await task.value
     }
 
     /// While the indexer answers, the chain copy is still kept up to date now and then, so the
     /// moment it stops answering the names are already here instead of a walk from the genesis
     /// away. Nothing is read from this copy until then.
-    private func walkStandbyCopyIfDue(_ m: KachatNames.Manifest) async {
-        let expensive = NetworkEpochMonitor.shared.isExpensivePath
-        let interval: TimeInterval = expensive ? 7200 : 1800
-        await loadChainCopyIfNeeded(m)
-        // the saved copy says how old it is: a launch isn't a reason to walk again
-        if standbyWalkedAt == nil, let ms = chainState?.verifiedAt {
-            standbyWalkedAt = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+    ///
+    /// At most every 6 hours, on an unmetered connection only (audit 2026-12-10-4 M13: every 30 minutes on Wi-Fi, and
+    /// the copy kept in memory, while the indexer answered). An indexer that falls behind or stops answering makes the
+    /// chain the source, which walks it at once.
+    /// True when it started a walk (the copy stays in memory for it).
+    @discardableResult
+    private func walkStandbyCopyIfDue(_ m: KachatNames.Manifest) async -> Bool {
+        guard !NetworkEpochMonitor.shared.isExpensivePath else { return false }
+        let walkedKey = Self.standbyWalkedKey(m.network)
+        if standbyWalkedAt == nil, let saved = UserDefaults.standard.object(forKey: walkedKey) as? Double {
+            standbyWalkedAt = Date(timeIntervalSince1970: saved)
         }
-        if let at = standbyWalkedAt, Date().timeIntervalSince(at) < interval { return }
-        // reading the whole history for the first time waits for an unmetered connection
-        if expensive, chainState?.reachedTip != true { return }
-        guard walkTask == nil else { return }
-        standbyWalkedAt = Date()
+        // no note yet: the saved copy says how old it is, so a launch isn't a reason to walk again
+        if standbyWalkedAt == nil {
+            await loadChainCopyIfNeeded(m)
+            if let ms = chainState?.verifiedAt {
+                standbyWalkedAt = Date(timeIntervalSince1970: TimeInterval(ms) / 1000)
+            }
+        }
+        if let at = standbyWalkedAt, Date().timeIntervalSince(at) < Self.standbyWalkInterval { return false }
+        guard walkTask == nil else { return false }
+        await loadChainCopyIfNeeded(m)
+        guard walkTask == nil, preparedNetwork == m.network else { return false }
+        let now = Date()
+        standbyWalkedAt = now
+        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: walkedKey)
         Task { @MainActor [weak self] in
             do {
                 _ = try await self?.walkShared(m)
             } catch {
                 AppLog.log("[KachatNames] standby walk of the registry failed: %@", KachatNames.detail(error))
             }
+            self?.releaseChainCopyIfIndexerServes()
         }
+        return true
+    }
+
+    private static let standbyWalkInterval: TimeInterval = 6 * 3600
+
+    /// When the standby copy was last walked, per network: read without loading the copy.
+    private static func standbyWalkedKey(_ network: String) -> String {
+        "kachat_names_standby_walked_\(network)"
     }
 
     /// True when the walk applied a transaction (or started over from the genesis).
     @discardableResult
     private func walk(_ m: KachatNames.Manifest) async throws -> Bool {
+        // a copy let go while the indexer answered is read back, never walked again from the genesis
+        if chainState == nil { await loadChainCopyIfNeeded(m) }
         var state = chainState ?? .atGenesis(m)
         var report = try await walkToTip(&state, m)
         // An inconsistent result (a stale UTXO, or gaps and names that don't tile the key
@@ -767,7 +829,7 @@ final class KachatNamesRegistry: ObservableObject {
     /// `GET /names/grace` (kachat-indexer docs/KACHAT_NAMES_GRACE.md); an indexer without it yet
     /// is answered from this device's own chain walk when it has one.
     func inGrace() async throws -> [KachatNames.NameInfo] {
-        try await prepare()
+        let m = try await prepare()
         let grace = graceMs
         var answered: [KachatNames.NameInfo]?
         if case .indexer(let base) = source {
@@ -777,7 +839,9 @@ final class KachatNamesRegistry: ObservableObject {
             } catch {
                 // one failed request isn't "none in grace": the screen keeps what it shows
                 if Self.indexerIsDown(error) { throw error }
-                // an indexer without this endpoint yet: this device's walk, if it has read one
+                // an indexer without this endpoint yet: this device's walk, if it has read one (read back if it was
+                // let go, audit 2026-12-10-4 M13)
+                await loadChainCopyIfNeeded(m)
                 answered = chainState?.reachedTip == true ? chainState?.names.map(KachatNames.RegistryState.info) ?? [] : []
             }
         }
@@ -1349,6 +1413,24 @@ final class KachatNamesRegistry: ObservableObject {
         return found
     }
 
+    /// `refreshIdentity` for many at once: one `/identity/batch` request per 200 (audit 2026-12-10 M8). The answers
+    /// filed, by lowercased address; nil when the batch isn't served (the chain walker, or an indexer without it), and
+    /// the caller asks one by one.
+    func refreshIdentities(addresses: [String]) async -> [String: KachatNames.Identity]? {
+        guard KachatNamesService.profilesEnabled else { return nil }
+        let keys = Array(Set(addresses.map { $0.lowercased() }.filter {
+            NetworkType(address: $0) != nil && NetworkType.isOnActiveNetwork($0)
+        }))
+        guard !keys.isEmpty, let found = await identitiesBatch(keys) else { return nil }
+        var anyChanged = false
+        for (key, identity) in found {
+            identityMisses[key] = nil
+            if storeFetchedIdentity(identity, for: key) { anyChanged = true }
+        }
+        if anyChanged { identitiesChanged() }
+        return found
+    }
+
     /// Everyone at once: `POST /identity/batch` (one request and two set queries on the indexer,
     /// against one GET per address), keyed back by lowercased address. nil when the source is
     /// the chain walker (each lookup is local anyway) or the indexer doesn't serve the endpoint
@@ -1425,6 +1507,7 @@ final class KachatNamesRegistry: ObservableObject {
         if identities[key]?.identity != found {
             if announce { objectWillChange.send() }
             identities[key] = CachedIdentity(identity: found, revision: revision, at: Date())
+            trimIdentitiesInMemory()
             persistIdentities()
             return true
         }
@@ -1553,6 +1636,37 @@ final class KachatNamesRegistry: ObservableObject {
         return stored.mapValues { var c = $0; c.revision = -1; return c }
     }
 
+    /// Reads the saved identities off the main thread and files them under whatever was looked up meanwhile (those
+    /// are newer). A clear before they land keeps them out (audit 2026-12-10-4 L7).
+    private func loadSavedIdentities() {
+        Task { @MainActor [weak self] in
+            let loaded = await Task.detached(priority: .userInitiated) { Self.loadIdentities() }.value
+            guard let self, !self.identitiesLoaded else { return }
+            self.identitiesLoaded = true
+            if !loaded.isEmpty {
+                var merged = loaded
+                for (key, entry) in self.identities { merged[key] = entry }
+                self.objectWillChange.send()
+                self.identities = merged
+                self.trimIdentitiesInMemory()
+                self.identitiesChanged()
+            }
+            if self.identitiesPersistWanted {
+                self.identitiesPersistWanted = false
+                self.persistIdentities()
+            }
+        }
+    }
+
+    /// Past the cap, the least recently stamped go, a hundred at a time so it isn't a sort per lookup.
+    private func trimIdentitiesInMemory() {
+        guard identities.count > Self.identitiesInMemoryCap else { return }
+        let drop = identities.count - Self.identitiesInMemoryCap + 100
+        var kept = identities
+        for (key, _) in identities.sorted(by: { $0.value.at < $1.value.at }).prefix(drop) { kept[key] = nil }
+        identities = kept
+    }
+
     private func persistIdentities() {
         guard !identitiesPersistScheduled else { return }
         identitiesPersistScheduled = true
@@ -1564,13 +1678,22 @@ final class KachatNamesRegistry: ObservableObject {
         }
     }
 
+    /// The trim, the encoding and the write run off the main thread, in order with every other profile-cache write
+    /// and clear (audit 2026-12-10-4 L2, L7).
     private func writeIdentities() {
-        var keep = identities
-        if keep.count > Self.identitiesKeep {
-            for (k, _) in keep.sorted(by: { $0.value.at < $1.value.at }).prefix(keep.count - Self.identitiesKeep) { keep[k] = nil }
+        guard identitiesLoaded else {
+            identitiesPersistWanted = true
+            return
         }
-        guard let data = try? JSONEncoder().encode(keep) else { return }
-        Task.detached(priority: .utility) { KachatProfileCache.write(Self.identitiesFile, data) }
+        let snapshot = identities
+        let keepCount = Self.identitiesKeep
+        KachatProfileCache.writeInOrder(Self.identitiesFile) {
+            var keep = snapshot
+            if keep.count > keepCount {
+                for (k, _) in keep.sorted(by: { $0.value.at < $1.value.at }).prefix(keep.count - keepCount) { keep[k] = nil }
+            }
+            return try? JSONEncoder().encode(keep)
+        }
     }
 
     /// Settings > Storage > Cache > Profiles: forgets every cached identity (on disk too). Views
@@ -1579,9 +1702,12 @@ final class KachatNamesRegistry: ObservableObject {
     func clearProfileCache() {
         objectWillChange.send()
         identities = [:]
+        // a launch's read of the file still under way must not bring them back
+        identitiesLoaded = true
+        identitiesPersistWanted = false
         identityMisses = [:]
         identityLookups = []
-        KachatProfileCache.remove(Self.identitiesFile)
+        KachatProfileCache.removeInOrder(Self.identitiesFile)
         revision += 1
         ContactsManager.shared.objectWillChange.send()
         AddressBookManager.shared.objectWillChange.send()
@@ -1635,7 +1761,25 @@ final class KachatNamesRegistry: ObservableObject {
     /// An offer this wallet just created: tracked by the walker from now on.
     func trackOffer(_ offer: KachatNames.OfferInfo) {
         if walkTask != nil { offersTrackedDuringWalk.append(offer) }
-        guard var st = chainState else { return }
+        guard var st = chainState else {
+            // let go while the indexer answers (audit 2026-12-10-4 M13): read back, tracked and saved, so a failover
+            // still knows this device's offer
+            guard walkTask == nil, let m = service.manifest else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await self.loadChainCopyIfNeeded(m)
+                guard self.walkTask == nil, self.cacheNetwork == m.network, var loaded = self.chainState else {
+                    if self.walkTask != nil { self.offersTrackedDuringWalk.append(offer) }
+                    return
+                }
+                loaded.trackOffer(offer, at: KachatNames.nowMs())
+                self.chainState = loaded
+                self.saveChainCopy(loaded)
+                self.revision += 1
+                self.releaseChainCopyIfIndexerServes()
+            }
+            return
+        }
         st.trackOffer(offer, at: KachatNames.nowMs())
         chainState = st
         saveChainCopy(st)
@@ -1792,6 +1936,26 @@ enum KachatProfileCache {
         guard let url = directory?.appendingPathComponent(name) else { return }
         try? FileManager.default.removeItem(at: url)
     }
+
+    /// Writes and removes run here one after another, in the order asked: unordered detached writes let an older
+    /// snapshot land last, or a write undo a clear (audit 2026-12-10-4 L2).
+    private static let queue = DispatchQueue(label: "kachat.profile-cache", qos: .utility)
+
+    static func writeInOrder(_ name: String, _ data: Data) {
+        queue.async { KachatProfileCache.write(name, data) }
+    }
+
+    /// `make` runs on the queue (a sort and an encode kept off the main thread); nil writes nothing.
+    static func writeInOrder(_ name: String, _ make: @escaping @Sendable () -> Data?) {
+        queue.async {
+            guard let data = make() else { return }
+            KachatProfileCache.write(name, data)
+        }
+    }
+
+    static func removeInOrder(_ name: String) {
+        queue.async { KachatProfileCache.remove(name) }
+    }
 }
 
 /// Turns a profile's social link (`KachatNames.SocialSource`) into what that platform shows right
@@ -1809,6 +1973,9 @@ final class KachatSocialImageResolver: ObservableObject {
     private struct Entry: Codable {
         var profile: KachatNames.SocialProfile
         var checkedAt: Date
+        /// Shown for you, a contact, an Address Book entry or a profile you opened: evicted last
+        /// (audit 2026-12-10-2 L10). Nil in files saved before.
+        var kept: Bool? = nil
     }
 
     /// The cache file in `KachatProfileCache` (it lived in UserDefaults before 2026-10-07).
@@ -1817,7 +1984,10 @@ final class KachatSocialImageResolver: ObservableObject {
     /// Avatars, banners and bios are looked up afresh once their answer is 5 days old, so an
     /// updated profile reaches everyone eventually (the last answer shows meanwhile).
     private static let freshFor: TimeInterval = 5 * 24 * 3600
+    /// Answers kept for anyone else (Posts authors, room members).
     private static let maxEntries = 500
+    /// All answers, kept ones included: still bounded.
+    private static let maxEntriesWithKept = 2_000
     /// The link-preview crawler user agent: X, TikTok and others serve their Open Graph tags to it.
     private static let crawlerAgent = "facebookexternalhit/1.1"
     /// A desktop browser: YouTube's desktop channel page carries the banner in plain form (the
@@ -1869,7 +2039,7 @@ final class KachatSocialImageResolver: ObservableObject {
         unreachableAt = [:]
         inFlight.values.forEach { $0.cancel() }
         inFlight = [:]
-        KachatProfileCache.remove(Self.cacheFile)
+        KachatProfileCache.removeInOrder(Self.cacheFile)
     }
 
     /// The stored answer for `source`, however old - read only, no lookup started. The profile
@@ -1884,6 +2054,11 @@ final class KachatSocialImageResolver: ObservableObject {
     /// Addresses whose profile screen the person opened this session (a tap): their social links
     /// may be looked up from then on, wherever they show.
     private var openedAddresses: Set<String> = []
+
+    /// Log Out and every switch: the profiles one account opened don't open lookups for the next (audit 2026-12-10-5 L3).
+    func forgetOpenedProfiles() {
+        openedAddresses = []
+    }
 
     /// THE gate for every social lookup a view starts. A lookup tells X, YouTube, GitHub and the
     /// rest the viewer's IP and whose profile they looked at, so it happens only for your own
@@ -1942,7 +2117,11 @@ final class KachatSocialImageResolver: ObservableObject {
         guard let link, let source = avatarSource(link) else { return nil }
         let key = source.link
         let entry = entries[key]
-        guard allowLookUp || mayLookUp(address: address) else { return entry?.profile }
+        if !allowLookUp {
+            guard mayLookUp(address: address) else { return entry?.profile }
+            // a contact's (or yours, or an opened profile's) answer outlasts strangers' in the cache
+            if let entry, entry.kept != true { entries[key]?.kept = true }
+        }
         let now = Date()
         let stale = entry.map { now.timeIntervalSince($0.checkedAt) > Self.freshFor } ?? true
         let unreachableRecently = unreachableAt[key].map { now.timeIntervalSince($0) < Self.unreachableRetry } ?? false
@@ -2010,7 +2189,7 @@ final class KachatSocialImageResolver: ObservableObject {
             }
             self.unreachableAt[key] = nil
             if self.entries[key]?.profile != answered { self.objectWillChange.send() }
-            self.entries[key] = Entry(profile: answered, checkedAt: Date())
+            self.entries[key] = Entry(profile: answered, checkedAt: Date(), kept: self.entries[key]?.kept)
             self.persist()
             return .answered(answered)
         }
@@ -2047,13 +2226,20 @@ final class KachatSocialImageResolver: ObservableObject {
     }
 
     private func writeEntries() {
-        if entries.count > Self.maxEntries {
-            let oldest = entries.sorted { $0.value.checkedAt < $1.value.checkedAt }.prefix(entries.count - Self.maxEntries)
+        // Strangers' answers go first, oldest first; kept ones only past the overall cap
+        // (audit 2026-12-10-2 L10: contacts' pictures used to be the first to go).
+        let unkept = entries.filter { $0.value.kept != true }
+        if unkept.count > Self.maxEntries {
+            let oldest = unkept.sorted { $0.value.checkedAt < $1.value.checkedAt }.prefix(unkept.count - Self.maxEntries)
+            for (k, _) in oldest { entries[k] = nil }
+        }
+        if entries.count > Self.maxEntriesWithKept {
+            let oldest = entries.sorted { $0.value.checkedAt < $1.value.checkedAt }.prefix(entries.count - Self.maxEntriesWithKept)
             for (k, _) in oldest { entries[k] = nil }
         }
         guard let data = try? JSONEncoder().encode(entries) else { return }
-        let file = Self.cacheFile
-        Task.detached(priority: .utility) { KachatProfileCache.write(file, data) }
+        // in order with the clear below (audit 2026-12-10-4 L2)
+        KachatProfileCache.writeInOrder(Self.cacheFile, data)
     }
 
     /// The platform's answer (possibly empty: taken down, account gone), or nil when it
@@ -2217,6 +2403,23 @@ final class KachatNamesNotifier {
 
     private func key(_ wallet: String) -> String { "kachatNamesNotifier.\(wallet)" }
 
+    /// When each wallet's last whole check ended (in memory: a launch checks once).
+    private var lastCheckedAt: [String: Date] = [:]
+    /// How often a registry refresh that found nothing new checks anyway: the indexer can't say whether anything
+    /// changed, and the push covers what's urgent (audit 2026-12-10-4 M13).
+    private static let quietCheckInterval: TimeInterval = 20 * 60
+
+    /// After a registry refresh: a check when `force` (something may have changed), else only once the last whole
+    /// check of this wallet is 20 minutes old. Every foreground read names and offers for every key (audit
+    /// 2026-12-10-4 M13).
+    func checkAfterRefresh(force: Bool) async {
+        if !force, let wallet = KachatNamesActions.shared.myAddress, let at = lastCheckedAt[wallet],
+           Date().timeIntervalSince(at) < Self.quietCheckInterval {
+            return
+        }
+        await check()
+    }
+
     func check(rerunIfBusy: Bool = false) async {
         if checking {
             if rerunIfBusy { checkAgain = true }
@@ -2377,6 +2580,7 @@ final class KachatNamesNotifier {
         guard KachatNamesActions.shared.myAddress == wallet else { return }
         if let data = try? JSONEncoder().encode(new) { UserDefaults.standard.set(data, forKey: key(wallet)) }
         if catchingUp { UserDefaults.standard.set(true, forKey: bellKey) }
+        lastCheckedAt[wallet] = Date()
     }
 }
 

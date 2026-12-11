@@ -300,7 +300,7 @@ struct LinkPreviewCardView: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
         )
         .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -377,7 +377,7 @@ struct LinkPreviewCardView: View {
                     .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                            .stroke(KPalette.hairline, lineWidth: 0.8)
                     )
             )
     }
@@ -432,7 +432,7 @@ struct LinkPreviewCardView: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
         )
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -634,6 +634,7 @@ private struct NextcloudMediaViewerView: View {
             .background(Color.black.ignoresSafeArea())
             .navigationTitle(target.title)
             .navigationBarTitleDisplayMode(.inline)
+            .darkViewer()  // (audit 2026-12-10-6 UI2)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Close") { dismiss() }

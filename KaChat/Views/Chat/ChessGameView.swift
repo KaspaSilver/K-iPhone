@@ -436,14 +436,7 @@ struct ChessGameView: View {
             .sheet(item: $pendingPromotionMove) { move in
                 promotionPicker(move)
             }
-            .alert(
-                "Something Went Wrong",
-                isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
-            ) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(error ?? "")
-            }
+            .panelNotice("Something Went Wrong", $error)  // the app's panel (audit 2026-12-10-6 UI4)
         }
         // An Explorer link waits for the board to close instead of closing it (audit 2026-12-01 L17).
         .onAppear { GameCoverPresence.set("chess-1v1", up: true) }
@@ -523,7 +516,8 @@ struct ChessGameView: View {
                 .font(.footnote)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
-                .background(message.isOutgoing ? Color.accentColor : Color(.systemGray5))
+                // your own: every chat's outgoing bubble, white text on its deep teal (audit 2026-12-10-6 UI3)
+                .background(message.isOutgoing ? OutgoingBubble.color : Color(.systemGray5))
                 .foregroundColor(message.isOutgoing ? .white : .primary)
                 .clipShape(RoundedRectangle(cornerRadius: 14))
                 .flies()
@@ -667,8 +661,10 @@ struct ChessGameView: View {
                     .foregroundColor(.orange)
                 Text("Not confirmed")
                     .foregroundColor(.orange)
-                TimelineView(.periodic(from: .now, by: 5)) { context in
-                    if canPlayUnconfirmedMoveAgain(at: context.date) {
+                // one redraw when it unlocks, not a tick every 5 s (audit 2026-12-10 L9)
+                TimelineView(.explicit([(lastActionMessage?.timestamp ?? Date())
+                    .addingTimeInterval(Self.unconfirmedMoveReplayDelay + 0.5)])) { _ in
+                    if canPlayUnconfirmedMoveAgain(at: Date()) {
                         Text("Play It Again")
                             .foregroundColor(.orange)
                             .fontWeight(.semibold)
@@ -747,6 +743,9 @@ struct ChessGameView: View {
                     }
                     fileLabelsRow(files, squareSize: squareSize)
                 }
+                // A board reads the same in every language: a1 at white's bottom left, never
+                // mirrored in Arabic, Persian or Hebrew (audit 2026-12-10-3 M8).
+                .environment(\.layoutDirection, .leftToRight)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
@@ -1103,7 +1102,7 @@ private struct ChessClockChip: View {
     private func clockChipBackground(isActive: Bool, isLow: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let tint: Color = isLow ? Color.red.opacity(0.14) : (isActive ? Color.accentColor.opacity(0.12) : Color.clear)
-        let stroke: Color = isLow ? Color.red.opacity(0.55) : (isActive ? Color.accentColor.opacity(0.6) : Color.white.opacity(0.18))
+        let stroke: Color = isLow ? Color.red.opacity(0.55) : (isActive ? Color.accentColor.opacity(0.6) : KPalette.hairline)
         return shape
             .fill(.regularMaterial)
             .overlay(shape.fill(tint))

@@ -36,7 +36,8 @@ enum KusdtBalances {
         /// shown nor taken as gone.
         let uncheckedCount: Int
 
-        var units: UInt64 { coins.reduce(0) { $0 + $1.state.amount } }
+        // shown only: saturated, never trapping (audit 2026-12-10 L7)
+        var units: UInt64 { coins.reduce(UInt64(0)) { $0.addingSaturated($1.state.amount) } }
     }
 
     enum Failure: LocalizedError {
@@ -145,7 +146,11 @@ enum KusdtBalances {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw Failure.api(AppLocalization.string("Trestly's answer couldn't be read."))
         }
-        let states = (json["states"] as? [[String: Any]] ?? []).compactMap(listed)
+        // no `states` list is no answer, never "no coins": an unknown balance isn't 0 (audit 2026-12-10-5 L6)
+        guard let rawStates = json["states"] as? [[String: Any]] else {
+            throw Failure.api(AppLocalization.string("Trestly's answer couldn't be read."))
+        }
+        let states = rawStates.compactMap(listed)
         let unread = (json["unread"] as? [Any])?.count ?? 0
         return TokensAnswer(states: states, unreadCount: unread)
     }

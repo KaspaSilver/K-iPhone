@@ -74,7 +74,6 @@
 "Delete Account" = "删除账户";
 "Delete Group" = "删除群组";
 "Diagnostics" = "诊断";
-"Disabled" = "残疾人";
 "Discord user id" = "不一致的用户 ID";
 "Distance" = "距离";
 "Domain" = "领域";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "K 如何使用 Kaspa";
 "IP Address Book" = "IP 地址簿";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "如果网络繁忙,快速或优先选项会支付更高的费用以帮助更快确认。点击费用金额可设置自定义费用。";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "如果网络繁忙,更高的手续费可以帮助您的交易更快确认。";
 "Import" = "导入";
 "Import Account" = "导入账户";
 "Import Chat History" = "导入聊天记录";
 "Import Existing Account" = "导入现有账户";
-"Incoming Notifications" = "传入通知";
 "Indexer" = "索引器";
 "Indexer URL" = "Indexer URL";
 "Info" = "信息";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K 让您可以直接在 Kaspa 网络上发送和接收消息。发送消息时需要使用 Kaspa 支付手续费。您支付的手续费将支付给保护网络安全的矿工。5 Kaspa 大约可以发送 2,500 条消息。";
 "Kaspa Explorer" = "Kaspa 浏览器";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Kaspa 节点";
@@ -186,7 +182,6 @@
 "Reconnect" = "重新连接";
 "Redirect URL" = "重定向网址";
 "Refresh Pool" = "刷新连接池";
-"Remote push" = "远程推送";
 "Remove" = "移除";
 "Rename" = "重命名";
 "Rename Account" = "重命名账户";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "消息请求";
 "No message requests" = "没有消息请求";
 "Reject" = "拒绝";
 "Reject this request?" = "拒绝此请求？";
@@ -417,7 +411,6 @@
 "Send From" = "发送自";
 "Choose which spending address to send from" = "选择从哪个支出地址发送";
 "Unpin" = "取消置顶";
-"Hold for options" = "长按查看选项";
 "This address is on a different network than the app." = "此地址属于与应用不同的网络。";
 "Claim Testnet Kaspa" = "领取测试网 Kaspa";
 "Waiting for the faucet's payment..." = "正在等待水龙头付款...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "将释放 %@。已保存的地址保留名称，改为显示其所有者设置的头像。";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "用你认得出的名字保存这个地址。";
-"Edit or remove this saved address." = "编辑或移除这个已保存的地址。";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "添加（%lld）";
@@ -541,7 +532,6 @@
 "Import File" = "导入文件";
 "Export File" = "导出到文件";
 "Save it to the K folder in your Nextcloud, to import on any device." = "保存到 Nextcloud 的 K 文件夹，可在任何设备上导入。";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "在 设置 > 存储 中连接 Nextcloud，即可同时保存到那里并在其他设备上导入。";
 "Couldn't read that file." = "无法读取该文件。";
 "Nothing to export yet. Add a contact first." = "还没有可导出的内容。请先添加一个联系人。";
 "Export failed. Couldn't write the file." = "导出失败。无法写入文件。";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "清除此聊天的未读标记。";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "请求付款";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "合并 UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "固定到顶部一行";
-"Moves it into the row above your chats." = "将它移到聊天列表上方的一行。";
-"Moves it back into your chats list." = "将它移回聊天列表。";
 "Pinned to the top row" = "已固定到顶部一行";
 "You can pin up to 8. Unpin one first." = "最多可置顶 8 个。请先取消一个。";
 
@@ -821,13 +807,11 @@
 "App Settings" = "App 设置";
 "Account name" = "账户名称";
 "Advanced: Create with a Passphrase" = "高级：使用密码短语创建";
-"Customization" = "个性化";
 "Security" = "安全";
 "Show Fee Estimate" = "显示手续费估算";
 "Quick Reactions" = "快捷回应";
 "Local storage used: %@" = "已用本地存储：%@";
 "On This Device" = "在此设备上";
-"Cache" = "缓存";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "云存储";
 "Complete Your Backup" = "完成备份";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld 人";
 "Transaction" = "交易";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "此账户尚未备份。如果现在删除，它和其中的资金将永远无法找回。";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "要先备份，请登录该账户并点按余额下方的备份提示。";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "要先备份，请登录该账户并点按个人资料顶部的备份提示。";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "请确认你的 12 或 24 个单词已备份，如果有密码短语，也要备份。它们是恢复此账户及其资金的唯一方式。";
 "Couldn't load the coins at this address" = "无法加载此地址上的币";
 "Failed to send. Tap to retry." = "发送失败。轻点重试。";
@@ -926,7 +910,6 @@
 "Editing message" = "正在编辑消息";
 "Replying to %@" = "正在回复 %@";
 "edited" = "已编辑";
-"%lld members" = "%lld 位成员";
 "Remove photo" = "移除照片";
 "Group photo" = "群组照片";
 "Set group photo" = "设置群组照片";
@@ -1172,7 +1155,6 @@
 "Done editing" = "完成编辑";
 "Enter account name" = "输入账户名称";
 "Confirm deleting this account" = "确认删除此账户";
-"Fee (KAS)" = "手续费（KAS）";
 "fee: %@ KAS" = "手续费：%@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "这将从此设备永久删除所选每个聊天中的所有消息。此操作无法撤销。";
 "[Payment]" = "[付款]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "更改文本。所有人都会看到新版本。";
 "Clear %@?" = "清除%@？";
 "Clear All Cache?" = "清除全部缓存？";
-"Clears the unread badge on this group." = "清除此群组的未读标记。";
 "Copies the address to your clipboard." = "将地址复制到剪贴板。";
 "Copies the name to your clipboard." = "将名称复制到剪贴板。";
 "Copies the text to your clipboard." = "将文本复制到剪贴板。";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "为此账户取一个你自己的名称。";
 "Hide Address" = "隐藏地址";
 "Invite this contact to a game on chain." = "邀请此联系人进行一局链上对弈。";
-"KaChat Link" = "KaChat 链接";
 "Leave everything as it is." = "保持一切不变。";
 "Leave your messages as they are." = "保持你的消息不变。";
 "Link" = "链接";
 "Message them directly, one to one." = "一对一直接给对方发消息。";
-"Moves it back into your chats." = "将其移回你的聊天。";
 "Mute User" = "静音用户";
 "Nextcloud upload failed — sending on-chain instead" = "Nextcloud 上传失败，改为链上发送";
-"No notification from this chat, whatever your app-wide setting says." = "无论应用的总体设置如何，都不接收此聊天的通知。";
-"No notification from this group, mentions included." = "不接收此群组的通知，包括提及。";
 "No timer." = "不计时。";
 "Node address copied." = "节点地址已复制。";
-"Notifications from this chat resume." = "恢复此聊天的通知。";
-"Notifications from this group resume, including mentions." = "恢复此群组的通知，包括提及。";
 "One minute each, plus one second a move." = "每方一分钟，每步加一秒。";
 "Open in Explorer" = "在区块浏览器中打开";
 "Open in K" = "在 K 中打开";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "正在准备...";
 "Private key copied. Clipboard will clear in 30s." = "私钥已复制。剪贴板将在 30 秒后清除。";
 "Public key copied" = "公钥已复制";
-"Puts the unread badge back so you come across it again." = "恢复未读标记，以便你再次看到它。";
 "Quotes this message above your reply." = "在你的回复上方引用此消息。";
 "Re-fetching handshakes..." = "正在重新获取握手...";
 "Re-fetching payments..." = "正在重新获取付款...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "将其从此列表移除。可在“地址可见性”中重新启用。";
 "Removes this account and its data from this device." = "从此设备移除此账户及其数据。";
 "Removes this account and its local data from this device." = "从此设备移除此账户及其本地数据。";
-"Removes this chat and its messages from this device." = "从此设备移除此聊天及其消息。";
-"Removes this group and its messages from this device." = "从此设备移除此群组及其消息。";
-"Reply to this message instead." = "改为回复这条消息。";
 "Saves or shares the recording as a file." = "将录音保存或分享为文件。";
 "Select Chats..." = "选择聊天...";
 "Sends this message again." = "再次发送此消息。";
-"Shared File" = "共享的文件";
 "Signs out of this account. Wallet and message data stay on this device." = "退出此账户。钱包和消息数据仍保留在此设备上。";
 "Silence" = "静音";
 "Start a group with the people you choose." = "与你选择的人创建群组。";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "创建的交易与你批准的内容不一致，因此没有发送任何内容。";
 "The transaction couldn't be built. Nothing was sent." = "无法创建交易。没有发送任何内容。";
 "This address needs a little KAS for the network fee." = "此地址需要少量 KAS 支付网络费。";
-"This address on the Kaspa explorer." = "在 Kaspa 浏览器中查看此地址。";
 "This address's key isn't available on this phone." = "此地址的密钥不在这部手机上。";
 "Total KAS" = "KAS 总计";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "每枚币价格";
 "Quantity" = "数量";
 "Registered" = "已注册";
-"Remove Cold Storage Account" = "移除冷存储账户";
 "Scan" = "扫描";
 "Scan Signed Transaction" = "扫描已签名的交易";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "扫描或粘贴从您的 KasSigner 设备导出的 kpub 以监控其余额。";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "与此行一起记录，以便再次添加时能识别此交易。";
 "Portfolio Name" = "投资组合名称";
 "Reorder Portfolios" = "调整投资组合顺序";
-"This is your only portfolio, so it can't be deleted or reordered." = "这是你唯一的投资组合，因此无法删除或调整顺序。";
 "Only the name changes. Transactions stay where they are." = "只更改名称。交易保持不变。";
 "Drag a portfolio to change the order its card appears in." = "拖动投资组合以更改其卡片的显示顺序。";
 "Import failed. Check the CSV format" = "导入失败。请检查 CSV 格式";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "在你的 KasSigner 上扫描此项";
 "Record a buy or a sell by hand." = "手动记录一笔买入或卖出。";
 "Track an address's balance as part of this portfolio." = "将某个地址的余额作为此投资组合的一部分跟踪。";
-"Import & Export" = "导入和导出";
 "Read transactions in from a file." = "从文件读入交易。";
 "Write this portfolio's transactions out to a file." = "将此投资组合的交易写入文件。";
 "Delete 1 Transaction?" = "删除 1 笔交易?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "加入";
-"Menu" = "菜单";
 "Record voice message" = "录制语音消息";
 "Translate" = "翻译";
 "Show Original" = "显示原文";
@@ -2166,7 +2131,6 @@
 "Challenge" = "挑战";
 "Chat" = "聊天";
 "Checking the indexer..." = "正在检查索引器...";
-"Close menu" = "关闭菜单";
 "Close the composer with something written and you'll be offered a draft." = "写了内容后关闭编辑器，会询问是否保存为草稿。";
 "Comments" = "评论";
 "Connected, and it has this room's messages." = "已连接，并且有此房间的消息。";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "即使应用已关闭，此公共聊天有新消息时你也会收到通知";
 "You're notified of new messages here while the app is open." = "应用打开期间，这里有新消息时会通知你。";
 "You're notified of new messages here, even when the app is closed." = "即使应用已关闭，这里有新消息时也会通知你。";
-"Your post" = "你的帖子";
 "Your posts will show up here." = "你的帖子会显示在这里。";
 "the Level %lld bot" = "%lld 级机器人";
 "· edited" = "· 已编辑";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "无法连接国际象棋服务器。着法来自网络，棋盘可能会稍有延迟。";
 "Chess server unreachable. Showing what this phone has." = "无法连接国际象棋服务器。正在显示此手机上已有的内容。";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "无法连接国际象棋服务器。正在通过网络查看玩家，因此你离开 App 期间加入的人可能不会显示。";
-"Choose your game" = "选择对局";
 "Claim win" = "确认胜利";
 "Claiming…" = "正在确认…";
 "Climb the ladder" = "攀登天梯";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "不是有效的 kpub";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "清除此公共聊天的未读标记。";
-"No notifications from this public chat." = "不接收此公共聊天的通知。";
-"Notifications from this public chat resume." = "恢复接收此公共聊天的通知。";
-"Removes this public chat from your chats." = "从你的聊天中移除此公共聊天。";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "如果这些助记词已经在另一个地址上持有你的身份（一个 .kachat 名称或有余额的聊天地址），请在这里选择它。只显示有余额或名称的地址。";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "充值地址";
 "Status: %@" = "状态：%@";
 "Swap failed" = "兑换失败";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "以 %2$@ 买入 %1$@ KAS——选择要添加到哪个投资组合。";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "以 %2$@ 卖出 %1$@ KAS——选择要添加到哪个投资组合。";
 "Destination tag (optional)" = "目标标签（可选）";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "仅当接收地址需要时填写，大多数交易所都需要。没有它，交易所无法将币记入您的账户。";
 "Amount to Send" = "发送金额";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "搜索更早的帖子";
 "%lld read" = "已读取 %lld 条";
 "followed you" = "关注了你";
-"tipped your post" = "打赏了你的帖子";
 "Bold" = "粗体";
 "Italic" = "斜体";
 "Underline" = "下划线";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "已将此聊天静音。";
 "Group silenced." = "已将此群组静音。";
 "Notifications on." = "通知已开启。";
-"Accounts" = "账户";
 "Add Another Account" = "添加其他账户";
 "Add Another Account?" = "添加其他账户？";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "你将前往账户页面创建或导入账户。此账户仍保存在这部手机上。";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "你创建的房间如何运作";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "输入相同名称的人都会进入同一个房间。它没有所有者，也无需邀请。";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "没有索引器保存它的历史。房间打开时 K 从 Kaspa 网络读取，并保留在手机上。";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K 关闭时不会通知。打开铃铛后，K 仅在打开时通知你。";
 "Everything said there is public: anyone can read it on the Kaspa network." = "在那里说的一切都是公开的：任何人都能在 Kaspa 网络上读到。";
 "Create Room" = "创建房间";
 "Name Your Room" = "给房间命名";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "索引器保存的房间。由你添加，K 上任何人都能在此发言。";
 "K Explorer" = "K 浏览器";
 "An address holding Kaspa stays on the list." = "持有 Kaspa 的地址会保留在列表中。";
-"Remove Account" = "移除账户";
 "kpub QR" = "kpub 二维码";
 "Alerts On" = "通知已开";
 "Alerts Off" = "通知已关";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "此次发送需要 %lld 个 UTXO，但 KasSigner 每笔交易最多支持 %lld 个输入。请减少金额，或先合并此地址。";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "测试网还没有帖子索引器。在“设置 > 高级”中关闭测试网，即可在主网阅读和发帖。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "帖子服务器没有响应。正在显示已保存的帖子和网络上的新帖子。";
-"Opens Posts, where everyone's posts are." = "打开帖子，这里有所有人的帖子。";
 "Posts, Public Chats and Chess are read from this indexer too." = "帖子、公共聊天和国际象棋也从此索引器读取。";
 "No K backup was found on this Nextcloud server." = "此 Nextcloud 服务器上未找到 K 备份。";
 "That file isn't a K contacts export." = "该文件不是 K 联系人导出文件。";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "删除 %lld 笔兑换？";
-"Selected" = "已选择";
-"Not Selected" = "未选择";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "你想买什么？";
@@ -3653,7 +3602,6 @@
 "Opened" = "已打开";
 "This gift isn't there any more. It may have been opened or gone back." = "这份礼物已不在了，可能已被打开或退回。";
 "Sign in again to do this." = "请重新登录后再操作。";
-"Your gift came back" = "你的礼物退回来了";
 "How long do they have to open it?" = "对方有多长时间打开？";
 "Choose a Date" = "选择日期";
 "Gift Link" = "礼物链接";
@@ -3682,13 +3630,11 @@
 "Yours again" = "重新归你";
 "Your Gift Is Ready" = "你的礼物已准备好";
 "Not opened by %@, it's yours again." = "如果在 %@ 前没有打开，它就重新归你。";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "你可以在 Kaspa Hub > Covenants > Kaspa 礼物 中再次找到它。";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "你可以在 钱包 > Covenants > Kaspa 礼物 中再次找到它。";
 "Whoever Opens It First" = "最先打开的人";
 "A QR code or link anyone can open. Yours again if they don't." = "任何人都能打开的二维码或链接。没人打开就重新归你。";
 "%@ Wait" = "等待%@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "为你的一部分 Kaspa 设定规则。由 Kaspa 网络自己执行，谁也绕不过去，包括你自己。";
 "Waiting Period" = "等待期";
-"A send waits before it leaves, so you have time to cancel it." = "转账发出前会先等待，让你有时间取消。";
 "Covenants" = "Covenants";
 "On Hold" = "等待中";
 "Your Waiting Periods" = "你的等待期";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "适合你打算放着不动的 Kaspa。";
 "How long should every send wait?" = "每笔转账要等多久？";
 "Leaves %@" = "%@ 发出";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "改变主意了？在那之前到 Kaspa Hub > Covenants 取消。之后 K 会在打开时把它发出，并提醒你。";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "改变主意了？在那之前到 钱包 > Covenants 取消。之后 K 会在打开时把它发出，并提醒你。";
 "Send at least %@." = "至少发送 %@。";
 "Leave at least %@, or send everything." = "至少留下 %@，或全部发送。";
 "This is more than this rule holds." = "超过了这条规则下的金额。";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ 正在发往 %2$@。";
 "Your send can leave now" = "你的转账现在可以发出";
 "Open K for a moment and %1$@ goes to %2$@." = "打开 K 片刻，%1$@ 就会发给 %2$@。";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ 正等待发给 %2$@，而且不是在这部手机上发起的。不是你？到 Kaspa Hub > Covenants 取消。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ 正等待发给 %2$@，而且不是在这部手机上发起的。不是你？到 钱包 > Covenants 取消。";
 "A send was started" = "有一笔转账已发起";
 "Add at least %@." = "至少添加 %@。";
 "Putting It on Hold" = "正在放入等待";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "它会先等%@。发出前你可以在 Kaspa Hub > Covenants 取消。";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "它会先等%@。发出前你可以在 钱包 > Covenants 取消。";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "从那以后只能通过Covenants发送，而且总要先等待。对你也一样。";
 
 "Couldn't reach the network. Try again in a moment." = "无法连接到网络。请稍后再试。";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ 会把 Kaspa 送给刚接触 K 的新人。你来申请，由对方决定。";
 "%@ waiting to be opened" = "%@ 等待被打开";
 "%d Given" = "已送出 %d 份";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "装有 Kaspa 的链接或二维码。最先打开的人获得。";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "一个永不失效的链接，可放在你的简介或任何发帖的地方。刚接触 K 的新人点开它、创建账户并向你申请礼物。你会看到每个申请，并决定把 Kaspa 送给谁。你不点头，就不会付出任何东西。";
-"A permanent link for others to request a gift from you." = "一个永久链接，其他人可通过它向你申请礼物。";
-"A permanent link for others to request a gift from you. %d waiting for you." = "一个永久链接，其他人可通过它向你申请礼物。有 %d 个申请等你处理。";
 "A request pot's owner took its Kaspa out. Only they can." = "申请资金池的所有者取出了其中的 Kaspa。只有所有者能取出。";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "申请中的留言和地址已加密，只有你能读取。任何人都能在网络上看到你的资金池为某个申请支付了费用，但看不到是谁申请的、说了什么。";
 "About %@ requests" = "约 %@ 个申请";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "之前申请过";
 "Couldn't Do That" = "无法完成";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "请创建新账户来申请礼物。只有全新账户可以申请。";
-"Create or View Your Gift Request Link" = "创建或查看你的礼物申请链接";
-"Delete All" = "全部删除";
-"Delete All Ignored Requests?" = "删除所有已忽略的申请？";
-"Each gift shows here until it's opened, or yours again." = "每份礼物会一直显示在这里，直到被打开或回到你手中。";
 "For your bio. You decide who gets a gift." = "放在你的简介里。由你决定谁能获得礼物。";
-"Gift" = "礼物";
-"Gift Anyway" = "仍然赠送";
 "Gift Request" = "礼物申请";
 "Gift Request Link" = "礼物申请链接";
 "Gift Request Pot" = "礼物申请资金池";
@@ -3829,75 +3766,50 @@
 "Gifted" = "已赠送";
 "Gifted %@" = "已赠送 %@";
 "Gifting" = "赠送";
-"Gifts You've Given" = "你送出的礼物";
-"Has History" = "有历史记录";
 "How Gift Requests Work" = "礼物申请如何运作";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "如果 %@ 给你发送 Kaspa，它会到达你的聊天地址，你会收到通知。无需任何其他操作。";
 "If Someone Abuses It" = "如果有人滥用";
 "Ignore" = "忽略";
-"Ignore This Request?" = "忽略此申请？";
 "Ignored" = "已忽略";
 "Lots of people are asking right now. Try again in a minute." = "现在申请的人很多。请一分钟后再试。";
 "New Account" = "新账户";
 "New to K? Ask them for a gift." = "刚接触 K？向他们申请一份礼物。";
 "No Server" = "无服务器";
-"No requests waiting. Share your link to get some." = "没有待处理的申请。分享你的链接来获得申请。";
-"Nobody gifted yet. Who you gift shows here." = "还没有赠送过。你送过礼物的人会显示在这里。";
-"None Yet" = "暂无";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "没有已忽略的申请。你忽略的申请会显示在这里，之后仍可赠送。";
 "Only %@ can read it, with your new address." = "只有 %@ 能读取，连同你的新地址。";
 "Only Brand-New Accounts" = "仅限全新账户";
 "Pays each request's fee. The rest only ever comes back to you." = "支付每个申请的手续费。剩余部分只会回到你手中。";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "在申请上选择“礼物”，选择从哪个地址送出以及金额，然后上滑发送。它会直接到达对方的聊天地址，无需打开链接，对方会收到通知。或者选择忽略：对方不会收到通知，你之后仍可赠送。";
 "Privacy" = "隐私";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "放进你的简介，或展示出来。新人扫描后创建 K 账户，并向你申请礼物。";
 "QR Code" = "二维码";
-"Receive a Kaspa Gift" = "接收 Kaspa 礼物";
 "Request Pot" = "申请资金池";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "申请通过 Kaspa 网络传递，而不经过 K 的服务器。K 从网络读取你的资金池，从任何人都能运行的 Kaspa 公共浏览器 API 读取其历史。K 关闭时，K 的推送服务会告诉你有申请到达：它只监视你资金池的地址，别无其他。";
 "Say hi (optional)" = "打个招呼（可选）";
-"Scan or paste a gift someone gave you." = "扫描或粘贴别人送你的礼物。";
-"Send a Kaspa Gift" = "赠送 Kaspa 礼物";
-"Someone New" = "新人";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "新人通过申请资金池申请了礼物，资金池支付了网络手续费。留言已加密给资金池的所有者，资金池的其余部分仍留在其中。";
-"Someone new asked you for a gift." = "有新人向你申请了礼物。";
 "Take Everything Out?" = "全部取出？";
 "Take It Out" = "取出";
 "Taken Out of Request Pots" = "已从申请资金池取出";
 "Taken Out of a Request Pot" = "已从申请资金池取出";
 "Taking Out…" = "正在取出…";
 "The Request Pot" = "申请资金池";
-"They aren't told. It moves to Ignored, where you can still gift them." = "不会通知对方。它会移到“已忽略”，你之后仍可赠送。";
-"They leave this list for good. Someone who asks again shows up as a new request." = "它们将永久从此列表中移除。再次申请的人会显示为新申请。";
 "This is your own gift request link." = "这是你自己的礼物申请链接。";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "这是你自己的礼物申请链接。点开它的新人可以向你申请礼物。";
 "This link isn't accepting requests right now." = "此链接目前不接受申请。";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "等待轮到：资金池每分钟处理一个申请。请保持 K 打开。";
 "What Someone New Does" = "新人要做什么";
 "What You See" = "你会看到什么";
-"What do you want to do?" = "你想怎么做？";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "你已经向 %@ 申请过礼物。如果对方给你发送 Kaspa，它会到达你的聊天地址。";
 "You've already asked for a gift with this link." = "你已经通过此链接申请过礼物。";
-"Your Gift Request Link" = "你的礼物申请链接";
-"Your Link" = "你的链接";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "你的资金池是空的，所以链接不接受申请。添加 Kaspa 即可重新开放。";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "资金池里的 Kaspa 会转到你的聊天地址，在你再次添加 Kaspa 之前，链接不再接受申请。";
 "Your message is too long. Make it shorter and try again." = "你的留言太长了。请缩短后再试。";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K 无法读取这部手机的记录。请解锁手机后再试。";
-"Gift Request Sent" = "礼物申请已发送";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "你的礼物申请已发出。如果对方给你发送 Kaspa，你会收到通知。";
 "K couldn't check your account just now. Check your connection and try again." = "K 刚才无法检查你的账户。请检查网络连接后再试。";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "你的申请将在 %@ 后发出，届时轮到资金池。请保持 K 打开，否则将在你下次打开 K 时发出。";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "此链接每 10 分钟接受一个申请。下一次轮到是在 %@ 后：现在申请，届时就会发出。";
 "Waiting for Its Turn…" = "等待轮到…";
 "Asking…" = "正在申请…";
 "%@ opened your gift." = "%@ 打开了你的礼物。";
 "Someone opened your gift." = "有人打开了你的礼物。";
 "Remove Cold Storage Account?" = "移除冷存储账户？";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "他们点开你的链接、安装 K 并创建账户。K 会在上手过程中提供向你申请礼物的选项，可附一句简短留言。申请不需要任何 Kaspa。资金池每 10 分钟接受一个申请，所以申请可能需要等待轮到；K 会倒计时。";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "每个申请会显示对方的新地址、用户名（如有）、留言和申请时间。每个申请都由其所列地址签名，所以没人能冒用他人名义申请。标签帮助你判断：新账户或有历史记录、用户名，以及同一个人或手机之前申请过时的“之前申请过”。";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "新人没有 Kaspa，而每个申请都需要少量网络手续费。你的资金池支付它，每个申请约 0.001 至 0.002 KAS，每 10 分钟一个申请。K 把你的资金池保存为一枚币。规则由 Kaspa 网络本身执行：未用于手续费的部分只会回到你手中，所以没人能取走，即使拿到你的链接也不行。你可以随时向其中添加 Kaspa，或取出。只要里面有 Kaspa，你的链接就接受申请；空了之后，链接会显示目前不接受申请。";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "程序可以发送虚假申请，但绝不可能取走 Kaspa：每份礼物都由你决定。最坏的情况只是塞满你的列表，并用掉资金池里的一点手续费，每天最多约 0.36 KAS，因为资金池每 10 分钟最多为一个申请支付最多 0.0025 KAS。请让资金池保持少量，并随时补充。你可以随时把 Kaspa 从资金池取出，之后你的链接将不再接受申请。";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "他们点开你的链接、安装 K 并创建账户。K 会在上手过程中提供向你申请礼物的选项，可附一句简短留言。申请不需要任何 Kaspa。资金池可以连续接受最多 5 个申请，之后大约每 2 分钟一个，所以申请可能需要等待轮到；K 会倒计时。";
 "A Kaspa Gift Is Waiting" = "有一份 Kaspa 礼物在等你";
 "You're Invited to K" = "你被邀请加入 K";
 "Ask %@ for a Gift" = "向 %@ 请求礼物";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "仍在检查。如果一直没有变化，请检查你的网络连接。";
 "Tap to Manage Addresses" = "轻点以管理地址";
 "Sending your gift request…" = "正在发送你的礼物请求…";
-"Gift request sent" = "礼物请求已发出";
 "Your gift request goes out the next time you open K." = "下次打开 K 时，你的礼物请求就会发出。";
 "Request your gift in %@" = "%@ 后请求你的礼物";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K 无法为这份礼物创建新地址，因此没有发送任何内容。请选择其他时间。";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "要保留历史记录，房间需要一个索引器。在房间信息中设置，使用同一个索引器的人都会看到相同的历史。";
 "No notifications while K is closed." = "K 关闭时不会收到通知。";
 "Want a new room in the default list everyone can join? Ask %@." = "想把新房间加入所有人都能加入的默认列表？请问 %@。";
-"Share Your Referral Link" = "分享你的推荐链接";
 "Your link takes its next request in %@." = "你的链接将在 %@ 后接受下一个请求。";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "新用户没有 Kaspa，而每个请求都需要一笔很小的网络费用。由你的资金池支付，每个请求约 0.001 到 0.002 KAS。它可以连续接受最多 5 个请求，之后大约每 2 分钟一个。K 会把你的资金池保持为最多 5 枚币。它的规则由 Kaspa 网络本身执行：没有用于手续费的部分只能回到你手中，所以即使有你的链接，也没人能拿走。随时可以往里加 Kaspa 或取出。只要里面有 Kaspa，你的链接就接受请求；空了以后，链接会显示暂时不接受请求。";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "程序可以发送虚假请求，但永远拿不走 Kaspa：每份礼物都由你决定。最坏的情况是填满你的列表、把资金池的一部分花在手续费上，每天最多约 1.8 KAS。保持资金池少量并及时补充。如果你的链接被刷屏，点“取出”：在你再次加入 Kaspa 之前，链接不再接受请求。";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "你请求了礼物。";
 "Send a Gift" = "发送礼物";
 "Your Referral Link" = "你的推荐链接";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "每个请求都会以请求者的消息出现在聊天中，附带他们写的内容。每个请求都由其中写明的地址签名，所以没人能以别人的名义请求。上面有一行帮你决定：新账户、他们的用户名，以及同一个人或同一部手机之前请求过时显示的“之前请求过”。";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "每个请求都会以请求者的消息出现在“消息和礼物请求”中，附带他们写的内容。每个请求都由其中写明的地址签名，所以没人能以别人的名义请求。上面有一行帮你决定：新账户、他们的用户名，以及同一个人或同一部手机之前请求过时显示的“之前请求过”。";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "在请求上点按“发送礼物”，选择从你的哪个地址发送以及金额，然后上滑发送。它会显示在你和对方的聊天中。或者点按“忽略”：对方不会收到通知，你之后仍可以给他们发送 Kaspa。";
 "This request couldn't go out. Ask again from the link." = "这个请求没能发出。请从链接再请求一次。";
 "Message & Gift Requests" = "消息和礼物请求";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "邀请你加入了 K。";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "一个普通的 Kaspa 地址。";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "当有人点赞、回复或分享你的帖子，或有 Kaspa 到达你的钱包时，会显示在这里。";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "兑换使用一项并非由 K 运营的服务。继续之前，请阅读并同意。";
-"Pay with another coin, like Bitcoin or USDT." = "用其他币付款，例如比特币或 USDT。";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "由 Kaspa 网络本身执行的 Kaspa 规则，谁都无法绕过。";
-"Send Kaspa or a Kaspa Gift." = "发送 Kaspa 或 Kaspa 礼物。";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "发送 Kaspa、kUSDT 或 Kaspa 礼物。";
 "%@ sent you a Kaspa gift." = "%@ 送你一份 Kaspa 礼物。";
 "That name is K's own. Pick another." = "这个名称是 K 自己用的。请换一个。";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K 查询你的 kUSDT 的地方。它列出的每枚币在计入前都会在 Kaspa 节点上核对。留空则使用此网络的默认值。";
 "Shown for kUSDT" = "因 kUSDT 而显示";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "此地址在你的 kUSDT 列表中，因此会保留在这里。请先在“管理 kUSDT”中隐藏它。";
-"Send Dollars" = "发送美元";
-"Which stablecoin are you sending?" = "你要发送哪种稳定币？";
 "Don't send kUSDT here: Cold Storage can't move it." = "不要向此处发送 kUSDT：冷存储无法转移它。";
 "Open Trestly" = "打开 Trestly";
 "Which address should Trestly use?" = "Trestly 应使用哪个地址？";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "机器人：%@";
 "Claim, buy and sell usernames." = "领取、购买和出售用户名。";
 "Kaspa based websites." = "基于 Kaspa 的网站。";
-"Received %@ on %@" = "在 %2$@ 收到 %1$@";
 "Balance increased by %@ on %@" = "%2$@ 余额增加了 %1$@";
 "Theme" = "主题";
 "Light" = "浅色";
 "Dark" = "深色";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "跳到最新消息";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "赞";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "踩";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "书签";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "请在此 iPhone 上设置密码（设置 > 面容 ID 与密码）才能使用账户登录的生物识别登录，或在 App 设置 > 安全中关闭它。";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "请使用 wss://。未加密的连接只允许在你自己的网络中使用。";
+"Pinned Node" = "固定的节点";
+"Not Used" = "未使用";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K 无法使用固定的节点 %@，因此正在自行查找节点。请在连接设置中重新选择节点。";
+"Failing" = "失败";
+"Not Registered" = "未注册";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud 不再接受 K 的应用密码，因此自动同步已停止。请断开连接，然后使用新的应用密码重新连接。";
+"Couldn't check for a backup: %@" = "无法检查备份：%@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "你的 Nextcloud 服务器不允许公开链接，因此无法在聊天中分享该文件。请让管理员开启链接分享。";
+"Your Nextcloud storage is full. Free up space there and try again." = "你的 Nextcloud 存储空间已满。请在那里释放空间后重试。";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "你已在认领 %@。进度见“正在认领的名称”。";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "此群组的另一项更改仍在发送中。完成后请重试。";
+"%lld member(s) didn't get the new photo." = "%lld 位成员未收到新照片。";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "无法加载此聊天室的历史记录。";
+"Nextcloud upload failed." = "上传到 Nextcloud 失败。";
+"Retry Upload" = "重试上传";
+"Send the first %@ on chain" = "通过链上发送前 %@";
+"The price is out of date." = "价格已过时。";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "你不会加入此群组。你的答复会作为一笔小额加密交易发出。";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "无法移除此 GIF 中的位置信息，因此没有上传。发送时将改为通过链上发送。";
+"Offline: showing saved posts" = "离线：正在显示已保存的帖子";
+"Not delivered" = "未送达";
+"Resend" = "重新发送";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "与其他加密货币兑换仅在主网上可用。";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Trestly 的资金池正在接收你的交易。请保持 K 打开，这可能需要一两分钟。";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "截至 %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K 无法创建发往 ChangeNOW 的请求。";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW 当前请求过多。请一分钟后重试。";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW 暂时不可用。请几分钟后重试。";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW 目前不提供此交易对。请试试其他币种。";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "此金额超出 ChangeNOW 对此交易对接受的范围。请换个金额试试。";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW 表示此地址对该币种无效。请检查后重试。";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW 目前无法完成此操作。请稍后重试。";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K 无法从此类地址进行交易。";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "你上一笔从此地址发起的交易没有得到回应，可能仍会完成。请查看该地址的历史记录。该交易在网络上出现后，或大约 %lld 分钟后，K 会再次接受此地址的交易。";
+"K couldn't unlock this address's key." = "K 无法解锁此地址的密钥。";
+"Trestly's pool code gave no result." = "Trestly 的资金池代码没有返回结果。";
+"You declined in K. Nothing was sent." = "你在 K 中拒绝了。没有发送任何内容。";
+"Trestly's pool code stopped before saying whether the trade went out." = "Trestly 的资金池代码在说明交易是否已发出之前就停止了。";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Trestly 的资金池无法完成此交易。没有发送任何内容。";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "无法连接 ChangeNOW。上次检查：%@。";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "无法获取报价。请重试。";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "无法准备这张照片。";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "投资组合无法读取已保存的条目，因此你的更改尚未保存。请解锁手机后重试。";
+"Show passphrase" = "显示密码短语";
+"Hide passphrase" = "隐藏密码短语";
+"host:port, grpcs:// or wss://" = "host:port、grpcs:// 或 wss://";
+"Checking sender…" = "正在核实发送者…";
+"Sender not verified" = "发送者未核实";
+"Couldn't read the network's progress. Try again in a moment." = "无法读取网络进度。请稍后再试。";

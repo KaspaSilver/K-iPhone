@@ -15,6 +15,7 @@ struct AnimatedQRDisplayView: View {
     @State private var frameIndex = 0
     @State private var isPlaying = true
     @State private var frameImages: [UIImage?] = []
+    @State private var renderGeneration = 0
 
     var body: some View {
         VStack(spacing: 12) {
@@ -42,7 +43,7 @@ struct AnimatedQRDisplayView: View {
                 HStack(spacing: 4) {
                     ForEach(frames.indices, id: \.self) { i in
                         Circle()
-                            .fill(i == frameIndex ? Color.accentColor : Color(white: 0.82))
+                            .fill(i == frameIndex ? Color.accentColor : Color(.systemGray3)) // both themes (audit 2026-12-10-6 L)
                             .frame(width: 8, height: 8)
                     }
                 }
@@ -69,7 +70,7 @@ struct AnimatedQRDisplayView: View {
                 .foregroundColor(.accentColor)
                 Text("Frame \(frameIndex + 1) / \(frames.count)")
                     .font(.caption)
-                    .foregroundColor(Color(white: 0.4))
+                    .foregroundColor(.secondary)
             }
         }
         .onAppear { renderFrames() }
@@ -92,8 +93,19 @@ struct AnimatedQRDisplayView: View {
         return frameImages[index]
     }
 
+    /// Drawn off the main thread, every frame at once (audit 2026-12-10-6 B3); a newer set of frames wins.
     private func renderFrames() {
-        frameImages = frames.map { try? ByteModeQRCode.generateImage(for: $0) }
+        let frames = frames
+        renderGeneration += 1
+        let generation = renderGeneration
+        frameImages = []
+        Task { @MainActor in
+            let images = await Task.detached(priority: .userInitiated) {
+                frames.map { try? ByteModeQRCode.generateImage(for: $0) }
+            }.value
+            guard generation == renderGeneration else { return }
+            frameImages = images
+        }
     }
 }
 
@@ -175,6 +187,8 @@ struct MultiFrameQRScannerView: View {
                                 .padding(.bottom, 50)
                         }
                     }
+                    // over the camera: dark glass whatever the theme (audit 2026-12-10-6 UI2)
+                    .environment(\.colorScheme, .dark)
                 } else if showPermissionDenied {
                     VStack(spacing: 20) {
                         Image(systemName: "camera.fill")
@@ -202,6 +216,7 @@ struct MultiFrameQRScannerView: View {
             }
             .navigationTitle("Scan Signed Transaction")
             .navigationBarTitleDisplayMode(.inline)
+            .cameraChrome(isAuthorized)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") { dismiss() }
@@ -279,6 +294,8 @@ private class MultiFrameScannerViewController: UIViewController, AVCaptureMetada
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         previewLayer?.frame = view.bounds
+        // turns with an iPad (audit 2026-12-10-3 L16)
+        previewLayer?.followInterfaceOrientation(of: view)
     }
 
     private func setupCamera() {

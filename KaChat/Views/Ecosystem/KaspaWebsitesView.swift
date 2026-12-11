@@ -61,7 +61,7 @@ struct ProfileAppsView: View {
                             .background(
                                 Circle()
                                     .fill(.regularMaterial)
-                                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                                    .overlay(Circle().stroke(KPalette.hairline, lineWidth: 0.8))
                                     .shadow(color: Color.black.opacity(0.12), radius: 8, x: 0, y: 4)
                             )
                             Text(app.name)

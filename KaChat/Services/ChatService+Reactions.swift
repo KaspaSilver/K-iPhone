@@ -3,7 +3,74 @@ import CryptoKit
 
 // MARK: - Message reactions (1:1) - see MessageReactionContent/MessageReactionCodec
 
+/// Edits, reactions and payment notices already handled for one account. None of them is a message row, so the open
+/// chat's 2 s poll, which reads the last 90 s again, decrypted, saved and applied the newest ones on every pass (audit
+/// 2026-12-10 H2). The newest 5,000, each for 15 minutes: the live tail never reaches further back, and a catch-up
+/// reading an older one again is harmless.
+struct HandledSideTxIds {
+    private var owner: String?
+    private var handledAt: [String: Date] = [:]
+    private var order: [String] = []
+    private static let limit = 5_000
+    private static let lifetime: TimeInterval = 15 * 60
+
+    func contains(_ txId: String, owner: String?) -> Bool {
+        guard let owner, owner == self.owner, let at = handledAt[txId] else { return false }
+        return Date().timeIntervalSince(at) < Self.lifetime
+    }
+
+    mutating func insert(_ txId: String, owner: String?) {
+        guard let owner, !txId.isEmpty else { return }
+        if owner != self.owner { self = HandledSideTxIds(); self.owner = owner }
+        if handledAt.updateValue(Date(), forKey: txId) == nil { order.append(txId) }
+        guard order.count > Self.limit else { return }
+        let drop = order.count - Self.limit
+        for id in order.prefix(drop) { handledAt.removeValue(forKey: id) }
+        order.removeFirst(drop)
+    }
+
+    mutating func remove(_ txId: String) {
+        guard handledAt.removeValue(forKey: txId) != nil else { return }
+        order.removeAll { $0 == txId }
+    }
+
+    /// Read again in `seconds`, not on the next 2 s pass: a notice whose chain read said nothing is
+    /// decrypted and checked at most once a minute (audit 2026-12-10-5 L7).
+    mutating func expire(_ txId: String, after seconds: TimeInterval) {
+        guard owner != nil, !txId.isEmpty else { return }
+        if handledAt.updateValue(Date().addingTimeInterval(seconds - Self.lifetime), forKey: txId) == nil { order.append(txId) }
+        guard order.count > Self.limit else { return }
+        let drop = order.count - Self.limit
+        for id in order.prefix(drop) { handledAt.removeValue(forKey: id) }
+        order.removeFirst(drop)
+    }
+
+    mutating func removeAll() { self = HandledSideTxIds() }
+}
+
 extension ChatService {
+    static var handledSideTxIds = HandledSideTxIds()
+
+    /// Whether `txId` is an edit, reaction or notice this account already handled (audit 2026-12-10 H2).
+    func isHandledSideTx(_ txId: String) -> Bool {
+        Self.handledSideTxIds.contains(txId, owner: WalletManager.shared.currentWallet?.publicAddress)
+    }
+
+    func noteHandledSideTx(_ txId: String, owner: String? = nil) {
+        Self.handledSideTxIds.insert(txId, owner: owner ?? WalletManager.shared.currentWallet?.publicAddress)
+    }
+
+    /// Read again next time: a notice still unverified is checked again when it's read again.
+    func forgetHandledSideTx(_ txId: String) {
+        Self.handledSideTxIds.remove(txId)
+    }
+
+    /// A notice whose chain read came back unknown: read again in a minute, not on every 2 s poll
+    /// (audit 2026-12-10-5 L7).
+    func retryHandledSideTxLater(_ txId: String) {
+        Self.handledSideTxIds.expire(txId, after: 60)
+    }
+
     /// Loads this conversation's reactions from disk into the live in-memory index - called once
     /// per conversation open (`enterConversation`); kept live afterward by `sendReaction`/the
     /// incoming-reaction interception in `addMessageToConversation` updating this same dictionary
@@ -38,7 +105,7 @@ extension ChatService {
     func applyLocalEdit(_ edit: MessageEditSnapshot) {
         if GiftRequestChat.contains(edit.targetTxId) { return }
         if Self.isSupersededEdit(edit, by: editsByTxId[edit.targetTxId]) { return }
-        editsByTxId[edit.targetTxId] = edit
+        if editsByTxId[edit.targetTxId] != edit { editsByTxId[edit.targetTxId] = edit }
         // The chat list's preview line too, whichever chat it's in, by the same rule: the thread's
         // index holds only opened chats, so an older edit arriving for a closed chat replaced a
         // newer preview (audit 2026-11-25 C10).
@@ -87,7 +154,10 @@ extension ChatService {
         let editorIsMe = editorAddress == owner
         // K's own rows are this phone's words, never the sender's: an edit naming one would rewrite a gift note's
         // amount or put a link in it (audit 2026-12-07-4 M1).
-        if GiftRequestChat.contains(edit.targetTxId) { return }
+        if GiftRequestChat.contains(edit.targetTxId) {
+            noteHandledSideTx(editTxId, owner: owner)
+            return
+        }
         Task { @MainActor in
             // A target from this same batch is only in memory until the batch has saved, which
             // `findLocalMessage` covers; one later in the batch hasn't been read yet at all.
@@ -100,9 +170,11 @@ extension ChatService {
                 }
                 found = await findLocalMessage(txId: edit.targetTxId)
             }
-            guard isActiveWallet(owner),
-                  let target = found,
-                  target.isOutgoing == editorIsMe,
+            guard isActiveWallet(owner), let target = found else { return }
+            // Its target is here, so it's settled either way; one whose target hasn't come yet is read again
+            // (audit 2026-12-10 H2).
+            noteHandledSideTx(editTxId, owner: owner)
+            guard target.isOutgoing == editorIsMe,
                   editorIsMe || target.senderAddress.lowercased() == editorAddress.lowercased(),
                   MessageEditCodec.isEditable(target.content),
                   !GiftRequestChat.contains(target.txId) else { return }
@@ -126,7 +198,6 @@ extension ChatService {
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .pending))
         messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "pending")
-        recordLocalSave()
 
         let payload = MessageEditCodec.encode(targetTxId: target.txId, text: clean)
         guard !payload.isEmpty else { return }
@@ -138,13 +209,11 @@ extension ChatService {
             guard isActiveWallet(owner) else { return }
             applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: txId, blockTime: now, deliveryStatus: .sent))
             messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: txId, blockTime: now, encryptionKey: key, deliveryStatus: nil)
-            recordLocalSave()
         } catch {
             AppLog.log("[ChatService] Edit of %@ failed: %@", String(target.txId.prefix(12)), error.localizedDescription)
             guard isActiveWallet(owner) else { throw error }
             applyLocalEdit(MessageEditSnapshot(targetTxId: target.txId, text: clean, editTxId: nil, blockTime: now, deliveryStatus: .failed))
             messageStore.upsertEdit(targetTxId: target.txId, contactAddress: contact.address, text: clean, editTxId: nil, blockTime: now, encryptionKey: key, deliveryStatus: "failed")
-            recordLocalSave()
             throw error
         }
     }
@@ -206,8 +275,12 @@ extension ChatService {
     /// there's only ever one reaction per (message, reactor).
     func applyLocalReaction(targetTxId: String, reactorAddress: String, emoji: String, deliveryStatus: ChatMessage.DeliveryStatus = .sent, failedAction: String? = nil, blockTime: Int64 = Int64(Date().timeIntervalSince1970 * 1000)) {
         var existing = reactionsByTxId[targetTxId] ?? []
+        let snapshot = MessageStore.ReactionSnapshot(targetTxId: targetTxId, reactorAddress: reactorAddress, emoji: emoji, deliveryStatus: deliveryStatus, failedAction: failedAction, blockTime: blockTime)
+        // The same reaction again redraws nothing (audit 2026-12-10 H2).
+        let mine = existing.filter { $0.reactorAddress == reactorAddress }
+        if mine.count == 1, mine[0] == snapshot { return }
         existing.removeAll { $0.reactorAddress == reactorAddress }
-        existing.append(MessageStore.ReactionSnapshot(targetTxId: targetTxId, reactorAddress: reactorAddress, emoji: emoji, deliveryStatus: deliveryStatus, failedAction: failedAction, blockTime: blockTime))
+        existing.append(snapshot)
         reactionsByTxId[targetTxId] = existing
     }
 
@@ -243,8 +316,6 @@ extension ChatService {
             removeLocalReaction(targetTxId: targetTxId, reactorAddress: myAddress)
             messageStore.removeReaction(targetTxId: targetTxId, reactorAddress: myAddress)
         }
-        // Bookkeeping shared with every other local save (see `recordLocalSave`).
-        recordLocalSave()
 
         let payload = MessageReactionCodec.encode(targetTxId: targetTxId, emoji: emoji, action: action)
         guard !payload.isEmpty else { return }
@@ -270,7 +341,6 @@ extension ChatService {
                 emoji: emoji, reactionTxId: nil, blockTime: blockTime, encryptionKey: key,
                 deliveryStatus: "failed", failedAction: action
             )
-            recordLocalSave()
             throw error
         }
     }
@@ -351,7 +421,6 @@ extension ChatService {
                 blockTime: Int64(Date().timeIntervalSince1970 * 1000), encryptionKey: encryptionKey,
                 deliveryStatus: nil, failedAction: nil
             )
-            recordLocalSave()
         }
     }
 }

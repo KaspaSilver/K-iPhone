@@ -57,10 +57,6 @@ enum DesktopEmojiLibrary {
         items.filter { $0.category == category }
     }
 
-    static func search(_ query: String) -> [String] {
-        searchItems(query).map(\.emoji)
-    }
-
     static func searchItems(_ query: String) -> [DesktopEmojiItem] {
         let tokens = query
             .trimmingCharacters(in: .whitespacesAndNewlines)

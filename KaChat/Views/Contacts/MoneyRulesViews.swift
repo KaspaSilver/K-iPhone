@@ -135,7 +135,7 @@ struct MoneyRulesView: View {
                 }
             }
             Spacer(minLength: 4)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -148,8 +148,6 @@ struct MoneyRulesView: View {
 
 /// The waiting periods set up, each with what it holds, and the sends on hold.
 struct WaitingPeriodsView: View {
-    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
-    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var manager = WaitingPeriodManager.shared
     @ObservedObject private var priceModel = KasPriceModel.shared
     @State private var sheet: Sheet?
@@ -216,6 +214,8 @@ struct WaitingPeriodsView: View {
         // left for another tab or section (Covenants is kept alive): its sheet goes, or it covered the screen a route
         // opened (audit 2026-12-07-3 L17)
         .onHubSectionLeft { sheet = nil }
+        // on Wallet's stack onHubSectionLeft never fires: a route closes it (audit 2026-12-10 M4)
+        .closesOnRoute { sheet = nil }
         .sheet(item: $sheet, onDismiss: { Task { await manager.run() } }) { sheet in
             switch sheet {
             case .setUp: WaitingPeriodSetUpView()
@@ -233,10 +233,11 @@ struct WaitingPeriodsView: View {
             .init(title: "Let It Go Ahead", icon: "hourglass"),
         ])
         .panelNotice("That Didn't Work", $problem)
-        .task(id: hubHidden) {
-            guard !hubHidden else { return }
+        // on Wallet's stack, never hidden in Kaspa Hub (audit 2026-12-10-2 L16)
+        .task {
             while !Task.isCancelled {
-                await manager.run()
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
+                if UIApplication.shared.applicationState == .active { await manager.run() }
                 await ForegroundBeat.sleepUntilNextBeat(offset: 3)
             }
         }
@@ -465,7 +466,7 @@ struct WaitingPeriodSetUpView: View {
                                         .foregroundColor(.secondary)
                                 }
                                 Spacer(minLength: 8)
-                                Image(systemName: "chevron.right")
+                                Image(systemName: "chevron.forward")
                                     .font(.caption)
                                     .foregroundColor(.secondary)
                             }
@@ -531,7 +532,7 @@ struct WaitingPeriodOutcome: View {
         VStack(spacing: 8) {
             Text(verbatim: String(format: AppLocalization.string("Leaves %@"), WaitingPeriodText.day(hold.leavesAt)))
                 .font(.headline)
-            Text("Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you.")
+            Text("Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
         }

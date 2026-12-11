@@ -4,7 +4,7 @@ import P256K
 import UIKit
 import UserNotifications
 
-/// This account's waiting periods (Kaspa Hub > Covenants): what each holds, and the sends on hold. Each is a chain of
+/// This account's waiting periods (Wallet > Covenants): what each holds, and the sends on hold. Each is a chain of
 /// addresses, one for every spend, and its Kaspa moves along it (`WaitingPeriod`). Everything comes back from the words:
 /// the addresses are worked out from them, and a send's own transaction says who it's for.
 @MainActor
@@ -53,6 +53,8 @@ final class WaitingPeriodManager: ObservableObject {
     /// What each holds, on hold left out; nil until read.
     @Published private(set) var balances: [Int: UInt64] = [:]
     @Published private(set) var holds: [Hold] = []
+    /// Saved holds this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
+    private var unreadableHolds: [Data] = []
     /// Being cancelled or pushed through.
     @Published private(set) var busy: Set<String> = []
 
@@ -106,6 +108,7 @@ final class WaitingPeriodManager: ObservableObject {
         reminded = []
         waits = []
         holds = []
+        unreadableHolds = []
         seenCoins = [:]
         ruleAddresses = []
         lookUp = [:]
@@ -120,7 +123,10 @@ final class WaitingPeriodManager: ObservableObject {
         account = current
         let defaults = UserDefaults.standard
         waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.choices.contains($0) }.sorted() ?? []
-        holds = current.flatMap { defaults.data(forKey: Self.holdsKey($0)) }.flatMap { try? JSONDecoder().decode([Hold].self, from: $0) } ?? []
+        // entry by entry: one hold this build can't read no longer empties the list for the next save (audit 2026-12-10-3 M1)
+        let savedHolds = current.flatMap { SavedList.load(Hold.self, key: Self.holdsKey($0)) }
+        holds = savedHolds?.items ?? []
+        unreadableHolds = savedHolds?.unreadable ?? []
         ruleAddresses = Set(current.flatMap { defaults.stringArray(forKey: Self.addressesKey($0)) } ?? [])
         seenCoins = current.flatMap { defaults.dictionary(forKey: Self.coinsKey($0)) as? [String: String] } ?? [:]
         self.current = current.flatMap { defaults.dictionary(forKey: Self.currentKey($0)) as? [String: Int] } ?? [:]
@@ -179,7 +185,7 @@ final class WaitingPeriodManager: ObservableObject {
         guard let account else { return }
         let defaults = UserDefaults.standard
         defaults.set(waits, forKey: Self.waitsKey(account))
-        if let data = try? JSONEncoder().encode(holds) { defaults.set(data, forKey: Self.holdsKey(account)) }
+        SavedList.save(holds, keeping: unreadableHolds, key: Self.holdsKey(account))
         defaults.set(seenCoins, forKey: Self.coinsKey(account))
         defaults.set(current, forKey: Self.currentKey(account))
         defaults.set(lookUp, forKey: Self.lookUpKey(account))
@@ -187,12 +193,12 @@ final class WaitingPeriodManager: ObservableObject {
     }
 
     static func removeAllData(forWalletAddress address: String) {
-        if let data = UserDefaults.standard.data(forKey: holdsKey(address)), let holds = try? JSONDecoder().decode([Hold].self, from: data) {
+        if let data = UserDefaults.standard.data(forKey: holdsKey(address)), let holds = SavedList.decodeEach(Hold.self, from: data)?.items {
             let ids = holds.map { reminderId($0.txId) }
             UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
         }
-        for key in [waitsKey(address), holdsKey(address), lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address), addressesKey(address)] {
+        for key in [waitsKey(address), holdsKey(address), holdsKey(address) + "_unreadable", lookedKey(address), coinsKey(address), currentKey(address), lookUpKey(address), addressesKey(address)] {
             UserDefaults.standard.removeObject(forKey: key)
         }
     }
@@ -268,13 +274,15 @@ final class WaitingPeriodManager: ObservableObject {
                                 scriptPublicKey: rule.lockingScript, blockDaaScore: 1, isCoinbase: false)], true)
         }
         var byAddress: [String: WaitingPeriod] = [:]
-        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address] = rule } }
+        // keyed lowercased, as `UTXOsByAddress.group` names them (audit 2026-12-10-6 MO7)
+        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
         // only the backup server answered: say so, never "not enough" (audit 2026-12-08-2 L21), told by the read itself
         // (2026-12-08-5 L26)
         let read = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys))
         let coins = ChatService.shared.unreservedUtxos(read)
             .filter { $0.amount >= 1_000_000 && $0.isPlainSpendable && !isSpentHere(Self.name($0)) }
-        let groups = Dictionary(grouping: coins) { $0.address.lowercased() }
+        // by the address each was read for: the node pool can leave a coin's own address empty (audit 2026-12-10-6 MO7)
+        let groups = UTXOsByAddress.group(coins, asked: Array(byAddress.keys))
         let most = groups.max { a, b in a.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } < b.value.reduce(UInt64(0)) { $0.addingSaturated($1.amount) } }
         return most.flatMap { group in byAddress[group.key].map { ($0, group.value, groups.count == 1) } }
     }
@@ -319,7 +327,10 @@ final class WaitingPeriodManager: ObservableObject {
         // its key is about to be seen: nothing goes there any more, whatever becomes of this
         advance(wait, to: rule.index + 1)
         do {
-            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+            // never into a node's orphan pool, and an unknown outcome remembers its coins: Kaspa leaves here
+            // (audit 2026-12-10-2 L7)
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false,
+                                                                  marksUnknownOutcome: true)
         } catch let unknown as SendOutcomeUnknownError {
             throw unknown
         } catch {
@@ -375,16 +386,19 @@ final class WaitingPeriodManager: ObservableObject {
             await refresh()
             throw Failure.gone
         }
-        let txId = try await submit(try rule.cancel(coin, for: hold.to, root: root))
+        let txId = try await submit(try rule.cancel(coin, for: hold.to, root: root), leaves: false)
         guard owner == account else { return }
         close(hold.txId, .cancelled, txId)
         if let held = balances[hold.wait] { balances[hold.wait] = held.addingSaturated(hold.sompi) }
     }
 
-    private func submit(_ transaction: KaspaRpcTransaction) async throws -> String {
+    /// `leaves`: the Kaspa goes out of the account (a send let through), so an unknown outcome
+    /// remembers its coins. Never into a node's orphan pool (audit 2026-12-10-2 L7).
+    private func submit(_ transaction: KaspaRpcTransaction, leaves: Bool) async throws -> String {
         let txId = KasiaTransactionBuilder.computeTransactionId(transaction).lowercased()
         do {
-            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false,
+                                                                  marksUnknownOutcome: leaves)
         } catch {
             guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
         }
@@ -452,7 +466,7 @@ final class WaitingPeriodManager: ObservableObject {
             guard busy.insert(hold.txId).inserted else { continue }
             defer { busy.remove(hold.txId) }
             do {
-                let txId = try await submit(try rule.send(coin, to: hold.to))
+                let txId = try await submit(try rule.send(coin, to: hold.to), leaves: true)
                 guard owner == account else { return }
                 close(hold.txId, .sent, txId)
             } catch {
@@ -501,9 +515,13 @@ final class WaitingPeriodManager: ObservableObject {
         var asked = Set(ruleAt.keys).union(holdAddresses)
         guard !asked.isEmpty else { return }
         let all: [UTXO]
+        // Only some addresses read (the fallback below): a wait none of whose coins were seen is
+        // unknown, never 0, since 0 is what allows Remove (audit 2026-12-10-2 L6).
+        var partial = false
         if let found = try? await NodePoolService.shared.getUtxosByAddresses(Array(asked), allowRestFallback: false) {
             all = found
         } else {
+            partial = true
             // the REST API takes one request an address: only what matters now
             asked = nearest.union(holdAddresses)
             guard owner == account, let found = try? await NodePoolService.shared.getUtxosByAddressesSourced(Array(asked)) else { return }
@@ -525,8 +543,10 @@ final class WaitingPeriodManager: ObservableObject {
         var held: [Int: UInt64] = [:]
         var coins: [String: String] = [:]
         var stale: [(rule: WaitingPeriod, coins: [UTXO])] = []
-        for (address, found) in Dictionary(grouping: all.filter({ $0.covenantId == nil })) { $0.address.lowercased() } {
-            guard let rule = ruleAt[address] else { continue }
+        // by the address each coin was read for: the node pool can leave a coin's own address empty (audit 2026-12-10-6 MO7)
+        let ruleAtLowered = Dictionary(ruleAt.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+        for (address, found) in UTXOsByAddress.group(all.filter({ $0.covenantId == nil }), asked: Array(asked)) {
+            guard let rule = ruleAtLowered[address] else { continue }
             for coin in found { coins[Self.name(coin)] = "\(rule.wait):\(rule.index)" }
             let real = found.filter { $0.amount >= 1_000_000 && !isSpentHere(Self.name($0)) }
             guard !real.isEmpty else { continue }
@@ -534,7 +554,14 @@ final class WaitingPeriodManager: ObservableObject {
             if rule.index > currentIndex(rule.wait) { advance(rule.wait, to: rule.index) }
             stale.append((rule, real))
         }
-        for wait in waits where held[wait] == nil { held[wait] = 0 }
+        for wait in waits where held[wait] == nil {
+            if partial {
+                // as it was, or unknown (L6)
+                if let known = balances[wait] { held[wait] = known }
+            } else {
+                held[wait] = 0
+            }
+        }
         if held != balances { balances = held }
         // gone, and not by a spend from here: looked up until the spend is found
         for (name, place) in seenCoins where coins[name] == nil && askedPlaces.contains(place) && !spentHere.contains(name) {
@@ -653,7 +680,7 @@ final class WaitingPeriodManager: ObservableObject {
         do {
             spentHere.formUnion(spent)
             for name in spent { movedAt[name] = Date() }
-            _ = try await submit(transaction)
+            _ = try await submit(transaction, leaves: false)
             AppLog.log("[Rules] moved %d coins on from rule %d", spent.count, rule.index)
         } catch {
             if owner == account, !(error is SendOutcomeUnknownError) { spentHere.subtract(added) }
@@ -726,6 +753,9 @@ final class WaitingPeriodManager: ObservableObject {
             guard await discover(wait, adds: true), owner == account else { return }
         }
         UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
+        // a wait never used holds nothing: its 1,000 rules leave memory, made again by `chain` if it's ever asked for
+        // (audit 2026-12-10 L9: all 6,000 stayed while Waiting Period is Coming Soon)
+        chains = chains.filter { entry in waits.contains(entry.key) || holds.contains { $0.wait == entry.key && $0.end == nil } }
     }
 
     /// False when it couldn't be read to the end.
@@ -835,7 +865,7 @@ final class WaitingPeriodManager: ObservableObject {
 
     /// A send nobody started here: there's time to stop it.
     private func warn(about hold: Hold) {
-        let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants."),
+        let body = String(format: AppLocalization.string("%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants."),
                           "\(KaspaUnit.plain(hold.sompi)) \(KaspaUnit.symbol)", Self.title(of: hold))
         GlobalNotificationCenter.shared.record(id: "waiting-foreign-\(hold.txId)", source: .wallet, title: AppLocalization.string("A send was started"), body: body,
                                                timestamp: Int64(Date().timeIntervalSince1970 * 1000), targetId: Covenants.bellTarget)

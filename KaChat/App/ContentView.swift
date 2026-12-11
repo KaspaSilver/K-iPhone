@@ -35,7 +35,7 @@ struct ContentView: View {
         .onChange(of: walletManager.currentWallet == nil) { signedOut in
             if signedOut {
                 signInSession += 1
-                // the next account starts with Kaspa Hub's menu, not the last one's section
+                // the next account's Kaspa Hub starts on its page, not the last one's section
                 // (audit 2026-11-27 L15), and its interceptor holds nothing of this session (L22)
                 HubRouter.shared.reset()
                 HubTabInterceptor.shared.reset()

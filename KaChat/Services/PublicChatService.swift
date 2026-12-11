@@ -87,11 +87,6 @@ final class PublicChatService: ObservableObject {
         return curatedChannels.contains(name) || IndexerTrackedRooms.contains(name)
     }
 
-    /// Every room `isIndexerTracked` says yes to, as far as this phone knows.
-    nonisolated static var indexerTrackedChannels: Set<String> {
-        Set(curatedChannels).union(IndexerTrackedRooms.all())
-    }
-
     /// Rooms the app uses as machinery, never shown as chats: the chess arena
     /// (ONLINE_CHESS.md). Hidden from Public Chats, no unread, no banners.
     nonisolated static let serviceChannels: Set<String> = [ChessTournamentCodec.arenaChannel]
@@ -598,6 +593,16 @@ final class PublicChatService: ObservableObject {
         let channel = PublicChatChannelName.normalize(rawChannel)
         guard !Self.indexerBaseURL(forChannel: channel).isEmpty else { return false }
         return await fetchNewestAndMerge(channel: channel)
+    }
+
+    /// Read-only, for a room's empty screen (audit 2026-12-10-5 M9): whether its history comes
+    /// from an indexer, and whether that indexer is marked as not answering. Not published: the
+    /// screen asks again on its own beat.
+    func roomHistorySource(channel rawChannel: String) -> (indexed: Bool, unreachable: Bool) {
+        let channel = PublicChatChannelName.normalize(rawChannel)
+        let base = Self.indexerBaseURL(forChannel: channel)
+        guard !base.isEmpty else { return (false, false) }
+        return (true, unreachableIndexers[base] != nil)
     }
 
     /// A room push that came while K is open: its message is fetched before the banner shows,
@@ -1764,11 +1769,11 @@ final class PublicChatService: ObservableObject {
             }
             while !Task.isCancelled {
                 // The room view stays mounted (and this loop alive) while the app is in the
-                // background, but there is nobody to show a fresh row to - skip the network
-                // work until the app is active again, the same gate the open-chat poll uses.
-                if UIApplication.shared.applicationState == .active {
-                    await self?.fetchFromIndexerAndMerge(baseURL: base, channel: channel)
-                }
+                // background, but there is nobody to show a fresh row to: the loop waits for K to
+                // be active again rather than waking every 8 s (audit 2026-12-10 L2).
+                await AppActiveGate.untilActive()
+                guard !Task.isCancelled else { return }
+                await self?.fetchFromIndexerAndMerge(baseURL: base, channel: channel)
                 try? await Task.sleep(nanoseconds: Self.indexerPollIntervalNanos)
             }
         }
@@ -2355,6 +2360,11 @@ final class PublicChatService: ObservableObject {
     /// so a failure leaves the message exactly as it was, edits and reactions included. A send
     /// whose outcome is unknown leaves it too: if it landed, its own delete comes back through the
     /// room's reads and removes it then.
+    /// Room deletes being sent, by target txId (audit 2026-12-10-4 M8).
+    private var deletesInFlight: Set<String> = []
+    /// Room deletes whose outcome is unknown: the delete's txId and when (audit 2026-12-10-4 M8).
+    private var deletesMaybeSent: [String: (txId: String, at: Date)] = [:]
+
     func deletePublicChatMessage(_ message: PublicChatMessage) async throws {
         let channel = PublicChatChannelName.normalize(message.channelName)
         guard !Self.serviceChannels.contains(channel), !Self.hiddenIndexerRooms.contains(channel),
@@ -2362,6 +2372,15 @@ final class PublicChatService: ObservableObject {
               message.senderAddress.lowercased() == wallet.publicAddress.lowercased(),
               message.deliveryStatus == .sent, Self.isTxIdShaped(message.id.lowercased()) else { return }
         guard let privateKey = WalletManager.shared.getPrivateKey() else { throw KasiaError.keychainError("Could not get private key") }
+        // One delete per message at a time, and none again for 10 minutes after one whose outcome
+        // is unknown: it may still land. That outcome is thrown, so the room can say so
+        // (audit 2026-12-10-4 M8).
+        let target = message.id.lowercased()
+        if let maybe = deletesMaybeSent[target], Date().timeIntervalSince(maybe.at) < 600 {
+            throw SendOutcomeUnknownError(txId: maybe.txId)
+        }
+        guard deletesInFlight.insert(target).inserted else { return }
+        defer { deletesInFlight.remove(target) }
         do {
             _ = try await ChatService.shared.enqueueOutgoingTxOperation {
                 try await self.sendPublicChatInternal(
@@ -2370,8 +2389,9 @@ final class PublicChatService: ObservableObject {
                     pendingId: "delete_\(UUID().uuidString)"
                 )
             }
-        } catch is SendOutcomeUnknownError {
-            return
+        } catch let unknown as SendOutcomeUnknownError {
+            deletesMaybeSent[target] = (unknown.txId, Date())
+            throw unknown
         }
         if replyingTo?.id == message.id { replyingTo = nil }
         if editingMessage?.id == message.id { editingMessage = nil }
@@ -2983,15 +3003,6 @@ final class PublicChatService: ObservableObject {
         )
         // the speed priced in its turn from the transaction it builds (audit 2026-12-08-5 L12)
         try await sendPublicChat(channel: channel, content: jsonString, feeScale: feeScale)
-    }
-
-    /// A message's own fee times a speed, from its payload; nil at Normal.
-    private func scaledFee(channel: String, content: String, _ feeScale: Double) -> UInt64? {
-        guard feeScale > 1.0001 else { return nil }
-        let normalized = PublicChatChannelName.normalize(channel)
-        let payload = KasiaTransactionBuilder.buildPublicChatPayload(channel: normalized, content: content)
-        guard let base = estimatePublicChatFee(channel: normalized, payloadByteCount: payload.count) else { return nil }
-        return FeeSpeed.scaled(base, feeScale)
     }
 
     /// The fee of a recorded voice note whose parts are `partSizes` bytes of WebM - the live
@@ -4796,13 +4807,6 @@ enum IndexerTrackedRooms {
         if reported.contains(normalized) { return true }
         guard let at = served[normalized] else { return false }
         return Date().timeIntervalSince1970 - at < servedWindow
-    }
-
-    static func all() -> Set<String> {
-        lock.lock(); defer { lock.unlock() }
-        loadIfNeeded()
-        let now = Date().timeIntervalSince1970
-        return reported.union(served.filter { now - $0.value < servedWindow }.keys)
     }
 
     /// The app-wide indexer's own list (not rooms learned from served rows), sorted.

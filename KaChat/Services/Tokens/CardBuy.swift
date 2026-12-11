@@ -547,6 +547,9 @@ final class CardBuyTracker: ObservableObject {
     }()
 
     static let storagePrefix = "kachat_card_buy_v1_"
+    /// How long an order not known to be paid is still followed after Buy Kaspa closes, in case its
+    /// payment is landing (audit 2026-12-10-5 L6). Unseen on the card until it's paid.
+    static let unpaidFollowWindow: TimeInterval = 2 * 3600
 
     private init() {
         account = Self.currentAccount
@@ -713,10 +716,19 @@ final class CardBuyTracker: ObservableObject {
         let purchase = order["purchase"] as? [String: Any]
 
         if orderObject == nil, purchase == nil {
-            // Trestly doesn't know it (yet): nothing was paid, so with Buy Kaspa closed it's dropped
-            if !screenOpen, current.paidSeen != true { clear(); return }
-            if Date().timeIntervalSince(current.startedAt) > 86_400 { next.stage = .expired }
-            update(next)
+            // Trestly doesn't know it (yet). An empty answer says nothing about a payment: a paid
+            // order is never marked expired by it and is followed for its week; one not known to
+            // be paid is followed a while in case its payment is still landing, then dropped
+            // (audit 2026-12-10-5 L6)
+            guard current.paidSeen != true else { return }
+            if Date().timeIntervalSince(current.startedAt) > Self.unpaidFollowWindow {
+                if screenOpen {
+                    next.stage = .expired
+                    update(next)
+                } else {
+                    clear()
+                }
+            }
             return
         }
         // the kUSDT goes where the order says; if that isn't the address picked here, K has
@@ -760,8 +772,13 @@ final class CardBuyTracker: ObservableObject {
             next.paidSeen = true
             revealAddress(of: next)
         }
-        // never paid and Buy Kaspa closed: not followed any more, and nothing shows on the card
-        if next.paidSeen != true, !screenOpen, [.waitingPayment, .signAgain, .expired].contains(next.stage) {
+        // never paid and Buy Kaspa closed: not followed any more, and nothing shows on the card.
+        // Only once it's plainly unpaid: expired, no Stripe purchase started, or past the window.
+        // A purchase started may still be paid as the page closed, so it's followed on, unseen
+        // until Trestly says it was paid (audit 2026-12-10-5 L6).
+        if next.paidSeen != true, !screenOpen, [.waitingPayment, .signAgain, .expired].contains(next.stage),
+           next.stage == .expired || purchase == nil
+            || Date().timeIntervalSince(current.startedAt) > Self.unpaidFollowWindow {
             clear()
             return
         }

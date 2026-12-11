@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 /// Swap (back 2026-11-23, the Wallet tab's Swap button): KAS for kUSDT natively through Trestly's
 /// pool on Kaspa (`TrestlyTrade`, when kUSDT is the other coin), and KAS for coins on other networks
@@ -59,8 +60,16 @@ final class SwapService: ObservableObject {
     private var freshPayoutIndex: Int?
     /// A sale's address, picked on the order's From row (owner, 2026-12-04), by ChangeNOW exchange
     /// id: its deposit screen sends from it. A sale paid from another wallet has none, and K offers
-    /// no send for it. In memory: only the deposit screen right after the exchange reads it.
-    var sellSourceBySwapId: [String: TrestlyTarget] = [:]
+    /// no send for it. Saved per account, so a deposit can still be paid from K after its screen
+    /// was left, from the swap's details (audit 2026-12-10-4 L5).
+    var sellSourceBySwapId: [String: TrestlyTarget] = [:] {
+        didSet {
+            guard !restoringSaleSources, let account else { return }
+            let ids = Set(history.map(\.id))
+            Self.storeSaleSources(sellSourceBySwapId.filter { ids.contains($0.key) }, account: account)
+        }
+    }
+    private var restoringSaleSources = false
     /// Selling Kaspa for another network's coin: it comes from a wallet outside K (From > Another
     /// Wallet). Otherwise From is `kusdtFrom`, and nothing is picked while both are unset.
     @Published private(set) var saleFromAnotherWallet = false
@@ -165,7 +174,22 @@ final class SwapService: ObservableObject {
     /// A kUSDT trade approved and on its way to Trestly's pool: Swap covers the order with a
     /// "Sending…" screen until it answers (owner, 2026-11-30: a few seconds of nothing read as
     /// a tap that did nothing). Off again for a requote's second approval.
-    @Published private(set) var kusdtExecuting = false
+    @Published private(set) var kusdtExecuting = false {
+        // the screen stays on while the trade runs: a lock can end it as "maybe sent" (audit 2026-12-10-5 M7)
+        didSet { if kusdtExecuting != oldValue { holdScreenAwake(kusdtExecuting) } }
+    }
+    /// What the idle timer was before a trade held it off, restored after.
+    private var idleTimerBefore: Bool?
+
+    private func holdScreenAwake(_ on: Bool) {
+        if on {
+            if idleTimerBefore == nil { idleTimerBefore = UIApplication.shared.isIdleTimerDisabled }
+            UIApplication.shared.isIdleTimerDisabled = true
+        } else if let before = idleTimerBefore {
+            UIApplication.shared.isIdleTimerDisabled = before
+            idleTimerBefore = nil
+        }
+    }
     /// What that screen says is being traded ("10 kUSDT → 52.3 KAS"), taken at the approval.
     private(set) var kusdtExecutingSummary = ""
     /// The Swap screen's kUSDT trade now under way: its `TrestlyTrade.run` stops (declines) once
@@ -198,7 +222,8 @@ final class SwapService: ObservableObject {
     /// The Swap From address's kUSDT, in units.
     var kusdtFromUnits: UInt64 {
         guard let address = kusdtTarget?.address.lowercased() else { return 0 }
-        return TokenWallet.shared.holdings(of: .kusdt).filter { $0.address.lowercased() == address }.reduce(0) { $0 + $1.units }
+        return TokenWallet.shared.holdings(of: .kusdt).filter { $0.address.lowercased() == address }
+            .reduce(UInt64(0)) { $0.addingSaturated($1.units) } // never trapping on a server's amounts (audit 2026-12-10 L7)
     }
 
     /// The most "You Send" can be on a kUSDT swap: the address's kUSDT on a sell, its KAS less what
@@ -209,6 +234,8 @@ final class SwapService: ObservableObject {
             guard let kas = kusdtFromKasSompi else { return nil }
             return kas > Self.kasKeptForBuy ? kas - Self.kasKeptForBuy : 0
         }
+        // unknown holdings are no Max at all, never 0 (audit 2026-12-10-5 L6)
+        guard TokenWallet.shared.holdingsKnown else { return nil }
         return kusdtFromUnits
     }
 
@@ -286,7 +313,8 @@ final class SwapService: ObservableObject {
     private init() {
         account = Self.currentAccount
         history = Self.loadHistory(account: account)
-        savedIds = history.map(\.id)
+        restoreSaleSources()
+        unconfirmedDeposits = Self.loadUnconfirmedDeposits(account: account)
         refreshToAddress()
         // `$currentWallet` fires before the value is set, so the change is handled on the next
         // turn of the main queue, once the new account is in place.
@@ -311,9 +339,9 @@ final class SwapService: ObservableObject {
         let now = Self.currentAccount
         guard now != account else { return }
         account = now
-        sellSourceBySwapId = [:]
         history = Self.loadHistory(account: now)
-        savedIds = history.map(\.id)
+        restoreSaleSources()
+        unconfirmedDeposits = Self.loadUnconfirmedDeposits(account: now)
         estimateTask?.cancel()
         kusdtFrom = nil
         saleFromAnotherWallet = false
@@ -603,10 +631,44 @@ final class SwapService: ObservableObject {
                     fromAmount: response.fromAmount,
                     toAmount: response.toAmount
                 )
+                estimateAt = Date()
             } catch {
                 guard !Task.isCancelled else { return }
                 estimateState = EstimateUiState(status: .failed, errorMessage: Self.changeNowMessage(error, from: from))
+                // asked again by itself only for a passing failure, less often each time (R7)
+                let key = "\(from.ticker)|\(from.network)|\(to.ticker)|\(to.network)|\(side)|\(amountStr)"
+                failedQuoteAttempts = failedQuoteKey == key ? failedQuoteAttempts + 1 : 1
+                failedQuoteKey = key
+                failedQuoteAt = Date()
+                failedQuoteRetries = Self.isPassingQuoteError(error)
             }
+        }
+    }
+
+    /// The last failed ChangeNOW quote: whether it may be asked again by itself (a network, 5xx
+    /// or rate-limit answer, never "amount too small", a pair it doesn't offer or a refused
+    /// address), when, and how many times in a row for the same request (audit 2026-12-10-6 R7).
+    private var failedQuoteRetries = false
+    private var failedQuoteAt: Date?
+    private var failedQuoteAttempts = 0
+    private var failedQuoteKey: String?
+
+    private static func isPassingQuoteError(_ error: Error) -> Bool {
+        if error is URLError { return true }
+        if case ChangeNowError.httpError(let status, let body)? = error as? ChangeNowError {
+            let field = ChangeNowError.errorField(body) ?? ""
+            return status == 408 || status == 429 || status >= 500
+                || field.contains("rate_limit") || field.contains("too_many")
+        }
+        return false
+    }
+
+    /// 60 s, then 2 minutes, then every 5 minutes.
+    private var failedQuoteBackoff: TimeInterval {
+        switch failedQuoteAttempts {
+        case ...1: return 60
+        case 2: return 120
+        default: return 300
         }
     }
 
@@ -629,12 +691,29 @@ final class SwapService: ObservableObject {
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled else { return }
             estimateState = EstimateUiState(status: .loading)
+            // One quote in Trestly's page at a time: a call for an older amount (which the page
+            // can't stop) is waited out and its answer dropped, never stacked up under typing
+            // (audit 2026-12-10-5 L6)
+            await takeKusdtQuoteSlot()
+            // an older quote that timed out at 20 s may still run in the page: `KusdtCore.quote`
+            // waits it out inside the new quote's own 20 s (audit 2026-12-10-6 R6, 2026-12-10-7)
+            guard !Task.isCancelled else {
+                releaseKusdtQuoteSlot()
+                return
+            }
             do {
-                let prepared = try await TrestlyTrade.prepare(
-                    method: "kusdt_swap",
-                    params: ["side": buying ? "buy" : "sell", "amountIn": String(amountIn), "minOut": "0"],
-                    target: target
-                )
+                let prepared: [String: Any]
+                do {
+                    prepared = try await TrestlyTrade.prepare(
+                        method: "kusdt_swap",
+                        params: ["side": buying ? "buy" : "sell", "amountIn": String(amountIn), "minOut": "0"],
+                        target: target
+                    )
+                    releaseKusdtQuoteSlot()
+                } catch {
+                    releaseKusdtQuoteSlot()
+                    throw error
+                }
                 guard !Task.isCancelled else { return }
                 guard let quote = TrestlyApproval.number(prepared["quote"]), quote > 0 else {
                     throw TrestlyProvider.ProviderError(code: TrestlyProvider.Code.failed, message: AppLocalization.string("The pool gives nothing for this amount."))
@@ -659,6 +738,26 @@ final class SwapService: ObservableObject {
         }
     }
 
+    /// A kUSDT quote running in Trestly's page, and the quotes waiting for it (audit 2026-12-10-5 L6).
+    private var kusdtQuoteRunning = false
+    private var kusdtQuoteWaiters: [CheckedContinuation<Void, Never>] = []
+
+    private func takeKusdtQuoteSlot() async {
+        while kusdtQuoteRunning {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                kusdtQuoteWaiters.append(continuation)
+            }
+        }
+        kusdtQuoteRunning = true
+    }
+
+    private func releaseKusdtQuoteSlot() {
+        kusdtQuoteRunning = false
+        let waiters = kusdtQuoteWaiters
+        kusdtQuoteWaiters = []
+        for waiter in waiters { waiter.resume() }
+    }
+
     /// Trestly's own words for a refusal, else the error's.
     private static func message(_ error: Error) -> String {
         (error as? TrestlyProvider.ProviderError)?.message ?? UserFacingError.message(for: error)
@@ -676,6 +775,36 @@ final class SwapService: ObservableObject {
             return String(format: AppLocalization.string("Send at least %@."), "\(amount) \(from == .kas ? "KAS" : from.displayName)")
         }
         return UserFacingError.message(for: error)
+    }
+
+    /// When the shown ChangeNOW quote was answered (audit 2026-12-10-5 M11).
+    private var estimateAt: Date?
+
+    /// Retry on a failed quote: asks again for what's typed (audit 2026-12-10-5 M11).
+    func retryQuote() {
+        guard createSwapState.status != .creating, !kusdtExecuting, kusdtApproval == nil else { return }
+        rescheduleEstimate()
+    }
+
+    /// A ChangeNOW quote older than `maxAge` (or one that failed) is asked again, while the order
+    /// shows: on coming back to K and about every minute, so a rate never sits there old
+    /// (audit 2026-12-10-5 M11). Not while an exchange is being made or once one was made, never
+    /// while K isn't active, and a failed one only when it may pass, backing off (audit
+    /// 2026-12-10-6 R7).
+    func refreshQuoteIfStale(maxAge: TimeInterval = 60) {
+        guard !isKusdt, createSwapState.status != .creating, createSwapState.status != .success,
+              UIApplication.shared.applicationState == .active else { return }
+        switch estimateState.status {
+        case .failed:
+            guard failedQuoteRetries,
+                  Date().timeIntervalSince(failedQuoteAt ?? .distantPast) >= failedQuoteBackoff else { return }
+            rescheduleEstimate()
+        case .success:
+            if let at = estimateAt, Date().timeIntervalSince(at) < maxAge { return }
+            rescheduleEstimate()
+        case .idle, .loading:
+            return
+        }
     }
 
     // MARK: - Reverse quote on the standard flow
@@ -775,6 +904,15 @@ final class SwapService: ObservableObject {
     func executeSwap() {
         if isKusdt {
             executeKusdtSwap()
+            return
+        }
+        // ChangeNOW only on mainnet (audit 2026-12-10-5 M2): on testnet its payout or refund
+        // would be a kaspatest: address, and real coins could be paid in. No exchange is made.
+        guard AppSettings.activeNetwork == .mainnet else {
+            createSwapState = CreateSwapUiState(
+                status: .failed,
+                errorMessage: AppLocalization.string("Swapping with other cryptos is only available on mainnet.")
+            )
             return
         }
         // `amountText` is either what the user typed under "You Send" or the reverse quote's
@@ -903,6 +1041,18 @@ final class SwapService: ObservableObject {
                 return
             }
 
+            // Every Kaspa address ChangeNOW gets is a mainnet kaspa: one (audit 2026-12-10-5 M2):
+            // a kaspatest: payout or refund is refused, and no exchange is made.
+            guard Self.changeNowKaspaAddressesAllowed(payout: payoutAddress, payoutIsKaspa: to.ticker == "kas",
+                                                     refund: refundAddress) else {
+                changeNowSession = nil
+                createSwapState = CreateSwapUiState(
+                    status: .failed,
+                    errorMessage: AppLocalization.string("Swapping with other cryptos is only available on mainnet.")
+                )
+                return
+            }
+
             do {
                 let response = try await ChangeNowAPIClient.shared.createTransaction(
                     fromCurrency: from.ticker,
@@ -1026,6 +1176,19 @@ final class SwapService: ObservableObject {
                 createSwapState = CreateSwapUiState(status: .failed, errorMessage: Self.changeNowMessage(error, from: from))
             }
         }
+    }
+
+    /// ChangeNOW is mainnet only (audit 2026-12-10-5 M2): a Kaspa payout and any refund must be a
+    /// valid mainnet `kaspa:` address, on a mainnet app.
+    static func changeNowKaspaAddressesAllowed(payout: String, payoutIsKaspa: Bool, refund: String?) -> Bool {
+        guard AppSettings.activeNetwork == .mainnet else { return false }
+        func isMainnetKaspa(_ address: String) -> Bool {
+            let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return trimmed.hasPrefix("kaspa:") && KaspaAddress.isValid(trimmed)
+        }
+        if payoutIsKaspa, !isMainnetKaspa(payout) { return false }
+        if let refund, !isMainnetKaspa(refund) { return false }
+        return true
     }
 
     /// The deposit amount to store and show: ChangeNOW's answer when it gave one that differs from
@@ -1180,7 +1343,8 @@ final class SwapService: ObservableObject {
     /// people type them ("10", "0.26"); "finished" once the network accepted it, "sending" while
     /// it may still land (Refresh Status checks the network, not ChangeNOW).
     func recordKusdtSwap(txid: String, bought: Bool, amountIn: UInt64, amountOut: UInt64,
-                         address: String, confirmed: Bool, forAccount: String? = nil) {
+                         address: String, confirmed: Bool, forAccount: String? = nil,
+                         spent: [String] = []) {
         let owner = (forAccount ?? account)?.lowercased()
         guard let owner else { return }
         let kas = KaspaUnit.plain(bought ? amountIn : amountOut)
@@ -1203,11 +1367,14 @@ final class SwapService: ObservableObject {
             guard !stored.contains(where: { $0.id == txid }) else { return }
             stored.insert(swap, at: 0)
             Self.storeHistory(stored, account: owner)
+            // its coins, so "failed" is only ever proven (audit 2026-12-10-6 MO1)
+            if !confirmed { Self.noteTrestlyInputs(spent, txid: txid, owner: owner, history: stored) }
             return
         }
         guard !history.contains(where: { $0.id == txid }) else { return }
         history.insert(swap, at: 0)
         saveHistory()
+        if !confirmed { Self.noteTrestlyInputs(spent, txid: txid, owner: owner, history: history) }
     }
 
     /// Awaitable variant for the detail screen's Refresh button: returns the fresh status on
@@ -1215,7 +1382,18 @@ final class SwapService: ObservableObject {
     /// A kUSDT swap asks the network whether its transaction was accepted.
     func refreshSwapStatusAsync(id: String) async -> String? {
         if let swap = history.first(where: { $0.id == id }), swap.isTrestly {
-            guard await KachatNamesRegistry.isAccepted(txId: id) else { return swap.status }
+            guard await KachatNamesRegistry.isAccepted(txId: id) else {
+                // an hour on and the network doesn't have it, its coins all still there: not sent
+                // (audit 2026-12-10-5 L6; 2026-12-10-6 MO1)
+                if swap.status.lowercased() == "sending", Date().timeIntervalSince(swap.createdAt) > 3600,
+                   await trestlyOutcome(swap) == .notAccepted,
+                   let index = history.firstIndex(where: { $0.id == id }), history[index].status.lowercased() == "sending" {
+                    history[index].status = "failed"
+                    saveHistory()
+                    return "failed"
+                }
+                return history.first(where: { $0.id == id })?.status ?? swap.status
+            }
             if let index = history.firstIndex(where: { $0.id == id }) {
                 history[index].status = "finished"
                 saveHistory()
@@ -1259,6 +1437,216 @@ final class SwapService: ObservableObject {
         guard let index = history.firstIndex(where: { $0.id == swapId }) else { return }
         history[index].kasSendTxId = txId
         saveHistory()
+        if unconfirmedDeposits[swapId] != nil {
+            unconfirmedDeposits[swapId] = nil
+            saveUnconfirmedDeposits()
+        }
+    }
+
+    // MARK: Deposits whose outcome is unknown (audit 2026-12-10-5 L6)
+
+    /// A deposit K sent that got no answer: recorded as sent (so it's never paid twice at a tap),
+    /// but shown "Not confirmed" until the network or ChangeNOW says it arrived. The send is
+    /// offered again only once a node still lists every coin it spent as unspent: a deposit that
+    /// landed but the REST API hasn't listed yet looks "not accepted" there (audit 2026-12-10-6 MO1).
+    struct UnconfirmedDeposit: Codable, Equatable {
+        let txId: String
+        let sentAt: Date
+        /// The coins the deposit spent ("txid:index"), read from a node's mempool copy of it, and
+        /// the address they're on. Nil (entries saved before MO1, or a copy never seen): the send
+        /// is never offered again by itself.
+        var spent: [String]? = nil
+        var address: String? = nil
+    }
+    @Published private(set) var unconfirmedDeposits: [String: UnconfirmedDeposit] = [:]
+
+    func recordDepositOutcomeUnknown(swapId: String, txId: String) {
+        guard let index = history.firstIndex(where: { $0.id == swapId }) else { return }
+        history[index].kasSendTxId = txId
+        saveHistory()
+        unconfirmedDeposits[swapId] = UnconfirmedDeposit(txId: txId, sentAt: Date(),
+                                                         address: sellSourceBySwapId[swapId]?.address)
+        saveUnconfirmedDeposits()
+        // its inputs, while a node still holds it (audit 2026-12-10-6 MO1)
+        Task { @MainActor [weak self] in await self?.captureDepositInputs(swapId: swapId) }
+    }
+
+    /// Reads the deposit's inputs from a node's mempool copy, once, while one still holds it.
+    private func captureDepositInputs(swapId: String) async {
+        guard let entry = unconfirmedDeposits[swapId], entry.spent == nil, let startedOn = account else { return }
+        guard let copy = await NodePoolService.shared.getMempoolEntry(txId: entry.txId), !copy.inputs.isEmpty else { return }
+        guard account == startedOn, var current = unconfirmedDeposits[swapId], current.txId == entry.txId,
+              current.spent == nil else { return }
+        current.spent = copy.inputs.map { "\($0.txId.lowercased()):\($0.index)" }
+        unconfirmedDeposits[swapId] = current
+        saveUnconfirmedDeposits()
+    }
+
+    /// How long a deposit with no answer waits before "not accepted" may count: long enough that a
+    /// transaction still on its way would have shown.
+    private static let unconfirmedDepositGrace: TimeInterval = 10 * 60
+
+    /// Checks a "Not confirmed" deposit, from the deposit screen's status loop: accepted (or seen by
+    /// ChangeNOW) clears the mark; known not accepted after the grace period, with every coin it
+    /// spent still unspent on a node, offers the send again.
+    func checkUnconfirmedDeposit(swapId: String) async {
+        guard let first = unconfirmedDeposits[swapId], let startedOn = account else { return }
+        if let swap = history.first(where: { $0.id == swapId }),
+           !["new", "waiting"].contains(swap.status.lowercased()) {
+            clearUnconfirmedDeposit(swapId, txId: first.txId, account: startedOn)
+            return
+        }
+        if first.spent == nil { await captureDepositInputs(swapId: swapId) }
+        guard account == startedOn, let entry = unconfirmedDeposits[swapId], entry.txId == first.txId else { return }
+        let outcome = await Self.provenOutcome(txId: entry.txId, spent: entry.spent, address: entry.address)
+        guard account == startedOn, unconfirmedDeposits[swapId] == entry else { return }
+        switch outcome {
+        case .accepted:
+            clearUnconfirmedDeposit(swapId, txId: entry.txId, account: startedOn)
+        case .notAccepted where Date().timeIntervalSince(entry.sentAt) >= Self.unconfirmedDepositGrace:
+            // known not to have landed (its coins are all still there): the send is offered again
+            if let index = history.firstIndex(where: { $0.id == swapId }), history[index].kasSendTxId == entry.txId,
+               ["new", "waiting"].contains(history[index].status.lowercased()) {
+                history[index].kasSendTxId = nil
+                saveHistory()
+            }
+            unconfirmedDeposits[swapId] = nil
+            saveUnconfirmedDeposits()
+        default:
+            break
+        }
+    }
+
+    private func clearUnconfirmedDeposit(_ swapId: String, txId: String, account startedOn: String) {
+        guard account == startedOn, unconfirmedDeposits[swapId]?.txId == txId else { return }
+        unconfirmedDeposits[swapId] = nil
+        saveUnconfirmedDeposits()
+    }
+
+    private static func unconfirmedDepositsKey(account: String) -> String {
+        "kachat_swap_unconfirmed_deposits_\(account)"
+    }
+
+    private static func loadUnconfirmedDeposits(account: String?) -> [String: UnconfirmedDeposit] {
+        guard let account, let data = UserDefaults.standard.data(forKey: unconfirmedDepositsKey(account: account)),
+              let decoded = try? JSONDecoder().decode([String: UnconfirmedDeposit].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    private func saveUnconfirmedDeposits() {
+        guard let account else { return }
+        let key = Self.unconfirmedDepositsKey(account: account)
+        let ids = Set(history.map(\.id))
+        let kept = unconfirmedDeposits.filter { ids.contains($0.key) }
+        if kept.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else if let data = try? JSONEncoder().encode(kept) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
+    /// What the network says of a transaction: accepted, known not accepted (the REST API doesn't
+    /// have it or says not accepted, and no node's mempool holds it), or unknown (no answer).
+    /// "Not accepted" here alone never decides a resend: see `provenOutcome`.
+    enum TransactionOutcome { case accepted, notAccepted, unknown }
+
+    static func transactionOutcome(txId: String) async -> TransactionOutcome {
+        let base = AppSettings.load().kaspaRestAPIURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: "\(base.hasSuffix("/") ? String(base.dropLast()) : base)/transactions/\(txId)?inputs=false&outputs=false&resolve_previous_outpoints=no"),
+              let (data, response) = try? await URLSession.shared.data(from: url),
+              let http = response as? HTTPURLResponse else { return .unknown }
+        switch http.statusCode {
+        case 200:
+            guard let answer = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return .unknown }
+            if (answer["is_accepted"] as? Bool) == true { return .accepted }
+        case 404:
+            break
+        default:
+            return .unknown
+        }
+        // not accepted per the REST API: only "not accepted" if no node still holds it
+        if await NodePoolService.shared.getMempoolEntry(txId: txId) != nil { return .unknown }
+        return .notAccepted
+    }
+
+    /// `transactionOutcome`, where "not accepted" also needs a node (never the REST API alone) to
+    /// list every coin the transaction spent as still unspent: a transaction that landed spent them
+    /// all. Unknown coins or a REST-only read stay unknown (audit 2026-12-10-6 MO1).
+    static func provenOutcome(txId: String, spent: [String]?, address: String?) async -> TransactionOutcome {
+        let outcome = await transactionOutcome(txId: txId)
+        guard outcome == .notAccepted else { return outcome }
+        guard let spent, !spent.isEmpty, let address, !address.isEmpty else { return .unknown }
+        return await nodeListsUnspent(spent, at: address) == true ? .notAccepted : .unknown
+    }
+
+    /// Whether a node lists every one of `outpoints` ("txid:index") at `address` as unspent. Nil
+    /// when only the REST API answered or nothing did.
+    static func nodeListsUnspent(_ outpoints: [String], at address: String) async -> Bool? {
+        guard !outpoints.isEmpty,
+              let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]),
+              !read.fromRest else { return nil }
+        let listed = Set(read.utxos.map { "\($0.outpoint.transactionId.lowercased()):\($0.outpoint.index)" })
+        return outpoints.allSatisfy { listed.contains($0.lowercased()) }
+    }
+
+    // MARK: kUSDT trades still "Sending" (audit 2026-12-10-6 MO1)
+
+    /// The coins a kUSDT trade spent ("txid:index"), kept while it's "Sending", so it's only marked
+    /// failed when a node still lists them all unspent. By trade txid.
+    private static func trestlyInputsKey(account: String) -> String {
+        "kachat_swap_trestly_inputs_\(account)"
+    }
+
+    private static func loadTrestlyInputs(account: String) -> [String: [String]] {
+        guard let data = UserDefaults.standard.data(forKey: trestlyInputsKey(account: account)),
+              let decoded = try? JSONDecoder().decode([String: [String]].self, from: data) else { return [:] }
+        return decoded
+    }
+
+    private static func storeTrestlyInputs(_ inputs: [String: [String]], account: String) {
+        let key = trestlyInputsKey(account: account)
+        if inputs.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else if let data = try? JSONEncoder().encode(inputs) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
+    /// Notes a "Sending" trade's inputs for `owner`, keeping only trades still "Sending" there.
+    private static func noteTrestlyInputs(_ spent: [String], txid: String, owner: String, history: [SwapTransaction]) {
+        let sending = Set(history.filter { $0.isTrestly && $0.status.lowercased() == "sending" }.map(\.id))
+        var inputs = loadTrestlyInputs(account: owner).filter { sending.contains($0.key) }
+        if !spent.isEmpty, sending.contains(txid) { inputs[txid] = spent.map { $0.lowercased() } }
+        storeTrestlyInputs(inputs, account: owner)
+    }
+
+    /// A kUSDT trade's outcome, "not accepted" only when proven by its coins (`provenOutcome`).
+    private func trestlyOutcome(_ swap: SwapTransaction) async -> TransactionOutcome {
+        guard let account else { return .unknown }
+        return await Self.provenOutcome(txId: swap.id, spent: Self.loadTrestlyInputs(account: account)[swap.id],
+                                        address: swap.payinAddress)
+    }
+
+    /// A kUSDT swap still "Sending" an hour on whose transaction the network doesn't have: marked
+    /// failed, never "Sending" forever (audit 2026-12-10-5 L6), but only once a node still lists
+    /// every coin it spent; a trade with no coins noted stays "Sending" (audit 2026-12-10-6 MO1).
+    /// Run when Buy/Sell History shows.
+    func checkStuckTrestlySwaps() async {
+        guard let startedOn = account else { return }
+        let stuck = history.filter {
+            $0.isTrestly && $0.status.lowercased() == "sending" && Date().timeIntervalSince($0.createdAt) > 3600
+        }
+        for swap in stuck.prefix(5) {
+            let outcome = await trestlyOutcome(swap)
+            guard account == startedOn, let index = history.firstIndex(where: { $0.id == swap.id }),
+                  history[index].status.lowercased() == "sending" else { continue }
+            switch outcome {
+            case .accepted: history[index].status = "finished"
+            case .notAccepted: history[index].status = "failed"
+            case .unknown: continue
+            }
+            saveHistory()
+        }
     }
 
     /// A ChangeNOW status after which nothing more happens.
@@ -1381,8 +1769,8 @@ final class SwapService: ObservableObject {
         guard let address = WalletManager.shared.currentWallet?.publicAddress
                 .trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !address.isEmpty,
               let defaultPortfolioId = PortfolioManager.shared.portfolios.first?.id else { return [] }
-        let rows = PortfolioLedgerStore.load(walletAddress: address, defaultPortfolioId: defaultPortfolioId)
-        return Set(rows.compactMap(\.sourceTxId))
+        // the store's in-memory copy, its set worked out once per change (audit 2026-12-10 M12)
+        return PortfolioLedgerStore.sourceTxIds(walletAddress: address, defaultPortfolioId: defaultPortfolioId)
     }
 
     /// Moves on every Add to Portfolio of a swap: the screens showing "Added to Portfolio" read
@@ -1462,8 +1850,6 @@ final class SwapService: ObservableObject {
         if let legacy = defaults.data(forKey: legacyHistoryKey) {
             if defaults.data(forKey: historyKey(account: account)) == nil {
                 defaults.set(legacy, forKey: historyKey(account: account))
-                // counted again from the list now saved
-                defaults.removeObject(forKey: historyCountKey(account: account))
             }
             defaults.removeObject(forKey: legacyHistoryKey)
         }
@@ -1471,30 +1857,27 @@ final class SwapService: ObservableObject {
     }
 
     /// The account's saved list as it is, with no legacy migration (that's the service's start).
+    /// Entry by entry: one swap this build can't read no longer empties the list (audit 2026-12-10-3 M1).
     private static func decodedStoredHistory(account: String?) -> [SwapTransaction] {
-        guard let account, let data = UserDefaults.standard.data(forKey: historyKey(account: account)),
-              let decoded = try? JSONDecoder().decode([SwapTransaction].self, from: data) else {
-            return []
-        }
-        return decoded
+        guard let account else { return [] }
+        return SavedList.load(SwapTransaction.self, key: historyKey(account: account))?.items ?? []
     }
 
-    /// How many swaps an account's saved list holds, kept beside it so the Wallet card reads a
-    /// number, not the whole list (audit 2026-12-01-2 L36).
+    /// The count older builds kept beside the list and read for the Wallet card: written again on
+    /// every save so a downgrade shows the right number (audit 2026-12-10-5 L2), removed with the account.
     private static func historyCountKey(account: String) -> String {
         "kachat_swap_history_count_\(account)"
     }
 
-    /// An account's list saved, with its count.
+    /// An account's list saved. Entries saved before that this build can't read are written back as they were, read
+    /// again from what's saved so no caller has to carry them (audit 2026-12-10-3 M1).
     private static func storeHistory(_ list: [SwapTransaction], account: String) {
-        guard let data = try? JSONEncoder().encode(list) else { return }
-        UserDefaults.standard.set(data, forKey: historyKey(account: account))
-        UserDefaults.standard.set(list.count, forKey: historyCountKey(account: account))
+        let key = historyKey(account: account)
+        let unreadable = SavedList.load(SwapTransaction.self, key: key)?.unreadable ?? []
+        if SavedList.save(list, keeping: unreadable, key: key) {
+            UserDefaults.standard.set(list.count + unreadable.count, forKey: historyCountKey(account: account))
+        }
     }
-
-    /// The swap ids last saved: the Wallet card is told only when they change (a swap added or
-    /// deleted), never on a status refresh (L36).
-    private var savedIds: [String] = []
 
     private func saveHistory() {
         history.sort { $0.createdAt > $1.createdAt }
@@ -1505,34 +1888,6 @@ final class SwapService: ObservableObject {
         #endif
         guard let account else { return }
         Self.storeHistory(stored, account: account)
-        let ids = stored.map(\.id)
-        guard ids != savedIds else { return }
-        savedIds = ids
-        NotificationCenter.default.post(name: Self.historyDidChange, object: nil)
-    }
-
-    /// Buy/Sell History changed (a swap added or deleted): the Wallet card's count.
-    static let historyDidChange = Notification.Name("SwapService.historyDidChange")
-
-    /// How many swaps the signed-in account's Buy/Sell History holds, read from the count saved
-    /// beside it (the list decoded once if there's none yet, with no legacy migration: L36), so
-    /// the Wallet card can show it without starting the service (whose start holds a fresh
-    /// payout address).
-    static func savedHistoryCount() -> Int {
-        guard let account = currentAccount else { return 0 }
-        var count: Int
-        if let saved = UserDefaults.standard.object(forKey: historyCountKey(account: account)) as? Int {
-            count = saved
-        } else {
-            count = decodedStoredHistory(account: account).count
-            if UserDefaults.standard.data(forKey: historyKey(account: account)) != nil {
-                UserDefaults.standard.set(count, forKey: historyCountKey(account: account))
-            }
-        }
-        #if DEBUG
-        if debugKusdtSwap(account: account) != nil { count += 1 }
-        #endif
-        return count
     }
 
     /// An exchange created for an account that is no longer the open one: into its stored list.
@@ -1544,12 +1899,54 @@ final class SwapService: ObservableObject {
         storeHistory(list, account: account)
     }
 
+    /// A sale's From address as saved (audit 2026-12-10-4 L5).
+    private struct StoredSaleSource: Codable {
+        let label: String
+        let address: String
+        let spendingIndex: Int?
+    }
+
+    private static func saleSourcesKey(account: String) -> String {
+        "kachat_swap_sale_sources_\(account)"
+    }
+
+    private static func storeSaleSources(_ sources: [String: TrestlyTarget], account: String) {
+        let stored = sources.mapValues { StoredSaleSource(label: $0.label, address: $0.address, spendingIndex: $0.spendingIndex) }
+        if stored.isEmpty {
+            UserDefaults.standard.removeObject(forKey: saleSourcesKey(account: account))
+        } else if let data = try? JSONEncoder().encode(stored) {
+            UserDefaults.standard.set(data, forKey: saleSourcesKey(account: account))
+        }
+    }
+
+    /// The open account's saved sale sources, only for swaps still in its history.
+    private func restoreSaleSources() {
+        restoringSaleSources = true
+        defer { restoringSaleSources = false }
+        guard let account,
+              let data = UserDefaults.standard.data(forKey: Self.saleSourcesKey(account: account)),
+              let stored = try? JSONDecoder().decode([String: StoredSaleSource].self, from: data) else {
+            sellSourceBySwapId = [:]
+            return
+        }
+        let ids = Set(history.map(\.id))
+        var sources: [String: TrestlyTarget] = [:]
+        for (id, source) in stored where ids.contains(id) {
+            sources[id] = TrestlyTarget(label: source.label, address: source.address, spendingIndex: source.spendingIndex)
+        }
+        sellSourceBySwapId = sources
+    }
+
     /// The account is being removed (`WalletManager.removeLocalData`): its swap history and its
     /// accepted agreements, every version (audit 2026-11-24 #5).
     static func removeAllData(forWalletAddress address: String) {
         let account = address.lowercased()
+        UserDefaults.standard.removeObject(forKey: saleSourcesKey(account: account))
         UserDefaults.standard.removeObject(forKey: historyKey(account: account))
+        UserDefaults.standard.removeObject(forKey: historyKey(account: account) + "_unreadable")
         UserDefaults.standard.removeObject(forKey: historyCountKey(account: account))
+        UserDefaults.standard.removeObject(forKey: unconfirmedDepositsKey(account: account))
+        UserDefaults.standard.removeObject(forKey: trestlyInputsKey(account: account))
         for version in 1...agreementsVersion {
             UserDefaults.standard.removeObject(forKey: agreementsStorageKey(version: version, account: account))
         }

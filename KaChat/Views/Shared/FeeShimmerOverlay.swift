@@ -21,9 +21,10 @@ struct FeeShimmerOverlay: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.0),
-                                Color.white.opacity(0.22),
-                                Color.white.opacity(0.0)
+                                // the text's colour, so it shows on white too (audit 2026-12-10-2 L14)
+                                Color.primary.opacity(0.0),
+                                Color.primary.opacity(0.12),
+                                Color.primary.opacity(0.0)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing

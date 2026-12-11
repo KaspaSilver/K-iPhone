@@ -62,14 +62,8 @@ struct NFCCardBackupView: View {
                     }
                 }
             }
-            .alert("NFC Card", isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )) {
-                Button("OK") { errorMessage = nil }
-            } message: {
-                Text(errorMessage ?? "")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelNotice("NFC Card", $errorMessage)
             // the app's panel (L18; system dialogs before)
             .panelQuestion("Erase the backup on this card?", note: "This can't be undone.",
                            isPresented: $showEraseConfirmation, choices: [

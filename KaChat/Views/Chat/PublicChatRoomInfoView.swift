@@ -94,7 +94,7 @@ struct PublicChatRoomInfoView: View {
                 }
                 if let joined = channel?.joinedAt {
                     LabeledContent("Joined") {
-                        Text(joined.formatted(date: .abbreviated, time: .omitted))
+                        Text(joined.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted).locale(AppLocalization.locale)))
                     }
                 }
             } footer: {
@@ -109,12 +109,12 @@ struct PublicChatRoomInfoView: View {
                 LabeledContent("People who posted") { Text("\(participantCount)") }
                 if let latest = latestMessageDate {
                     LabeledContent("Latest") {
-                        Text(latest.formatted(date: .abbreviated, time: .shortened))
+                        Text(latest.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale)))
                     }
                 }
                 if let oldest = oldestMessageDate {
                     LabeledContent("Oldest held") {
-                        Text(oldest.formatted(date: .abbreviated, time: .shortened))
+                        Text(oldest.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale)))
                     }
                 }
                 // never removed for their age (owner, 2026-12-02)

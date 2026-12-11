@@ -166,14 +166,4 @@ final class PortfolioManager: ObservableObject {
         PortfolioLedgerStore.savePortfolios(portfolios, walletAddress: activeWalletAddress)
         savedPortfolios = portfolios
     }
-
-    /// Permanently deletes this wallet's portfolio list (and, via the ledger store, every
-    /// portfolio's transactions), used when a saved account is removed from the device entirely.
-    /// Mirrors ColdStorageManager.clearAllLocalData.
-    func clearAllLocalData() {
-        PortfolioLedgerStore.clearAllLocalData(walletAddress: activeWalletAddress)
-        portfolios = []
-        savedPortfolios = []
-        activePortfolioId = nil
-    }
 }

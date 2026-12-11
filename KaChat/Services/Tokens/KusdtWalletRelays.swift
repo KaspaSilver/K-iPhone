@@ -11,10 +11,10 @@ import WebKit
 @MainActor
 final class KusdtNetRelay: NSObject, WKScriptMessageHandlerWithReply {
     private nonisolated static let resolverHost = try! NSRegularExpression(pattern: "^[a-z0-9-]+\\.kaspa\\.(stream|red|green|blue)$")
-    private static let maxBytes = 4 * 1024 * 1024
+    private nonisolated static let maxBytes = 4 * 1024 * 1024
     private static let maxRequestBytes = 64 * 1024
 
-    private static let session: URLSession = {
+    private nonisolated static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 30
@@ -67,15 +67,10 @@ final class KusdtNetRelay: NSObject, WKScriptMessageHandlerWithReply {
             request.httpBody = Data(payload.utf8)
         }
         do {
-            let (bytes, response) = try await Self.session.bytes(for: request)
-            guard let http = response as? HTTPURLResponse else { return (["error": "no answer"], nil) }
-            if http.expectedContentLength > Int64(Self.maxBytes) { return (["error": "answer too long"], nil) }
-            // read up to the cap and no further, whatever the server says its length is
-            var data = Data()
-            data.reserveCapacity(max(0, min(Int(http.expectedContentLength), Self.maxBytes)))
-            for try await byte in bytes {
-                data.append(byte)
-                if data.count > Self.maxBytes { return (["error": "answer too long"], nil) }
+            let answer = try await Self.fetch(request)
+            guard case .body(let http, let data) = answer else {
+                if case .tooLong = answer { return (["error": "answer too long"], nil) }
+                return (["error": "no answer"], nil)
             }
             var headers: [String: String] = ["content-length": String(data.count)]
             if let type = http.value(forHTTPHeaderField: "Content-Type") { headers["content-type"] = type }
@@ -84,6 +79,35 @@ final class KusdtNetRelay: NSObject, WKScriptMessageHandlerWithReply {
         } catch {
             return (["error": error.localizedDescription], nil)
         }
+    }
+
+    private enum Answer {
+        case noAnswer
+        case tooLong
+        case body(HTTPURLResponse, Data)
+    }
+
+    /// Reads the answer off the main actor, up to the cap and no further, whatever the server says its length is
+    /// (audit 2026-12-10 L6: it was read a byte at a time on the main actor).
+    private nonisolated static func fetch(_ request: URLRequest) async throws -> Answer {
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else { return .noAnswer }
+        if http.expectedContentLength > Int64(maxBytes) { return .tooLong }
+        var data = Data()
+        data.reserveCapacity(max(0, min(Int(http.expectedContentLength), maxBytes)))
+        var chunk = [UInt8]()
+        chunk.reserveCapacity(64 * 1024)
+        for try await byte in bytes {
+            chunk.append(byte)
+            if chunk.count == 64 * 1024 {
+                data.append(contentsOf: chunk)
+                chunk.removeAll(keepingCapacity: true)
+                if data.count > maxBytes { return .tooLong }
+            }
+        }
+        data.append(contentsOf: chunk)
+        if data.count > maxBytes { return .tooLong }
+        return .body(http, data)
     }
 }
 

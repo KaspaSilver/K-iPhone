@@ -22,6 +22,9 @@ enum TrestlyTrade {
         let fee: Any?
         /// The account signed in when the trade started (its history gets it).
         var account: String? = nil
+        /// The coins it spent ("txid:index"): a trade still "Sending" is only marked failed while a
+        /// node lists them all unspent (audit 2026-12-10-6 MO1).
+        var inputs: [String] = []
     }
 
     /// K's network as Trestly's code names it.
@@ -32,7 +35,7 @@ enum TrestlyTrade {
     /// The address's side of a request to Trestly's code (no key: that is added only on Approve).
     static func wallet(for target: TrestlyTarget) throws -> [String: Any] {
         guard let owner = Kusdt.schnorrOwner(of: target.address) else {
-            throw ProviderError(code: Code.failed, message: "K can't trade from this kind of address.")
+            throw ProviderError(code: Code.failed, message: AppLocalization.string("K can't trade from this kind of address."))
         }
         return [
             "network": networkName,
@@ -43,8 +46,9 @@ enum TrestlyTrade {
     }
 
     /// Trestly's `prepare` alone: the quote and its checks, nothing signed or sent.
+    /// Held to `KusdtCore.quoteLimit` (20 s in all), not the trade's 90 s.
     static func prepare(method: String, params: Any?, target: TrestlyTarget) async throws -> [String: Any] {
-        try await walletCall("prepare", ["method": method, "params": params ?? NSNull(), "wallet": try wallet(for: target)])
+        try await walletCall("prepare", ["method": method, "params": params ?? NSNull(), "wallet": try wallet(for: target)], quote: true)
     }
 
     /// The whole trade. `ask` shows the approval and answers Approve (true) or Decline; `isClosed`
@@ -55,7 +59,10 @@ enum TrestlyTrade {
                     isClosed: () -> Bool = { false }) async throws -> Done {
         let startAccount = WalletManager.shared.currentWallet?.publicAddress.lowercased()
         if let minutes = await heldMinutes(for: target.address) {
-            throw ProviderError(code: Code.busy, message: "Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about \(minutes) min.")
+            // translated, minutes as a number (audit 2026-12-10-5 M11)
+            throw ProviderError(code: Code.busy, message: String(
+                format: AppLocalization.string("Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min."),
+                locale: AppLocalization.locale, Int64(minutes)))
         }
         // a coin a scheduled post holds is never offered to the trade (audit 2026-12-01 M3):
         // refused before the approval is even shown
@@ -68,7 +75,7 @@ enum TrestlyTrade {
         while true {
             let approved = await ask(TrestlyApproval(method: method, prepared: prepared, seen: seen, from: target.label, native: native))
             guard approved, !isClosed() else {
-                throw ProviderError(code: Code.rejected, message: "You declined in K. Nothing was sent.")
+                throw ProviderError(code: Code.rejected, message: AppLocalization.string("You declined in K. Nothing was sent."))
             }
 
             // the address's coins as they were before the trade: if it gives no answer, these are
@@ -77,11 +84,11 @@ enum TrestlyTrade {
             // still going out is let settle first (M3).
             let coinsBefore = try await coinsClearOfK(address: target.address, settleHeld: true)
             guard !isClosed() else {
-                throw ProviderError(code: Code.rejected, message: "You declined in K. Nothing was sent.")
+                throw ProviderError(code: Code.rejected, message: AppLocalization.string("You declined in K. Nothing was sent."))
             }
 
             guard var secret = target.spendingIndex.map({ WalletManager.shared.spendingPrivateKey(at: $0) }) ?? WalletManager.shared.getPrivateKey() else {
-                throw ProviderError(code: Code.failed, message: "K couldn't unlock this address's key.")
+                throw ProviderError(code: Code.failed, message: AppLocalization.string("K couldn't unlock this address's key."))
             }
             // The key must be this address's own: a target picked on another account (the
             // account switched while Swap kept it) would pair this account's key with the other
@@ -141,7 +148,7 @@ enum TrestlyTrade {
                 continue
             }
             guard let result = done["result"] as? [String: Any] else {
-                throw ProviderError(code: Code.failed, message: "Trestly's pool code gave no result.")
+                throw ProviderError(code: Code.failed, message: AppLocalization.string("Trestly's pool code gave no result."))
             }
             if let txid = result["txid"] as? String {
                 AddressActivityNotifier.shared.markOwnTransaction(txid)
@@ -153,7 +160,7 @@ enum TrestlyTrade {
                     await TokenWallet.shared.refresh()
                 }
             }
-            return Done(result: result, prepared: prepared, fee: done["fee"], account: startAccount)
+            return Done(result: result, prepared: prepared, fee: done["fee"], account: startAccount, inputs: spent)
         }
     }
 
@@ -183,7 +190,7 @@ enum TrestlyTrade {
         // and in Buy/Sell History, with the ChangeNOW swaps (owner, 2026-11-27)
         SwapService.shared.recordKusdtSwap(txid: txid, bought: bought, amountIn: amountIn,
                                            amountOut: amountOut, address: target.address,
-                                           confirmed: confirmed, forAccount: done.account)
+                                           confirmed: confirmed, forAccount: done.account, spent: done.inputs)
         return text
     }
 
@@ -276,10 +283,12 @@ enum TrestlyTrade {
     }
 
     /// One call into Trestly's code; its refusal becomes the provider's error (their message, their code).
-    static func walletCall(_ function: String, _ request: [String: Any]) async throws -> [String: Any] {
+    static func walletCall(_ function: String, _ request: [String: Any], quote: Bool = false) async throws -> [String: Any] {
         let answer: [String: Any]
         do {
-            answer = try await KusdtCore.shared.wallet(function, request: request)
+            answer = quote
+                ? try await KusdtCore.shared.quote(request: request)
+                : try await KusdtCore.shared.wallet(function, request: request)
         } catch KusdtCore.CoreError.maybeSent(let why) {
             throw ProviderError(code: Code.failed, message: maybeSentMessage(why), maybeSent: true)
         } catch {
@@ -287,10 +296,13 @@ enum TrestlyTrade {
         }
         if let message = answer["error"] as? String {
             let code = (answer["code"] as? NSNumber)?.intValue ?? Code.failed
+            // Trestly's code speaks English and its own terms: the raw text is logged, and a
+            // translated sentence is shown (audit 2026-12-10-5 M11)
+            AppLog.log("[Trestly] %@ refused (%d): %@", function, code, String(message.prefix(300)))
             if answer["maybeSent"] as? Bool == true {
-                throw ProviderError(code: code, message: maybeSentMessage(message), maybeSent: true)
+                throw ProviderError(code: code, message: maybeSentMessage(AppLocalization.string("Trestly's pool code stopped before saying whether the trade went out.")), maybeSent: true)
             }
-            throw ProviderError(code: code, message: message)
+            throw ProviderError(code: code, message: AppLocalization.string("Trestly's pool couldn't do this trade. Nothing was sent."))
         }
         return answer
     }

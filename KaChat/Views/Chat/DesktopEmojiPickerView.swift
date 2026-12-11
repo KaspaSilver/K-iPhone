@@ -79,7 +79,9 @@ struct DesktopEmojiPickerView: View {
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(category.title))
+                // translated, and which one is showing (audit 2026-12-10-3 L11)
+                .accessibilityLabel(AppLocalization.string(category.title))
+                .accessibilityAddTraits(selectedCategory == category ? .isSelected : [])
             }
         }
     }
@@ -101,6 +103,7 @@ struct DesktopEmojiPickerView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.string("Clear"))
             }
         }
         .padding(.horizontal, 10)

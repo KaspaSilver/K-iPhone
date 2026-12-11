@@ -209,6 +209,8 @@ final class WalletManager: ObservableObject {
     private let balanceCachePrefix = "kachat_balance_cache_"
     private let logoutFlagKey = "kachat_session_logged_out"
     private let savedAccountsKey = "kachat_saved_accounts"
+    /// Saved accounts this build couldn't read, written back unchanged (audit 2026-12-10-3 M1).
+    private var unreadableSavedAccounts: [Data] = []
 
     private init() {
         LaunchTrace.startWatchdog()
@@ -220,7 +222,10 @@ final class WalletManager: ObservableObject {
         LaunchTrace.mark("UserDefaults trimmed")
         savedAccounts = loadSavedAccountsFromStorage()
         hasStoredWallet = !savedAccounts.isEmpty
+        // a Secure Enclave decrypt on the launch path, for a log line only (audit 2026-12-10-4 H1)
+        #if DEBUG
         logPrivateKeyStorageStatus()
+        #endif
         Task {
             await loadWallet()
         }
@@ -314,13 +319,17 @@ final class WalletManager: ObservableObject {
                 UserDefaults.standard.removeObject(forKey: logoutFlagKey)
                 isLoggedOut = false
                 LaunchTrace.mark("loadWallet: key material check")
+                // The active slot's key and words, read once and passed along: each read is a Secure
+                // Enclave decrypt on the main actor before the first screen (audit 2026-12-10-4 H1).
+                var material = readActiveKeyMaterial()
                 // A readable snapshot of this account (filed on this phone) puts its keys back
                 // first: the recovery screen is only for keys that are really gone, and its
                 // Remove would erase a snapshot that could still have restored them.
-                if case .missing = keychainService.keyMaterialStatus() {
+                if case .missing = material.status {
                     switch restoreKeysFromSnapshot(for: wallet) {
                     case .restored:
-                        break
+                        // the slot was just written: read what's there now
+                        material = readActiveKeyMaterial()
                     case .absent:
                         // The record survived but the keys did not (an iPhone restore, typically).
                         // Opening the app with an address that cannot sign or decrypt looked like a
@@ -346,10 +355,10 @@ final class WalletManager: ObservableObject {
                 }
                 walletNeedingKeyRecovery = nil
                 LaunchTrace.mark("loadWallet: reconcile")
-                let canonicalWallet = walletOnCurrentNetwork(reconcileWalletWithLocalKeyMaterialIfNeeded(wallet))
+                let canonicalWallet = walletOnCurrentNetwork(reconcileWalletWithLocalKeyMaterialIfNeeded(wallet, material: &material))
                 updateSavedAccounts(from: canonicalWallet)
                 LaunchTrace.mark("loadWallet: snapshot keys")
-                snapshotStoredWalletIfPossible()
+                snapshotStoredWalletIfPossible(material: material)
                 LaunchTrace.mark("loadWallet: snapshot done")
                 var updated = canonicalWallet
                 if let cached = loadCachedBalance(for: canonicalWallet.publicAddress) {
@@ -358,8 +367,15 @@ final class WalletManager: ObservableObject {
                 self.currentWallet = updated
                 migrateSpendingBoundsIfNeeded()
                 ContactsManager.shared.setActiveWalletAddress(canonicalWallet.publicAddress)
-                // reading the key is what lets the chat list snapshot below open (`cachedPrivateKey`)
+                // reading the key is what lets the chat list snapshot below open (`cachedPrivateKey`):
+                // the one read above, when it is this account's key (audit 2026-12-10-4 H1)
+                if let key = material.privateKey, let keyPublicKey = material.privateKeyPublicKey,
+                   keyPublicKey == canonicalWallet.publicKey {
+                    cachedPrivateKey = (canonicalWallet.publicAddress, key)
+                }
                 _ = getPrivateKey()
+                // a "Not confirmed" send's coins still lead this account's picks after a relaunch (audit 2026-12-10-6 MO5)
+                ChatService.shared.loadUnknownOutcomeMarks(for: canonicalWallet.publicAddress)
                 ChatService.shared.loadChatListSnapshot(for: canonicalWallet.publicAddress)
                 SharedDataManager.syncWalletAddressForExtension()
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
@@ -383,6 +399,9 @@ final class WalletManager: ObservableObject {
                 await ChatService.shared.loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
                 LaunchTrace.mark("loadWallet: done")
                 Task { _ = try? await refreshBalance(force: true) }
+                // this account's .kachat claims, loaded and driven: an in-app sign-in fires no scenePhase .active
+                // (audit 2026-12-10-5 M3)
+                if currentWallet != nil { KachatNamesActions.shared.resume() }
                 return
             }
 
@@ -436,10 +455,12 @@ final class WalletManager: ObservableObject {
         // Marked inside the import, before the keys are saved, so an app killed mid-create
         // can't leave an account that is never owed its backup.
         let wallet = try await importWallet(from: sp, alias: alias, owesBackup: true)
-        // new words: no gift or waiting period of theirs to look for
-        UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(wallet.publicAddress))
-        UserDefaults.standard.set(true, forKey: WaitingPeriodManager.lookedKey(wallet.publicAddress))
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: InviteManager.lookedKey(wallet.publicAddress))
+        // new words: no gift or waiting period of theirs to look for, on either network (audit 2026-12-10-5 L3)
+        for variant in Self.accountAddressVariants(wallet.publicAddress) {
+            UserDefaults.standard.set(true, forKey: KaspaGiftManager.lookedKey(variant))
+            UserDefaults.standard.set(true, forKey: WaitingPeriodManager.lookedKey(variant))
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: InviteManager.lookedKey(variant))
+        }
         return wallet
     }
 
@@ -559,6 +580,8 @@ final class WalletManager: ObservableObject {
         isLoggedOut = false
         UserDefaults.standard.removeObject(forKey: logoutFlagKey)
         ContactsManager.shared.setActiveWalletAddress(wallet.publicAddress)
+        // this account's "Not confirmed" coin marks, in place of the last account's (audit 2026-12-10-6 MO5)
+        ChatService.shared.loadUnknownOutcomeMarks(for: wallet.publicAddress)
         // Switch MessageStore to this wallet's store FIRST
         // This must happen before resetForNewWallet() to avoid clearing the wrong store
         await MessageStore.shared.setCurrentWallet(wallet.publicAddress)
@@ -575,6 +598,8 @@ final class WalletManager: ObservableObject {
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
         SharedDataManager.setPrivateKeyAvailable(true)
 
+        // the last account's share-sheet suggestions don't stay for this one (audit 2026-12-10-4 L3)
+        if isSwitchingAccount { Self.forgetShareSuggestions() }
         // Reset chat and contacts data when importing a new/different wallet
         // This ensures lastPollTime=0 so all historical messages are fetched
         if isNewAccount {
@@ -603,6 +628,8 @@ final class WalletManager: ObservableObject {
         ChatService.shared.startPolling()
 
         Task { _ = try? await refreshBalance(force: true) }
+        // this account's .kachat claims, loaded and driven (audit 2026-12-10-5 M3)
+        if currentWallet != nil { KachatNamesActions.shared.resume() }
         return wallet
     }
 
@@ -630,6 +657,12 @@ final class WalletManager: ObservableObject {
         return wallet
     }
 
+    /// The people iOS's share sheet suggests, from the messages K donated (`INInteraction`): every account's, since
+    /// they aren't filed per account (audit 2026-12-10-4 L3).
+    static func forgetShareSuggestions() {
+        INInteraction.deleteAll { _ in }
+    }
+
     /// Logs out the active session while preserving locally stored wallet and message data.
     func logout() async {
         guard let wallet = currentWallet, !isLoggingOut else { return }
@@ -650,6 +683,9 @@ final class WalletManager: ObservableObject {
         // must not find them, and a banner's Reply would send from that account.
         ChatService.shared.discardDrafts(forWallet: wallet.publicAddress)
         Self.clearNotificationsForSignedOutAccount()
+        // the share sheet's suggestions name who this account wrote to: they don't stay for the next one, on Log Out
+        // and every switch (which logs out first) (audit 2026-12-10-4 L3)
+        Self.forgetShareSuggestions()
         PendingRoutes.clearForSignOut()
         resetInMemoryChatStateForAccountSwitch()
 
@@ -657,6 +693,10 @@ final class WalletManager: ObservableObject {
         currentWallet = nil
         cachedPrivateKey = nil
         Self.resetCovenants()
+        // the .kachat claims on screen and their driver are this account's; the next one loads its own
+        // (audit 2026-12-10-5 M3), and the profiles it opened don't open lookups for the next (L3)
+        KachatNamesActions.shared.resetForSignOut()
+        KachatSocialImageResolver.shared.forgetOpenedProfiles()
         // signed in means the keys were here: Log Out goes to the sign-in screen, never to a
         // recovery screen left from before
         walletNeedingKeyRecovery = nil
@@ -841,6 +881,11 @@ final class WalletManager: ObservableObject {
             return
         }
 
+        // Posts' and kUSDT's polls, and the .kachat claims' driver, stop first: the account is still the current one through
+        // the awaits below, and they'd write back what's being removed (audit 2026-12-10-5 L3)
+        KaPostsNotificationService.shared.stop()
+        TokenWallet.shared.stopPolling()
+        KachatNamesActions.shared.resetForSignOut()
         await PushNotificationManager.shared.unregister()
         ChatService.shared.stopPolling()
         // Decrypted banners would outlive the account, and Reply on one sends from whichever
@@ -867,6 +912,14 @@ final class WalletManager: ObservableObject {
         } catch {
             self.error = .keychainError(error.localizedDescription)
             await loadWallet(force: false)
+            // The account is still signed in: what was stopped above for the removal starts again, as signing in
+            // would (loadWallet only resumes the .kachat claims) (audit 2026-12-10-6 R9).
+            if currentWallet != nil {
+                ChatService.shared.startPolling()
+                TokenWallet.shared.startPolling()
+                KaPostsNotificationService.shared.start()
+                PushNotificationManager.shared.refreshRegistrationIfNeeded()
+            }
             return
         }
 
@@ -906,7 +959,9 @@ final class WalletManager: ObservableObject {
             SavedAccountAvatars.shared.remove(publicKey: publicKey)
         }
         // who it wrote to, as iOS's share sheet suggests them; the other accounts' come back as they write
-        INInteraction.deleteAll { _ in }
+        Self.forgetShareSuggestions()
+        // the diagnostics log (txids, room names, node addresses) goes with it (audit 2026-12-10-4 L3)
+        CrashCapture.removeAll()
         // the push extension's list of gift and invite links, and a gift request still waiting its turn (audit 2026-12-05-2 L11)
         GiftLinkWatch.forget(owners: Set(addressesHoldingLocalData(ofAccount: address)
             .flatMap { Self.accountAddressVariants($0) }.map { $0.lowercased() }))
@@ -952,6 +1007,8 @@ final class WalletManager: ObservableObject {
                 // blocks (with tips from, held posts and bookmarks), and the rooms' own file
                 KaPostsDraftStore.shared.deleteDrafts(forWalletAddress: variant)
                 KaPostsNotificationCenter.removeAllData(forWalletAddress: variant)
+                // the bell poll's cursor and seen-ids list (audit 2026-12-10-5 L2, L3)
+                KaPostsNotificationService.removeSeenState(forWallet: variant)
                 KaPostsFollowStore.removeAllData(forWalletAddress: variant)
                 KaPostsModerationStore.removeAllData(forWalletAddress: variant)
                 await PublicChatStore.shared.destroyLocalStore(forWallet: variant)
@@ -987,6 +1044,7 @@ final class WalletManager: ObservableObject {
                 for key in [
                     "kachat_notice_bubbles_\(lowered)",
                     "kachat_unsent_payment_notices.\(lowered)",
+                    "kachat_unsent_payment_notices.\(lowered)_unreadable",
                     "kachat_group_photos_\(variant)",
                     "kachat_group_photo_bt_\(variant)",
                     "kachat_group_tombstones_\(variant)",
@@ -994,12 +1052,22 @@ final class WalletManager: ObservableObject {
                     "kachat_tn10_faucet_claimed_\(lowered)",
                     // token payment bubbles (`ChatService.tokenBubblesKey`)
                     ChatService.tokenBubblesKey(wallet: variant),
+                    // a "Not confirmed" send's coin marks (audit 2026-12-10-6 MO5)
+                    ChatService.unknownOutcomeKey(wallet: variant),
+                    // messages shown before their sender was checked, the first version's forged marks
+                    // (no longer used) and the sixth pass's old re-read hints (audit 2026-12-10-7 review)
+                    UnverifiedSenders.defaultsKey(account: variant),
+                    UnverifiedSenders.forgedKey(account: variant),
+                    UnverifiedSenders.legacyHintsKey(account: variant),
                     KaspaGiftManager.givenKey(variant),
                     KaspaGiftManager.overKey(variant),
                     KaspaGiftManager.openedKey(variant),
                     KaspaGiftManager.lookedKey(variant),
                     KaspaGiftManager.unnotedKey(variant),
                     InviteManager.madeKey(variant),
+                    // lists set aside unreadable (`SavedList`, audit 2026-12-10-3 M1)
+                    KaspaGiftManager.givenKey(variant) + "_unreadable",
+                    InviteManager.madeKey(variant) + "_unreadable",
                     InviteManager.overKey(variant),
                     InviteManager.openedKey(variant),
                     InviteManager.lookedKey(variant),
@@ -1045,7 +1113,17 @@ final class WalletManager: ObservableObject {
                     // rooms' rows indexed late, still unread (`noteLateUnread`, audit 2026-11-29)
                     "kachat_broadcast_late_unread_\(lowered)",
                     "kachat_broadcast_manual_unread_\(lowered)",
-                    "kaposts_broadcast_default_bells_\(lowered)"
+                    "kaposts_broadcast_default_bells_\(lowered)",
+                    // the starter tips' Don't Show Again and last showing (`StarterTips`, audit 2026-12-10-4 L3)
+                    "kachat_tip_never_username_\(lowered)",
+                    "kachat_tip_shown_username_\(lowered)",
+                    "kachat_tip_never_public_chats_\(lowered)",
+                    "kachat_tip_shown_public_chats_\(lowered)",
+                    // KNS reveals set aside unreadable: `removeSpendingData` matches only keys ending in the address
+                    // (audit 2026-12-10-4 L3)
+                    KNSRevealRecovery.setAsideKey(variant),
+                    // a launch's note that this account's snapshot matched its keys (a hash only)
+                    Self.launchKeysCheckedKey(variant)
                 ] {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
@@ -1180,14 +1258,14 @@ final class WalletManager: ObservableObject {
     enum ArbitraryMessageSigningMode {
         /// Kaspa wallet-compatible personal message signing:
         /// schnorr_sign(blake2b-256(key="PersonalMessageSigningHash", msg=utf8(message))).
+        /// The only mode: the raw-byte and SHA-256 modes (raw was the default) could sign anything with the chatting
+        /// key, a transaction's sighash included, and no caller used them (audit 2026-12-10-3 L17).
         case kaspaPersonalMessage
-        case rawUTF8
-        case sha256Digest
     }
 
     func signArbitraryMessage(
         _ message: String,
-        mode: ArbitraryMessageSigningMode = .rawUTF8
+        mode: ArbitraryMessageSigningMode
     ) throws -> String {
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -1206,12 +1284,6 @@ final class WalletManager: ObservableObject {
                 key: "PersonalMessageSigningHash"
             )
             messageBytes = Array(digest)
-        case .rawUTF8:
-            // Keep bytes exactly as provided by caller (no normalization).
-            messageBytes = Array(message.utf8)
-        case .sha256Digest:
-            // Legacy mode used by some existing server integrations.
-            messageBytes = Array(SHA256.hash(data: Data(message.utf8)))
         }
 
         let key = try P256K.Schnorr.PrivateKey(dataRepresentation: privateKey)
@@ -1280,12 +1352,43 @@ final class WalletManager: ObservableObject {
         return networked
     }
 
-    private func reconcileWalletWithLocalKeyMaterialIfNeeded(_ wallet: Wallet) -> Wallet {
-        guard let localWallet = walletFromLocalKeyMaterial(alias: wallet.alias, createdAt: wallet.createdAt, storedAddress: wallet.publicAddress) else {
+    /// The active slot's private key and seed phrase as one launch read them, so nothing after it decrypts them
+    /// again (audit 2026-12-10-4 H1). A read that threw is noted apart from one that found nothing.
+    private struct ActiveKeyMaterial {
+        var privateKey: Data?
+        var seedPhrase: SeedPhrase?
+        var privateKeyError: String?
+        var seedError: String?
+        /// The public key (hex) of `privateKey`, once worked out.
+        var privateKeyPublicKey: String?
+        /// Whether `seedPhrase` derives `privateKey` for the account at `seedCheckedFor`; nil until checked.
+        var seedDerivesKey: Bool?
+        var seedCheckedFor: String?
+
+        /// What `KeychainService.keyMaterialStatus()` says, from these reads.
+        var status: KeychainService.KeyMaterialStatus {
+            if privateKey != nil { return .present }
+            if let privateKeyError { return .unavailable(privateKeyError) }
+            if seedPhrase != nil { return .present }
+            if let seedError { return .unavailable(seedError) }
+            return .missing
+        }
+    }
+
+    private func readActiveKeyMaterial() -> ActiveKeyMaterial {
+        var material = ActiveKeyMaterial()
+        do { material.privateKey = try keychainService.loadPrivateKey() } catch { material.privateKeyError = error.localizedDescription }
+        do { material.seedPhrase = try keychainService.loadSeedPhrase() } catch { material.seedError = error.localizedDescription }
+        return material
+    }
+
+    private func reconcileWalletWithLocalKeyMaterialIfNeeded(_ wallet: Wallet, material: inout ActiveKeyMaterial) -> Wallet {
+        guard let localWallet = walletFromLocalKeyMaterial(alias: wallet.alias, createdAt: wallet.createdAt,
+                                                           storedAddress: wallet.publicAddress, material: &material) else {
             return wallet
         }
         guard localWallet.publicKey != wallet.publicKey else {
-            repairActiveSeedIfItDoesNotDeriveStoredKey(for: wallet)
+            repairActiveSeedIfItDoesNotDeriveStoredKey(for: wallet, material: &material)
             return wallet
         }
 
@@ -1299,7 +1402,7 @@ final class WalletManager: ObservableObject {
         } catch {
             AppLog.log("[WalletManager] Failed to persist repaired wallet record: %@", error.localizedDescription)
         }
-        repairActiveSeedIfItDoesNotDeriveStoredKey(for: localWallet)
+        repairActiveSeedIfItDoesNotDeriveStoredKey(for: localWallet, material: &material)
         return localWallet
     }
 
@@ -1315,16 +1418,33 @@ final class WalletManager: ObservableObject {
     /// A kill between writing the seed and the private key leaves one account's key beside another
     /// account's seed in the active slot. The account's words come back from its own snapshot, and
     /// only when that seed provably derives the key in the slot; otherwise the slot is left alone.
-    private func repairActiveSeedIfItDoesNotDeriveStoredKey(for wallet: Wallet) {
-        guard let seedPhrase = try? keychainService.loadSeedPhrase(),
-              let privateKey = try? keychainService.loadPrivateKey(),
-              !seed(seedPhrase, derives: privateKey, forAccount: wallet.publicAddress) else { return }
+    ///
+    /// Kept on the launch path, not put off past the first frame (audit 2026-12-10-4 H1): when it repairs, the words it puts
+    /// back are what every spending address and key comes from, so nothing may run on the wrong words before it. It
+    /// costs a seed derivation only when the slot's words, key or derivation path changed since a launch last found them
+    /// matching (`launchKeysFingerprint`).
+    private func repairActiveSeedIfItDoesNotDeriveStoredKey(for wallet: Wallet, material: inout ActiveKeyMaterial) {
+        guard let seedPhrase = material.seedPhrase, let privateKey = material.privateKey else { return }
+        material.seedCheckedFor = wallet.publicAddress
+        // checked on an earlier launch with exactly these words, key, index and family
+        if UserDefaults.standard.string(forKey: Self.launchKeysCheckedKey(wallet.publicAddress))
+            == launchKeysFingerprint(address: wallet.publicAddress, seedPhrase: seedPhrase, privateKey: privateKey) {
+            material.seedDerivesKey = true
+            return
+        }
+        guard !seed(seedPhrase, derives: privateKey, forAccount: wallet.publicAddress) else {
+            material.seedDerivesKey = true
+            return
+        }
+        material.seedDerivesKey = false
         for address in Self.accountAddressVariants(wallet.publicAddress) {
             guard let snapshot = try? keychainService.loadAccountSnapshot(publicAddress: address),
                   snapshot.privateKey == privateKey,
                   seed(snapshot.seedPhrase, derives: privateKey, forAccount: wallet.publicAddress) else { continue }
             do {
                 try keychainService.saveSeedPhrase(snapshot.seedPhrase)
+                material.seedPhrase = snapshot.seedPhrase
+                material.seedDerivesKey = true
                 AppLog.log("%@", "[WalletManager] Active seed didn't derive the stored key; put back from this account's snapshot")
             } catch {
                 AppLog.log("[WalletManager] Failed to put the active seed back: %@", error.localizedDescription)
@@ -1337,14 +1457,17 @@ final class WalletManager: ObservableObject {
     /// - Parameter storedAddress: the keychain wallet record's address, used to look up its
     ///   persisted chatting-address index for the seed-fallback derivation. The private-key
     ///   branch needs no index - the stored key IS the chosen identity's key.
-    private func walletFromLocalKeyMaterial(alias: String, createdAt: Date, storedAddress: String?) -> Wallet? {
-        if let privateKey = try? keychainService.loadPrivateKey(),
+    ///   `material`: the slot's key and words as read once at launch (audit 2026-12-10-4 H1).
+    private func walletFromLocalKeyMaterial(alias: String, createdAt: Date, storedAddress: String?,
+                                            material: inout ActiveKeyMaterial) -> Wallet? {
+        if let privateKey = material.privateKey,
            let wallet = try? walletFromPrivateKey(privateKey, alias: alias, createdAt: createdAt) {
+            material.privateKeyPublicKey = wallet.publicKey
             return wallet
         }
         let chattingIndex = storedAddress.map { chattingAddressIndex(for: $0) } ?? 0
         let family = storedAddress.map { walletSourceFamily(for: $0) } ?? .kaspaStandard
-        if let seedPhrase = try? keychainService.loadSeedPhrase(),
+        if let seedPhrase = material.seedPhrase,
            let keyPair = try? deriveKeysFromSeed(seedPhrase, chattingIndex: UInt32(chattingIndex), family: family) {
             return Wallet(
                 publicAddress: keyPair.publicAddress,
@@ -1431,31 +1554,36 @@ final class WalletManager: ObservableObject {
     private func removeSavedAccountFromStorage(_ account: SavedAccountSummary) {
         savedAccounts.removeAll { Self.isSameAccount($0.publicAddress, account.publicAddress) }
         hasStoredWallet = !savedAccounts.isEmpty
-        if savedAccounts.isEmpty {
+        // entries this build can't read stay saved (audit 2026-12-10-3 M1)
+        if savedAccounts.isEmpty && unreadableSavedAccounts.isEmpty {
             UserDefaults.standard.removeObject(forKey: savedAccountsKey)
         } else {
             persistSavedAccountsToStorage()
         }
     }
 
+    /// Entry by entry. A list this build couldn't read was removed outright, losing every saved account's name; now an
+    /// unreadable entry is kept and written back unchanged, and a blob that isn't a list is copied aside first (audit
+    /// 2026-12-10-3 M1).
     private func loadSavedAccountsFromStorage() -> [SavedAccountSummary] {
-        guard let data = UserDefaults.standard.data(forKey: savedAccountsKey) else {
+        guard let saved = SavedList.load(SavedAccountSummary.self, key: savedAccountsKey) else {
+            unreadableSavedAccounts = []
             return []
         }
-        guard let decoded = try? JSONDecoder().decode([SavedAccountSummary].self, from: data) else {
-            UserDefaults.standard.removeObject(forKey: savedAccountsKey)
-            return []
-        }
-        return decoded
+        unreadableSavedAccounts = saved.unreadable
+        return saved.items
     }
 
     private func persistSavedAccountsToStorage() {
-        guard let data = try? JSONEncoder().encode(savedAccounts) else { return }
-        UserDefaults.standard.set(data, forKey: savedAccountsKey)
+        SavedList.save(savedAccounts, keeping: unreadableSavedAccounts, key: savedAccountsKey)
     }
 
     private static func resetCovenants() {
         CovenantKeys.reset()
+        // the spending and quantum chain nodes held a minute (audit 2026-12-10-2 L11)
+        DerivedNodeCache.reset()
+        // the card buy's Ethereum address is the account's too (audit 2026-12-10)
+        EthereumAccount.reset()
         WaitingPeriodManager.shared.reset()
         KaspaGiftManager.shared.reset()
         InviteManager.shared.reset()
@@ -1524,12 +1652,31 @@ final class WalletManager: ObservableObject {
         "kachat_account_added_at.\(address)"
     }
 
-    private func snapshotStoredWalletIfPossible() {
+    private func snapshotStoredWalletIfPossible(material: ActiveKeyMaterial) {
         do {
-            try snapshotStoredWallet(beforeReplacingWith: nil)
+            try snapshotStoredWallet(beforeReplacingWith: nil, material: material)
         } catch {
             AppLog.log("[WalletManager] Failed to snapshot current account: %@", error.localizedDescription)
         }
+    }
+
+    /// Where a launch notes that the active slot's keys were found matching and filed as this account's snapshot:
+    /// a hash, never the keys (audit 2026-12-10-4 H1).
+    static func launchKeysCheckedKey(_ address: String) -> String {
+        "kachat_launch_keys_checked_\(address.lowercased())"
+    }
+
+    /// A SHA-256 over the slot's words, passphrase and key, and the account's address, chatting index and family:
+    /// equal on a later launch only when none of them changed. Only this hash is saved (audit 2026-12-10-4 H1).
+    private func launchKeysFingerprint(address: String, seedPhrase: SeedPhrase, privateKey: Data) -> String {
+        var data = Data("kachat-launch-keys-v1".utf8)
+        for part in [address.lowercased(), String(chattingAddressIndex(for: address)), walletSourceFamily(for: address).rawValue,
+                     seedPhrase.words.joined(separator: " "), seedPhrase.passphrase ?? ""] {
+            data.append(Data(part.utf8))
+            data.append(0)
+        }
+        data.append(privateKey)
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Files the account in the active keychain slot as a snapshot and reads it back, before that
@@ -1537,29 +1684,54 @@ final class WalletManager: ObservableObject {
     /// doesn't read back intact: the caller must then leave the active slot alone, or that
     /// account's keys exist nowhere else. Nothing to protect (no stored keys, or the same
     /// account coming back) is not an error.
-    private func snapshotStoredWallet(beforeReplacingWith newAddress: String?) throws {
-        guard let wallet = try keychainService.loadWallet(),
-              let seedPhrase = try keychainService.loadSeedPhrase(),
-              let privateKey = try keychainService.loadPrivateKey() else {
-            return
+    /// `material`: the launch's one read of the slot (audit 2026-12-10-4 H1). Without it (before a switch or an import)
+    /// the slot is read here and the snapshot always written and read back, as before.
+    private func snapshotStoredWallet(beforeReplacingWith newAddress: String?, material: ActiveKeyMaterial? = nil) throws {
+        guard let wallet = try keychainService.loadWallet() else { return }
+        let seedPhrase: SeedPhrase
+        let privateKey: Data
+        if let material {
+            guard let readSeed = material.seedPhrase, let readKey = material.privateKey else { return }
+            seedPhrase = readSeed
+            privateKey = readKey
+        } else {
+            guard let readSeed = try keychainService.loadSeedPhrase(),
+                  let readKey = try keychainService.loadPrivateKey() else { return }
+            seedPhrase = readSeed
+            privateKey = readKey
         }
         if let newAddress, Self.isSameAccount(wallet.publicAddress, newAddress) { return }
+        let checkedKey = Self.launchKeysCheckedKey(wallet.publicAddress)
+        let fingerprint = launchKeysFingerprint(address: wallet.publicAddress, seedPhrase: seedPhrase, privateKey: privateKey)
+        // A launch with the same keys as the one that last filed and read back this snapshot, which is still there:
+        // nothing to rewrite (audit 2026-12-10-4 H1: two wraps, two writes and a read-back on every launch). Asked
+        // without decrypting it. Only at launch: before the slot is overwritten it is always written and read back.
+        if newAddress == nil, material != nil, UserDefaults.standard.string(forKey: checkedKey) == fingerprint,
+           (try? keychainService.hasAccountSnapshot(publicAddress: wallet.publicAddress)) == true {
+            return
+        }
+        // the repair's answer, when it was for this record's account; else worked out here
+        let checked = material.flatMap { $0.seedCheckedFor == wallet.publicAddress ? $0.seedDerivesKey : nil }
+        let seedDerivesKey = checked ?? seed(seedPhrase, derives: privateKey, forAccount: wallet.publicAddress)
         // A seed that doesn't derive this slot's key (a kill between writing the two) must not
         // replace a snapshot that can still be read: it may be the only copy of the right words.
         // Unreadable right now throws, and that replaces nothing either.
-        if !seed(seedPhrase, derives: privateKey, forAccount: wallet.publicAddress),
+        if !seedDerivesKey,
            let filed = try keychainService.loadAccountSnapshot(publicAddress: wallet.publicAddress) {
             guard newAddress == nil || filed.privateKey == privateKey else {
                 throw KasiaError.keychainError(AppLocalization.string("The current account's keys couldn't be backed up on this device, so nothing was changed. Try again."))
             }
             return
         }
+        UserDefaults.standard.removeObject(forKey: checkedKey)
         try keychainService.saveAccountSnapshot(wallet: wallet, seedPhrase: seedPhrase, privateKey: privateKey)
         guard let back = try keychainService.loadAccountSnapshot(publicAddress: wallet.publicAddress),
               back.privateKey == privateKey, back.seedPhrase.words == seedPhrase.words,
               back.seedPhrase.passphrase == seedPhrase.passphrase else {
             throw KasiaError.keychainError(AppLocalization.string("The current account's keys couldn't be backed up on this device, so nothing was changed. Try again."))
         }
+        // filed and read back intact, from words that derive the key: later launches can skip both
+        if seedDerivesKey { UserDefaults.standard.set(fingerprint, forKey: checkedKey) }
     }
 
     /// True only when the chatting-address balance is a CONFIRMED zero. `balanceSompi` is `nil`
@@ -1810,6 +1982,7 @@ final class WalletManager: ObservableObject {
         return Data(result)
     }
 
+    #if DEBUG
     private func logPrivateKeyStorageStatus() {
         let preStatus = keychainService.privateKeyStorageStatus()
         AppLog.log("[WalletManager] Private key storage (pre-migration): %@", preStatus)
@@ -1826,6 +1999,7 @@ final class WalletManager: ObservableObject {
         let postStatus = keychainService.privateKeyStorageStatus()
         AppLog.log("[WalletManager] Private key storage (post-migration): %@", postStatus)
     }
+    #endif
 
     /// Derive master key from seed using BIP32
     func deriveMasterKey(from seed: Data) -> (key: Data, chainCode: Data) {
@@ -2220,20 +2394,23 @@ final class WalletManager: ObservableObject {
     }
 
     /// Derives the given identity-chain index range and checks every address in BATCH for KAS
-    /// balance (one pooled `getUtxosByAddresses` call, gRPC with REST fallback) and .kachat
-    /// names. Returns ALL scanned candidates in index
-    /// order; the caller filters for interesting ones. Nil when derivation fails (no seed).
-    func scanChattingAddressCandidates(indices: Range<Int>) async -> [ChattingAddressCandidate]? {
+    /// balance (one pooled node read) and .kachat names. Returns ALL scanned candidates in index
+    /// order; the caller filters for interesting ones. Nil when derivation fails (no seed). Throws
+    /// when no node answered the balance read: a failed read showed every address as 0, hid the
+    /// funded ones and moved past them (audit 2026-12-10-3 M18).
+    func scanChattingAddressCandidates(indices: Range<Int>) async throws -> [ChattingAddressCandidate]? {
         guard !indices.isEmpty, let (baseNode, family) = chattingScanBase() else { return nil }
 
         let derived = chattingAddresses(indices: indices, baseNode: baseNode, family: family)
         guard !derived.isEmpty else { return nil }
         let addresses = derived.map(\.address)
 
-        let utxos = (try? await NodePoolService.shared.getUtxosByAddresses(addresses)) ?? []
+        // a node's answer only: an empty answer from the REST API alone says nothing (M18)
+        let utxos = try await ChatService.shared.nodeAnsweredUtxos(addresses)
         var balanceByAddress: [String: UInt64] = [:]
-        for utxo in utxos {
-            balanceByAddress[utxo.address] = (balanceByAddress[utxo.address] ?? 0).addingSaturated(utxo.amount)
+        // by the asked address, also when the pool left a coin's address empty (audit 2026-12-10-3 R4)
+        for (address, coins) in UTXOsByAddress.group(utxos, asked: addresses) {
+            balanceByAddress[address] = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         }
 
         let kachatNamesByAddress = await NameServicesClient.shared.kachatNames(of: addresses)
@@ -2242,7 +2419,7 @@ final class WalletManager: ObservableObject {
             ChattingAddressCandidate(
                 index: entry.index,
                 address: entry.address,
-                balanceSompi: balanceByAddress[entry.address] ?? 0,
+                balanceSompi: balanceByAddress[entry.address.lowercased()] ?? 0,
                 kachatNames: kachatNamesByAddress[entry.address] ?? []
             )
         }
@@ -2277,6 +2454,7 @@ final class WalletManager: ObservableObject {
 
         let alias = currentWallet?.alias ?? "My Account"
         let previousAddress = currentWallet?.publicAddress
+        let previousWallet = currentWallet
         // Captured BEFORE the import switches currentWallet: the index moves WITHIN the wallet's
         // source family (a Kaspanet Web seed keeps scanning/deriving on the 972 branch).
         let family = currentWalletSourceFamily
@@ -2294,6 +2472,11 @@ final class WalletManager: ObservableObject {
             movePreviousChattingAddresses(from: previousAddress, to: newAddress)
             GiftLinkWatch.moveOwners(from: previousAddress, to: newAddress)
             try? keychainService.deleteAccountSnapshot(publicAddress: previousAddress)
+            // the spending chain's state is kept under the chatting address: carried over, then a
+            // Discover in the background, so a restore's addresses don't vanish from Wallet and
+            // handed-out slots aren't handed out again (audit 2026-12-10-2 M3)
+            await carrySpendingState(from: previousAddress, to: newAddress, previousWallet: previousWallet)
+            Task { await self.discoverSpendingAddresses() }
         }
     }
 
@@ -2307,6 +2490,9 @@ final class WalletManager: ObservableObject {
         // account (filed as a snapshot a moment ago, but signed in from this slot) or this same
         // account re-entered, and either way deleting left it with no keys.
         let previousSlot = activeSlotContents()
+        // its snapshot is written again here: a launch checks it afresh rather than trust an older note (audit
+        // 2026-12-10-4 H1)
+        UserDefaults.standard.removeObject(forKey: Self.launchKeysCheckedKey(wallet.publicAddress))
         do {
             try keychainService.saveSeedPhrase(seedPhrase)
             // Private key is derived once by the caller (deriveKeysFromSeed) and passed in, rather
@@ -2425,7 +2611,10 @@ enum LaunchTrace {
         return now > start ? Int((now - start) / 1_000_000) : 0
     }
 
+    /// Debug builds only: in Release it ran a thread pinging the main queue for 90 s on every launch, background
+    /// launches included (audit 2026-12-10-4 L7). MetricKit's hang reports (`CrashCapture`) cover Release.
     static func startWatchdog() {
+        #if DEBUG
         lock.lock()
         let already = watchdogStarted
         watchdogStarted = true
@@ -2449,5 +2638,6 @@ enum LaunchTrace {
         thread.name = "kachat.launch-watchdog"
         thread.qualityOfService = .utility
         thread.start()
+        #endif
     }
 }

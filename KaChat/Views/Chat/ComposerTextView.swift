@@ -57,6 +57,19 @@ final class ComposerUITextView: UITextView {
             return #selector(handleReturn)
         }
     }
+    #else
+    /// A hardware keyboard on iPhone or iPad: Cmd+Return sends; Return stays a new line
+    /// (audit 2026-12-10-3 L16).
+    override var keyCommands: [UIKeyCommand]? {
+        let send = UIKeyCommand(input: "\r", modifierFlags: .command, action: #selector(handleCommandReturn))
+        send.discoverabilityTitle = AppLocalization.string("Send")
+        send.wantsPriorityOverSystemBehavior = true
+        return [send] + (super.keyCommands ?? [])
+    }
+
+    @objc private func handleCommandReturn() {
+        onReturn?()
+    }
     #endif
 }
 
@@ -143,6 +156,9 @@ struct ComposerTextView: UIViewRepresentable {
         let label = UILabel()
         label.text = placeholder
         label.font = .preferredFont(forTextStyle: .body)
+        // follows the text size as the field does (audit 2026-12-10-3 L11)
+        label.adjustsFontForContentSizeCategory = true
+        label.isAccessibilityElement = false
         label.textColor = .placeholderText
         label.tag = Self.placeholderTag
         label.translatesAutoresizingMaskIntoConstraints = false
@@ -152,12 +168,12 @@ struct ComposerTextView: UIViewRepresentable {
             label.topAnchor.constraint(equalTo: textView.topAnchor),
         ])
         label.isHidden = !text.isEmpty
+        // VoiceOver names the field by its placeholder (audit 2026-12-10-3 M10)
+        textView.accessibilityLabel = placeholder
 
-        #if targetEnvironment(macCatalyst)
         textView.onReturn = { [weak coordinator = context.coordinator] in
             coordinator?.handleSubmit()
         }
-        #endif
         textView.onPasteImageData = { [weak coordinator = context.coordinator] data in
             coordinator?.handlePasteImageData(data) ?? false
         }
@@ -167,6 +183,7 @@ struct ComposerTextView: UIViewRepresentable {
 
     func updateUIView(_ uiView: ComposerUITextView, context: Context) {
         context.coordinator.parent = self
+        if uiView.accessibilityLabel != placeholder { uiView.accessibilityLabel = placeholder }
         uiView.onPasteImageData = { [weak coordinator = context.coordinator] data in
             coordinator?.handlePasteImageData(data) ?? false
         }

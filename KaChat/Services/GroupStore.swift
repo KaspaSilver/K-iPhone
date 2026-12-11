@@ -130,6 +130,25 @@ final class GroupStore {
 
     private var viewContext: NSManagedObjectContext { container.viewContext }
 
+    /// Above 0 while a page of incoming messages is stored (`performBatch`): the view context's saves wait for its end.
+    /// Touched on the main thread only, where the view context's work runs.
+    private var batchDepth = 0
+
+    /// Stores a page of incoming messages with one save at its end, not about four per message on the main thread
+    /// (audit 2026-12-10 M7). The view context's fetches see what isn't saved yet, so claims and dedupe answer exactly
+    /// as before. `work` is synchronous: nothing reads the file from another context before the save.
+    func performBatch<T>(_ work: () throws -> T) rethrows -> T {
+        batchDepth += 1
+        defer {
+            batchDepth -= 1
+            if batchDepth == 0 {
+                let context = viewContext
+                context.performAndWait { self.saveNow(context) }
+            }
+        }
+        return try work()
+    }
+
     // MARK: - Groups
 
     @discardableResult
@@ -143,7 +162,7 @@ final class GroupStore {
             row.name = group.name
             row.adminAddress = group.adminAddress
             row.adminXOnlyPubKeyHex = group.adminXOnlyPubKeyHex
-            row.currentEpoch = Int64(group.currentEpoch)
+            row.currentEpoch = Int64(clamping: group.currentEpoch) // audit 2026-12-10-3 L4
             row.createdAt = group.createdAt
             row.isAdmin = group.isAdmin
             row.membersJSON = (try? JSONEncoder().encode(group.members)) ?? Data()
@@ -157,17 +176,15 @@ final class GroupStore {
         let context = viewContext
         context.performAndWait {
             guard let row = fetchGroup(id: id, in: context) else { return }
+            // a batch's unsaved rows first, so the batch deletes below take them too
+            if batchDepth > 0 { saveNow(context) }
             context.delete(row)
-            let messageRequest = NSFetchRequest<NSFetchRequestResult>(entityName: CDGroupMessage.entityName)
-            messageRequest.predicate = NSPredicate(format: "groupId == %@", id)
-            let deleteRequest = NSBatchDeleteRequest(fetchRequest: messageRequest)
-            _ = try? context.execute(deleteRequest)
-            let reactionRequest = NSFetchRequest<NSFetchRequestResult>(entityName: CDGroupReaction.entityName)
-            reactionRequest.predicate = NSPredicate(format: "groupId == %@", id)
-            _ = try? context.execute(NSBatchDeleteRequest(fetchRequest: reactionRequest))
-            let seenRequest = NSFetchRequest<NSFetchRequestResult>(entityName: CDGroupSeenMessageId.entityName)
-            seenRequest.predicate = NSPredicate(format: "groupId == %@", id)
-            _ = try? context.execute(NSBatchDeleteRequest(fetchRequest: seenRequest))
+            // caught (a store it can't open raises), and merged into the view context (audit 2026-12-10-4 L2)
+            for entityName in [CDGroupMessage.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
+                let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
+                request.predicate = NSPredicate(format: "groupId == %@", id)
+                Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context])
+            }
             save(context)
         }
     }
@@ -211,7 +228,7 @@ final class GroupStore {
             adminAddress: row.adminAddress,
             adminXOnlyPubKeyHex: row.adminXOnlyPubKeyHex,
             members: members,
-            currentEpoch: UInt64(row.currentEpoch),
+            currentEpoch: UInt64(clamping: row.currentEpoch),
             createdAt: row.createdAt ?? Date(),
             isAdmin: row.isAdmin
         )
@@ -251,7 +268,7 @@ final class GroupStore {
             message.groupId = groupId
             message.senderAddress = senderAddress
             message.senderIdHex = senderIdHex
-            message.epoch = Int64(epoch)
+            message.epoch = Int64(clamping: epoch) // a sender's epoch never traps (audit 2026-12-10-3 L4)
             message.msgIdHex = msgIdHex
             message.contentEncrypted = contentEncrypted
             message.blockTime = blockTime
@@ -451,7 +468,7 @@ final class GroupStore {
             request.predicate = NSPredicate(format: "txId == %@", pendingId)
             request.fetchLimit = 1
             guard let message = (try? context.fetch(request))?.first else { return }
-            message.epoch = Int64(epoch)
+            message.epoch = Int64(clamping: epoch) // a sender's epoch never traps (audit 2026-12-10-3 L4)
             message.msgIdHex = msgIdHex
             message.contentEncrypted = contentEncrypted
             save(context)
@@ -739,16 +756,41 @@ final class GroupStore {
         guard isLoaded else { return }
         let context = viewContext
         context.performAndWait {
+            if batchDepth > 0 { saveNow(context) }
             for entityName in [CDGroupMessage.entityName, CDGroup.entityName, CDGroupReaction.entityName, CDGroupSeenMessageId.entityName] {
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-                let deleteRequest = NSBatchDeleteRequest(fetchRequest: request)
-                _ = try? context.execute(deleteRequest)
+                Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context]) // audit 2026-12-10-4 L2
             }
             save(context)
         }
     }
 
+    /// A batch delete inside `KCatchObjCException` (Core Data raises, not throws, for a store it can't
+    /// open), its deleted rows merged into `contexts`, which a batch delete otherwise leaves holding
+    /// them (audit 2026-12-10-4 L2). Empty when nothing went, it failed, or the store refused.
+    @discardableResult
+    private static func runBatchDelete(_ request: NSBatchDeleteRequest, in context: NSManagedObjectContext,
+                                       mergingInto contexts: [NSManagedObjectContext]) -> [NSManagedObjectID] {
+        request.resultType = .resultTypeObjectIDs
+        var result: NSBatchDeleteResult?
+        if let exception = KCatchObjCException({ result = (try? context.execute(request)) as? NSBatchDeleteResult }) {
+            AppLog.log("[%@] Batch delete skipped, the store refused: %@", "GroupStore", exception.reason ?? exception.name.rawValue)
+            return []
+        }
+        let objectIds = result?.result as? [NSManagedObjectID] ?? []
+        if !objectIds.isEmpty {
+            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: contexts)
+        }
+        return objectIds
+    }
+
     private func save(_ context: NSManagedObjectContext) {
+        // inside a batch, its end saves (audit 2026-12-10 M7)
+        if batchDepth > 0, context === viewContext { return }
+        saveNow(context)
+    }
+
+    private func saveNow(_ context: NSManagedObjectContext) {
         guard context.hasChanges else { return }
         do {
             try context.save()

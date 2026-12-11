@@ -58,14 +58,8 @@ struct NFCCardRestoreView: View {
         .navigationTitle("Import Account")
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(busy)
-        .alert("NFC Card", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("OK") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("NFC Card", $errorMessage)
         .onDisappear {
             pin = ""
             passphrase = ""

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import Network
 import OSLog
 import SwiftUI
 import UniformTypeIdentifiers
@@ -18,7 +19,6 @@ struct SettingsView: View {
     // the whole Settings Form recompute on ChatService's high-frequency sync churn for the first
     // ~15s after login, which was the scroll jank. The connection-status views are separate and
     // keep their own observation.
-    @Environment(\.dismiss) private var dismiss
 
     // Restore-from-backup state lives on this singleton (NOT view @State) so the restore Task
     // survives any view teardown; this view only presents the blocking modal and observes.
@@ -258,7 +258,7 @@ struct SettingsView: View {
 
                 }
 
-                // Which sections Kaspa Hub's menu lists (owner, 2026-11-28)
+                // Which sections Kaspa Hub's page shows, and their order (owner, 2026-11-28; audit 2026-12-10-5 L7)
                 Section {
                     NavigationLink {
                         KaspaHubSettingsView()
@@ -562,7 +562,8 @@ struct WhoCanMessageView: View {
                     confirmSubtitle: "Removes this account and its data from this device.",
                     onViewSeedPhrase: { unlockSeedPhrase { showSeedPhraseOverDeleteWarning = true } },
                     notBackedUp: backupStatus.isPending(walletManager.currentWallet?.publicAddress),
-                    onBackUp: { AccountBackupView.unlock { showBackupOverDeleteWarning = true } }
+                    onBackUp: { AccountBackupView.unlock { showBackupOverDeleteWarning = true } },
+                    accountAddress: walletManager.currentWallet?.publicAddress
                 ) {
                     DeviceAuth.authenticate(reason: AppLocalization.string("Confirm deleting this account")) {
                         Task { await walletManager.deleteCurrentAccount() }
@@ -690,15 +691,14 @@ struct WhoCanMessageView: View {
         case .success(let fileURL):
             guard !restoreCoordinator.isRunning else { return }
 
-            let accessed = fileURL.startAccessingSecurityScopedResource()
-            defer {
-                if accessed {
-                    fileURL.stopAccessingSecurityScopedResource()
-                }
-            }
-
             do {
-                let data = try Data(contentsOf: fileURL)
+                // read off the main thread, the file's access held until the read is done (audit 2026-12-10 L6)
+                let data = try await Task.detached(priority: .userInitiated) { () throws -> Data in
+                    let accessed = fileURL.startAccessingSecurityScopedResource()
+                    defer { if accessed { fileURL.stopAccessingSecurityScopedResource() } }
+                    return try Data(contentsOf: fileURL)
+                }.value
+                guard !restoreCoordinator.isRunning else { return }
                 restoreCoordinator.startLocalRestore(data: data)
             } catch {
                 AppLog.log("[Settings] Failed to read chat history archive: %@", error.localizedDescription)
@@ -823,7 +823,7 @@ private struct AboutSection: View {
                         Text("Privacy Policy")
                             .foregroundColor(.primary)
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
                     }
@@ -835,7 +835,7 @@ private struct AboutSection: View {
                         Text("Open Source Licenses")
                             .foregroundColor(.primary)
                         Spacer()
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.forward")
                             .font(.caption.weight(.semibold))
                             .foregroundColor(.secondary)
                     }
@@ -843,6 +843,7 @@ private struct AboutSection: View {
                 .sheet(isPresented: $showOpenSourceLicenses) {
                     OpenSourceLicensesView()
                 }
+                .closesOnRoute { showOpenSourceLicenses = false } // (audit 2026-12-10-2 M6)
             }
     }
 }
@@ -1105,6 +1106,7 @@ struct DiagnosticsSettingsPage: View {
                 DiagnosticsShareSheet(fileURL: diagnosticsArchiveURL)
             }
         }
+        .closesOnRoute { showDiagnosticsShareSheet = false } // (audit 2026-12-10-2 M6)
     }
 
     private func exportDiagnosticsArchive() async {
@@ -1117,41 +1119,31 @@ struct DiagnosticsSettingsPage: View {
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let timestamp = formatter.string(from: Date()).replacingOccurrences(of: ":", with: "-")
         let folderName = "K-diagnostics-\(timestamp)"
-        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent(folderName, isDirectory: true)
         let zipURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(folderName).zip")
 
         do {
-            if FileManager.default.fileExists(atPath: tempDir.path) {
-                try FileManager.default.removeItem(at: tempDir)
-            }
-            if FileManager.default.fileExists(atPath: zipURL.path) {
-                try FileManager.default.removeItem(at: zipURL)
-            }
-            try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let data = try encoder.encode(archive)
-            let jsonURL = tempDir.appendingPathComponent("diagnostics.json")
-            try data.write(to: jsonURL, options: .atomic)
-
             let logs = await collectAppLogs()
-            let logData = logs.data(using: .utf8, allowLossyConversion: true) ?? Data()
-            let logsURL = tempDir.appendingPathComponent("app.log")
-            try logData.write(to: logsURL, options: .atomic)
-
-            // The log across launches and the crash reports: app.log is this run only.
-            let kept = await Task.detached(priority: .userInitiated) { CrashCapture.exportFiles() }.value
-            let zipFiles = [
-                SimpleZipWriter.FileEntry(name: "diagnostics.json", data: data),
-                SimpleZipWriter.FileEntry(name: "app.log", data: logData)
-            ] + kept.map { SimpleZipWriter.FileEntry(name: $0.name, data: $0.data) }
-            try SimpleZipWriter.createZip(at: zipURL, files: zipFiles)
+            // encoded and zipped off the main thread, straight into the zip: nothing else is written (audit 2026-12-10 L6)
+            try await Task.detached(priority: .userInitiated) {
+                if FileManager.default.fileExists(atPath: zipURL.path) {
+                    try FileManager.default.removeItem(at: zipURL)
+                }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                let data = try encoder.encode(archive)
+                let logData = logs.data(using: .utf8, allowLossyConversion: true) ?? Data()
+                // The log across launches and the crash reports: app.log is this run only.
+                let kept = CrashCapture.exportFiles()
+                let zipFiles = [
+                    SimpleZipWriter.FileEntry(name: "diagnostics.json", data: data),
+                    SimpleZipWriter.FileEntry(name: "app.log", data: logData)
+                ] + kept.map { SimpleZipWriter.FileEntry(name: $0.name, data: $0.data) }
+                try SimpleZipWriter.createZip(at: zipURL, files: zipFiles)
+            }.value
             diagnosticsArchiveURL = zipURL
             showDiagnosticsShareSheet = true
         } catch {
             AppLog.log("[Settings] Failed to export diagnostics: %@", error.localizedDescription)
-            try? FileManager.default.removeItem(at: tempDir)
             try? FileManager.default.removeItem(at: zipURL)
             showToast("Failed to export diagnostics.", style: .error)
         }
@@ -1394,6 +1386,7 @@ struct QuickReactionEmojisSettingsView: View {
             }
             .presentationDetents([.medium, .large])
         }
+        .closesOnRoute { editingSlotIndex = nil } // (audit 2026-12-10-2 M6)
     }
 }
 
@@ -1508,16 +1501,16 @@ struct NotificationsHubPage: View {
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .toast(message: toastMessage, style: toastStyle)
-        .alert("Notifications Disabled", isPresented: $notificationPermissionDenied) {
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                    UIApplication.shared.open(url)
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("To receive notifications, please enable them in Settings.")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelQuestion("Notifications Disabled", note: "To receive notifications, please enable them in Settings.",
+                       isPresented: $notificationPermissionDenied, choices: [
+                           .init(title: "Open Settings", icon: "gearshape") {
+                               if let url = URL(string: UIApplication.openSettingsURLString) {
+                                   UIApplication.shared.open(url)
+                               }
+                           },
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
     }
 
     private func handleNotificationModeChange(to newMode: NotificationMode) {
@@ -2024,11 +2017,11 @@ struct SeedPhraseView: View {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.userDidTakeScreenshotNotification)) { _ in
                 if isRevealed { showScreenshotWarning = true }
             }
-            .alert("Delete That Screenshot", isPresented: $showScreenshotWarning) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text("A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead.")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelNotice("Delete That Screenshot", Binding(
+                get: { showScreenshotWarning ? "A screenshot of your 12 or 24 words can end up online. Delete it from your photos and write the words on paper instead." : nil },
+                set: { if $0 == nil { showScreenshotWarning = false } }
+            ))
         }
     }
 
@@ -2050,10 +2043,12 @@ struct SeedPhraseView: View {
             [["public.utf8-plain-text": value]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
-        let copiedValue = value
+        // cleared only if nothing was copied since, judged by the change count: reading the clipboard
+        // would read what another app put there (audit 2026-12-10-4 L4)
+        let copiedChange = UIPasteboard.general.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-            if UIPasteboard.general.string == copiedValue {
-                UIPasteboard.general.string = ""
+            if UIPasteboard.general.changeCount == copiedChange {
+                UIPasteboard.general.items = []
             }
         }
     }
@@ -2142,7 +2137,8 @@ struct ConnectionSettingsView: View {
     @ViewBuilder
     private func httpsInlineError(for value: String) -> some View {
         if isCleartextHTTP(value) {
-            Text(Self.httpsRequiredError)
+            // Translated: a String in Text is shown as is (audit 2026-12-10-3 M12).
+            Text(verbatim: AppLocalization.string(Self.httpsRequiredError))
                 .font(.caption)
                 .foregroundColor(.red)
         }
@@ -2220,7 +2216,8 @@ struct ConnectionSettingsView: View {
             }
 
             if let trustedNodeValidationError {
-                Text(trustedNodeValidationError)
+                // Translated: a String in Text is shown as is (audit 2026-12-10-3 M12).
+                Text(verbatim: AppLocalization.string(trustedNodeValidationError))
                     .font(.caption)
                     .foregroundColor(.red)
             }
@@ -2239,7 +2236,8 @@ struct ConnectionSettingsView: View {
                 .autocapitalization(.words)
 
             HStack {
-                TextField("host:port, grpcs:// or wss://", text: $newSavedNodeAddress)
+                // translated (audit 2026-12-10-6 L14)
+                TextField(LocalizedStringKey("host:port, grpcs:// or wss://"), text: $newSavedNodeAddress)
                     .font(.system(.body, design: .monospaced))
                     .autocapitalization(.none)
                     .autocorrectionDisabled()
@@ -2254,6 +2252,8 @@ struct ConnectionSettingsView: View {
                     Image(systemName: "plus.circle.fill")
                         .foregroundColor(.accentColor)
                 }
+                // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+                .accessibilityLabel(Text("Add"))
                 .disabled(newSavedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
 
@@ -2479,7 +2479,7 @@ struct ConnectionSettingsView: View {
                     .truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -2490,7 +2490,7 @@ struct ConnectionSettingsView: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
         )
         .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -2582,6 +2582,12 @@ struct ConnectionSettingsView: View {
     private func addSavedNodeAddress() {
         let trimmedAddress = newSavedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedAddress.isEmpty else { return }
+        // iOS blocks an unencrypted ws:// connection to a public host, so it would never connect, with nothing said
+        // (audit 2026-12-10-4 L8). Checked first, with the same rule as `Endpoint(url:)` (audit 2026-12-10-5 M13).
+        if Endpoint.isRefusedPlainWebSocket(trimmedAddress) {
+            savedNodeAddressError = AppLocalization.string(Endpoint.plainWebSocketRefusal)
+            return
+        }
         guard Endpoint(url: trimmedAddress) != nil else {
             savedNodeAddressError = AppLocalization.string("Enter as host:port, grpcs://host or wss://host")
             return
@@ -2619,7 +2625,7 @@ struct ConnectionSettingsView: View {
     private func saveSettings() -> Bool {
         let allFields = [indexerURL, pushIndexerURL, kachatNamesIndexerURL, kaspaRestAPIURL, trestlyAPIURL, trestlySiteURL]
         guard !allFields.contains(where: isCleartextHTTP) else {
-            showToast(Self.httpsRequiredError, style: .error)
+            showToast(AppLocalization.string(Self.httpsRequiredError), style: .error)
             return false
         }
         // Every field falls back to its default when left blank. Two of these already did; the
@@ -2683,6 +2689,11 @@ struct ConnectionSettingsView: View {
         case .defaultNode: address = AppSettings.defaultTrustedNodeAddress
         case .saved(let addr): address = addr
         case .custom(let addr): address = addr
+        }
+        // a ws:// node on a public host: say to use wss://, not that the address is malformed (audit 2026-12-10-5 M13)
+        if Endpoint.isRefusedPlainWebSocket(address) {
+            trustedNodeValidationError = Endpoint.plainWebSocketRefusal
+            return
         }
         trustedNodeValidationError = settingsViewModel.applyTrustedNode(address)
     }
@@ -2778,6 +2789,11 @@ struct KaspaNodeQuickAccessSections: View {
         case .saved(let addr): address = addr
         case .custom(let addr): address = addr
         }
+        // (audit 2026-12-10-5 M13)
+        if Endpoint.isRefusedPlainWebSocket(address) {
+            onToast(AppLocalization.string(Endpoint.plainWebSocketRefusal), .error)
+            return
+        }
         if let error = settingsViewModel.applyTrustedNode(address) {
             onToast(error, .error)
         } else {
@@ -2869,6 +2885,15 @@ struct ConnectionStatusIndicator: View {
     @ObservedObject private var health = ConnectionHealth.shared
     @State private var showDetail = false
 
+    /// The Localizable.strings key for what the dot shows.
+    private var stateKey: String {
+        switch health.level {
+        case .connected, .connectedThrottled: return "Connected"
+        case .connecting: return "Connecting"
+        case .disconnected: return "Disconnected"
+        }
+    }
+
     var body: some View {
         Button {
             showDetail = true
@@ -2880,7 +2905,13 @@ struct ConnectionStatusIndicator: View {
                     Circle()
                         .stroke(Color.primary.opacity(0.2), lineWidth: 1)
                 )
+                // A 44 pt target around the 12 pt dot (audit 2026-12-10-3 L11).
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
+        // Said in words, not only by its color (audit 2026-12-10-3 L11).
+        .accessibilityLabel(Text(verbatim: AppLocalization.string("Connection Status")))
+        .accessibilityValue(Text(verbatim: AppLocalization.string(stateKey)))
         .sheet(isPresented: $showDetail) {
             // A full-height sheet, not a detented one: this is a page.
             ConnectionStatusDetailView()
@@ -3065,18 +3096,26 @@ struct FundChattingAddressButton: View {
 // MARK: - Connection Status Detail View
 
 struct ConnectionStatusDetailView: View {
+    /// Its connection status and last sync are on this screen.
     @EnvironmentObject var chatService: ChatService
     @EnvironmentObject var settingsViewModel: SettingsViewModel
-    @StateObject private var nodePool = NodePoolService.shared
+    /// A singleton: observed, never owned by this screen (audit 2026-12-10 L3).
+    @ObservedObject private var nodePool = NodePoolService.shared
     // Node + latency moved off ChatService to stop 2s ticks re-rendering the whole app;
     // this screen watches them directly so it still updates live.
     @ObservedObject private var nodeInfo = NodeConnectionInfo.shared
+    /// Push registration's state, which no screen showed (audit 2026-12-10-5 L6).
+    @ObservedObject private var push = PushNotificationManager.shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var isReconnecting: Bool = false
+    @State private var isRetryingPush = false
     /// The message indexer's state, read every 2 s with the node list (nil until the first read).
     @State private var indexerState: KasiaAPIClient.ConnectionState?
     @State private var nodeRecords: [NodeRecord] = []
+    /// What `nodeRecords` held when last set: `NodeRecord` isn't Equatable, so the 2 s read compares this and leaves the
+    /// list alone when nothing changed, instead of redrawing the screen every time (audit 2026-12-10 L3).
+    @State private var nodeRecordsSignature: Data?
     @State private var showClearPoolConfirm: Bool = false
     @State private var toastMessage: String?
     @State private var toastToken = UUID()
@@ -3094,18 +3133,18 @@ struct ConnectionStatusDetailView: View {
                 KaspaNodeQuickAccessSections(onToast: showToast)
                 nodeListSections
             }
-            .alert("Clear connection pool?", isPresented: $showClearPoolConfirm) {
-                Button("Clear", role: .destructive) {
-                    Task {
-                        await nodePool.clearConnectionPool()
-                        await reconnect()
-                        await reloadNodeRecords()
-                    }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("This removes discovered nodes, disconnects current sessions, and restarts discovery.")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelQuestion("Clear connection pool?", note: "This removes discovered nodes, disconnects current sessions, and restarts discovery.",
+                           isPresented: $showClearPoolConfirm, choices: [
+                               .init(title: "Clear", icon: "trash", isDestructive: true) {
+                                   Task {
+                                       await nodePool.clearConnectionPool()
+                                       await reconnect()
+                                       await reloadNodeRecords()
+                                   }
+                               },
+                               .init(title: "Cancel", icon: "xmark"),
+                           ])
             .toast(message: toastMessage, style: toastStyle)
             .navigationTitle("Connection Status")
             .navigationBarTitleDisplayMode(.inline)
@@ -3166,6 +3205,24 @@ struct ConnectionStatusDetailView: View {
                 Spacer()
                 Text("\(nodePool.activeProtocol) (\(nodePool.activeProtocolSecurity))")
                     .foregroundColor(.secondary)
+            }
+
+            // a pinned node this build can't use is said, not ignored (audit 2026-12-10-5 M13)
+            if let pin = nodePool.unusablePinnedNode {
+                HStack {
+                    Text("Pinned Node")
+                    Spacer()
+                    Text("Not Used")
+                        .foregroundColor(.orange)
+                }
+                Text(verbatim: String(format: AppLocalization.string("K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings."), pin))
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+
+            // push registration: Registered, or Failing with the reason and Retry (audit 2026-12-10-5 L6)
+            if settingsViewModel.settings.notificationMode == .remotePush {
+                pushStatusRows
             }
 
             // gRPC unreachable: public wss nodes stand in (NodePoolService.evaluatePublicFallback)
@@ -3260,6 +3317,51 @@ struct ConnectionStatusDetailView: View {
             }
         } header: {
             Text("Connection Status")
+        }
+    }
+
+    /// Push Notifications: Registered, Failing (the reason under it, with Retry) or Not Registered (audit 2026-12-10-5 L6).
+    @ViewBuilder
+    private var pushStatusRows: some View {
+        let failing = !push.isRegistered && push.lastError != nil
+        HStack {
+            Text("Push Notifications")
+            Spacer()
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(push.isRegistered ? Color.green : (failing ? Color.red : Color.orange))
+                    .frame(width: 10, height: 10)
+                Group {
+                    if push.isRegistered {
+                        Text("Registered")
+                    } else if failing {
+                        Text("Failing")
+                    } else {
+                        Text("Not Registered")
+                    }
+                }
+                .foregroundColor(.secondary)
+            }
+        }
+        if failing, let reason = push.lastError {
+            Text(verbatim: reason)
+                .font(.caption)
+                .foregroundColor(.secondary)
+            Button {
+                guard !isRetryingPush else { return }
+                isRetryingPush = true
+                Task {
+                    await push.forceReregister(reason: "Connection Status retry")
+                    isRetryingPush = false
+                }
+            } label: {
+                HStack {
+                    Text("Retry")
+                    Spacer()
+                    if isRetryingPush { ProgressView() }
+                }
+            }
+            .disabled(isRetryingPush)
         }
     }
 
@@ -3555,10 +3657,20 @@ struct ConnectionStatusDetailView: View {
         }
     }
 
+    /// Made once, not on every redraw (audit 2026-12-10 L3); made again only when K's language changes.
+    private static var relativeFormatter: RelativeDateTimeFormatter?
+
     private func formatDate(_ date: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = AppLocalization.locale
-        formatter.unitsStyle = .abbreviated
+        let locale = AppLocalization.locale
+        let formatter: RelativeDateTimeFormatter
+        if let cached = Self.relativeFormatter, cached.locale == locale {
+            formatter = cached
+        } else {
+            formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.unitsStyle = .abbreviated
+            Self.relativeFormatter = formatter
+        }
         return formatter.localizedString(for: date, relativeTo: Date())
     }
 
@@ -3615,23 +3727,37 @@ struct ConnectionStatusDetailView: View {
     }
 
     private func reloadNodeRecords() async {
-        nodeRecords = await nodePool.allNodeRecords()
+        let records = await nodePool.allNodeRecords()
+        // set only when something changed (audit 2026-12-10 L3); a list that can't be encoded is always set
+        let signature = try? JSONEncoder().encode(records)
+        if signature == nil || signature != nodeRecordsSignature {
+            nodeRecords = records
+            nodeRecordsSignature = signature
+        }
+    }
+
+    /// The indexer's state, set only when it changed (audit 2026-12-10 L3).
+    private func reloadIndexerState() async {
+        let state = await KasiaAPIClient.shared.connectionState()
+        if state != indexerState { indexerState = state }
     }
 
     private func refreshNodeRecordsContinuously() async {
         await reloadNodeRecords()
-        indexerState = await KasiaAPIClient.shared.connectionState()
+        await reloadIndexerState()
         // one request now, so the indexer's row says how it is, not how it was
         Task {
             await KasiaAPIClient.shared.checkIndexerNow()
-            indexerState = await KasiaAPIClient.shared.connectionState()
+            await reloadIndexerState()
         }
 
         while !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             if Task.isCancelled { break }
+            // nothing read while K isn't active (audit 2026-12-10 L3)
+            guard UIApplication.shared.applicationState == .active else { continue }
             await reloadNodeRecords()
-            indexerState = await KasiaAPIClient.shared.connectionState()
+            await reloadIndexerState()
         }
     }
 
@@ -3676,7 +3802,8 @@ private struct ConnectionNodeRow: View {
                 switch record.origin {
                 case .userAdded:
                     Image(systemName: "star.fill")
-                        .foregroundColor(.yellow)
+                        // orange: yellow is lost on Light's white (audit 2026-12-10-6 L12)
+                        .foregroundColor(.orange)
                         .font(.caption)
                 case .seed:
                     Image(systemName: "shield.fill")
@@ -3802,11 +3929,16 @@ private struct ConnectionNodeRow: View {
         }
     }
 
-    private func formatDaa(_ daa: UInt64) -> String {
+    /// Built once, not on every redraw (audit 2026-12-10-2 L16).
+    private static let daaFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         formatter.groupingSeparator = ","
-        return formatter.string(from: NSNumber(value: daa)) ?? "\(daa)"
+        return formatter
+    }()
+
+    private func formatDaa(_ daa: UInt64) -> String {
+        Self.daaFormatter.string(from: NSNumber(value: daa)) ?? "\(daa)"
     }
 
     private func formatDistance(_ km: Double) -> String {
@@ -3835,7 +3967,8 @@ private struct AllNodesRow: View {
             switch record.origin {
             case .userAdded:
                 Image(systemName: "star.fill")
-                    .foregroundColor(.yellow)
+                    // orange: yellow is lost on Light's white (audit 2026-12-10-6 L12)
+                    .foregroundColor(.orange)
                     .font(.caption2)
             case .seed:
                 Image(systemName: "shield.fill")
@@ -3956,7 +4089,8 @@ struct NextcloudSettingsView: View {
     @State private var errorMessage: String?
     @State private var showDisconnectConfirm = false
     @State private var showStartFolderPicker = false
-    @State private var backupInfo: NextcloudFile?
+    /// Nil while the look runs: "No backup on this server yet" only once the server said so (audit 2026-12-10-5 L6).
+    @State private var backupLookup: NextcloudService.BackupLookup?
     @State private var isBackingUp = false
     @State private var showBackupFolderPicker = false
     @State private var backupStatusMessage: String?
@@ -4004,6 +4138,12 @@ struct NextcloudSettingsView: View {
                         Spacer()
                         Text(account.username)
                             .foregroundColor(.secondary)
+                    }
+                    // a 401 during Automatic Sync: the app password was likely revoked, until reconnected (audit 2026-12-10-5 L6)
+                    if service.authFailed {
+                        Label("Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password.", systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundColor(.red)
                     }
                 }
                 Section {
@@ -4064,18 +4204,34 @@ struct NextcloudSettingsView: View {
                     }
                     .disabled(isBackingUp)
 
-                    if let backupInfo, let modified = backupInfo.modified {
+                    // three states: checking, none, or couldn't check with the reason (audit 2026-12-10-5 L6)
+                    switch backupLookup {
+                    case nil:
                         HStack {
-                            Text("Last backup")
-                            Spacer()
-                            Text("\(modified.formatted(date: .abbreviated, time: .shortened))\(backupInfo.size.map { " · \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "")")
-                                .foregroundColor(.secondary)
+                            Text("Checking…")
                                 .font(.caption)
+                                .foregroundColor(.secondary)
+                            Spacer()
+                            ProgressView()
                         }
-                    } else if backupInfo == nil {
+                    case .found(let backupInfo)?:
+                        if let modified = backupInfo.modified {
+                            HStack {
+                                Text("Last backup")
+                                Spacer()
+                                Text("\(modified.formatted(date: .abbreviated, time: .shortened))\(backupInfo.size.map { " · \(ByteCountFormatter.string(fromByteCount: $0, countStyle: .file))" } ?? "")")
+                                    .foregroundColor(.secondary)
+                                    .font(.caption)
+                            }
+                        }
+                    case .missing?:
                         Text("No backup on this server yet.")
                             .font(.caption)
                             .foregroundColor(.secondary)
+                    case .failed(let reason)?:
+                        Text(verbatim: String(format: AppLocalization.string("Couldn't check for a backup: %@"), reason))
+                            .font(.caption)
+                            .foregroundColor(.orange)
                     }
 
                     if let backupStatusMessage {
@@ -4148,23 +4304,19 @@ struct NextcloudSettingsView: View {
                 }
             }
         }
-        .alert("Disconnect Nextcloud", isPresented: $showDisconnectConfirm) {
-            Button("Disconnect", role: .destructive) {
-                service.disconnect()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The app password is removed from this device's Keychain. You can reconnect any time.")
-        }
+        // the app's panels, never system alerts (audit 2026-12-10-6 UI4)
+        .panelQuestion("Disconnect Nextcloud", note: "The app password is removed from this device's Keychain. You can reconnect any time.",
+                       isPresented: $showDisconnectConfirm, choices: [
+                           .init(title: "Disconnect", icon: "xmark.icloud", isDestructive: true) {
+                               service.disconnect()
+                           },
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
         // The server didn't confirm the revoke: say so, and where to remove it by hand.
-        .alert("Couldn't Remove App Password", isPresented: Binding(
-            get: { service.appPasswordRevokeFailure != nil },
-            set: { if !$0 { service.clearRevokeFailure() } }
-        )) {
-            Button("OK", role: .cancel) { service.clearRevokeFailure() }
-        } message: {
-            Text(verbatim: service.appPasswordRevokeFailure ?? "")
-        }
+        .panelNotice("Couldn't Remove App Password", Binding(
+            get: { service.appPasswordRevokeFailure },
+            set: { if $0 == nil { service.clearRevokeFailure() } }
+        ))
         .sheet(isPresented: $showStartFolderPicker) {
             NextcloudFolderSelectView { path in
                 service.setDefaultFolder(path)
@@ -4174,12 +4326,14 @@ struct NextcloudSettingsView: View {
             NextcloudFolderSelectView { path in
                 service.setBackupFolder(path)
                 // The backup lives per-folder — re-check what exists at the new destination.
-                Task { backupInfo = await NextcloudService.shared.fetchBackupInfo() }
+                backupLookup = nil
+                Task { backupLookup = await NextcloudService.shared.checkBackup() }
             }
         }
+        .closesOnRoute { showStartFolderPicker = false; showBackupFolderPicker = false } // (audit 2026-12-10-2 M6)
         .task {
             guard service.isConnected else { return }
-            backupInfo = await NextcloudService.shared.fetchBackupInfo()
+            backupLookup = await NextcloudService.shared.checkBackup()
         }
     }
 
@@ -4193,7 +4347,7 @@ struct NextcloudSettingsView: View {
                 // Merge-on-upload: reads the server's copy first, so a manual backup can never
                 // undo another device's newer change, and it brings those changes in here.
                 try await NextcloudService.shared.runBackup()
-                backupInfo = await NextcloudService.shared.fetchBackupInfo()
+                backupLookup = await NextcloudService.shared.checkBackup()
                 backupStatusMessage = AppLocalization.string("Contacts backed up.")
             } catch {
                 backupErrorMessage = UserFacingError.message(for: error)
@@ -4206,7 +4360,8 @@ struct NextcloudSettingsView: View {
         guard !isConnecting else { return }
         // Decision 3A: refuse cleartext servers outright instead of attempting a connection.
         if serverInput.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("http://") {
-            errorMessage = "Use https. Unencrypted connections are not supported."
+            // Translated here: it's shown with Text(String), as is (audit 2026-12-10-3 M12).
+            errorMessage = AppLocalization.string("Use https. Unencrypted connections are not supported.")
             return
         }
         isConnecting = true
@@ -4219,6 +4374,9 @@ struct NextcloudSettingsView: View {
                     appPassword: appPasswordInput
                 )
                 appPasswordInput = ""
+                // the `.task` look ran before there was an account: look now (audit 2026-12-10-5 L6)
+                backupLookup = nil
+                backupLookup = await NextcloudService.shared.checkBackup()
             } catch {
                 errorMessage = UserFacingError.message(for: error)
             }

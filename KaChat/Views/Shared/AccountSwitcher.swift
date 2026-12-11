@@ -99,7 +99,7 @@ struct SavedAccountAvatar: View {
     }
 }
 
-/// Whether the accounts menu is up, and the finger sliding over it from the dock (`HubMenuState`'s twin).
+/// Whether the accounts menu is up, and the finger sliding over it from the dock.
 @MainActor
 final class AccountMenuState: ObservableObject {
     static let shared = AccountMenuState()
@@ -162,28 +162,46 @@ private struct AccountMenuHeight: PreferenceKey {
 /// one and let go, or let go on Profile and tap one. Laid over the tabs, dock and all.
 struct AccountMenu: View {
     @ObservedObject private var menu = AccountMenuState.shared
-    @ObservedObject private var walletManager = WalletManager.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
     @State private var contentHeight: CGFloat = 0
     @State private var keysMissing = false
     @State private var confirmAddAnother = false
+    /// The rows, worked out when the saved accounts change or the menu opens, not on every wallet change:
+    /// this view sits over every screen (audit 2026-12-10 M13).
+    @State private var listed: [ListedAccount] = []
+    /// The panel is built only while it's up or closing (audit 2026-12-10 M13).
+    @State private var mounted = false
+
+    private struct ListedAccount: Identifiable, Equatable {
+        let account: SavedAccountSummary
+        let isCurrent: Bool
+        var id: String { account.id }
+    }
+
+    /// Read, not observed (audit 2026-12-10 M13).
+    private var walletManager: WalletManager { WalletManager.shared }
 
     /// From the bottom of the safe area to just above the dock.
     private static let dockClearance: CGFloat = 72
     private static let space = "accountMenuPanel"
 
-    private var currentAddress: String? { walletManager.currentWallet?.publicAddress }
-
     private func isCurrent(_ account: SavedAccountSummary) -> Bool {
-        guard let currentAddress else { return false }
+        guard let currentAddress = walletManager.currentWallet?.publicAddress else { return false }
         return WalletManager.accountAddressVariants(account.publicAddress)
             .contains { $0.lowercased() == currentAddress.lowercased() }
     }
 
     /// The signed-in account first, then the rest as the sign-in screen lists them.
-    private var accounts: [SavedAccountSummary] {
-        let all = walletManager.savedAccounts
-        return all.filter(isCurrent) + all.filter { !isCurrent($0) }
+    private func refreshAccounts(_ all: [SavedAccountSummary]) {
+        let marked = all.map { ListedAccount(account: $0, isCurrent: isCurrent($0)) }
+        listed = marked.filter(\.isCurrent) + marked.filter { !$0.isCurrent }
+    }
+
+    /// Until the panel has been measured once (it's no longer laid out while hidden): 48 pt rows, 2 pt
+    /// apart, the divider and the padding.
+    private var estimatedHeight: CGFloat {
+        let rows = CGFloat(listed.count + 1)
+        return rows * 48 + rows * 2 + 9 + 16
     }
 
     var body: some View {
@@ -191,7 +209,7 @@ struct AccountMenu: View {
         GeometryReader { geo in
             let area = geo.frame(in: .global)
             let width = min(geo.size.width * 0.7, 300)
-            let height = min(contentHeight > 0 ? contentHeight : 120, geo.size.height * 0.5)
+            let height = min(contentHeight > 0 ? contentHeight : estimatedHeight, geo.size.height * 0.5)
             let rest = CGRect(x: area.maxX - 16 - width, y: area.maxY - Self.dockClearance - height, width: width, height: height)
             ZStack(alignment: .bottomTrailing) {
                 // a tap outside, the dock included, closes it
@@ -201,48 +219,77 @@ struct AccountMenu: View {
                     .onTapGesture { close() }
                     .allowsHitTesting(shown)
                     .accessibilityHidden(true)
-                // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
-                panel
-                    .frame(width: width, height: height)
-                    .coordinateSpace(name: Self.space)
-                    .onPreferenceChange(AccountMenuRowFrames.self) { menu.rowFrames = $0 }
-                    .background(
-                        RoundedRectangle(cornerRadius: 24, style: .continuous)
-                            .fill(.regularMaterial)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-                            )
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
-                    .padding(.trailing, 16)
-                    .padding(.bottom, Self.dockClearance)
-                    .scaleEffect(shown ? 1 : 0.4, anchor: .bottomTrailing)
-                    .opacity(shown ? 1 : 0)
-                    .allowsHitTesting(shown)
-                    .accessibilityHidden(!shown)
+                // built only while up (its rows lay out on the frame it opens, before the finger slides), and
+                // kept until it has faded out (audit 2026-12-10 M13)
+                if shown || mounted {
+                    panel
+                        .frame(width: width, height: height)
+                        .coordinateSpace(name: Self.space)
+                        .onPreferenceChange(AccountMenuRowFrames.self) { menu.rowFrames = $0 }
+                        .background(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .fill(.regularMaterial)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                        .stroke(KPalette.hairline, lineWidth: 0.8)  // audit 2026-12-10-2 M10
+                                )
+                        )
+                        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
+                        .padding(.trailing, 16)
+                        .padding(.bottom, Self.dockClearance)
+                        .scaleEffect(shown ? 1 : 0.4, anchor: .bottomTrailing)
+                        .opacity(shown ? 1 : 0)
+                        .allowsHitTesting(shown)
+                        .accessibilityHidden(!shown)
+                        .transition(.scale(scale: 0.4, anchor: .bottomTrailing).combined(with: .opacity))
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .onAppear { menu.panelFrame = rest }
             .onChange(of: rest) { menu.panelFrame = $0 }
+        }
+        .onChange(of: menu.isPresented) { isUp in
+            if isUp {
+                refreshAccounts(walletManager.savedAccounts)
+                mounted = true
+            } else {
+                // let the close animation finish before the panel leaves the tree
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    if !menu.isPresented {
+                        mounted = false
+                        // the rows are gone: a slide before they're measured again picks nothing (audit 2026-12-10-2 L5)
+                        menu.rowFrames = [:]
+                    }
+                }
+            }
+        }
+        // fires once on appear with the current list, then only when the saved accounts change
+        .onReceive(WalletManager.shared.$savedAccounts.removeDuplicates()) { all in
+            refreshAccounts(all)
+        }
+        // and when the signed-in account changes, so the menu's first frame after a switch has the new order and check
+        // (audit 2026-12-10-2 L5)
+        .onReceive(WalletManager.shared.$currentWallet.map { $0?.publicAddress }.removeDuplicates().dropFirst()) { _ in
+            refreshAccounts(walletManager.savedAccounts)
         }
         .onChange(of: menu.released) { choice in
             guard let choice else { return }
             menu.released = nil
             pick(choice)
         }
-        .alert("Recovery Phrase Needed", isPresented: $keysMissing) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text("This account's keys aren't on this phone. Log out, then sign in to it from the accounts screen with its recovery phrase.")
-        }
-        .alert("Add Another Account?", isPresented: $confirmAddAnother) {
-            Button("Log Out") { Task { await walletManager.logout() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You'll go to the accounts screen to create or import one. This account stays saved on this phone.")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Recovery Phrase Needed", Binding(
+            get: { keysMissing ? "This account's keys aren't on this phone. Log out, then sign in to it from the accounts screen with its recovery phrase." : nil },
+            set: { if $0 == nil { keysMissing = false } }
+        ))
+        .panelQuestion("Add Another Account?",
+                       note: "You'll go to the accounts screen to create or import one. This account stays saved on this phone.",
+                       isPresented: $confirmAddAnother, choices: [
+            .init(title: "Log Out", icon: "rectangle.portrait.and.arrow.right") { Task { await walletManager.logout() } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
     }
 
     private func close() {
@@ -252,7 +299,8 @@ struct AccountMenu: View {
     private var panel: some View {
         ScrollView {
             VStack(spacing: 2) {
-                ForEach(accounts) { account in
+                ForEach(listed) { item in
+                    let account = item.account
                     row(.account(account.id)) {
                         SavedAccountAvatar(publicKey: account.publicKey, name: account.displayAlias, size: 34)
                         Text(verbatim: account.displayAlias)
@@ -261,7 +309,7 @@ struct AccountMenu: View {
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Spacer(minLength: 4)
-                        if isCurrent(account) {
+                        if item.isCurrent {
                             Image(systemName: "checkmark")
                                 .font(.subheadline.weight(.bold))
                                 .foregroundColor(.accentColor)
@@ -331,9 +379,11 @@ struct AccountMenu: View {
             }
             let go = { _ = Task { @MainActor in await walletManager.switchToSavedAccount(account) } }
             if settingsViewModel.settings.biometricAccountLoginEnabled {
-                DeviceAuth.authenticate(reason: String(format: AppLocalization.string("Unlock to sign in to %@"), account.displayAlias)) {
+                // the passcode alert worded for signing in, as the sign-in screen's (audit 2026-12-10-3 L14)
+                DeviceAuth.authenticate(reason: String(format: AppLocalization.string("Unlock to sign in to %@"), account.displayAlias),
+                                        passcodeMessage: OnboardingView.signInPasscodeMessage) {
                     go()
-                } onFailure: {}
+                } onRefusal: { _ in }
             } else {
                 go()
             }
@@ -352,7 +402,7 @@ struct ProfileShareChip: View {
         } else {
             Capsule()
                 .fill(.regularMaterial)
-                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.6))
         }
     }
 

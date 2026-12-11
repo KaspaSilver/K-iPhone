@@ -342,6 +342,9 @@ struct KNSBannerFullscreenView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
         }
+        // over black whatever the theme: no dark status bar on it in Light (audit 2026-12-10-6 UI2)
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden(true)
     }
 }
 
@@ -415,6 +418,7 @@ struct KNSAvatarFullscreenView: View {
                         .background(Color.white.opacity(0.18))
                         .clipShape(Circle())
                 }
+                .accessibilityLabel(AppLocalization.string("Close"))  // (audit 2026-12-10-3 L11)
 
                 Text(title)
                     .font(.headline)
@@ -432,12 +436,16 @@ struct KNSAvatarFullscreenView: View {
                         .background(Color.white.opacity(0.18))
                         .clipShape(Circle())
                 }
+                .accessibilityLabel(AppLocalization.string("Share"))
                 .disabled(!canShare)
                 .opacity(canShare ? 1 : 0.45)
             }
             .padding(.horizontal, 16)
             .padding(.top, 12)
         }
+        // over black whatever the theme (audit 2026-12-10-6 UI2)
+        .environment(\.colorScheme, .dark)
+        .statusBarHidden(true)
         .task(id: avatarURL?.absoluteString) {
             await loadRemoteAvatarIfNeeded()
         }
@@ -733,7 +741,13 @@ private actor KNSProfileImageCache {
     private let maxFailureEntries = 512
 
     private init() {
-        let config = URLSessionConfiguration.default
+        // no cookies and no shared URL cache: a picture's host learns nothing it could tie to the last
+        // one (audit 2026-12-10-4 L4). Its own disk cache below keeps the pictures.
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.urlCache = nil
         config.timeoutIntervalForRequest = 12
         config.timeoutIntervalForResource = 20
         session = URLSession(configuration: config)
@@ -979,10 +993,10 @@ private actor KNSProfileImageCache {
 
         do {
             // The URL is whatever the profile's owner set, so the size is theirs too.
+            // On the loader's own session, the reader set as the task's delegate: no new session
+            // (and TLS handshake) per picture (audit 2026-12-10-2 M11).
             let reader = CappedResponseReader(limit: Self.maxDownloadBytes, onOverflow: .fail)
-            let cappedSession = URLSession(configuration: session.configuration, delegate: reader, delegateQueue: nil)
-            defer { cappedSession.finishTasksAndInvalidate() }
-            let (data, response) = try await reader.read(request, using: cappedSession)
+            let (data, response) = try await reader.read(request, using: session)
             guard let http = response as? HTTPURLResponse else {
                 return nil
             }
@@ -1243,6 +1257,8 @@ final class DockAvatar: ObservableObject {
     /// Names the picture in `image` (nil with no picture): the dock's composite is cached by it.
     private(set) var shownKey: String?
     private var loadTask: Task<Void, Never>?
+    /// The key `loadTask` is loading: any other shown stops it (audit 2026-12-10-5 L3).
+    private var loadingKey: String?
     private var cancellables = Set<AnyCancellable>()
 
     private init() {
@@ -1301,10 +1317,16 @@ final class DockAvatar: ObservableObject {
             rememberForSignIn(descriptor: descriptor)
             return
         }
+        // The account it's for, checked again when it answers: a load that outlives a switch never shows (or saves for
+        // the sign-in screen) A's picture as B's (audit 2026-12-10-5 L3).
+        let publicKey = WalletManager.shared.currentWallet?.publicKey
         loadTask?.cancel()
+        loadingKey = key
         loadTask = Task { [weak self] in
             let loaded = await KNSProfileImageCache.shared.image(for: descriptor, maxPixelSize: pixels)
-            guard !Task.isCancelled, let self, let loaded else { return }
+            guard !Task.isCancelled, let self, let loaded,
+                  WalletManager.shared.currentWallet?.publicAddress == address,
+                  WalletManager.shared.currentWallet?.publicKey == publicKey else { return }
             self.show(Self.dockIcon(from: loaded), key: key)
             self.rememberForSignIn(descriptor: descriptor)
         }
@@ -1328,7 +1350,12 @@ final class DockAvatar: ObservableObject {
     }
 
     private func show(_ newImage: UIImage?, key: String?) {
-        if key == nil { loadTask?.cancel() }
+        // any other picture (none, another account's, a new photo) stops a load still under way (audit 2026-12-10-5 L3)
+        if key == nil || key != loadingKey {
+            loadTask?.cancel()
+            loadTask = nil
+            loadingKey = nil
+        }
         // Only a real change publishes: with no avatar every identity batch, avatar or Address
         // Book change set `nil` again and redrew the whole TabView (audit 2026-11-24 #25).
         guard key != shownKey else { return }
@@ -1369,7 +1396,8 @@ final class SenderPictureSync {
     private static let maxPeople = 1_000
 
     private enum Source {
-        case image(UIImage, version: String)
+        /// Decoded only once its version is known to differ (audit 2026-12-10-2 L10).
+        case image(version: String, load: () -> UIImage?)
         case remote(KNSProfileImageDescriptor)
         /// Known to have none: an old picture goes.
         case noPicture
@@ -1382,18 +1410,47 @@ final class SenderPictureSync {
             Just(()).eraseToAnyPublisher(),
             WalletManager.shared.$currentWallet.map { _ in () }.eraseToAnyPublisher(),
             IdentityChangeTicker.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
-            ContactsManager.shared.$contacts.map { _ in () }.eraseToAnyPublisher(),
-            GroupChatService.shared.$groups.map { _ in () }.eraseToAnyPublisher()
+            // Only who they are and their backup photo: every message batch republishes the contacts
+            // (`lastMessageAt`), which used to set off a run each time (audit 2026-12-10-2 L10).
+            ContactsManager.shared.$contacts.map(Self.contactsSignature).removeDuplicates()
+                .map { _ in () }.eraseToAnyPublisher(),
+            GroupChatService.shared.$groups.map(Self.groupsSignature).removeDuplicates()
+                .map { _ in () }.eraseToAnyPublisher()
         )
         .debounce(for: .seconds(5), scheduler: DispatchQueue.main)
         .sink { [weak self] _ in self?.syncNow() }
     }
 
+    /// What in the contacts can change a written picture: each address and its backup photo.
+    private nonisolated static func contactsSignature(_ contacts: [Contact]) -> Int {
+        var hasher = Hasher()
+        for contact in contacts {
+            hasher.combine(contact.address.lowercased())
+            if let photo = contact.backupPhoto {
+                hasher.combine(photo.utf8.count)
+                hasher.combine(photo.suffix(32))
+            } else {
+                hasher.combine(-1)
+            }
+        }
+        return hasher.finalize()
+    }
+
+    /// Who is in the groups.
+    private nonisolated static func groupsSignature(_ groups: [GroupChat]) -> Int {
+        var hasher = Hasher()
+        for group in groups {
+            for member in group.members { hasher.combine(member.address.lowercased()) }
+            hasher.combine(0)
+        }
+        return hasher.finalize()
+    }
+
     /// One person's picture for a banner K posts itself: as the app shows it now, else as last written.
     func picture(of address: String) async -> Data? {
         switch source(for: address) {
-        case .image(let image, _):
-            return SenderPictures.prepared(image)
+        case .image(_, let load):
+            if let image = load() { return SenderPictures.prepared(image) }
         case .remote(let descriptor):
             if let found = await KNSProfileImageCache.shared.pictureOnDisk(for: descriptor, unless: nil)?.image {
                 return SenderPictures.prepared(found)
@@ -1436,7 +1493,9 @@ final class SenderPictureSync {
         for address in known where people.count < Self.maxPeople && seen.insert(address.lowercased()).inserted {
             people.append(address)
         }
-        for address in people {
+        for (position, address) in people.enumerated() {
+            // a long list doesn't hold the main actor in one go
+            if position > 0, position.isMultiple(of: 50) { await Task.yield() }
             guard account == wallet, WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
             let name = SenderPictures.fileName(address)
             let url = folder.appendingPathComponent(name)
@@ -1448,12 +1507,13 @@ final class SenderPictureSync {
                     try? FileManager.default.removeItem(at: url)
                 }
             case .noPicture:
-                // only what was written from one that's gone
-                if versions.removeValue(forKey: name) != nil || FileManager.default.fileExists(atPath: url.path) {
+                // only what was written from one that's gone: `versions` holds every name written,
+                // so no file is looked at for the rest (audit 2026-12-10-2 L10)
+                if versions.removeValue(forKey: name) != nil {
                     try? FileManager.default.removeItem(at: url)
                 }
-            case .image(let image, let version):
-                guard versions[name] != version else { continue }
+            case .image(let version, let load):
+                guard versions[name] != version, let image = load() else { continue }
                 if await Self.write(image, to: url) { versions[name] = version }
             case .remote(let descriptor):
                 guard let found = await KNSProfileImageCache.shared.pictureOnDisk(for: descriptor, unless: versions[name]),
@@ -1486,18 +1546,25 @@ final class SenderPictureSync {
     /// nil: not known yet, so what was written stays.
     private func source(for address: String) -> Source? {
         if let photo = AddressBookManager.shared.photo(for: address) {
-            return .image(photo, version: "own:\(AddressBookManager.shared.photoVersion)")
+            return .image(version: "own:\(AddressBookManager.shared.photoVersion)", load: { photo })
         }
         if let bot = KaChatBot.bot(for: address) {
-            return .image(SenderPictures.symbol(bot.systemImage), version: "own:bot:\(bot.systemImage)")
+            let symbol = bot.systemImage
+            return .image(version: "own:bot:\(symbol)", load: { SenderPictures.symbol(symbol) })
         }
         let identity = KachatNamesRegistry.shared.cachedIdentityWithoutLookup(for: address)
         // no address passed: the answer already saved, never a lookup
         let avatar = KachatSocialImageResolver.shared.profile(for: identity?.profile?.avatar, address: nil)?.avatar
         if let descriptor = KNSProfileImageDescriptor.from(raw: avatar) { return .remote(descriptor) }
         if let base64 = ContactsManager.shared.getContact(byAddress: address)?.backupPhoto, !base64.isEmpty {
-            guard let data = Data(base64Encoded: base64), let image = UIImage(data: data) else { return nil }
-            return .image(image, version: "own:backup:\(data.count)")
+            // The version (the decoded size) is worked out from the text; the photo is decoded only
+            // when it has to be written (audit 2026-12-10-2 L10).
+            let length = base64.utf8.count
+            guard length.isMultiple(of: 4) else { return nil }
+            let padding = base64.hasSuffix("==") ? 2 : (base64.hasSuffix("=") ? 1 : 0)
+            return .image(version: "own:backup:\(length / 4 * 3 - padding)", load: {
+                Data(base64Encoded: base64).flatMap(UIImage.init(data:))
+            })
         }
         guard let identity, identity.profile?.avatar?.isEmpty ?? true else { return nil }
         return .noPicture

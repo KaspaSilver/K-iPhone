@@ -147,9 +147,14 @@ final class GroupChatService: ObservableObject {
                         self.judgingGroupPushes = self.pushWatchesEveryGroup
                         let completed = await self.pollIndexerForLiveGroupTraffic(groups: self.groups, includeControl: true, cursor: \.allGroupsSinceBlockTime)
                         self.judgingGroupPushes = false
-                        if completed { lastFullPass = Date() }
+                        if completed {
+                            lastFullPass = Date()
+                            self.lastCompletedLivePassAt = lastFullPass
+                        }
                     } else if let open = self.activeGroupId, let group = self.groups.first(where: { $0.id == open }) {
-                        _ = await self.pollIndexerForLiveGroupTraffic(groups: [group], includeControl: false, cursor: \.openGroupSinceBlockTime)
+                        // Control too: a rekey or a new member's lane has to be in before the messages that
+                        // follow it (audit 2026-12-10-2 R1).
+                        _ = await self.pollIndexerForLiveGroupTraffic(groups: [group], includeControl: true, cursor: \.openGroupSinceBlockTime)
                     }
                     if Task.isCancelled { return }
                 }
@@ -172,6 +177,19 @@ final class GroupChatService: ObservableObject {
                 }
             }
         }
+    }
+
+    /// When the all-groups live pass last read everything it asked for.
+    private(set) var lastCompletedLivePassAt: Date?
+
+    /// Whether the 1:1 sweep's group catch-up has anything to add now (audit 2026-12-10 M9): not while the live pass
+    /// completed within `interval`, nor, with push covering every group, within the live pass's 5-minute safety net of
+    /// the last catch-up.
+    func sweepGroupCatchUpIsDue(lastCatchUpAt: Date?, interval: TimeInterval) -> Bool {
+        if let at = lastCompletedLivePassAt, Date().timeIntervalSince(at) < interval { return false }
+        if pushCoversGroupTraffic, let last = lastCatchUpAt,
+           Date().timeIntervalSince(last) < Self.livePollPushSafetyNetSeconds - 5 { return false }
+        return true
     }
 
     /// Where the group pass sits inside the shared beat.
@@ -211,6 +229,8 @@ final class GroupChatService: ObservableObject {
         livePollSleepTask = nil
         livePollTask?.cancel()
         livePollTask = nil
+        // A stopped pass covers nothing from here on (audit 2026-12-10-2 R1).
+        lastCompletedLivePassAt = nil
     }
 
     /// The beat sleep of a loop with no group open, so opening one can end it at once.
@@ -221,10 +241,11 @@ final class GroupChatService: ObservableObject {
         livePollSleepTask?.cancel()
     }
 
-    /// One pass: the given groups' messages since the cursor, and control since it when asked.
+    /// One pass: control since the cursor when asked, then the given groups' messages since it.
     /// Rows go through the same ingest as the catch-up sync and the block scan, which dedupe
     /// by txId, so the deliberate overlap between passes is harmless.
-    /// True once the pass read everything it asked for.
+    /// True once the pass read everything it asked for and had to reject nothing for a missing
+    /// root or roster entry.
     @discardableResult
     private func pollIndexerForLiveGroupTraffic(
         groups: [GroupChat],
@@ -236,20 +257,39 @@ final class GroupChatService: ObservableObject {
         let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
         if self[keyPath: cursor] == 0 { self[keyPath: cursor] = nowMs - Self.livePollStartLookbackMs }
         let since = self[keyPath: cursor] > Self.livePollRewindMs ? self[keyPath: cursor] - Self.livePollRewindMs : 0
-
-        var blindedIds: [String] = []
-        for group in groups {
-            guard let bag = try? keychain.loadGroupBag(groupId: group.id),
-                  let blindingKey = Data(hexString: bag.blindingKey) else { continue }
-            for member in group.members {
-                guard let memberPubKey = Data(hexString: member.xOnlyPubKeyHex) else { continue }
-                blindedIds.append(GroupCipher.deriveBlindedGroupId(blindingKey: blindingKey, memberXOnlyPubKey: memberPubKey).hexString)
-            }
-        }
-        guard !blindedIds.isEmpty else { return false }
-
         let startCursor = self[keyPath: cursor]
+        let groupIds = Set(groups.map(\.id))
+        var oldestRejected: Int64?
+
         do {
+            // Control first (audit 2026-12-10-2 R1): a rekey's root and a new member have to be in
+            // before the messages that follow them, or those are rejected for "no root" and a new
+            // member's lane isn't read at all. Control rows are read from the same `since` every
+            // pass and dedupe on ingest, so they never move the cursor.
+            if includeControl {
+                let senders = Array(Set(groups.map(\.adminAddress).filter { !$0.isEmpty }))
+                if !senders.isEmpty,
+                   let response = try await KasiaAPIClient.shared.getGroupControlSince(senders: senders, recipient: wallet.publicAddress, sinceBlockTime: since, limit: 200) {
+                    for msg in response.controls {
+                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gctlPrefix, messagePayloadHex: msg.messagePayload) else { continue }
+                        handleIncomingControlMessage(payloadString, senderAddress: msg.sender, blockTime: msg.blockTime)
+                    }
+                }
+                guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { return false }
+            }
+
+            // The lanes come from the groups as they are now, after control (a member just added).
+            var blindedIds: [String] = []
+            for group in self.groups where groupIds.contains(group.id) {
+                guard let bag = try? keychain.loadGroupBag(groupId: group.id),
+                      let blindingKey = Data(hexString: bag.blindingKey) else { continue }
+                for member in group.members {
+                    guard let memberPubKey = Data(hexString: member.xOnlyPubKeyHex) else { continue }
+                    blindedIds.append(GroupCipher.deriveBlindedGroupId(blindingKey: blindingKey, memberXOnlyPubKey: memberPubKey).hexString)
+                }
+            }
+            guard !blindedIds.isEmpty else { return false }
+
             // Messages, in chunks of 256 member lanes (the indexer's cap per read) and paged
             // within each chunk: a full page means more may be waiting past it. Every chunk is
             // read each pass and the cursor moves only as far as the chunk that got least far,
@@ -272,12 +312,23 @@ final class GroupChatService: ObservableObject {
                         AppLog.log("%@", "[GroupChatService] Indexer serves group 'since' reads; live delivery moves off the block stream")
                         indexerLiveDeliveryAvailable = true
                     }
-                    for msg in response.messages {
-                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
-                              let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
-                        handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(msg.blockTime))
-                        chunkNewest = max(chunkNewest, msg.blockTime)
+                    // one store save for the page (audit 2026-12-10 M7); rows rejected for a
+                    // missing root or roster entry are noted while it runs (R1)
+                    liveRejectionOldest = nil
+                    collectingLiveRejections = true
+                    store.performBatch {
+                        for msg in response.messages {
+                            guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
+                                  let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
+                            handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(clamping: msg.blockTime))
+                            chunkNewest = max(chunkNewest, msg.blockTime)
+                        }
                     }
+                    collectingLiveRejections = false
+                    if let rejected = liveRejectionOldest {
+                        oldestRejected = min(oldestRejected ?? rejected, rejected)
+                    }
+                    liveRejectionOldest = nil
                     let latest = response.latestBlockTime ?? response.messages.map(\.blockTime).max() ?? page
                     chunkNewest = max(chunkNewest, latest)
                     guard response.messages.count >= 200, latest > page else { break }
@@ -285,25 +336,71 @@ final class GroupChatService: ObservableObject {
                 }
                 reached = min(reached ?? chunkNewest, chunkNewest)
             }
-            // Control rows are read from the same `since` every pass and dedupe on ingest, so
-            // they don't move the cursor past a message chunk that is behind.
-            if includeControl {
-                let senders = Array(Set(groups.map(\.adminAddress).filter { !$0.isEmpty }))
-                if let response = try await KasiaAPIClient.shared.getGroupControlSince(senders: senders, recipient: wallet.publicAddress, sinceBlockTime: since, limit: 200) {
-                    for msg in response.controls {
-                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gctlPrefix, messagePayloadHex: msg.messagePayload) else { continue }
-                        handleIncomingControlMessage(payloadString, senderAddress: msg.sender, blockTime: msg.blockTime)
-                    }
-                }
+            var next = max(startCursor, reached ?? startCursor)
+            if let rejected = oldestRejected {
+                // Held just below the oldest rejected row, so the next pass reads it again once its
+                // root or roster has come (audit 2026-12-10-2 R1). Never further back than
+                // `liveRejectionHoldMs`, and only during a row's 2-minute grace
+                // (`noteLiveRejection`): after that the row is let go, stops holding the cursor and
+                // the pass counts as complete again (audit 2026-12-10-3 R1, comment 2026-12-10-5 L7).
+                let held = UInt64(max(0, rejected - 1))
+                let floor = nowMs > Self.liveRejectionHoldMs ? nowMs - Self.liveRejectionHoldMs : 0
+                next = max(min(next, held), min(floor, next))
+                AppLog.log("[GroupChatService] Live pass held its cursor for rows it couldn't read yet")
             }
-            self[keyPath: cursor] = max(startCursor, reached ?? startCursor)
-            return true
+            self[keyPath: cursor] = next
+            return oldestRejected == nil
         } catch {
+            collectingLiveRejections = false
+            liveRejectionOldest = nil
             // The next tick tries again; the cursor stays where it was.
             AppLog.log("[GroupChatService] Live indexer poll failed: %@", error.localizedDescription)
             return false
         }
     }
+
+    /// Set only around a live pass's synchronous ingest (audit 2026-12-10-2 R1): the oldest row
+    /// it rejected for a missing epoch root or a sender not (yet) in the roster.
+    private var collectingLiveRejections = false
+    private var liveRejectionOldest: Int64?
+    /// How far back a live pass may hold its cursor for rows it couldn't read yet.
+    private static let liveRejectionHoldMs: UInt64 = 10 * 60 * 1000
+
+    /// When each rejected row was first seen (audit 2026-12-10-3 R1): a removed member's group
+    /// rejects every new message forever, so a row holds the cursor only for its first couple of
+    /// minutes, then is let go. Bounded to the newest 500.
+    private var liveRejectionFirstSeen: [String: Date] = [:]
+    private static let liveRejectionGrace: TimeInterval = 2 * 60
+    /// Rows whose rejection was already logged, so a row rejected every pass logs once (R1).
+    private var loggedRejectionTxIds: Set<String> = []
+
+    /// True the first time a row's rejection is seen; later passes stay quiet (audit 2026-12-10-3 R1).
+    private func firstRejectionLog(_ txId: String) -> Bool {
+        if loggedRejectionTxIds.contains(txId) { return false }
+        if loggedRejectionTxIds.count >= 2_000 { loggedRejectionTxIds.removeAll(keepingCapacity: true) }
+        loggedRejectionTxIds.insert(txId)
+        return true
+    }
+
+    private func noteLiveRejection(blockTime: Int64, txId: String) {
+        guard collectingLiveRejections else { return }
+        let now = Date()
+        let firstSeen: Date
+        if let seen = liveRejectionFirstSeen[txId] {
+            firstSeen = seen
+        } else {
+            if liveRejectionFirstSeen.count >= 500,
+               let oldest = liveRejectionFirstSeen.min(by: { $0.value < $1.value })?.key {
+                liveRejectionFirstSeen.removeValue(forKey: oldest)
+            }
+            liveRejectionFirstSeen[txId] = now
+            firstSeen = now
+        }
+        // Past its grace the row no longer holds the cursor or the pass (R1).
+        guard now.timeIntervalSince(firstSeen) < Self.liveRejectionGrace else { return }
+        liveRejectionOldest = min(liveRejectionOldest ?? blockTime, blockTime)
+    }
+
     /// Read from the (nonisolated) block-notification callback as a cheap pre-parse gate; written
     /// only alongside isScanningActive on the main actor. Benign bool race by design.
     private nonisolated(unsafe) var isScanningActiveMirror = false
@@ -699,7 +796,7 @@ final class GroupChatService: ObservableObject {
         // A muted or hidden member never notifies, as their push never comes (they're off the
         // watch list): before, the open app still bannered them (audit 2026-11-24 notifications).
         if !sender.isEmpty, quietMemberAddresses(for: group.id).contains(sender) { return }
-        if mentionsOnlyNotifications(for: group.id), !isPersonalMessage(message.content) { return }
+        if mentionsOnlyNotifications(for: group.id), !isPersonalMessage(message.content, groupId: group.id) { return }
         InAppBanner.post(
             txId: message.txId,
             title: group.name,
@@ -738,12 +835,73 @@ final class GroupChatService: ObservableObject {
 
     /// A message is personal when it replies to one of mine or @mentions me, by address or by my
     /// KNS name (the notification extension's mentions-only rule). No wallet: personal.
-    private func isPersonalMessage(_ content: String) -> Bool {
+    /// A reply counts only when the stored original is mine: the envelope's `replyToSender` is the
+    /// sender's own claim (audit 2026-12-10-3 M2).
+    private func isPersonalMessage(_ content: String, groupId: String) -> Bool {
         guard let me = WalletManager.shared.currentWallet?.publicAddress, !me.isEmpty else { return true }
-        if MessageReplyCodec.parse(content)?.replyToSender == me { return true }
+        if let reply = MessageReplyCodec.parse(content), !reply.replyToId.isEmpty,
+           let original = storedOriginalIncludingStore(replyToId: reply.replyToId, groupId: groupId),
+           original.isOutgoing || original.senderAddress == me {
+            return true
+        }
         let ownText = MessageReplyCodec.unwrappedText(content)
         if GroupMentionCodec.mentions(me, in: ownText) { return true }
         return false
+    }
+
+    /// Originals read from the store for reply quotes, by "account|groupId|txId" (audit 2026-12-10-3 M2;
+    /// the account in the key and cleared on a switch, audit 2026-12-10-4 L1).
+    private var storedOriginalMemo: [String: GroupMessage] = [:]
+    /// Originals the store didn't have, so a reply doesn't read the Keychain and the store on every
+    /// draw (audit 2026-12-10-4 L1). Bounded, cleared on a switch; a message stored drops its own miss.
+    private var storedOriginalMisses: Set<String> = []
+
+    private func storedOriginalKey(replyToId: String, groupId: String) -> String {
+        "\(currentWalletAddress ?? "")|\(groupId)|\(replyToId)"
+    }
+
+    /// Forgets every original read for reply quotes: the account changed (audit 2026-12-10-4 L1).
+    private func resetStoredOriginals() {
+        storedOriginalMemo.removeAll()
+        storedOriginalMisses.removeAll()
+    }
+
+    /// The message a reply points at, from memory only (cheap enough for a view's body): the
+    /// group's loaded messages, then what `loadStoredOriginal` already read. Nil means "original
+    /// not loaded"; a quote then shows no name (audit 2026-12-10-3 M2). A hidden placeholder
+    /// counts as not loaded (audit 2026-12-10-4 M6).
+    func storedOriginal(replyToId: String, groupId: String) -> GroupMessage? {
+        guard !replyToId.isEmpty else { return nil }
+        if let loaded = groupMessages[groupId]?.first(where: { $0.txId == replyToId }) {
+            return ChatMessage.isHiddenPlaceholder(loaded.content) ? nil : loaded
+        }
+        return storedOriginalMemo[storedOriginalKey(replyToId: replyToId, groupId: groupId)]
+    }
+
+    /// `storedOriginal`, then the group's store, decrypted and remembered for the next sync read
+    /// (audit 2026-12-10-3 M2).
+    @discardableResult
+    func loadStoredOriginal(replyToId: String, groupId: String) async -> GroupMessage? {
+        storedOriginalIncludingStore(replyToId: replyToId, groupId: groupId)
+    }
+
+    private func storedOriginalIncludingStore(replyToId: String, groupId: String) -> GroupMessage? {
+        if let found = storedOriginal(replyToId: replyToId, groupId: groupId) { return found }
+        let memoKey = storedOriginalKey(replyToId: replyToId, groupId: groupId)
+        guard !replyToId.hasPrefix("pending_"), !storedOriginalMisses.contains(memoKey) else { return nil }
+        guard let bag = try? keychain.loadGroupBag(groupId: groupId),
+              let gid = Data(hexString: groupId),
+              let row = store.message(txId: replyToId, groupId: groupId),
+              let message = Self.decryptGroupRows([row], groupId: groupId, gid: gid, bag: bag).first,
+              !ChatMessage.isHiddenPlaceholder(message.content) else {
+            // remembered, so the next reply to it doesn't read again (audit 2026-12-10-4 L1)
+            if storedOriginalMisses.count >= 500 { storedOriginalMisses.removeAll(keepingCapacity: true) }
+            storedOriginalMisses.insert(memoKey)
+            return nil
+        }
+        if storedOriginalMemo.count >= 500 { storedOriginalMemo.removeAll(keepingCapacity: true) }
+        storedOriginalMemo[memoKey] = message
+        return message
     }
 
     /// Your name for them, else their name in the group, else a short address.
@@ -888,6 +1046,8 @@ final class GroupChatService: ObservableObject {
         func counts(_ message: GroupMessage) -> Bool {
             guard !message.isOutgoing else { return false }
             guard let sender = message.senderAddress else { return true }
+            // "Alice joined", "photo changed": system lines aren't mail (audit 2026-12-10-3 L1).
+            guard sender != Self.systemSender else { return false }
             return !hiddenSenders.contains(sender)
         }
         // A long voice note's parts count once (MESSAGING.md, "Long voice notes").
@@ -1074,10 +1234,12 @@ final class GroupChatService: ObservableObject {
         keychain.setGroupBagWallet(walletAddress)
         // Another wallet's store: what this one handled says nothing about it.
         handledGroupTxIds.removeAll()
+        groupEditsWaitingForTarget.removeAll()
         chainCatchUpCursors.removeAll()
         chainControlProofs.removeAll()
         groupFormerMembers = loadScoped(groupFormerMembersKey) ?? [:]
         groupSignedRootOutbox = loadScoped(groupSignedRootOutboxKey) ?? [:]
+        groupRootOwed = loadScoped(groupRootOwedKey) ?? [:]
         loadGroupCatchUpCursors()
         loadGroupLastReadAt()
         loadGroupHiddenMembers()
@@ -1088,9 +1250,12 @@ final class GroupChatService: ObservableObject {
         stopLivePolling()
         openGroupSinceBlockTime = 0
         allGroupsSinceBlockTime = 0
+        // The last account's pass says nothing about this one (audit 2026-12-10-2 R1).
+        lastCompletedLivePassAt = nil
         groups = []
         groupMessages.removeAll()
         unreadCache.removeAll()
+        resetStoredOriginals()
         replyingTo = nil
         editingMessage = nil
         loadGroupInvites()
@@ -1128,7 +1293,7 @@ final class GroupChatService: ObservableObject {
                     // Every group's history is now in memory - refresh the extension's own-txId
                     // list so reactions to this wallet's messages are recognized as personal in
                     // the push path.
-                    SharedDataManager.syncOwnGroupTxIdsForExtension()
+                    Self.syncOwnSendsForExtension()
                 }
                 self.updateScanningStateIfNeeded()
                 if UIApplication.shared.applicationState == .active { self.startLivePolling() }
@@ -1146,8 +1311,17 @@ final class GroupChatService: ObservableObject {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             store.setCurrentWallet(address) { continuation.resume() }
         }
-        setCurrentWallet(address)
+        // Pointed at this account only to clear it: `setCurrentWallet` would load its messages and
+        // start the live poll for the account being deleted (audit 2026-12-10-5 L3).
+        stopLivePolling()
+        hasActiveWallet = false
+        currentWalletAddress = address
+        walletGeneration &+= 1
+        keychain.setGroupBagWallet(address)
+        groupInvitesReadFailed = false
+        groups = store.allGroups()
         clearAllLocalData()
+        Self.forgetOwnSendsForExtension(forWallet: address)
         // The emptied file and its WAL still hold what was in it: gone too.
         store.destroyLocalStoreFiles()
     }
@@ -1162,6 +1336,7 @@ final class GroupChatService: ObservableObject {
         chainControlProofs.removeAll()
         groupFormerMembers = [:]
         groupSignedRootOutbox = [:]
+        groupRootOwed = [:]
         groups = []
         groupInvites = []
         saveGroupInvites()
@@ -1176,7 +1351,7 @@ final class GroupChatService: ObservableObject {
         groupDeepBackfilled = []
         // The two one-shots go too: left behind, restoring this account would skip marking its
         // groups read and stop their history walk at the first page.
-        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey] {
+        for baseKey in [groupMemberStatusesKey, groupFormerMembersKey, groupSignedRootOutboxKey, groupRootOwedKey, groupInviteAnswersKey, groupCatchUpCursorsKey, groupLastReadAtKey, groupLateUnreadKey, groupHiddenMembersKey, groupMutedMembersKey, groupMentionsOnlyNotificationsKey, groupSilentNotificationsKey, groupImportReadSeededKey, groupDeepBackfilledKey] {
             if let key = scopedDefaultsKey(baseKey) {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -1298,7 +1473,7 @@ final class GroupChatService: ObservableObject {
                 store.insertImportedPlaintextMessage(
                     txId: txId, groupId: g.groupId, senderAddress: m.senderAddress,
                     senderIdHex: m.senderIdHex ?? "", msgIdHex: m.msgIdHex ?? "",
-                    content: m.content, blockTime: Int64(m.blockTime), isOutgoing: m.isOutgoing
+                    content: m.content, blockTime: Int64(clamping: m.blockTime), isOutgoing: m.isOutgoing
                 )
             }
 
@@ -1393,17 +1568,15 @@ final class GroupChatService: ObservableObject {
         // Distribute gctl_root to each initial member directly - they must already be 1:1
         // contacts, i.e. their pubkey is resolvable from their address (every member is added
         // this way; there's no invite-link bootstrap path, see file doc).
-        var sendErrors: [Error] = []
-        for member in roster where !member.isAdmin {
-            report?(member.address, .started)
-            do {
-                try await sendRootControlMessage(group: group, bag: bag, to: member.address, privateKey: privateKey)
-                report?(member.address, .finished)
-            } catch {
-                sendErrors.append(error)
-                report?(member.address, .failed(error))
-            }
+        // Owed to every member before the first send, each taken off as theirs goes: a kill midway
+        // leaves a trace, sent again on the next catch-up (audit 2026-12-10-5 M5).
+        let invitees = roster.filter { !$0.isAdmin }.map(\.address)
+        setRootOwed(invitees, groupId: group.id, account: wallet.publicAddress)
+        memberChangesInFlight.insert(group.id)
+        let sendErrors = await deliverOwedRoots(groupId: group.id, members: invitees, account: wallet.publicAddress, report: report) { address in
+            try await self.sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
         }
+        memberChangesInFlight.remove(group.id)
         if !sendErrors.isEmpty {
             AppLog.log("[GroupChatService] %d/%d member(s) failed to receive gctl_root for new group %@",
                        sendErrors.count, roster.count - 1, String(group.id.prefix(12)))
@@ -1425,6 +1598,9 @@ final class GroupChatService: ObservableObject {
     /// and redistributes the new root to every member (old + new), matching the reference
     /// spec's "membership change -> epoch rotation" model.
     func addMember(_ contact: Contact, to groupId: String, report: GroupActionReport? = nil) async throws {
+        // one membership change per group at a time, adds and removals alike (audit 2026-12-10-5 L5)
+        try beginMemberChange(groupId)
+        defer { memberChangesInFlight.remove(groupId) }
         try await rotateEpoch(groupId: groupId, reason: .add, report: report) { roster in
             guard let xOnlyPub = KaspaAddress.publicKey(from: contact.address) else {
                 throw KasiaError.invalidAddress
@@ -1437,9 +1613,153 @@ final class GroupChatService: ObservableObject {
 
     /// Removes a member and rotates the epoch so the removed member can no longer decrypt
     /// future messages (the new root is only distributed to remaining members).
+    /// One key rotation per group at a time: a second tap mid-rotation rotated twice (audit
+    /// 2026-12-10-4 M9). A call while an add, a removal or a resend of owed keys runs throws, so the
+    /// screen never says "removed" for one that didn't happen (audit 2026-12-10-5 L5).
     func removeMember(_ member: GroupMember, from groupId: String) async throws {
+        try beginMemberChange(groupId)
+        defer { memberChangesInFlight.remove(groupId) }
         try await rotateEpoch(groupId: groupId, reason: .remove) { roster in
             roster.removeAll { $0.address == member.address }
+        }
+    }
+
+    /// Groups with a membership change (creation's invites, an add, a removal, owed keys resent)
+    /// being sent (audit 2026-12-10-4 M9, 2026-12-10-5 L5).
+    private var memberChangesInFlight: Set<String> = []
+
+    /// Claims the group for one membership change, or throws that another is being sent (audit 2026-12-10-5 L5).
+    private func beginMemberChange(_ groupId: String) throws {
+        guard memberChangesInFlight.insert(groupId).inserted else {
+            throw KasiaError.networkError(AppLocalization.string("Another change to this group is still being sent. Try again once it's done."))
+        }
+    }
+
+    // MARK: - Keys owed to members (audit 2026-12-10-5 M5)
+
+    /// Admin only. Group id -> members a membership change still owes the group's current root:
+    /// written before the first delivery, each member taken off as theirs goes. A kill or an outage
+    /// midway leaves the rest here, shown in Group Info (`undeliveredMembers`) and sent again by the
+    /// catch-up (`resendOwedRoots`). Per account (`kachat_group_root_owed_<account>`).
+    @Published private(set) var groupRootOwed: [String: [String]] = [:]
+    private let groupRootOwedKey = "kachat_group_root_owed"
+    private var isResendingOwedRoots = false
+    /// Members ("group|address") whose key's send had an unknown outcome: it may still land, so it
+    /// isn't sent again (paid) for 10 minutes (audit 2026-12-10-6 R5).
+    private var owedRootHoldUntil: [String: Date] = [:]
+    private static let owedRootUnknownHold: TimeInterval = 600
+
+    /// The members of this group who haven't got its current key yet, for Group Info.
+    func undeliveredMembers(in groupId: String) -> Set<String> {
+        Set(groupRootOwed[groupId] ?? [])
+    }
+
+    private func setRootOwed(_ members: [String], groupId: String, account: String) {
+        guard currentWalletAddress == account else { return }
+        if members.isEmpty {
+            guard groupRootOwed.removeValue(forKey: groupId) != nil else { return }
+        } else {
+            groupRootOwed[groupId] = members
+        }
+        saveScoped(groupRootOwedKey, groupRootOwed)
+    }
+
+    private func rootDelivered(to member: String, groupId: String, account: String) {
+        guard currentWalletAddress == account, var owed = groupRootOwed[groupId], owed.contains(member) else { return }
+        owed.removeAll { $0 == member }
+        setRootOwed(owed, groupId: groupId, account: account)
+    }
+
+    /// An error every member's delivery would hit: no node answered, not enough Kaspa, or the
+    /// account changed. Neither retried nor tried on the next member (audit 2026-12-10-5 M5).
+    private func hitsEveryMember(_ error: Error) -> Bool {
+        if error is GroupSendAccountChangedError { return true }
+        let chat = ChatService.shared
+        if chat.isInsufficientFundsError(error) || chat.isInsufficientBalancePopupError(error) { return true }
+        if case let KasiaError.networkError(message) = error {
+            return message == ChatService.noNodeAnsweredMessage || message == PublicChatService.notEnoughKasMessage
+        }
+        return false
+    }
+
+    /// Sends each owed member their part in turn, taking them off the owed set as theirs goes, inside
+    /// a background task ended once. Stops at an error every member would hit, the rest still owed
+    /// and reported failed with it (audit 2026-12-10-5 M5).
+    /// `yields`: a background resend stops for a change the admin starts meanwhile, and doesn't
+    /// mark a member served by it, since that change owes them its own key (audit 2026-12-10-6 R5).
+    private func deliverOwedRoots(groupId: String, members: [String], account: String, report: GroupActionReport?,
+                                  yields: (() -> Bool)? = nil,
+                                  send: (String) async throws -> Void) async -> [Error] {
+        let background = MediaPartsBackgroundTask(name: "kachat.group-keys")
+        defer { background.end() }
+        var errors: [Error] = []
+        for (index, member) in members.enumerated() {
+            if yields?() == true { break }
+            report?(member, .started)
+            do {
+                try await send(member)
+                if yields?() == true { break }
+                rootDelivered(to: member, groupId: groupId, account: account)
+                report?(member, .finished)
+            } catch {
+                errors.append(error)
+                report?(member, .failed(error))
+                // may still land: not paid for again for a while (audit 2026-12-10-6 R5)
+                if error is SendOutcomeUnknownError {
+                    owedRootHoldUntil[groupId + "|" + member.lowercased()] = Date().addingTimeInterval(Self.owedRootUnknownHold)
+                }
+                guard hitsEveryMember(error) else { continue }
+                for rest in members.dropFirst(index + 1) {
+                    errors.append(error)
+                    report?(rest, .failed(error))
+                }
+                break
+            }
+        }
+        return errors
+    }
+
+    /// Sends the current root to every member still owed one (on the catch-up, so on activation and
+    /// the sweep's group pass). A group with a change being sent is left to it (audit 2026-12-10-5 M5).
+    /// Only while K is open: never from a push wake, these are paid sends. It holds no claim on the
+    /// group, so an add or a removal the admin starts isn't refused for it: the resend stops instead
+    /// (audit 2026-12-10-6 R5).
+    private func resendOwedRoots() async {
+        guard AppActiveGate.isActive,
+              !isResendingOwedRoots, !groupRootOwed.isEmpty,
+              let wallet = WalletManager.shared.currentWallet, currentWalletAddress == wallet.publicAddress,
+              let privateKey = WalletManager.shared.getPrivateKey() else { return }
+        let account = wallet.publicAddress
+        isResendingOwedRoots = true
+        defer { isResendingOwedRoots = false }
+        let now = Date()
+        owedRootHoldUntil = owedRootHoldUntil.filter { $0.value > now }
+        for (groupId, owed) in groupRootOwed {
+            guard currentWalletAddress == account, WalletManager.shared.currentWallet?.publicAddress == account,
+                  AppActiveGate.isActive else { return }
+            guard !memberChangesInFlight.contains(groupId) else { continue }
+            // not readable yet (the store still opening): kept for the next pass
+            guard let group = store.group(id: groupId), let bag = try? keychain.loadGroupBag(groupId: groupId) else { continue }
+            guard group.isAdmin else {
+                setRootOwed([], groupId: groupId, account: account)
+                continue
+            }
+            // someone removed since then isn't owed anything
+            let members = owed.filter { address in address != account && group.members.contains { $0.address == address } }
+            setRootOwed(members, groupId: groupId, account: account)
+            // one whose last send may still land waits out its hold
+            let due = members.filter { owedRootHoldUntil[groupId + "|" + $0.lowercased()] == nil }
+            guard !due.isEmpty else { continue }
+            let errors = await deliverOwedRoots(
+                groupId: groupId, members: due, account: account, report: nil,
+                yields: { [weak self] in
+                    guard let self else { return true }
+                    return self.memberChangesInFlight.contains(groupId) || !AppActiveGate.isActive
+                }
+            ) { address in
+                try await self.sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
+            }
+            if let last = errors.last, hitsEveryMember(last) { return }
         }
     }
 
@@ -1453,6 +1773,9 @@ final class GroupChatService: ObservableObject {
         guard var group = store.group(id: groupId), group.isAdmin else {
             throw KasiaError.networkError("Only the group admin can rename the group.")
         }
+        // The same name costs N+1 fees for nothing (audit 2026-12-10-4 L5).
+        let trimmedName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedName != group.name.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
         guard let bag = try keychain.loadGroupBag(groupId: groupId) else {
             throw KasiaError.networkError("Missing admin group secrets.")
         }
@@ -1494,18 +1817,38 @@ final class GroupChatService: ObservableObject {
         }
         guard let bag = try keychain.loadGroupBag(groupId: groupId) else { throw KasiaError.networkError("Missing admin group secrets.") }
         guard let wallet = WalletManager.shared.currentWallet, let privateKey = WalletManager.shared.getPrivateKey() else { throw KasiaError.walletNotFound }
+        // never beside an add, a removal or a resend of owed keys (audit 2026-12-10-5 L5)
+        try beginMemberChange(groupId)
+        defer { memberChangesInFlight.remove(groupId) }
+        let background = MediaPartsBackgroundTask(name: "kachat.group-keys")
+        defer { background.end() }
+        let members = group.members.map(\.address).filter { $0 != wallet.publicAddress }
         var sendErrors: [Error] = []
-        for member in group.members where member.address != wallet.publicAddress {
-            do { try await sendRootControlMessage(group: group, bag: bag, to: member.address, privateKey: privateKey) }
-            catch { sendErrors.append(error) }
+        for (index, address) in members.enumerated() {
+            do {
+                try await sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
+                // one owed the key has it now (audit 2026-12-10-5 M5)
+                rootDelivered(to: address, groupId: groupId, account: wallet.publicAddress)
+            } catch {
+                sendErrors.append(error)
+                // the rest would fail the same way (audit 2026-12-10-5 M5)
+                if hitsEveryMember(error) {
+                    sendErrors += Array(repeating: error, count: members.count - index - 1)
+                    break
+                }
+            }
         }
-        // Also re-push the group photo so anyone who missed it catches up.
-        if let hex = groupPhotos[groupId], !hex.isEmpty {
-            try? await distributeGroupPhoto(group: group, photoHex: hex, privateKey: privateKey, myAddress: wallet.publicAddress)
+        // Also re-push the group photo so anyone who missed it catches up. A failure is said, not
+        // dropped (audit 2026-12-10-5 L5).
+        var photoError: Error?
+        if let hex = groupPhotos[groupId], !hex.isEmpty, !(sendErrors.last.map({ hitsEveryMember($0) }) ?? false) {
+            do { try await distributeGroupPhoto(group: group, photoHex: hex, privateKey: privateKey, myAddress: wallet.publicAddress) }
+            catch { photoError = error }
         }
         if !sendErrors.isEmpty {
             throw KasiaError.networkError("\(sendErrors.count) invite(s) still could not be sent.")
         }
+        if let photoError { throw photoError }
     }
 
     /// Re-broadcast the current root to ONE member (admin) — a targeted retry of a single invite.
@@ -1516,7 +1859,11 @@ final class GroupChatService: ObservableObject {
         guard let bag = try keychain.loadGroupBag(groupId: groupId) else { throw KasiaError.networkError("Missing admin group secrets.") }
         guard let wallet = WalletManager.shared.currentWallet, let privateKey = WalletManager.shared.getPrivateKey() else { throw KasiaError.walletNotFound }
         guard address != wallet.publicAddress else { return }
+        try beginMemberChange(groupId)
+        defer { memberChangesInFlight.remove(groupId) }
         try await sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
+        // one owed the key has it now (audit 2026-12-10-5 M5)
+        rootDelivered(to: address, groupId: groupId, account: wallet.publicAddress)
     }
 
     /// Admin: set (photoHex = hex of a compressed JPEG) or clear (photoHex = "") the group photo,
@@ -1533,18 +1880,28 @@ final class GroupChatService: ObservableObject {
         try await distributeGroupPhoto(group: group, photoHex: photoHex, privateKey: privateKey, myAddress: wallet.publicAddress)
     }
 
-    /// Send the current group photo to every member (admin). Best-effort per member.
+    /// Send the current group photo to every member (admin). Every member is tried; the ones that
+    /// went stay sent, and any that failed (the self copy too) throw at the end, so the screen can
+    /// say so (audit 2026-12-10-4 L5). Resend Invites sends the photo again.
     private func distributeGroupPhoto(group: GroupChat, photoHex: String, privateKey: Data, myAddress: String) async throws {
         guard let gid = Data(hexString: group.id), let adminXOnlyPub = Data(hexString: group.adminXOnlyPubKeyHex) else { return }
         let payload = try GroupCipher.buildSignedPhotoPayload(groupId: gid, photoHex: photoHex, signingPub: adminXOnlyPub, privateKey: privateKey)
         let json = try JSONEncoder().encode(payload)
+        var failed = 0
         for member in group.members where member.address != myAddress {
             guard let recipientPublicKey = KaspaAddress.publicKey(from: member.address) else { continue }
-            try? await sendControlPayload(json, to: recipientPublicKey, from: myAddress, privateKey: privateKey)
+            do { try await sendControlPayload(json, to: recipientPublicKey, from: myAddress, privateKey: privateKey) }
+            catch { failed += 1 }
         }
         // Also send a self-addressed copy so the SAME account's OTHER devices sync the photo change.
         if let selfPub = KaspaAddress.publicKey(from: myAddress) {
-            try? await sendControlPayload(json, to: selfPub, from: myAddress, privateKey: privateKey)
+            do { try await sendControlPayload(json, to: selfPub, from: myAddress, privateKey: privateKey) }
+            catch { failed += 1 }
+        }
+        if failed > 0 {
+            AppLog.log("[GroupChatService] %d group photo copies failed for group %@", failed, String(group.id.prefix(12)))
+            // its own sentence: it was the photo, not an invite (audit 2026-12-10-5 L5); Resend Invites sends it again
+            throw GroupPhotoNotDelivered(count: failed)
         }
     }
 
@@ -1555,6 +1912,8 @@ final class GroupChatService: ObservableObject {
     /// tracking the group and can no longer decrypt or send to it).
     func deleteGroup(_ groupId: String) {
         let admin = store.group(id: groupId)?.adminXOnlyPubKeyHex
+        // nothing is owed for a group that's gone (audit 2026-12-10-5 M5)
+        if let account = currentWalletAddress { setRootOwed([], groupId: groupId, account: account) }
         try? keychain.deleteGroupBag(groupId: groupId)
         store.deleteGroup(id: groupId)
         forgetFormerMembers(ofGroup: groupId)
@@ -1766,6 +2125,10 @@ final class GroupChatService: ObservableObject {
         // receive the rotated root — see applyRootPayload).
         insertMembershipSystemMessages(groupId: groupId, oldMembers: previousRoster, newMembers: roster)
         loadMessages(for: groupId)
+        // The new key is owed to every member before anything is sent, each taken off as theirs
+        // goes; whoever a removal took out isn't owed it (audit 2026-12-10-5 M5).
+        let recipients = roster.map(\.address).filter { $0 != wallet.publicAddress }
+        setRootOwed(recipients, groupId: groupId, account: wallet.publicAddress)
 
         // FIRST, before any member delivery: the self-addressed root is how this account's other
         // devices learn what just changed. It used to be sent only by the catch-up backfill,
@@ -1773,27 +2136,23 @@ final class GroupChatService: ObservableObject {
         // for it to make its own change and overwrite this one.
         try? await sendSelfRootControlMessage(group: group, bag: bag, privateKey: privateKey)
 
-        var sendErrors: [Error] = []
-        for member in roster where member.address != wallet.publicAddress {
-            report?(member.address, .started)
-            do {
-                try await sendEpochControlMessage(groupId: gid, epoch: newEpoch, reason: reason, to: member.address, adminPrivateKey: privateKey)
-                try await sendRootControlMessage(group: group, bag: bag, to: member.address, privateKey: privateKey)
-                report?(member.address, .finished)
-            } catch {
-                sendErrors.append(error)
-                report?(member.address, .failed(error))
-            }
+        let sendErrors = await deliverOwedRoots(groupId: groupId, members: recipients, account: wallet.publicAddress, report: report) { address in
+            try await self.sendEpochControlMessage(groupId: gid, epoch: newEpoch, reason: reason, to: address, adminPrivateKey: privateKey)
+            try await self.sendRootControlMessage(group: group, bag: bag, to: address, privateKey: privateKey)
         }
         // A newly-added member should also receive the current group photo (root doesn't carry it).
-        if let hex = groupPhotos[groupId], !hex.isEmpty {
-            try? await distributeGroupPhoto(group: group, photoHex: hex, privateKey: privateKey, myAddress: wallet.publicAddress)
+        // Not when every send just failed the same way; a failure is said, not dropped (audit 2026-12-10-5 L5).
+        var photoError: Error?
+        if let hex = groupPhotos[groupId], !hex.isEmpty, !(sendErrors.last.map({ hitsEveryMember($0) }) ?? false) {
+            do { try await distributeGroupPhoto(group: group, photoHex: hex, privateKey: privateKey, myAddress: wallet.publicAddress) }
+            catch { photoError = error }
         }
         if !sendErrors.isEmpty {
             AppLog.log("[GroupChatService] %d member(s) failed to receive epoch rotation for group %@",
                        sendErrors.count, String(groupId.prefix(12)))
             throw KasiaError.networkError("Epoch rotated, but \(sendErrors.count) member(s) may not have received the update yet.")
         }
+        if let photoError { throw photoError }
     }
 
     // MARK: - Sending group messages
@@ -2041,14 +2400,6 @@ final class GroupChatService: ObservableObject {
         try await submitPreparedGroupSend(prepared, feeOverride: feeOverride, feeScale: feeScale)
     }
 
-    /// A send's own fee times a speed (the fee panel's, owner 2026-12-08), priced from what it seals; nil at Normal.
-    private func scaledFee(for prepared: PreparedGroupSend, _ feeScale: Double) -> UInt64? {
-        guard feeScale > 1.0001, let script = KaspaAddress.scriptPublicKey(from: prepared.walletAddress) else { return nil }
-        let base = KasiaTransactionBuilder.estimatePublicChatFee(payload: Data(prepared.payloadString.utf8), inputCount: 1,
-                                                                 senderScriptPubKey: script)
-        return FeeSpeed.scaled(base, feeScale)
-    }
-
     /// The bytes a group message is sealed as. A voice note or photo (an `audio/*` or `image/*`
     /// media-file JSON) is the binary media frame since 2026-11-11 (`ContextualMediaFrame`,
     /// MESSAGING.md "In group chats" and "Photos: quality tiers"): raw bytes instead of base64,
@@ -2184,7 +2535,7 @@ final class GroupChatService: ObservableObject {
             }
             // The message just got its real txId - share it with the notification extension so a
             // reaction to it counts as personal under "Only Notify if I'm Mentioned".
-            SharedDataManager.syncOwnGroupTxIdsForExtension()
+            Self.syncOwnSendsForExtension()
         } catch let error as GroupSendAccountChangedError {
             // Another account's store is open now: the row stays with its own account, where the
             // next launch fails it (`settlePendingMessages`).
@@ -2498,7 +2849,7 @@ final class GroupChatService: ObservableObject {
                 )
             }
             // Same as sendGroupMessage: the retried message now has a real txId to share.
-            SharedDataManager.syncOwnGroupTxIdsForExtension()
+            Self.syncOwnSendsForExtension()
         } catch let error as GroupSendAccountChangedError {
             // Another account's store is open now: leave the row for the next launch to settle.
             throw error
@@ -2832,6 +3183,8 @@ final class GroupChatService: ObservableObject {
                 // (audit 2026-11-29 G3). The caller treats it as maybe sent.
                 throw error
             } catch {
+                // no node, not enough Kaspa: another try in 1.8 s fails the same way (audit 2026-12-10-5 M5)
+                if hitsEveryMember(error) { throw error }
                 lastError = error
                 if i < attempts - 1 { try? await Task.sleep(nanoseconds: 1_800_000_000) }
             }
@@ -2938,6 +3291,8 @@ final class GroupChatService: ObservableObject {
             // epoch sentinel - no group key involved. Preserves history the indexer may have pruned.
             if row.isImportedPlaintext {
                 guard let plaintext = String(data: row.contentEncrypted, encoding: .utf8) else { continue }
+                // a `member_status` stored by an older build is never a bubble (audit 2026-12-10-5 L5)
+                if GroupMemberStatusCodec.isEnvelope(plaintext) { continue }
                 decoded.append(GroupMessage(
                     id: UUID(), groupId: groupId, txId: row.txId, senderAddress: row.senderAddress,
                     senderIdHex: row.senderIdHex, content: plaintext, timestamp: Date(timeIntervalSince1970: Double(row.blockTime) / 1000),
@@ -2951,6 +3306,7 @@ final class GroupChatService: ObservableObject {
             guard let plaintext = try? GroupCipher.decryptMessage(
                 ciphertextWithTag: row.contentEncrypted, groupRootEpoch: root, groupId: gid, epoch: row.epoch, senderId: senderId, msgId: msgId
             ) else { continue }
+            if GroupMemberStatusCodec.isEnvelope(plaintext) { continue }
             decoded.append(GroupMessage(
                 id: UUID(), groupId: groupId, txId: row.txId, senderAddress: row.senderAddress,
                 senderIdHex: row.senderIdHex, content: plaintext, timestamp: Date(timeIntervalSince1970: Double(row.blockTime) / 1000),
@@ -3115,9 +3471,12 @@ final class GroupChatService: ObservableObject {
             guard !senderAddress.isEmpty,
                   group.members.contains(where: { $0.address == senderAddress })
                     || wasMember(senderAddress, ofGroup: group.id, atEpoch: parsed.epoch, blockTime: blockTime) else {
-                AppLog.log("[GroupChatService] Rejected gcomm for group %@: sender %@ not in roster %@",
-                           String(group.id.prefix(12)), senderAddress, group.members.map { $0.address }.joined(separator: ","))
+                if firstRejectionLog(txId) {
+                    AppLog.log("[GroupChatService] Rejected gcomm for group %@: sender %@ not in roster %@",
+                               String(group.id.prefix(12)), senderAddress, group.members.map { $0.address }.joined(separator: ","))
+                }
                 refreshRejections?.senderNotInRoster += 1
+                noteLiveRejection(blockTime: blockTime, txId: txId)
                 return
             }
             guard GroupCipher.deriveSenderId(senderAddress: senderAddress) == parsed.senderId else {
@@ -3133,8 +3492,11 @@ final class GroupChatService: ObservableObject {
 
             guard let root = groupRootEpoch(for: parsed.epoch, bag: bag, groupId: gid) else {
                 refreshRejections?.noRootForEpoch += 1
-                AppLog.log("[GroupChatService] Rejected gcomm for group %@: no root for epoch %llu (local currentEpoch=%llu)",
-                           String(group.id.prefix(12)), parsed.epoch, bag.currentEpoch)
+                noteLiveRejection(blockTime: blockTime, txId: txId)
+                if firstRejectionLog(txId) {
+                    AppLog.log("[GroupChatService] Rejected gcomm for group %@: no root for epoch %llu (local currentEpoch=%llu)",
+                               String(group.id.prefix(12)), parsed.epoch, bag.currentEpoch)
+                }
                 return
             }
             guard let plaintext = try? GroupCipher.decryptMessage(
@@ -3142,6 +3504,18 @@ final class GroupChatService: ObservableObject {
             ) else {
                 refreshRejections?.decryptFailed += 1
                 AppLog.log("[GroupChatService] Rejected gcomm for group %@: decrypt failed from %@", String(group.id.prefix(12)), senderAddress)
+                return
+            }
+
+            // An edit whose message isn't here yet waits for it, unclaimed (audit 2026-12-10-2 L13): claimed
+            // and dropped, it was lost, since the pass that brings the message doesn't read the edit again.
+            if let edit = MessageEditCodec.parse(plaintext),
+               groupMessage(txId: edit.targetTxId, groupId: group.id, gid: gid, bag: bag) == nil {
+                parkGroupEdit(ParkedGroupEdit(
+                    targetTxId: edit.targetTxId, text: edit.text, editTxId: txId, blockTime: blockTime,
+                    senderAddress: senderAddress, senderIdHex: parsed.senderId.hexString,
+                    epoch: parsed.epoch, msgIdHex: parsed.msgId.hexString
+                ), groupId: group.id)
                 return
             }
 
@@ -3160,6 +3534,11 @@ final class GroupChatService: ObservableObject {
             // Someone answering their invite: updates the member list, never a bubble.
             if let status = GroupMemberStatusCodec.parse(plaintext) {
                 applyMemberStatus(status, address: senderAddress, groupId: group.id, txId: txId, blockTime: UInt64(max(0, blockTime)))
+                markGroupTxHandled(txId)
+                return
+            }
+            // any other `member_status` (an "invited", a status nobody knows): never a bubble (audit 2026-12-10-5 L5)
+            if GroupMemberStatusCodec.isEnvelope(plaintext) {
                 markGroupTxHandled(txId)
                 return
             }
@@ -3219,6 +3598,8 @@ final class GroupChatService: ObservableObject {
             // Stored now, or already stored: either way this tx never needs handling again.
             markGroupTxHandled(txId)
             guard inserted else { return }
+            // an original remembered as missing may be this one (audit 2026-12-10-4 L1)
+            storedOriginalMisses.remove(storedOriginalKey(replyToId: txId, groupId: group.id))
             if let failedCopy = store.removeFailedCopy(groupId: group.id, msgIdHex: parsed.msgId.hexString) {
                 groupMessages[group.id]?.removeAll { $0.txId == failedCopy }
             }
@@ -3229,6 +3610,7 @@ final class GroupChatService: ObservableObject {
                 isOutgoing: senderAddress == WalletManager.shared.currentWallet?.publicAddress, deliveryStatus: .sent
             )
             groupMessages[group.id, default: []].append(message)
+            applyParkedGroupEdits(targeting: message, groupId: group.id)
             noteLateUnreadIfNeeded(message, groupId: group.id)
             recordMentionIfAny(group: group, message: message)
             if judgingGroupPushes, !message.isOutgoing {
@@ -3239,7 +3621,7 @@ final class GroupChatService: ObservableObject {
             // recognized as personal in the push path. Rare (dedup drops re-served own sends
             // above), so the UserDefaults write doesn't run per catch-up row.
             if message.isOutgoing {
-                SharedDataManager.syncOwnGroupTxIdsForExtension()
+                Self.syncOwnSendsForExtension()
             }
             // Already looking at this group's thread right now - keep it marked read instead of
             // letting the badge tick up for a message the user is actively seeing arrive live
@@ -3257,6 +3639,52 @@ final class GroupChatService: ObservableObject {
         }
         if !matchedAnyGroup {
             AppLog.log("[GroupChatService] Rejected gcomm: no local group matched blindedGroupId %@", parsed.blindedGroupId.hexString)
+        }
+    }
+
+    /// An edit that came before its message (audit 2026-12-10-2 L13), with what its claim needs.
+    private struct ParkedGroupEdit {
+        let targetTxId: String
+        let text: String
+        let editTxId: String
+        let blockTime: Int64
+        let senderAddress: String
+        let senderIdHex: String
+        let epoch: UInt64
+        let msgIdHex: String
+    }
+
+    /// Edits waiting for their message, per group, newest 200 (as rooms' `editsWaitingForTarget`).
+    private var groupEditsWaitingForTarget: [String: [ParkedGroupEdit]] = [:]
+
+    private func parkGroupEdit(_ edit: ParkedGroupEdit, groupId: String) {
+        var waiting = groupEditsWaitingForTarget[groupId] ?? []
+        guard !waiting.contains(where: { $0.editTxId == edit.editTxId }) else { return }
+        waiting.append(edit)
+        groupEditsWaitingForTarget[groupId] = Array(waiting.suffix(200))
+    }
+
+    /// The edits that were waiting for `message`, applied now it's here: only its sender's, each
+    /// message id once (the same claim as on arrival).
+    private func applyParkedGroupEdits(targeting message: GroupMessage, groupId: String) {
+        guard let waiting = groupEditsWaitingForTarget[groupId],
+              waiting.contains(where: { $0.targetTxId == message.txId }) else { return }
+        let matched = waiting.filter { $0.targetTxId == message.txId }.sorted { $0.blockTime < $1.blockTime }
+        let rest = waiting.filter { $0.targetTxId != message.txId }
+        groupEditsWaitingForTarget[groupId] = rest.isEmpty ? nil : rest
+        guard MessageEditCodec.isEditable(message.content) else { return }
+        for edit in matched where edit.senderAddress == message.senderAddress {
+            guard store.claimMessageId(
+                groupId: groupId, senderIdHex: edit.senderIdHex, epoch: edit.epoch,
+                msgIdHex: edit.msgIdHex, txId: edit.editTxId, blockTime: edit.blockTime
+            ) else {
+                markGroupTxHandled(edit.editTxId)
+                continue
+            }
+            let snapshot = MessageEditSnapshot(targetTxId: edit.targetTxId, text: edit.text, editTxId: edit.editTxId, blockTime: edit.blockTime, deliveryStatus: .sent)
+            applyLocalGroupEdit(snapshot, groupId: groupId)
+            store.upsertGroupEdit(targetTxId: edit.targetTxId, groupId: groupId, text: edit.text, editTxId: edit.editTxId, blockTime: edit.blockTime)
+            markGroupTxHandled(edit.editTxId)
         }
     }
 
@@ -3331,6 +3759,25 @@ final class GroupChatService: ObservableObject {
         // An admin-set group photo — apply ONLY if signed by THIS group's known admin.
         if let photo = try? JSONDecoder().decode(GroupCipher.GroupPhotoPayload.self, from: jsonData), photo.type == "gctl_photo" {
             guard let group = store.group(id: photo.groupId) else { return }
+            // The signature covers only the group and the photo, so a removed member could replay an
+            // old one in a new transaction: the transaction must come from the admin's key too, as K
+            // Desktop checks (audit 2026-12-10-5 L5). A blank sender passes, as for a root.
+            let hrp = AppSettings.load().networkType == .mainnet ? "kaspa" : "kaspatest"
+            guard GroupCipher.rootSenderAllowed(senderAddress: senderAddress, adminSigningPub: group.adminXOnlyPubKeyHex, hrp: hrp) else {
+                AppLog.log("[GroupChatService] Refused a photo for %@ sent by someone other than its admin", String(photo.groupId.prefix(12)))
+                return
+            }
+            // From the block scan that sender is only the first output: the inputs settle it.
+            if let blockScanTxId, !isSelfSent {
+                let claimedSender = senderAddress
+                let myAddress = wallet.publicAddress
+                Task { [weak self] in
+                    guard await ChatService.shared.provenSender(of: blockScanTxId, expected: claimedSender, myAddress: myAddress) == .proven,
+                          WalletManager.shared.currentWallet?.publicAddress == myAddress else { return }
+                    self?.handleIncomingControlMessage(payloadString, senderAddress: claimedSender, blockTime: blockTime)
+                }
+                return
+            }
             if photo.signingPub == group.adminXOnlyPubKeyHex, GroupCipher.verifyPhotoPayload(photo) {
                 // Ignore any photo control strictly older than the last one we applied. This makes
                 // re-scans (cursor reset / by-sender M-copy fan-out) no-ops and is the primary guard
@@ -3338,7 +3785,10 @@ final class GroupChatService: ObservableObject {
                 if blockTime > 0, blockTime < (groupPhotoUpdatedAt[photo.groupId] ?? 0) { return }
                 let newHex = photo.photo.isEmpty ? nil : photo.photo
                 let changed = groupPhotos[photo.groupId] != newHex
-                setLocalGroupPhoto(photo.groupId, hex: newHex)
+                // The same photo at the same time again is a no-op: no rewrite, no republish
+                // (audit 2026-12-10-3 R1).
+                if !changed, blockTime > 0, blockTime == groupPhotoUpdatedAt[photo.groupId] { return }
+                if changed { setLocalGroupPhoto(photo.groupId, hex: newHex) }
                 if blockTime > 0 { groupPhotoUpdatedAt[photo.groupId] = blockTime; persistGroupPhotoUpdatedAt() }
                 if changed {
                     // "You" on the admin's own other devices; the admin's name for regular members.
@@ -3434,6 +3884,14 @@ final class GroupChatService: ObservableObject {
         return fields.allSatisfy { $0.utf8.count <= maxPendingInviteFieldBytes }
     }
 
+    /// Two roots are the same when their encoded bytes match (audit 2026-12-10-3 R1).
+    private static func sameRoot(_ a: GroupCipher.GroupRootPayload, _ b: GroupCipher.GroupRootPayload) -> Bool {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        guard let da = try? encoder.encode(a), let db = try? encoder.encode(b) else { return false }
+        return da == db
+    }
+
     private func holdGroupInvite(_ payload: GroupCipher.GroupRootPayload, blockTime: UInt64) {
         guard Self.pendingInviteRootIsReasonable(payload) else {
             AppLog.log("[GroupChatService] Refused an oversized group invite root for %@", String(payload.groupId.prefix(12)))
@@ -3444,6 +3902,11 @@ final class GroupChatService: ObservableObject {
         let includesMe = payload.members.contains { $0.lowercased() == me }
         let key = PendingGroupInvite.key(groupId: payload.groupId, adminSigningPub: payload.adminSigningPub)
         if let index = groupInvites.firstIndex(where: { $0.id == key }) {
+            // The same root read again (every live pass re-reads control) changes nothing, so it
+            // never rewrites the Keychain (audit 2026-12-10-3 R1).
+            if groupInvites[index].invitedAt >= blockTime,
+               let held = groupInvites[index].roots.first(where: { $0.epoch == payload.epoch }),
+               Self.sameRoot(held, payload) { return }
             // Later roots of the same invite, from the same admin: the group's history if you
             // join. One that leaves you out takes the invite back. A different admin's root for
             // this id is its own invite, so whoever got here first can't shut the real one out.
@@ -3664,12 +4127,39 @@ final class GroupChatService: ObservableObject {
         saveScoped(groupInviteAnswersKey, answers)
     }
 
+    /// Saved invites this build can't read, written back as they were, and whether the last Keychain read
+    /// failed (locked, or not a list): then nothing is written over what's there (audit 2026-12-10-4 M1).
+    private var unreadableGroupInvites: [Data] = []
+    private var groupInvitesReadFailed = false
+
+    /// The saved invites one at a time; nil when the Keychain couldn't be read or holds something that isn't a list.
+    private func readSavedGroupInvites(address: String) -> (items: [PendingGroupInvite], unreadable: [Data])? {
+        let data: Data?
+        do {
+            data = try keychain.loadGroupInvites(walletAddress: address)
+        } catch {
+            AppLog.log("[Groups] Saved group invites couldn't be read: %@", error.localizedDescription)
+            return nil
+        }
+        guard let data else { return (items: [], unreadable: []) }
+        guard let decoded = SavedList.decodeEach(PendingGroupInvite.self, from: data) else {
+            AppLog.log("[Groups] Saved group invites aren't a list: left as they are")
+            return nil
+        }
+        return decoded
+    }
+
     private func loadGroupInvites() {
         groupInvites = []
-        if let address = currentWalletAddress,
-           let data = try? keychain.loadGroupInvites(walletAddress: address),
-           let decoded = try? JSONDecoder().decode([PendingGroupInvite].self, from: data) {
-            groupInvites = decoded
+        unreadableGroupInvites = []
+        groupInvitesReadFailed = false
+        if let address = currentWalletAddress {
+            if let saved = readSavedGroupInvites(address: address) {
+                groupInvites = saved.items
+                unreadableGroupInvites = saved.unreadable
+            } else {
+                groupInvitesReadFailed = true
+            }
         }
         syncAnsweredGroupInvitesForExtension()
     }
@@ -3677,9 +4167,19 @@ final class GroupChatService: ObservableObject {
     private func saveGroupInvites() {
         syncAnsweredGroupInvitesForExtension()
         guard let address = currentWalletAddress else { return }
-        if groupInvites.isEmpty {
+        if groupInvitesReadFailed {
+            // Never [] (or this session's few) over invites that couldn't be read: read again, and
+            // write only once that works, keeping what was saved (audit 2026-12-10-4 M1).
+            guard let saved = readSavedGroupInvites(address: address) else { return }
+            let held = Set(groupInvites.map(\.id))
+            groupInvites += saved.items.filter { !held.contains($0.id) }
+            unreadableGroupInvites = saved.unreadable
+            groupInvitesReadFailed = false
+            syncAnsweredGroupInvitesForExtension()
+        }
+        if groupInvites.isEmpty, unreadableGroupInvites.isEmpty {
             try? keychain.deleteGroupInvites(walletAddress: address)
-        } else if let data = try? JSONEncoder().encode(groupInvites) {
+        } else if let data = SavedList.encodeEach(groupInvites, keeping: unreadableGroupInvites) {
             try? keychain.saveGroupInvites(data, walletAddress: address)
         }
     }
@@ -3819,7 +4319,6 @@ final class GroupChatService: ObservableObject {
             previousRoots: previousRoots.isEmpty ? nil : previousRoots,
             rosterVersion: payload.rosterVersion ?? existingBag?.rosterVersion
         )
-        try? keychain.saveGroupBag(bag)
 
         var members: [GroupMember] = []
         for address in payload.members {
@@ -3834,11 +4333,22 @@ final class GroupChatService: ObservableObject {
             ? (members.first(where: { $0.isAdmin })?.address ?? "")
             : derivedAdminAddress
 
+        // The group keeps the date it was first stored (audit 2026-12-10-2 M8): every root used to
+        // reset it to now, which pushed older @mentions out of the bell and empty groups to the top.
+        let storedGroup = previousGroupForDiff ?? store.group(id: payload.groupId)
         let group = GroupChat(
             id: payload.groupId, name: payload.name, adminAddress: adminAddress, adminXOnlyPubKeyHex: payload.adminSigningPub,
-            members: members, currentEpoch: payload.epoch, createdAt: Date(),
+            members: members, currentEpoch: payload.epoch, createdAt: storedGroup?.createdAt ?? Date(),
             isAdmin: WalletManager.shared.currentWallet?.publicAddress == adminAddress
         )
+        // A root that changes nothing (a same-epoch re-delivery) writes nothing (M8): no Keychain
+        // write, save, publish or extension sync.
+        if let existingBag, let storedGroup, groupMessages[group.id] != nil,
+           groups.contains(where: { $0.id == group.id }),
+           Self.sameBag(existingBag, bag), Self.sameGroup(storedGroup, group) {
+            return
+        }
+        try? keychain.saveGroupBag(bag)
         store.upsertGroup(group)
         groups = store.allGroups()
         SharedDataManager.syncGroupsForExtension()
@@ -3857,6 +4367,23 @@ final class GroupChatService: ObservableObject {
         }
         loadMessages(for: group.id)
         updateScanningStateIfNeeded()
+    }
+
+    /// Every field of a bag a root sets (audit 2026-12-10-2 M8).
+    private static func sameBag(_ a: GroupBag, _ b: GroupBag) -> Bool {
+        a.groupId == b.groupId && a.groupSeed == b.groupSeed && a.groupRootEpoch == b.groupRootEpoch
+            && a.blindingKey == b.blindingKey && a.currentEpoch == b.currentEpoch && a.deviceId == b.deviceId
+            && a.msgCounter == b.msgCounter && a.selfInviteEpoch == b.selfInviteEpoch
+            && (a.previousRoots ?? [:]) == (b.previousRoots ?? [:]) && a.rosterVersion == b.rosterVersion
+    }
+
+    /// The stored group against the one a root would store: name, admin, epoch and roster.
+    private static func sameGroup(_ stored: GroupChat, _ new: GroupChat) -> Bool {
+        stored.name == new.name && stored.adminAddress == new.adminAddress
+            && stored.adminXOnlyPubKeyHex == new.adminXOnlyPubKeyHex && stored.currentEpoch == new.currentEpoch
+            && stored.isAdmin == new.isAdmin
+            && stored.members.map { [$0.address, $0.xOnlyPubKeyHex, String($0.isAdmin)] }
+                == new.members.map { [$0.address, $0.xOnlyPubKeyHex, String($0.isAdmin)] }
     }
 
     // MARK: - Catch-up Sync
@@ -3924,6 +4451,8 @@ final class GroupChatService: ObservableObject {
         // after the catch-up: an admin's second device must not sign a roster it hasn't updated
         await resendSignedRootsToLegacyGroups()
         guard stillThisAccount() else { return }
+        // keys a membership change still owes members, beside the catch-up, not before it (audit 2026-12-10-5 M5)
+        if !groupRootOwed.isEmpty { Task { [weak self] in await self?.resendOwedRoots() } }
 
         // Pass 1 - CONTROL first. gctl carries epoch advances + the new epoch's root (and roster
         // changes). A non-admin who was offline when the admin added/removed a member holds no root
@@ -4094,6 +4623,55 @@ final class GroupChatService: ObservableObject {
     /// The people whose lanes a catch-up reads: the roster, and anyone only lately gone from it.
     private func catchUpLanePubKeys(for group: GroupChat) -> [String] {
         group.members.map(\.xOnlyPubKeyHex) + recentFormerMembers(of: group.id).map(\.xOnlyPubKeyHex)
+    }
+
+    // MARK: - Own sends for the push extension
+
+    /// This account's newest group sends, by account, in the App Group (`shared_group_own_sends_v1`,
+    /// lowercased account -> txIds, newest 500): the push extension counts a reply as "to me" under
+    /// "Only Notify if I'm Mentioned" only when it quotes one of them, as `isPersonalMessage` asks
+    /// the stored original (audit 2026-12-10-5 M4). The envelope's `replyToSender` is the sender's claim.
+    nonisolated static let ownGroupSendsKey = "shared_group_own_sends_v1"
+    private static let ownGroupSendsAccounts = 10
+
+    private static var ownSendsSyncTask: Task<Void, Never>?
+
+    /// Both lists: the shared one reactions read, and the one by account. Coalesced into one run
+    /// 2 s after the last call, with one store read for both: a restore files hundreds of own
+    /// messages, and each read the store twice and wrote the App Group (audit 2026-12-10-6 B1).
+    static func syncOwnSendsForExtension() {
+        ownSendsSyncTask?.cancel()
+        ownSendsSyncTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            await writeOwnSendsForExtension()
+        }
+    }
+
+    private static func writeOwnSendsForExtension() async {
+        guard let account = GroupStore.shared.currentWalletAddress else { return }
+        let txIds = await GroupStore.shared.ownOutgoingTxIds(limit: 500)
+        // the store still this account's
+        guard !Task.isCancelled, GroupStore.shared.currentWalletAddress == account else { return }
+        SharedDataManager.syncOwnGroupTxIdsForExtension(txIds: txIds)
+        // a store not open yet never writes over the list
+        guard !txIds.isEmpty, let defaults = UserDefaults(suiteName: "group.com.kachat.app") else { return }
+        var all = defaults.dictionary(forKey: ownGroupSendsKey) as? [String: [String]] ?? [:]
+        let key = account.lowercased()
+        guard all[key] != txIds else { return }
+        all[key] = txIds
+        for other in Array(all.keys) where other != key && all.count > ownGroupSendsAccounts {
+            all.removeValue(forKey: other)
+        }
+        defaults.set(all, forKey: ownGroupSendsKey)
+    }
+
+    /// Delete Account: that account's list goes (audit 2026-12-10-5 M4).
+    static func forgetOwnSendsForExtension(forWallet address: String) {
+        guard let defaults = UserDefaults(suiteName: "group.com.kachat.app"),
+              var all = defaults.dictionary(forKey: ownGroupSendsKey) as? [String: [String]],
+              all.removeValue(forKey: address.lowercased()) != nil else { return }
+        if all.isEmpty { defaults.removeObject(forKey: ownGroupSendsKey) } else { defaults.set(all, forKey: ownGroupSendsKey) }
     }
 
     // MARK: - Signed rosters for older groups
@@ -4359,10 +4937,13 @@ final class GroupChatService: ObservableObject {
                     return
                 }
                 cursor = messages.last?.cursor
-                for msg in messages {
-                    guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
-                          let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
-                    handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(msg.blockTime))
+                // one store save for the page (audit 2026-12-10 M7)
+                store.performBatch {
+                    for msg in messages {
+                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
+                              let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
+                        handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(clamping: msg.blockTime))
+                    }
                 }
                 // Cursor AFTER the page is ingested, never before. Written first, an
                 // interruption between the write and the ingest - backgrounded, killed, wallet
@@ -4433,10 +5014,13 @@ final class GroupChatService: ObservableObject {
                     lanes[blindedId]?.done = true
                     continue
                 }
-                for msg in messages {
-                    guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
-                          let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
-                    handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(msg.blockTime))
+                // one store save for the page (audit 2026-12-10 M7)
+                store.performBatch {
+                    for msg in messages {
+                        guard let payloadString = Self.reconstructPayloadString(prefix: Self.gcommPrefix, messagePayloadHex: msg.messagePayload),
+                              let parsed = GroupCipher.parseGroupMessagePayload(payloadString) else { continue }
+                        handleIncomingGroupMessage(parsed, txId: msg.txId, blockTime: Int64(clamping: msg.blockTime))
+                    }
                 }
                 // Cursor AFTER the page is ingested, never before - see catchUpGroupMessages.
                 let cursor = messages.last?.cursor
@@ -4624,6 +5208,15 @@ struct PendingGroupInvite: Codable, Identifiable {
     }
 }
 
+/// Some copies of a group photo didn't go (audit 2026-12-10-5 L5): its own sentence, not the invites'.
+/// A caller that already did what it was asked (an add, a resend) may show it as a note, not a failure.
+struct GroupPhotoNotDelivered: LocalizedError {
+    let count: Int
+    var errorDescription: String? {
+        String(format: AppLocalization.string("%lld member(s) didn't get the new photo."), locale: AppLocalization.locale, Int64(count))
+    }
+}
+
 /// The group message a member sends to answer their invite (MESSAGING.md, "Group invites"). It reads
 /// like any encrypted group message on chain.
 enum GroupMemberStatusCodec {
@@ -4637,6 +5230,14 @@ enum GroupMemberStatusCodec {
     static func encode(_ status: Status) -> String {
         guard let data = try? JSONEncoder().encode(Envelope(status: status.rawValue)) else { return "" }
         return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    /// Any `member_status` envelope, whatever its status (one crafted with "invited" or nonsense
+    /// included): never a bubble, as Android hides them (audit 2026-12-10-5 L5).
+    static func isEnvelope(_ text: String) -> Bool {
+        guard text.first == "{", text.contains("member_status"), let data = text.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return object["type"] as? String == "member_status"
     }
 
     /// Only an answer: nobody can send themselves back to "invited".

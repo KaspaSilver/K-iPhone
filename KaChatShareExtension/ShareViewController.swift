@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import ImageIO
 import Intents
 import SwiftUI
 import UIKit
@@ -48,9 +49,29 @@ private struct ShareImageAttachment {
     let data: Data
     let fileName: String
     let mimeType: String
+    /// Decoded once, at the size the preview shows (180 pt tall, so 540 px at 3x): decoding the
+    /// full photo on every redraw, each keystroke included, was about 48 MB a time for a 12 MP
+    /// photo against the extension's ~120 MB limit (audit 2026-12-10 M16).
+    let previewImage: UIImage?
 
-    var previewImage: UIImage? {
-        UIImage(data: data)
+    init(data: Data, fileName: String, mimeType: String) {
+        self.data = data
+        self.fileName = fileName
+        self.mimeType = mimeType
+        self.previewImage = Self.downsampledPreview(of: data, maxPixelSize: 540)
+    }
+
+    private static func downsampledPreview(of data: Data, maxPixelSize: Int) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions) else { return nil }
+        let thumbnailOptions = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+        ] as CFDictionary
+        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions) else { return nil }
+        return UIImage(cgImage: thumbnail)
     }
 }
 
@@ -101,8 +122,10 @@ private enum ShareL10n {
     /// The direction of the language shown: the picked one, else the one iOS chose for this
     /// extension from the phone's languages.
     static var layoutDirection: LayoutDirection {
-        let shown = languageCode ?? Bundle.main.preferredLocalizations.first ?? "en"
-        return Locale.Language(identifier: shown).characterDirection == .rightToLeft
+        // the same reading as the app's `AppLanguage.isRTL` (audit 2026-12-10-5 L7): the picked language, else the
+        // one iOS shows, else the phone's first
+        let shown = languageCode ?? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+        return Locale.characterDirection(forLanguage: shown) == .rightToLeft
             ? .rightToLeft
             : .leftToRight
     }
@@ -191,11 +214,6 @@ private enum ShareStore {
         guard !cleaned.isEmpty || image != nil else { return nil }
 
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let existingShares = loadOutboundShares()
-        existingShares
-            .filter { nowMs - $0.createdAtMs > maxShareAgeMs }
-            .forEach(removeStoredImageFiles)
-        var shares = existingShares.filter { nowMs - $0.createdAtMs <= maxShareAgeMs }
         let shareId = UUID().uuidString
         let storedImage = storeImage(image, shareId: shareId)
         if image != nil, storedImage == nil {
@@ -220,6 +238,10 @@ private enum ShareStore {
             walletAddress: sharedDefaults?.string(forKey: walletAddressKey) ?? ""
         )
 
+        // The app takes shares off the same key, so the list is read only now, after the image is
+        // stored, and written straight back (audit 2026-12-10-4 L2).
+        let existingShares = loadOutboundShares()
+        var shares = existingShares.filter { nowMs - $0.createdAtMs <= maxShareAgeMs }
         shares.append(share)
         if shares.count > maxQueuedShares {
             shares = Array(shares.suffix(maxQueuedShares))
@@ -230,6 +252,9 @@ private enum ShareStore {
             return nil
         }
         sharedDefaults?.set(data, forKey: outboundSharesKey)
+        // Image files of shares that expired or fell off the end go once the list no longer holds them.
+        let kept = Set(shares.map(\.id))
+        existingShares.filter { !kept.contains($0.id) }.forEach(removeStoredImageFiles)
         return share.id
     }
 
@@ -1026,7 +1051,7 @@ final class ShareViewController: UIViewController {
             // never even calls its completion handler, so this is fire-and-forget - the queued
             // share is the source of truth either way.
             let attemptOpen: () -> Void = { [weak self] in
-                guard let self else { return }
+                guard let self, !self.appOpened else { return }
                 if !self.openViaResponderChain(url) {
                     self.extensionContext?.open(url, completionHandler: nil)
                 }
@@ -1045,12 +1070,36 @@ final class ShareViewController: UIViewController {
         }
     }
 
+    /// Set once iOS says K opened, so the retry doesn't open it a second time.
+    private var appOpened = false
+
     private func openViaResponderChain(_ url: URL) -> Bool {
-        let selector = NSSelectorFromString("openURL:")
         // Start from the window when attached: some hosts' view-controller responder chains
         // stop before reaching UIApplication, while window.next reaches it directly.
         var responder: UIResponder? = view.window ?? self
 
+        // iOS 18 and later: `openURL:` does nothing, so the UIApplication up the chain is asked with
+        // `open(_:options:completionHandler:)`, called through its selector since extensions can't name it
+        // (audit 2026-12-10-3 M17).
+        let modernSelector = NSSelectorFromString("openURL:options:completionHandler:")
+        var walker = responder
+        while let current = walker {
+            if let application = current as? UIApplication, application.responds(to: modernSelector) {
+                typealias OpenURL = @convention(c) (
+                    AnyObject, Selector, NSURL, NSDictionary, (@convention(block) (Bool) -> Void)?
+                ) -> Void
+                let open = unsafeBitCast(application.method(for: modernSelector), to: OpenURL.self)
+                let completion: @convention(block) (Bool) -> Void = { [weak self] opened in
+                    DispatchQueue.main.async { if opened { self?.appOpened = true } }
+                }
+                open(application, modernSelector, url as NSURL, NSDictionary(), completion)
+                return true
+            }
+            walker = current.next
+        }
+
+        // older iOS: the legacy selector
+        let selector = NSSelectorFromString("openURL:")
         while let current = responder {
             if current.responds(to: selector) {
                 _ = current.perform(selector, with: url)

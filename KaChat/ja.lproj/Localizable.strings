@@ -74,7 +74,6 @@
 "Delete Account" = "アカウントを削除";
 "Delete Group" = "グループを削除";
 "Diagnostics" = "診断";
-"Disabled" = "無効";
 "Discord user id" = "DiscordのユーザーID";
 "Distance" = "距離";
 "Domain" = "ドメイン";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "KがKaspaを利用する仕組み";
 "IP Address Book" = "IPアドレス帳";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "ネットワークが混雑している場合、速いまたは優先はより高い手数料を支払い、より早く承認されるのを助けます。カスタム手数料を設定するには手数料額をタップしてください。";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "ネットワークが混雑している場合、より高い手数料が取引の承認を早めるのに役立つことがあります。";
 "Import" = "インポート";
 "Import Account" = "アカウントをインポート";
 "Import Chat History" = "チャット履歴をインポート";
 "Import Existing Account" = "既存のアカウントをインポート";
-"Incoming Notifications" = "受信通知";
 "Indexer" = "インデクサー";
 "Indexer URL" = "Indexer URL";
 "Info" = "情報";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "Kでは、Kaspaネットワーク上で直接メッセージを送受信できます。メッセージを送信する際の手数料を支払うためにKaspaが必要です。支払った手数料は、ネットワークを保護するマイナーに渡ります。5 Kaspaで約2,500件のメッセージを送れます。";
 "Kaspa Explorer" = "Kaspaエクスプローラー";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Kaspaノード";
@@ -186,7 +182,6 @@
 "Reconnect" = "再接続";
 "Redirect URL" = "リダイレクトURL";
 "Refresh Pool" = "プールを更新";
-"Remote push" = "リモートプッシュ";
 "Remove" = "削除";
 "Rename" = "名前を変更";
 "Rename Account" = "アカウント名を変更";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "メッセージリクエスト";
 "No message requests" = "メッセージリクエストはありません";
 "Reject" = "拒否";
 "Reject this request?" = "このリクエストを拒否しますか？";
@@ -417,7 +411,6 @@
 "Send From" = "送信元";
 "Choose which spending address to send from" = "送信元の支払い用アドレスを選びます";
 "Unpin" = "固定を解除";
-"Hold for options" = "長押しでオプション";
 "This address is on a different network than the app." = "このアドレスはアプリとは別のネットワークのものです。";
 "Claim Testnet Kaspa" = "テストネットKaspaを受け取る";
 "Waiting for the faucet's payment..." = "フォーセットからの送金を待っています...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "%@ が空きます。保存したアドレスの名前はそのままで、代わりに持ち主が設定したアバターが表示されます。";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "このアドレスを分かりやすい名前で保存します。";
-"Edit or remove this saved address." = "保存したこのアドレスを編集または削除します。";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "追加（%lld）";
@@ -541,7 +532,6 @@
 "Import File" = "ファイルをインポート";
 "Export File" = "ファイルにエクスポート";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Nextcloud の K フォルダに保存し、どのデバイスでもインポートできます。";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "設定 > ストレージで Nextcloud を接続すると、そこにも保存して別のデバイスでインポートできます。";
 "Couldn't read that file." = "そのファイルを読み込めませんでした。";
 "Nothing to export yet. Add a contact first." = "まだ書き出すものがありません。先に連絡先を追加してください。";
 "Export failed. Couldn't write the file." = "エクスポートに失敗しました。ファイルを書き込めませんでした。";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "このチャットの未読バッジを消します。";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "支払いをリクエスト";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "UTXO を統合";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "上の列に固定";
-"Moves it into the row above your chats." = "チャットの上の列に移動します。";
-"Moves it back into your chats list." = "チャット一覧に戻します。";
 "Pinned to the top row" = "上の列に固定しました";
 "You can pin up to 8. Unpin one first." = "ピン留めは8件までです。先に1件外してください。";
 
@@ -821,13 +807,11 @@
 "App Settings" = "アプリの設定";
 "Account name" = "アカウント名";
 "Advanced: Create with a Passphrase" = "詳細設定: パスフレーズを使って作成";
-"Customization" = "カスタマイズ";
 "Security" = "セキュリティ";
 "Show Fee Estimate" = "手数料の見積もりを表示";
 "Quick Reactions" = "クイックリアクション";
 "Local storage used: %@" = "使用中のローカルストレージ: %@";
 "On This Device" = "このデバイス上";
-"Cache" = "キャッシュ";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "クラウドストレージ";
 "Complete Your Backup" = "バックアップを完了する";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld人";
 "Transaction" = "トランザクション";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "このアカウントはバックアップされていません。今削除すると、アカウントも資金も二度と復元できません。";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "先にバックアップするには、そのアカウントにサインインして残高の下のバックアップ案内をタップしてください。";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "先にバックアップするには、そのアカウントにサインインしてプロフィールの上部にあるバックアップ案内をタップしてください。";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "12語または24語がバックアップされていることを確認してください。パスフレーズがある場合は、それも確認してください。これらがこのアカウントと資金を復元する唯一の方法です。";
 "Couldn't load the coins at this address" = "このアドレスのコインを読み込めませんでした";
 "Failed to send. Tap to retry." = "送信に失敗しました。タップして再試行";
@@ -926,7 +910,6 @@
 "Editing message" = "メッセージを編集中";
 "Replying to %@" = "%@に返信中";
 "edited" = "編集済み";
-"%lld members" = "メンバー%lld人";
 "Remove photo" = "写真を削除";
 "Group photo" = "グループの写真";
 "Set group photo" = "グループの写真を設定";
@@ -1172,7 +1155,6 @@
 "Done editing" = "編集を完了";
 "Enter account name" = "アカウント名を入力";
 "Confirm deleting this account" = "このアカウントの削除を確認";
-"Fee (KAS)" = "手数料（KAS）";
 "fee: %@ KAS" = "手数料: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "選択した各チャットのすべてのメッセージを、この端末から完全に削除します。この操作は取り消せません。";
 "[Payment]" = "[支払い]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "テキストを変更します。全員に新しい内容が表示されます。";
 "Clear %@?" = "%@を消去しますか？";
 "Clear All Cache?" = "すべてのキャッシュを消去しますか？";
-"Clears the unread badge on this group." = "このグループの未読バッジを消します。";
 "Copies the address to your clipboard." = "アドレスをクリップボードにコピーします。";
 "Copies the name to your clipboard." = "名前をクリップボードにコピーします。";
 "Copies the text to your clipboard." = "テキストをクリップボードにコピーします。";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "このアカウントに好きな名前を付けます。";
 "Hide Address" = "アドレスを非表示";
 "Invite this contact to a game on chain." = "この連絡先をオンチェーンの対局に招待します。";
-"KaChat Link" = "KaChatリンク";
 "Leave everything as it is." = "すべてそのままにします。";
 "Leave your messages as they are." = "メッセージをそのままにします。";
 "Link" = "リンク";
 "Message them directly, one to one." = "1対1で直接メッセージを送ります。";
-"Moves it back into your chats." = "チャットに戻します。";
 "Mute User" = "ユーザーをミュート";
 "Nextcloud upload failed — sending on-chain instead" = "Nextcloudへのアップロードに失敗しました。代わりにオンチェーンで送信します";
-"No notification from this chat, whatever your app-wide setting says." = "アプリ全体の設定に関係なく、このチャットからの通知はありません。";
-"No notification from this group, mentions included." = "メンションを含め、このグループからの通知はありません。";
 "No timer." = "持ち時間なし。";
 "Node address copied." = "ノードアドレスをコピーしました。";
-"Notifications from this chat resume." = "このチャットの通知を再開します。";
-"Notifications from this group resume, including mentions." = "メンションを含め、このグループの通知を再開します。";
 "One minute each, plus one second a move." = "持ち時間は各1分、1手ごとに1秒加算。";
 "Open in Explorer" = "エクスプローラーで開く";
 "Open in K" = "Kで開く";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "準備中...";
 "Private key copied. Clipboard will clear in 30s." = "秘密鍵をコピーしました。クリップボードは30秒後に消去されます。";
 "Public key copied" = "公開鍵をコピーしました";
-"Puts the unread badge back so you come across it again." = "もう一度目に留まるように未読バッジを戻します。";
 "Quotes this message above your reply." = "返信の上にこのメッセージを引用します。";
 "Re-fetching handshakes..." = "ハンドシェイクを再取得中...";
 "Re-fetching payments..." = "支払いを再取得中...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "このリストから削除します。「アドレスの表示設定」で再度有効にできます。";
 "Removes this account and its data from this device." = "このアカウントとそのデータをこのデバイスから削除します。";
 "Removes this account and its local data from this device." = "このアカウントとそのローカルデータをこのデバイスから削除します。";
-"Removes this chat and its messages from this device." = "このチャットとそのメッセージをこのデバイスから削除します。";
-"Removes this group and its messages from this device." = "このグループとそのメッセージをこのデバイスから削除します。";
-"Reply to this message instead." = "代わりにこのメッセージに返信します。";
 "Saves or shares the recording as a file." = "録音をファイルとして保存または共有します。";
 "Select Chats..." = "チャットを選択...";
 "Sends this message again." = "このメッセージをもう一度送信します。";
-"Shared File" = "共有ファイル";
 "Signs out of this account. Wallet and message data stay on this device." = "このアカウントからログアウトします。ウォレットとメッセージのデータはこのデバイスに残ります。";
 "Silence" = "ミュート";
 "Start a group with the people you choose." = "選んだ人たちとグループを始めます。";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "作成されたトランザクションが承認した内容と一致しなかったため、何も送られていません。";
 "The transaction couldn't be built. Nothing was sent." = "トランザクションを作成できませんでした。何も送られていません。";
 "This address needs a little KAS for the network fee." = "このアドレスにはネットワーク手数料用に少し KAS が必要です。";
-"This address on the Kaspa explorer." = "Kaspa エクスプローラーでこのアドレスを見る。";
 "This address's key isn't available on this phone." = "このアドレスの鍵はこの電話にありません。";
 "Total KAS" = "KAS 合計";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "コインあたりの価格";
 "Quantity" = "数量";
 "Registered" = "登録済み";
-"Remove Cold Storage Account" = "コールドストレージアカウントを削除";
 "Scan" = "スキャン";
 "Scan Signed Transaction" = "署名済み取引をスキャン";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "残高を監視するには、KasSignerデバイスからエクスポートされたkpubをスキャンまたは貼り付けてください。";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "行と一緒に記録されるため、もう一度追加したときにこのトランザクションを認識できます。";
 "Portfolio Name" = "ポートフォリオ名";
 "Reorder Portfolios" = "ポートフォリオを並べ替え";
-"This is your only portfolio, so it can't be deleted or reordered." = "これが唯一のポートフォリオなので、削除や並べ替えはできません。";
 "Only the name changes. Transactions stay where they are." = "名前だけが変わります。取引はそのまま残ります。";
 "Drag a portfolio to change the order its card appears in." = "ポートフォリオをドラッグして、カードの表示順を変更します。";
 "Import failed. Check the CSV format" = "インポートに失敗しました。CSV形式を確認してください";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "KasSignerでこれをスキャンしてください";
 "Record a buy or a sell by hand." = "購入や売却を手動で記録します。";
 "Track an address's balance as part of this portfolio." = "アドレスの残高をこのポートフォリオの一部として追跡します。";
-"Import & Export" = "インポートとエクスポート";
 "Read transactions in from a file." = "ファイルから取引を読み込みます。";
 "Write this portfolio's transactions out to a file." = "このポートフォリオの取引をファイルに書き出します。";
 "Delete 1 Transaction?" = "取引を1件削除しますか?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "参加";
-"Menu" = "メニュー";
 "Record voice message" = "音声メッセージを録音";
 "Translate" = "翻訳";
 "Show Original" = "原文を表示";
@@ -2166,7 +2131,6 @@
 "Challenge" = "チャレンジ";
 "Chat" = "チャット";
 "Checking the indexer..." = "インデクサーを確認中...";
-"Close menu" = "メニューを閉じる";
 "Close the composer with something written and you'll be offered a draft." = "何か書いた状態で作成画面を閉じると、下書きとして保存するか確認されます。";
 "Comments" = "コメント";
 "Connected, and it has this room's messages." = "接続済みで、このルームのメッセージがあります。";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "アプリを閉じていても、このパブリックチャットの新着メッセージが通知されます";
 "You're notified of new messages here while the app is open." = "アプリを開いている間、ここの新着メッセージが通知されます。";
 "You're notified of new messages here, even when the app is closed." = "アプリを閉じていても、ここの新着メッセージが通知されます。";
-"Your post" = "あなたの投稿";
 "Your posts will show up here." = "あなたの投稿がここに表示されます。";
 "the Level %lld bot" = "レベル %lld のボット";
 "· edited" = "· 編集済み";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "チェスサーバーに接続できません。指し手はネットワークから取得しているため、盤面が少し遅れることがあります。";
 "Chess server unreachable. Showing what this phone has." = "チェスサーバーに接続できません。この端末にある情報を表示しています。";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "チェスサーバーに接続できません。ネットワークでプレイヤーを確認しているため、アプリを離れている間に参加した人は表示されないことがあります。";
-"Choose your game" = "対局を選ぶ";
 "Claim win" = "勝利を確定";
 "Claiming…" = "確定中…";
 "Climb the ladder" = "はしごを登ろう";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "有効な kpub ではありません";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "このパブリックチャットの未読バッジを消します。";
-"No notifications from this public chat." = "このパブリックチャットからの通知はありません。";
-"Notifications from this public chat resume." = "このパブリックチャットからの通知が再開します。";
-"Removes this public chat from your chats." = "このパブリックチャットをチャットから削除します。";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "このワードがすでに別のアドレスであなたのアイデンティティを持っている場合（.kachat 名または残高のあるチャットアドレス）、ここで選んでください。残高か名前のあるアドレスだけが表示されます。";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "入金アドレス";
 "Status: %@" = "ステータス: %@";
 "Swap failed" = "スワップに失敗しました";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "%2$@ で %1$@ KAS を購入 - 追加するポートフォリオを選んでください。";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "%2$@ で %1$@ KAS を売却 - 追加するポートフォリオを選んでください。";
 "Destination tag (optional)" = "宛先タグ（任意）";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "受取アドレスが必要とする場合のみ（ほとんどの取引所が必要とします）。ないと取引所はコインを入金できません。";
 "Amount to Send" = "送金額";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "古い投稿を検索";
 "%lld read" = "%lld件読み込み済み";
 "followed you" = "があなたをフォローしました";
-"tipped your post" = "があなたの投稿にチップを送りました";
 "Bold" = "太字";
 "Italic" = "斜体";
 "Underline" = "下線";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "チャットを消音しました。";
 "Group silenced." = "グループを消音しました。";
 "Notifications on." = "通知をオンにしました。";
-"Accounts" = "アカウント";
 "Add Another Account" = "別のアカウントを追加";
 "Add Another Account?" = "別のアカウントを追加しますか？";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "アカウント画面に移動して、作成またはインポートします。このアカウントはこの端末に保存されたままです。";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "作成したルームの仕組み";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "同じ名前を入力した人は同じルームに入ります。オーナーも招待もありません。";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "履歴を保存するインデクサーはありません。ルームを開いている間にKがKaspaネットワークから読み込み、端末に保存します。";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Kを閉じている間は通知されません。ベルをオンにすると、Kが開いている間だけ通知します。";
 "Everything said there is public: anyone can read it on the Kaspa network." = "そこでの発言はすべて公開され、誰でもKaspaネットワーク上で読めます。";
 "Create Room" = "ルームを作成";
 "Name Your Room" = "ルーム名を入力";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "インデクサーが保存するルーム。あなたが追加したルームで、Kの誰でも投稿できます。";
 "K Explorer" = "Kエクスプローラー";
 "An address holding Kaspa stays on the list." = "Kaspaを保有しているアドレスはリストに残ります。";
-"Remove Account" = "アカウントを削除";
 "kpub QR" = "kpub QR";
 "Alerts On" = "通知オン";
 "Alerts Off" = "通知オフ";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "この送金には%lld個のUTXOが必要ですが、KasSignerは1件の取引につき%lld個の入力までしか対応していません。金額を減らすか、先にこのアドレスを統合してください。";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "テストネット用の投稿インデクサーはありません。メインネットで閲覧・投稿するには、設定 > 詳細設定 でテストネットをオフにしてください。";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "投稿のサーバーが応答していません。保存済みの投稿とネットワークからの新しい投稿を表示しています。";
-"Opens Posts, where everyone's posts are." = "みんなの投稿がある「投稿」を開きます。";
 "Posts, Public Chats and Chess are read from this indexer too." = "投稿、パブリックチャット、チェスもこのインデクサーから読み込まれます。";
 "No K backup was found on this Nextcloud server." = "このNextcloudサーバーにKのバックアップが見つかりませんでした。";
 "That file isn't a K contacts export." = "このファイルはKの連絡先エクスポートではありません。";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "%lld 件のスワップを削除しますか？";
-"Selected" = "選択済み";
-"Not Selected" = "未選択";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "何を購入しますか？";
@@ -3653,7 +3602,6 @@
 "Opened" = "開封済み";
 "This gift isn't there any more. It may have been opened or gone back." = "このギフトはもうありません。開けられたか、戻った可能性があります。";
 "Sign in again to do this." = "もう一度サインインしてください。";
-"Your gift came back" = "ギフトが戻りました";
 "How long do they have to open it?" = "いつまで開けられるようにしますか？";
 "Choose a Date" = "日付を選ぶ";
 "Gift Link" = "ギフトリンク";
@@ -3682,13 +3630,11 @@
 "Yours again" = "戻りました";
 "Your Gift Is Ready" = "ギフトの準備ができました";
 "Not opened by %@, it's yours again." = "%@までに開けられなければ、あなたのもとに戻ります。";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Kaspa Hub > Covenants > Kaspaギフトでまた確認できます。";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "ウォレット > Covenants > Kaspaギフトでまた確認できます。";
 "Whoever Opens It First" = "最初に開けた人";
 "A QR code or link anyone can open. Yours again if they don't." = "誰でも開けられるQRコードとリンク。開けられなければ戻ります。";
 "%@ Wait" = "%@の待機";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspaの一部にルールを設定できます。守るのはKaspaのネットワーク自体なので、誰もすり抜けられません。あなた自身も。";
 "Waiting Period" = "待機期間";
-"A send waits before it leaves, so you have time to cancel it." = "送金は出ていく前に待つので、キャンセルする時間があります。";
 "Covenants" = "Covenants";
 "On Hold" = "待機中";
 "Your Waiting Periods" = "あなたの待機期間";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "しばらく触らないKaspaに。";
 "How long should every send wait?" = "送金をどのくらい待たせますか？";
 "Leaves %@" = "%@に出ます";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "考えが変わりましたか？その前にKaspa Hub > Covenantsでキャンセルできます。その後はKが開いているときに送り、お知らせします。";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "考えが変わりましたか？その前にウォレット > Covenantsでキャンセルできます。その後はKが開いているときに送り、お知らせします。";
 "Send at least %@." = "%@以上を送ってください。";
 "Leave at least %@, or send everything." = "%@以上を残すか、全額を送ってください。";
 "This is more than this rule holds." = "このルールの残高を超えています。";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@が%2$@に向かっています。";
 "Your send can leave now" = "送金できるようになりました";
 "Open K for a moment and %1$@ goes to %2$@." = "Kを少し開くと、%1$@が%2$@に送られます。";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@が%2$@宛てに待機中ですが、この電話で始めたものではありません。心当たりがなければKaspa Hub > Covenantsでキャンセルしてください。";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@が%2$@宛てに待機中ですが、この電話で始めたものではありません。心当たりがなければウォレット > Covenantsでキャンセルしてください。";
 "A send was started" = "送金が始まりました";
 "Add at least %@." = "%@以上を追加してください。";
 "Putting It on Hold" = "待機に入れています";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "まず%@待ちます。出ていくまではKaspa Hub > Covenantsでキャンセルできます。";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "まず%@待ちます。出ていくまではウォレット > Covenantsでキャンセルできます。";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "以後はCovenantsからしか送れず、必ず先に待ちます。あなた自身も同じです。";
 
 "Couldn't reach the network. Try again in a moment." = "ネットワークに接続できませんでした。しばらくしてからもう一度お試しください。";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@は、Kを始めたばかりの人にKaspaを贈っています。リクエストを受けて、贈るかはあなたが決めます。";
 "%@ waiting to be opened" = "開封待ちの%@";
 "%d Given" = "%d件を贈呈";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Kaspaが入ったリンクまたはQRコードです。最初に開いた人が受け取ります。";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "なくならないリンクです。プロフィールや投稿など、どこにでも載せられます。Kを始めたばかりの人がタップしてアカウントを作り、あなたにギフトをリクエストします。リクエストを確認し、誰にKaspaを贈るかを決めます。あなたが承認するまで何も支払われません。";
-"A permanent link for others to request a gift from you." = "他の人があなたにギフトをリクエストできる永続リンクです。";
-"A permanent link for others to request a gift from you. %d waiting for you." = "他の人があなたにギフトをリクエストできる永続リンクです。%d件があなたの対応待ちです。";
 "A request pot's owner took its Kaspa out. Only they can." = "リクエストポットの所有者がKaspaを取り出しました。取り出せるのは所有者だけです。";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "リクエストのメッセージとアドレスは封印され、あなただけが読めます。ポットがリクエストの手数料を支払ったことはネットワーク上で誰でも見られますが、誰がリクエストしたか、何と書いたかは分かりません。";
 "About %@ requests" = "約%@件のリクエスト";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "過去にリクエストあり";
 "Couldn't Do That" = "実行できませんでした";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "ギフトをリクエストするには新しいアカウントを作成してください。リクエストできるのは新規アカウントだけです。";
-"Create or View Your Gift Request Link" = "ギフトリクエストリンクを作成または表示";
-"Delete All" = "すべて削除";
-"Delete All Ignored Requests?" = "無視したリクエストをすべて削除しますか?";
-"Each gift shows here until it's opened, or yours again." = "各ギフトは、開封されるか、あなたのもとに戻るまでここに表示されます。";
 "For your bio. You decide who gets a gift." = "プロフィール用です。誰にギフトを贈るかはあなたが決めます。";
-"Gift" = "ギフト";
-"Gift Anyway" = "それでも贈る";
 "Gift Request" = "ギフトリクエスト";
 "Gift Request Link" = "ギフトリクエストリンク";
 "Gift Request Pot" = "ギフトリクエストポット";
@@ -3829,75 +3766,50 @@
 "Gifted" = "贈呈済み";
 "Gifted %@" = "%@を贈呈済み";
 "Gifting" = "ギフトを贈る";
-"Gifts You've Given" = "贈ったギフト";
-"Has History" = "履歴あり";
 "How Gift Requests Work" = "ギフトリクエストのしくみ";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "%@がKaspaを送ると、チャットアドレスに届き、通知が来ます。他の操作は不要です。";
 "If Someone Abuses It" = "悪用された場合";
 "Ignore" = "無視";
-"Ignore This Request?" = "このリクエストを無視しますか?";
 "Ignored" = "無視済み";
 "Lots of people are asking right now. Try again in a minute." = "現在リクエストが多数あります。1分ほどしてからもう一度お試しください。";
 "New Account" = "新規アカウント";
 "New to K? Ask them for a gift." = "Kは初めてですか?ギフトをリクエストしてみましょう。";
 "No Server" = "サーバーなし";
-"No requests waiting. Share your link to get some." = "待機中のリクエストはありません。リンクを共有してリクエストを集めましょう。";
-"Nobody gifted yet. Who you gift shows here." = "まだ誰にも贈っていません。ギフトを贈った相手がここに表示されます。";
-"None Yet" = "まだありません";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "無視したものはありません。無視したリクエストはここに表示され、あとからギフトを贈ることもできます。";
 "Only %@ can read it, with your new address." = "あなたの新しいアドレスとともに、%@だけが読めます。";
 "Only Brand-New Accounts" = "新規アカウントのみ";
 "Pays each request's fee. The rest only ever comes back to you." = "各リクエストの手数料を支払います。残りはあなたのもとにしか戻りません。";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "リクエストの「ギフト」を選び、どのアドレスからいくら贈るかを選んで、上にスワイプして送信します。開くリンクはなく、相手のチャットアドレスに直接届き、通知が来ます。または「無視」を選ぶこともできます。相手には通知されず、あとからギフトを贈ることもできます。";
 "Privacy" = "プライバシー";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "プロフィールに載せるか、表示してください。新しい人がスキャンしてKアカウントを作り、あなたにギフトをリクエストします。";
 "QR Code" = "QRコード";
-"Receive a Kaspa Gift" = "Kaspaギフトを受け取る";
 "Request Pot" = "リクエストポット";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "リクエストはKaspaのネットワーク上を流れ、Kのサーバーは通りません。Kはポットの状態をネットワークから、履歴はKaspaの公開エクスプローラーAPI(誰でも運営できます)から読み取ります。Kを閉じている間は、Kのプッシュサービスがリクエストの到着をお知らせします。監視するのはポットのアドレスだけです。";
 "Say hi (optional)" = "ひとことあいさつ(任意)";
-"Scan or paste a gift someone gave you." = "受け取ったギフトをスキャンまたは貼り付けます。";
-"Send a Kaspa Gift" = "Kaspaギフトを贈る";
-"Someone New" = "新しい人";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "新しい人がリクエストポット経由でギフトをリクエストし、ポットがネットワーク手数料を支払いました。メモはポットの所有者宛てに封印されており、ポットの残りはそのまま残ります。";
-"Someone new asked you for a gift." = "新しい人があなたにギフトをリクエストしました。";
 "Take Everything Out?" = "すべて取り出しますか?";
 "Take It Out" = "取り出す";
 "Taken Out of Request Pots" = "リクエストポットから取り出し済み";
 "Taken Out of a Request Pot" = "リクエストポットから取り出し済み";
 "Taking Out…" = "取り出し中…";
 "The Request Pot" = "リクエストポット";
-"They aren't told. It moves to Ignored, where you can still gift them." = "相手には通知されません。「無視済み」に移動し、あとからギフトを贈ることもできます。";
-"They leave this list for good. Someone who asks again shows up as a new request." = "このリストから完全に消えます。同じ人が再度リクエストすると、新しいリクエストとして表示されます。";
 "This is your own gift request link." = "これはあなた自身のギフトリクエストリンクです。";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "これはあなた自身のギフトリクエストリンクです。新しい人がタップすると、あなたにギフトをリクエストできます。";
 "This link isn't accepting requests right now." = "このリンクは現在リクエストを受け付けていません。";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "順番待ち中:ポットは1分に1件のリクエストを受け付けます。Kを開いたままにしてください。";
 "What Someone New Does" = "新しい人がすること";
 "What You See" = "表示される内容";
-"What do you want to do?" = "どうしますか?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "すでに%@にギフトをリクエスト済みです。Kaspaが送られると、チャットアドレスに届きます。";
 "You've already asked for a gift with this link." = "このリンクでは、すでにギフトをリクエスト済みです。";
-"Your Gift Request Link" = "あなたのギフトリクエストリンク";
-"Your Link" = "あなたのリンク";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "ポットが空のため、リンクはリクエストを受け付けていません。Kaspaを追加すると再開します。";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "ポットのKaspaはチャットアドレスに戻り、Kaspaを追加するまでリンクはリクエストを受け付けなくなります。";
 "Your message is too long. Make it shorter and try again." = "メッセージが長すぎます。短くしてもう一度お試しください。";
 "K couldn't read this phone's records. Unlock your phone and try again." = "Kがこの端末の記録を読み取れませんでした。端末のロックを解除して、もう一度お試しください。";
-"Gift Request Sent" = "ギフトリクエストを送信しました";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "ギフトリクエストを送信しました。相手がKaspaを送ると、通知が届きます。";
 "K couldn't check your account just now. Check your connection and try again." = "Kがアカウントを確認できませんでした。接続を確認して、もう一度お試しください。";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "リクエストは、ポットの次の順番が来る%@後に送信されます。Kを開いたままにしてください。閉じると、次にKを開いたときに送信されます。";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "このリンクは10分ごとに1件のリクエストを受け付けます。次の順番は%@後です。今リクエストすると、そのときに送信されます。";
 "Waiting for Its Turn…" = "順番待ち…";
 "Asking…" = "リクエスト中…";
 "%@ opened your gift." = "%@があなたのギフトを開封しました。";
 "Someone opened your gift." = "誰かがあなたのギフトを開封しました。";
 "Remove Cold Storage Account?" = "コールドストレージアカウントを削除しますか?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "リンクをタップしてKをインストールし、アカウントを作成します。Kが、はじめに一言メッセージを添えてギフトをリクエストするよう案内します(任意)。リクエストにKaspaは必要ありません。ポットは10分ごとに1件のリクエストを受け付けるため、リクエストは順番を待つことがあります。Kがカウントダウンを表示します。";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "各リクエストには、新しいアドレス、ユーザー名(ある場合)、メッセージ、リクエスト日時が表示されます。各リクエストは記載されたアドレスで署名されているため、他人になりすましてリクエストすることはできません。判断に役立つタグがあります:新規アカウントまたは履歴あり、ユーザー名、そして同じ人や端末が以前にリクエストした場合の「過去にリクエストあり」です。";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "新しい人はKaspaを持っておらず、リクエストには少額のネットワーク手数料が必要です。ポットが1件あたり約0.001〜0.002 KASを支払い、リクエストは10分ごとに1件です。Kはポットを1つのコインとして保持します。ルールはKaspaのネットワーク自体が守ります。手数料に使われなかった分はあなたのもとにしか戻らないため、リンクがあっても誰も奪えません。Kaspaはいつでも追加でき、取り出すこともできます。Kaspaが入っている間、リンクはリクエストを受け付けます。空になると、リンクは現在リクエストを受け付けていないと表示します。";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "プログラムが偽のリクエストを送ることはできますが、Kaspaを奪うことはできません。ギフトはすべてあなたが決めます。最悪の場合でも、リストが埋まり、手数料でポットが少し減る程度です。ポットは10分ごとに1件、最大0.0025 KASの手数料を支払うため、1日あたり最大約0.36 KASです。ポットは少額にして、必要に応じて補充してください。ポットからいつでもKaspaを取り出せ、取り出すとリンクはリクエストを受け付けなくなります。";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "リンクをタップしてKをインストールし、アカウントを作成します。Kが、はじめに一言メッセージを添えてギフトをリクエストするよう案内します(任意)。リクエストにKaspaは必要ありません。ポットは続けて最大5件まで受け付け、その後は約2分ごとに1件のため、リクエストは順番を待つことがあります。Kがカウントダウンを表示します。";
 "A Kaspa Gift Is Waiting" = "Kaspaギフトが届いています";
 "You're Invited to K" = "Kに招待されました";
 "Ask %@ for a Gift" = "%@にギフトをリクエスト";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "まだ確認しています。変わらない場合は、接続を確認してください。";
 "Tap to Manage Addresses" = "タップしてアドレスを管理";
 "Sending your gift request…" = "ギフトリクエストを送信中…";
-"Gift request sent" = "ギフトリクエストを送信しました";
 "Your gift request goes out the next time you open K." = "次に K を開いたときにギフトリクエストが送られます。";
 "Request your gift in %@" = "あと %@ でギフトをリクエスト";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K はこのギフト用の新しいアドレスを作れなかったため、何も送信されていません。別の時間を選んでください。";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "履歴を残すにはインデクサーが必要です。ルーム情報で設定すると、同じインデクサーを使う人は同じ履歴を見られます。";
 "No notifications while K is closed." = "K を閉じている間は通知されません。";
 "Want a new room in the default list everyone can join? Ask %@." = "誰でも参加できる既定のリストに新しいルームを加えたいですか？ %@ に聞いてください。";
-"Share Your Referral Link" = "紹介リンクを共有";
 "Your link takes its next request in %@." = "リンクが次のリクエストを受け付けるまで %@。";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "新しい人は Kaspa を持っていませんが、リクエストには少額のネットワーク手数料がかかります。あなたのポットがそれを払います。1 件あたり約 0.001〜0.002 KAS です。続けて最大 5 件まで受け付け、その後は約 2 分ごとに 1 件です。K はポットを最大 5 枚のコインで保ちます。ルールは Kaspa のネットワーク自体が守ります。手数料に使われなかった分はあなたにしか戻らないので、誰も持ち出せません。あなたのリンクを使ってもです。いつでも Kaspa を追加したり引き出したりできます。Kaspa が入っている間はリンクがリクエストを受け付け、空になると今は受け付けていないと表示されます。";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "プログラムが偽のリクエストを送ることはできますが、Kaspa を持ち出すことはできません。どのギフトもあなたが決めます。最悪でもリストが埋まり、ポットの一部が手数料に使われるだけで、1 日最大約 1.8 KAS です。ポットは少なめにして補充しましょう。リンクがスパムを受けているなら、引き出すをタップしてください。Kaspa を再び追加するまでリンクはリクエストを受け付けません。";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "ギフトをリクエストしました。";
 "Send a Gift" = "ギフトを送る";
 "Your Referral Link" = "あなたの紹介リンク";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "リクエストはそれぞれ、リクエストした人からのメッセージとして、書いた内容と一緒にチャットに届きます。各リクエストは記載されたアドレスで署名されているので、他人の名前でリクエストすることはできません。判断の助けになる一行が付きます：新しいアカウント、ユーザー名、そして同じ人や同じ電話が以前にリクエストした場合は「以前にもリクエスト」。";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "リクエストはそれぞれ、リクエストした人からのメッセージとして、書いた内容と一緒に「メッセージ・ギフトのリクエスト」に届きます。各リクエストは記載されたアドレスで署名されているので、他人の名前でリクエストすることはできません。判断の助けになる一行が付きます：新しいアカウント、ユーザー名、そして同じ人や同じ電話が以前にリクエストした場合は「以前にもリクエスト」。";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "リクエストの「ギフトを送る」をタップし、どのアドレスからいくら送るかを選んで、上にスワイプして送信します。相手とのチャットに表示されます。または「無視」をタップ：相手には知らされず、後でKaspaを送ることもできます。";
 "This request couldn't go out. Ask again from the link." = "このリクエストは送信できませんでした。リンクからもう一度リクエストしてください。";
 "Message & Gift Requests" = "メッセージ・ギフトのリクエスト";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "あなたをKに招待しました。";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "通常の Kaspa アドレス。";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "誰かがあなたの投稿にいいね、返信、共有したとき、またはウォレットに Kaspa が届いたときに、ここに表示されます。";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "スワップは K が運営していないサービスを使います。続ける前に読んで同意してください。";
-"Pay with another coin, like Bitcoin or USDT." = "BitcoinやUSDTなど、別のコインで支払います。";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Kaspaのネットワーク自体が守る、あなたのKaspaのためのルール。誰もすり抜けられません。";
-"Send Kaspa or a Kaspa Gift." = "KaspaまたはKaspaギフトを送ります。";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Kaspa、kUSDT、またはKaspaギフトを送ります。";
 "%@ sent you a Kaspa gift." = "%@ からKaspaギフトが届きました。";
 "That name is K's own. Pick another." = "その名前はK専用です。別の名前を選んでください。";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K があなたの kUSDT を調べる場所です。表示されるコインはすべて、数える前に Kaspa ノードで確認されます。このネットワークの既定値を使うには空欄のままにしてください。";
 "Shown for kUSDT" = "kUSDTのため表示";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "このアドレスはkUSDTのリストにあるため、ここに残ります。先に「kUSDT を管理」で非表示にしてください。";
-"Send Dollars" = "ドルを送る";
-"Which stablecoin are you sending?" = "どのステーブルコインを送りますか？";
 "Don't send kUSDT here: Cold Storage can't move it." = "ここに kUSDT を送らないでください：Cold Storage では動かせません。";
 "Open Trestly" = "Trestly を開く";
 "Which address should Trestly use?" = "Trestly で使うアドレスは？";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "ボット: %@";
 "Claim, buy and sell usernames." = "ユーザー名の取得・購入・販売。";
 "Kaspa based websites." = "Kaspaベースのウェブサイト。";
-"Received %@ on %@" = "%2$@ で %1$@ を受け取りました";
 "Balance increased by %@ on %@" = "%2$@ の残高が %1$@ 増えました";
 "Theme" = "テーマ";
 "Light" = "ライト";
 "Dark" = "ダーク";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "最新のメッセージへ移動";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "いいね";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "よくないね";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "ブックマーク";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "アカウントログインの生体認証でサインインするには、この iPhone にパスコードを設定してください（設定 > Face ID とパスコード）。または、アプリの設定 > セキュリティでオフにしてください。";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "wss:// を使ってください。暗号化されていない接続は自分のネットワーク内でのみ使えます。";
+"Pinned Node" = "固定したノード";
+"Not Used" = "未使用";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K は固定したノード %@ を使えなかったため、自分でノードを探しています。接続設定でもう一度ノードを選んでください。";
+"Failing" = "失敗中";
+"Not Registered" = "未登録";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud が K のアプリパスワードを受け付けなくなったため、自動同期は停止しました。接続を解除してから、新しいアプリパスワードで接続し直してください。";
+"Couldn't check for a backup: %@" = "バックアップを確認できませんでした: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud サーバーが公開リンクを許可していないため、ファイルをチャットで共有できません。管理者にリンク共有を有効にするよう依頼してください。";
+"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud のストレージがいっぱいです。空き容量を作ってからもう一度お試しください。";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "%@ はすでに取得中です。進行状況は「取得中の名前」で確認できます。";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "このグループへの別の変更をまだ送信中です。完了してからもう一度お試しください。";
+"%lld member(s) didn't get the new photo." = "%lld人のメンバーに新しい写真が届きませんでした。";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "このルームの履歴を読み込めませんでした。";
+"Nextcloud upload failed." = "Nextcloud へのアップロードに失敗しました。";
+"Retry Upload" = "アップロードを再試行";
+"Send the first %@ on chain" = "最初の %@ をチェーンで送信";
+"The price is out of date." = "価格が古くなっています。";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "このグループには参加しません。返事は小さな暗号化トランザクションとして送られます。";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "この GIF の位置情報を削除できなかったため、アップロードしませんでした。送信するとチェーンで送られます。";
+"Offline: showing saved posts" = "オフライン：保存済みの投稿を表示中";
+"Not delivered" = "未配信";
+"Resend" = "再送信";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "他の暗号資産とのスワップはメインネットでのみ利用できます。";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Trestlyのプールが取引を受け付けています。Kを開いたままにしてください。1〜2分かかることがあります。";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "%@ 時点";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "KはChangeNOWへのリクエストを作成できませんでした。";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOWへのリクエストが現在多すぎます。1分後にもう一度お試しください。";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOWは現在利用できません。数分後にもう一度お試しください。";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOWは現在このペアを扱っていません。別のコインをお試しください。";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "この金額はChangeNOWがこのペアで受け付ける範囲外です。別の金額をお試しください。";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOWによると、このアドレスはこのコインでは無効です。確認してもう一度お試しください。";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOWは現在これを実行できませんでした。少ししてからもう一度お試しください。";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "Kはこの種類のアドレスから取引できません。";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "このアドレスからの前回の取引は応答がなく、まだ成立する可能性があります。アドレスの履歴を確認してください。その取引がネットワークに表示されるか、約%lld分後に、Kはこのアドレスからの取引を再び受け付けます。";
+"K couldn't unlock this address's key." = "Kはこのアドレスの鍵を解除できませんでした。";
+"Trestly's pool code gave no result." = "Trestlyのプールコードから結果が返りませんでした。";
+"You declined in K. Nothing was sent." = "Kで拒否しました。何も送信されていません。";
+"Trestly's pool code stopped before saying whether the trade went out." = "Trestlyのプールコードは、取引が送信されたかどうかを示す前に停止しました。";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Trestlyのプールはこの取引を実行できませんでした。何も送信されていません。";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "ChangeNOWに接続できませんでした。最終確認: %@。";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "見積もりを取得できませんでした。もう一度お試しください。";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "この写真を準備できませんでした。";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "ポートフォリオが保存済みの項目を読み込めなかったため、変更はまだ保存されていません。iPhone のロックを解除して、もう一度お試しください。";
+"Show passphrase" = "パスフレーズを表示";
+"Hide passphrase" = "パスフレーズを隠す";
+"host:port, grpcs:// or wss://" = "host:port、grpcs:// または wss://";
+"Checking sender…" = "送信者を確認中…";
+"Sender not verified" = "送信者は未確認";
+"Couldn't read the network's progress. Try again in a moment." = "ネットワークの進行状況を読み取れませんでした。少し待ってからもう一度お試しください。";

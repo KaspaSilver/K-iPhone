@@ -68,6 +68,8 @@ final class ChatService: ObservableObject {
 
     @Published var conversations: [Conversation] = [] {
         didSet {
+            // every change, anywhere: the ingest index checks it (audit 2026-12-10-4 M12)
+            conversationsGeneration &+= 1
             scheduleBadgeUpdate()
             scheduleChatListSnapshotPersist()
         }
@@ -146,8 +148,15 @@ final class ChatService: ObservableObject {
     /// The account whose saved messages are in `conversations`; until then only the newest of each
     /// chat is (the list's snapshot), so a re-read message can't be told from a new one.
     var conversationsHydratedFor: String?
+    /// When `conversationsHydratedFor` was last set: the initial sync's Phase 3 skips a second
+    /// full read moments after the launch's own (audit 2026-12-10-4 M12).
+    var conversationsHydratedAt: Date?
     /// Cache of `historyReadThroughMs`.
     var cachedHistoryReadThrough: (address: String, blockTimeMs: Int64)?
+    /// Reply originals read from the store, by "account|contact|txId" (audit 2026-12-10-3 M2).
+    var storedOriginalMemo: [String: ChatMessage] = [:]
+    /// Bumped by every change to `conversations` (audit 2026-12-10-4 M12).
+    var conversationsGeneration: UInt64 = 0
 
     /// Cache for the persisted per-wallet import baseline (ms since epoch) - the moment the
     /// wallet first landed on this device. Everything mined before it is history a re-import or
@@ -961,6 +970,10 @@ final class ChatService: ObservableObject {
         readCursorByAddress = [:]
         readCursorsSeededFor = nil
         conversationsHydratedFor = nil
+        conversationsHydratedAt = nil
+        // the last account's reply originals (audit 2026-12-10-4 L1) and ingest index (M12)
+        storedOriginalMemo = [:]
+        Self.resetIngestIndex()
         // A reload still waiting was the last account's: the next one must not wait on it and
         // find nothing loaded.
         messageStoreReloadTask?.cancel()
@@ -995,6 +1008,8 @@ final class ChatService: ObservableObject {
         // the last account's mempool payloads and fetched transactions (B2, B6)
         mempoolPayloadByTxId = [:]
         FullTransactionCache.shared.removeAll()
+        // the last account's sender checks stop; its rows stay saved for its next sign-in (audit 2026-12-10-7)
+        UnverifiedSenders.shared.resetInMemory()
         hiddenPaymentTxIdTimestamps = [:]
         // The last account's edited previews must not show in the next one's chat list (audit
         // 2026-11-25 M9); the open thread's edits go with them.
@@ -1062,9 +1077,6 @@ final class ChatService: ObservableObject {
     var subscriptionRetryAttempts = 0
     var startPollingWhenStoreReadyTask: Task<Void, Never>?
     var suppressChatListSnapshotPersistence = false
-
-    /// When this process last wrote to the message store (see `recordLocalSave`).
-    var lastLocalSaveAt: Date?
 
 }
 

@@ -51,6 +51,8 @@ final class PushNotificationManager: ObservableObject {
     private var registrationTimeoutTask: Task<Void, Never>?
     private var recentlyHandledPushes: [String: Date] = [:]
     private var retryTasks: [String: Task<Void, Never>] = [:]
+    /// Which scheduling owns each `retryTasks` entry, so a finished task never clears a newer one.
+    private var retryTaskTokens: [String: UUID] = [:]
     private var updateWatchedInFlight = false
     private var updateWatchedPending = false
     private var updateWatchedTask: Task<Void, Never>?
@@ -220,6 +222,8 @@ final class PushNotificationManager: ObservableObject {
             registrationTimeoutTask?.cancel()
             registrationTimeoutTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
+                // cancelled by a finished registration: never a timeout (audit 2026-12-10 L8)
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
                     self?.completeRegistration(with: PushError.registrationTimedOut)
                 }
@@ -771,9 +775,10 @@ final class PushNotificationManager: ObservableObject {
             return
         }
 
+        // The signature of what's pending is built once, when the pending update drains, not on
+        // every trigger of a burst (audit 2026-12-10 L8).
         if updateWatchedInFlight || updateWatchedTask != nil {
             updateWatchedPending = true
-            pendingWatchedSignature = buildWatchedSignature()
             return
         }
 
@@ -781,11 +786,13 @@ final class PushNotificationManager: ObservableObject {
         if let last = lastWatchedUpdateAt,
            now.timeIntervalSince(last) < updateWatchedDebounce {
             updateWatchedPending = true
-            pendingWatchedSignature = buildWatchedSignature()
             if updateWatchedTask == nil {
                 let delay = updateWatchedDebounce - now.timeIntervalSince(last)
                 updateWatchedTask = Task { [weak self] in
                     try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    // cancelled by a direct update: that one runs instead, and this mustn't clear
+                    // a newer debounce task (audit 2026-12-10 L8)
+                    guard !Task.isCancelled else { return }
                     await self?.runWatchedUpdate(fromDebounceTask: true)
                 }
             }
@@ -994,23 +1001,24 @@ final class PushNotificationManager: ObservableObject {
         if updateWatchedPending {
             updateWatchedPending = false
             lastWatchedUpdateAt = Date()
-            let nextSignature = pendingWatchedSignature
             pendingWatchedSignature = nil
-            if let nextSignature,
-               nextSignature != lastWatchedSignature,
+            let nextSignature = buildWatchedSignature()
+            if nextSignature != lastWatchedSignature,
                nextSignature != inFlightWatchedSignature {
                 await runWatchedUpdate()
             }
         }
     }
 
-    /// Backoff retry (5s / 30s / 2min, capped) for a failed watched-set update. Previously a failed
-    /// update was never retried - the drain block only re-runs on a DIFFERENT pending signature - so
-    /// one network hiccup left the indexer's watch list stale until an unrelated trigger.
+    /// Backoff retry (5s / 30s / 2min, then doubling to 30 minutes) for a failed watched-set
+    /// update. Previously a failed update was never retried - the drain block only re-runs on a
+    /// DIFFERENT pending signature - so one network hiccup left the indexer's watch list stale
+    /// until an unrelated trigger. A service that keeps refusing is no longer asked every
+    /// 2 minutes forever (audit 2026-12-10 L8).
     private func scheduleWatchedUpdateRetry() {
         updateWatchedPending = false
         watchedUpdateRetryTask?.cancel()
-        let delays: [TimeInterval] = [5, 30, 120]
+        let delays: [TimeInterval] = [5, 30, 120, 240, 480, 960, 1800]
         let delay = delays[min(watchedUpdateRetryAttempt, delays.count - 1)]
         watchedUpdateRetryAttempt += 1
         AppLog.log("[Push] Scheduling watched-update retry #%d in %.0fs", watchedUpdateRetryAttempt, delay)
@@ -1330,7 +1338,25 @@ final class PushNotificationManager: ObservableObject {
     }
 
     /// Process pending messages stored by notification extension
+    /// One pass at a time: it runs on every return to the app, and a call during a pass asks for
+    /// exactly one more after it, as `runGroupCatchUp` does (audit 2026-12-10-2 L10).
     func processPendingMessages() async {
+        if pendingPassInFlight {
+            pendingPassNeedsRerun = true
+            return
+        }
+        pendingPassInFlight = true
+        repeat {
+            pendingPassNeedsRerun = false
+            await processPendingMessagesPass()
+        } while pendingPassNeedsRerun
+        pendingPassInFlight = false
+    }
+
+    private var pendingPassInFlight = false
+    private var pendingPassNeedsRerun = false
+
+    private func processPendingMessagesPass() async {
         // No account loaded yet (a cold launch, before first unlock): everything waits for the
         // next pass. Checked first, so neither the legacy stored messages nor the queue is read
         // into nobody's chats (audit 2026-12-01-2 L23). Log Out, an account switch and Delete
@@ -1400,14 +1426,8 @@ final class PushNotificationManager: ObservableObject {
             // Each id comes off the queue on its own, as it's dealt with: the extension can add
             // ids during this long loop, and writing the queue back whole would erase them.
             let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
+            var toFetch: [SharedPendingMessage] = []
             for pending in pendingMessages {
-                // Every fetch below awaits: an account switch meanwhile stops the pass, and what's
-                // left stays queued, never fetched into the new account's chats (audit
-                // 2026-12-01-3 N7).
-                guard WalletManager.shared.currentWallet?.publicAddress == signedIn else {
-                    AppLog.log("[Push] Account changed while processing pending messages; leaving the rest queued")
-                    return
-                }
                 // Queued for another account (audit 2026-12-01 L10): never fetched into this
                 // one's chats. That account catches up with its own sync when it signs in.
                 if !pending.belongs(to: signedIn) {
@@ -1425,26 +1445,64 @@ final class PushNotificationManager: ObservableObject {
                     SharedDataManager.removePendingMessage(txId: pending.txId)
                     continue
                 }
-                ChatService.shared.recordRemotePushDelivery(
-                    txId: pending.txId,
-                    sender: pending.sender,
-                    messageType: pending.type
-                )
-                let fetched: Bool
-                if pending.type == "payment" {
-                    fetched = await ChatService.shared.fetchPaymentByTxId(
-                        pending.txId,
-                        sender: pending.sender,
-                        amount: nil,
-                        timestamp: pending.timestamp
-                    )
-                } else {
-                    fetched = await ChatService.shared.fetchMessageByTxId(pending.txId, sender: pending.sender)
-                }
-                if fetched {
-                    SharedDataManager.removePendingMessage(txId: pending.txId)
+                toFetch.append(pending)
+            }
+
+            // A few at once: one at a time, each 1:1 fetch's 1.5 s and 3 s steps made a full
+            // queue take minutes (audit 2026-12-10 M15).
+            await withTaskGroup(of: Void.self) { group in
+                var next = 0
+                var running = 0
+                while next < toFetch.count || running > 0 {
+                    while running < Self.pendingFetchConcurrency, next < toFetch.count {
+                        // Every fetch awaits: an account switch meanwhile stops the pass, and
+                        // what's left stays queued, never fetched into the new account's chats
+                        // (audit 2026-12-01-3 N7).
+                        guard WalletManager.shared.currentWallet?.publicAddress == signedIn else {
+                            AppLog.log("[Push] Account changed while processing pending messages; leaving the rest queued")
+                            next = toFetch.count
+                            break
+                        }
+                        let pending = toFetch[next]
+                        next += 1
+                        running += 1
+                        group.addTask { @MainActor in
+                            await Self.fetchPending(pending, signedIn: signedIn)
+                        }
+                    }
+                    guard running > 0 else { break }
+                    _ = await group.next()
+                    running -= 1
                 }
             }
+        }
+    }
+
+    /// Pending fetches run at once (`processPendingMessages`).
+    private static let pendingFetchConcurrency = 3
+
+    /// One queued push's fetch; removed from the queue once it's in.
+    private static func fetchPending(_ pending: SharedPendingMessage, signedIn: String) async {
+        // the account changed while this waited its turn: it stays queued (N7)
+        guard WalletManager.shared.currentWallet?.publicAddress == signedIn else { return }
+        ChatService.shared.recordRemotePushDelivery(
+            txId: pending.txId,
+            sender: pending.sender,
+            messageType: pending.type
+        )
+        let fetched: Bool
+        if pending.type == "payment" {
+            fetched = await ChatService.shared.fetchPaymentByTxId(
+                pending.txId,
+                sender: pending.sender,
+                amount: nil,
+                timestamp: pending.timestamp
+            )
+        } else {
+            fetched = await ChatService.shared.fetchMessageByTxId(pending.txId, sender: pending.sender)
+        }
+        if fetched {
+            SharedDataManager.removePendingMessage(txId: pending.txId)
         }
     }
 
@@ -1456,20 +1514,54 @@ final class PushNotificationManager: ObservableObject {
     private var groupCatchUpNeedsRerun = false
 
     /// One catch-up at a time; a request during one queues exactly one more.
-    func runGroupCatchUp() async {
+    /// `waitsForReruns: false` awaits only the first pass and lets the queued ones finish on their own: a push's wake
+    /// handler has a deadline and mustn't sit through every rerun (audit 2026-12-10-3 M13).
+    func runGroupCatchUp(waitsForReruns: Bool = true) async {
         if groupCatchUpInFlight {
             groupCatchUpNeedsRerun = true
             return
         }
         groupCatchUpInFlight = true
-        repeat {
+        groupCatchUpNeedsRerun = false
+        await GroupChatService.shared.performCatchUpSync()
+        if waitsForReruns {
+            await finishGroupCatchUpReruns()
+        } else if groupCatchUpNeedsRerun {
+            Task { @MainActor in await self.finishGroupCatchUpReruns() }
+        } else {
+            groupCatchUpInFlight = false
+        }
+    }
+
+    /// The reruns asked for during a catch-up, then the catch-up is free again.
+    private func finishGroupCatchUpReruns() async {
+        while groupCatchUpNeedsRerun {
             groupCatchUpNeedsRerun = false
             await GroupChatService.shared.performCatchUpSync()
-        } while groupCatchUpNeedsRerun
+        }
         groupCatchUpInFlight = false
     }
 
+    /// Pushes being handled right now, by txId: `willPresent`, the wake handler and a tap can all hand K the same push
+    /// at once, and a second call waits for the first's answer instead of doing the work again (audit 2026-12-10-3 L7).
+    private var pushesInFlight: [String: Task<Bool, Never>] = [:]
+
     func handleRemoteNotification(_ userInfo: [AnyHashable: Any]) async -> Bool {
+        guard let txId = userInfo["tx_id"] as? String, !txId.isEmpty else {
+            return await handleRemoteNotificationOnce(userInfo)
+        }
+        if let running = pushesInFlight[txId] {
+            AppLog.log("[Push] Same push already being handled, waiting for it: %@", txId)
+            return await running.value
+        }
+        let task = Task { @MainActor in await self.handleRemoteNotificationOnce(userInfo) }
+        pushesInFlight[txId] = task
+        let handled = await task.value
+        if pushesInFlight[txId] == task { pushesInFlight[txId] = nil }
+        return handled
+    }
+
+    private func handleRemoteNotificationOnce(_ userInfo: [AnyHashable: Any]) async -> Bool {
         let settings = AppSettings.load()
         guard settings.notificationMode == .remotePush else { return false }
 
@@ -1578,7 +1670,8 @@ final class PushNotificationManager: ObservableObject {
             // thread promptly and drives the unread/badge count. Coalesced so a burst of group pushes
             // doesn't stack overlapping full syncs.
             AppLog.log("[Push] Group push -> catch-up sync: %@", txId)
-            await runGroupCatchUp()
+            // one pass, not every queued rerun (audit 2026-12-10-3 M13)
+            await runGroupCatchUp(waitsForReruns: false)
             recentlyHandledPushes[txId] = Date()
             if let task = retryTasks.removeValue(forKey: txId) { task.cancel() }
             SharedDataManager.removePendingMessage(txId: txId)
@@ -1701,18 +1794,31 @@ final class PushNotificationManager: ObservableObject {
 
     private func saveTokenToKeychain(_ token: String) {
         guard let data = token.data(using: .utf8) else { return }
-        let query: [String: Any] = [
+        Self.upsertKeychainItem(account: Self.keychainAccount, data: data)
+    }
+
+    /// Update in place, add only when there's none: deleting first left a moment with no item, and
+    /// a failed add left none at all (audit 2026-12-10-4 L2). As `KeychainService.upsertDeviceOnly`.
+    @discardableResult
+    private static func upsertKeychainItem(account: String, data: Data) -> OSStatus {
+        let match: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.keychainService,
-            kSecAttrAccount as String: Self.keychainAccount
+            kSecAttrService as String: keychainService,
+            kSecAttrAccount as String: account,
+            kSecAttrSynchronizable as String: kCFBooleanFalse!
         ]
-        // Delete existing item first
-        SecItemDelete(query as CFDictionary)
-        var addQuery = query
-        addQuery[kSecValueData as String] = data
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        addQuery[kSecAttrSynchronizable as String] = kCFBooleanFalse!
-        SecItemAdd(addQuery as CFDictionary, nil)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        var status = SecItemUpdate(match as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var add = match
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            status = SecItemAdd(add as CFDictionary, nil)
+        }
+        return status
     }
 
     private func loadTokenFromKeychain() -> String? {
@@ -1739,17 +1845,7 @@ final class PushNotificationManager: ObservableObject {
     }
 
     private func saveDeviceAuthPrivateKeyToKeychain(_ keyData: Data) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Self.keychainService,
-            kSecAttrAccount as String: Self.deviceAuthKeychainAccount
-        ]
-        SecItemDelete(query as CFDictionary)
-        var addQuery = query
-        addQuery[kSecValueData as String] = keyData
-        addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        addQuery[kSecAttrSynchronizable as String] = kCFBooleanFalse!
-        SecItemAdd(addQuery as CFDictionary, nil)
+        Self.upsertKeychainItem(account: Self.deviceAuthKeychainAccount, data: keyData)
     }
 
     private func loadDeviceAuthPrivateKeyFromKeychain() -> Data? {
@@ -2484,10 +2580,14 @@ final class PushNotificationManager: ObservableObject {
             return
         }
 
+        let token = UUID()
+        retryTaskTokens[txId] = token
         retryTasks[txId] = Task { [weak self] in
             let delays: [UInt64] = [5, 15, 30]
             for seconds in delays {
                 try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+                // cancelled (the message came another way): no more fetches (audit 2026-12-10 L8)
+                guard !Task.isCancelled else { break }
                 let fetched: Bool
                 if type == "payment" {
                     fetched = await ChatService.shared.fetchPaymentByTxId(
@@ -2508,7 +2608,10 @@ final class PushNotificationManager: ObservableObject {
                 }
             }
             await MainActor.run {
-                self?.retryTasks[txId] = nil
+                // only this task's own entry: a newer retry for the same id stays (L8)
+                guard let self, self.retryTaskTokens[txId] == token else { return }
+                self.retryTasks[txId] = nil
+                self.retryTaskTokens[txId] = nil
             }
         }
     }

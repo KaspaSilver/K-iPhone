@@ -1,10 +1,10 @@
 import SwiftUI
 
 // Kaspa Hub, back since 2026-11-20 (KaChat is the all-in-one app again). The dock is fixed
-// (owner, 2026-12-03: Kaspa Hub, Wallet, Chats, Posts, Profile); every other tab is a section of the
-// Hub's menu, and opens there.
+// (owner, 2026-12-03: Kaspa Hub, Wallet, Chats, Posts, Profile); every other tab is a section on the
+// Hub's page (`KaspaHubHomePage`, owner 2026-12-10), and opens there (audit 2026-12-10-5 L7).
 
-/// What the dock holds and the order of Kaspa Hub's grid, on this device.
+/// What the dock holds and the order of Kaspa Hub's page, on this device.
 @MainActor
 final class DockLayout: ObservableObject {
     static let shared = DockLayout()
@@ -14,15 +14,15 @@ final class DockLayout: ObservableObject {
 
     /// The dock, in order: always Kaspa Hub, at most `AppTab.maxDockItems`.
     @Published private(set) var dock: [AppTab]
-    /// Kaspa Hub's grid, in order: every other tab.
+    /// Kaspa Hub's page, in order: every other tab.
     @Published private(set) var hub: [AppTab]
-    /// Sections switched off in Settings > Appearance > Kaspa Hub (owner, 2026-11-28): left out
-    /// of the menu. Never Posts: it can't be turned off (owner, 2026-12-03).
+    /// Sections switched off in Settings > Appearance > Kaspa Hub (owner, 2026-11-28): left off
+    /// the Hub's page and the hold menu. Never Posts: it can't be turned off (owner, 2026-12-03).
     @Published private(set) var hidden: Set<AppTab>
 
     /// The hidden sections, comma-separated raw values (a string, so `@AppStorage` can watch it).
     nonisolated static let hiddenKey = "kachat_hub_hidden_sections"
-    /// The menu's order as set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28).
+    /// The page's order as set in Settings > Appearance > Kaspa Hub (owner, 2026-11-28).
     /// Absent until someone reorders: alphabetical by the name shown, as before.
     private static let orderKey = "kachat_hub_order_v1"
     /// Every section this phone has had, so one an update adds is known as new.
@@ -38,7 +38,7 @@ final class DockLayout: ObservableObject {
         Set(raw.split(separator: ",").compactMap { AppTab(rawValue: String($0)) }).subtracting([.kaposts])
     }
 
-    /// The sections the menu lists. One: a Kaspa Hub tap opens it, no menu. None: no Kaspa Hub.
+    /// The sections the Hub's page shows. One: a Kaspa Hub tap opens it, no page. None: no Kaspa Hub.
     var visibleHub: [AppTab] { hub.filter { !hidden.contains($0) } }
 
     private init() {
@@ -83,7 +83,7 @@ final class DockLayout: ObservableObject {
         return inOrder + alphabetical.filter { !inOrder.contains($0) }
     }
 
-    /// Settings > Appearance > Kaspa Hub's Save: the menu's new order.
+    /// Settings > Appearance > Kaspa Hub's Save: the page's new order.
     func setHubOrder(_ order: [AppTab]) {
         guard order != hub, Set(order) == Set(hub) else { return }
         hub = order
@@ -140,7 +140,7 @@ final class HubRouter: ObservableObject {
     /// When you left the Hub's tab for another (nil while you're on it).
     private var leftAt: Date?
     /// How long Kaspa Hub remembers the section you left (owner, 2026-11-27): after a minute on
-    /// other tabs, Kaspa Hub's first tap is the menu again.
+    /// other tabs, Kaspa Hub's first tap shows the Hub's page again (audit 2026-12-10-5 L7).
     static let rememberFor: TimeInterval = 60
     private init() {}
 
@@ -167,7 +167,6 @@ final class HubRouter: ObservableObject {
 
     /// A sign-out: nothing of the last account's Hub is kept (audit 2026-11-27 L15).
     func reset() {
-        HubMenuState.shared.isPresented = false
         openSection = nil
         leftAt = nil
         forgetCount &+= 1
@@ -179,7 +178,7 @@ final class HubRouter: ObservableObject {
         return Date().timeIntervalSince(leftAt) > Self.rememberFor
     }
 
-    /// Forgets a stale section: Kaspa Hub reverts to nothing, and its next tap opens the menu.
+    /// Forgets a stale section: Kaspa Hub reverts to nothing, and its next tap shows the Hub's page.
     @discardableResult
     func forgetIfStale() -> Bool {
         guard isStale else { return false }
@@ -207,8 +206,6 @@ struct AppTabContent: View {
             // than observed at the app's root.
             ChatListView()
                 .environmentObject(PublicChatService.shared)
-        case .addressBook:
-            AddressBookView()
         case .wallet:
             WalletView()
         case .profile:
@@ -216,14 +213,12 @@ struct AppTabContent: View {
             // Profile, Share Profile and Log Out under the header
             KaPostsView(rootMode: .myProfile)
                 .environmentObject(PublicChatService.shared)
-        case .settings:
-            SettingsView()
         case .hub:
             KaspaHubView()
-        case .portfolio:
-            PortfolioView()
-        case .coldStorage:
-            NavigationStack { ColdStorageListView() }
+        case .addressBook, .settings, .portfolio, .coldStorage, .covenants:
+            // inside a dock tab (`AppTab.insideTabs`): `show` sends them home, and they're neither in the dock nor in
+            // Kaspa Hub, so they never come here (audit 2026-12-10-2 L16)
+            EmptyView()
         case .kachatNames:
             KachatMarketView()
         // Given the rooms' service here rather than observed at the app's root, which would
@@ -243,12 +238,9 @@ struct AppTabContent: View {
             // payment Kasshi asks for goes straight out and chats are current on the way back.
             // It asks first which address signs you in (owner, 2026-11-27), then Kasshi's own
             // connect and sign-in go through with no more sheets (`signInFirst`).
-            InAppBrowserScreen(url: URL(string: "https://kasshi.io")!, powersDown: false, signInFirst: true) {
-                if let onClose { onClose() } else { HubRouter.shared.close() }
-            }
-            .toolbar(.hidden, for: .tabBar)
-        case .covenants:
-            NavigationStack { MoneyRulesView() }
+            // A Kasshi link tapped in K opens it on that page (`KasshiRoute`, owner 2026-12-10).
+            KasshiSection(onClose: onClose)
+                .toolbar(.hidden, for: .tabBar)
         case .apps:
             NavigationStack {
                 // ProfileAppsView sets its own title; only the shared header items are added.
@@ -259,6 +251,61 @@ struct AppTabContent: View {
                         }
                     }
             }
+        }
+    }
+}
+
+/// Kasshi in K's browser: its home page, or the page a Kasshi link tapped in K asked for (`KasshiRoute`, owner
+/// 2026-12-10). A link while it's open loads there, signed in as it is; another of Kasshi's hosts opens it fresh.
+private struct KasshiSection: View {
+    /// The no-Hub cover's close (`MainTabView.sectionWithoutHub`); nil in Kaspa Hub.
+    let onClose: (() -> Void)?
+    @State private var url: URL
+    /// Opened from a link: its X goes back to the tab the link was tapped on, not Kaspa Hub's page.
+    @State private var fromLink: Bool
+    /// Bumped for a link to another of Kasshi's hosts: the browser keeps to the host it opened on.
+    @State private var generation = 0
+    /// The page the browser opened on (its coordinator's site): a link loads in place only on that site (audit
+    /// 2026-12-10-7 Links: it was checked against the last link).
+    @State private var startURL: URL
+    /// Bumped for every link loaded in place, so the same link tapped again loads again.
+    @State private var loadTick = 0
+
+    init(onClose: (() -> Void)?) {
+        self.onClose = onClose
+        let waiting = KasshiRoute.peek()
+        _url = State(initialValue: waiting ?? KasshiRoute.home)
+        _startURL = State(initialValue: waiting ?? KasshiRoute.home)
+        _fromLink = State(initialValue: waiting != nil)
+    }
+
+    var body: some View {
+        // K's own sign-in first only on kasshi.io itself: another subdomain's own connect raises the usual Connect sheet
+        // (audit 2026-12-10-7 Links)
+        InAppBrowserScreen(url: url, powersDown: false,
+                           signInFirst: KaChatSiteWallet.signInHosts.contains(startURL.host?.lowercased() ?? ""),
+                           loadTick: loadTick) {
+            if let onClose {
+                onClose()
+            } else if fromLink {
+                KasshiRoute.closeFromLink()
+            } else {
+                HubRouter.shared.close()
+            }
+        }
+        .id(generation)
+        // taken here, so Kaspa Hub's own card later opens the home page
+        .onAppear { _ = KasshiRoute.take() }
+        .onReceive(NotificationCenter.default.publisher(for: .openKasshiLink)) { _ in
+            guard let next = KasshiRoute.take() else { return }
+            fromLink = true
+            if KasshiRoute.sameSite(startURL, next) {
+                loadTick &+= 1
+            } else {
+                generation &+= 1
+                startURL = next
+            }
+            url = next
         }
     }
 }
@@ -278,10 +325,9 @@ struct KaspaHubView: View {
     /// gone. The others (Chats, Wallet, Contacts, Settings, Kaspa Websites) still close when left:
     /// an open chat or room marks itself read and polls until its onDisappear, which a hidden
     /// section never gets, and a web page would keep playing.
-    /// Covenants too (audit 2026-12-07-2 L13): a gift's QR right after sending, or a send in its steps, would go with
-    /// it when a banner switched tabs; its screens read only while they show (`hubSectionHidden`).
+    /// Covenants was kept too until it moved to a Wallet square (2026-12-10); it's no Hub section now (audit 2026-12-10 M4).
     private static let keptAlive: Set<AppTab> = [
-        .games, .kachatNames, .explorer, .covenants,
+        .games, .kachatNames, .explorer,
     ]
 
     /// The section on screen, if it's still one of the Hub's.
@@ -302,8 +348,8 @@ struct KaspaHubView: View {
     var body: some View {
         let open = openSection
         ZStack {
-            // Kaspa Hub is its own page again (owner, 2026-12-10): a card per section, as Wallet's squares look. Held,
-            // Kaspa Hub on the dock still brings up the menu to slide into (`KaspaHubMenu`).
+            // Kaspa Hub is its own page again (owner, 2026-12-10): a card per section, as Wallet's squares look. The
+            // dock's Kaspa Hub has no hold any more (owner, same day).
             if open == nil {
                 KaspaHubHomePage()
             }
@@ -609,7 +655,8 @@ struct KaspaHubLinkCard: View {
             Spacer(minLength: 8)
             Text("Open")
                 .font(.subheadline.weight(.bold))
-                .foregroundColor(.white)
+                // text on the accent is black: it reads in Light and Dark
+                .foregroundColor(.black)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
                 .background(Capsule().fill(Color.accentColor))
@@ -631,226 +678,8 @@ struct KaspaHubLinkCard: View {
     }
 }
 
-// MARK: - Kaspa Hub as a menu (owner, 2026-11-26)
-
-/// Kaspa Hub's menu (owner, 2026-11-26: "like when you click the + in iMessage"): a glass panel
-/// that rises from the dock's left side, about as wide as the first three dock icons and at most
-/// half the screen tall, with every section in a scrollable list. A tap anywhere else closes it;
-/// a section picked opens as a Hub section, the dock in view with Kaspa Hub lit.
-/// Whether Kaspa Hub's menu is up. Its own object, observed only by the menu: as `MainTabView`
-/// state, every open and close re-ran the whole dock (every tab item and icon) inside the spring,
-/// and the dock's glass could twitch (smoothness audit T2).
-@MainActor
-final class HubMenuState: ObservableObject {
-    static let shared = HubMenuState()
-    @Published var isPresented = false {
-        didSet { if !isPresented, highlighted != nil { highlighted = nil } }
-    }
-    /// The section under a finger holding Kaspa Hub and sliding (owner, 2026-12-02).
-    @Published private(set) var highlighted: AppTab?
-    /// The section that finger was let go on: the menu opens it and clears this.
-    @Published var released: AppTab?
-    /// The panel's place in the window, and each row's in the panel, for that finger.
-    var panelFrame: CGRect = .zero
-    var rowFrames: [AppTab: CGRect] = [:]
-
-    func slide(to point: CGPoint?) {
-        let under = point.flatMap { section(at: $0) }
-        guard under != highlighted else { return }
-        if under != nil { Haptics.selection() }
-        highlighted = under
-    }
-
-    /// Let go on a section: opened. Away from them all the menu closes; on Kaspa Hub it stays, to be tapped.
-    func release(at point: CGPoint, movedAway: Bool) {
-        let picked = section(at: point)
-        highlighted = nil
-        if let picked {
-            released = picked
-        } else if movedAway {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isPresented = false }
-        }
-    }
-
-    private func section(at point: CGPoint) -> AppTab? {
-        guard isPresented, panelFrame.insetBy(dx: -24, dy: 0).contains(point) else { return nil }
-        let y = point.y - panelFrame.minY
-        return rowFrames.first { y >= $0.value.minY - 1 && y <= $0.value.maxY + 1 }?.key
-    }
-}
-
-private struct HubMenuRowFrames: PreferenceKey {
-    static let defaultValue: [AppTab: CGRect] = [:]
-    static func reduce(value: inout [AppTab: CGRect], nextValue: () -> [AppTab: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
-struct KaspaHubMenu: View {
-    @ObservedObject private var menu = HubMenuState.shared
-    let onPick: (AppTab) -> Void
-    @ObservedObject private var layout = DockLayout.shared
-
-    /// From the bottom of the safe area to just above the dock.
-    private static let dockClearance: CGFloat = 72
-
-    var body: some View {
-        // Always in the tree, shown by scale and opacity, not inserted with a transition: a
-        // view coming in with a transition took no taps until its spring settled, so a section
-        // picked while the menu was still rising was lost (release audit T2). Hit testing
-        // follows `isPresented` at once.
-        let shown = menu.isPresented
-        GeometryReader { geo in
-            ZStack(alignment: .bottomLeading) {
-                // a tap outside, the dock included, closes it
-                // `contentShape`: while it fades in the colour is almost clear and took no taps, so
-                // a tap in the first moments went through to the screen beneath (it opened a chat).
-                Color.black.opacity(shown ? 0.35 : 0)
-                    .ignoresSafeArea()
-                    .contentShape(Rectangle())
-                    .onTapGesture { close() }
-                    .allowsHitTesting(shown)
-                panel(maxHeight: geo.size.height * 0.5)
-                    .frame(width: min(geo.size.width * 0.64, 300))
-                    .padding(.leading, 16)
-                    .padding(.bottom, Self.dockClearance)
-                    .scaleEffect(shown ? 1 : 0.4, anchor: .bottomLeading)
-                    .opacity(shown ? 1 : 0)
-                    .allowsHitTesting(shown)
-                    .accessibilityHidden(!shown)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            // where the panel rests when open, for a finger sliding from the dock
-            .onAppear { notePanel(geo) }
-            .onChange(of: geo.frame(in: .global)) { _ in notePanel(geo) }
-            .onChange(of: menuContentHeight) { _ in notePanel(geo) }
-            .onChange(of: menu.isPresented) { _ in notePanel(geo) }
-        }
-        .onChange(of: menu.released) { tab in
-            guard let tab else { return }
-            menu.released = nil
-            pick(tab)
-        }
-    }
-
-    private func notePanel(_ geo: GeometryProxy) {
-        let area = geo.frame(in: .global)
-        let height = panelHeight(max: geo.size.height * 0.5)
-        menu.panelFrame = CGRect(x: area.minX + 16, y: area.maxY - Self.dockClearance - height,
-                                 width: min(geo.size.width * 0.64, 300), height: height)
-    }
-
-    /// Its rows' measured height (larger text and 6+ rows were cut by the old 48 pt estimate; audit
-    /// 2026-11-29), at most half the screen, scrolling past that.
-    private func panelHeight(max limit: CGFloat) -> CGFloat {
-        min(menuContentHeight > 0 ? menuContentHeight : CGFloat(layout.visibleHub.count) * 50 + 16, limit)
-    }
-
-    private func pick(_ tab: AppTab) {
-        Haptics.impact(.light)
-        // A quick fade, and the section opens once it's gone: building a section
-        // (Posts, the Explorer, a web view) during the close stalled it.
-        if #available(iOS 17.0, *) {
-            withAnimation(.easeOut(duration: 0.15), completionCriteria: .logicallyComplete) {
-                menu.isPresented = false
-            } completion: {
-                onPick(tab)
-            }
-        } else {
-            withAnimation(.easeOut(duration: 0.15)) { menu.isPresented = false }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { onPick(tab) }
-        }
-    }
-
-    private func close() {
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { menu.isPresented = false }
-    }
-
-    /// The sections switched on, in the order set in Settings > Appearance > Kaspa Hub
-    /// (owner, 2026-11-28; alphabetical until reordered, `DockLayout.ordered`).
-    private var alphabeticalTabs: [AppTab] {
-        layout.visibleHub
-    }
-
-    /// The rows' measured height (`HubMenuHeightKey`).
-    @State private var menuContentHeight: CGFloat = 0
-
-    private func panel(maxHeight: CGFloat) -> some View {
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(spacing: 2) {
-                ForEach(alphabeticalTabs) { tab in
-                    Button {
-                        pick(tab)
-                    } label: {
-                        HStack(spacing: 12) {
-                            AppTabIcon(tab: tab, size: 18)
-                                .frame(width: 34, height: 34)
-                                .background(Circle().fill(Color.accentColor.opacity(0.18)))
-                            Text(LocalizedStringKey(tab.label))
-                                .font(.body.weight(.medium))
-                                .foregroundColor(.primary)
-                                .lineLimit(1)
-                            Spacer(minLength: 4)
-                            if let label = AppTabBadge.dockLabel(for: tab) {
-                                Text(verbatim: label)
-                                    .font(.scaled(size: 11, weight: .bold))
-                                    .foregroundColor(.white)
-                                    .padding(.horizontal, label.isEmpty ? 0 : 5)
-                                    .frame(minWidth: label.isEmpty ? 10 : 18, minHeight: label.isEmpty ? 10 : 18)
-                                    .background(Capsule().fill(Color.red))
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(Color.accentColor.opacity(menu.highlighted == tab ? 0.22 : 0))
-                        )
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .background(GeometryReader { row in
-                        Color.clear.preference(key: HubMenuRowFrames.self, value: [tab: row.frame(in: .named("hubMenuPanel"))])
-                    })
-                }
-            }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 6)
-            .background(GeometryReader { geo in
-                Color.clear.preference(key: HubMenuHeightKey.self, value: geo.size.height)
-            })
-        }
-        .onPreferenceChange(HubMenuHeightKey.self) { height in
-            if height > 0, abs(height - menuContentHeight) > 0.5 { menuContentHeight = height }
-        }
-        // kept between opens now, so each open starts at the top, as a new list did
-        .onChange(of: menu.isPresented) { presented in
-            if presented, let first = alphabeticalTabs.first { proxy.scrollTo(first.id, anchor: .top) }
-        }
-        }
-        .frame(height: panelHeight(max: maxHeight))
-        .coordinateSpace(name: "hubMenuPanel")
-        .onPreferenceChange(HubMenuRowFrames.self) { menu.rowFrames = $0 }
-        .background(menuGlass)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
-    }
-
-    /// The action buttons' panel (`FloatingActionPanel`), not the system's glass (owner, 2026-12-02).
-    private var menuGlass: some View {
-        RoundedRectangle(cornerRadius: 24, style: .continuous)
-            .fill(.regularMaterial)
-            .overlay(
-                RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-            )
-    }
-}
-
-
-/// Settings > Appearance > Kaspa Hub (owner, 2026-11-28): a switch per section, in the menu's
-/// order. Off, it leaves the menu; one left on, Kaspa Hub opens it with no menu; none, Kaspa Hub
+/// Settings > Appearance > Kaspa Hub (owner, 2026-11-28): a switch per section, in the page's
+/// order. Off, it leaves the Hub's page; one left on, Kaspa Hub opens it with no page; none, Kaspa Hub
 /// leaves the dock.
 struct KaspaHubSettingsView: View {
     @ObservedObject private var layout = DockLayout.shared
@@ -920,12 +749,6 @@ struct KaspaHubSettingsView: View {
     }
 }
 
-/// The Kaspa Hub menu's rows, measured, so the panel is exactly as tall as them.
-private struct HubMenuHeightKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
-}
-
 // MARK: - The Hub page
 
 /// Kaspa Hub's own page (owner, 2026-12-10): every section switched on, in the order set in Settings > Appearance >
@@ -934,6 +757,7 @@ private struct HubMenuHeightKey: PreferenceKey {
 struct KaspaHubHomePage: View {
     @ObservedObject private var layout = DockLayout.shared
     @State private var showSettings = false
+    @State private var toastMessage: String?
 
     private let columns = [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
 
@@ -944,13 +768,14 @@ struct KaspaHubHomePage: View {
                 ScrollView {
                     LazyVGrid(columns: columns, spacing: 12) {
                         ForEach(layout.visibleHub) { tab in
-                            Button {
-                                Haptics.impact(.light)
-                                HubRouter.shared.open(tab)
-                            } label: {
-                                HubSquare(tab: tab)
-                            }
-                            .buttonStyle(WalletSquarePressStyle())
+                            // a tap opens it; held, it lifts with Share and Open (owner, 2026-12-10), the link it copies
+                            // drawn as this card's own card in chats and posts
+                            HubSquare(tab: tab)
+                                .onTapGesture { open(tab) }
+                                .messageActions(cornerRadius: 22) { holdActions(for: tab) }
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityAction { open(tab) }
+                                .accessibilityAction(named: Text("Share")) { share(tab) }
                         }
                     }
                     .padding(.horizontal, 16)
@@ -975,7 +800,32 @@ struct KaspaHubHomePage: View {
             .sheet(isPresented: $showSettings) {
                 NavigationStack { KaspaHubSettingsView() }
             }
+            .closesOnRoute { showSettings = false } // (audit 2026-12-10-2 M6)
+            .toast(message: toastMessage)
         }
+    }
+
+    private func open(_ tab: AppTab) {
+        Haptics.impact(.light)
+        HubRouter.shared.open(tab)
+    }
+
+    /// The card's link alone, as a bot's Share (owner, 2026-12-10).
+    private func share(_ tab: AppTab) {
+        guard let url = KaChatInternalLink.hubSectionShareURL(for: tab) else { return }
+        UIPasteboard.general.string = url.absoluteString
+        Haptics.success()
+        toastMessage = AppLocalization.string("Copied to clipboard")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+            if toastMessage == AppLocalization.string("Copied to clipboard") { toastMessage = nil }
+        }
+    }
+
+    private func holdActions(for tab: AppTab) -> [MessageAction] {
+        [
+            MessageAction(title: "Share", subtitle: "A link that opens this card in K.", systemImage: "square.and.arrow.up") { share(tab) },
+            MessageAction(title: "Open", subtitle: "Opens this card.", systemImage: "arrow.up.forward.app") { open(tab) },
+        ]
     }
 }
 
@@ -1006,19 +856,11 @@ struct HubSquare: View {
                     .frame(minHeight: 36, alignment: .leading)
                     .padding(.leading, 4)
                 Spacer(minLength: 0)
-                if let label = AppTabBadge.dockLabel(for: tab) {
-                    Text(verbatim: label)
-                        .font(.scaled(size: 11, weight: .bold))
-                        .foregroundColor(.white)
-                        .padding(.horizontal, label.isEmpty ? 0 : 5)
-                        .frame(minWidth: label.isEmpty ? 10 : 18, minHeight: label.isEmpty ? 10 : 18)
-                        .background(Capsule().fill(Color.red))
-                } else {
-                    Image(systemName: "arrow.up.right")
-                        .font(.caption.weight(.bold))
-                        .foregroundColor(tint.opacity(0.85))
-                        .accessibilityHidden(true)
-                }
+                // no badge: a Hub section never holds one (audit 2026-12-10-2 L16)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundColor(tint.opacity(0.85))
+                    .accessibilityHidden(true)
             }
             Text(LocalizedStringKey(tab.hubBlurb))
                 .font(.subheadline)

@@ -74,7 +74,6 @@
 "Delete Account" = "حذف حساب";
 "Delete Group" = "حذف گروه";
 "Diagnostics" = "تشخیص‌ها";
-"Disabled" = "از کار افتاده است";
 "Discord user id" = "شناسه کاربر Discord";
 "Distance" = "فاصله";
 "Domain" = "دامنه";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "K چگونه از Kaspa استفاده می‌کند";
 "IP Address Book" = "دفترچه آدرس IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "اگر شبکه شلوغ باشد، گزینه سریع یا اولویت‌دار کارمزد بالاتری می‌پردازد تا کمک کند این سریع‌تر تأیید شود. برای تنظیم کارمزد سفارشی روی مبلغ کارمزد ضربه بزنید.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "اگر شبکه شلوغ باشد، کارمزد بالاتر می‌تواند به تأیید سریع‌تر تراکنش شما کمک کند.";
 "Import" = "وارد کردن";
 "Import Account" = "وارد کردن حساب";
 "Import Chat History" = "وارد کردن تاریخچه گفتگو";
 "Import Existing Account" = "وارد کردن حساب موجود";
-"Incoming Notifications" = "اعلان های دریافتی";
 "Indexer" = "نمایه‌ساز";
 "Indexer URL" = "آدرس ایندکسر";
 "Info" = "اطلاعات";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K به شما امکان می‌دهد پیام‌ها را مستقیماً در شبکه Kaspa ارسال و دریافت کنید. برای پرداخت کارمزد هنگام ارسال پیام‌هایتان به Kaspa نیاز است. کارمزدی که می‌پردازید به استخراج‌کنندگانی می‌رسد که شبکه را ایمن نگه می‌دارند. با ۵ کسپا می‌توانید حدود ۲٬۵۰۰ پیام بفرستید.";
 "Kaspa Explorer" = "کاوشگر کاسپا";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "گره کاسپا";
@@ -186,7 +182,6 @@
 "Reconnect" = "اتصال مجدد";
 "Redirect URL" = "تغییر مسیر URL";
 "Refresh Pool" = "بازخوانی مجموعه";
-"Remote push" = "فشار از راه دور";
 "Remove" = "حذف";
 "Rename" = "تغییر نام";
 "Rename Account" = "تغییر نام حساب";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "درخواست‌های پیام";
 "No message requests" = "درخواست پیامی نیست";
 "Reject" = "رد کردن";
 "Reject this request?" = "این درخواست رد شود؟";
@@ -417,7 +411,6 @@
 "Send From" = "ارسال از";
 "Choose which spending address to send from" = "انتخاب کنید از کدام آدرس خرج ارسال شود";
 "Unpin" = "برداشتن سنجاق";
-"Hold for options" = "برای گزینه‌ها نگه دارید";
 "This address is on a different network than the app." = "این نشانی روی شبکه‌ای غیر از شبکهٔ برنامه است.";
 "Claim Testnet Kaspa" = "دریافت کاسپای تست‌نت";
 "Waiting for the faucet's payment..." = "در انتظار پرداخت فاست...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "%@ آزاد می‌شود. نشانی‌های ذخیره‌شده نامشان را نگه می‌دارند و به جای آن آواتاری را نشان می‌دهند که صاحبشان گذاشته است.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "این نشانی را با نامی که می‌شناسید ذخیره کنید.";
-"Edit or remove this saved address." = "این نشانی ذخیره‌شده را ویرایش یا حذف کنید.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "افزودن (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "وارد کردن فایل";
 "Export File" = "صادر کردن فایل";
 "Save it to the K folder in your Nextcloud, to import on any device." = "آن را در پوشه K در Nextcloud ذخیره کنید تا روی هر دستگاهی وارد شود.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Nextcloud را در تنظیمات > فضای ذخیره‌سازی وصل کنید تا آنجا هم ذخیره و روی دستگاه دیگری وارد شود.";
 "Couldn't read that file." = "خواندن آن فایل ممکن نشد.";
 "Nothing to export yet. Add a contact first." = "هنوز چیزی برای خروجی گرفتن نیست. اول یک مخاطب اضافه کنید.";
 "Export failed. Couldn't write the file." = "صدور ناموفق بود. نوشتن فایل ممکن نشد.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "نشان خوانده‌نشده این گفتگو را پاک می‌کند.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "درخواست پرداخت";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "ادغام UTXOها";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "سنجاق در ردیف بالا";
-"Moves it into the row above your chats." = "آن را به ردیف بالای گفتگوهایتان می‌برد.";
-"Moves it back into your chats list." = "آن را به فهرست گفتگوهایتان برمی‌گرداند.";
 "Pinned to the top row" = "در ردیف بالا سنجاق شد";
 "You can pin up to 8. Unpin one first." = "حداکثر ۸ مورد را می‌توانید سنجاق کنید. ابتدا یکی را بردارید.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "تنظیمات برنامه";
 "Account name" = "نام حساب";
 "Advanced: Create with a Passphrase" = "پیشرفته: ایجاد با عبارت عبور";
-"Customization" = "شخصی‌سازی";
 "Security" = "امنیت";
 "Show Fee Estimate" = "نمایش تخمین کارمزد";
 "Quick Reactions" = "واکنش‌های سریع";
 "Local storage used: %@" = "فضای محلی استفاده‌شده: %@";
 "On This Device" = "روی این دستگاه";
-"Cache" = "حافظه پنهان";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "ذخیره‌سازی ابری";
 "Complete Your Backup" = "نسخه پشتیبان خود را کامل کنید";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld نفر";
 "Transaction" = "تراکنش";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "از این حساب نسخه پشتیبان وجود ندارد. اگر اکنون آن را حذف کنید، خودش و دارایی‌اش هرگز قابل بازیابی نیستند.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "برای پشتیبان‌گیری اول، وارد آن حساب شوید و روی نوار پشتیبان‌گیری زیر موجودی بزنید.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "برای پشتیبان‌گیری اول، وارد آن حساب شوید و روی نوار پشتیبان‌گیری بالای نمایه بزنید.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "مطمئن شوید از ۱۲ یا ۲۴ کلمه خود و اگر عبارت عبور دارید از آن هم نسخه پشتیبان دارید. این‌ها تنها راه بازیابی این حساب و دارایی آن هستند.";
 "Couldn't load the coins at this address" = "سکه‌های این آدرس بارگذاری نشدند";
 "Failed to send. Tap to retry." = "ارسال نشد. برای تلاش دوباره ضربه بزنید.";
@@ -926,7 +910,6 @@
 "Editing message" = "ویرایش پیام";
 "Replying to %@" = "پاسخ به %@";
 "edited" = "ویرایش‌شده";
-"%lld members" = "%lld عضو";
 "Remove photo" = "حذف عکس";
 "Group photo" = "عکس گروه";
 "Set group photo" = "تنظیم عکس گروه";
@@ -1172,7 +1155,6 @@
 "Done editing" = "پایان ویرایش";
 "Enter account name" = "نام حساب را وارد کنید";
 "Confirm deleting this account" = "تأیید حذف این حساب";
-"Fee (KAS)" = "کارمزد (KAS)";
 "fee: %@ KAS" = "کارمزد: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "این کار همه پیام‌های هر گفتگوی انتخاب‌شده را برای همیشه از این دستگاه حذف می‌کند. این کار قابل بازگشت نیست.";
 "[Payment]" = "[پرداخت]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "متن را تغییر می‌دهد. همه نسخه جدید را می‌بینند.";
 "Clear %@?" = "%@ پاک شود؟";
 "Clear All Cache?" = "همه حافظه پنهان پاک شود؟";
-"Clears the unread badge on this group." = "نشان خوانده‌نشده این گروه را پاک می‌کند.";
 "Copies the address to your clipboard." = "آدرس را در کلیپ‌بورد کپی می‌کند.";
 "Copies the name to your clipboard." = "نام را در کلیپ‌بورد کپی می‌کند.";
 "Copies the text to your clipboard." = "متن را در کلیپ‌بورد کپی می‌کند.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "به این حساب نامی به انتخاب خودتان می‌دهد.";
 "Hide Address" = "پنهان کردن آدرس";
 "Invite this contact to a game on chain." = "این مخاطب را به یک بازی روی زنجیره دعوت کنید.";
-"KaChat Link" = "پیوند KaChat";
 "Leave everything as it is." = "همه‌چیز را همان‌طور که هست بگذارید.";
 "Leave your messages as they are." = "پیام‌هایتان را همان‌طور که هستند بگذارید.";
 "Link" = "پیوند";
 "Message them directly, one to one." = "مستقیم و خصوصی به او پیام بدهید.";
-"Moves it back into your chats." = "آن را به گفتگوهای شما برمی‌گرداند.";
 "Mute User" = "بی‌صدا کردن کاربر";
 "Nextcloud upload failed — sending on-chain instead" = "بارگذاری در Nextcloud ناموفق بود؛ به‌جای آن روی زنجیره ارسال می‌شود";
-"No notification from this chat, whatever your app-wide setting says." = "هیچ اعلانی از این گفتگو نمی‌آید، تنظیم کلی برنامه هرچه باشد.";
-"No notification from this group, mentions included." = "هیچ اعلانی از این گروه نمی‌آید، حتی برای اشاره‌ها.";
 "No timer." = "بدون زمان‌سنج.";
 "Node address copied." = "آدرس گره کپی شد.";
-"Notifications from this chat resume." = "اعلان‌های این گفتگو از سر گرفته می‌شود.";
-"Notifications from this group resume, including mentions." = "اعلان‌های این گروه، از جمله اشاره‌ها، از سر گرفته می‌شود.";
 "One minute each, plus one second a move." = "هر نفر یک دقیقه، به‌علاوه یک ثانیه برای هر حرکت.";
 "Open in Explorer" = "باز کردن در کاوشگر";
 "Open in K" = "باز کردن در K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "در حال آماده‌سازی...";
 "Private key copied. Clipboard will clear in 30s." = "کلید خصوصی کپی شد. کلیپ‌بورد تا ۳۰ ثانیه دیگر پاک می‌شود.";
 "Public key copied" = "کلید عمومی کپی شد";
-"Puts the unread badge back so you come across it again." = "نشان خوانده‌نشده را برمی‌گرداند تا دوباره آن را ببینید.";
 "Quotes this message above your reply." = "این پیام را بالای پاسخ شما نقل می‌کند.";
 "Re-fetching handshakes..." = "در حال دریافت دوباره دست‌دادن‌ها...";
 "Re-fetching payments..." = "در حال دریافت دوباره پرداخت‌ها...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "آن را از این فهرست حذف می‌کند. از بخش نمایان بودن آدرس دوباره فعالش کنید.";
 "Removes this account and its data from this device." = "این حساب و داده‌هایش را از این دستگاه حذف می‌کند.";
 "Removes this account and its local data from this device." = "این حساب و داده‌های محلی‌اش را از این دستگاه حذف می‌کند.";
-"Removes this chat and its messages from this device." = "این گفتگو و پیام‌هایش را از این دستگاه حذف می‌کند.";
-"Removes this group and its messages from this device." = "این گروه و پیام‌هایش را از این دستگاه حذف می‌کند.";
-"Reply to this message instead." = "به‌جای آن به این پیام پاسخ دهید.";
 "Saves or shares the recording as a file." = "ضبط را به‌صورت فایل ذخیره یا هم‌رسانی می‌کند.";
 "Select Chats..." = "انتخاب گفتگوها...";
 "Sends this message again." = "این پیام را دوباره می‌فرستد.";
-"Shared File" = "فایل هم‌رسانی‌شده";
 "Signs out of this account. Wallet and message data stay on this device." = "از این حساب خارج می‌شوید. داده‌های کیف پول و پیام‌ها روی این دستگاه می‌مانند.";
 "Silence" = "بی‌صدا کردن";
 "Start a group with the people you choose." = "با افرادی که انتخاب می‌کنید گروهی بسازید.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "تراکنش ساخته‌شده با آنچه تأیید کردید یکی نبود، پس چیزی فرستاده نشد.";
 "The transaction couldn't be built. Nothing was sent." = "تراکنش ساخته نشد. چیزی فرستاده نشد.";
 "This address needs a little KAS for the network fee." = "این آدرس برای کارمزد شبکه کمی KAS لازم دارد.";
-"This address on the Kaspa explorer." = "این آدرس در کاوشگر Kaspa.";
 "This address's key isn't available on this phone." = "کلید این آدرس روی این گوشی نیست.";
 "Total KAS" = "کل KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "قیمت هر سکه";
 "Quantity" = "مقدار";
 "Registered" = "ثبت شده";
-"Remove Cold Storage Account" = "حذف حساب ذخیره سرد";
 "Scan" = "اسکن";
 "Scan Signed Transaction" = "اسکن تراکنش امضاشده";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "یک kpub صادرشده از دستگاه KasSigner خود را اسکن یا بچسبانید تا موجودی آن را زیر نظر بگیرید.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "همراه ردیف ثبت می‌شود تا اگر دوباره این تراکنش را اضافه کردید شناخته شود.";
 "Portfolio Name" = "نام سبد دارایی";
 "Reorder Portfolios" = "مرتب‌سازی سبدهای دارایی";
-"This is your only portfolio, so it can't be deleted or reordered." = "این تنها سبد دارایی شماست، پس نمی‌توان آن را حذف یا جابه‌جا کرد.";
 "Only the name changes. Transactions stay where they are." = "فقط نام تغییر می‌کند. تراکنش‌ها سر جایشان می‌مانند.";
 "Drag a portfolio to change the order its card appears in." = "یک سبد دارایی را بکشید تا ترتیب نمایش کارت آن تغییر کند.";
 "Import failed. Check the CSV format" = "وارد کردن ناموفق بود. قالب CSV را بررسی کنید";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "این را روی KasSigner خود اسکن کنید";
 "Record a buy or a sell by hand." = "یک خرید یا فروش را دستی ثبت کنید.";
 "Track an address's balance as part of this portfolio." = "موجودی یک آدرس را به‌عنوان بخشی از این سبد دارایی دنبال کنید.";
-"Import & Export" = "ورود و خروج";
 "Read transactions in from a file." = "تراکنش‌ها را از یک فایل بخوانید.";
 "Write this portfolio's transactions out to a file." = "تراکنش‌های این سبد دارایی را در یک فایل بنویسید.";
 "Delete 1 Transaction?" = "۱ تراکنش حذف شود؟";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "پیوستن";
-"Menu" = "منو";
 "Record voice message" = "ضبط پیام صوتی";
 "Translate" = "ترجمه";
 "Show Original" = "نمایش متن اصلی";
@@ -2166,7 +2131,6 @@
 "Challenge" = "چالش";
 "Chat" = "گفتگو";
 "Checking the indexer..." = "در حال بررسی ایندکسر...";
-"Close menu" = "بستن منو";
 "Close the composer with something written and you'll be offered a draft." = "نویسنده را با متنی نوشته‌شده ببندید تا ذخیره پیش‌نویس به شما پیشنهاد شود.";
 "Comments" = "نظرها";
 "Connected, and it has this room's messages." = "متصل است و پیام‌های این اتاق را دارد.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "برای پیام‌های جدید این گفتگوی عمومی اعلان می‌گیرید، حتی وقتی برنامه بسته است";
 "You're notified of new messages here while the app is open." = "وقتی برنامه باز است از پیام‌های جدید اینجا باخبر می‌شوید.";
 "You're notified of new messages here, even when the app is closed." = "حتی وقتی برنامه بسته است از پیام‌های جدید اینجا باخبر می‌شوید.";
-"Your post" = "پست شما";
 "Your posts will show up here." = "پست‌های شما اینجا نمایش داده می‌شوند.";
 "the Level %lld bot" = "ربات سطح %lld";
 "· edited" = "· ویرایش‌شده";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "سرور شطرنج در دسترس نیست. حرکت‌ها از شبکه می‌آیند و ممکن است صفحه کمی عقب باشد.";
 "Chess server unreachable. Showing what this phone has." = "سرور شطرنج در دسترس نیست. آنچه روی این گوشی هست نمایش داده می‌شود.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "سرور شطرنج در دسترس نیست. شبکه برای یافتن بازیکنان بررسی می‌شود، پس ممکن است کسی که هنگام بسته بودن برنامه پیوسته نمایش داده نشود.";
-"Choose your game" = "بازی خود را انتخاب کنید";
 "Claim win" = "دریافت برد";
 "Claiming…" = "در حال دریافت…";
 "Climb the ladder" = "از نردبان بالا بروید";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "kpub معتبر نیست";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "نشان خوانده‌نشده این گفتگوی عمومی را پاک می‌کند.";
-"No notifications from this public chat." = "هیچ اعلانی از این گفتگوی عمومی نمی‌آید.";
-"Notifications from this public chat resume." = "اعلان‌های این گفتگوی عمومی دوباره می‌آیند.";
-"Removes this public chat from your chats." = "این گفتگوی عمومی را از گفتگوهای شما حذف می‌کند.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "اگر این کلمات هویت شما را از قبل در نشانی دیگری نگه می‌دارند - یک نام ‎.kachat یا موجودی گفتگوی شارژشده - آن را اینجا انتخاب کنید. فقط نشانی‌هایی که موجودی یا نام دارند نشان داده می‌شوند.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "آدرس واریز";
 "Status: %@" = "وضعیت: %@";
 "Swap failed" = "سوآپ ناموفق بود";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "خرید %@ KAS به قیمت %@ - انتخاب کنید به کدام سبد دارایی اضافه شود.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "فروش %@ KAS به قیمت %@ - انتخاب کنید به کدام سبد دارایی اضافه شود.";
 "Destination tag (optional)" = "تگ مقصد (اختیاری)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "فقط اگر آدرس دریافت به آن نیاز دارد، مثل بیشتر صرافی‌ها. بدون آن، صرافی نمی‌تواند کوین‌های شما را واریز کند.";
 "Amount to Send" = "مقدار ارسال";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "جستجو در پست‌های قدیمی‌تر";
 "%lld read" = "%lld خوانده شد";
 "followed you" = "شما را دنبال کرد";
-"tipped your post" = "به پست شما انعام داد";
 "Bold" = "پررنگ";
 "Italic" = "کج";
 "Underline" = "زیرخط";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "گفتگو بی‌صدا شد.";
 "Group silenced." = "گروه بی‌صدا شد.";
 "Notifications on." = "اعلان‌ها روشن شد.";
-"Accounts" = "حساب‌ها";
 "Add Another Account" = "افزودن حساب دیگر";
 "Add Another Account?" = "حساب دیگری اضافه شود؟";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "به صفحه حساب‌ها می‌روید تا یکی بسازید یا وارد کنید. این حساب روی این گوشی ذخیره می‌ماند.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "اتاقی که می‌سازید چطور کار می‌کند";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "هر کس همان نام را بنویسد وارد همان اتاق می‌شود. مالک و دعوت‌نامه ندارد.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "هیچ ایندکسری تاریخچه‌اش را نگه نمی‌دارد. K وقتی اتاق باز است آن را از شبکه کسپا می‌خواند و روی گوشی شما نگه می‌دارد.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "وقتی K بسته است اعلانی نیست. با زنگ روشن، K فقط وقتی باز است اعلان می‌دهد.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "هر چه آنجا گفته شود عمومی است: هر کسی می‌تواند آن را در شبکه کسپا بخواند.";
 "Create Room" = "ساخت اتاق";
 "Name Your Room" = "برای اتاقتان نام بگذارید";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "اتاقی که ایندکسر نگه می‌دارد. شما آن را اضافه کرده‌اید و هر کسی در K می‌تواند در آن پست بگذارد.";
 "K Explorer" = "کاوشگر K";
 "An address holding Kaspa stays on the list." = "آدرسی که کسپا دارد در فهرست می‌ماند.";
-"Remove Account" = "حذف حساب";
 "kpub QR" = "QR کلید kpub";
 "Alerts On" = "هشدار روشن";
 "Alerts Off" = "هشدار خاموش";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "این ارسال به %lld UTXO نیاز دارد، اما KasSigner فقط %lld ورودی در هر تراکنش را پشتیبانی می‌کند. مبلغ کمتری بفرستید یا ابتدا این آدرس را تجمیع کنید.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "برای شبکه آزمایشی هیچ ایندکسر پست‌ها وجود ندارد. برای خواندن و ارسال در شبکه اصلی، شبکه آزمایشی را در تنظیمات > پیشرفته خاموش کنید.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "سرور پست‌ها پاسخ نمی‌دهد. پست‌های ذخیره‌شده و پست‌های جدید از شبکه نمایش داده می‌شوند.";
-"Opens Posts, where everyone's posts are." = "پست‌ها را باز می‌کند، جایی که پست‌های همه هست.";
 "Posts, Public Chats and Chess are read from this indexer too." = "پست‌ها، گفتگوهای عمومی و شطرنج هم از این ایندکسر خوانده می‌شوند.";
 "No K backup was found on this Nextcloud server." = "هیچ نسخه پشتیبان K در این سرور Nextcloud پیدا نشد.";
 "That file isn't a K contacts export." = "این فایل خروجی مخاطبین K نیست.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "%lld مبادله حذف شود؟";
-"Selected" = "انتخاب‌شده";
-"Not Selected" = "انتخاب‌نشده";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "چه چیزی می‌خواهید بخرید؟";
@@ -3653,7 +3602,6 @@
 "Opened" = "باز شد";
 "This gift isn't there any more. It may have been opened or gone back." = "این هدیه دیگر اینجا نیست. شاید باز شده یا برگشته باشد.";
 "Sign in again to do this." = "برای این کار دوباره وارد شوید.";
-"Your gift came back" = "هدیه شما برگشت";
 "How long do they have to open it?" = "چقدر فرصت دارد بازش کند؟";
 "Choose a Date" = "انتخاب تاریخ";
 "Gift Link" = "لینک هدیه";
@@ -3682,13 +3630,11 @@
 "Yours again" = "دوباره مال شما";
 "Your Gift Is Ready" = "هدیه شما آماده است";
 "Not opened by %@, it's yours again." = "اگر تا %@ باز نشود، دوباره مال شماست.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "آن را دوباره در Kaspa Hub > Covenants > هدیه‌های Kaspa پیدا می‌کنید.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "آن را دوباره در کیف پول > Covenants > هدیه‌های Kaspa پیدا می‌کنید.";
 "Whoever Opens It First" = "هر کس زودتر باز کند";
 "A QR code or link anyone can open. Yours again if they don't." = "کد QR یا لینکی که هر کسی می‌تواند باز کند. اگر باز نشود، دوباره مال شماست.";
 "%@ Wait" = "انتظار %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "برای بخشی از Kaspa خود قانونی بگذارید. خود شبکه Kaspa آن را نگه می‌دارد و کسی نمی‌تواند دورش بزند. حتی شما.";
 "Waiting Period" = "دوره انتظار";
-"A send waits before it leaves, so you have time to cancel it." = "ارسال پیش از رفتن صبر می‌کند تا فرصت لغو داشته باشید.";
 "Covenants" = "Covenants";
 "On Hold" = "در انتظار";
 "Your Waiting Periods" = "دوره‌های انتظار شما";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "برای Kaspa که نمی‌خواهید دست بزنید.";
 "How long should every send wait?" = "هر ارسال چقدر صبر کند؟";
 "Leaves %@" = "%@ می‌رود";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "نظرتان عوض شد؟ پیش از آن در کیف Kaspa Hub > Covenants لغوش کنید. بعد از آن، K وقتی باز باشد آن را می‌فرستد و یادآوری می‌کند.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "نظرتان عوض شد؟ پیش از آن در کیف کیف پول > Covenants لغوش کنید. بعد از آن، K وقتی باز باشد آن را می‌فرستد و یادآوری می‌کند.";
 "Send at least %@." = "دست‌کم %@ بفرستید.";
 "Leave at least %@, or send everything." = "دست‌کم %@ بگذارید، یا همه را بفرستید.";
 "This is more than this rule holds." = "این بیشتر از موجودی این قانون است.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ در راه %2$@ است.";
 "Your send can leave now" = "ارسال شما حالا می‌تواند برود";
 "Open K for a moment and %1$@ goes to %2$@." = "K را لحظه‌ای باز کنید تا %1$@ به %2$@ برود.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ برای %2$@ در انتظار است و روی این گوشی شروع نشده. شما نبودید؟ در کیف Kaspa Hub > Covenants لغوش کنید.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ برای %2$@ در انتظار است و روی این گوشی شروع نشده. شما نبودید؟ در کیف کیف پول > Covenants لغوش کنید.";
 "A send was started" = "یک ارسال شروع شد";
 "Add at least %@." = "دست‌کم %@ اضافه کنید.";
 "Putting It on Hold" = "در حال گذاشتن در انتظار";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "اول %@ صبر می‌کند. تا وقتی نرفته می‌توانید در کیف Kaspa Hub > Covenants لغوش کنید.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "اول %@ صبر می‌کند. تا وقتی نرفته می‌توانید در کیف کیف پول > Covenants لغوش کنید.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "از آن پس فقط از Covenants ارسال می‌شود و همیشه اول صبر می‌کند. برای شما هم.";
 
 "Couldn't reach the network. Try again in a moment." = "اتصال به شبکه ممکن نشد. کمی بعد دوباره تلاش کنید.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ به افراد تازه‌وارد K، Kaspa هدیه می‌دهد. درخواست کنید، تصمیم با خودشان است.";
 "%@ waiting to be opened" = "%@ در انتظار باز شدن";
 "%d Given" = "%d هدیه داده‌شده";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "پیوند یا کد QR که Kaspa در آن است. اولین کسی که آن را باز کند، دریافتش می‌کند.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "پیوندی که تمام نمی‌شود، برای بیوگرافی یا هر جایی که پست می‌گذارید. فردی تازه‌وارد در K روی آن می‌زند، حساب می‌سازد و از شما هدیه می‌خواهد. هر درخواست را می‌بینید و تصمیم می‌گیرید Kaspa به چه کسی برسد. تا شما نگویید چیزی پرداخت نمی‌شود.";
-"A permanent link for others to request a gift from you." = "پیوندی دائمی تا دیگران از شما هدیه درخواست کنند.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "پیوندی دائمی تا دیگران از شما هدیه درخواست کنند. %d درخواست منتظر شماست.";
 "A request pot's owner took its Kaspa out. Only they can." = "صاحب صندوق درخواست‌ها Kaspa را از آن برداشت. فقط خودش می‌تواند.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "پیام و آدرس هر درخواست رمزگذاری می‌شود تا فقط شما بتوانید آن را بخوانید. هر کس می‌تواند در شبکه ببیند که صندوق شما هزینهٔ یک درخواست را پرداخت کرده، اما نمی‌داند چه کسی درخواست داده یا چه گفته است.";
 "About %@ requests" = "حدود %@ درخواست";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "قبلاً درخواست داده";
 "Couldn't Do That" = "انجام نشد";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "برای درخواست هدیه یک حساب جدید بسازید. فقط حساب‌های کاملاً تازه می‌توانند درخواست بدهند.";
-"Create or View Your Gift Request Link" = "ساخت یا مشاهدهٔ پیوند درخواست هدیهٔ شما";
-"Delete All" = "حذف همه";
-"Delete All Ignored Requests?" = "همهٔ درخواست‌های نادیده‌گرفته‌شده حذف شوند؟";
-"Each gift shows here until it's opened, or yours again." = "هر هدیه تا زمانی که باز شود یا دوباره مال شما شود، اینجا نمایش داده می‌شود.";
 "For your bio. You decide who gets a gift." = "برای بیوگرافی شما. شما تعیین می‌کنید چه کسی هدیه بگیرد.";
-"Gift" = "هدیه بده";
-"Gift Anyway" = "به هر حال هدیه بده";
 "Gift Request" = "درخواست هدیه";
 "Gift Request Link" = "پیوند درخواست هدیه";
 "Gift Request Pot" = "صندوق درخواست‌های هدیه";
@@ -3829,75 +3766,50 @@
 "Gifted" = "هدیه داده شد";
 "Gifted %@" = "%@ هدیه داده شد";
 "Gifting" = "در حال هدیه دادن";
-"Gifts You've Given" = "هدیه‌هایی که داده‌اید";
-"Has History" = "دارای سابقه";
 "How Gift Requests Work" = "درخواست هدیه چگونه کار می‌کند";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "اگر %@ برای شما Kaspa بفرستد، به آدرس گفتگوی شما می‌رسد و اعلان دریافت می‌کنید. کار دیگری لازم نیست.";
 "If Someone Abuses It" = "اگر کسی سوءاستفاده کند";
 "Ignore" = "نادیده بگیر";
-"Ignore This Request?" = "این درخواست نادیده گرفته شود؟";
 "Ignored" = "نادیده‌گرفته‌شده";
 "Lots of people are asking right now. Try again in a minute." = "الان افراد زیادی درخواست می‌دهند. یک دقیقه دیگر دوباره تلاش کنید.";
 "New Account" = "حساب جدید";
 "New to K? Ask them for a gift." = "در K تازه‌وارد هستید؟ از آنها هدیه بخواهید.";
 "No Server" = "بدون سرور";
-"No requests waiting. Share your link to get some." = "درخواستی در انتظار نیست. پیوندتان را به اشتراک بگذارید تا درخواست بیاید.";
-"Nobody gifted yet. Who you gift shows here." = "هنوز به کسی هدیه نداده‌اید. کسانی که هدیه می‌دهید اینجا نمایش داده می‌شوند.";
-"None Yet" = "هنوز هیچ";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "چیزی نادیده گرفته نشده. درخواست‌هایی که نادیده می‌گیرید اینجا نمایش داده می‌شوند و باز هم می‌توانید به آنها هدیه بدهید.";
 "Only %@ can read it, with your new address." = "فقط %@ می‌تواند آن را بخواند، همراه با آدرس جدید شما.";
 "Only Brand-New Accounts" = "فقط حساب‌های کاملاً تازه";
 "Pays each request's fee. The rest only ever comes back to you." = "کارمزد هر درخواست را می‌پردازد. بقیه فقط به خود شما برمی‌گردد.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "روی درخواست «هدیه بده» را بزنید، آدرسی از خودتان را که از آن فرستاده می‌شود و مبلغ را انتخاب کنید، سپس برای ارسال به بالا بکشید. هدیه مستقیم به آدرس گفتگوی آنها می‌رود، بدون پیوندی برای باز کردن، و آنها اعلان دریافت می‌کنند. یا «نادیده بگیر» را بزنید: به آنها گفته نمی‌شود و بعداً هم می‌توانید هدیه بدهید.";
 "Privacy" = "حریم خصوصی";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "آن را در بیوگرافی بگذارید یا نشان دهید. فردی تازه‌وارد آن را اسکن می‌کند، حساب K می‌سازد و از شما هدیه می‌خواهد.";
 "QR Code" = "کد QR";
-"Receive a Kaspa Gift" = "دریافت هدیهٔ Kaspa";
 "Request Pot" = "صندوق درخواست‌ها";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "درخواست‌ها از طریق شبکهٔ Kaspa منتقل می‌شوند، نه از طریق سرور K. K صندوق شما را از شبکه و تاریخچه‌اش را از API عمومی کاوشگر Kaspa می‌خواند که هر کسی می‌تواند اجرایش کند. وقتی K بسته است، سرویس اعلان K ورود درخواست را به شما خبر می‌دهد: فقط آدرس صندوق شما را زیر نظر دارد و بس.";
 "Say hi (optional)" = "سلام کنید (اختیاری)";
-"Scan or paste a gift someone gave you." = "هدیه‌ای را که کسی به شما داده اسکن یا جای‌گذاری کنید.";
-"Send a Kaspa Gift" = "ارسال هدیهٔ Kaspa";
-"Someone New" = "فردی تازه‌وارد";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "فردی تازه‌وارد از طریق یک صندوق درخواست‌ها هدیه خواست و صندوق کارمزد شبکه را پرداخت. یادداشت برای صاحب صندوق مهروموم شده است؛ بقیهٔ صندوق در آن می‌ماند.";
-"Someone new asked you for a gift." = "فردی تازه‌وارد از شما هدیه خواست.";
 "Take Everything Out?" = "همه چیز برداشته شود؟";
 "Take It Out" = "بردار";
 "Taken Out of Request Pots" = "برداشت‌شده از صندوق‌های درخواست";
 "Taken Out of a Request Pot" = "برداشت‌شده از یک صندوق درخواست";
 "Taking Out…" = "در حال برداشت…";
 "The Request Pot" = "صندوق درخواست‌ها";
-"They aren't told. It moves to Ignored, where you can still gift them." = "به آنها گفته نمی‌شود. به «نادیده‌گرفته‌شده‌ها» می‌رود و هنوز می‌توانید به آنها هدیه بدهید.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "برای همیشه از این فهرست حذف می‌شوند. کسی که دوباره درخواست دهد به‌صورت درخواست جدید ظاهر می‌شود.";
 "This is your own gift request link." = "این پیوند درخواست هدیهٔ خودتان است.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "این پیوند درخواست هدیهٔ خودتان است. فرد تازه‌واردی که روی آن بزند می‌تواند از شما هدیه بخواهد.";
 "This link isn't accepting requests right now." = "این پیوند فعلاً درخواست نمی‌پذیرد.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "در انتظار نوبت: صندوق هر دقیقه یک درخواست می‌پذیرد. K را باز نگه دارید.";
 "What Someone New Does" = "فرد تازه‌وارد چه می‌کند";
 "What You See" = "آنچه می‌بینید";
-"What do you want to do?" = "می‌خواهید چه کار کنید؟";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "شما قبلاً از %@ هدیه خواسته‌اید. اگر برای شما Kaspa بفرستد، به آدرس گفتگوی شما می‌رسد.";
 "You've already asked for a gift with this link." = "شما قبلاً با این پیوند هدیه خواسته‌اید.";
-"Your Gift Request Link" = "پیوند درخواست هدیهٔ شما";
-"Your Link" = "پیوند شما";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "صندوق شما خالی است، پس پیوندتان درخواست نمی‌پذیرد. برای باز شدن دوباره Kaspa اضافه کنید.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Kaspa صندوق شما به آدرس گفتگوی شما می‌رود و پیوندتان تا زمانی که دوباره Kaspa اضافه کنید درخواست نمی‌پذیرد.";
 "Your message is too long. Make it shorter and try again." = "پیام شما خیلی طولانی است. کوتاه‌ترش کنید و دوباره امتحان کنید.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K نتوانست سوابق این گوشی را بخواند. قفل گوشی را باز کنید و دوباره امتحان کنید.";
-"Gift Request Sent" = "درخواست هدیه ارسال شد";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "درخواست هدیه‌تان ارسال شد. اگر برایتان Kaspa بفرستند، اعلان می‌گیرید.";
 "K couldn't check your account just now. Check your connection and try again." = "K همین الان نتوانست حساب شما را بررسی کند. اتصال خود را بررسی کنید و دوباره امتحان کنید.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "درخواست شما تا %@ دیگر، وقتی نوبت بعدی صندوق برسد، ارسال می‌شود. K را باز نگه دارید، وگرنه دفعهٔ بعد که K را باز کنید ارسال می‌شود.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "این پیوند هر ۱۰ دقیقه یک درخواست می‌پذیرد. نوبت بعدی %@ دیگر است: همین حالا درخواست بدهید تا آن موقع ارسال شود.";
 "Waiting for Its Turn…" = "در انتظار نوبت…";
 "Asking…" = "در حال درخواست…";
 "%@ opened your gift." = "%@ هدیه‌ات را باز کرد.";
 "Someone opened your gift." = "کسی هدیه‌ات را باز کرد.";
 "Remove Cold Storage Account?" = "حذف حساب ذخیره سرد؟";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "آنها روی پیوند شما می‌زنند، K را نصب می‌کنند و حساب می‌سازند. K در مراحل شروع پیشنهاد می‌دهد از شما هدیه بخواهند، با یک پیام کوتاه در صورت تمایل. برای درخواست به Kaspa نیازی ندارند. صندوق هر ۱۰ دقیقه یک درخواست می‌پذیرد، پس ممکن است درخواستی منتظر نوبتش بماند؛ K شمارش معکوس را نشان می‌دهد.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "هر درخواست آدرس جدید، نام کاربری (در صورت وجود)، پیام و زمان درخواست را نشان می‌دهد. هر درخواست با آدرسی که نامش را می‌برد امضا شده است، پس کسی نمی‌تواند به نام دیگری درخواست بدهد. برچسب‌ها به تصمیم‌گیری کمک می‌کنند: حساب جدید یا دارای سابقه، نام کاربری، و «قبلاً درخواست داده» وقتی همان شخص یا همان گوشی پیشتر درخواست داده باشد.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "فرد تازه‌وارد Kaspa ندارد و هر درخواست به کارمزد کوچک شبکه نیاز دارد. صندوق شما آن را می‌پردازد، حدود 0.001 تا 0.002 KAS برای هر درخواست، هر ۱۰ دقیقه یک درخواست. K صندوق شما را به‌صورت یک سکه نگه می‌دارد. قواعد آن را خود شبکهٔ Kaspa نگه می‌دارد: هرچه صرف کارمزد نشود فقط به شما برمی‌گردد، پس هیچ‌کس نمی‌تواند آن را بردارد، حتی با پیوند شما. هر وقت خواستید به آن Kaspa اضافه کنید یا بردارید. تا وقتی Kaspa دارد پیوندتان درخواست می‌پذیرد؛ وقتی خالی شد، پیوندتان می‌گوید فعلاً درخواست نمی‌پذیرد.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "برنامه‌ای می‌تواند درخواست جعلی بفرستد اما هرگز نمی‌تواند Kaspa بردارد: هر هدیه را شما تعیین می‌کنید. بدترین کاری که می‌کند پر کردن فهرست شماست و مصرف بخشی از صندوقتان برای کارمزد، حداکثر حدود 0.36 KAS در روز، چون صندوق هر ۱۰ دقیقه یک درخواست را با حداکثر 0.0025 KAS پرداخت می‌کند. صندوق را کوچک نگه دارید و شارژش کنید. هر زمان بخواهید Kaspa را از صندوق بردارید و پیوندتان دیگر درخواست نمی‌پذیرد.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "آنها روی پیوند شما می‌زنند، K را نصب می‌کنند و حساب می‌سازند. K در مراحل شروع پیشنهاد می‌دهد از شما هدیه بخواهند، با یک پیام کوتاه در صورت تمایل. برای درخواست به Kaspa نیازی ندارند. صندوق تا ۵ درخواست پشت سر هم می‌پذیرد، سپس تقریباً هر ۲ دقیقه یکی، پس ممکن است درخواستی منتظر نوبتش بماند؛ K شمارش معکوس را نشان می‌دهد.";
 "A Kaspa Gift Is Waiting" = "یک هدیهٔ Kaspa منتظر شماست";
 "You're Invited to K" = "به K دعوت شده‌اید";
 "Ask %@ for a Gift" = "از %@ هدیه بخواهید";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "هنوز در حال بررسی است. اگر تغییری نکرد، اتصال خود را بررسی کنید.";
 "Tap to Manage Addresses" = "برای مدیریت آدرس‌ها ضربه بزنید";
 "Sending your gift request…" = "در حال فرستادن درخواست هدیه…";
-"Gift request sent" = "درخواست هدیه فرستاده شد";
 "Your gift request goes out the next time you open K." = "درخواست هدیهٔ شما دفعهٔ بعد که K را باز کنید فرستاده می‌شود.";
 "Request your gift in %@" = "هدیه‌تان را تا %@ دیگر درخواست کنید";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K نتوانست برای این هدیه نشانی تازه‌ای بسازد، پس چیزی فرستاده نشد. زمان دیگری انتخاب کنید.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "برای نگه داشتن تاریخچه، اتاق به یک ایندکسر نیاز دارد. یکی را در اطلاعات اتاق تنظیم کنید؛ همه کسانی که از همان استفاده کنند، همان تاریخچه را می‌بینند.";
 "No notifications while K is closed." = "وقتی K بسته است، اعلانی نمی‌آید.";
 "Want a new room in the default list everyone can join? Ask %@." = "اتاق تازه‌ای در فهرست پیش‌فرض می‌خواهید که همه بتوانند به آن بپیوندند؟ از %@ بپرسید.";
-"Share Your Referral Link" = "لینک معرفی خود را به اشتراک بگذارید";
 "Your link takes its next request in %@." = "لینک شما درخواست بعدی را تا %@ دیگر می‌پذیرد.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "کسی که تازه آمده هیچ Kaspa ندارد و هر درخواست کارمزد شبکه کوچکی لازم دارد. ظرف شما آن را می‌پردازد، حدود 0.001 تا 0.002 KAS برای هر درخواست. تا ۵ درخواست پشت سر هم می‌پذیرد، سپس تقریباً هر ۲ دقیقه یکی. K ظرف شما را حداکثر در ۵ سکه نگه می‌دارد. قواعدش را خود شبکه Kaspa اجرا می‌کند: هرچه صرف کارمزد نشود فقط می‌تواند به شما برگردد، پس هیچ‌کس نمی‌تواند آن را بردارد، حتی با لینک شما. هر وقت خواستید Kaspa اضافه کنید یا بردارید. تا وقتی Kaspa دارد لینک شما درخواست می‌پذیرد؛ وقتی خالی شود، لینک می‌گوید فعلاً درخواست نمی‌پذیرد.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "یک برنامه می‌تواند درخواست جعلی بفرستد، اما هرگز نمی‌تواند Kaspa بردارد: هر هدیه را شما تصمیم می‌گیرید. بدترین کارش پر کردن فهرست شما و خرج کردن بخشی از ظرف در کارمزد است، حداکثر حدود 1.8 KAS در روز. ظرف را کوچک نگه دارید و پرش کنید. اگر لینک شما اسپم می‌شود، برداشت را بزنید: لینک تا وقتی دوباره Kaspa اضافه کنید درخواست نمی‌پذیرد.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "شما هدیه خواستید.";
 "Send a Gift" = "ارسال هدیه";
 "Your Referral Link" = "لینک معرفی شما";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "هر درخواست به‌صورت پیامی از درخواست‌کننده، همراه با آنچه نوشته، به گفتگوها می‌آید. هر درخواست با نشانی‌ای که نام می‌برد امضا شده، پس هیچ‌کس نمی‌تواند به نام دیگری درخواست کند. یک خط روی آن به تصمیم‌گیری کمک می‌کند: حساب جدید، نام کاربری‌اش، و قبلاً درخواست داده وقتی همان شخص یا همان گوشی پیش‌تر درخواست داده باشد.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "هر درخواست به‌صورت پیامی از درخواست‌کننده، همراه با آنچه نوشته، به «درخواست‌های پیام و هدیه» می‌آید. هر درخواست با نشانی‌ای که نام می‌برد امضا شده، پس هیچ‌کس نمی‌تواند به نام دیگری درخواست کند. یک خط روی آن به تصمیم‌گیری کمک می‌کند: حساب جدید، نام کاربری‌اش، و قبلاً درخواست داده وقتی همان شخص یا همان گوشی پیش‌تر درخواست داده باشد.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "روی درخواست، ارسال هدیه را بزنید، انتخاب کنید از کدام نشانی‌تان و چه مقدار، سپس برای ارسال به بالا بکشید. در گفتگوی شما با او نشان داده می‌شود. یا نادیده گرفتن را بزنید: به او گفته نمی‌شود و همچنان می‌توانید بعداً برایش کسپا بفرستید.";
 "This request couldn't go out. Ask again from the link." = "این درخواست ارسال نشد. دوباره از طریق لینک درخواست دهید.";
 "Message & Gift Requests" = "درخواست‌های پیام و هدیه";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "شما را به K دعوت کرد.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "یک آدرس معمولی Kaspa.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "وقتی کسی پست‌های شما را می‌پسندد، به آن‌ها پاسخ می‌دهد یا همرسانی می‌کند، یا Kaspa به کیف پول شما می‌رسد، اینجا نشان داده می‌شود.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "سوآپ از سرویسی استفاده می‌کند که K آن را اداره نمی‌کند. پیش از ادامه، آن را بخوانید و بپذیرید.";
-"Pay with another coin, like Bitcoin or USDT." = "با ارز دیگری مثل بیت‌کوین یا USDT پرداخت کنید.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "قوانینی برای Kaspa شما که خودِ شبکه Kaspa آن‌ها را نگه می‌دارد، پس هیچ‌کس نمی‌تواند دورشان بزند.";
-"Send Kaspa or a Kaspa Gift." = "Kaspa یا یک هدیه Kaspa بفرستید.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Kaspa، kUSDT یا یک هدیه Kaspa بفرستید.";
 "%@ sent you a Kaspa gift." = "%@ برای شما یک هدیه Kaspa فرستاد.";
 "That name is K's own. Pick another." = "این نام مال خود K است. نام دیگری انتخاب کنید.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "جایی که K kUSDT شما را جست‌وجو می‌کند. هر سکه‌ای که فهرست می‌کند پیش از شمرده شدن روی نود Kaspa بررسی می‌شود. برای پیش‌فرض این شبکه خالی بگذارید.";
 "Shown for kUSDT" = "به‌خاطر kUSDT نمایش داده می‌شود";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "این نشانی در فهرست kUSDT شماست، پس اینجا می‌ماند. ابتدا آن را از مدیریت kUSDT پنهان کنید.";
-"Send Dollars" = "ارسال دلار";
-"Which stablecoin are you sending?" = "کدام استیبل‌کوین را می‌فرستید؟";
 "Don't send kUSDT here: Cold Storage can't move it." = "اینجا kUSDT نفرستید: Cold Storage نمی‌تواند آن را جابه‌جا کند.";
 "Open Trestly" = "باز کردن Trestly";
 "Which address should Trestly use?" = "Trestly از کدام آدرس استفاده کند؟";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "ربات: %@";
 "Claim, buy and sell usernames." = "نام‌های کاربری را ثبت کنید، بخرید و بفروشید.";
 "Kaspa based websites." = "وب‌سایت‌های مبتنی بر Kaspa.";
-"Received %@ on %@" = "%@ در %@ دریافت شد";
 "Balance increased by %@ on %@" = "موجودی %2$@ به اندازهٔ %1$@ افزایش یافت";
 "Theme" = "پوسته";
 "Light" = "روشن";
 "Dark" = "تیره";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "رفتن به جدیدترین پیام";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "پسندیدن";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "نپسندیدن";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "نشانک";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "برای ورود با بیومتریک برای ورود به حساب، روی این iPhone رمز عبور تنظیم کنید (تنظیمات > Face ID و رمز عبور)، یا آن را در تنظیمات برنامه > امنیت خاموش کنید.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "از wss:// استفاده کنید. اتصال‌های رمزنگاری‌نشده فقط در شبکهٔ خودتان مجاز است.";
+"Pinned Node" = "گره سنجاق‌شده";
+"Not Used" = "استفاده نمی‌شود";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K نتوانست از گره سنجاق‌شدهٔ %@ استفاده کند، پس خودش گره پیدا می‌کند. در تنظیمات اتصال دوباره یک گره انتخاب کنید.";
+"Failing" = "ناموفق";
+"Not Registered" = "ثبت نشده";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud دیگر گذرواژهٔ برنامهٔ K را نمی‌پذیرد، پس همگام‌سازی خودکار متوقف شد. اتصال را قطع کنید، سپس با یک گذرواژهٔ برنامهٔ جدید دوباره وصل شوید.";
+"Couldn't check for a backup: %@" = "بررسی نسخهٔ پشتیبان ممکن نشد: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "سرور Nextcloud شما پیوند عمومی را مجاز نمی‌داند، پس فایل را نمی‌توان در گفتگو هم‌رسانی کرد. از مدیر آن بخواهید هم‌رسانی با پیوند را روشن کند.";
+"Your Nextcloud storage is full. Free up space there and try again." = "فضای ذخیره‌سازی Nextcloud شما پر است. آنجا فضا آزاد کنید و دوباره تلاش کنید.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "شما در حال دریافت %@ هستید. پیشرفت آن در «نام‌های در حال دریافت» است.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "تغییر دیگری در این گروه هنوز در حال ارسال است. وقتی تمام شد دوباره امتحان کنید.";
+"%lld member(s) didn't get the new photo." = "عکس جدید به %lld عضو نرسید.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "بارگذاری تاریخچهٔ این اتاق ممکن نشد.";
+"Nextcloud upload failed." = "بارگذاری در Nextcloud ناموفق بود.";
+"Retry Upload" = "تلاش دوباره برای بارگذاری";
+"Send the first %@ on chain" = "ارسال %@ اول روی زنجیره";
+"The price is out of date." = "قیمت قدیمی است.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "به این گروه نمی‌پیوندید. پاسختان به‌صورت یک تراکنش کوچک رمزگذاری‌شده فرستاده می‌شود.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "حذف موقعیت مکانی از این GIF ممکن نشد، پس بارگذاری نشد. هنگام ارسال، روی زنجیره فرستاده می‌شود.";
+"Offline: showing saved posts" = "آفلاین: نمایش پست‌های ذخیره‌شده";
+"Not delivered" = "تحویل نشد";
+"Resend" = "ارسال دوباره";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "مبادله با رمزارزهای دیگر فقط در شبکهٔ اصلی در دسترس است.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "استخر Trestly در حال دریافت معاملهٔ شماست. K را باز نگه دارید؛ ممکن است یکی دو دقیقه طول بکشد.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "تا %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K نتوانست درخواست به ChangeNOW را بسازد.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW در حال حاضر درخواست‌های زیادی دریافت می‌کند. یک دقیقهٔ دیگر دوباره امتحان کنید.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW فعلاً در دسترس نیست. چند دقیقهٔ دیگر دوباره امتحان کنید.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW در حال حاضر این جفت را ارائه نمی‌کند. ارز دیگری را امتحان کنید.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "این مبلغ خارج از محدوده‌ای است که ChangeNOW برای این جفت می‌پذیرد. مبلغ دیگری را امتحان کنید.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW می‌گوید این آدرس برای این ارز معتبر نیست. آن را بررسی کنید و دوباره امتحان کنید.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW فعلاً نتوانست این کار را انجام دهد. کمی بعد دوباره امتحان کنید.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K نمی‌تواند از این نوع آدرس معامله کند.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "آخرین معاملهٔ شما از این آدرس پاسخی نگرفت و ممکن است هنوز انجام شود. تاریخچهٔ آدرس را بررسی کنید. K پس از نمایان شدن آن معامله در شبکه، یا حدود %lld دقیقهٔ دیگر، دوباره از این آدرس معامله می‌پذیرد.";
+"K couldn't unlock this address's key." = "K نتوانست کلید این آدرس را باز کند.";
+"Trestly's pool code gave no result." = "کد استخر Trestly نتیجه‌ای نداد.";
+"You declined in K. Nothing was sent." = "در K رد کردید. چیزی ارسال نشد.";
+"Trestly's pool code stopped before saying whether the trade went out." = "کد استخر Trestly پیش از اعلام اینکه معامله ارسال شد یا نه متوقف شد.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "استخر Trestly نتوانست این معامله را انجام دهد. چیزی ارسال نشد.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "دسترسی به ChangeNOW ممکن نشد. آخرین بررسی: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "دریافت قیمت ممکن نشد. دوباره امتحان کنید.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "این عکس آماده نشد.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "سبد دارایی نتوانست ورودی‌های ذخیره‌شده‌اش را بخواند، پس تغییر شما هنوز ذخیره نشده است. قفل گوشی را باز کنید و دوباره امتحان کنید.";
+"Show passphrase" = "نمایش عبارت عبور";
+"Hide passphrase" = "پنهان کردن عبارت عبور";
+"host:port, grpcs:// or wss://" = "host:port، grpcs:// یا wss://";
+"Checking sender…" = "در حال بررسی فرستنده…";
+"Sender not verified" = "فرستنده تأیید نشده";
+"Couldn't read the network's progress. Try again in a moment." = "پیشرفت شبکه خوانده نشد. کمی بعد دوباره امتحان کنید.";

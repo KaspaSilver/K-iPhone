@@ -189,6 +189,10 @@ struct KachatLiveProfileEditor: View {
     @State private var primary = ""
     @State private var activeNames: [String] = []
     @State private var loaded = false
+    /// The read of the saved profile failed: nothing is known, so nothing may be saved over it
+    /// (audit 2026-12-10-3 M5).
+    @State private var readFailed = false
+    @State private var isLoading = false
     @State private var showSave = false
     @State private var showClear = false
 
@@ -278,6 +282,20 @@ struct KachatLiveProfileEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                // Until the saved profile is read, the fields are off and Save with them: saving
+                // empty fields would replace the real profile (audit 2026-12-10-3 M5).
+                if readFailed {
+                    Section {
+                        Text("Couldn't reach the network. Try again in a moment.")
+                            .foregroundColor(.secondary)
+                        Button("Retry") { Task { await load() } }
+                            .disabled(isLoading)
+                    }
+                } else if !loaded {
+                    Section {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    }
+                }
                 Section {
                     // The primary name needs the registry: until it launches on this network
                     // (mainnet) there's no name to pick, so the profile saves without one.
@@ -307,21 +325,25 @@ struct KachatLiveProfileEditor: View {
                     // first, and called Username (owner's call, 2026-11-23)
                     Text("Username")
                 }
+                .disabled(!loaded)
                 Section {
                     sourceField($avatarIn, .avatar, $avatarLookup)
                 } header: { Text("Avatar") } footer: {
                     if avatarIn.isBad(.avatar) { invalidHandleNote }
                 }
+                .disabled(!loaded)
                 Section {
                     sourceField($bannerIn, .banner, $bannerLookup)
                 } header: { Text("Banner") } footer: {
                     if bannerIn.isBad(.banner) { invalidHandleNote }
                 }
+                .disabled(!loaded)
                 Section {
                     sourceField($bioIn, .bio, $bioLookup)
                 } header: { Text("Bio") } footer: {
                     if bioIn.isBad(.bio) { invalidHandleNote }
                 }
+                .disabled(!loaded)
                 Section {
                     HStack(spacing: 0) {
                         Text(verbatim: "linktr.ee/").foregroundColor(.secondary)
@@ -337,6 +359,7 @@ struct KachatLiveProfileEditor: View {
                             .accessibilityLabel(Text("Clear"))
                         }
                     }
+                    .disabled(!loaded)
                 } header: { Text("Links") } footer: {
                     VStack(alignment: .leading, spacing: 6) {
                         if badLinktree {
@@ -393,12 +416,24 @@ struct KachatLiveProfileEditor: View {
     }
 
     private func load() async {
+        guard !isLoading else { return }
+        isLoading = true
+        defer { isLoading = false }
+        readFailed = false
         guard let address = KachatNamesActions.shared.myAddress else { loaded = true; return }
         await registry.refreshIfStale()
         // start from the newest profile, wherever it was saved (another device included)
         await registry.syncOwnProfile(address: address)
         var p = registry.ownProfile(for: address)?.profile
-        if p == nil { p = try? await registry.identity(address: address).profile }
+        if p == nil {
+            do {
+                // An answer with no profile is a fresh start; a failed read is not (audit 2026-12-10-3 M5).
+                p = try await registry.identity(address: address).profile
+            } catch {
+                readFailed = true
+                return
+            }
+        }
         if let p {
             avatarIn = KachatSourceInput(stored: p.avatar, .avatar)
             bannerIn = KachatSourceInput(stored: p.banner, .banner)

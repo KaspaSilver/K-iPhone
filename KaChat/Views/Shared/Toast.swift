@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum ToastStyle: String {
     case success
@@ -46,6 +47,19 @@ struct ToastBanner: View {
         )
         .shadow(color: Color.black.opacity(0.15), radius: 8, x: 0, y: 4)
         .padding(.horizontal, 16)
+        .accessibilityElement(children: .combine)
+        // VoiceOver says it, since nothing moves focus to it (audit 2026-12-10-3 M10)
+        .onAppear { Self.announce(message) }
+        .onChange(of: message) { Self.announce($0) }
+    }
+
+    private static func announce(_ message: String) {
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        let text = AppLocalization.string(message)
+        // a beat later, so it isn't cut off by the tap that caused it
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            UIAccessibility.post(notification: .announcement, argument: text)
+        }
     }
 }
 

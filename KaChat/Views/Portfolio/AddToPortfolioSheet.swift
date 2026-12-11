@@ -103,6 +103,8 @@ struct AddToPortfolioSheet: View {
     @State private var duplicateKeys: [String] = []
     // Set on the first Add tap, so a second tap before the sheet closes adds nothing.
     @State private var isSaving = false
+    /// The row couldn't be saved (Portfolio's file unreadable): said here, the sheet left open (audit 2026-12-10-7).
+    @State private var saveError: String?
 
     private var currency: AppCurrency { settingsViewModel.settings.currency }
 
@@ -141,6 +143,7 @@ struct AddToPortfolioSheet: View {
                 }
             }
         }
+        .panelNotice("Not Saved", $saveError)
         // A full sheet everywhere it opens (owner, 2026-12-01): the details step is a whole form.
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -211,7 +214,7 @@ struct AddToPortfolioSheet: View {
                                 }
                             }
                             Spacer()
-                            Image(systemName: "chevron.right")
+                            Image(systemName: "chevron.forward")
                                 .font(.caption.weight(.semibold))
                                 .foregroundColor(.secondary)
                         }
@@ -323,6 +326,8 @@ struct AddToPortfolioSheet: View {
         notes = candidate.presetNotes ?? candidate.txId
         selected = portfolioManager.portfolios.first { $0.id == portfolioManager.activePortfolioId }
             ?? portfolioManager.portfolios.first
+        // Testnet Kaspa has no price: nothing is looked up or filled in (audit 2026-12-10-5 L4)
+        guard AppSettings.activeNetwork == .mainnet else { return }
         // A swap paid in dollars carries its own price, used when the app counts in dollars too;
         // otherwise the day's price, as for any transaction.
         if let price = candidate.presetPricePerKas, price > 0, candidate.presetPriceCurrency == currency {
@@ -380,7 +385,8 @@ struct AddToPortfolioSheet: View {
         // the import's "price loading" marker, so it reads as pending, not as bought for nothing,
         // and the background backfill prices it by its date. A typed 0 is a price.
         let typedNotes = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        let priceMissing = type != .transfer && totalValue == nil
+        // never on testnet: the backfill would price it at mainnet's (audit 2026-12-10-5 L4)
+        let priceMissing = AppSettings.activeNetwork == .mainnet && type != .transfer && totalValue == nil
             && priceText.trimmingCharacters(in: .whitespaces).isEmpty
         let savedNotes: String?
         if priceMissing {
@@ -390,7 +396,7 @@ struct AddToPortfolioSheet: View {
         } else {
             savedNotes = typedNotes.isEmpty ? nil : notes
         }
-        viewModel.addTransaction(
+        let saved = viewModel.addTransaction(
             type: type,
             amountKas: amount,
             fiatValue: totalValue ?? 0,
@@ -400,8 +406,16 @@ struct AddToPortfolioSheet: View {
             sourceAddress: candidate.address.isEmpty ? nil : candidate.address,
             sourceTxId: candidate.sourceTxId,
             // The price was looked up in it (audit 2026-11-29).
-            currency: currency
+            currency: currency,
+            keepsIfUnsaved: false
         )
+        // never looks done when it isn't: said here, and Confirm works again (audit 2026-12-10-7)
+        guard saved else {
+            isSaving = false
+            // the unreadable-file sentence only when that's why; else plainly not saved (audit 2026-12-10-7 review)
+            saveError = viewModel.ledgerNotice ?? AppLocalization.string("Couldn't save the changes")
+            return
+        }
         if priceMissing { viewModel.startPriceBackfillIfNeeded() }
         onAdded?(selected)
         dismiss()
@@ -444,7 +458,7 @@ struct PortfolioAddedCapsule: View {
         .background(
             Capsule()
                 .fill(.regularMaterial)
-                .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.8))
                 .shadow(color: Color.black.opacity(0.15), radius: 10, y: 4)
         )
         .padding(.bottom, 24)

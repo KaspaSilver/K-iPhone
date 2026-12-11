@@ -30,8 +30,6 @@ struct WalletView: View {
     @State private var showPortfolio = false
     /// The Cold Storage row, tapped: its accounts, pushed.
     @State private var showColdStorage = false
-    /// A request's notification, tapped: Gift Requests, pushed.
-    @State private var showGiftRequests = false
     /// A token a notification named: Manage kUSDT (`TokenManageView`), pushed.
     @State private var openToken: WalletToken?
     /// Buy/Sell History (`SwapView(start: .history)`), full screen. An item, not a flag beside a
@@ -125,10 +123,9 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showCovenants) {
                 MoneyRulesView()
             }
-            .navigationDestination(isPresented: $showGiftRequests) {
-                GiftRequestsView()
-            }
-            .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in takeGiftRequestRoute() }
+            // Gift Requests is Profile's Referral Link, never pushed on Wallet: an old bell row's route is only cleared
+            // here (audit 2026-12-10-4 L6)
+            .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in GiftRequestRoute.pending = false }
             .navigationDestination(isPresented: Binding(get: { openToken != nil }, set: { if !$0 { openToken = nil } })) {
                 if let openToken { TokenManageView(token: openToken) }
             }
@@ -163,7 +160,8 @@ struct WalletView: View {
             .onAppear {
                 takeTokenRoute()
                 takeInsideRoute()
-                takeGiftRequestRoute()
+                // Gift Requests aren't on Wallet any more: a pending route to them is dropped (audit 2026-12-10-4 L6)
+                GiftRequestRoute.pending = false
                 priceModel.refreshIfStale()
                 // Decided before the tap, so Receive opens on a code rather than a spinner.
                 Task { await warmReceiveAddress() }
@@ -273,29 +271,13 @@ struct WalletView: View {
     /// Whatever was pushed here makes room for what a route opens (audit 2026-12-05-2 L9: every flag, so two
     /// destinations are never on at once). True when something was.
     private func clearPushed() -> Bool {
-        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || showGiftRequests || openToken != nil
+        let was = showAssets || showPortfolio || showColdStorage || showPriceChart || openToken != nil
         showAssets = false
         showPriceChart = false
         showPortfolio = false
         showColdStorage = false
-        showGiftRequests = false
         openToken = nil
         return was
-    }
-
-    /// Gift Requests from a request's notification, the same way.
-    private func takeGiftRequestRoute() {
-        guard GiftRequestRoute.pending else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            guard GiftRequestRoute.pending else { return }
-            GiftRequestRoute.pending = false
-            let wasPushed = clearPushed()
-            guard !wasPushed else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showGiftRequests = true }
-                return
-            }
-            showGiftRequests = true
-        }
     }
 
     /// Portfolio or Cold Storage from a link, the same way; whatever else was pushed here makes room.
@@ -307,7 +289,6 @@ struct WalletView: View {
             showAssets = false
             showPriceChart = false
             openToken = nil
-            showGiftRequests = false
             showPortfolio = tab == .portfolio
             showColdStorage = tab == .coldStorage
             showCovenants = tab == .covenants
@@ -390,8 +371,9 @@ struct WalletView: View {
     /// Pull to refresh (owner's call, 2026-11-20): every address scanned for what it holds, every
     /// time. The balances are read first and the spinner ends there; then Kaspa's Discover (the
     /// spending chain swept for balances and domains, any found put on Manage Addresses) and
-    /// kUSDT's (every address through 20 past the last) run side by side, shown under the
-    /// Assets row, and the balances are read again when they finish.
+    /// kUSDT's (the addresses on the list, and only for an account with kUSDT history: audit
+    /// 2026-12-10-6, privacy) run side by side, shown under the Assets row, and the balances
+    /// are read again when they finish.
     private func scanAndRefresh() async {
         Task { await PortfolioViewModel.shared.refreshPriceAsync() }
         await refresh(force: true)
@@ -480,7 +462,7 @@ private func walletCard() -> some View {
         .fill(.regularMaterial)
         .overlay(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                .stroke(KPalette.hairline, lineWidth: 0.8)
         )
         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
 }
@@ -526,7 +508,7 @@ private struct WalletAssetsRow: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -638,7 +620,7 @@ private struct WalletBalanceRow: View {
                             .foregroundColor(.secondary)
                     }
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -1008,12 +990,16 @@ private struct SwapStartSheet: View {
                         systemImage: "dollarsign.circle",
                         customIcon: BuyKaspaSheet.kusdtLogo
                     ) { pick(.swapKusdt) }
-                    ActionSheetRow(
-                        title: "Kaspa with Other Cryptos",
-                        subtitle: "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.",
-                        systemImage: "bitcoinsign.circle",
-                        customIcon: Image("KaspaLogo")
-                    ) { pick(.swapOther) }
+                    // ChangeNOW is mainnet only: on testnet its payout and refund would be kaspatest:
+                    // addresses, and real coins could be paid in (audit 2026-12-10-5 M2)
+                    if AppSettings.activeNetwork == .mainnet {
+                        ActionSheetRow(
+                            title: "Kaspa with Other Cryptos",
+                            subtitle: "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.",
+                            systemImage: "bitcoinsign.circle",
+                            customIcon: Image("KaspaLogo")
+                        ) { pick(.swapOther) }
+                    }
                 }
                 .transition(.move(edge: .leading))
             }

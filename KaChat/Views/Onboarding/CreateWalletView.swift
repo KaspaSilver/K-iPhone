@@ -153,14 +153,15 @@ struct CreateWalletNextButton: View {
         Button(action: action) {
             HStack {
                 if busy {
-                    ProgressView().tint(.white)
+                    ProgressView().tint(.black)
                 }
                 Text(title)
             }
             .frame(maxWidth: .infinity)
             .padding()
             .background(Color.accentColor)
-            .foregroundColor(.white)
+            // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+            .foregroundColor(.black)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             // A custom background doesn't dim on its own when the button is disabled.
             .opacity(enabled || busy ? 1 : 0.4)

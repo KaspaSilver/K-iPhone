@@ -1,6 +1,16 @@
 import SwiftUI
 import AVFoundation
 
+extension View {
+    /// The bar over a camera is dark whatever the theme, so the title and Cancel read over the picture (audit
+    /// 2026-12-10-6 UI2). Off the camera (asking for access, refused) it follows the theme.
+    func cameraChrome(_ overCamera: Bool) -> some View {
+        self.toolbarColorScheme(overCamera ? .dark : nil, for: .navigationBar)
+            .toolbarBackground(overCamera ? .visible : .automatic, for: .navigationBar)
+            .toolbarBackground(Color.black.opacity(0.55), for: .navigationBar)
+    }
+}
+
 /// A view that scans QR codes using the device camera
 struct QRScannerView: View {
     @Environment(\.dismiss) private var dismiss
@@ -54,6 +64,8 @@ struct QRScannerView: View {
                         .padding(.horizontal, 24)
                         .padding(.bottom, 50)
                     }
+                    // over the camera: dark glass whatever the theme, so the white hint reads (audit 2026-12-10-6 UI2)
+                    .environment(\.colorScheme, .dark)
                 } else if showPermissionDenied {
                     VStack(spacing: 20) {
                         Image(systemName: "camera.fill")
@@ -92,6 +104,7 @@ struct QRScannerView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .cameraChrome(isAuthorized)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Cancel") {
@@ -192,6 +205,7 @@ private class QRScannerViewController: UIViewController, AVCaptureMetadataOutput
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         previewLayer?.frame = view.bounds
+        previewLayer?.followInterfaceOrientation(of: view)
     }
 
     private func setupCamera() {
@@ -255,5 +269,38 @@ private class QRScannerViewController: UIViewController, AVCaptureMetadataOutput
 #Preview {
     QRScannerView { code in
         AppLog.log("%@", "Scanned: \(code)")
+    }
+}
+
+extension AVCaptureVideoPreviewLayer {
+    /// Turns the camera's picture with the screen: an iPad turned sideways showed it on its side
+    /// (audit 2026-12-10-3 L16). Called on every layout, so a turn follows.
+    @MainActor
+    func followInterfaceOrientation(of view: UIView) {
+        guard let connection, let scene = view.window?.windowScene else { return }
+        let orientation = scene.effectiveGeometry.interfaceOrientation
+        if #available(iOS 17.0, *) {
+            let angle: CGFloat
+            switch orientation {
+            case .landscapeLeft: angle = 180
+            case .landscapeRight: angle = 0
+            case .portraitUpsideDown: angle = 270
+            default: angle = 90
+            }
+            if connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+        } else {
+            let videoOrientation: AVCaptureVideoOrientation
+            switch orientation {
+            case .landscapeLeft: videoOrientation = .landscapeLeft
+            case .landscapeRight: videoOrientation = .landscapeRight
+            case .portraitUpsideDown: videoOrientation = .portraitUpsideDown
+            default: videoOrientation = .portrait
+            }
+            if connection.isVideoOrientationSupported, connection.videoOrientation != videoOrientation {
+                connection.videoOrientation = videoOrientation
+            }
+        }
     }
 }

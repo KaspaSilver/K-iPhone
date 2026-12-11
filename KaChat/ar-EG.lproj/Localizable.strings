@@ -74,7 +74,6 @@
 "Delete Account" = "حذف الحساب";
 "Delete Group" = "حذف المجموعة";
 "Diagnostics" = "التشخيصات";
-"Disabled" = "عاجز";
 "Discord user id" = "معرف المستخدم الخلاف";
 "Distance" = "المسافة";
 "Domain" = "اِختِصاص";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "كيف يستخدم K شبكة Kaspa";
 "IP Address Book" = "دفتر عناوين IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "إذا كانت الشبكة مزدحمة، يدفع الخيار السريع أو ذو الأولوية رسومًا أعلى للمساعدة في تأكيد ذلك بشكل أسرع. اضغط على مبلغ الرسوم لتعيين رسوم مخصصة.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "إذا كانت الشبكة مزدحمة، يمكن لرسوم أعلى أن تساعد في تأكيد معاملتك بشكل أسرع.";
 "Import" = "استيراد";
 "Import Account" = "استيراد حساب";
 "Import Chat History" = "استيراد سجل المحادثات";
 "Import Existing Account" = "استيراد حساب موجود";
-"Incoming Notifications" = "الإخطارات الواردة";
 "Indexer" = "الفهرس";
 "Indexer URL" = "رابط المفهرس";
 "Info" = "معلومات";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "يتيح لك K إرسال واستقبال الرسائل مباشرة عبر شبكة Kaspa نفسها. يلزم استخدام Kaspa لدفع الرسوم عند إرسال رسائلك. تذهب الرسوم التي تدفعها إلى المعدّنين الذين يؤمّنون الشبكة. 5 كاسبا بيخلّوك تبعت حوالي 2,500 رسالة.";
 "Kaspa Explorer" = "مستكشف كاسبا";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "عقدة كاسبا";
@@ -186,7 +182,6 @@
 "Reconnect" = "إعادة الاتصال";
 "Redirect URL" = "إعادة توجيه URL";
 "Refresh Pool" = "تحديث المجموعة";
-"Remote push" = "الدفع عن بعد";
 "Remove" = "إزالة";
 "Rename" = "إعادة تسمية";
 "Rename Account" = "إعادة تسمية الحساب";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "طلبات الرسائل";
 "No message requests" = "لا توجد طلبات رسائل";
 "Reject" = "رفض";
 "Reject this request?" = "رفض هذا الطلب؟";
@@ -417,7 +411,6 @@
 "Send From" = "ابعت من";
 "Choose which spending address to send from" = "اختار عنوان الصرف اللي هتبعت منه";
 "Unpin" = "شيل التثبيت";
-"Hold for options" = "اضغط مطوّل للخيارات";
 "This address is on a different network than the app." = "العنوان ده على شبكة غير شبكة التطبيق.";
 "Claim Testnet Kaspa" = "اطلب كاسبا تجريبية";
 "Waiting for the faucet's payment..." = "مستني دفعة الصنبور...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "يحرّر %@. تحتفظ العناوين المحفوظة بأسمائها، وتعرض بدلًا من ذلك الصورة التي وضعها أصحابها.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "احفظ هذا العنوان باسم تتعرف عليه.";
-"Edit or remove this saved address." = "عدّل هذا العنوان المحفوظ أو أزله.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "إضافة (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "استيراد ملف";
 "Export File" = "تصدير ملف";
 "Save it to the K folder in your Nextcloud, to import on any device." = "احفظه في مجلد K على Nextcloud لاستيراده على أي جهاز.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "اربط Nextcloud من الإعدادات > التخزين لحفظه هناك أيضًا واستيراده على جهاز آخر.";
 "Couldn't read that file." = "تعذّرت قراءة هذا الملف.";
 "Nothing to export yet. Add a contact first." = "مافيش حاجة تتصدّر لسه. ضيف جهة اتصال الأول.";
 "Export failed. Couldn't write the file." = "فشل التصدير. تعذّرت كتابة الملف.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "يزيل شارة غير المقروء من هذه المحادثة.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "طلب دفعة";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "دمج UTXOs";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "ثبّت في الصف اللي فوق";
-"Moves it into the row above your chats." = "بتنقلها للصف اللي فوق شاتاتك.";
-"Moves it back into your chats list." = "بترجعها لقايمة شاتاتك.";
 "Pinned to the top row" = "اتثبتت في الصف اللي فوق";
 "You can pin up to 8. Unpin one first." = "ممكن تثبّت 8 بس. شيل تثبيت واحدة الأول.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "إعدادات التطبيق";
 "Account name" = "اسم الحساب";
 "Advanced: Create with a Passphrase" = "متقدم: إنشاء بعبارة مرور";
-"Customization" = "التخصيص";
 "Security" = "الأمان";
 "Show Fee Estimate" = "عرض تقدير الرسوم";
 "Quick Reactions" = "تفاعلات سريعة";
 "Local storage used: %@" = "التخزين المحلي المستخدم: %@";
 "On This Device" = "على الجهاز ده";
-"Cache" = "الكاش";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "التخزين السحابي";
 "Complete Your Backup" = "كمّل نسختك الاحتياطية";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld أشخاص";
 "Transaction" = "معاملة";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "الحساب ده مش منسوخ احتياطيًا. لو مسحته دلوقتي، هو وفلوسه عمرهم ما هيترجعوا.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "عشان تعمل نسخة احتياطية الأول، ادخل عليه ودوس على شريط النسخة الاحتياطية تحت الرصيد.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "عشان تعمل نسخة احتياطية الأول، ادخل عليه ودوس على شريط النسخة الاحتياطية اللي فوق في الملف الشخصي.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "اتأكد إن كلماتك الـ 12 أو 24 منسوخة احتياطيًا، وعبارة المرور كمان لو عندك واحدة. دول الطريقة الوحيدة لاسترجاع الحساب ده وفلوسه.";
 "Couldn't load the coins at this address" = "مقدرناش نحمّل العملات اللي في العنوان ده";
 "Failed to send. Tap to retry." = "الإرسال فشل. اضغط علشان تحاول تاني.";
@@ -926,7 +910,6 @@
 "Editing message" = "تعديل الرسالة";
 "Replying to %@" = "رد على %@";
 "edited" = "معدّلة";
-"%lld members" = "%lld أعضاء";
 "Remove photo" = "شيل الصورة";
 "Group photo" = "صورة الجروب";
 "Set group photo" = "تعيين صورة الجروب";
@@ -1172,7 +1155,6 @@
 "Done editing" = "تم التعديل";
 "Enter account name" = "اكتب اسم الحساب";
 "Confirm deleting this account" = "تأكيد مسح الحساب ده";
-"Fee (KAS)" = "الرسوم (KAS)";
 "fee: %@ KAS" = "الرسوم: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "ده بيمسح نهائيًا كل رسالة في كل محادثة محددة من الجهاز ده. مش هتقدر تتراجع عن ده.";
 "[Payment]" = "[دفعة]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "بيغيّر النص. الكل هيشوف النسخة الجديدة.";
 "Clear %@?" = "نمسح %@؟";
 "Clear All Cache?" = "نمسح الكاش كله؟";
-"Clears the unread badge on this group." = "بيشيل علامة غير المقروء من الجروب ده.";
 "Copies the address to your clipboard." = "بينسخ العنوان للحافظة.";
 "Copies the name to your clipboard." = "بينسخ الاسم للحافظة.";
 "Copies the text to your clipboard." = "بينسخ النص للحافظة.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "بيدي الحساب ده اسم من اختيارك.";
 "Hide Address" = "إخفاء العنوان";
 "Invite this contact to a game on chain." = "ادعي الجهة دي لدور على الشبكة.";
-"KaChat Link" = "لينك KaChat";
 "Leave everything as it is." = "سيب كل حاجة زي ما هي.";
 "Leave your messages as they are." = "سيب رسايلك زي ما هي.";
 "Link" = "لينك";
 "Message them directly, one to one." = "ابعت له على طول، بينك وبينه.";
-"Moves it back into your chats." = "بيرجّعها لدردشاتك.";
 "Mute User" = "كتم المستخدم";
 "Nextcloud upload failed — sending on-chain instead" = "الرفع على Nextcloud فشل، هنبعت على الشبكة بدل كده";
-"No notification from this chat, whatever your app-wide setting says." = "مفيش إشعارات من الدردشة دي، مهما كان إعداد التطبيق.";
-"No notification from this group, mentions included." = "مفيش إشعارات من الجروب ده، حتى المنشن.";
 "No timer." = "من غير ساعة.";
 "Node address copied." = "اتنسخ عنوان النود.";
-"Notifications from this chat resume." = "إشعارات الدردشة دي هترجع.";
-"Notifications from this group resume, including mentions." = "إشعارات الجروب ده هترجع، ومعاها المنشن.";
 "One minute each, plus one second a move." = "دقيقة لكل واحد، وثانية زيادة مع كل نقلة.";
 "Open in Explorer" = "افتح في المستكشف";
 "Open in K" = "افتح في K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "بنجهّز...";
 "Private key copied. Clipboard will clear in 30s." = "اتنسخ المفتاح الخاص. الحافظة هتتمسح بعد 30 ثانية.";
 "Public key copied" = "اتنسخ المفتاح العام";
-"Puts the unread badge back so you come across it again." = "بيرجّع علامة غير المقروء عشان تقابلها تاني.";
 "Quotes this message above your reply." = "بيقتبس الرسالة دي فوق ردك.";
 "Re-fetching handshakes..." = "بنجيب المصافحات تاني...";
 "Re-fetching payments..." = "بنجيب المدفوعات تاني...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "بيشيله من القايمة دي. ترجّعه من ظهور العنوان.";
 "Removes this account and its data from this device." = "بيشيل الحساب ده وبياناته من الجهاز ده.";
 "Removes this account and its local data from this device." = "بيشيل الحساب ده وبياناته المحلية من الجهاز ده.";
-"Removes this chat and its messages from this device." = "بيشيل الدردشة دي ورسايلها من الجهاز ده.";
-"Removes this group and its messages from this device." = "بيشيل الجروب ده ورسايله من الجهاز ده.";
-"Reply to this message instead." = "رد على الرسالة دي بدل كده.";
 "Saves or shares the recording as a file." = "بيحفظ التسجيل أو يشاركه كملف.";
 "Select Chats..." = "اختار الدردشات...";
 "Sends this message again." = "بيبعت الرسالة دي تاني.";
-"Shared File" = "ملف متشارك";
 "Signs out of this account. Wallet and message data stay on this device." = "بيخرجك من الحساب ده. بيانات المحفظة والرسايل بتفضل على الجهاز ده.";
 "Silence" = "كتم";
 "Start a group with the people you choose." = "ابدأ جروب مع الناس اللي تختارهم.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "المعاملة اللي اتعملت مطابقتش اللي وافقت عليه، فمتبعتش حاجة.";
 "The transaction couldn't be built. Nothing was sent." = "مقدرناش نعمل المعاملة. متبعتش حاجة.";
 "This address needs a little KAS for the network fee." = "العنوان ده محتاج شوية KAS لرسوم الشبكة.";
-"This address on the Kaspa explorer." = "العنوان ده في مستكشف Kaspa.";
 "This address's key isn't available on this phone." = "مفتاح العنوان ده مش موجود على الموبايل ده.";
 "Total KAS" = "إجمالي KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "السعر لكل عملة";
 "Quantity" = "الكمية";
 "Registered" = "مسجل";
-"Remove Cold Storage Account" = "إزالة حساب التخزين البارد";
 "Scan" = "مسح";
 "Scan Signed Transaction" = "مسح المعاملة الموقّعة";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "امسح ضوئيًا أو الصق kpub مُصدَّرًا من جهاز KasSigner الخاص بك لمراقبة رصيده.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "بيتسجل مع الصف، عشان المعاملة دي تتعرف لو ضفتها تاني.";
 "Portfolio Name" = "اسم المحفظة";
 "Reorder Portfolios" = "إعادة ترتيب المحافظ";
-"This is your only portfolio, so it can't be deleted or reordered." = "دي محفظتك الوحيدة، فمينفعش تتمسح أو يتغير ترتيبها.";
 "Only the name changes. Transactions stay where they are." = "الاسم بس اللي بيتغير. المعاملات بتفضل مكانها.";
 "Drag a portfolio to change the order its card appears in." = "اسحب محفظة عشان تغير ترتيب ظهور الكارت بتاعها.";
 "Import failed. Check the CSV format" = "الاستيراد فشل. راجع صيغة ملف CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "امسح ده على الـ KasSigner بتاعك";
 "Record a buy or a sell by hand." = "سجّل شراء أو بيع بإيدك.";
 "Track an address's balance as part of this portfolio." = "تابع رصيد عنوان كجزء من المحفظة الاستثمارية دي.";
-"Import & Export" = "الاستيراد والتصدير";
 "Read transactions in from a file." = "اقرا المعاملات من ملف.";
 "Write this portfolio's transactions out to a file." = "اكتب معاملات المحفظة الاستثمارية دي في ملف.";
 "Delete 1 Transaction?" = "تمسح معاملة واحدة؟";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "انضمام";
-"Menu" = "القائمة";
 "Record voice message" = "تسجيل رسالة صوتية";
 "Translate" = "ترجمة";
 "Show Original" = "عرض الأصل";
@@ -2166,7 +2131,6 @@
 "Challenge" = "تحدي";
 "Chat" = "دردشة";
 "Checking the indexer..." = "بنفحص المفهرس...";
-"Close menu" = "قفل القايمة";
 "Close the composer with something written and you'll be offered a draft." = "اقفل المحرر وفيه حاجة مكتوبة وهيتعرض عليك تحفظها مسودة.";
 "Comments" = "التعليقات";
 "Connected, and it has this room's messages." = "متصل، وعنده رسايل الأوضة دي.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "هيجيلك إشعارات بالرسايل الجديدة في المحادثة العامة دي، حتى لو التطبيق مقفول";
 "You're notified of new messages here while the app is open." = "بيجيلك إشعار بالرسايل الجديدة هنا والتطبيق مفتوح.";
 "You're notified of new messages here, even when the app is closed." = "بيجيلك إشعار بالرسايل الجديدة هنا، حتى لو التطبيق مقفول.";
-"Your post" = "منشورك";
 "Your posts will show up here." = "منشوراتك هتظهر هنا.";
 "the Level %lld bot" = "بوت المستوى %lld";
 "· edited" = "· معدَّل";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "سيرفر الشطرنج مش متاح. النقلات جاية من الشبكة، والرقعة ممكن تتأخر شوية.";
 "Chess server unreachable. Showing what this phone has." = "سيرفر الشطرنج مش متاح. بنعرض اللي على الموبايل ده.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "سيرفر الشطرنج مش متاح. بنراقب الشبكة على لاعبين، فاللي انضم والتطبيق مقفول ممكن ميظهرش.";
-"Choose your game" = "اختار لعبتك";
 "Claim win" = "اطلب الفوز";
 "Claiming…" = "جاري الطلب…";
 "Climb the ladder" = "اطلع السلم";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "ده مش kpub صالح";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "بيشيل علامة الرسايل اللي ماتقرتش من المحادثة العامة دي.";
-"No notifications from this public chat." = "مفيش إشعارات من المحادثة العامة دي.";
-"Notifications from this public chat resume." = "الإشعارات من المحادثة العامة دي هترجع.";
-"Removes this public chat from your chats." = "بيشيل المحادثة العامة دي من محادثاتك.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "لو الكلمات دي شايلة هويتك فعلاً على عنوان تاني - اسم ‎.kachat أو رصيد شات فيه فلوس - اختاره هنا. بيظهر بس العناوين اللي فيها رصيد أو أسماء.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "عنوان الإيداع";
 "Status: %@" = "الحالة: %@";
 "Swap failed" = "المبادلة فشلت";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "شراء %@ KAS بسعر %@ - اختار المحفظة اللي عايز تضيفه ليها.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "بيع %@ KAS بسعر %@ - اختار المحفظة اللي عايز تضيفه ليها.";
 "Destination tag (optional)" = "تاج الوجهة (اختياري)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "بس لو عنوان الاستلام محتاجه، زي أغلب المنصات. من غيره المنصة مش هتقدر تضيف عملاتك لحسابك.";
 "Amount to Send" = "المبلغ اللي هتبعته";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "دوّر في البوستات الأقدم";
 "%lld read" = "اتقرى %lld";
 "followed you" = "تابعك";
-"tipped your post" = "بعت تيب لبوستك";
 "Bold" = "تقيل";
 "Italic" = "مايل";
 "Underline" = "خط تحت الكلام";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "المحادثة اتكتمت.";
 "Group silenced." = "الجروب اتكتم.";
 "Notifications on." = "الإشعارات شغالة.";
-"Accounts" = "الحسابات";
 "Add Another Account" = "ضيف حساب تاني";
 "Add Another Account?" = "تضيف حساب تاني؟";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "هتروح لشاشة الحسابات عشان تعمل حساب أو تستورده. الحساب ده هيفضل محفوظ على التليفون.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "الأوضة اللي بتعملها بتشتغل إزاي";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "أي حد يكتب نفس الاسم بيدخل نفس الأوضة. ملهاش صاحب ولا دعوة.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "مفيش فهرس بيحفظ سجلها. K بيقراه من شبكة كاسبا وإنت فاتح الأوضة، وبيحتفظ بيه على موبايلك.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "مفيش إشعارات وK مقفول. لو الجرس شغّال، K بينبّهك بس وهو مفتوح.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "كل اللي بيتقال فيها عام: أي حد يقدر يقراه على شبكة كاسبا.";
 "Create Room" = "اعمل أوضة";
 "Name Your Room" = "سمّي أوضتك";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "أوضة الفهرس بيحفظها. إنت اللي ضفتها، وأي حد على K يقدر ينشر فيها.";
 "K Explorer" = "مستكشف K";
 "An address holding Kaspa stays on the list." = "العنوان اللي فيه كاسبا بيفضل في القائمة.";
-"Remove Account" = "شيل الحساب";
 "kpub QR" = "QR الـ kpub";
 "Alerts On" = "التنبيهات شغالة";
 "Alerts Off" = "التنبيهات مقفولة";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "الإرسال ده محتاج %lld من UTXOs، لكن KasSigner بيدعم %lld مدخل بس في المعاملة. ابعت مبلغ أقل أو اجمع العنوان ده الأول.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "مفيش مفهرس للبوستات على الشبكة التجريبية. اقفل الشبكة التجريبية من الإعدادات > إعدادات متقدمة علشان تقرا وتنشر على الشبكة الرئيسية.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "سيرفر البوستات مش بيرد. بنعرض البوستات المحفوظة والجديدة من الشبكة.";
-"Opens Posts, where everyone's posts are." = "بيفتح البوستات، فيها بوستات الكل.";
 "Posts, Public Chats and Chess are read from this indexer too." = "البوستات والمحادثات العامة والشطرنج بيتقروا من المفهرس ده كمان.";
 "No K backup was found on this Nextcloud server." = "مفيش نسخة احتياطية لـ K على سيرفر Nextcloud ده.";
 "That file isn't a K contacts export." = "الملف ده مش تصدير جهات اتصال من K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "حذف %lld من عمليات المبادلة؟";
-"Selected" = "محدد";
-"Not Selected" = "غير محدد";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "ماذا تريد أن تشتري؟";
@@ -3653,7 +3602,6 @@
 "Opened" = "اتفتحت";
 "This gift isn't there any more. It may have been opened or gone back." = "الهدية دي مبقتش موجودة. ممكن تكون اتفتحت أو رجعت.";
 "Sign in again to do this." = "سجّل الدخول تاني عشان تعمل ده.";
-"Your gift came back" = "هديتك رجعت";
 "How long do they have to open it?" = "عنده وقت قد إيه يفتحها؟";
 "Choose a Date" = "اختار تاريخ";
 "Gift Link" = "لينك الهدية";
@@ -3682,13 +3630,11 @@
 "Yours again" = "رجعتلك";
 "Your Gift Is Ready" = "هديتك جاهزة";
 "Not opened by %@, it's yours again." = "لو متفتحتش لحد %@، هترجعلك.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "هتلاقيها تاني في Kaspa Hub > Covenants > هدايا Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "هتلاقيها تاني في المحفظة > Covenants > هدايا Kaspa.";
 "Whoever Opens It First" = "اللي يفتحها الأول";
 "A QR code or link anyone can open. Yours again if they don't." = "رمز QR أو لينك أي حد يقدر يفتحه. ولو متفتحش يرجعلك.";
 "%@ Wait" = "استنى %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "حط قاعدة لجزء من الـ Kaspa بتاعك. شبكة Kaspa نفسها بتنفذها، فمحدش يقدر يلف حواليها. ولا حتى إنت.";
 "Waiting Period" = "فترة انتظار";
-"A send waits before it leaves, so you have time to cancel it." = "الإرسال بيستنى قبل ما يخرج، عشان يبقى عندك وقت تلغيه.";
 "Covenants" = "Covenants";
 "On Hold" = "مستني";
 "Your Waiting Periods" = "فترات الانتظار بتاعتك";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "للـ Kaspa اللي ناوي تسيبها.";
 "How long should every send wait?" = "كل إرسال يستنى قد إيه؟";
 "Leaves %@" = "هيخرج %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "غيّرت رأيك؟ الغيه قبل كده من Kaspa Hub > Covenants. بعدها K بيبعته لما يكون مفتوح، وبيفكّرك.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "غيّرت رأيك؟ الغيه قبل كده من المحفظة > Covenants. بعدها K بيبعته لما يكون مفتوح، وبيفكّرك.";
 "Send at least %@." = "ابعت %@ على الأقل.";
 "Leave at least %@, or send everything." = "سيب %@ على الأقل، أو ابعت الكل.";
 "This is more than this rule holds." = "ده أكتر من اللي في القاعدة دي.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ في السكة لـ %2$@.";
 "Your send can leave now" = "إرسالك يقدر يخرج دلوقتي";
 "Open K for a moment and %1$@ goes to %2$@." = "افتح K لحظة و%1$@ تروح لـ %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ مستنية تروح لـ %2$@، ومبدأتش من التليفون ده. مش إنت؟ الغيها من Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ مستنية تروح لـ %2$@، ومبدأتش من التليفون ده. مش إنت؟ الغيها من المحفظة > Covenants.";
 "A send was started" = "في إرسال بدأ";
 "Add at least %@." = "ضيف %@ على الأقل.";
 "Putting It on Hold" = "بيتحط في الانتظار";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "بيستنى %@ الأول. لحد ما يخرج تقدر تلغيه من Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "بيستنى %@ الأول. لحد ما يخرج تقدر تلغيه من المحفظة > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "من ساعتها مش هتتبعت غير من Covenants، ودايماً بتستنى الأول. وده ليك إنت كمان.";
 
 "Couldn't reach the network. Try again in a moment." = "ماقدرناش نوصل للشبكة. جرّب تاني بعد شوية.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ بيهدي Kaspa للناس الجداد على K. اطلب، وهو اللي يقرر.";
 "%@ waiting to be opened" = "%@ مستنية تتفتح";
 "%d Given" = "%d اتهدت";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "لينك أو كود QR جواه Kaspa. أول واحد يفتحه ياخده.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "لينك مبيخلصش، تحطه في البايو بتاعك أو في أي مكان بتنشر فيه. حد جديد على K يدوس عليه، ويعمل حساب، ويطلب منك هدية. بتشوف كل طلب وإنت اللي بتقرر مين ياخد Kaspa. مفيش حاجة بتتدفع غير لما تقول.";
-"A permanent link for others to request a gift from you." = "لينك دايم يطلب بيه الناس هدية منك.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "لينك دايم يطلب بيه الناس هدية منك. %d مستنينك.";
 "A request pot's owner took its Kaspa out. Only they can." = "صاحب صندوق الطلبات طلّع Kaspa منه. هو بس اللي يقدر.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "رسالة الطلب وعنوانه متقفلين عشان محدش يقراهم غيرك. أي حد يقدر يشوف على الشبكة إن صندوقك دفع لطلب، بس مش هيعرف مين اللي طلب ولا قال إيه.";
 "About %@ requests" = "حوالي %@ طلب";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "طلب قبل كده";
 "Couldn't Do That" = "معرفناش نعمل كده";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "اعمل حساب جديد عشان تطلب هدية. الحسابات الجديدة خالص بس هي اللي تقدر تطلب.";
-"Create or View Your Gift Request Link" = "اعمل لينك طلب الهدية بتاعك أو اعرضه";
-"Delete All" = "امسح الكل";
-"Delete All Ignored Requests?" = "تمسح كل الطلبات المتجاهلة؟";
-"Each gift shows here until it's opened, or yours again." = "كل هدية بتظهر هنا لحد ما تتفتح، أو ترجعلك.";
 "For your bio. You decide who gets a gift." = "للبايو بتاعك. إنت اللي بتقرر مين ياخد هدية.";
-"Gift" = "اهدي";
-"Gift Anyway" = "اهدي برضه";
 "Gift Request" = "طلب هدية";
 "Gift Request Link" = "لينك طلب الهدية";
 "Gift Request Pot" = "صندوق طلبات الهدايا";
@@ -3829,75 +3766,50 @@
 "Gifted" = "اتهدى";
 "Gifted %@" = "اتهدى %@";
 "Gifting" = "الإهداء";
-"Gifts You've Given" = "الهدايا اللي اهديتها";
-"Has History" = "له سجل";
 "How Gift Requests Work" = "طلبات الهدايا بتشتغل إزاي";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "لو %@ بعتلك Kaspa هتوصل على عنوان الدردشة بتاعك وهيجيلك إشعار. مفيش حاجة تانية تعملها.";
 "If Someone Abuses It" = "لو حد أساء استخدامه";
 "Ignore" = "تجاهل";
-"Ignore This Request?" = "تتجاهل الطلب ده؟";
 "Ignored" = "متجاهَل";
 "Lots of people are asking right now. Try again in a minute." = "ناس كتير بتطلب دلوقتي. جرّب تاني بعد دقيقة.";
 "New Account" = "حساب جديد";
 "New to K? Ask them for a gift." = "جديد على K؟ اطلب منهم هدية.";
 "No Server" = "مفيش خادم";
-"No requests waiting. Share your link to get some." = "مفيش طلبات مستنية. شارك لينكك عشان تيجيلك طلبات.";
-"Nobody gifted yet. Who you gift shows here." = "لسه ماهديتش حد. اللي بتهديهم هيظهروا هنا.";
-"None Yet" = "لسه مفيش";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "مفيش حاجة متجاهَلة. الطلبات اللي بتتجاهلها بتظهر هنا وتقدر لسه تهديها.";
 "Only %@ can read it, with your new address." = "%@ بس اللي يقدر يقراها، مع عنوانك الجديد.";
 "Only Brand-New Accounts" = "الحسابات الجديدة خالص بس";
 "Pays each request's fee. The rest only ever comes back to you." = "بيدفع رسوم كل طلب. والباقي مبيرجعش غير ليك.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "اختار «اهدي» في الطلب، وحدد أنهي عنوان من عناوينك هيتبعت منه وكام، وبعدين اسحب لفوق للإرسال. بيروح على طول لعنوان الدردشة بتاعهم من غير لينك يتفتح، وبيجيلهم إشعار. أو اختار «تجاهل»: مش هيتقالهم، وتقدر تهديهم بعدين.";
 "Privacy" = "الخصوصية";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "حطه في البايو بتاعك أو اعرضه. حد جديد يمسحه، ويعمل حساب K، ويطلب منك هدية.";
 "QR Code" = "كود QR";
-"Receive a Kaspa Gift" = "استلم هدية Kaspa";
 "Request Pot" = "صندوق الطلبات";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "الطلبات بتمشي على شبكة Kaspa، مش عن طريق خادم K. K بيقرا صندوقك من الشبكة وسجله من واجهة مستكشف Kaspa العامة اللي أي حد يقدر يشغلها. ولما K يكون مقفول، خدمة الإشعارات بتاعت K بتقولك إن طلب جه: هي بتراقب عنوان صندوقك وبس.";
 "Say hi (optional)" = "قول مرحبا (اختياري)";
-"Scan or paste a gift someone gave you." = "امسح هدية حد اهداهالك أو الصقها.";
-"Send a Kaspa Gift" = "ابعت هدية Kaspa";
-"Someone New" = "حد جديد";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "حد جديد طلب هدية عن طريق صندوق طلبات دفع رسوم الشبكة. الملاحظة متقفلة لصاحب الصندوق؛ وباقي الصندوق بيفضل فيه.";
-"Someone new asked you for a gift." = "حد جديد طلب منك هدية.";
 "Take Everything Out?" = "تطلّع كل حاجة؟";
 "Take It Out" = "طلّعه";
 "Taken Out of Request Pots" = "اتطلّع من صناديق الطلبات";
 "Taken Out of a Request Pot" = "اتطلّع من صندوق طلبات";
 "Taking Out…" = "بيطلّع…";
 "The Request Pot" = "صندوق الطلبات";
-"They aren't told. It moves to Ignored, where you can still gift them." = "مش هيتقالهم. بيروح على «المتجاهَلة» وتقدر لسه تهديهم.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "بتتشال من القايمة دي نهائي. ومن يطلب تاني بيظهر كطلب جديد.";
 "This is your own gift request link." = "ده لينك طلب الهدية بتاعك.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "ده لينك طلب الهدية بتاعك. أي حد جديد يدوس عليه يقدر يطلب منك هدية.";
 "This link isn't accepting requests right now." = "اللينك ده مش بيقبل طلبات دلوقتي.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "مستني دوره: الصندوق بياخد طلب واحد في الدقيقة. سيب K مفتوح.";
 "What Someone New Does" = "الشخص الجديد بيعمل إيه";
 "What You See" = "اللي بتشوفه";
-"What do you want to do?" = "عايز تعمل إيه؟";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "إنت طلبت هدية من %@ قبل كده. لو بعتلك Kaspa هتوصل على عنوان الدردشة بتاعك.";
 "You've already asked for a gift with this link." = "إنت طلبت هدية باللينك ده قبل كده.";
-"Your Gift Request Link" = "لينك طلب الهدية بتاعك";
-"Your Link" = "لينكك";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "صندوقك فاضي، فلينكك مش بيقبل طلبات. زوّد Kaspa عشان يفتح تاني.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Kaspa اللي في صندوقك بيروح لعنوان الدردشة بتاعك، ولينكك بيقف عن قبول الطلبات لحد ما تزوّد Kaspa تاني.";
 "Your message is too long. Make it shorter and try again." = "رسالتك طويلة قوي. اختصرها وجرّب تاني.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K مقدرش يقرأ سجلات التليفون ده. افتح قفل تليفونك وجرّب تاني.";
-"Gift Request Sent" = "طلب الهدية اتبعت";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "طلب هديتك اتبعت. لو بعتولك Kaspa هيجيلك إشعار.";
 "K couldn't check your account just now. Check your connection and try again." = "K مقدرش يتأكد من حسابك دلوقتي. اتأكد من الاتصال وجرّب تاني.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "طلبك هيتبعت بعد %@، لما يجي دور الصندوق الجاي. سيب K مفتوح، وإلا هيتبعت أول ما تفتح K تاني.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "اللينك ده بيقبل طلب واحد كل 10 دقايق. الدور الجاي بعد %@: اطلب دلوقتي وهيتبعت وقتها.";
 "Waiting for Its Turn…" = "مستني دوره…";
 "Asking…" = "جارٍ الطلب…";
 "%@ opened your gift." = "%@ فتح هديتك.";
 "Someone opened your gift." = "حد فتح هديتك.";
 "Remove Cold Storage Account?" = "إزالة حساب التخزين البارد؟";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "بيدوسوا على لينكك، وينزّلوا K ويعملوا حساب. K بيعرض عليهم يطلبوا منك هدية ضمن البداية، مع رسالة قصيرة لو حبوا. مش محتاجين Kaspa عشان يطلبوا. الصندوق بيقبل طلب واحد كل 10 دقايق، فممكن الطلب يستنى دوره؛ و K بيعدّ الوقت تنازلي.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "كل طلب بيعرض عنوانهم الجديد واسم المستخدم لو عندهم، ورسالتهم ووقت الطلب. وكل طلب متوقّع من العنوان اللي مذكور فيه، فمحدش يقدر يطلب باسم حد تاني. الوسوم بتساعدك تقرر: حساب جديد أو له سجل، واسم مستخدم، وطلب قبل كده لو نفس الشخص أو نفس التليفون طلب قبل كده.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "الشخص الجديد معندوش Kaspa، وكل طلب محتاج رسوم شبكة صغيرة. صندوقك هو اللي بيدفعها، حوالي 0.001 لـ 0.002 KAS للطلب، طلب واحد كل 10 دقايق. K بيحتفظ بصندوقك كعملة واحدة. قواعده بتحفظها شبكة Kaspa نفسها: اللي ما يتصرفش على الرسوم مبيرجعش غير ليك، فمحدش يقدر ياخده، حتى بلينكك. زوّد فيه Kaspa وقت ما تحب أو طلّعه. طول ما فيه Kaspa لينكك بيقبل الطلبات؛ ولما يفضى لينكك بيقول إنه مش بيقبل طلبات دلوقتي.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "برنامج ممكن يبعت طلبات مزيفة، بس عمره ما يقدر ياخد Kaspa: إنت اللي بتقرر كل هدية. أسوأ حاجة يعملها إنه يملا القايمة بتاعتك ويصرف جزء من صندوقك في الرسوم، حوالي 0.36 KAS في اليوم بالكتير، لأن الصندوق بيدفع طلب واحد كل 10 دقايق بحد أقصى 0.0025 KAS. خلّي الصندوق صغير وعبّيه لما تحتاج. طلّع Kaspa بتاعك من الصندوق في أي وقت وهيقف لينكك عن قبول الطلبات.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "بيدوسوا على لينكك، وينزّلوا K ويعملوا حساب. K بيعرض عليهم يطلبوا منك هدية ضمن البداية، مع رسالة قصيرة لو حبوا. مش محتاجين Kaspa عشان يطلبوا. الصندوق بيقبل لحد 5 طلبات ورا بعض، وبعدين طلب كل دقيقتين تقريبًا، فممكن الطلب يستنى دوره؛ و K بيعدّ الوقت تنازلي.";
 "A Kaspa Gift Is Waiting" = "فيه هدية Kaspa مستنياك";
 "You're Invited to K" = "إنت معزوم على K";
 "Ask %@ for a Gift" = "اطلب هدية من %@";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "لسه بنتحقق. لو مفيش حاجة اتغيرت، اتأكد من الاتصال.";
 "Tap to Manage Addresses" = "اضغط عشان تدير العناوين";
 "Sending your gift request…" = "بنبعت طلب هديتك…";
-"Gift request sent" = "طلب الهدية اتبعت";
 "Your gift request goes out the next time you open K." = "طلب هديتك هيتبعت أول ما تفتح K تاني.";
 "Request your gift in %@" = "اطلب هديتك بعد %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K ماقدرش يعمل عنوان جديد للهدية دي، فمفيش حاجة اتبعتت. اختار وقت تاني.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "عشان الأوضة تحتفظ بتاريخها، محتاجة مفهرس. حدد واحد في معلومات الأوضة، وكل اللي بيستخدموا نفس المفهرس هيشوفوا نفس التاريخ.";
 "No notifications while K is closed." = "مفيش إشعارات وK مقفول.";
 "Want a new room in the default list everyone can join? Ask %@." = "عايز أوضة جديدة في القايمة الافتراضية اللي الكل يقدر يدخلها؟ اسأل %@.";
-"Share Your Referral Link" = "شارك لينك الإحالة بتاعك";
 "Your link takes its next request in %@." = "لينكك هيستقبل الطلب الجاي بعد %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "الشخص الجديد معندوش كاسبا، وكل طلب محتاج رسوم شبكة صغيرة. الوعاء بتاعك بيدفعها، حوالي 0.001 لـ 0.002 KAS للطلب. بيقبل لحد 5 طلبات ورا بعض، وبعدين طلب كل دقيقتين تقريبًا. K بيخلي الوعاء بتاعك في 5 عملات بالكتير. قواعده محفوظة على شبكة كاسبا نفسها: اللي مش بيتصرف على الرسوم ممكن يرجع لك إنت بس، فمحدش يقدر ياخده، حتى باللينك بتاعك. ضيف له كاسبا وقت ما تحب أو طلّعها. طول ما فيه كاسبا اللينك بتاعك بيقبل طلبات؛ ولما يفضى، اللينك بيقول إنه مش بيقبل طلبات دلوقتي.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "برنامج ممكن يبعت طلبات مزيفة، بس عمره ما يقدر ياخد كاسبا: إنت اللي بتقرر كل هدية. أسوأ حاجة يعملها إنه يملا القايمة بتاعتك ويصرف جزء من الوعاء في رسوم، حوالي 1.8 KAS في اليوم بالكتير. خلي الوعاء صغير وزوّده لما تحتاج. لو اللينك بتاعك بيتعرض لسبام، دوس إخراج: اللينك هيبطل يقبل طلبات لحد ما تضيف كاسبا تاني.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "طلبت هدية.";
 "Send a Gift" = "ابعت هدية";
 "Your Referral Link" = "لينك الإحالة بتاعك";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "كل طلب بيوصل للدردشات كرسالة من اللي طلب، ومعاها اللي كتبه. كل طلب متوقّع من العنوان اللي بيذكره، فمحدش يقدر يطلب باسم حد تاني. فيه سطر عليه بيساعدك تقرر: حساب جديد، واسم المستخدم، وطلب قبل كده لو نفس الشخص أو نفس الموبايل طلب قبل كده.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "كل طلب بيوصل لـ «طلبات الرسائل والهدايا» كرسالة من اللي طلب، ومعاها اللي كتبه. كل طلب متوقّع من العنوان اللي بيذكره، فمحدش يقدر يطلب باسم حد تاني. فيه سطر عليه بيساعدك تقرر: حساب جديد، واسم المستخدم، وطلب قبل كده لو نفس الشخص أو نفس الموبايل طلب قبل كده.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "دوس ابعت هدية على الطلب، واختار من أنهي عنوان من عناوينك وقد إيه، وبعدين اسحب لفوق عشان تبعت. هتظهر في الدردشة بينكم. أو دوس تجاهل: مش هيتقاله، ولسه تقدر تبعتله كاسبا بعدين.";
 "This request couldn't go out. Ask again from the link." = "الطلب ده ما اتبعتش. اطلب تاني من اللينك.";
 "Message & Gift Requests" = "طلبات الرسائل والهدايا";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "عزمك على K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "عنوان Kaspa عادي.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "لما حد يعمل لايك أو يرد على منشوراتك أو يشاركها، أو يوصل Kaspa لمحفظتك، هيظهر هنا.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "المبادلة بتستخدم خدمة K مش بيشغّلها. اقراها ووافق عليها قبل ما تكمل.";
-"Pay with another coin, like Bitcoin or USDT." = "ادفع بعملة تانية، زي بيتكوين أو USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "قواعد لـ Kaspa بتاعتك شبكة Kaspa نفسها هي اللي بتحافظ عليها، فمحدش يقدر يلفّ عليها.";
-"Send Kaspa or a Kaspa Gift." = "ابعت Kaspa أو هدية Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "ابعت Kaspa أو kUSDT أو هدية Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ بعتلك هدية Kaspa.";
 "That name is K's own. Pick another." = "الاسم ده بتاع K. اختار اسم تاني.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "المكان اللي K بيدوّر فيه على kUSDT بتاعك. كل عملة بيعرضها بتتأكد على عقدة Kaspa قبل ما تتحسب. سيبه فاضي عشان الافتراضي بتاع الشبكة دي.";
 "Shown for kUSDT" = "معروض بسبب kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "العنوان ده في قائمة kUSDT بتاعتك، علشان كده هيفضل هنا. اخفيه الأول من إدارة kUSDT.";
-"Send Dollars" = "ابعت دولارات";
-"Which stablecoin are you sending?" = "هتبعت أنهي عملة مستقرة؟";
 "Don't send kUSDT here: Cold Storage can't move it." = "متبعتش kUSDT هنا: Cold Storage مش بيقدر يحركه.";
 "Open Trestly" = "افتح Trestly";
 "Which address should Trestly use?" = "Trestly يستخدم أنهي عنوان؟";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "بوت: %@";
 "Claim, buy and sell usernames." = "احجز واشترِ وبِع أسماء مستخدمين.";
 "Kaspa based websites." = "مواقع مبنية على Kaspa.";
-"Received %@ on %@" = "استلمت %@ على %@";
 "Balance increased by %@ on %@" = "الرصيد زاد %@ على %@";
 "Theme" = "الشكل";
 "Light" = "فاتح";
 "Dark" = "غامق";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "الذهاب لأحدث رسالة";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "إعجاب";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "مش عاجبني";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "إشارة مرجعية";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "حط رمز دخول على الآيفون ده (الإعدادات > بصمة الوجه ورمز الدخول) عشان تسجّل دخول بالقفل البيومتري لتسجيل الدخول للحساب، أو اقفله من إعدادات التطبيق > الأمان.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "استخدم wss://. الاتصالات من غير تشفير مسموحة بس على شبكتك انت.";
+"Pinned Node" = "العقدة المثبتة";
+"Not Used" = "مش مستخدمة";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K معرفش يستخدم العقدة المثبتة %@، فهو بيدور على عقد بنفسه. اختار عقدة تاني من إعدادات الاتصال.";
+"Failing" = "بيفشل";
+"Not Registered" = "مش متسجل";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud مبقاش بيقبل باسورد التطبيق بتاع K، فالمزامنة التلقائية وقفت. افصل الاتصال، وبعدين اتصل تاني بباسورد تطبيق جديد.";
+"Couldn't check for a backup: %@" = "معرفناش نتأكد من وجود نسخة احتياطية: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "سيرفر Nextcloud بتاعك مش بيسمح بالروابط العامة، فمينفعش تشارك الملف في شات. اطلب من الأدمن يشغّل المشاركة بالرابط.";
+"Your Nextcloud storage is full. Free up space there and try again." = "مساحة Nextcloud بتاعتك مليانة. فضّي مساحة هناك وجرّب تاني.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "أنت تطالب بالفعل بـ %@. تجد تقدّمه ضمن «الأسماء قيد المطالبة».";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "فيه تغيير تاني للجروب ده لسه بيتبعت. جرّب تاني لما يخلص.";
+"%lld member(s) didn't get the new photo." = "%lld من الأعضاء ماوصلتلهمش الصورة الجديدة.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "مقدرناش نحمّل تاريخ الأوضة دي.";
+"Nextcloud upload failed." = "الرفع على Nextcloud فشل.";
+"Retry Upload" = "جرّب الرفع تاني";
+"Send the first %@ on chain" = "ابعت أول %@ على السلسلة";
+"The price is out of date." = "السعر مش محدّث.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "مش هتنضم للجروب ده. ردّك بيتبعت كمعاملة صغيرة متشفّرة.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "مقدرناش نشيل الموقع من الـ GIF ده، فمترفعش. لما تبعت، هيروح على السلسلة بدل كده.";
+"Offline: showing saved posts" = "أوفلاين: بنعرض البوستات المحفوظة";
+"Not delivered" = "متوصّلش";
+"Resend" = "ابعت تاني";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "التبديل مع عملات مشفرة تانية متاح على الشبكة الرئيسية بس.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "مجمع Trestly بياخد صفقتك. خلّي K مفتوح؛ الموضوع ممكن ياخد دقيقة أو اتنين.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "لحد %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K معرفش يعمل الطلب لـ ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW جاله طلبات كتير أوي دلوقتي. جرّب تاني بعد دقيقة.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW مش متاح دلوقتي. جرّب تاني بعد كام دقيقة.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW مش بيقدّم الزوج ده دلوقتي. جرّب عملة تانية.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "المبلغ ده برّه اللي ChangeNOW بيقبله للزوج ده. جرّب مبلغ تاني.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW بيقول إن العنوان ده مش صالح للعملة دي. راجعه وجرّب تاني.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW معرفش يعمل ده دلوقتي. جرّب تاني بعد شوية.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K مش بيقدر يتداول من النوع ده من العناوين.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "آخر صفقة ليك من العنوان ده مجالهاش رد وممكن لسه تعدّي. راجع سجل العنوان. K هيقبل صفقات منه تاني أول ما الصفقة دي تظهر على الشبكة، أو بعد حوالي %lld دقيقة.";
+"K couldn't unlock this address's key." = "K معرفش يفتح مفتاح العنوان ده.";
+"Trestly's pool code gave no result." = "كود مجمع Trestly مرجّعش أي نتيجة.";
+"You declined in K. Nothing was sent." = "إنت رفضت في K. مفيش حاجة اتبعتت.";
+"Trestly's pool code stopped before saying whether the trade went out." = "كود مجمع Trestly وقف قبل ما يقول إذا كانت الصفقة اتبعتت ولا لأ.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "مجمع Trestly معرفش يعمل الصفقة دي. مفيش حاجة اتبعتت.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "مقدرناش نوصل لـ ChangeNOW. آخر مرة اتشيّك: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "معرفناش نجيب سعر. حاول تاني.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "مقدرناش نجهّز الصورة دي.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "الاستثمارات ماقدرتش تقرا الحاجات المحفوظة، فالتغيير بتاعك لسه ماتحفظش. افتح قفل موبايلك وجرّب تاني.";
+"Show passphrase" = "إظهار عبارة المرور";
+"Hide passphrase" = "إخفاء عبارة المرور";
+"host:port, grpcs:// or wss://" = "host:port أو grpcs:// أو wss://";
+"Checking sender…" = "بنتأكد من المرسل…";
+"Sender not verified" = "المرسل لسه ما اتأكدناش منه";
+"Couldn't read the network's progress. Try again in a moment." = "مقدرناش نقرا تقدّم الشبكة. جرّب تاني كمان شوية.";

@@ -39,6 +39,11 @@ final class UtxoSubscriptionManager: ObservableObject {
     private let connectionPool: GRPCConnectionPool
     private let epochMonitor: NetworkEpochMonitor
 
+    /// Notifications from the connections, handled on the main actor in arrival order by one
+    /// consumer: a Task per notification could run them out of order (audit 2026-12-10 L8).
+    private let notificationInbox: AsyncStream<(KaspaRPCNotification, Data)>
+    private let notificationInboxContinuation: AsyncStream<(KaspaRPCNotification, Data)>.Continuation
+
     // MARK: - State
 
     private var subscribedAddresses: [String] = []
@@ -142,6 +147,17 @@ final class UtxoSubscriptionManager: ObservableObject {
         self.selector = selector
         self.connectionPool = connectionPool
         self.epochMonitor = epochMonitor
+        var inboxContinuation: AsyncStream<(KaspaRPCNotification, Data)>.Continuation!
+        self.notificationInbox = AsyncStream { inboxContinuation = $0 }
+        self.notificationInboxContinuation = inboxContinuation
+
+        let inbox = notificationInbox
+        Task { @MainActor [weak self] in
+            for await (type, data) in inbox {
+                guard let self else { return }
+                self.handleNotification(type, data: data)
+            }
+        }
 
         // Subscribe to epoch changes
         epochMonitor.onEpochChange { [weak self] _ in
@@ -149,6 +165,10 @@ final class UtxoSubscriptionManager: ObservableObject {
                 await self?.handleEpochChange()
             }
         }
+    }
+
+    deinit {
+        notificationInboxContinuation.finish()
     }
 
     /// Tells the pool which connections are the subscription's (primary and standby): only those
@@ -220,7 +240,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         do {
             try await sendNotifyUtxosChanged(on: conn)
         } catch {
-            AppLog.log("[UtxoSub] Widening on %@ failed (%@); resubscribing", endpoint.key, error.localizedDescription)
+            AppLog.log("[UtxoSub] Widening on %@ failed (%@); resubscribing", endpoint.logLabel, error.localizedDescription)
             // only while still this subscription's: an unsubscribe meanwhile cleared the list
             if primaryConnection === conn { subscribedAddresses = previous }
             return false
@@ -229,7 +249,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         guard primaryConnection === conn else { return true }
         // a stream that flipped meanwhile is re-armed by the health check, as after a subscribe
         if primaryConnectionGeneration == nil { primaryConnectionGeneration = generation }
-        AppLog.log("[UtxoSub] Subscription widened to %d addresses on %@", addresses.count, endpoint.key)
+        AppLog.log("[UtxoSub] Subscription widened to %d addresses on %@", addresses.count, endpoint.logLabel)
         return true
     }
 
@@ -273,7 +293,7 @@ final class UtxoSubscriptionManager: ObservableObject {
             }
             let endpoint = nodeRecord.endpoint
 
-            AppLog.log("[UtxoSub] Attempt %d/%d: trying %@", index + 1, availableNodes.count, endpoint.key)
+            AppLog.log("[UtxoSub] Attempt %d/%d: trying %@", index + 1, availableNodes.count, endpoint.logLabel)
 
             do {
                 primaryEndpoint = endpoint
@@ -310,14 +330,14 @@ final class UtxoSubscriptionManager: ObservableObject {
                     }
                 }
 
-                AppLog.log("[UtxoSub] Subscribed successfully on %@", endpoint.key)
+                AppLog.log("[UtxoSub] Subscribed successfully on %@", endpoint.logLabel)
                 return  // Success!
 
             } catch {
                 // Unsubscribed meanwhile: stop here, leaving the state unsubscribe set (not
                 // "failed" with a retry armed).
                 if error is CancellationError { throw error }
-                AppLog.log("[UtxoSub] Subscription failed on %@: %@", endpoint.key, error.localizedDescription)
+                AppLog.log("[UtxoSub] Subscription failed on %@: %@", endpoint.logLabel, error.localizedDescription)
                 // As for a failed ping: the failure feeds the public fallback's trigger.
                 await registry.recordResult(
                     endpoint: endpoint,
@@ -376,10 +396,10 @@ final class UtxoSubscriptionManager: ObservableObject {
         do {
             _ = try await conn.sendRequest(msg, type: .notifyUtxosChanged,
                                            timeout: OperationClass.subscribeUtxosChanged.timeout)
-            AppLog.log("[UtxoSub] Stopped utxosChanged for %d addresses on %@", addresses.count, conn.endpoint.key)
+            AppLog.log("[UtxoSub] Stopped utxosChanged for %d addresses on %@", addresses.count, conn.endpoint.logLabel)
             return true
         } catch {
-            AppLog.log("[UtxoSub] Stop on %@ failed: %@", conn.endpoint.key, error.localizedDescription)
+            AppLog.log("[UtxoSub] Stop on %@ failed: %@", conn.endpoint.logLabel, error.localizedDescription)
             return false
         }
     }
@@ -573,7 +593,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 // look "stale" and trigger an immediate, unnecessary re-send.
                 lastBlockAddedNotificationAt = Date()
             } else {
-                AppLog.log("[UtxoSub] Stopped block-added notifications on %@", conn.endpoint.key)
+                AppLog.log("[UtxoSub] Stopped block-added notifications on %@", conn.endpoint.logLabel)
             }
             if primaryConnection === conn { blockAddedOnPrimary = start }
             return true
@@ -603,7 +623,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         // actually subscribed; a stale primaryEndpoint from a broken prior state isn't grounds
         // to skip reconnecting.
         if state == .subscribed, let currentPrimary = primaryEndpoint, currentPrimary.key == bestNode.endpoint.key {
-            AppLog.log("[UtxoSub] Already connected to best node: %@", currentPrimary.key)
+            AppLog.log("[UtxoSub] Already connected to best node: %@", currentPrimary.logLabel)
             return
         }
 
@@ -618,7 +638,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
 
         AppLog.log("[UtxoSub] Pool is healthy - reconnecting to lowest latency node: %@ (%.0fms, was: %@)",
-              bestNode.endpoint.key,
+              bestNode.endpoint.logLabel,
               bestLatency,
               currentLatency.map { String(format: "%.0fms", $0) } ?? "none")
 
@@ -652,7 +672,7 @@ final class UtxoSubscriptionManager: ObservableObject {
 
         // Check if we're already connected to this endpoint
         if let currentPrimary = primaryEndpoint, currentPrimary.key == endpoint.key {
-            AppLog.log("[UtxoSub] Already connected to endpoint: %@", endpoint.key)
+            AppLog.log("[UtxoSub] Already connected to endpoint: %@", endpoint.logLabel)
             return
         }
 
@@ -669,7 +689,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
 
         AppLog.log("[UtxoSub] Reconnecting to better node: %@ (%.0fms, was: %@)",
-              endpoint.key,
+              endpoint.logLabel,
               targetLatency,
               currentLatency.map { String(format: "%.0fms", $0) } ?? "none")
 
@@ -729,7 +749,7 @@ final class UtxoSubscriptionManager: ObservableObject {
             try await subscribeOn(endpoint: target, isPrimary: true, keepingOldConnection: true)
         } catch {
             AppLog.log("[UtxoSub] Moving to %@ failed (%@); staying on %@",
-                       target.key, error.localizedDescription, oldEndpoint.key)
+                       target.logLabel, error.localizedDescription, oldEndpoint.logLabel)
             await registry.recordResult(
                 endpoint: target,
                 epochId: epochMonitor.epochId,
@@ -757,7 +777,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         primaryFailures = 0
         failoverAttempts = 0
         lastFailoverAttemptAt = nil
-        AppLog.log("[UtxoSub] Subscription moved live from %@ to %@", oldEndpoint.key, target.key)
+        AppLog.log("[UtxoSub] Subscription moved live from %@ to %@", oldEndpoint.logLabel, target.logLabel)
 
         // The old node stops sending this subscription; its connection stays for its requests.
         // The block-added stop goes whatever `blockAddedOnPrimary` said: a start in flight on the
@@ -774,7 +794,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         // late-answer grace, so the pending check never let this fire (audit 2026-12-01-3 R3).
         if !(utxoStopped && blocksStopped), primaryConnection !== oldConn, standbyConnection !== oldConn,
            await oldConn.isConnected, await !oldConn.hasLiveRequests {
-            AppLog.log("[UtxoSub] Old primary %@ didn't take the stop - closing it", oldEndpoint.key)
+            AppLog.log("[UtxoSub] Old primary %@ didn't take the stop - closing it", oldEndpoint.logLabel)
             await oldConn.disconnect()
         }
 
@@ -839,10 +859,8 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
 
         // Add notification handler to connection
-        let handlerId = await conn.addNotificationHandler { [weak self] type, data in
-            Task { @MainActor in
-                self?.handleNotification(type, data: data)
-            }
+        let handlerId = await conn.addNotificationHandler { [inbox = self.notificationInboxContinuation] type, data in
+            inbox.yield((type, data))
         }
 
         if isPrimary {
@@ -992,7 +1010,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 isError: false
             )
 
-            AppLog.log("[UtxoSub] Ping OK on %@ (%.0fms)", endpoint.key, latencyMs)
+            AppLog.log("[UtxoSub] Ping OK on %@ (%.0fms)", endpoint.logLabel, latencyMs)
             await pingStandbyIfDue()
             guard primaryConnection === conn else { return }
 
@@ -1003,7 +1021,7 @@ final class UtxoSubscriptionManager: ObservableObject {
             }
 
         } catch {
-            AppLog.log("[UtxoSub] Ping failed on %@ - triggering immediate failover: %@", endpoint.key, error.localizedDescription)
+            AppLog.log("[UtxoSub] Ping failed on %@ - triggering immediate failover: %@", endpoint.logLabel, error.localizedDescription)
             // Into the registry too: with a pinned node the profiler no longer probes it, and the
             // public fallback (`NodePoolService.evaluatePublicFallback`) starts on recent failures.
             await registry.recordResult(
@@ -1071,7 +1089,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         }
 
         AppLog.log("[UtxoSub] Primary %@ reconnected underneath us (gen %d -> %d) - re-sending utxosChanged subscription for %d addresses",
-                   endpoint.key, subscribedGeneration, liveGeneration, subscribedAddresses.count)
+                   endpoint.logLabel, subscribedGeneration, liveGeneration, subscribedAddresses.count)
         do {
             // The notification handler registered in subscribeOn() survives the reconnect (it's
             // keyed on the GRPCStreamConnection, not the stream), so only the request is re-sent.
@@ -1087,14 +1105,14 @@ final class UtxoSubscriptionManager: ObservableObject {
                 await sendNotifyBlockAdded(on: conn, start: true)
             }
             guard primaryConnection === conn else { return }
-            AppLog.log("[UtxoSub] utxosChanged subscription re-armed on %@", endpoint.key)
+            AppLog.log("[UtxoSub] utxosChanged subscription re-armed on %@", endpoint.logLabel)
             // Anything that confirmed during the dead window never reached us - let ChatService
             // run its catch-up sync (observer of this name; honors push-reliability debounce).
             NotificationCenter.default.post(name: .rpcSubscriptionsRestored, object: nil)
         } catch {
             // not the primary any more: nothing to fail over from
             guard primaryConnection === conn else { return }
-            AppLog.log("[UtxoSub] Re-arming subscription on %@ failed: %@ - failing over", endpoint.key, error.localizedDescription)
+            AppLog.log("[UtxoSub] Re-arming subscription on %@ failed: %@ - failing over", endpoint.logLabel, error.localizedDescription)
             await handlePrimaryFailure(failing: endpoint)
         }
     }
@@ -1151,7 +1169,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         isFailingOver = true
         state = .failover
 
-        AppLog.log("[UtxoSub] Starting failover from %@", primaryEndpoint?.key ?? "unknown")
+        AppLog.log("[UtxoSub] Starting failover from %@", primaryEndpoint?.logLabel ?? "unknown")
 
         // Try standby first
         if let standby = standbyEndpoint {
@@ -1185,7 +1203,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 failoverAttempts = 0
                 isFailingOver = false
 
-                AppLog.log("[UtxoSub] Failover to standby successful: %@", standby.key)
+                AppLog.log("[UtxoSub] Failover to standby successful: %@", standby.logLabel)
                 return
 
             } catch {
@@ -1222,7 +1240,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 failoverAttempts = 0
                 isFailingOver = false
 
-                AppLog.log("[UtxoSub] Failover to new primary: %@", selection.primary.key)
+                AppLog.log("[UtxoSub] Failover to new primary: %@", selection.primary.logLabel)
                 return
 
             } catch {
@@ -1249,7 +1267,7 @@ final class UtxoSubscriptionManager: ObservableObject {
     /// coin (IOS-070).
     private func resyncUtxoState() async {
         guard let primary = primaryEndpoint else { return }
-        AppLog.log("[UtxoSub] Failover on %@: asking for a catch-up sync", primary.key)
+        AppLog.log("[UtxoSub] Failover on %@: asking for a catch-up sync", primary.logLabel)
         NotificationCenter.default.post(name: .rpcSubscriptionsRestored, object: nil)
     }
 
@@ -1284,7 +1302,7 @@ final class UtxoSubscriptionManager: ObservableObject {
             )
         } catch {
             // it reconnects on its own; the next failover finds out whether it's any use
-            AppLog.log("[UtxoSub] Standby keepalive failed on %@: %@", conn.endpoint.key, error.localizedDescription)
+            AppLog.log("[UtxoSub] Standby keepalive failed on %@: %@", conn.endpoint.logLabel, error.localizedDescription)
         }
     }
 
@@ -1296,7 +1314,7 @@ final class UtxoSubscriptionManager: ObservableObject {
         guard let standby = standbyEndpoint, keys.contains(standby.key) else { return }
         standbyEndpoint = nil
         standbyConnection = nil
-        AppLog.log("[UtxoSub] Standby %@ left the pool - forgotten", standby.key)
+        AppLog.log("[UtxoSub] Standby %@ left the pool - forgotten", standby.logLabel)
         guard state == .subscribed, let primary = primaryEndpoint else { return }
         let next = await selector.pickBest(
             for: .subscribeUtxosChanged,
@@ -1332,7 +1350,7 @@ final class UtxoSubscriptionManager: ObservableObject {
             guard standbyEndpoint?.key == endpoint.key, primaryEndpoint?.key != endpoint.key else { return }
             standbyConnection = conn
             lastStandbyPingAt = Date()
-            AppLog.log("[UtxoSub] Standby warmed up: %@", endpoint.key)
+            AppLog.log("[UtxoSub] Standby warmed up: %@", endpoint.logLabel)
 
         } catch {
             AppLog.log("[UtxoSub] Standby warmup failed: %@", error.localizedDescription)
@@ -1399,7 +1417,7 @@ final class UtxoSubscriptionManager: ObservableObject {
                 return
             }
             if answers {
-                AppLog.log("[UtxoSub] Network epoch changed - primary %@ still answers, subscription kept", endpoint.key)
+                AppLog.log("[UtxoSub] Network epoch changed - primary %@ still answers, subscription kept", endpoint.logLabel)
                 lastHealthyAt = Date()
                 await resubscribeIfPrimaryReconnected(conn: conn, endpoint: endpoint)
                 return

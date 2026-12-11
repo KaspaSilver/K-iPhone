@@ -80,40 +80,6 @@ struct KaPostsSettingsView: View {
     static var instantTipMinimumText: String { "\(KaspaUnit.plain(instantTipMinimumSompi)) \(KaspaUnit.symbol)" }
     static let instantTipLimitNotice = "Instant tips are limited to 10 KAS. Swipe up to send this one."
 
-    /// What a Kaspa tip with the saved default ("Send a default tip instantly") does now.
-    enum InstantTip {
-        /// No default tip: the tip screen asks the amount.
-        case none
-        /// Send this at once; `fiatText` is the currency amount it was worked out from.
-        case send(sompi: UInt64, fiatText: String?)
-        /// Above the instant limit (or not a real amount): the tip screen, which says why.
-        case overLimit
-        /// Under what the network takes.
-        case tooSmall
-        /// A currency default with no recent price to turn into KAS.
-        case noPrice(fiatText: String)
-    }
-
-    /// The saved default tip as it stands now (shared by KaPost and a chat's Tip).
-    @MainActor
-    static func instantTip(_ settings: AppSettings) -> InstantTip {
-        if let fiat = settings.kaPostsDefaultTipFiat, fiat > 0 {
-            let currency = settings.kaPostsDefaultTipFiatCurrency ?? settings.currency
-            let fiatText = formatFiatAmount(fiat, currency: currency)
-            guard let price = KasPriceModel.shared.freshPrice(in: currency), price > 0 else { return .noPrice(fiatText: fiatText) }
-            guard let sompi = sompi(fiat: fiat, price: price) else { return .overLimit }
-            guard sompi >= instantTipMinimumSompi else { return .tooSmall }
-            guard sompi <= instantTipLimitSompi else { return .overLimit }
-            return .send(sompi: sompi, fiatText: fiatText)
-        }
-        if let amount = settings.kaPostsDefaultTipSompi, amount > 0 {
-            guard amount >= instantTipMinimumSompi else { return .tooSmall }
-            guard amount <= instantTipLimitSompi else { return .overLimit }
-            return .send(sompi: amount, fiatText: nil)
-        }
-        return .none
-    }
-
     /// A currency amount in sompi at a KAS price, or nil when the answer isn't a real amount: not
     /// finite, negative, or more than all the KAS there will ever be (`KaspaUnit.maxTypedSompi`).
     /// `UInt64(_:)` traps past `UInt64.max`, so every currency-to-sompi conversion goes through here.

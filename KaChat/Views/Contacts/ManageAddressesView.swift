@@ -25,6 +25,8 @@ struct ManageAddressesView: View {
     @State private var activityReloadQueued = false
 
     @State private var entries: [SpendingAddressEntry] = []
+    /// On screen (`onScreenPresence`), for the coin-activity reloads (audit 2026-12-10-2 M7).
+    @State private var onScreen = false
     @State private var isLoading = false
     @State private var isGenerating = false
     @State private var isDiscovering = false
@@ -63,15 +65,6 @@ struct ManageAddressesView: View {
     /// Live scan position while discovering, so the actions sheet can count up rather than sit
     /// on a spinner for the half-minute a gap-limit walk takes.
     @State private var discoveryProgress: WalletManager.SpendingDiscoveryProgress?
-
-    /// Authoritative primary index, read live from WalletManager rather than the rows'
-    /// snapshotted `isCurrent` flags - a payment send can rotate the primary while this
-    /// screen's entries are stale, and every isCurrent-dependent decision here (the star,
-    /// the sort, Set as Primary / Hide menu items) must follow the rotation immediately.
-    /// WalletManager republishes `currentWallet` on rotation, so this recomputes right away.
-    private var primaryIndex: Int {
-        walletManager.currentSpendingAddressIndex
-    }
 
     /// The spending rows shown: everything not hidden. (A receive address waiting for its first
     /// payment is hidden until it gets one: `WalletManager.hideWaitingReceiveAddress`.)
@@ -127,6 +120,10 @@ struct ManageAddressesView: View {
             }
         }
         .onAppear { receiveNotifier.reloadSpendingSwitchForCurrentWallet() }
+        // On screen: on Wallet's stack nothing else says this screen is covered, so coin activity
+        // reloaded it over the network under other screens. `.task` reloads on every appear
+        // (audit 2026-12-10-2 M7).
+        .onScreenPresence(appear: { onScreen = true }, disappear: { onScreen = false })
         // a route elsewhere closes these (audit 2026-12-08-4 M7)
         .closesOnRoute { showVisibilityManager = false; qrTarget = nil; sendTarget = nil; showChattingSend = false; showChattingReceive = false; sendToChattingTarget = nil }
         .sheet(isPresented: $showVisibilityManager, onDismiss: {
@@ -144,11 +141,18 @@ struct ManageAddressesView: View {
         // Live own-address receive detected (AddressActivityNotifier) - refresh balances so
         // the screen reflects the funds without a manual pull.
         .onReceive(NotificationCenter.default.publisher(for: .ownAddressActivity)) { _ in
+            guard onScreen else { return }
             reloadAfterActivity()
         }
         // Always-post variant: also fires for self-send change (payment rotation,
-        // consolidation) that the notification-gated event above suppresses.
-        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { _ in
+        // consolidation) that the notification-gated event above suppresses. Only coins on this
+        // account's own addresses, never Cold Storage's or a multisig's (M7).
+        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { note in
+            guard onScreen else { return }
+            if let posted = note.userInfo?[AddressActivityNotifier.utxoActivityAddressesKey] as? [String] {
+                let listed = Set(entries.map { $0.address.lowercased() })
+                guard posted.contains(where: { listed.contains($0.lowercased()) || walletManager.isOwnHotAddress($0) }) else { return }
+            }
             reloadAfterActivity()
         }
         // Primary pointer rotated (post-send rotation or Set as Primary elsewhere) - the rows
@@ -159,17 +163,8 @@ struct ManageAddressesView: View {
             reloadAfterActivity()
         }
         .toast(message: toastMessage)
-        .alert(
-            "Something Went Wrong",
-            isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(errorMessage ?? "")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Something Went Wrong", $errorMessage)
         .sheet(item: $qrTarget) { entry in
             SpendingAddressQRView(entry: entry)
         }
@@ -1131,7 +1126,7 @@ struct ManagedAddressCard<Accessory: View, Detail: View, Destination: View>: Vie
                 HStack(spacing: 4) {
                     Spacer()
                     Text("Tap to View History")
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                     Spacer()
                 }
@@ -1389,6 +1384,15 @@ struct SpendingAddressWithdrawView: View {
 
     private var usedMax: Bool { maxSetAmount != nil && maxSetAmount == amountInput }
     @State private var customExtraFeeSompi: UInt64?
+    /// A speed picked: it drops any custom fee, even when it's the speed already lit (audit 2026-12-10-4 M11).
+    private var feeTierBinding: Binding<WithdrawFeeTier> {
+        Binding(get: { feeTier }, set: { tier in
+            customExtraFeeSompi = nil
+            isEditingFee = false
+            feeTier = tier
+            if isCompoundMode || usedMax { setMaxAmount() }
+        })
+    }
     @State private var isEditingFee = false
     @State private var customFeeText = ""
     /// The fee editor (the fee row's Edit) is on screen in place of the review.
@@ -1451,9 +1455,12 @@ struct SpendingAddressWithdrawView: View {
                     // The send flow's fee editor: the whole fee on the keypad, Confirm back here.
                     SendFeeEditorScreen(draft: $feeDraft, minimumSompi: normalFeeSompi,
                                         onCancel: { showFeeEditor(false) }) { typed in
-                        if let normalFeeSompi {
-                            customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
+                        // past 1 KAS it asks first; Cancel keeps the fee it had (audit 2026-12-10-6 MO4)
+                        if typed > MessageFeeLimit.maxSompi {
+                            pendingHighFee = typed
+                            return
                         }
+                        applyTypedFee(typed)
                         showFeeEditor(false)
                     }
                     .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .trailing)))
@@ -1463,10 +1470,28 @@ struct SpendingAddressWithdrawView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .highFeeQuestion(isPresented: pendingHighFee != nil,
+                             note: AppLocalization.string("This is much more than the network needs."),
+                             onUse: {
+                                 if let typed = pendingHighFee {
+                                     applyTypedFee(typed)
+                                     if editingFee { showFeeEditor(false) }
+                                 }
+                                 pendingHighFee = nil
+                             },
+                             onCancel: { pendingHighFee = nil })
         }
         .interactiveDismissDisabled()
         // a route may close it until something is going out (audit 2026-12-08-5 M2)
         .idleSendSheet(busy: isSending)
+    }
+
+    /// A typed fee past 1 KAS, waiting for "Use a High Fee?" (audit 2026-12-10-6 MO4).
+    @State private var pendingHighFee: UInt64?
+
+    private func applyTypedFee(_ typed: UInt64) {
+        guard let normalFeeSompi else { return }
+        customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
     }
 
     private func showFeeEditor(_ show: Bool) {
@@ -1573,7 +1598,7 @@ struct SpendingAddressWithdrawView: View {
                     .accessibilityHint(Text("Choose which spending address to send from"))
 
                     SendFeeControls(
-                        feeTier: $feeTier,
+                        feeTier: feeTierBinding,
                         isEditingFee: $isEditingFee,
                         customFeeText: $customFeeText,
                         isEstimatingFee: isEstimatingFee,
@@ -1582,7 +1607,9 @@ struct SpendingAddressWithdrawView: View {
                         onCommit: commitCustomFee,
                         coinControlSummary: coinControlSummary(manualUtxos),
                         onCoinControl: { showCoinControl = true },
-                        onEditFee: { showFeeEditor(true) }
+                        onEditFee: { showFeeEditor(true) },
+                        // a custom fee lights no speed (audit 2026-12-10-4 M11)
+                        isCustomFee: customExtraFeeSompi != nil
                     )
 
                     if let message = errorMessage ?? feeError {
@@ -1617,11 +1644,7 @@ struct SpendingAddressWithdrawView: View {
             }
             // The recipient card only shows the lookup; this screen runs it.
             .onChange(of: addressInput) { handleInputChange($0) }
-            .onChange(of: feeTier) { _ in
-                customExtraFeeSompi = nil
-                isEditingFee = false
-                if isCompoundMode || usedMax { setMaxAmount() }
-            }
+            // a speed is applied by `feeTierBinding`, never an onChange (audit 2026-12-10-4 M11)
             .onChange(of: customExtraFeeSompi) { _ in
                 // Compound and Max send everything: the amount is what's left after the fee
                 if isCompoundMode || usedMax { setMaxAmount() }
@@ -1880,8 +1903,13 @@ struct SpendingAddressWithdrawView: View {
     /// withdraw flow's identical behavior.
     private func commitCustomFee() {
         defer { isEditingFee = false }
-        guard let normalFeeSompi, let totalSompi = KaspaUnit.sompi(fromUserText: customFeeText) else { return }
-        customExtraFeeSompi = totalSompi > normalFeeSompi ? totalSompi - normalFeeSompi : 0
+        guard normalFeeSompi != nil, let totalSompi = KaspaUnit.sompi(fromUserText: customFeeText) else { return }
+        // past 1 KAS it asks first (audit 2026-12-10-6 MO4)
+        if totalSompi > MessageFeeLimit.maxSompi {
+            pendingHighFee = totalSompi
+            return
+        }
+        applyTypedFee(totalSompi)
     }
 
     private func send() {
@@ -2132,10 +2160,12 @@ private struct SpendingAddressPrivateKeyView: View {
             [["public.utf8-plain-text": value]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
-        let copiedValue = value
+        // cleared only if nothing was copied since, judged by the change count: reading the clipboard
+        // would read what another app put there (audit 2026-12-10-4 L4)
+        let copiedChange = UIPasteboard.general.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-            if UIPasteboard.general.string == copiedValue {
-                UIPasteboard.general.string = ""
+            if UIPasteboard.general.changeCount == copiedChange {
+                UIPasteboard.general.items = []
             }
         }
     }
@@ -2210,8 +2240,13 @@ struct SpendingAddressTransactionHistoryView: View {
     @State private var showCompoundSheet = false
     @State private var showPrivateKeySheet = false
     @State private var utxoLabels: [String: String] = [:]
+    /// The coin being renamed in its row (audit 2026-12-10-6 UI4: in place, never a pop-up).
     @State private var renamingUtxo: UTXO?
     @State private var renameUtxoText = ""
+    @FocusState private var utxoNameFocused: Bool
+    /// The coin whose rename field held the keyboard: only its losing focus ends a rename, so starting another coin's
+    /// (which takes the first field away) leaves the new one open (audit 2026-12-10-7).
+    @State private var utxoFocusKey: String?
 
     private func outpointKey(_ utxo: UTXO) -> String {
         "\(utxo.outpoint.transactionId):\(utxo.outpoint.index)"
@@ -2340,23 +2375,13 @@ struct SpendingAddressTransactionHistoryView: View {
         .sheet(isPresented: $showPrivateKeySheet) {
             SpendingAddressPrivateKeyView(entry: entry)
         }
-        .alert(
-            "Rename UTXO",
-            isPresented: Binding(
-                get: { renamingUtxo != nil },
-                set: { if !$0 { renamingUtxo = nil } }
-            )
-        ) {
-            TextField("Name", text: $renameUtxoText)
-            Button("Save") {
-                if let renamingUtxo {
-                    WalletManager.shared.setSpendingUtxoLabel(address: entry.address, outpointKey: outpointKey(renamingUtxo), label: renameUtxoText)
-                    utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: entry.address)
-                }
-                renamingUtxo = nil
-            }
-            Button("Cancel", role: .cancel) {
-                renamingUtxo = nil
+        // the keyboard going away (Done, return, a tap elsewhere) ends a coin's rename
+        .onChange(of: utxoNameFocused) { focused in
+            if focused {
+                utxoFocusKey = renamingUtxo.map { outpointKey($0) }
+            } else if let held = utxoFocusKey {
+                utxoFocusKey = nil
+                if renamingUtxo.map({ outpointKey($0) }) == held { finishUtxoRename() }
             }
         }
         .task {
@@ -2478,13 +2503,27 @@ struct SpendingAddressTransactionHistoryView: View {
         }
     }
 
+    /// Saved once, when the rename ends (an empty name clears the label).
+    private func finishUtxoRename() {
+        guard let utxo = renamingUtxo else { return }
+        renamingUtxo = nil
+        WalletManager.shared.setSpendingUtxoLabel(address: entry.address, outpointKey: outpointKey(utxo), label: renameUtxoText)
+        utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: entry.address)
+    }
+
     private func utxoRow(_ utxo: UTXO) -> some View {
-        HStack(spacing: 12) {
+        let isRenaming = renamingUtxo.map { outpointKey($0) } == outpointKey(utxo)
+        return HStack(spacing: 12) {
             Image(systemName: utxo.isCoinbase ? "cube.fill" : "circle.grid.2x2.fill")
                 .font(.title2)
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                if let label = utxoLabels[outpointKey(utxo)], !label.isEmpty {
+                if isRenaming {
+                    InlineRenameField(placeholder: AppLocalization.string("Name"), draft: $renameUtxoText,
+                                      focused: $utxoNameFocused, font: .caption.weight(.bold)) {
+                        utxoNameFocused = false
+                    }
+                } else if let label = utxoLabels[outpointKey(utxo)], !label.isEmpty {
                     Text(label)
                         .font(.caption)
                         .fontWeight(.bold)
@@ -2507,16 +2546,26 @@ struct SpendingAddressTransactionHistoryView: View {
                     .foregroundColor(.secondary)
             }
             Button {
+                if isRenaming {
+                    utxoNameFocused = false
+                    // ended here too: a field that never took the keyboard has no focus to lose
+                    finishUtxoRename()
+                    return
+                }
+                // another coin's rename ends (and saves) first
+                finishUtxoRename()
                 renameUtxoText = utxoLabels[outpointKey(utxo)] ?? ""
                 renamingUtxo = utxo
+                // a turn later: the field doesn't exist yet on this tap
+                DispatchQueue.main.async { utxoNameFocused = true }
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: isRenaming ? "checkmark" : "pencil")
                     .foregroundColor(.accentColor)
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text("Rename"))
+            .accessibilityLabel(Text(isRenaming ? "Done" : "Rename"))
         }
         .padding(.vertical, 4)
     }
@@ -2683,7 +2732,7 @@ struct SpendingAddressTransactionHistoryView: View {
 
     private func openInExplorer(_ tx: KaspaFullTransactionResponse) {
         guard let url = settingsViewModel.settings.kaspaExplorer.txURL(for: tx.transactionId) else { return }
-        UIApplication.shared.open(url)
+        KaChatLinkRouter.openAnywhere(url)
     }
 }
 
@@ -2716,12 +2765,13 @@ private struct SpendingAddressVisibilityView: View {
             }
             .navigationTitle("Address Visibility")
             .navigationBarTitleDisplayMode(.inline)
-            .alert("Hide All Addresses?", isPresented: $showHideAllConfirm) {
-                Button("Hide All", role: .destructive) { hideAll() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total.")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelQuestion("Hide All Addresses?",
+                           note: "Manage Addresses starts over with only your chatting address. Nothing is lost: bring any address back here, and its Kaspa still counts in your total.",
+                           isPresented: $showHideAllConfirm, choices: [
+                               .init(title: "Hide All", icon: "eye.slash", isDestructive: true) { hideAll() },
+                               .init(title: "Cancel", icon: "xmark"),
+                           ])
             // the app's panel, never a system alert (audit 2026-12-08-5 L40)
             .panelNotice("Some Addresses Stay Shown", Binding(
                 get: { showHideAllKusdtNote ? AppLocalization.string("K couldn't check your kUSDT balances, so addresses that may hold kUSDT stay on the list. Try Hide All again once you're connected.") : nil },
@@ -2785,7 +2835,7 @@ private struct SpendingAddressVisibilityView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -2796,7 +2846,7 @@ private struct SpendingAddressVisibilityView: View {
                     .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                            .stroke(KPalette.hairline, lineWidth: 0.8)
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -2960,7 +3010,7 @@ private struct AddressVisibilityChainList: View {
             Button {
                 page = max(0, page - 1)
             } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -2974,7 +3024,7 @@ private struct AddressVisibilityChainList: View {
             Button {
                 page += 1
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -3164,7 +3214,7 @@ enum AddressHistoryMemory {
 extension View {
     /// A tapped transaction in an address's history (the Chatting Address, Manage Addresses, Cold
     /// Storage, multisig): Open in Explorer and Add to Portfolio, in the app's panel (2026-12-05; the
-    /// half sheet `TransactionActionsSheet` before). Put it on the page, over everything. `row` says what
+    /// half sheet before). Put it on the page, over everything. `row` says what
     /// the row shows (`TransactionActionsPanel.Row`): Add to Portfolio takes the row's own amount.
     func transactionActionsPanel(
         _ target: Binding<KaspaFullTransactionResponse?>,
@@ -3195,7 +3245,7 @@ extension View {
     }
 }
 
-/// What `transactionActionsPanel` says over its choices, as `TransactionActionsSheet` did.
+/// What `transactionActionsPanel` says over its choices, as the half sheet before it did.
 enum TransactionActionsPanel {
     /// What a history row says: the amount it shows, or that it only moved between the wallet's own
     /// addresses. Unread, it's read from the transaction alone.

@@ -85,6 +85,10 @@ struct ChatDetailView: View {
     @ObservedObject private var giftCards = GiftRequestCards.shared
     /// Your own gift request's countdown, on its message in this chat.
     @ObservedObject private var giftCountdown = GiftRequestCountdown.shared
+    /// Incoming messages shown before their sender was checked: each bubble gets its tag as a value
+    /// (audit 2026-12-10-7). Publishes only the open chat's rows, at most once a second and only when
+    /// they changed (audit 2026-12-10-7 review).
+    @ObservedObject private var senderChecks = UnverifiedSenders.shared
     /// The request a Send a Gift opened the Send KAS sheet for: marked Gifted once that payment goes out.
     @State private var giftingRequestId: String?
     @StateObject private var fiatAmountState = KaspaFiatAmountState()
@@ -265,7 +269,15 @@ struct ChatDetailView: View {
         /// one row, its earliest part; the other parts are left out of `messages`.
         var voiceGroups = VoicePartGrouping.Result<ChatMessage>()
         var voiceGroupsVersion: Int?
+        /// The chat's messages by txId, for reply quotes: built on the first quote drawn after a
+        /// change (audit 2026-12-10-3 M2).
+        var byTxId: [String: ChatMessage] = [:]
+        var byTxIdVersion: Int?
+        /// Originals already asked of the store (`ChatService.loadStoredOriginal`).
+        var storeLookups = Set<String>()
     }
+    /// Moves when a quoted original was found in the store, to draw its quote again.
+    @State private var replyOriginalStoreTick = 0
     @State private var derivedCache = DerivedMessagesCache()
     @State private var hasOutgoingHandshakeMessage = false
     @State private var hasIncomingHandshakeMessage = false
@@ -405,6 +417,9 @@ struct ChatDetailView: View {
     @State private var paymentFrom: SendSource = .chatting
     /// The From address's balance (the amount's Available), loaded by the sheet.
     @State private var paymentFromBalanceSompi: UInt64?
+    /// The From balance couldn't be read from a node: said so with Try Again, never a spinner for good (audit 2026-12-10-4 L5).
+    @State private var paymentFromBalanceFailed = false
+    @State private var paymentFromBalanceRetry = 0
     /// The From step's Choose an Address is on (its list shows), before or after a pick.
     @State private var paymentChoosingFrom = false
     /// Fee speed and a custom fee, and coin control - the same controls as every Send Kaspa
@@ -474,6 +489,11 @@ struct ChatDetailView: View {
         return nextcloudPhotoRequested ? .any(of: [.images, .videos]) : .images
     }
     @State private var nextcloudVoiceRequested = false
+    /// A "via Nextcloud" voice note whose upload failed: it stays in the composer with this
+    /// error, Retry Upload and "Send the first … on chain" (audit 2026-12-10-5 M10).
+    @State private var nextcloudVoiceFailure: String?
+    /// "Send the first … on chain" was picked for that note.
+    @State private var voiceOnChainChosen = false
     @State private var showNextcloudPicker = false
     /// The + panel's Send > Kaspa Gift: a gift's own steps, ending on its QR code and link (owner, 2026-12-07).
     @State private var showGiftSheet = false
@@ -500,6 +520,9 @@ struct ChatDetailView: View {
     /// The pending photo compressed for each tier, as the sheet works it out; and for which image.
     @State private var photoTierData: [PhotoTier: Data] = [:]
     @State private var photoTierImageID: ObjectIdentifier?
+    /// The photo couldn't be made small enough for any quality: the fee pill says so and stops waiting; remove the photo
+    /// or tap its quality to try again (audit 2026-12-10-6 B8).
+    @State private var photoTierFailed = false
     @State private var photoTierTask: Task<Void, Never>?
     /// The pending photo or video's Nextcloud upload, running while it waits in the composer
     /// (see `startNextcloudUpload`). Nil for an on-chain photo.
@@ -639,7 +662,7 @@ struct ChatDetailView: View {
     }
 
     /// An empty bot chat, on an account with Kaspa to send a message with.
-    private var shouldShowBotPrompt: Bool {
+    private func shouldShowBotPrompt(_ conversation: Conversation?) -> Bool {
         KaChatBot.isBot(contact.address)
             && hasPerformedInitialSetup
             && (conversation?.messages.isEmpty ?? true)
@@ -863,7 +886,11 @@ struct ChatDetailView: View {
     /// The screen and its sheets. Split from `body`, whose single modifier chain got too long for
     /// the type checker.
     private var chatScreenCore: some View {
-        ZStack {
+        // looked up once per pass, not at each read: `conversation` is a search of every chat (audit 2026-12-10 L9)
+        let shownConversation = conversation
+        let showsRequest = shownConversation.map { chatService.isMessageRequest($0) } ?? false
+        let showsBotPrompt = shouldShowBotPrompt(shownConversation)
+        return ZStack {
             // Messages
             ScrollViewReader { proxy in
                 ScrollView {
@@ -971,7 +998,7 @@ struct ChatDetailView: View {
                     .defaultScrollAnchorCompat(!initialViewportPositioned || isGrowingHistoryWindow ? .bottom : .top)
                     .opacity(initialViewportPositioned ? 1 : 0)
                     .overlay {
-                        if shouldShowBotPrompt {
+                        if showsBotPrompt {
                             botPrompt
                         }
                     }
@@ -999,7 +1026,7 @@ struct ChatDetailView: View {
                             .padding(.bottom, 2)
                             // Nothing on the Chatting Address (owner, 2026-12-05): a slim banner under
                             // the header, never a card over the chat; it stays while its Buy flow or QR is open
-                            if !isRequest, isChattingBalanceZero || buyKaspaFlow.isOpen || fundingQR.isOpen {
+                            if !showsRequest, isChattingBalanceZero || buyKaspaFlow.isOpen || fundingQR.isOpen {
                                 ChatFundingBanner()
                                     .transition(.move(edge: .top).combined(with: .opacity))
                             }
@@ -1013,7 +1040,7 @@ struct ChatDetailView: View {
                         // device - this is the mechanism SwiftUI itself uses for keyboard
                         // avoidance, so there's no custom math to get wrong.
                         VStack(spacing: 0) {
-                            if isRequest {
+                            if showsRequest {
                                 // Someone wrote first: read it all, then Accept or Reject.
                                 messageRequestBar
                             } else {
@@ -1210,7 +1237,7 @@ struct ChatDetailView: View {
         // tap opens this chat BEFORE the conversation has loaded (cold start / mid-catch-up),
         // leaving the badge stuck. Whenever unread is nonzero while this chat is open, clear
         // it - covers late loads, catch-up bumps, and store reloads alike.
-        .onChange(of: conversation?.unreadCount ?? 0) { count in
+        .onChange(of: shownConversation?.unreadCount ?? 0) { count in
             // DEBOUNCED: catch-up sync can bump unread once per arriving message - marking
             // read per bump (store fetch + read-status write + notification sweep each
             // time) stormed the main thread into a ~1min hang on resume. One mark after the
@@ -1309,20 +1336,18 @@ struct ChatDetailView: View {
                 }
             }
         }
-        .alert(
-            deleteMessagesAlertTitle,
-            isPresented: $showDeleteMessagesConfirmation
-        ) {
-            Button("Delete", role: .destructive) {
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        .panelQuestion(deleteMessagesAlertTitle,
+                       note: "This only deletes the message from this device - the recipient still has their own copy, and the encrypted transaction remains permanently on the Kaspa blockchain, visible to anyone but unreadable without your keys. This cannot be undone.",
+                       isPresented: $showDeleteMessagesConfirmation, choices: [
+            .init(title: "Delete", icon: "trash", isDestructive: true) {
                 // A long voice note goes with every part.
                 chatService.deleteMessages(expandedForVoiceNotes(selectedMessageIDs), from: contact)
                 isSelectingMessages = false
                 selectedMessageIDs = []
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This only deletes the message from this device - the recipient still has their own copy, and the encrypted transaction remains permanently on the Kaspa blockchain, visible to anyone but unreadable without your keys. This cannot be undone.")
-        }
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
         // a Message Requests chat's Send a Gift: the full-height sheet, as before (audit 2026-12-08 M10)
         .sheet(isPresented: Binding(get: { showPaymentSheet && paymentInFullSheet }, set: { if !$0 { showPaymentSheet = false } }),
                onDismiss: {
@@ -1332,6 +1357,8 @@ struct ChatDetailView: View {
                    if let address = acceptAfterFullSheet {
                        acceptAfterFullSheet = nil
                        chatService.acceptChat(address)
+                       // opened from Message Requests: on to the chat in Chats, as Accept does (audit 2026-12-10-4 L5)
+                       requestAccepted?(address)
                    }
                }) {
             paymentSheet
@@ -1363,6 +1390,7 @@ struct ChatDetailView: View {
         .closesOnRoute {
             dollarSendToken = nil; paymentDetailMessage = nil; reactionsSheetTarget = nil; showChatInfo = false
             emojiPickerTarget = nil; showCamera = false; showNextcloudPicker = false; showGiftSheet = false
+            showPhotoPickerFromMenu = false  // the menu's Photos picker too (audit 2026-12-10-2 M6)
             if paymentInFullSheet, !isSendingPayment { showPaymentSheet = false }
         }
         .sheet(item: $dollarSendToken) { token in
@@ -1413,22 +1441,8 @@ struct ChatDetailView: View {
 
     var body: some View {
         chatScreenCore
-        .alert("Failed to Send", isPresented: .constant(error != nil)) {
-            Button("OK") { error = nil }
-        } message: {
-            if let error = error {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(verbatim: AppLocalization.string(error))
-                        .font(.body)
-
-                    if shouldShowRetryHint(for: error) {
-                        Text("Please check your network connection and try again.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                }
-            }
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Failed to Send", sendErrorNotice)
         // the app's panel, never a system alert (audit 2026-12-08-4 L28)
         .feeTooHighNotice(isPresented: $showFeeTooHigh)
         .highFeeQuestion(isPresented: pendingHighFeeSompi != nil, note: KaspaUnit.label(String(format: AppLocalization.string("%@ KAS is much more than the network needs to send a message."), locale: AppLocalization.locale, formatKasExact(pendingHighFeeSompi ?? 0))),
@@ -1515,17 +1529,20 @@ struct ChatDetailView: View {
             }
         }
         // As the chats change, not after the redraw that brings it: each change drew the chat twice.
+        // The one trigger for a rebuild once laid out (audit 2026-12-10 L9: the onChange below scheduled it a second
+        // time). A chat swapped in place rebuilds itself at once.
         .onReceive(chatService.$conversations) { changed in
-            guard initialLayoutReady, let now = changed.first(where: { $0.contact.address == contact.address })?.messages,
-                  now != conversation?.messages else { return }
-            scheduleMessageSnapshotRebuild(from: now)
+            guard initialLayoutReady else { return }
+            let now = changed.first(where: { $0.contact.address == contact.address })?.messages
+            guard now != conversation?.messages else { return }
+            scheduleMessageSnapshotRebuild(from: now ?? [])
         }
-        .onChange(of: conversation?.messages) { _ in
+        // Only until the first layout; after it the value is a constant nil, so no message list is compared per pass.
+        .onChange(of: initialLayoutReady ? nil : conversation?.messages) { _ in
+            guard !initialLayoutReady else { return }
             scheduleMessageSnapshotRebuild()
-            if !initialLayoutReady {
-                configureInitialMessageWindow()
-                initialLayoutReady = true
-            }
+            configureInitialMessageWindow()
+            initialLayoutReady = true
         }
         // Extracted, like the group screen's: inline, this closure inside an already-long
         // modifier chain is the kind of expression the type checker gives up on.
@@ -1854,7 +1871,7 @@ struct ChatDetailView: View {
                         .fill(.regularMaterial)
                         .overlay(
                             Circle()
-                                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                                .stroke(KPalette.hairline, lineWidth: 0.8)
                         )
                         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
                         .frame(width: 36, height: 36)
@@ -1867,7 +1884,7 @@ struct ChatDetailView: View {
                     if newMessagesWhileScrolledUp > 0 {
                         Text("\(min(newMessagesWhileScrolledUp, 99))")
                             .font(.scaled(size: 11, weight: .bold))
-                            .foregroundColor(.white)
+                            .foregroundColor(.black) // black on the accent (audit 2026-12-10-6 UI3)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
                             .background(Capsule().fill(Color.accentColor))
@@ -1875,6 +1892,11 @@ struct ChatDetailView: View {
                     }
                 }
             }
+            // named for VoiceOver, with what came in meanwhile (audit 2026-12-10-3 L11)
+            .accessibilityLabel(AppLocalization.string("Go to the newest message"))
+            .accessibilityValue(newMessagesWhileScrolledUp > 0
+                ? String(format: AppLocalization.string("%lld unread"), Int64(min(newMessagesWhileScrolledUp, 99)))
+                : "")
             .padding(.trailing, 12)
             // Base 76pt clears the composer alone; when a reply is active, the
             // reply banner sits above the composer too, so its live-measured
@@ -2483,8 +2505,17 @@ struct ChatDetailView: View {
         Task {
             defer { try? FileManager.default.removeItem(at: fileURL) }
             let data: Data
+            let ext: String
+            let contentType: String
             do {
-                data = try await Task.detached { try Data(contentsOf: fileURL) }.value
+                // its location and other metadata out first: the share link is public (audit 2026-12-10-4 M5)
+                guard let clean = await MediaLocationStrip.videoWithoutLocation(fileURL) else { throw CocoaError(.fileReadUnknown) }
+                defer { try? FileManager.default.removeItem(at: clean.url) }
+                let cleanURL = clean.url
+                data = try await Task.detached { try Data(contentsOf: cleanURL) }.value
+                // the name and type of the file as cleaned, not as picked (audit 2026-12-10-5 L1)
+                ext = clean.ext
+                contentType = clean.contentType
             } catch {
                 await MainActor.run {
                     nextcloudPhotoRequested = false
@@ -2493,8 +2524,6 @@ struct ChatDetailView: View {
                 return
             }
             let thumbnail = await VideoThumbnail.image(for: fileURL)
-            let ext = fileURL.pathExtension.isEmpty ? "mov" : fileURL.pathExtension.lowercased()
-            let contentType = ext == "mp4" ? "video/mp4" : "video/quicktime"
             let filename = "video_\(Self.mediaTimestampFormatter.string(from: Date())).\(ext)"
             await MainActor.run {
                 guard contact.address == picked, canAcceptImageAttachment else { return }
@@ -2528,7 +2557,22 @@ struct ChatDetailView: View {
         let staged = NextcloudStagedMedia(kind: kind)
         nextcloudStaged = staged
         nextcloudUploadTask = Task {
+            // a GIF whose location couldn't be removed: not uploaded, and said so (audit 2026-12-10-5 L1)
+            var gifNotCleaned = false
             do {
+                // a photo's GPS out before it goes to a public link (M5); a video was cleaned when staged
+                var data = data, filename = filename, contentType = contentType
+                if kind == .image {
+                    let (raw, name, type) = (data, filename, contentType)
+                    guard let clean = await Task.detached(priority: .userInitiated, operation: {
+                        MediaLocationStrip.shareablePhoto(raw, filename: name, contentType: type)
+                    }).value else {
+                        gifNotCleaned = MediaLocationStrip.isGIF(raw)
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                    try Task.checkCancellation()
+                    (data, filename, contentType) = (clean.data, clean.filename, clean.contentType)
+                }
                 let shareURL = try await NextcloudService.shared.uploadMediaAndShare(
                     data: data,
                     filename: filename,
@@ -2552,7 +2596,10 @@ struct ChatDetailView: View {
                         nextcloudStaged?.phase = .failed
                         nextcloudPhotoRequested = false
                         schedulePhotoFeeEstimate()
-                        showToast("Nextcloud upload failed. Send puts the photo on chain instead.", style: .error)
+                        showToast(gifNotCleaned
+                                  ? AppLocalization.string("This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead.")
+                                  : AppLocalization.string("Nextcloud upload failed. Send puts the photo on chain instead."),
+                                  style: .error)
                     }
                 }
             }
@@ -2677,7 +2724,7 @@ struct ChatDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
                         .lineLimit(1)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(.secondary.opacity(0.6))
                 }
@@ -3301,6 +3348,11 @@ struct ChatDetailView: View {
                     .background(glassBackground(cornerRadius: 20))
                 }
             case .audio:
+                VStack(spacing: 8) {
+                if let failure = nextcloudVoiceFailure, !isSending, !isRecording, !isEncodingAudio,
+                   recordedAudioURL != nil {
+                    nextcloudVoiceFailureNote(failure)
+                }
                 HStack {
                     if isRecording {
                         // A ring that fills toward the limit (2:50 on chain, 5:00 via Nextcloud).
@@ -3371,8 +3423,51 @@ struct ChatDetailView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(glassBackground(cornerRadius: 20))
+                }
             }
         }
+    }
+
+    /// How much of the note "Send the first … on chain" sends: the one part encoded for it.
+    private var voiceOnChainFallbackLength: String {
+        formatDuration(min(recordingDuration, voicePolicy.partSeconds))
+    }
+
+    /// A failed Nextcloud upload of a voice note: what went wrong, Retry Upload, and the on-chain
+    /// choice with how much of the note it keeps (audit 2026-12-10-5 M10).
+    private func nextcloudVoiceFailureNote(_ failure: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nextcloud upload failed.")
+                .font(.subheadline.weight(.semibold))
+            Text(failure)
+                .font(.caption)
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button {
+                    Task { await sendAudioAsync() }
+                } label: {
+                    Text("Retry Upload")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                Button {
+                    voiceOnChainChosen = true
+                    Task { await sendAudioAsync() }
+                } label: {
+                    Text(String(format: AppLocalization.string("Send the first %@ on chain"), voiceOnChainFallbackLength))
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(glassBackground(cornerRadius: 16))
     }
 
     private func pendingPhotoRow(_ image: UIImage) -> some View {
@@ -3694,7 +3789,7 @@ struct ChatDetailView: View {
                         .font(.headline)
                         .multilineTextAlignment(.center)
                 }
-                Text(verbatim: message.timestamp.formatted(date: .abbreviated, time: .shortened))
+                Text(verbatim: message.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale)))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -3708,7 +3803,7 @@ struct ChatDetailView: View {
                     systemImage: "safari"
                 ) {
                     paymentDetailMessage = nil
-                    UIApplication.shared.open(explorerURL)
+                    KaChatLinkRouter.openAnywhere(explorerURL)
                 }
                 ActionSheetRow(
                     title: "Copy Transaction ID",
@@ -4148,14 +4243,19 @@ struct ChatDetailView: View {
             .frame(width: 0, height: 0)
         // the From address's balance: the amount's Available and its check
             // only while a payment is in progress: every chat open read the coins (audit 2026-12-08 L11)
-            .task(id: "\(paymentFrom.address ?? "")|\(paymentFlowActive)") {
+            .task(id: "\(paymentFrom.address ?? "")|\(paymentFlowActive)|\(paymentFromBalanceRetry)") {
                 guard paymentFlowActive else { return }
                 paymentFromBalanceSompi = nil
+                paymentFromBalanceFailed = false
                 guard let address = paymentFrom.address else { return }
                 // A failed read says nothing about the balance: left unknown, not shown as 0; nor does an empty answer from the
                 // REST API alone (audit 2026-12-08-5 L37)
                 let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address])
-                guard !Task.isCancelled, let read, !(read.fromRest && read.utxos.isEmpty) else { return }
+                guard !Task.isCancelled else { return }
+                guard let read, !(read.fromRest && read.utxos.isEmpty) else {
+                    paymentFromBalanceFailed = true
+                    return
+                }
                 paymentFromBalanceSompi = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             }
             .onChange(of: paymentFeeTier) { _ in
@@ -4334,7 +4434,11 @@ struct ChatDetailView: View {
         if typed != paymentNote { stagedMemoChanged(typed, now: true); return }
         guard paymentAmountSompi > 0, !isEstimatingPaymentFee, !isEstimatingPaymentMax, paymentFeeError == nil,
               paymentTotalFeeSompi != nil else {
-            if let paymentFeeError { showToast(paymentFeeError, style: .error) }
+            // a failed estimate is worked out again, else this card could never be sent (audit 2026-12-10-4 M10)
+            if let paymentFeeError {
+                showToast(paymentFeeError, style: .error)
+                if !isEstimatingPaymentFee { schedulePaymentFee(for: amountText) }
+            }
             return
         }
         isMessageFocused = false
@@ -4494,6 +4598,10 @@ struct ChatDetailView: View {
                         Text(message)
                             .font(.footnote)
                             .foregroundColor(.red)
+                        // M10
+                        Button("Try Again") { schedulePaymentFee(for: amountText) }
+                            .font(.footnote.weight(.semibold))
+                            .disabled(isEstimatingPaymentFee)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -4576,12 +4684,20 @@ struct ChatDetailView: View {
                             if let balance = paymentFromBalanceSompi {
                                 Text(verbatim: "\(KaspaUnit.plain(balance)) \(KaspaUnit.symbol)")
                                     .font(.subheadline.monospacedDigit().weight(.semibold))
+                            } else if paymentFromBalanceFailed {
+                                Button("Try Again") { paymentFromBalanceRetry &+= 1 }
+                                    .font(.subheadline.weight(.semibold))
                             } else {
                                 ProgressView().controlSize(.small)
                             }
                         }
                         .padding(14)
                         .background(sendKaspaGlass(cornerRadius: 16))
+                        if paymentFromBalanceFailed {
+                            Text(verbatim: ChatService.noNodeAnsweredMessage)
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -4629,16 +4745,6 @@ struct ChatDetailView: View {
         guard let balance = paymentFromBalanceSompi else { return nil }
         return KaspaUnit.label(String(format: AppLocalization.string("Available: %@ KAS"),
                                       locale: AppLocalization.locale, KaspaUnit.plain(balance)))
-    }
-
-    /// "To <this chat>", so the From and amount steps say where it is going.
-    private var paymentRecipientChip: some View {
-        SendStepChip(label: "To", value: contactsManager.displayName(for: contact))
-    }
-
-    /// "From Chatting Address" (or the picked address), on the amount step.
-    private var paymentFromChip: some View {
-        SendStepChip(label: "From", value: paymentSourceTitle)
     }
 
     // MARK: Step 3 - Review
@@ -4753,10 +4859,21 @@ struct ChatDetailView: View {
                         .font(.footnote)
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)
-                    // A failed estimate holds the swipe: never for good.
-                    if paymentError == nil {
-                        Button("Try Again") { schedulePaymentFee(for: amountText) }
-                            .font(.footnote.weight(.semibold))
+                    // A failed estimate holds the swipe: never for good. An older send error shown above it no
+                    // longer hides Try Again or the estimate's own error (audit 2026-12-10-4 L5).
+                    if let paymentFeeError {
+                        if paymentError != nil, paymentFeeError != paymentError {
+                            Text(paymentFeeError)
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                        }
+                        Button("Try Again") {
+                            paymentError = nil
+                            schedulePaymentFee(for: amountText)
+                        }
+                        .font(.footnote.weight(.semibold))
+                        .disabled(isEstimatingPaymentFee)
                     }
                 } else if let paymentCappedMaxText, paymentCappedMaxText == amountText {
                     // Why Max isn't the whole balance: one transaction spends at most
@@ -5361,6 +5478,16 @@ struct ChatDetailView: View {
         }
     }
 
+    /// "Checking sender…" until settled, then "Sender not verified" if it couldn't be proven, under an
+    /// incoming message shown before its sender was checked, for a day (audit 2026-12-10-7 review). A
+    /// multi-part voice note or photo shows the worst of its parts' tags. Dictionary lookups: cheap
+    /// while scrolling.
+    private func senderCheckTag(for message: ChatMessage, parts: [ChatMessage]? = nil) -> UnverifiedSenders.Tag? {
+        guard !message.isOutgoing, !senderChecks.openChatInfo.isEmpty else { return nil }
+        guard let parts, !parts.isEmpty else { return senderChecks.tag(txId: message.txId) }
+        return parts.compactMap { $0.isOutgoing ? nil : senderChecks.tag(txId: $0.txId) }.max()
+    }
+
     /// The owner's card for a request nobody answered yet.
     private func giftCardWaits(_ card: GiftRequestChat.Card?) -> Bool {
         if case .waiting = card { return true }
@@ -5373,6 +5500,7 @@ struct ChatDetailView: View {
         let edit = chatService.editsByTxId[message.txId]
         let message = edit.map { message.replacingContent(MessageEditCodec.apply($0.text, to: message.content)) } ?? message
         let replyQuote = MessageReplyCodec.parse(message.content)
+        let replyOriginal = replyQuote.flatMap { storedReplyOriginal($0) }
         let senderAddress = message.isOutgoing ? myAddress : contact.address
         let chessEnvelope = ChessCodec.parseAny(MessageReplyCodec.unwrappedText(message.content))
         let chessSummary = chessEnvelope.flatMap { chessSummaryCache[$0.gameId] }
@@ -5410,7 +5538,8 @@ struct ChatDetailView: View {
             onAcceptHandshake: nil,
             onDeclineHandshake: nil,
             replyQuote: replyQuote,
-            replySenderDisplayName: replyQuote.map { replyDisplayName(for: $0.replyToSender) },
+            replySenderDisplayName: replyOriginal?.sender,
+            replyQuotePreview: replyOriginal?.preview,
             // K's own rows (gift requests, notes) are this phone's only: nothing to quote, react to or edit on chain
             // (audit 2026-12-07-3 L6)
             onReply: giftCard == nil ? { chatService.startReplyTo(message, in: contact.address) } : nil,
@@ -5464,7 +5593,8 @@ struct ChatDetailView: View {
             onIgnoreGift: giftCardWaits(giftCard) ? {
                 let id = message.txId
                 withAnimation(.easeOut(duration: 0.2)) { GiftRequestManager.shared.answer(id, .ignored) }
-            } : nil
+            } : nil,
+            senderCheckTag: senderCheckTag(for: bubbleMessage, parts: voiceGroup?.parts)
         )
         let bubble = rawBubble
             .equatable()
@@ -5598,9 +5728,44 @@ struct ChatDetailView: View {
     /// possible senders.
     private func replyDisplayName(for address: String) -> String {
         if address == walletManager.currentWallet?.publicAddress {
-            return "You"
+            return AppLocalization.string("You")
         }
         return contactsManager.displayName(for: address)
+    }
+
+    /// The message a reply quotes, as this chat holds it (with its edit), or nil when it isn't
+    /// loaded. The quote's sender and text come from here, never from the reply's envelope, which
+    /// says whatever its author typed (audit 2026-12-10-3 M2).
+    private func storedReplyOriginal(_ reply: MessageReplyContent) -> (sender: String, preview: String)? {
+        let cache = derivedCache
+        if cache.byTxIdVersion != normalizedMessagesVersion {
+            cache.byTxId = Dictionary(normalizedMessages.map { ($0.txId, $0) }, uniquingKeysWith: { first, _ in first })
+            cache.byTxIdVersion = normalizedMessagesVersion
+        }
+        guard !reply.replyToId.isEmpty else { return nil }
+        _ = replyOriginalStoreTick
+        let address = contact.address
+        let replyToId = reply.replyToId
+        guard let original = cache.byTxId[replyToId]
+                ?? chatService.storedOriginal(replyToId: replyToId, contactAddress: address) else {
+            // not in memory: read the store once, and draw again if it's there
+            if cache.storeLookups.insert(replyToId).inserted {
+                Task { @MainActor in
+                    if await chatService.loadStoredOriginal(replyToId: replyToId, contactAddress: address) != nil {
+                        replyOriginalStoreTick &+= 1
+                    }
+                }
+            }
+            return nil
+        }
+        // A hidden placeholder (sent elsewhere, unreadable) is as good as not loaded: the quote stays
+        // neutral (audit 2026-12-10-4 M6). A payment quotes its readable text, not the stored one.
+        guard !original.isHiddenPlaceholder else { return nil }
+        let content = chatService.editsByTxId[original.txId].map { MessageEditCodec.apply($0.text, to: original.content) }
+            ?? original.readableContent
+        let sender = original.isOutgoing ? AppLocalization.string("You") : contactsManager.displayName(for: contact.address)
+        let preview = String(MessageReplyCodec.previewText(for: content).prefix(MessageReplyCodec.previewMaxLength * 2))
+        return (sender, preview)
     }
 
     /// Long-press > Edit on one of the user's own text bubbles: the composer takes the message's
@@ -6028,6 +6193,8 @@ struct ChatDetailView: View {
                     }
                     self.isEncodingAudio = false
                     self.recordingDuration = 0
+                    self.nextcloudVoiceFailure = nil
+                    self.voiceOnChainChosen = false
                     self.feeEstimateSompi = nil
                     self.recordingFeeSompi = nil
                     self.isEstimatingFee = true
@@ -6085,6 +6252,8 @@ struct ChatDetailView: View {
         isEncodingAudio = false
         recorderDelegate.onFinish = nil
         recordingDuration = 0
+        nextcloudVoiceFailure = nil
+        voiceOnChainChosen = false
         recordingFeeTask?.cancel()
         recordingFeeSompi = nil
         isEstimatingFee = false
@@ -6098,6 +6267,7 @@ struct ChatDetailView: View {
         photoTierTask = nil
         photoTierData = [:]
         photoTierImageID = nil
+        photoTierFailed = false
         nextcloudUploadTask?.cancel()
         nextcloudUploadTask = nil
         nextcloudStaged = nil
@@ -6249,10 +6419,17 @@ struct ChatDetailView: View {
     }
 
     /// The photo's fee at its quality and speed: tap for the speed.
+    /// The photo in the composer now is the one that failed (B8).
+    private var photoPrepFailed: Bool {
+        photoTierFailed && photoTierImageID != nil && photoTierImageID == pendingPhotoImage.map { ObjectIdentifier($0) }
+    }
+
     private var photoFeePill: some View {
         HStack(spacing: 6) {
             if let fee = scaledPhotoFeeSompi {
                 Text(localizedFeeText(fee)).underline()
+            } else if photoPrepFailed {
+                Text("Couldn't prepare this photo.").foregroundColor(.red)
             } else {
                 KaspaUnit.text("fee: -------- KAS")
             }
@@ -6263,7 +6440,8 @@ struct ChatDetailView: View {
         .padding(.vertical, 6)
         .background(glassBackground(cornerRadius: 14))
         .overlay {
-            if scaledPhotoFeeSompi == nil {
+            // no shimmer once it failed: nothing is coming (B8)
+            if scaledPhotoFeeSompi == nil, !photoPrepFailed {
                 FeeShimmerOverlay()
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .allowsHitTesting(false)
@@ -6281,10 +6459,12 @@ struct ChatDetailView: View {
     private func preparePhotoTiers() {
         guard let image = pendingPhotoImage else { return }
         let imageID = ObjectIdentifier(image)
-        guard photoTierImageID != imageID else { return }
+        // a failed photo tries again (its quality pill, B8)
+        guard photoTierImageID != imageID || photoTierFailed else { return }
         photoTierTask?.cancel()
         photoTierImageID = imageID
         photoTierData = [:]
+        photoTierFailed = false
         let budgets = Dictionary(uniqueKeysWithValues: PhotoTier.allCases.map { ($0, $0.maxBytes(forGroup: false)) })
         let gifData = pendingPhotoIsGIF ? pendingPhotoOriginalData : nil
         photoTierTask = Task.detached(priority: .userInitiated) {
@@ -6294,7 +6474,14 @@ struct ChatDetailView: View {
             } else {
                 prepared = try? ImagePrep.prepareJPEGForTiers(image, budgets: Array(budgets.values))
             }
-            guard let results = prepared else { return }
+            guard let results = prepared else {
+                // said on the fee pill, never a shimmer forever (B8)
+                await MainActor.run {
+                    guard photoTierImageID == imageID, !Task.isCancelled else { return }
+                    photoTierFailed = true
+                }
+                return
+            }
             await MainActor.run {
                 guard photoTierImageID == imageID, !Task.isCancelled else { return }
                 var byTier: [PhotoTier: Data] = [:]
@@ -6899,6 +7086,13 @@ struct ChatDetailView: View {
             // another chat's own recording stays
             guard self.contact.address == contact.address else { return }
             if let previewURL = recordedAudioPreviewURL { secureDeleteTempFile(previewURL) }
+            // a note sent on chain after its upload failed still holds its full-length original (M10)
+            if let originalURL = nextcloudOriginalRecordingURL {
+                secureDeleteTempFile(originalURL)
+                nextcloudOriginalRecordingURL = nil
+            }
+            nextcloudVoiceFailure = nil
+            voiceOnChainChosen = false
             discardEncodedAudio()
             recordedAudioURL = nil
             recordedAudioPreviewURL = nil
@@ -6914,7 +7108,6 @@ struct ChatDetailView: View {
         }
 
         let owner = walletManager.currentWallet?.publicAddress
-        let reply = chatService.takeReply(in: contact.address)
         do {
             let payloadData = try Data(contentsOf: url)
             let mime = mimeType(for: url)
@@ -6923,21 +7116,19 @@ struct ChatDetailView: View {
             // the recording and send the public share link instead of the on-chain WebM/Opus
             // envelope. The .m4a re-export matters: the recipient's link-preview audio card
             // streams through AVPlayer, which cannot decode WebM/Opus, so uploading the
-            // envelope bytes verbatim would produce an unplayable card. Any failure falls
-            // back to the on-chain path below, with a toast. An on-chain voice note skips all
-            // of this.
-            if voiceViaNextcloud {
+            // envelope bytes verbatim would produce an unplayable card. A failed upload keeps
+            // the note in the composer with Retry Upload and "Send the first 0:14 on chain"
+            // (audit 2026-12-10-5 M10: it went on chain cut short, without asking). An on-chain
+            // voice note skips all of this.
+            if voiceViaNextcloud, !voiceOnChainChosen {
                 recordingFeeTask?.cancel()
                 isSending = true
+                nextcloudVoiceFailure = nil
                 var shareURL: URL?
                 do {
                     let m4aURL = try await exportRecordingAsM4A(webmData: payloadData)
                     let m4aData = try Data(contentsOf: m4aURL)
                     secureDeleteTempFile(m4aURL)
-                    if let originalURL = nextcloudOriginalRecordingURL {
-                        secureDeleteTempFile(originalURL)
-                        nextcloudOriginalRecordingURL = nil
-                    }
                     let stamp = Self.mediaTimestampFormatter.string(from: Date())
                     let voiceFilename = "voice_\(stamp).m4a"
                     shareURL = try await NextcloudService.shared.uploadMediaAndShare(
@@ -6945,15 +7136,25 @@ struct ChatDetailView: View {
                         filename: voiceFilename,
                         contentType: "audio/mp4"
                     )
+                    // the full-length original goes only once uploaded: Retry Upload needs it (M10)
+                    if let originalURL = nextcloudOriginalRecordingURL {
+                        secureDeleteTempFile(originalURL)
+                        nextcloudOriginalRecordingURL = nil
+                    }
                     if let shareURL {
                         await seedNextcloudPreview(for: shareURL, kind: .audio, title: voiceFilename, byteSize: m4aData.count)
                     }
                 } catch {
-                    AppLog.log("[ChatDetailView] Nextcloud audio upload failed, falling back to on-chain: %@",
-                               error.localizedDescription)
-                    showToast(AppLocalization.string("Nextcloud upload failed — sending on-chain instead"), style: .error)
+                    AppLog.log("[ChatDetailView] Nextcloud audio upload failed: %@", error.localizedDescription)
+                    isSending = false
+                    // still this chat's note: kept, with the choices (M10)
+                    if self.contact.address == contact.address, recordedAudioURL != nil {
+                        nextcloudVoiceFailure = UserFacingError.message(for: error)
+                    }
+                    return
                 }
                 if let shareURL {
+                    let reply = chatService.takeReply(in: contact.address)
                     do {
                         try await chatService.sendMessage(to: contact, content: shareURL.absoluteString, feeOverride: voiceFeeOverride,
                                                           replyTo: reply, owner: owner)
@@ -6967,8 +7168,10 @@ struct ChatDetailView: View {
                     return
                 }
                 isSending = false
-                // No share link — fall through to the on-chain envelope path.
+                return
             }
+            // taken only now that the note goes on chain: a failed upload left it in place (M10)
+            let reply = chatService.takeReply(in: contact.address)
 
             // A long note goes as its parts (MESSAGING.md, "Long voice notes (multi-part)"); one
             // of one part's length or less is a single ordinary message.
@@ -6977,6 +7180,7 @@ struct ChatDetailView: View {
             // because its Nextcloud upload failed goes at Normal: its speed was checked against the link's fee (audit
             // 2026-12-08-2 L1)
             let feeScale = voiceViaNextcloud ? 1 : voiceFeeScale
+            nextcloudVoiceFailure = nil
             recordingFeeTask?.cancel()
             isSending = true
             // out of the composer as soon as it's in the chat, as a photo
@@ -7097,6 +7301,16 @@ struct ChatDetailView: View {
 
     private func displayErrorMessage(_ error: Error) -> String {
         UserFacingError.message(for: error)
+    }
+
+    /// "Failed to Send": the error, with the network hint when it fits (UI4).
+    private var sendErrorNotice: Binding<String?> {
+        Binding(get: {
+            guard let error else { return nil }
+            let text = AppLocalization.string(error)
+            guard shouldShowRetryHint(for: error) else { return text }
+            return text + "\n\n" + AppLocalization.string("Please check your network connection and try again.")
+        }, set: { if $0 == nil { error = nil } })
     }
 
     private func shouldShowRetryHint(for message: String) -> Bool {
@@ -7856,7 +8070,7 @@ struct ChatFundingBanner: View {
         .background(
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(.regularMaterial)
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(KPalette.hairline, lineWidth: 0.8))
         )
         .padding(.horizontal)
         .padding(.top, 4)
@@ -7923,6 +8137,8 @@ struct ZeroBalanceFundingCardView: View {
                     // Solid white behind the QR keeps it scannable in dark mode, where the
                     // glass material alone would leave the light modules too dim.
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white))
+                    // an edge on a white page (audit 2026-12-10-6 L)
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
             }
 
             if let address {
@@ -7988,7 +8204,7 @@ struct ZeroBalanceFundingCardView: View {
             .fill(.regularMaterial)
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                    .stroke(KPalette.hairline, lineWidth: 0.8)
             )
             .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
     }
@@ -8033,6 +8249,27 @@ struct ZeroBalanceFundingSheetView: View {
 /// `ChatDetailView.messageText`).
 final class ComposerTextBox {
     var text = ""
+}
+
+/// Saves a group's or room's draft half a second after the last change, so a background kill doesn't lose it (audit
+/// 2026-12-10-2 M12). Held by reference like `ComposerTextBox`, so typing doesn't redraw; the save reads the field when it
+/// fires, so a send that emptied it saves the empty field.
+final class ComposerDraftSaver {
+    private var task: Task<Void, Never>?
+
+    func schedule(_ save: @escaping @MainActor () -> Void) {
+        task?.cancel()
+        task = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
+            save()
+        }
+    }
+
+    func cancel() {
+        task?.cancel()
+        task = nil
+    }
 }
 
 /// Keeps the navigation stack's edge swipe back working while a screen hides the system Back

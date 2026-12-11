@@ -55,16 +55,13 @@ extension ChatService {
                     return Conversation(id: cached.id, contact: contact, messages: cached.messages, unreadCount: cached.unreadCount)
                 }
             }
-            let didWrite = await self.messageStore.syncFromConversations(
+            let isActive = await MainActor.run { AppActiveGate.isActive }
+            await self.messageStore.syncFromConversations(
                 conversations,
                 encryptionKey: key,
-                retention: SettingsViewModel.loadSettings().messageRetention
+                retention: SettingsViewModel.loadSettings().messageRetention,
+                performMaintenance: isActive // audit 2026-12-10 M1
             )
-            if didWrite {
-                await MainActor.run {
-                    self.recordLocalSave()
-                }
-            }
         }
         userDefaults.removeObject(forKey: messagesKey)
     }
@@ -207,7 +204,7 @@ extension ChatService {
         let meta = await messageStore.fetchConversationMeta()
         guard isActiveWallet(walletAddress) else { return }
         guard !messages.isEmpty || !meta.isEmpty else {
-            if isMessageStoreReadyForCurrentWallet() { conversationsHydratedFor = walletAddress }
+            if isMessageStoreReadyForCurrentWallet() { conversationsHydratedFor = walletAddress; conversationsHydratedAt = Date() }
             return
         }
 
@@ -246,10 +243,9 @@ extension ChatService {
         var pendingReadBlockTimeByAddress: [String: Int64] = [:]
         for contactAddress in allContactAddresses {
             contactsByAddress[contactAddress] = contactsManager.getOrCreateContact(address: contactAddress)
-            // Also consider a just-recorded read still sitting in ReadStatusSyncManager's
-            // in-memory pending marker (cheap dictionary lookup, no Core Data query) - its actual
-            // CDReadMarker write is debounced up to 15s, so without this a read from moments ago
-            // can still look unread here and wrongly resurrect messages as "new".
+            // Also consider a read whose store write is still under way (cheap dictionary lookup,
+            // no Core Data query): without this a read from moments ago can still look unread here
+            // and wrongly resurrect messages as "new".
             pendingReadBlockTimeByAddress[contactAddress] = ReadStatusSyncManager.shared.pendingReadCursor(for: contactAddress)?.blockTime ?? 0
             // Seed the in-memory read cursor from the persisted marker (+ any just-recorded pending
             // read) so the initial re-sync's `addMessageToConversation` won't re-mark already-read
@@ -283,6 +279,7 @@ extension ChatService {
 
         guard !merged.isEmpty, isActiveWallet(walletAddress) else { return }
         conversationsHydratedFor = walletAddress
+        conversationsHydratedAt = Date()
         resetOlderHistoryPaginationState(for: allContactAddresses)
 
         // `merged` was built from `existingConversations`, a snapshot of `conversations` taken
@@ -381,7 +378,7 @@ extension ChatService {
                 // Compute unread as messages with blockTime > lastReadBlockTime (incoming only);
                 // a long voice note's parts count once.
                 unreadCount = VoicePartGrouping.unreadUnits(dedupedFull.filter { msg in
-                    !msg.isOutgoing && Int64(msg.blockTime) > lastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
+                    !msg.isOutgoing && Int64(clamping: msg.blockTime) > lastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
                 })
             } else {
                 // Fallback to stored unreadCount (backward compatibility)
@@ -425,7 +422,7 @@ extension ChatService {
                 if storedLastReadBlockTime > 0 {
                     // Stored read cursor - recompute unread from combined messages
                     unreadCount = VoicePartGrouping.unreadUnits(combinedMessages.filter { msg in
-                        !msg.isOutgoing && Int64(msg.blockTime) > storedLastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
+                        !msg.isOutgoing && Int64(clamping: msg.blockTime) > storedLastReadBlockTime && !quietRows.contains(msg.txId.lowercased())
                     })
                 } else {
                     // No stored read cursor - prefer in-memory value
@@ -469,6 +466,11 @@ extension ChatService {
     }
 
     nonisolated static func preferMessage(_ existing: ChatMessage, _ candidate: ChatMessage) -> ChatMessage {
+        // A chat-list snapshot's preview (file left out) loses to any real copy (audit 2026-12-10-4 M12).
+        let existingStub = ChatListSnapshotStore.isStub(existing.content)
+        if existingStub != ChatListSnapshotStore.isStub(candidate.content) {
+            return existingStub ? candidate : existing
+        }
         let existingPlaceholder = isPlaceholderContent(existing.content)
         let candidatePlaceholder = isPlaceholderContent(candidate.content)
 
@@ -614,12 +616,6 @@ extension ChatService {
         }
     }
 
-    /// Record when we do a local save. The store is device-local, so this is bookkeeping only;
-    /// it used to gate a remote-change import that no longer exists.
-    func recordLocalSave() {
-        lastLocalSaveAt = Date()
-    }
-
     func observeContacts() {
         contactsCancellable = contactsManager.$contacts
             .receive(on: RunLoop.main)
@@ -633,9 +629,13 @@ extension ChatService {
             .receive(on: RunLoop.main)
             .sink { [weak self] notification in
                 guard let settings = notification.object as? AppSettings else { return }
+                // The retention batch delete only when retention itself changed (audit 2026-12-10-2 L10).
+                let retentionChanged = self?.cachedSettings.messageRetention != settings.messageRetention
                 self?.cachedSettings = settings
-                Task { @MainActor [weak self] in
-                    await self?.messageStore.applyRetentionInBackground(settings.messageRetention)
+                if retentionChanged {
+                    Task { @MainActor [weak self] in
+                        await self?.messageStore.applyRetentionInBackground(settings.messageRetention)
+                    }
                 }
                 self?.saveMessages()
                 self?.refreshPushReliabilityPrerequisites()
@@ -1066,10 +1066,9 @@ extension ChatService {
     /// still signed in, before `resetForNewWallet`.
     func rememberReadStateBeforeLeaving(_ address: String) {
         flushPendingChatListSnapshotForBackground()
-        ReadStatusSyncManager.shared.flushAllPending()
         // 0 while its first sync after a switch hasn't finished: what was saved before stands.
         guard lastPollTime > syncReorgBufferMs else { return }
-        let through = max(Int64(lastPollTime - syncReorgBufferMs), historyReadThroughMs(for: address))
+        let through = max(Int64(clamping: lastPollTime - syncReorgBufferMs), historyReadThroughMs(for: address))
         userDefaults.set(Int(through), forKey: historyReadThroughKey(for: address))
         cachedHistoryReadThrough = (address, through)
     }
@@ -1400,7 +1399,9 @@ extension ChatService {
             guard let self else { return }
             await SendFlight.shared.rest()
             if isTrailing { self.messageStoreSyncTrailingPending = false }
-            await self.writeDirtyConversations(owner: scheduledOwner, allowMaintenance: true)
+            // Maintenance (its batch deletes) never on a launch iOS made in the background, phone locked: the store
+            // may not open, and Core Data's exception ends K (audit 2026-12-10 M1, the build-96 crash's second path).
+            await self.writeDirtyConversations(owner: scheduledOwner, allowMaintenance: AppActiveGate.isActive)
         }
     }
 
@@ -1447,15 +1448,14 @@ extension ChatService {
             conversationsToSync,
             encryptionKey: key,
             retention: SettingsViewModel.loadSettings().messageRetention,
-            performMaintenance: performMaintenance
+            performMaintenance: performMaintenance,
+            keepingPending: pendingOutgoingTxIds() // audit 2026-12-10-3 M3
         )
         if performMaintenance {
             lastFullStoreMaintenanceAt = now
         }
 
-        if didWrite {
-            recordLocalSave()
-        } else if !dirtyAddresses.isEmpty, isActiveWallet(owner), !messageStore.isStoreLoaded {
+        if !didWrite, !dirtyAddresses.isEmpty, isActiveWallet(owner), !messageStore.isStoreLoaded {
             // The store wasn't open: nothing was written, so these chats are still owed a write
             // (audit 2026-12-06 L27).
             dirtyConversationAddresses.formUnion(dirtyAddresses)
@@ -1479,6 +1479,11 @@ extension ChatService {
         }
     }
 
+    /// Every send still in the pending queue; store maintenance never prunes these (audit 2026-12-10-3 M3).
+    func pendingOutgoingTxIds() -> Set<String> {
+        Set(pendingOutgoingQueue.values.flatMap { $0.map(\.txId) })
+    }
+
     func removePendingOutgoing(contactAddress: String, pendingTxId: String) {
         guard var queue = pendingOutgoingQueue[contactAddress] else { return }
         queue.removeAll { $0.txId == pendingTxId }
@@ -1500,16 +1505,48 @@ extension ChatService {
         }
     }
 
-    func updatePendingFromQueue(contactAddress: String, newTxId: String, messageType: ChatMessage.MessageType) -> Bool {
+    /// How far apart a pending row and a copy read back may be for the copy to take it over (audit 2026-12-10-3 M4).
+    nonisolated static let pendingTakeoverWindowMs: Int64 = 10 * 60 * 1000
+
+    /// Whether a copy read back is this pending row's own send (audit 2026-12-10-3 M4): the same
+    /// text when the copy's is readable (`content`), sent within `pendingTakeoverWindowMs` of the
+    /// copy when its time is given (`copyTimeMs`, 0 meaning now). A copy from your other device
+    /// used to relabel the oldest pending row and drop its text. Neither given: queue order.
+    nonisolated static func pendingRow(_ row: ChatMessage, matchesCopy content: String?, copyTimeMs: UInt64?) -> Bool {
+        if let content, row.content != content { return false }
+        guard let copyTimeMs else { return true }
+        let copyMs: Int64 = copyTimeMs > 0 ? Int64(clamping: copyTimeMs) : Int64(Date().timeIntervalSince1970 * 1000)
+        let rowSeconds = row.timestamp.timeIntervalSince1970
+        // a nonsense date can't trap (audit 2026-12-10-7 L)
+        guard rowSeconds.isFinite, abs(rowSeconds) < 1e15 else { return false }
+        let rowMs = Int64(rowSeconds * 1000)
+        let (difference, overflow) = copyMs.subtractingReportingOverflow(rowMs)
+        guard !overflow, difference != Int64.min else { return false }
+        return abs(difference) <= pendingTakeoverWindowMs
+    }
+
+    /// `content`: the copy's readable text, nil when it can't be read (audit 2026-12-10-3 M4).
+    func updatePendingFromQueue(
+        contactAddress: String,
+        newTxId: String,
+        messageType: ChatMessage.MessageType,
+        content: String? = nil,
+        copyTimeMs: UInt64? = nil
+    ) -> Bool {
         guard let queue = pendingOutgoingQueue[contactAddress], !queue.isEmpty else {
             return false
         }
         guard let convIndex = conversations.firstIndex(where: { $0.contact.address == contactAddress }) else {
             return false
         }
-        let pendingSet = Set(conversations[convIndex].messages.map { $0.txId })
+        let queueIds = Set(queue.map(\.txId))
+        var pendingRows: [String: ChatMessage] = [:]
+        for message in conversations[convIndex].messages where queueIds.contains(message.txId) {
+            pendingRows[message.txId] = message
+        }
         for ref in queue where ref.messageType == messageType {
-            if pendingSet.contains(ref.txId) {
+            if let row = pendingRows[ref.txId],
+               Self.pendingRow(row, matchesCopy: content, copyTimeMs: copyTimeMs) {
                 if updatePendingMessage(ref.txId, withRealTxId: newTxId, contactAddress: contactAddress) {
                     return true
                 }
@@ -1606,7 +1643,9 @@ extension ChatService {
         return messageDrafts[contactAddress] ?? ""
     }
 
-    func setDraft(_ text: String, for contactAddress: String) {
+    /// `immediate`: the caller already debounced it (`ComposerDraftSaver`), so it's written now,
+    /// not after a second half-second wait (audit 2026-12-10-5 L7).
+    func setDraft(_ text: String, for contactAddress: String, immediate: Bool = false) {
         ensureDraftsBelongToCurrentWallet()
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
@@ -1619,6 +1658,11 @@ extension ChatService {
         // writing it on every character was a real typing-lag source. Flushed on background
         // (flushPendingDraftSave) so nothing is lost.
         draftSaveTask?.cancel()
+        if immediate {
+            draftSaveTask = nil
+            saveMessageDrafts()
+            return
+        }
         draftSaveTask = Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: 500_000_000)
             guard !Task.isCancelled else { return }
@@ -1678,11 +1722,6 @@ extension ChatService {
         Task {
             await PushNotificationManager.shared.updateWatchedAddresses()
         }
-    }
-
-    func knownIncomingAliases() -> [String] {
-        let addresses = Set(conversationPrimaryAliases.keys).union(conversationAliases.keys).union(routingStates.keys)
-        return knownIncomingAliases(forAddresses: addresses)
     }
 
     func knownIncomingAliases(forAddresses addresses: Set<String>) -> [String] {

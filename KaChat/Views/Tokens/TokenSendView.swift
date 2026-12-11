@@ -316,10 +316,24 @@ struct TokenSendView: View {
                         }
                         .font(.subheadline)
                         .foregroundColor(.secondary)
-                    } else if holdings.isEmpty {
-                        Text(String(format: AppLocalization.string("None of your addresses holds %@ yet."), token.symbol))
+                    } else if holdings.isEmpty, tokens.lastError != nil {
+                        // a failed read isn't "none held": said, with a retry (audit 2026-12-10-4 L5)
+                        Text("K couldn't check your kUSDT balance. Try again in a moment, or buy kUSDT first.")
                             .font(.subheadline)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Retry") {
+                            Haptics.impact(.light)
+                            Task { await tokens.refresh(everyAddress: true) }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+                    if holdings.isEmpty, !(tokens.isDiscovering || tokens.isRefreshing) {
+                        if tokens.lastError == nil {
+                            Text(String(format: AppLocalization.string("None of your addresses holds %@ yet."), token.symbol))
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
                         // buy some here: Swap Stablecoins (Trestly's site, inside KaChat since 2026-11-21)
                         Button {
                             Haptics.impact(.light)
@@ -412,7 +426,7 @@ struct TokenSendView: View {
                     .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(selected ? Color.accentColor : Color.white.opacity(0.18), lineWidth: selected ? 1.5 : 0.8)
+                            .stroke(selected ? Color.accentColor : KPalette.hairline, lineWidth: selected ? 1.5 : 0.8)
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 18))

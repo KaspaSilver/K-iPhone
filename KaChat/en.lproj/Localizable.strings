@@ -74,7 +74,6 @@
 "Delete Account" = "Delete Account";
 "Delete Group" = "Delete Group";
 "Diagnostics" = "Diagnostics";
-"Disabled" = "Disabled";
 "Discord user id" = "Discord user id";
 "Distance" = "Distance";
 "Domain" = "Domain";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "How K Uses Kaspa";
 "IP Address Book" = "IP Address Book";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "If the network is busy, a higher fee can help your transaction confirm faster.";
 "Import" = "Import";
 "Import Account" = "Import Account";
 "Import Chat History" = "Import Chat History";
 "Import Existing Account" = "Import Existing Account";
-"Incoming Notifications" = "Incoming Notifications";
 "Indexer" = "Indexer";
 "Indexer URL" = "Indexer URL";
 "Info" = "Info";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages.";
 "Kaspa Explorer" = "Kaspa Explorer";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Kaspa Node";
@@ -186,7 +182,6 @@
 "Reconnect" = "Reconnect";
 "Redirect URL" = "Redirect URL";
 "Refresh Pool" = "Refresh Pool";
-"Remote push" = "Remote push";
 "Remove" = "Remove";
 "Rename" = "Rename";
 "Rename Account" = "Rename Account";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Message Requests";
 "No message requests" = "No message requests";
 "Reject" = "Reject";
 "Reject this request?" = "Reject this request?";
@@ -417,7 +411,6 @@
 "Send From" = "Send From";
 "Choose which spending address to send from" = "Choose which spending address to send from";
 "Unpin" = "Unpin";
-"Hold for options" = "Hold for options";
 "This address is on a different network than the app." = "This address is on a different network than the app.";
 "Claim Testnet Kaspa" = "Claim Testnet Kaspa";
 "Waiting for the faucet's payment..." = "Waiting for the faucet's payment...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Save this address with a name you'll recognize.";
-"Edit or remove this saved address." = "Edit or remove this saved address.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Add (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Import File";
 "Export File" = "Export File";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Save it to the K folder in your Nextcloud, to import on any device.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Connect Nextcloud in Settings > Storage to also save it there and import it on another device.";
 "Couldn't read that file." = "Couldn't read that file.";
 "Nothing to export yet. Add a contact first." = "Nothing to export yet. Add a contact first.";
 "Export failed. Couldn't write the file." = "Export failed. Couldn't write the file.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Clears the unread badge on this chat.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Request Payment";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "Compound UTXOs";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Pin to Top Row";
-"Moves it into the row above your chats." = "Moves it into the row above your chats.";
-"Moves it back into your chats list." = "Moves it back into your chats list.";
 "Pinned to the top row" = "Pinned to the top row";
 "You can pin up to 8. Unpin one first." = "You can pin up to 8. Unpin one first.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "App Settings";
 "Account name" = "Account name";
 "Advanced: Create with a Passphrase" = "Advanced: Create with a Passphrase";
-"Customization" = "Customization";
 "Security" = "Security";
 "Show Fee Estimate" = "Show Fee Estimate";
 "Quick Reactions" = "Quick Reactions";
 "Local storage used: %@" = "Local storage used: %@";
 "On This Device" = "On This Device";
-"Cache" = "Cache";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Cloud Storage";
 "Complete Your Backup" = "Complete Your Backup";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld people";
 "Transaction" = "Transaction";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "This account isn't backed up. If you delete it now, it and its funds can never be recovered.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "To back it up first, sign in to it and tap the backup banner under the balance.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "To back it up first, sign in to it and tap the backup banner at the top of Profile.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds.";
 "Couldn't load the coins at this address" = "Couldn't load the coins at this address";
 "Failed to send. Tap to retry." = "Failed to send. Tap to retry.";
@@ -926,7 +910,6 @@
 "Editing message" = "Editing message";
 "Replying to %@" = "Replying to %@";
 "edited" = "edited";
-"%lld members" = "%lld members";
 "Remove photo" = "Remove photo";
 "Group photo" = "Group photo";
 "Set group photo" = "Set group photo";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Done editing";
 "Enter account name" = "Enter account name";
 "Confirm deleting this account" = "Confirm deleting this account";
-"Fee (KAS)" = "Fee (KAS)";
 "fee: %@ KAS" = "fee: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "This permanently deletes every message in each selected chat from this device. This cannot be undone.";
 "[Payment]" = "[Payment]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Changes the text. Everyone sees the new version.";
 "Clear %@?" = "Clear %@?";
 "Clear All Cache?" = "Clear All Cache?";
-"Clears the unread badge on this group." = "Clears the unread badge on this group.";
 "Copies the address to your clipboard." = "Copies the address to your clipboard.";
 "Copies the name to your clipboard." = "Copies the name to your clipboard.";
 "Copies the text to your clipboard." = "Copies the text to your clipboard.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Gives this account a name of your own.";
 "Hide Address" = "Hide Address";
 "Invite this contact to a game on chain." = "Invite this contact to a game on chain.";
-"KaChat Link" = "KaChat Link";
 "Leave everything as it is." = "Leave everything as it is.";
 "Leave your messages as they are." = "Leave your messages as they are.";
 "Link" = "Link";
 "Message them directly, one to one." = "Message them directly, one to one.";
-"Moves it back into your chats." = "Moves it back into your chats.";
 "Mute User" = "Mute User";
 "Nextcloud upload failed — sending on-chain instead" = "Nextcloud upload failed — sending on-chain instead";
-"No notification from this chat, whatever your app-wide setting says." = "No notification from this chat, whatever your app-wide setting says.";
-"No notification from this group, mentions included." = "No notification from this group, mentions included.";
 "No timer." = "No timer.";
 "Node address copied." = "Node address copied.";
-"Notifications from this chat resume." = "Notifications from this chat resume.";
-"Notifications from this group resume, including mentions." = "Notifications from this group resume, including mentions.";
 "One minute each, plus one second a move." = "One minute each, plus one second a move.";
 "Open in Explorer" = "Open in Explorer";
 "Open in K" = "Open in K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Preparing...";
 "Private key copied. Clipboard will clear in 30s." = "Private key copied. Clipboard will clear in 30s.";
 "Public key copied" = "Public key copied";
-"Puts the unread badge back so you come across it again." = "Puts the unread badge back so you come across it again.";
 "Quotes this message above your reply." = "Quotes this message above your reply.";
 "Re-fetching handshakes..." = "Re-fetching handshakes...";
 "Re-fetching payments..." = "Re-fetching payments...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Removes it from this list. Re-enable it in Address Visibility.";
 "Removes this account and its data from this device." = "Removes this account and its data from this device.";
 "Removes this account and its local data from this device." = "Removes this account and its local data from this device.";
-"Removes this chat and its messages from this device." = "Removes this chat and its messages from this device.";
-"Removes this group and its messages from this device." = "Removes this group and its messages from this device.";
-"Reply to this message instead." = "Reply to this message instead.";
 "Saves or shares the recording as a file." = "Saves or shares the recording as a file.";
 "Select Chats..." = "Select Chats...";
 "Sends this message again." = "Sends this message again.";
-"Shared File" = "Shared File";
 "Signs out of this account. Wallet and message data stay on this device." = "Signs out of this account. Wallet and message data stay on this device.";
 "Silence" = "Silence";
 "Start a group with the people you choose." = "Start a group with the people you choose.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "The built transaction didn't match what you approved, so nothing was sent.";
 "The transaction couldn't be built. Nothing was sent." = "The transaction couldn't be built. Nothing was sent.";
 "This address needs a little KAS for the network fee." = "This address needs a little KAS for the network fee.";
-"This address on the Kaspa explorer." = "This address on the Kaspa explorer.";
 "This address's key isn't available on this phone." = "This address's key isn't available on this phone.";
 "Total KAS" = "Total KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Price Per Coin";
 "Quantity" = "Quantity";
 "Registered" = "Registered";
-"Remove Cold Storage Account" = "Remove Cold Storage Account";
 "Scan" = "Scan";
 "Scan Signed Transaction" = "Scan Signed Transaction";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Scan or paste a kpub exported from your KasSigner device to watch its balance.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Recorded with the row, so this transaction is recognised if you add it again.";
 "Portfolio Name" = "Portfolio Name";
 "Reorder Portfolios" = "Reorder Portfolios";
-"This is your only portfolio, so it can't be deleted or reordered." = "This is your only portfolio, so it can't be deleted or reordered.";
 "Only the name changes. Transactions stay where they are." = "Only the name changes. Transactions stay where they are.";
 "Drag a portfolio to change the order its card appears in." = "Drag a portfolio to change the order its card appears in.";
 "Import failed. Check the CSV format" = "Import failed. Check the CSV format";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Scan this on your KasSigner";
 "Record a buy or a sell by hand." = "Record a buy or a sell by hand.";
 "Track an address's balance as part of this portfolio." = "Track an address's balance as part of this portfolio.";
-"Import & Export" = "Import & Export";
 "Read transactions in from a file." = "Read transactions in from a file.";
 "Write this portfolio's transactions out to a file." = "Write this portfolio's transactions out to a file.";
 "Delete 1 Transaction?" = "Delete 1 Transaction?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Join";
-"Menu" = "Menu";
 "Record voice message" = "Record voice message";
 "Translate" = "Translate";
 "Show Original" = "Show Original";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Challenge";
 "Chat" = "Chat";
 "Checking the indexer..." = "Checking the indexer...";
-"Close menu" = "Close menu";
 "Close the composer with something written and you'll be offered a draft." = "Close the composer with something written and you'll be offered a draft.";
 "Comments" = "Comments";
 "Connected, and it has this room's messages." = "Connected, and it has this room's messages.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "You'll get notifications for new messages in this public chat, even when the app is closed";
 "You're notified of new messages here while the app is open." = "You're notified of new messages here while the app is open.";
 "You're notified of new messages here, even when the app is closed." = "You're notified of new messages here, even when the app is closed.";
-"Your post" = "Your post";
 "Your posts will show up here." = "Your posts will show up here.";
 "the Level %lld bot" = "the Level %lld bot";
 "· edited" = "· edited";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind.";
 "Chess server unreachable. Showing what this phone has." = "Chess server unreachable. Showing what this phone has.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show.";
-"Choose your game" = "Choose your game";
 "Claim win" = "Claim win";
 "Claiming…" = "Claiming…";
 "Climb the ladder" = "Climb the ladder";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Not a valid kpub";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Clears the unread badge on this public chat.";
-"No notifications from this public chat." = "No notifications from this public chat.";
-"Notifications from this public chat resume." = "Notifications from this public chat resume.";
-"Removes this public chat from your chats." = "Removes this public chat from your chats.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Deposit Address";
 "Status: %@" = "Status: %@";
 "Swap failed" = "Swap failed";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "Buy %@ KAS at %@ - choose which portfolio to add it to.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "Sell %@ KAS at %@ - choose which portfolio to add it to.";
 "Destination tag (optional)" = "Destination tag (optional)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins.";
 "Amount to Send" = "Amount to Send";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Search older posts";
 "%lld read" = "%lld read";
 "followed you" = "followed you";
-"tipped your post" = "tipped your post";
 "Bold" = "Bold";
 "Italic" = "Italic";
 "Underline" = "Underline";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Chat silenced.";
 "Group silenced." = "Group silenced.";
 "Notifications on." = "Notifications on.";
-"Accounts" = "Accounts";
 "Add Another Account" = "Add Another Account";
 "Add Another Account?" = "Add Another Account?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "You'll go to the accounts screen to create or import one. This account stays saved on this phone.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "How a Room You Create Works";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Anyone who types the same name joins the same room. It has no owner and no invite.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "No notifications while K is closed. With its bell on, K notifies you only while it's open.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Everything said there is public: anyone can read it on the Kaspa network.";
 "Create Room" = "Create Room";
 "Name Your Room" = "Name Your Room";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "A room the indexer keeps. You added it, and anyone on K can post to it.";
 "K Explorer" = "K Explorer";
 "An address holding Kaspa stays on the list." = "An address holding Kaspa stays on the list.";
-"Remove Account" = "Remove Account";
 "kpub QR" = "kpub QR";
 "Alerts On" = "Alerts On";
 "Alerts Off" = "Alerts Off";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Posts' server isn't answering. Showing saved posts and new ones from the network.";
-"Opens Posts, where everyone's posts are." = "Opens Posts, where everyone's posts are.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Posts, Public Chats and Chess are read from this indexer too.";
 "No K backup was found on this Nextcloud server." = "No K backup was found on this Nextcloud server.";
 "That file isn't a K contacts export." = "That file isn't a K contacts export.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Delete %lld Swaps?";
-"Selected" = "Selected";
-"Not Selected" = "Not Selected";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "What do you want to buy?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Opened";
 "This gift isn't there any more. It may have been opened or gone back." = "This gift isn't there any more. It may have been opened or gone back.";
 "Sign in again to do this." = "Sign in again to do this.";
-"Your gift came back" = "Your gift came back";
 "How long do they have to open it?" = "How long do they have to open it?";
 "Choose a Date" = "Choose a Date";
 "Gift Link" = "Gift Link";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Yours again";
 "Your Gift Is Ready" = "Your Gift Is Ready";
 "Not opened by %@, it's yours again." = "Not opened by %@, it's yours again.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "You'll find it again in Wallet > Covenants > Kaspa Gifts.";
 "Whoever Opens It First" = "Whoever Opens It First";
 "A QR code or link anyone can open. Yours again if they don't." = "A QR code or link anyone can open. Yours again if they don't.";
 "%@ Wait" = "%@ Wait";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you.";
 "Waiting Period" = "Waiting Period";
-"A send waits before it leaves, so you have time to cancel it." = "A send waits before it leaves, so you have time to cancel it.";
 "Covenants" = "Covenants";
 "On Hold" = "On Hold";
 "Your Waiting Periods" = "Your Waiting Periods";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "For Kaspa you plan to leave alone.";
 "How long should every send wait?" = "How long should every send wait?";
 "Leaves %@" = "Leaves %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you.";
 "Send at least %@." = "Send at least %@.";
 "Leave at least %@, or send everything." = "Leave at least %@, or send everything.";
 "This is more than this rule holds." = "This is more than this rule holds.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ is on its way to %2$@.";
 "Your send can leave now" = "Your send can leave now";
 "Open K for a moment and %1$@ goes to %2$@." = "Open K for a moment and %1$@ goes to %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants.";
 "A send was started" = "A send was started";
 "Add at least %@." = "Add at least %@.";
 "Putting It on Hold" = "Putting It on Hold";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "From then on it can only be sent from Covenants, and always waits first. That goes for you too.";
 
 "Couldn't reach the network. Try again in a moment." = "Couldn't reach the network. Try again in a moment.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ gives Kaspa to people new to K. Ask, and they decide.";
 "%@ waiting to be opened" = "%@ waiting to be opened";
 "%d Given" = "%d Given";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "A link or QR code with Kaspa in it. The first to open it gets it.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so.";
-"A permanent link for others to request a gift from you." = "A permanent link for others to request a gift from you.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "A permanent link for others to request a gift from you. %d waiting for you.";
 "A request pot's owner took its Kaspa out. Only they can." = "A request pot's owner took its Kaspa out. Only they can.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said.";
 "About %@ requests" = "About %@ requests";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Asked Before";
 "Couldn't Do That" = "Couldn't Do That";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Create a new account to ask for a gift. Only brand-new accounts can ask.";
-"Create or View Your Gift Request Link" = "Create or View Your Gift Request Link";
-"Delete All" = "Delete All";
-"Delete All Ignored Requests?" = "Delete All Ignored Requests?";
-"Each gift shows here until it's opened, or yours again." = "Each gift shows here until it's opened, or yours again.";
 "For your bio. You decide who gets a gift." = "For your bio. You decide who gets a gift.";
-"Gift" = "Gift";
-"Gift Anyway" = "Gift Anyway";
 "Gift Request" = "Gift Request";
 "Gift Request Link" = "Gift Request Link";
 "Gift Request Pot" = "Gift Request Pot";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Gifted";
 "Gifted %@" = "Gifted %@";
 "Gifting" = "Gifting";
-"Gifts You've Given" = "Gifts You've Given";
-"Has History" = "Has History";
 "How Gift Requests Work" = "How Gift Requests Work";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do.";
 "If Someone Abuses It" = "If Someone Abuses It";
 "Ignore" = "Ignore";
-"Ignore This Request?" = "Ignore This Request?";
 "Ignored" = "Ignored";
 "Lots of people are asking right now. Try again in a minute." = "Lots of people are asking right now. Try again in a minute.";
 "New Account" = "New Account";
 "New to K? Ask them for a gift." = "New to K? Ask them for a gift.";
 "No Server" = "No Server";
-"No requests waiting. Share your link to get some." = "No requests waiting. Share your link to get some.";
-"Nobody gifted yet. Who you gift shows here." = "Nobody gifted yet. Who you gift shows here.";
-"None Yet" = "None Yet";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Nothing ignored. Requests you ignore show here, and you can still gift them.";
 "Only %@ can read it, with your new address." = "Only %@ can read it, with your new address.";
 "Only Brand-New Accounts" = "Only Brand-New Accounts";
 "Pays each request's fee. The rest only ever comes back to you." = "Pays each request's fee. The rest only ever comes back to you.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later.";
 "Privacy" = "Privacy";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift.";
 "QR Code" = "QR Code";
-"Receive a Kaspa Gift" = "Receive a Kaspa Gift";
 "Request Pot" = "Request Pot";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more.";
 "Say hi (optional)" = "Say hi (optional)";
-"Scan or paste a gift someone gave you." = "Scan or paste a gift someone gave you.";
-"Send a Kaspa Gift" = "Send a Kaspa Gift";
-"Someone New" = "Someone New";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it.";
-"Someone new asked you for a gift." = "Someone new asked you for a gift.";
 "Take Everything Out?" = "Take Everything Out?";
 "Take It Out" = "Take It Out";
 "Taken Out of Request Pots" = "Taken Out of Request Pots";
 "Taken Out of a Request Pot" = "Taken Out of a Request Pot";
 "Taking Out…" = "Taking Out…";
 "The Request Pot" = "The Request Pot";
-"They aren't told. It moves to Ignored, where you can still gift them." = "They aren't told. It moves to Ignored, where you can still gift them.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "They leave this list for good. Someone who asks again shows up as a new request.";
 "This is your own gift request link." = "This is your own gift request link.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "This is your own gift request link. Someone new who taps it can ask you for a gift.";
 "This link isn't accepting requests right now." = "This link isn't accepting requests right now.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "Waiting for a turn: the pot takes one request a minute. Keep K open.";
 "What Someone New Does" = "What Someone New Does";
 "What You See" = "What You See";
-"What do you want to do?" = "What do you want to do?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address.";
 "You've already asked for a gift with this link." = "You've already asked for a gift with this link.";
-"Your Gift Request Link" = "Your Gift Request Link";
-"Your Link" = "Your Link";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again.";
 "Your message is too long. Make it shorter and try again." = "Your message is too long. Make it shorter and try again.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K couldn't read this phone's records. Unlock your phone and try again.";
-"Gift Request Sent" = "Gift Request Sent";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "Your gift request went out. If they send you Kaspa, you'll get a notification.";
 "K couldn't check your account just now. Check your connection and try again." = "K couldn't check your account just now. Check your connection and try again.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then.";
 "Waiting for Its Turn…" = "Waiting for Its Turn…";
 "Asking…" = "Asking…";
 "%@ opened your gift." = "%@ opened your gift.";
 "Someone opened your gift." = "Someone opened your gift.";
 "Remove Cold Storage Account?" = "Remove Cold Storage Account?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down.";
 "A Kaspa Gift Is Waiting" = "A Kaspa Gift Is Waiting";
 "You're Invited to K" = "You're Invited to K";
 "Ask %@ for a Gift" = "Ask %@ for a Gift";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Still checking. If this doesn't change, check your connection.";
 "Tap to Manage Addresses" = "Tap to Manage Addresses";
 "Sending your gift request…" = "Sending your gift request…";
-"Gift request sent" = "Gift request sent";
 "Your gift request goes out the next time you open K." = "Your gift request goes out the next time you open K.";
 "Request your gift in %@" = "Request your gift in %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K couldn't make a new address for this gift, so nothing was sent. Pick another time.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history.";
 "No notifications while K is closed." = "No notifications while K is closed.";
 "Want a new room in the default list everyone can join? Ask %@." = "Want a new room in the default list everyone can join? Ask %@.";
-"Share Your Referral Link" = "Share Your Referral Link";
 "Your link takes its next request in %@." = "Your link takes its next request in %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "You asked for a gift.";
 "Send a Gift" = "Send a Gift";
 "Your Referral Link" = "Your Referral Link";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later.";
 "This request couldn't go out. Ask again from the link." = "This request couldn't go out. Ask again from the link.";
 "Message & Gift Requests" = "Message & Gift Requests";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Invited you to K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "A standard Kaspa address.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Swap uses a service K doesn't run. Read and agree to it before you continue.";
-"Pay with another coin, like Bitcoin or USDT." = "Pay with another coin, like Bitcoin or USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them.";
-"Send Kaspa or a Kaspa Gift." = "Send Kaspa or a Kaspa Gift.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Send Kaspa, kUSDT or a Kaspa Gift.";
 "%@ sent you a Kaspa gift." = "%@ sent you a Kaspa gift.";
 "That name is K's own. Pick another." = "That name is K's own. Pick another.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default.";
 "Shown for kUSDT" = "Shown for kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first.";
-"Send Dollars" = "Send Dollars";
-"Which stablecoin are you sending?" = "Which stablecoin are you sending?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Don't send kUSDT here: Cold Storage can't move it.";
 "Open Trestly" = "Open Trestly";
 "Which address should Trestly use?" = "Which address should Trestly use?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Claim, buy and sell usernames.";
 "Kaspa based websites." = "Kaspa based websites.";
-"Received %@ on %@" = "Received %@ on %@";
 "Balance increased by %@ on %@" = "Balance increased by %@ on %@";
 "Theme" = "Theme";
 "Light" = "Light";
 "Dark" = "Dark";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "Go to the newest message";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Like";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Dislike";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Bookmark";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "Use wss://. Unencrypted connections are only allowed on your own network.";
+"Pinned Node" = "Pinned Node";
+"Not Used" = "Not Used";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings.";
+"Failing" = "Failing";
+"Not Registered" = "Not Registered";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password.";
+"Couldn't check for a backup: %@" = "Couldn't check for a backup: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Your Nextcloud storage is full. Free up space there and try again.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "You're already claiming %@. Its progress is under Names being claimed.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Another change to this group is still being sent. Try again once it's done.";
+"%lld member(s) didn't get the new photo." = "%lld member(s) didn't get the new photo.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Couldn't load this room's history.";
+"Nextcloud upload failed." = "Nextcloud upload failed.";
+"Retry Upload" = "Retry Upload";
+"Send the first %@ on chain" = "Send the first %@ on chain";
+"The price is out of date." = "The price is out of date.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "You won't join this group. Your answer goes out as a small encrypted transaction.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead.";
+"Offline: showing saved posts" = "Offline: showing saved posts";
+"Not delivered" = "Not delivered";
+"Resend" = "Resend";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Swapping with other cryptos is only available on mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Trestly's pool is taking your trade. Keep K open; this can take a minute or two.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "as of %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K couldn't build the request to ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW is getting too many requests right now. Try again in a minute.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW is unavailable for the moment. Try again in a few minutes.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW doesn't offer this pair right now. Try another coin.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "This amount is outside what ChangeNOW accepts for this pair. Try a different amount.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW says this address isn't valid for this coin. Check it and try again.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW couldn't do this right now. Try again in a moment.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K can't trade from this kind of address.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min.";
+"K couldn't unlock this address's key." = "K couldn't unlock this address's key.";
+"Trestly's pool code gave no result." = "Trestly's pool code gave no result.";
+"You declined in K. Nothing was sent." = "You declined in K. Nothing was sent.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Trestly's pool code stopped before saying whether the trade went out.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Trestly's pool couldn't do this trade. Nothing was sent.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "Couldn't reach ChangeNOW. Last checked %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Couldn't get a quote. Try again.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Couldn't prepare this photo.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again.";
+"Show passphrase" = "Show passphrase";
+"Hide passphrase" = "Hide passphrase";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// or wss://";
+"Checking sender…" = "Checking sender…";
+"Sender not verified" = "Sender not verified";
+"Couldn't read the network's progress. Try again in a moment." = "Couldn't read the network's progress. Try again in a moment.";

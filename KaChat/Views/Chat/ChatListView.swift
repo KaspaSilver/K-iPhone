@@ -285,57 +285,23 @@ struct ChatListView: View {
                     presetName: contact.assignedName
                 ) { _ in }
             }
-        .alert(
-                bulkDeleteAlertTitle,
-                isPresented: $showBulkDeleteConfirmation
-            ) {
-                Button("Delete", role: .destructive) {
-                    // read before any of them goes: each delete changes what's selected
-                    let contacts = selectedChats.map { $0.contact }
-                    let groups = selectedGroups
-                    let rooms = selectedRoomNames
-                    if !contacts.isEmpty { deleteConversations(contacts) }
-                    if !groups.isEmpty { deleteGroups(groups) }
-                    if !rooms.isEmpty { deleteRooms(rooms) }
-                    selectedEntryIDs = []
-                    editMode = .inactive
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(bulkDeleteAlertMessage)
-            }
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        .panelQuestion(bulkDeleteAlertTitle, note: bulkDeleteAlertMessage,
+                       isPresented: $showBulkDeleteConfirmation, choices: bulkDeleteChoices)
 
-        // Single-row deletes confirm through their own alerts (same destructive-confirm
-        // pattern and wording as the bulk alert above, singular) - staged as separate variables
-        // for the same type-checker reason as the rest of this chain.
+        // Single-row deletes confirm in the same panel (same wording as the bulk one, singular) - staged as separate
+        // variables for the same type-checker reason as the rest of this chain.
         let withRowDeleteAlert = withAlerts
-            .alert(
-                "Delete Chat?",
-                isPresented: Binding(
-                    get: { rowDeleteContact != nil },
-                    set: { if !$0 { rowDeleteContact = nil } }
-                ),
-                presenting: rowDeleteContact
-            ) { contact in
-                Button("Delete", role: .destructive) {
-                    deleteConversations([contact])
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("This permanently deletes every message in this chat from this device. This cannot be undone.")
-            }
+            .panelQuestion("Delete Chat?",
+                           note: "This permanently deletes every message in this chat from this device. This cannot be undone.",
+                           isPresented: Binding(get: { rowDeleteContact != nil }, set: { if !$0 { rowDeleteContact = nil } }),
+                           choices: rowDeleteChoices)
 
         let withGroupAlerts = withRowDeleteAlert
-            .alert(
-                "Delete Group?",
-                isPresented: Binding(get: { groupDeleteTarget != nil }, set: { if !$0 { groupDeleteTarget = nil } }),
-                presenting: groupDeleteTarget
-            ) { group in
-                Button("Delete", role: .destructive) { deleteGroups([group]) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("This removes this group and its messages from this device. This cannot be undone, and other members keep their copies.")
-            }
+            .panelQuestion("Delete Group?",
+                           note: "This removes this group and its messages from this device. This cannot be undone, and other members keep their copies.",
+                           isPresented: Binding(get: { groupDeleteTarget != nil }, set: { if !$0 { groupDeleteTarget = nil } }),
+                           choices: groupDeleteChoices)
 
         // Opening one closes the other, on a phone and in the iPad's detail pane.
         let withGroupRouting = withGroupAlerts
@@ -518,7 +484,8 @@ struct ChatListView: View {
         // pushed over the list. Settled a moment after the switch, as onAppear waits a turn, so a
         // chat is never pushed while the tab is still switching.
         .onReceive(KaPostsDockRouter.shared.$selectedTab) { tab in
-            let showing = tab == .chats || (tab == .hub && HubRouter.shared.openSection == .chats)
+            // Chats is always on the dock, never a Kaspa Hub section
+            let showing = tab == .chats
             guard showing else {
                 chatsTabSettled = false
                 return
@@ -1851,6 +1818,13 @@ struct ChatListView: View {
         )
     }
 
+    /// A group's row from values, worked out here as the chats' are, so the row observes nothing (audit 2026-12-10-2 L13).
+    private func groupRowContent(_ group: GroupChat) -> some View {
+        GroupChatRowValues.content(for: group, service: groupChatService, contacts: contactsManager,
+                                   myAddress: walletManager.currentWallet?.publicAddress, dayStamp: rowDayStamp)
+            .equatable()
+    }
+
     private func groupRow(_ group: GroupChat) -> some View {
         Button {
             guard !chatHold.isHolding else { return }
@@ -1860,10 +1834,10 @@ struct ChatListView: View {
                 selectedGroup = group
             }
         } label: {
-            GroupChatRow(group: group)
+            groupRowContent(group)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(rowHold(Self.entryID(group), menu: { groupMenu(group) },
-                                    art: { AnyView(GroupChatRow(group: group)) }))
+                                    art: { AnyView(GroupChatRow(group: group, dayStamp: rowDayStamp)) }))
         }
         .buttonStyle(ChatRowPressStyle())
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -2381,6 +2355,41 @@ struct ChatListView: View {
             : String(format: AppLocalization.string("Delete %lld Chats?"), chats)
     }
 
+    private var bulkDeleteChoices: [FloatingActionMenu.Item] {
+        [
+            .init(title: "Delete", icon: "trash", isDestructive: true) {
+                // read before any of them goes: each delete changes what's selected
+                let contacts = selectedChats.map { $0.contact }
+                let groups = selectedGroups
+                let rooms = selectedRoomNames
+                if !contacts.isEmpty { deleteConversations(contacts) }
+                if !groups.isEmpty { deleteGroups(groups) }
+                if !rooms.isEmpty { deleteRooms(rooms) }
+                selectedEntryIDs = []
+                editMode = .inactive
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
+    }
+
+    /// The chat captured now: picking a choice clears `rowDeleteContact` before its action runs.
+    private var rowDeleteChoices: [FloatingActionMenu.Item] {
+        let contact = rowDeleteContact
+        return [
+            .init(title: "Delete", icon: "trash", isDestructive: true) { if let contact { deleteConversations([contact]) } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
+    }
+
+    /// The group captured now, as above.
+    private var groupDeleteChoices: [FloatingActionMenu.Item] {
+        let group = groupDeleteTarget
+        return [
+            .init(title: "Delete", icon: "trash", isDestructive: true) { if let group { deleteGroups([group]) } },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ]
+    }
+
     private var bulkDeleteAlertMessage: String {
         var lines: [String] = []
         if deletableThreadCount > 0 {
@@ -2407,7 +2416,9 @@ struct ChatListView: View {
     /// the one the notification path and the push registration already consult - not a second,
     /// parallel mute flag that only some of them would honour.
     private func setSilent(_ silent: Bool, for contact: Contact) {
-        var updated = contact
+        // from the stored contact, as ChatDetailView.toggleChatSilence: the row's copy can lack a
+        // restored backup photo, which saving it would erase (audit 2026-12-10-5 L2)
+        var updated = contactsManager.getContact(byAddress: contact.address) ?? contact
         updated.notificationModeOverride = silent ? .off : nil
         contactsManager.updateContact(updated)
     }
@@ -2585,10 +2596,6 @@ struct ConversationRowContent: View, Equatable {
         return cache
     }()
 
-    private var avatarURLString: String? {
-        nil
-    }
-
     /// `ContactsManager.displayName` - the name you gave the chat, else its Address Book name,
     /// else who it is on chain, else the short address. The contact is the live one, not this
     /// conversation's copy of it: a rename in User Info shows at once. Whoever calls this
@@ -2620,7 +2627,7 @@ struct ConversationRowContent: View, Equatable {
                 BotAvatar(systemImage: botImage)
             } else {
                 KNSAvatarView(
-                    avatarURLString: avatarURLString,
+                    avatarURLString: nil,
                     fallbackText: name,
                     size: 50,
                     contactAddress: conversation.contact.address
@@ -2692,11 +2699,12 @@ struct ConversationRowContent: View, Equatable {
                         Text("\(conversation.unreadCount)")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundColor(.white)
+                            .foregroundColor(.black) // black on the accent (audit 2026-12-10-6 UI3)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color.accentColor)
                             .clipShape(Capsule())
+                            .accessibilityLabel(String(format: AppLocalization.string("%lld unread"), Int64(conversation.unreadCount)))  // (audit 2026-12-10-3 L11)
                     }
                 }
             }
@@ -2938,7 +2946,7 @@ private struct ChatsRoomRow: View, Equatable {
         let calendar = Calendar.current
         if calendar.isDateInToday(date) { return SharedFormatting.chatTime.string(from: date) }
         if calendar.isDateInYesterday(date) { return AppLocalization.string("Yesterday") }
-        return date.formatted(.dateTime.month(.abbreviated).day())
+        return date.formatted(.dateTime.month(.abbreviated).day().locale(AppLocalization.locale))
     }
 
     var body: some View {
@@ -2984,11 +2992,12 @@ private struct ChatsRoomRow: View, Equatable {
                         Text(verbatim: "\(room.unreadCount)")
                             .font(.caption2)
                             .fontWeight(.bold)
-                            .foregroundColor(.white)
+                            .foregroundColor(.black) // black on the accent (audit 2026-12-10-6 UI3)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color.accentColor)
                             .clipShape(Capsule())
+                            .accessibilityLabel(String(format: AppLocalization.string("%lld unread"), Int64(room.unreadCount)))  // (audit 2026-12-10-3 L11)
                     }
                 }
             }
@@ -3178,7 +3187,7 @@ private struct PinnedCircleArt: View {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .font(.system(size: 21, weight: .semibold))
                         .foregroundColor(isSelected ? .accentColor : .secondary)
-                        .background(Circle().fill(Color.black))
+                        .background(Circle().fill(Color(.systemBackground)))  // the page's own colour (audit 2026-12-10-2 L14)
                         .offset(x: -4, y: 4)
                 }
                 // no pin badge (owner, 2026-12-05): a circle up here is pinned already
@@ -3359,6 +3368,8 @@ private final class ChatHold: ObservableObject {
 private struct ChatHoldOverlay: View {
     @ObservedObject var hold: ChatHold
     @State private var panelSize: CGSize = .zero
+    /// K's language's direction, for the lifted row and the menu; they're placed by window frames.
+    @Environment(\.layoutDirection) private var appDirection
 
     private static let width: CGFloat = 220
 
@@ -3368,6 +3379,9 @@ private struct ChatHoldOverlay: View {
                 content(held, in: geo.frame(in: .global))
             }
         }
+        // The offsets are window (physical) coordinates: never mirrored in a right-to-left
+        // language (audit 2026-12-10-3 L10).
+        .environment(\.layoutDirection, .leftToRight)
         .allowsHitTesting(hold.held != nil)
         .onDisappear { hold.close() }
     }
@@ -3391,6 +3405,7 @@ private struct ChatHoldOverlay: View {
                 .onTapGesture { hold.close() }
                 .accessibilityHidden(true)
             held.art
+                .environment(\.layoutDirection, appDirection)
                 .frame(width: circle.width, height: circle.height, alignment: .leading)
                 .background {
                     if held.isRow {
@@ -3406,6 +3421,7 @@ private struct ChatHoldOverlay: View {
                 .offset(x: circle.minX, y: circle.minY)
                 .allowsHitTesting(false)
             FloatingActionPanel(items: held.menu, width: Self.width, highlighted: hold.highlighted) { hold.pick($0) }
+                .environment(\.layoutDirection, appDirection)
                 .onPreferenceChange(FloatingActionRowFrames.self) { hold.rowFrames = $0 }
                 .background(GeometryReader { panel in
                     Color.clear
@@ -3661,9 +3677,14 @@ private struct GroupInviteAvatar: View {
 /// beyond the invite: its messages only come in after Accept.
 private struct GroupInviteRequestView: View {
     let invite: PendingGroupInvite
+    /// Accepted: Message Requests closes and the group opens in Chats, as a 1:1 request does (audit 2026-12-10-4 M7).
+    var onAccepted: (String) -> Void = { _ in }
 
     @EnvironmentObject private var groupChatService: GroupChatService
     @Environment(\.dismiss) private var dismiss
+    /// Set once Accept or Reject runs, so neither runs twice (M7).
+    @State private var answered = false
+    @State private var showRejectConfirm = false
 
     var body: some View {
         List {
@@ -3702,9 +3723,10 @@ private struct GroupInviteRequestView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
+                // asks first, as a 1:1 request's Reject does (M7)
                 Button(role: .destructive) {
-                    groupChatService.rejectGroupInvite(invite)
-                    dismiss()
+                    guard !answered else { return }
+                    showRejectConfirm = true
                 } label: {
                     Text("Reject")
                         .font(.headline)
@@ -3713,8 +3735,11 @@ private struct GroupInviteRequestView: View {
                 }
                 .buttonStyle(.bordered)
                 Button {
+                    guard !answered else { return }
+                    answered = true
+                    let groupId = invite.groupId
                     groupChatService.acceptGroupInvite(invite)
-                    dismiss()
+                    onAccepted(groupId)
                 } label: {
                     Text("Accept")
                         .font(.headline)
@@ -3724,10 +3749,23 @@ private struct GroupInviteRequestView: View {
                 }
                 .buttonStyle(.borderedProminent)
             }
+            .disabled(answered)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .background(.bar)
         }
+        // a group's own note, not a 1:1 request's (audit 2026-12-10-5 L1)
+        .panelQuestion("Reject this request?",
+                       note: "You won't join this group. Your answer goes out as a small encrypted transaction.",
+                       isPresented: $showRejectConfirm, choices: [
+            .init(title: "Reject", icon: "hand.raised", isDestructive: true) {
+                guard !answered else { return }
+                answered = true
+                groupChatService.rejectGroupInvite(invite)
+                dismiss()
+            },
+            .init(title: "Cancel", icon: "xmark", startsGroup: true),
+        ])
     }
 }
 
@@ -3760,7 +3798,7 @@ private struct MessageRequestsRow: View {
                     .padding(.vertical, 3)
                     .background(Capsule().fill(Color.accentColor))
             }
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption.weight(.semibold))
                 .foregroundColor(Color(.tertiaryLabel))
         }
@@ -3787,7 +3825,16 @@ struct MessageRequestsView: View {
                     Section("Group Invites") {
                         ForEach(invites) { invite in
                             NavigationLink {
-                                GroupInviteRequestView(invite: invite)
+                                GroupInviteRequestView(invite: invite) { groupId in
+                                    // as a 1:1 request's Accept: this sheet closes, the group opens in Chats (M7)
+                                    dismiss()
+                                    Task { @MainActor in
+                                        try? await Task.sleep(nanoseconds: 450_000_000)
+                                        // pending too: the group may land a moment after the join
+                                        GroupChatService.shared.pendingGroupNavigation = groupId
+                                        NotificationCenter.default.post(name: .openGroup, object: nil, userInfo: ["groupId": groupId])
+                                    }
+                                }
                             } label: {
                                 GroupInviteRow(invite: invite)
                             }

@@ -281,16 +281,8 @@ final class PublicChatStore {
             for entityName in [CDPublicChatMessage.entityName, CDPublicChatReaction.entityName, CDPublicChatEdit.entityName] {
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
                 request.predicate = NSPredicate(format: "channelName == %@", normalized)
-                let deleteRequest = NSBatchDeleteRequest(fetchRequest: request)
-                deleteRequest.resultType = .resultTypeObjectIDs
-                guard let result = try? context.execute(deleteRequest) as? NSBatchDeleteResult,
-                      let objectIds = result.result as? [NSManagedObjectID],
-                      !objectIds.isEmpty else { continue }
-                // A batch delete bypasses the context, so rows it already holds would linger.
-                NSManagedObjectContext.mergeChanges(
-                    fromRemoteContextSave: [NSDeletedObjectsKey: objectIds],
-                    into: [context]
-                )
+                // A batch delete bypasses the context, so rows it already holds would linger: merged (audit 2026-12-10-4 L2)
+                Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context])
             }
         }
     }
@@ -742,9 +734,9 @@ final class PublicChatStore {
                     let request = NSFetchRequest<NSFetchRequestResult>(entityName: entity)
                     request.predicate = predicate
                     let delete = NSBatchDeleteRequest(fetchRequest: request)
-                    delete.resultType = .resultTypeObjectIDs
                     delete.affectedStores = [store]
-                    return ((try? context.execute(delete)) as? NSBatchDeleteResult)?.result as? [NSManagedObjectID] ?? []
+                    // merged below, all at once (audit 2026-12-10-4 L2)
+                    return Self.runBatchDelete(delete, in: context, mergingInto: [])
                 }
                 let messages = batchDelete(CDPublicChatMessage.entityName,
                                            NSPredicate(format: "channelName == %@ AND id IN %@", normalized, idList))
@@ -1035,18 +1027,7 @@ final class PublicChatStore {
         }
     }
 
-    /// All edits in `channel`, keyed by the message they change.
-    func fetchEdits(forChannel channel: String) -> [String: MessageEditSnapshot] {
-        guard isLoaded else { return [:] }
-        var edits: [String: MessageEditSnapshot] = [:]
-        let context = viewContext
-        context.performAndWait {
-            edits = Self.editSnapshots(forChannel: channel, in: context)
-        }
-        return edits
-    }
-
-    /// `fetchEdits` on a background context - what opening a room and the poll use, so a room
+    /// All edits in `channel`, keyed by the message they change, on a background context - what opening a room and the poll use, so a room
     /// with a long edit history is not read on the main thread as it slides in.
     func fetchEditsAsync(forChannel channel: String) async -> [String: MessageEditSnapshot] {
         guard isLoaded else { return [:] }
@@ -1113,20 +1094,8 @@ final class PublicChatStore {
         return rows.first
     }
 
-    /// All active (non-tombstone) reactions for `channel`, grouped by the message they target.
-    /// As `PublicChatReactionSnapshot`, the shape KaChat's group reactions use - the shared
-    /// reaction UI (`ReactionPillView` + retry affordances) already speaks it.
-    func fetchReactions(forChannel channel: String) -> [String: [PublicChatReactionSnapshot]] {
-        guard isLoaded else { return [:] }
-        var grouped: [String: [PublicChatReactionSnapshot]] = [:]
-        let context = viewContext
-        context.performAndWait {
-            grouped = Self.reactionSnapshots(forChannel: channel, in: context)
-        }
-        return grouped
-    }
-
-    /// `fetchReactions` on a background context - see `fetchEditsAsync`.
+    /// All active (non-tombstone) reactions for `channel`, grouped by the message they target, on a background
+    /// context - see `fetchEditsAsync`. As `PublicChatReactionSnapshot`, the shape KaChat's group reactions use.
     func fetchReactionsAsync(forChannel channel: String) async -> [String: [PublicChatReactionSnapshot]] {
         guard isLoaded else { return [:] }
         return await withCheckedContinuation { continuation in
@@ -1294,23 +1263,17 @@ final class PublicChatStore {
                 reactionRequest.predicate = NSPredicate(format: "channelName == %@ AND blockTime < %lld", channel.channelName, cutoff)
                 let reactionDelete = NSBatchDeleteRequest(fetchRequest: reactionRequest)
                 reactionDelete.affectedStores = [store]
-                _ = try? context.execute(reactionDelete)
+                // caught and merged, as every batch delete here (audit 2026-12-10-4 L2)
+                Self.runBatchDelete(reactionDelete, in: context, mergingInto: [context, viewContext])
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: CDPublicChatMessage.entityName)
                 request.predicate = NSPredicate(format: "channelName == %@ AND blockTime < %lld", channel.channelName, cutoff)
                 let deleteRequest = NSBatchDeleteRequest(fetchRequest: request)
-                deleteRequest.resultType = .resultTypeObjectIDs
                 deleteRequest.affectedStores = [store]
-                guard let result = try? context.execute(deleteRequest) as? NSBatchDeleteResult,
-                      let objectIds = result.result as? [NSManagedObjectID],
-                      !objectIds.isEmpty else { continue }
-                didDelete = true
                 // NSBatchDeleteRequest deletes directly in the persistent store, bypassing the
                 // contexts' row caches - without this merge, already-faulted/cached rows for the
                 // deleted messages can keep showing up in later fetches.
-                NSManagedObjectContext.mergeChanges(
-                    fromRemoteContextSave: [NSDeletedObjectsKey: objectIds],
-                    into: [context, viewContext]
-                )
+                guard !Self.runBatchDelete(deleteRequest, in: context, mergingInto: [context, viewContext]).isEmpty else { continue }
+                didDelete = true
             }
             if didDelete { Self.saveIfStillOpen(context, store: store) }
             continuation.resume(returning: didDelete)
@@ -1325,11 +1288,29 @@ final class PublicChatStore {
         context.performAndWait {
             for entityName in [CDPublicChatMessage.entityName, CDPublicChatChannel.entityName, CDHiddenPublicChatSender.entityName, CDPublicChatReaction.entityName, CDPublicChatEdit.entityName] {
                 let request = NSFetchRequest<NSFetchRequestResult>(entityName: entityName)
-                let deleteRequest = NSBatchDeleteRequest(fetchRequest: request)
-                _ = try? context.execute(deleteRequest)
+                Self.runBatchDelete(NSBatchDeleteRequest(fetchRequest: request), in: context, mergingInto: [context]) // audit 2026-12-10-4 L2
             }
             save(context)
         }
+    }
+
+    /// A batch delete inside `KCatchObjCException` (Core Data raises, not throws, for a store it can't
+    /// open), its deleted rows merged into `contexts`, which a batch delete otherwise leaves holding
+    /// them (audit 2026-12-10-4 L2). Empty when nothing went, it failed, or the store refused.
+    @discardableResult
+    private static func runBatchDelete(_ request: NSBatchDeleteRequest, in context: NSManagedObjectContext,
+                                       mergingInto contexts: [NSManagedObjectContext]) -> [NSManagedObjectID] {
+        request.resultType = .resultTypeObjectIDs
+        var result: NSBatchDeleteResult?
+        if let exception = KCatchObjCException({ result = (try? context.execute(request)) as? NSBatchDeleteResult }) {
+            AppLog.log("[%@] Batch delete skipped, the store refused: %@", "PublicChatStore", exception.reason ?? exception.name.rawValue)
+            return []
+        }
+        let objectIds = result?.result as? [NSManagedObjectID] ?? []
+        if !objectIds.isEmpty {
+            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: contexts)
+        }
+        return objectIds
     }
 
     private func save(_ context: NSManagedObjectContext) {

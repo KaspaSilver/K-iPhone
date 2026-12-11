@@ -19,6 +19,9 @@ struct ChattingAddressPickerView: View {
     @State private var scannedCount = 0
     @State private var isScanning = false
     @State private var scanFailed = false
+    /// No node answered the balance read: the batch isn't counted as scanned, and Try Again reads it again
+    /// (audit 2026-12-10-3 M18).
+    @State private var readFailed = false
     @State private var selectedCandidate: ChattingAddressCandidate?
 
     private let batchSize = 50
@@ -70,11 +73,29 @@ struct ChattingAddressPickerView: View {
                     }
                 }
 
-                if scanFailed {
-                    Text("Could not derive addresses from these words. Please try again.")
-                        .font(.caption)
-                        .foregroundColor(.red)
-                        .multilineTextAlignment(.center)
+                if scanFailed || readFailed {
+                    VStack(spacing: 6) {
+                        if scanFailed {
+                            Text("Could not derive addresses from these words. Please try again.")
+                                .font(.caption)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text(verbatim: ChatService.noNodeAnsweredMessage)
+                                .font(.caption)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                        }
+                        // the first batch too (M18)
+                        if !isScanning {
+                            Button {
+                                Task { await scanNextBatch() }
+                            } label: {
+                                Label("Try Again", systemImage: "arrow.clockwise")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
                 }
 
                 if isScanning {
@@ -87,7 +108,7 @@ struct ChattingAddressPickerView: View {
                             .foregroundColor(.secondary)
                     }
                     .padding(.vertical, 8)
-                } else if scannedCount > 0 {
+                } else if scannedCount > 0 && !readFailed {
                     VStack(spacing: 6) {
                         if supportsIndexScan {
                             Text("Scanned the first \(scannedCount) addresses.")
@@ -152,13 +173,20 @@ struct ChattingAddressPickerView: View {
                             .font(.caption)
                             .foregroundColor(.secondary)
                         if candidate.nameCount > 0 {
-                            Text(candidate.onlyName ?? "\(candidate.nameCount) domains")
-                                .font(.caption2.weight(.bold))
-                                .foregroundColor(.black)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Capsule().fill(Color.accentColor))
-                                .lineLimit(1)
+                            // a name as it is, else the count, translated (audit 2026-12-10-3 M18)
+                            Group {
+                                if let only = candidate.onlyName {
+                                    Text(verbatim: only)
+                                } else {
+                                    Text("\(candidate.nameCount) domains")
+                                }
+                            }
+                            .font(.caption2.weight(.bold))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Capsule().fill(Color.accentColor))
+                            .lineLimit(1)
                         }
                     }
                 }
@@ -172,7 +200,7 @@ struct ChattingAddressPickerView: View {
                         .font(.caption2.weight(.bold))
                         .foregroundColor(.secondary)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -187,12 +215,18 @@ struct ChattingAddressPickerView: View {
         guard !isScanning else { return }
         isScanning = true
         scanFailed = false
+        readFailed = false
         let range = scannedCount..<(scannedCount + batchSize)
-        if let batch = await walletManager.scanChattingAddressCandidates(indices: range) {
-            candidates.append(contentsOf: batch)
-            scannedCount = range.upperBound
-        } else {
-            scanFailed = true
+        do {
+            if let batch = try await walletManager.scanChattingAddressCandidates(indices: range) {
+                candidates.append(contentsOf: batch)
+                scannedCount = range.upperBound
+            } else {
+                scanFailed = true
+            }
+        } catch {
+            // nothing counted as scanned: Try Again reads the same batch (audit 2026-12-10-3 M18)
+            readFailed = true
         }
         isScanning = false
     }
@@ -291,7 +325,7 @@ struct ChattingAddressDetailView: View {
                     HStack(spacing: 8) {
                         if isSwitching {
                             ProgressView()
-                                .tint(.white)
+                                .tint(.black)
                         }
                         Text(isCurrent ? "Current Chatting Address" : "Set as Chatting Address")
                     }
@@ -299,7 +333,8 @@ struct ChattingAddressDetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(setButtonDisabled ? Color(.systemGray4) : Color.accentColor)
-                    .foregroundColor(.white)
+                    // black on the accent, the system's secondary on the grey: white read in neither (audit 2026-12-10-6 UI2)
+                    .foregroundColor(setButtonDisabled ? .secondary : .black)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                 }
                 .disabled(setButtonDisabled)
@@ -316,14 +351,15 @@ struct ChattingAddressDetailView: View {
                 }
             }
             .interactiveDismissDisabled(isSwitching)
-            .alert("Switch Chatting Address?", isPresented: $showSwitchConfirmation) {
-                Button("Switch") {
-                    Task { await setAsChattingAddress() }
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted.")
-            }
+            // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+            .panelQuestion("Switch Chatting Address?",
+                           note: "These words already have conversations on the current chatting address. Switching starts fresh with the new address. Your existing conversations stay with the old address and are not deleted.",
+                           isPresented: $showSwitchConfirmation, choices: [
+                               .init(title: "Switch", icon: "arrow.triangle.2.circlepath") {
+                                   Task { await setAsChattingAddress() }
+                               },
+                               .init(title: "Cancel", icon: "xmark"),
+                           ])
         }
     }
 

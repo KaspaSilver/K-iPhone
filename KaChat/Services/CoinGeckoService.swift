@@ -92,7 +92,57 @@ final class CoinGeckoService: Sendable {
     /// `change24hPercent` is nil only on a decode/response oddity, not treated as a separate
     /// failure from the price fetch itself — CoinGecko returns both in the same call
     /// (`include_24hr_change=true`), so there's no second request to independently fail.
+    /// CoinGecko first, then Gate.io's spot ticker when it doesn't answer (its keyless tier 429s
+    /// bursts), so a throttled CoinGecko doesn't leave an old price up (audit 2026-12-10-5 M8).
     func getCurrentPrice(currency: AppCurrency) async -> (price: Double, change24hPercent: Double?)? {
+        if let fromCoinGecko = await getCoinGeckoCurrentPrice(currency: currency) { return fromCoinGecko }
+        return await getGateSpotPrice(currency: currency)
+    }
+
+    /// Gate.io's last KAS/USDT trade, the dollar price (with its 24 h change); in bitcoin over
+    /// BTC/USDT's last, no change. Gate quotes nothing else, so other currencies get nil.
+    private func getGateSpotPrice(currency: AppCurrency) async -> (price: Double, change24hPercent: Double?)? {
+        switch currency {
+        case .usDollar:
+            guard let kas = await fetchGateTicker(pair: "KAS_USDT") else { return nil }
+            return (price: kas.last, change24hPercent: kas.change)
+        case .bitcoin:
+            async let bitcoinTask = fetchGateTicker(pair: "BTC_USDT")
+            guard let kas = await fetchGateTicker(pair: "KAS_USDT"),
+                  let bitcoin = await bitcoinTask, bitcoin.last > 0 else { return nil }
+            let price = kas.last / bitcoin.last
+            guard price.isFinite, price > 0 else { return nil }
+            return (price: price, change24hPercent: nil)
+        default:
+            return nil
+        }
+    }
+
+    private struct GateTicker: Decodable {
+        let last: String
+        let changePercentage: String?
+
+        enum CodingKeys: String, CodingKey {
+            case last
+            case changePercentage = "change_percentage"
+        }
+    }
+
+    /// Gate.io's spot ticker for a pair: its last price and 24 h change in percent.
+    private func fetchGateTicker(pair: String) async -> (last: Double, change: Double?)? {
+        guard var components = URLComponents(string: "https://api.gateio.ws/api/v4/spot/tickers") else { return nil }
+        components.queryItems = [URLQueryItem(name: "currency_pair", value: pair)]
+        guard let url = components.url,
+              let (data, response) = try? await session.data(from: url),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let rows = try? JSONDecoder().decode([GateTicker].self, from: data),
+              let row = rows.first,
+              let last = Double(row.last), last.isFinite, last > 0 else { return nil }
+        let change = row.changePercentage.flatMap(Double.init).flatMap { $0.isFinite ? $0 : nil }
+        return (last: last, change: change)
+    }
+
+    private func getCoinGeckoCurrentPrice(currency: AppCurrency) async -> (price: Double, change24hPercent: Double?)? {
         guard var components = URLComponents(string: baseURL + "/api/v3/simple/price") else { return nil }
         components.queryItems = [
             URLQueryItem(name: "ids", value: "kaspa"),
@@ -332,6 +382,13 @@ final class KasPriceModel: ObservableObject {
     /// The price in `currentCurrency` (the name is historical - it is not necessarily USD).
     @Published private(set) var currentPriceUsd: Double?
     @Published private(set) var currentCurrency: AppCurrency
+    /// When `currentPriceUsd` was fetched (audit 2026-12-10-5 M8).
+    @Published private(set) var priceFetchedAt: Date?
+    /// The price shown is over 15 minutes old: screens say "as of" and fiat entry shouldn't rest
+    /// on it (audit 2026-12-10-5 M8). Turns true by itself once the price ages past that.
+    @Published private(set) var priceIsStale = false
+    static let staleAfter: TimeInterval = 15 * 60
+    private var staleTimer: Task<Void, Never>?
 
     /// Bumped when a price in another currency than the app's lands (`freshPrice(in:)`'s fetch):
     /// it's only saved, so without this a screen showing it (Settings > Chats & Posts > Tipping)
@@ -356,7 +413,8 @@ final class KasPriceModel: ObservableObject {
         NotificationCenter.default.addObserver(forName: .settingsDidChange, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.handleSettingsChanged() }
         }
-        refresh()
+        // a price saved under five minutes ago isn't fetched again at launch (audit 2026-12-10-4 L7)
+        refreshIfStale()
     }
 
     /// A price older than five minutes (or none at all) is fetched again.
@@ -454,6 +512,7 @@ final class KasPriceModel: ObservableObject {
         guard currency == currentCurrency else { return }
         currentPriceUsd = price
         lastFetchAt = Date()
+        noteFetched(at: Date())
         retryTask?.cancel()
         retryTask = nil
         let saved = PersistedPrice(price: price, change24h: change24h, fetchedAt: Date())
@@ -470,14 +529,41 @@ final class KasPriceModel: ObservableObject {
         retryTask = nil
         currentPriceUsd = nil
         lastFetchAt = nil
+        noteFetched(at: nil)
         restorePersisted()
-        refresh()
+        refreshIfStale()
     }
 
+    /// Sets `priceFetchedAt` and `priceIsStale`, and arms the moment it goes stale (one timer,
+    /// no polling).
+    private func noteFetched(at date: Date?) {
+        staleTimer?.cancel()
+        staleTimer = nil
+        priceFetchedAt = date
+        guard let date else {
+            priceIsStale = false
+            return
+        }
+        let age = Date().timeIntervalSince(date)
+        priceIsStale = age >= Self.staleAfter
+        guard !priceIsStale else { return }
+        let wait = max(1, Self.staleAfter - age)
+        staleTimer = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.priceFetchedAt == date else { return }
+            self.priceIsStale = true
+        }
+    }
+
+    /// The saved price and when it was fetched, so `refreshIfStale` skips one that's still recent.
     private func restorePersisted() {
         guard let data = UserDefaults.standard.data(forKey: Self.priceKey(currentCurrency)),
               let saved = try? JSONDecoder().decode(PersistedPrice.self, from: data) else { return }
         currentPriceUsd = saved.price
+        // a clock set back must not make an old price look fresh
+        lastFetchAt = min(saved.fetchedAt, Date())
+        // its age shows: an old saved price is marked stale, never shown as current (audit 2026-12-10-5 M8)
+        noteFetched(at: min(saved.fetchedAt, Date()))
     }
 
     /// The same key Portfolio used, so the last known price survives the move.

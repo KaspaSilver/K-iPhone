@@ -303,14 +303,24 @@ enum KaChatInternalLink: Equatable {
     private static let matchCache: NSCache<NSString, MatchBox> = {
         let cache = NSCache<NSString, MatchBox>()
         cache.countLimit = 2_048
+        // costed by the key's length, so long texts can't pile up (audit 2026-12-10 M14)
+        cache.totalCostLimit = 1_000_000
         return cache
     }()
 
+    /// Past this a text is a photo, voice note or other payload. Above a post's 25,000 bytes, so long
+    /// posts keep their K-link cards (audit 2026-12-10-2 L1).
+    static let maxLinkTextBytes = 32_768
+
     static func match(in text: String) -> Match? {
+        // Photos, voice notes and other payloads are JSON (or hundreds of KB): never lowercase, scan or
+        // cache them, since bubbles ask on every compare (audit 2026-12-10 M14). `utf8.count` is O(1).
+        guard text.utf8.count <= maxLinkTextBytes else { return nil }
+        if let firstVisible = text.first(where: { !$0.isWhitespace }), firstVisible == "{" { return nil }
         let key = text as NSString
         if let cached = matchCache.object(forKey: key) { return cached.value }
         let result = uncachedMatch(in: text)
-        matchCache.setObject(MatchBox(result), forKey: key)
+        matchCache.setObject(MatchBox(result), forKey: key, cost: key.length)
         return result
     }
 
@@ -551,6 +561,8 @@ enum KaPostPreviewLoader {
     private nonisolated static let textLimit = 300
     /// The most of a `get-post` answer read (audit 2026-11-24 #22): far past any real post.
     private nonisolated static let maxResponseBytes = 1_000_000
+    /// One ephemeral session for every card, the reader set per task (audit 2026-12-10-2 M11).
+    private nonisolated static let session = URLSession(configuration: .ephemeral)
 
     static func cached(_ txId: String) -> KaPostPreview? { cache[txId] }
 
@@ -558,7 +570,7 @@ enum KaPostPreviewLoader {
         if let hit = cache[txId] { return hit }
         if let missed = misses[txId], Date().timeIntervalSince(missed) < 300 { return nil }
         if let running = inFlight[txId] { return await running.value }
-        let base = AppSettings.load().indexerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let base = kaPostIndexerBase()
         let task = Task { () -> KaPostPreview? in
             guard let found = await fetch(txId, base: base) else { return nil }
             return KaPostPreview(authorAddress: found.authorKey.flatMap(authorAddress), text: found.text)
@@ -568,6 +580,15 @@ enum KaPostPreviewLoader {
         inFlight[txId] = nil
         if let result { remember(result, for: txId) } else { rememberMiss(txId) }
         return result
+    }
+
+    /// The KaPost indexer, resolved as `KaPostsAPIClient` does: a blank setting is the shipped
+    /// default on mainnet and none on testnet, never the mainnet indexer there (audit 2026-12-10-2 L13).
+    private static func kaPostIndexerBase() -> String {
+        let settings = AppSettings.load()
+        let raw = settings.kaPostIndexerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !raw.isEmpty { return raw }
+        return settings.networkType == .mainnet ? AppSettings.defaultKaPostIndexerURL : ""
     }
 
     private static func remember(_ preview: KaPostPreview, for txId: String) {
@@ -616,9 +637,7 @@ enum KaPostPreviewLoader {
         // Read no further than `maxResponseBytes`, like the other indexer reads: one post is a
         // transaction's payload, so a bigger answer is broken or hostile (audit 2026-11-24 #22).
         let reader = CappedResponseReader(limit: maxResponseBytes, onOverflow: .fail)
-        let cappedSession = URLSession(configuration: .default, delegate: reader, delegateQueue: nil)
-        defer { cappedSession.finishTasksAndInvalidate() }
-        guard let (data, response) = try? await reader.read(request, using: cappedSession),
+        guard let (data, response) = try? await reader.read(request, using: session),
               (response as? HTTPURLResponse)?.statusCode == 200,
               let post = try? JSONDecoder().decode(Response.self, from: data).post,
               let bytes = Data(base64Encoded: post.postContent),
@@ -648,8 +667,10 @@ enum KaPostPreviewLoader {
     /// a chatting address is made of.
     private static func authorAddress(_ hex: String) -> String? {
         guard hex.count == 66, let key = Data(hexString: hex), key.count == 33 else { return nil }
-        let address = KaspaAddress(hrp: "kaspa", type: .pubKey, payload: Data(Array(key.dropFirst()))).address
-        return KaspaAddress.onActiveNetwork(address)
+        // The active network's prefix, not always mainnet's (audit 2026-12-10-2 L13).
+        let hrp = AppSettings.activeNetwork == .testnet ? "kaspatest" : "kaspa"
+        let address = KaspaAddress(hrp: hrp, type: .pubKey, payload: Data(Array(key.dropFirst()))).address
+        return address.isEmpty ? nil : address
     }
 }
 
@@ -1050,13 +1071,11 @@ actor LinkPreviewService {
         }
     }
 
-    /// A body read no further than `limit` bytes, on its own session so the reader can be its
-    /// delegate. See `CappedResponseReader`.
+    /// A body read no further than `limit` bytes, on the shared session with the reader as the
+    /// task's delegate (audit 2026-12-10-2 M11). See `CappedResponseReader`.
     private func fetchCapped(_ request: URLRequest, limit: Int, onOverflow: CappedResponseReader.Overflow, redirectPolicy: (@Sendable (URL) -> Bool)? = nil) async throws -> (Data, URLResponse) {
         let reader = CappedResponseReader(limit: limit, onOverflow: onOverflow, redirectPolicy: redirectPolicy)
-        let cappedSession = URLSession(configuration: session.configuration, delegate: reader, delegateQueue: nil)
-        defer { cappedSession.finishTasksAndInvalidate() }
-        return try await reader.read(request, using: cappedSession)
+        return try await reader.read(request, using: session)
     }
 
     /// A real desktop-browser User-Agent. A self-identifying bot UA (the old value) makes sites like
@@ -1247,6 +1266,10 @@ actor LinkPreviewService {
         if let failedAt = nextcloudFailureAt[key], Date().timeIntervalSince(failedAt) < nextcloudRetryCooldown {
             return nil
         }
+        // A passing failure is held off for a minute, never a day (audit 2026-12-10-5 L6).
+        if let failedAt = transientFailureAt[key], Date().timeIntervalSince(failedAt) < transientRetryCooldown {
+            return nil
+        }
 
         if let existing = inFlight[key] {
             AppLog.log("[LinkPreview] joining in-flight fetch for %@", Self.logLabel(url))
@@ -1261,8 +1284,36 @@ actor LinkPreviewService {
         let result = await task.value
         inFlight.removeValue(forKey: key)
         AppLog.log("[LinkPreview] result for %@ -> %@", Self.logLabel(url), result == nil ? "no preview" : "preview")
+        // offline, a timeout, a 429 or 5xx: tried again in a minute, not cached as "no preview" for a day
+        // (audit 2026-12-10-5 L6)
+        if lastFetchTransient.remove(key) != nil, result == nil {
+            noteTransientFailure(key)
+            return nil
+        }
+        transientFailureAt.removeValue(forKey: key)
         store(result, forKey: key)
         return result
+    }
+
+    /// Links whose last fetch failed for a reason that passes (no connection, a timeout, a DNS
+    /// failure, a 408, 429 or 5xx answer), with when: held off `transientRetryCooldown`, never
+    /// cached as "no preview" (audit 2026-12-10-5 L6).
+    private var transientFailureAt: [String: Date] = [:]
+    /// Set by `fetchPreview` for a fetch that failed that way, read once by `preview(for:)`.
+    private var lastFetchTransient: Set<String> = []
+    private let transientRetryCooldown: TimeInterval = 60
+
+    private func noteTransientFailure(_ key: String) {
+        let now = Date()
+        transientFailureAt[key] = now
+        if transientFailureAt.count > nextcloudFailureLimit {
+            transientFailureAt = transientFailureAt.filter { now.timeIntervalSince($0.value) < transientRetryCooldown }
+            if transientFailureAt.count > nextcloudFailureLimit {
+                let oldest = transientFailureAt.sorted { $0.value < $1.value }
+                    .prefix(transientFailureAt.count - nextcloudFailureLimit)
+                oldest.forEach { transientFailureAt[$0.key] = nil }
+            }
+        }
     }
 
     /// Share URLs whose probe recently failed, with the failure time — retried after a
@@ -1471,10 +1522,14 @@ actor LinkPreviewService {
         }
         // A link to the person's own network is never opened by itself, but for their own Nextcloud there.
         // A public-looking name is resolved too: it may point into that network.
+        let cacheKey = Self.cacheKey(for: url)
         if let host = url.host?.lowercased() {
             let own = await MainActor.run { NextcloudService.shared.account?.serverURL?.host?.lowercased() }
             if host != own, !(await Self.resolvesToPublicAddresses(host)) {
                 AppLog.log("[LinkPreview] refused a link that isn't on a public address: %@", LinkPreviewService.logLabel(url))
+                // A public-looking name that didn't resolve may only be offline: checked again in a
+                // minute (audit 2026-12-10-5 L6). A private name or address is refused for good.
+                if Self.isPublicHost(host) { lastFetchTransient.insert(cacheKey) }
                 return nil
             }
         }
@@ -1522,17 +1577,25 @@ actor LinkPreviewService {
 
             // Stops reading at the cap and keeps what it has (Open Graph tags are in the head):
             // the link comes from whoever sent the message, and its server decides how much
-            // would come down otherwise. Delivered in chunks through the session delegate, not
+            // would come down otherwise. Delivered in chunks through the task's delegate, not
             // a `URLSession.AsyncBytes` loop - reading up to a million individual `UInt8` awaits
             // turned out unreliable in practice (device-dependent slowness compounding with the
             // 8s timeout, silently yielding no preview).
             let (data, response) = try await fetchCapped(request, limit: maxBodyBytes, onOverflow: .truncate, redirectPolicy: redirectPolicy)
             guard let httpResponse = response as? HTTPURLResponse else {
                 AppLog.log("[LinkPreview] non-HTTP response for %@", LinkPreviewService.logLabel(url))
+                lastFetchTransient.insert(cacheKey)
                 return nil
             }
             AppLog.log("[LinkPreview] HTTP %d, %d bytes for %@", httpResponse.statusCode, data.count, LinkPreviewService.logLabel(url))
             guard (200..<300).contains(httpResponse.statusCode) else {
+                // Only a timeout, rate limit or server error is tried again in a minute; a page
+                // that's gone or refused (404, 410, 403…) is "no preview" for the usual time
+                // (audit 2026-12-10-5 L6, 2026-12-10-6 R3).
+                let status = httpResponse.statusCode
+                if status == 408 || status == 429 || status >= 500 {
+                    lastFetchTransient.insert(cacheKey)
+                }
                 return nil
             }
 
@@ -1551,6 +1614,8 @@ actor LinkPreviewService {
             if let host = url.host?.lowercased(), host.contains("instagram") {
                 return Self.instagramFallback(for: url, scraped: nil)
             }
+            // offline or a timeout: tried again in a minute (audit 2026-12-10-5 L6)
+            lastFetchTransient.insert(cacheKey)
             return nil
         }
     }
@@ -1846,10 +1911,12 @@ private extension String {
 
 /// Reads one response into memory and stops once it passes `limit`: `.truncate` keeps the first
 /// `limit` bytes (a page), `.fail` gives up (an image is useless cut short, and a declared
-/// Content-Length past the limit ends it before a byte of the body comes down). Used as the session
-/// delegate, so the check runs on each chunk as it arrives rather than after the whole body has
-/// landed in memory. The delegate callbacks are serial; `continuation` is set before the task
-/// starts and cleared once it has been resumed.
+/// Content-Length past the limit ends it before a byte of the body comes down). Set as its task's
+/// own delegate (`task.delegate`), so the check runs on each chunk as it arrives rather than after
+/// the whole body has landed in memory, on a long-lived session shared by every read: a new
+/// session per read paid a TLS handshake each time (audit 2026-12-10-2 M11). The task holds the
+/// reader only until it ends. The delegate callbacks are serial; `continuation` is set before the
+/// task starts and cleared once it has been resumed. One reader per request.
 final class CappedResponseReader: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     enum Overflow { case truncate, fail }
 
@@ -1869,6 +1936,9 @@ final class CappedResponseReader: NSObject, URLSessionDataDelegate, @unchecked S
 
     func read(_ request: URLRequest, using session: URLSession) async throws -> (Data, URLResponse) {
         let task = session.dataTask(with: request)
+        // Data, response, redirect and completion callbacks all come here, not to the session
+        // (audit 2026-12-10-2 M11).
+        task.delegate = self
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 self.continuation = continuation

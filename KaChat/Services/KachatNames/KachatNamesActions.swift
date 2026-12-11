@@ -1,5 +1,7 @@
 import Foundation
+import CryptoKit
 import P256K
+import UIKit
 
 extension KachatNames {
     /// A registration in flight: commit -> wait `tCommit` DAA -> register. Kept per wallet in
@@ -64,6 +66,9 @@ extension KachatNames {
         /// A fee of the person's own (the claim review's Edit), as a rate in sompi per gram: used
         /// for the commit and the register in place of `feeTier`.
         var customFeerate: Double? = nil
+        /// A newer claim of the same name started while this one had failed (its id): this one's Try Again is refused
+        /// while that one runs, so two commits never go out for one name (audit 2026-12-10-6 R1).
+        var supersededBy: String? = nil
 
         /// Still shown on the hub.
         var isOpen: Bool { stage != .cancelled }
@@ -79,9 +84,17 @@ extension KachatNames {
 /// the registry once the transaction is accepted.
 @MainActor
 final class KachatNamesActions: ObservableObject {
+    /// A name in a log line: the first bytes of its hash, never the name, so the Diagnostics file doesn't pair a claim
+    /// still being committed (hidden until it registers) with its commit (audit 2026-12-10-4 L4).
+    nonisolated static func logTag(_ name: String) -> String {
+        SHA256.hash(data: Data(name.lowercased().utf8)).prefix(4).map { String(format: "%02x", $0) }.joined()
+    }
+
     static let shared = KachatNamesActions()
 
     @Published private(set) var pending: [KachatNames.PendingRegistration] = []
+    /// Saved claims this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
+    private var unreadablePending: [Data] = []
     /// The registrations still open (in progress, or finished and not yet dismissed): the
     /// .kachat screen's claims button lists them.
     var openRegistrations: [KachatNames.PendingRegistration] { pending.filter(\.isOpen) }
@@ -98,6 +111,8 @@ final class KachatNamesActions: ObservableObject {
 
     private var pendingWallet: String?
     private var driver: Task<Void, Never>?
+    /// Which driver is the current one: a cancelled driver ending late never clears a newer one's slot (audit 2026-12-10-5 M3).
+    private var driverToken = UUID()
 
     private init() {}
 
@@ -123,6 +138,9 @@ final class KachatNamesActions: ObservableObject {
         /// registry v5: registering opens at the migration deadline, once the old registry's names
         /// are imported
         case registrationNotOpen(opensMs: Int64)
+        /// a claim of this name is already running on this account (`id`): a second would pay a second commit
+        /// (audit 2026-12-10-5 M1)
+        case alreadyClaiming(name: String, id: String)
 
         /// Registering can't start yet - shown as a notice, not an error.
         var isNotOpenYet: Bool {
@@ -155,6 +173,9 @@ final class KachatNamesActions: ObservableObject {
             case .registrationNotOpen(let opens):
                 return String(format: AppLocalization.string("Names are moving to the new registry. New names can be claimed from %@."),
                               KachatNamesActions.dayString(opens))
+            case .alreadyClaiming(let name, _):
+                return String(format: AppLocalization.string("You're already claiming %@. Its progress is under Names being claimed."),
+                              KachatNameLabel.display(name))
             }
         }
     }
@@ -558,7 +579,7 @@ final class KachatNamesActions: ObservableObject {
         let chosen: Double
         if let rate { chosen = rate } else { chosen = await feerate() }
         let env = try await service.environment(privateKey: s.privateKey, feerate: chosen)
-        virtualDaa = env.blockDaa
+        setVirtualDaa(env.blockDaa)
         // not coins a send still in flight spent
         let fetched = try await NodePoolService.shared.getUtxosByAddresses([s.address])
         let utxos = includingHeld ? fetched : ChatService.shared.unreservedUtxos(fetched)
@@ -568,15 +589,15 @@ final class KachatNamesActions: ObservableObject {
 
     /// Reads the virtual DAA score (for "refundable now" on offers).
     func refreshVirtualDaa() async {
-        if let daa = await NodePoolService.shared.currentVirtualDaaScore() { virtualDaa = daa }
+        if let daa = await NodePoolService.shared.currentVirtualDaaScore() { setVirtualDaa(daa) }
     }
 
-    /// What the wallet can spend on names right now (sompi).
-    func spendable() async throws -> UInt64 {
-        let s = try buyerSigner()
-        let utxos = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses([s.address]))
-        let daa = await NodePoolService.shared.currentVirtualDaaScore() ?? 0
-        return KachatNamesService.fundingUtxos(utxos, me: s.me, virtualDaaScore: daa).reduce(0) { $0 + $1.entry.amount }
+    /// Published only when it moved about five seconds' worth (50 DAA) or more, or was unknown: it was republished every
+    /// tick and redrew whatever watches it (audit 2026-12-10-2 L10). Readers compare it with block scores seconds to
+    /// days apart (a commit's maturity, refund times); a stale value only reads a little early.
+    private func setVirtualDaa(_ daa: UInt64) {
+        if let known = virtualDaa, daa >= known, daa - known < 50 { return }
+        virtualDaa = daa
     }
 
     // MARK: - Live records
@@ -625,12 +646,7 @@ final class KachatNamesActions: ObservableObject {
     }
 
     /// Builds `op` against live UTXOs without submitting anything: the fee and outputs a sheet
-    /// shows before the person confirms.
-    func plan(_ op: Operation, fee: FeeChoice? = nil) async throws -> KachatNames.Plan {
-        try await planWithRate(op, fee: fee).plan
-    }
-
-    /// The plan and the fee rate it was built at - the rate `perform(exactFeerate:)` then sends at,
+    /// shows before the person confirms, with the fee rate it was built at - the rate `perform(exactFeerate:)` then sends at,
     /// so the fee sent is the fee shown (IOS-061).
     ///
     /// A preview never sends anything (IOS-075). When the KAS is there but in more small coins
@@ -664,7 +680,8 @@ final class KachatNamesActions: ObservableObject {
         let sorted = wallet.sorted { $0.entry.amount > $1.entry.amount }
         let merged = sorted.prefix(KasiaTransactionBuilder.maxInputsPerTransaction)
         guard merged.count > 1, var entry = merged.first?.entry else { return wallet }
-        let total = merged.reduce(UInt64(0)) { $0 + $1.entry.amount }
+        // only a preview: saturated, never trapping (audit 2026-12-10 L7)
+        let total = merged.reduce(UInt64(0)) { $0.addingSaturated($1.entry.amount) }
         let feeRoom: UInt64 = 5_000_000
         guard total > feeRoom else { return wallet }
         entry.amount = total - feeRoom
@@ -684,8 +701,9 @@ final class KachatNamesActions: ObservableObject {
             .filter { $0.isPlainSpendable && $0.blockDaaScore > 0 && !$0.isCoinbase }
             .sorted { $0.amount > $1.amount }
             .prefix(KasiaTransactionBuilder.maxInputsPerTransaction))
-        let total = plain.reduce(UInt64(0)) { $0 + $1.amount }
-        guard plain.count > 1, let script = KaspaAddress.scriptPublicKey(from: s.address) else {
+        // a node's amounts that overflow send nothing (audit 2026-12-10 L7)
+        guard let total = KachatNames.checkedSum(plain.map { $0.amount }), total <= UInt64.max / 4,
+              plain.count > 1, let script = KaspaAddress.scriptPublicKey(from: s.address) else {
             throw KachatNames.Failure(forPeople: AppLocalization.string("Not enough KAS on your chatting address for this."))
         }
         // All of it, less the fee: a fixed fee allowance left change too small to keep, which
@@ -819,25 +837,27 @@ final class KachatNamesActions: ObservableObject {
         let s = try signer(for: op)
         let rate: Double
         if let exactFeerate { rate = KachatNames.safeFeerate(exactFeerate) } else { rate = try await feerate(for: fee, op: op, s: s) }
-        let (txId, plan) = try await submit(op, s, maxPrice: maxPrice, maxNetworkFee: maxNetworkFee, feerate: rate)
-        // An offer you withdrew or refunded yourself isn't news in the Profile bell; the ones
-        // this app returns on its own (expired, made to an earlier owner) are.
-        switch op {
-        case .withdraw(let o) where !withdrawingOffers.contains(o.id),
-             .refund(let o) where !returningOffers.contains(o.id):
-            KachatNamesNotifier.shared.selfClosedOffers.insert(o.id)
-        default:
-            break
-        }
         // A name that leaves this owner takes no offers with it: the ones made to this owner
         // can never be accepted any more, so they go back to their buyers - once the change is
-        // in a block, never while it could still be dropped.
+        // in a block, never while it could still be dropped. Worked out before the send, so a send whose answer was
+        // lost is followed with it too (audit 2026-12-10-5 L6).
         var onAccepted: (@MainActor () -> Void)?
         switch op {
         case .transfer(let n, _), .release(let n):
             onAccepted = { [weak self] in self?.declineOpenOffers(on: n, except: nil) }
         case .accept(let o, let n):
             onAccepted = { [weak self] in self?.declineOpenOffers(on: n, except: o) }
+        default:
+            break
+        }
+        let (txId, plan) = try await submit(op, s, maxPrice: maxPrice, maxNetworkFee: maxNetworkFee, feerate: rate,
+                                            onAccepted: onAccepted)
+        // An offer you withdrew or refunded yourself isn't news in the Profile bell; the ones
+        // this app returns on its own (expired, made to an earlier owner) are.
+        switch op {
+        case .withdraw(let o) where !withdrawingOffers.contains(o.id),
+             .refund(let o) where !returningOffers.contains(o.id):
+            KachatNamesNotifier.shared.selfClosedOffers.insert(o.id)
         default:
             break
         }
@@ -848,7 +868,7 @@ final class KachatNamesActions: ObservableObject {
     /// Signs and submits `op`, rebuilt against live UTXOs. It never pays more than `maxPrice`,
     /// the price the person confirmed.
     private func submit(_ op: Operation, _ s: Signer, maxPrice: UInt64?, maxNetworkFee: UInt64? = nil,
-                        feerate rate: Double?) async throws -> (String, KachatNames.Plan) {
+                        feerate rate: Double?, onAccepted: (@MainActor () -> Void)? = nil) async throws -> (String, KachatNames.Plan) {
         let built: (plan: KachatNames.Plan, env: KachatNames.Env)
         do {
             built = try await build(op, s, feerate: rate)
@@ -862,7 +882,15 @@ final class KachatNamesActions: ObservableObject {
         if let maxNetworkFee, plan.networkFee > maxNetworkFee + maxNetworkFee / 20 + 1_000 {
             throw ActionError.feeChanged(plan.networkFee)
         }
-        let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
+        let txId: String
+        do {
+            txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
+        } catch let unknown as SendOutcomeUnknownError {
+            // it may still land: followed like a sent one, so the registry (and any offers it closes) catch up if it
+            // does, instead of its txid being thrown away (audit 2026-12-10-5 L6)
+            follow(txId: unknown.txId, plan: plan, onAccepted: onAccepted)
+            throw unknown
+        }
         if case .offer = op, let o = plan.newOffer {
             registry.trackOffer(KachatNames.OfferInfo(
                 outpoint: o.utxo.outpoint, key: o.fields.key, name: o.name, buyer: o.fields.buyer, seller: o.fields.seller,
@@ -894,10 +922,22 @@ final class KachatNamesActions: ObservableObject {
         let address: String? = index < outputs.count
             ? (KachatNamesService.p2shAddress(script: outputs[index].script) ?? Self.p2pkAddress(script: outputs[index].script))
             : nil
+        let account = myAddress
         Task { @MainActor in
             var sawMempool = false
-            let started = Date()
+            var started = Date()
+            // 1, 2, 4, 8, then every 15 s, not every second for five minutes (audit 2026-12-10-2 L10)
+            var pause: UInt64 = 1
             while Date().timeIntervalSince(started) < 300 {
+                // the account changed: not this one's any more; K not in front: it waits for K, never on a timer
+                guard self.myAddress == account else { return }
+                if !AppActiveGate.isActive {
+                    let away = Date()
+                    await AppActiveGate.untilActive()
+                    // time away doesn't count against the five minutes
+                    started = started.addingTimeInterval(Date().timeIntervalSince(away))
+                    continue
+                }
                 if let address, let utxos = try? await NodePoolService.shared.getUtxosByAddresses([address]),
                    let landed = utxos.first(where: { $0.outpoint.transactionId.lowercased() == txId.lowercased() && $0.outpoint.index == UInt32(index) }) {
                     txStages[txId] = .accepted
@@ -926,7 +966,8 @@ final class KachatNamesActions: ObservableObject {
                         return
                     }
                 }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                try? await Task.sleep(nanoseconds: pause * 1_000_000_000)
+                pause = min(pause * 2, 15)
             }
             txStages[txId] = .dropped
         }
@@ -1054,12 +1095,13 @@ final class KachatNamesActions: ObservableObject {
         let json = try profile.sanitized().recordJSON()
         let utxos = ChatService.shared.unreservedUtxos(try await NodePoolService.shared.getUtxosByAddresses([s.address]))
         let tx = try service.buildProfileRecord(address: s.address, privateKey: s.privateKey, utxos: utxos, json: json)
+        // only shown: saturated, never trapping (audit 2026-12-10 L7)
         let spent = tx.inputs.reduce(UInt64(0)) { total, input in
-            total + (utxos.first {
+            total.addingSaturated(utxos.first {
                 $0.outpoint.transactionId == input.previousOutpoint.transactionId && $0.outpoint.index == input.previousOutpoint.index
             }?.amount ?? 0)
         }
-        let back = tx.outputs.reduce(UInt64(0)) { $0 + $1.value }
+        let back = tx.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
         return spent > back ? spent - back : 0
     }
 
@@ -1113,7 +1155,8 @@ final class KachatNamesActions: ObservableObject {
         let rate = await claimFeerate(feeTier, customFeerate)
         let (b, env, wallet) = try await context(s, feerate: rate)
         let salt = try KachatNamesService.newSalt()
-        let spendable = wallet.reduce(UInt64(0)) { $0 + $1.entry.amount }
+        // only shown and compared: saturated, never trapping (audit 2026-12-10 L7)
+        let spendable = wallet.reduce(UInt64(0)) { $0.addingSaturated($1.entry.amount) }
         let price = m.params.registerCost(forLength: name.utf8.count, years: years)
         var commitFee: UInt64 = 0
         var registerFee: UInt64 = 0
@@ -1159,6 +1202,10 @@ final class KachatNamesActions: ObservableObject {
         let manifest = try await registry.prepare()
         try await Self.requireRegistrationOpen(manifest)
         loadPending(for: walletAddress)
+        // a claim of this name still running: a second would send (and lock) a second commit (audit 2026-12-10-5 M1)
+        if let open = pending.first(where: { $0.name == name && $0.needsDriving }) {
+            throw ActionError.alreadyClaiming(name: name, id: open.id)
+        }
         await registry.refresh()
         // a copy minutes old can say "free" of a name taken since, and the commit costs money
         guard registry.answersAreCurrent else {
@@ -1187,7 +1234,32 @@ final class KachatNamesActions: ObservableObject {
         )
         record.commitInputs = Self.inputKeys(plan)
         loadPending(for: walletAddress)
+        // checked again after the reads above: a claim started meanwhile on another screen (audit 2026-12-10-5 M1)
+        if let open = pending.first(where: { $0.name == name && $0.needsDriving }) {
+            try? KeychainService.shared.deleteKachatCommitSalt(id: id, walletAddress: walletAddress)
+            throw ActionError.alreadyClaiming(name: name, id: open.id)
+        }
+        // A failed claim of the same name is retired: its Try Again can't send a second commit while this one runs.
+        // It keeps its salt (its commit may have landed and still need cancelling) unless it provably never can
+        // (`dismissUnsent`, checked once this commit is out) (audit 2026-12-10-6 R1).
+        let retired = pending.filter { $0.name == name && $0.stage == .failed && $0.id != id }
+        for var old in retired {
+            old.supersededBy = id
+            upsert(old)
+        }
         upsert(record)
+        defer {
+            if !retired.isEmpty {
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    for old in retired {
+                        guard self.pendingWallet == walletAddress,
+                              let current = self.pending.first(where: { $0.id == old.id }) else { continue }
+                        await self.dismissUnsent(current)
+                    }
+                }
+            }
+        }
         do {
             let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
             record.commitTxId = txId
@@ -1201,12 +1273,27 @@ final class KachatNamesActions: ObservableObject {
             // changed meanwhile), the driver sends it once this account is back.
             if let lapsed, myAddress == walletAddress { try? await sendReclaim(of: lapsed, for: record) }
         } catch {
-            // The node may still have taken it: keep the record (and the salt) until the driver
-            // sees the commit on chain or gives up on it.
-            record.lastError = error.localizedDescription
             record.updatedAt = KachatNames.nowMs()
+            if Self.commitMayHaveGone(error) {
+                // The answer was lost: the commit may still land. The claim goes on (the driver finds it on chain, or
+                // gives up on it), and the screen shows it started, never "Failed" with a Try Again that would start a
+                // second claim (audit 2026-12-10-5 M1).
+                if let unknown = error as? SendOutcomeUnknownError { record.commitTxId = unknown.txId }
+                record.commitTxIds = [record.commitTxId]
+                record.commitSentAt = KachatNames.nowMs()
+                record.stage = .waiting
+                record.lastError = UserFacingError.message(for: error)
+                upsert(record, wallet: walletAddress)
+                AppLog.log("[KachatNames] commit for name %@: outcome unknown, followed", KachatNamesActions.logTag(name))
+                if myAddress == walletAddress { startDriver() }
+                return record.commitTxId
+            }
+            // A node refused it (the network doesn't have it): failed, not driven and never sent again by itself.
+            // The salt stays, so a commit that landed after all can still be cancelled; Done appears once it provably
+            // can't (`canDismissUnsent`) (audit 2026-12-10-5 M1).
+            record.stage = .failed
+            record.lastError = UserFacingError.message(for: error)
             upsert(record, wallet: walletAddress)
-            if myAddress == walletAddress { startDriver() }
             throw error
         }
         if myAddress == walletAddress { startDriver() }
@@ -1221,10 +1308,18 @@ final class KachatNamesActions: ObservableObject {
             upsert(p)
             return
         }
-        var list = KachatNamesRegistry.readFile(Self.file(address))
-            .flatMap { try? JSONDecoder().decode([KachatNames.PendingRegistration].self, from: $0) } ?? []
-        if let i = list.firstIndex(where: { $0.id == p.id }) { list[i] = p } else { list.append(p) }
-        if let data = try? JSONEncoder().encode(list) { KachatNamesRegistry.writeFile(Self.file(address), data) }
+        var list = Self.savedList(address)
+        if let i = list.items.firstIndex(where: { $0.id == p.id }) { list.items[i] = p } else { list.items.append(p) }
+        Self.writeList(list.items, keeping: list.unreadable, address: address)
+    }
+
+    /// Whether a commit whose submit threw may be on its way anyway: an unknown outcome (the answer was lost), a send
+    /// cut short, or a node naming another id. Any other error comes after the network was asked and doesn't have it
+    /// (`NodePoolService.submitRpcTransaction`), a refusal (audit 2026-12-10-5 M1).
+    private static func commitMayHaveGone(_ error: Error) -> Bool {
+        if error is SendOutcomeUnknownError || error is CancellationError { return true }
+        if let e = error as? KachatNamesService.ServiceError, case .submitMismatch = e { return true }
+        return false
     }
 
     /// What claiming `name` starts from: nil when it is free in a gap a node holds right now, the
@@ -1273,16 +1368,36 @@ final class KachatNamesActions: ObservableObject {
         return txId
     }
 
-    /// Try a failed registration again.
-    func retry(_ p: KachatNames.PendingRegistration) {
+    /// Try a failed registration again. Refused (false, the reason in its `lastError`) while another claim of the same
+    /// name is running, or a newer claim retired this one: a second commit would lock a second 0.2 KAS
+    /// (audit 2026-12-10-6 R1). An old registered record of the name (an earlier year's claim) doesn't count
+    /// (audit 2026-12-10-7).
+    @discardableResult
+    func retry(_ p: KachatNames.PendingRegistration) -> Bool {
+        let running = pending.first { other in
+            other.id != p.id && other.name == p.name && other.needsDriving
+        }
+        let current = pending.first { $0.id == p.id } ?? p
+        let supersededBy = current.supersededBy.flatMap { newer in
+            pending.first { $0.id == newer && $0.stage != .failed && $0.stage != .cancelled }
+        }
+        if let open = running ?? supersededBy {
+            var q = current
+            q.lastError = ActionError.alreadyClaiming(name: p.name, id: open.id).errorDescription
+            q.updatedAt = KachatNames.nowMs()
+            upsert(q)
+            return false
+        }
         combinedFor.remove(p.id) // Try Again may combine coins again
-        var q = p
+        var q = current
         q.stage = .waiting
         q.lastError = nil
         q.commitResends = 0
+        q.supersededBy = nil
         q.updatedAt = KachatNames.nowMs()
         upsert(q)
         startDriver()
+        return true
     }
 
 
@@ -1342,19 +1457,27 @@ final class KachatNamesActions: ObservableObject {
 
     /// Loads the current wallet's registrations and drives the open ones. Call on appear and
     /// when the app becomes active.
-    func resume() {
+    /// `drive: false` only loads the account's claims from disk (the names screen when the registry can't be prepared):
+    /// they show, and are driven once it can (audit 2026-12-10-5 M3).
+    func resume(drive: Bool = true) {
         // Every network: a profile saved on another device (Android, Desktop) shows here too.
-        if let address = myAddress {
-            Task { await registry.syncOwnProfile(address: address) }
-        }
+        if let address = myAddress { syncOwnProfileSoon(address) }
         guard KachatNamesService.isLaunched, let address = myAddress else {
             driver?.cancel()
             driver = nil
             pending = []
+            unreadablePending = []
             pendingWallet = nil
             return
         }
+        // another account's driver (a sign-in with no Log Out first) stops, so this one's starts now (audit 2026-12-10-5 M3)
+        if let shown = pendingWallet, shown != address {
+            driver?.cancel()
+            driver = nil
+            driverToken = UUID()
+        }
         loadPending(for: address)
+        guard drive else { return }
         startDriver()
         // A claim still in progress when the app starts: its half sheet comes back up once.
         if !autoPresentedThisLaunch, let open = pending.first(where: { $0.needsDriving }) {
@@ -1363,26 +1486,79 @@ final class KachatNamesActions: ObservableObject {
         }
     }
 
+    /// When each account's own profile was last synced: `resume()` runs from loadWallet and on every return to K, so
+    /// once a minute per account is plenty (audit 2026-12-10-6 R4).
+    private var profileSyncedAt: [String: Date] = [:]
+
+    /// The own-profile sync, only while K is active (a background launch waits for K to open) and at most once a
+    /// minute per account (audit 2026-12-10-6 R4).
+    private func syncOwnProfileSoon(_ address: String) {
+        guard AppActiveGate.isActive else {
+            AppActiveGate.whenActive(key: "kachat-own-profile-sync") { @MainActor [weak self] in
+                guard let self, self.myAddress == address else { return }
+                self.syncOwnProfileSoon(address)
+            }
+            return
+        }
+        if let last = profileSyncedAt[address], Date().timeIntervalSince(last) < 60 { return }
+        profileSyncedAt[address] = Date()
+        Task { await registry.syncOwnProfile(address: address) }
+    }
+
     private func startDriver() {
         guard driver == nil, pending.contains(where: { $0.needsDriving }) else { return }
+        let token = UUID()
+        driverToken = token
         driver = Task { @MainActor [weak self] in
+            // ticks in a row that changed nothing: the wait grows 5 -> 30 -> 60 s, so a registry that can't be read
+            // doesn't keep K waking every few seconds for good (audit 2026-12-10 L2)
+            var idleTicks = 0
             while let self, !Task.isCancelled {
                 guard KachatNamesService.isLaunched, let address = self.myAddress, address == self.pendingWallet,
                       !self.service.registryUpgrading,
                       self.pending.contains(where: { $0.needsDriving }) else { break }
+                // nothing while K isn't in front (audit 2026-12-10 L2), so it never wakes in the background (audit
+                // 2026-12-10-2 L10). It waits for K to be active rather than stopping: `resume()` runs only on a return
+                // from the background, so Control Center or a Face ID prompt left the claim stalled (audit 2026-12-10-3 R2).
+                if !AppActiveGate.isActive {
+                    await AppActiveGate.untilActive()
+                    // the account may have changed while it waited: the checks above run again
+                    continue
+                }
+                let before = self.pending
                 for p in self.pending where p.needsDriving {
                     guard self.pendingWallet == address else { break }
                     self.drivenWallet = address
                     await self.advance(p)
                     self.drivenWallet = nil
                 }
-                // waiting for a registration's acceptance: check often, so the receipt shows
-                // within a couple of seconds of it
-                let registering = self.pending.contains { $0.stage == .registering }
-                try? await Task.sleep(nanoseconds: registering ? 2_000_000_000 : 5_000_000_000)
+                idleTicks = self.pending == before ? idleTicks + 1 : 0
+                // waiting for a registration's acceptance, or the commit's short maturity: check often, so the receipt
+                // shows within a couple of seconds of it
+                let now = KachatNames.nowMs()
+                let registering = self.pending.contains { $0.stage == .registering && now - $0.updatedAt < 120_000 }
+                let maturing = self.pending.contains { $0.stage == .waiting && $0.commitDaa != nil && now - $0.updatedAt < 600_000 }
+                let wait: UInt64
+                if registering { wait = 2 } else if maturing || idleTicks < 3 { wait = 5 } else if idleTicks < 6 { wait = 30 } else { wait = 60 }
+                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
             }
-            self?.driver = nil
+            if self?.driverToken == token { self?.driver = nil }
         }
+    }
+
+    /// Log Out and every switch (audit 2026-12-10-5 M3): the claims on screen, their driver and the once-per-launch
+    /// progress sheet were the account leaving's. The next sign-in's `resume()` loads its own.
+    func resetForSignOut() {
+        driver?.cancel()
+        driver = nil
+        driverToken = UUID()
+        // `drivenWallet` stays: a step under way finishes into its own account's file (audit 2026-12-04 L25)
+        pending = []
+        unreadablePending = []
+        pendingWallet = nil
+        autoPresentedThisLaunch = false
+        autoPresentedRegistration = nil
+        combinedFor = []
     }
 
     private func commitOutpoint(_ p: KachatNames.PendingRegistration) throws -> KachatNames.Outpoint {
@@ -1411,7 +1587,7 @@ final class KachatNamesActions: ObservableObject {
         guard let u = mine.first(where: { $0.outpoint.txid == latest }) ?? mine.first else { return .gone }
         let txId = KachatNames.hex(u.outpoint.txid)
         if var q = pending.first(where: { $0.id == p.id }), q.commitTxId.lowercased() != txId {
-            AppLog.log("[KachatNames] the commit for %@ that landed is %@", p.name, String(txId.prefix(12)))
+            AppLog.log("[KachatNames] the commit for name %@ that landed is %@", KachatNamesActions.logTag(p.name), String(txId.prefix(12)))
             q.commitTxId = txId
             upsert(q)
         }
@@ -1466,7 +1642,27 @@ final class KachatNamesActions: ObservableObject {
     }
 
     private static func saved(_ address: String) -> [KachatNames.PendingRegistration] {
-        KachatNamesRegistry.readFile(file(address)).flatMap { try? JSONDecoder().decode([KachatNames.PendingRegistration].self, from: $0) } ?? []
+        savedList(address).items
+    }
+
+    /// A wallet's saved claims entry by entry, with the raw JSON of any this build can't read: one unreadable claim no
+    /// longer empties the list for the next save to write over, losing a commit's 0.2 KAS (audit 2026-12-10-3 M1). A file
+    /// that isn't a list at all is copied aside first.
+    private static func savedList(_ address: String) -> (items: [KachatNames.PendingRegistration], unreadable: [Data]) {
+        guard let data = KachatNamesRegistry.readFile(file(address)) else { return ([], []) }
+        guard let decoded = SavedList.decodeEach(KachatNames.PendingRegistration.self, from: data) else {
+            let aside = file(address) + ".unreadable"
+            if KachatNamesRegistry.readFile(aside) == nil { KachatNamesRegistry.writeFile(aside, data) }
+            AppLog.log("[KachatNames] saved claims unreadable: kept aside")
+            return ([], [])
+        }
+        return decoded
+    }
+
+    /// Writes a wallet's claims, the unreadable ones after them as they were (audit 2026-12-10-3 M1).
+    private static func writeList(_ items: [KachatNames.PendingRegistration], keeping unreadable: [Data], address: String) {
+        guard let data = SavedList.encodeEach(items, keeping: unreadable) else { return }
+        KachatNamesRegistry.writeFile(file(address), data)
     }
 
     /// One step of one registration.
@@ -1515,7 +1711,7 @@ final class KachatNamesActions: ObservableObject {
             }
             guard let m = service.manifest,
                   let dag = try? await NodePoolService.shared.currentDagPoint() else { return }
-            virtualDaa = dag.virtualDaaScore
+            setVirtualDaa(dag.virtualDaaScore)
             // a little past maturity, so the block that takes it is surely deep enough
             guard dag.virtualDaaScore >= commit.entry.blockDaaScore + m.params.tCommit + 20 else { return }
             await register(p, commit: commit)
@@ -1585,7 +1781,7 @@ final class KachatNamesActions: ObservableObject {
                 throw KachatNames.Failure("commit: a different script")
             }
             let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
-            AppLog.log("[KachatNames] commit for %@ sent again: %@", p.name, String(txId.prefix(12)))
+            AppLog.log("[KachatNames] commit for name %@ sent again: %@", KachatNamesActions.logTag(p.name), String(txId.prefix(12)))
             set(p) {
                 $0.commitTxIds = ($0.commitTxIds ?? [$0.commitTxId]) + [txId]
                 // unknown stays unknown: the first send's coins weren't kept
@@ -1596,11 +1792,11 @@ final class KachatNamesActions: ObservableObject {
                 $0.lastError = AppLocalization.string("The network is busy, so the commit was sent again.")
             }
         } catch {
-            AppLog.log("[KachatNames] resending the commit for %@ failed: %@", p.name, KachatNames.detail(error))
+            AppLog.log("[KachatNames] resending the commit for name %@ failed: %@", KachatNamesActions.logTag(p.name), KachatNames.detail(error))
             set(p) {
                 $0.commitSentAt = KachatNames.nowMs()
                 $0.commitResends = ($0.commitResends ?? 0) + 1
-                $0.lastError = error.localizedDescription
+                $0.lastError = UserFacingError.message(for: error) // (audit 2026-12-10-5 L6)
             }
         }
     }
@@ -1636,7 +1832,7 @@ final class KachatNamesActions: ObservableObject {
             // A commit isn't bound to a registry: one sent before a migration registers on the
             // new registry once its deadline passes. Until then it waits, saying why.
             do { try await Self.requireRegistrationOpen(m) } catch {
-                set(p) { $0.lastError = error.localizedDescription }
+                set(p) { $0.lastError = UserFacingError.message(for: error) }
                 return
             }
             let gap: KachatNames.GapInfo
@@ -1705,7 +1901,22 @@ final class KachatNamesActions: ObservableObject {
             }
             // Never pay more than the person confirmed (the fixed prices make this a safeguard).
             if let cap = p.maxPrice, plan.priceFee > cap { throw ActionError.priceChanged(plan.priceFee) }
-            let txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
+            let txId: String
+            do {
+                txId = try await service.signAndSubmit(plan, privateKey: s.privateKey, env: env)
+            } catch let unknown as SendOutcomeUnknownError {
+                // It may still land: kept as this claim's register and followed. `.registering` sends it again only
+                // after two minutes with the commit still unspent, and both spend that commit, so at most one lands
+                // (audit 2026-12-10-5 L6).
+                set(p) {
+                    $0.stage = .registering
+                    $0.registerTxId = unknown.txId
+                    $0.registerTxIds = ($0.registerTxIds ?? []) + [unknown.txId]
+                    $0.lastError = UserFacingError.message(for: unknown)
+                }
+                follow(txId: unknown.txId, plan: plan)
+                return
+            }
             set(p) {
                 $0.stage = .registering
                 $0.registerTxId = txId
@@ -1715,12 +1926,12 @@ final class KachatNamesActions: ObservableObject {
             registry.refreshAfter(txId: txId)
         } catch {
             let detail = KachatNames.detail(error)
-            AppLog.log("[KachatNames] register %@ failed: %@", p.name, detail)
+            AppLog.log("[KachatNames] register of name %@ failed: %@", KachatNamesActions.logTag(p.name), detail)
             // funds and a missing salt need the person; anything else (a gap that just moved, a
             // node hiccup) is retried on the next tick
             let fatal = detail.contains("insufficient funds") || (error as? ActionError) != nil
             set(p) {
-                $0.lastError = error.localizedDescription
+                $0.lastError = UserFacingError.message(for: error) // never the node's raw text (audit 2026-12-10-5 L6)
                 if fatal { $0.stage = .failed }
             }
         }
@@ -1773,7 +1984,7 @@ final class KachatNamesActions: ObservableObject {
             for network in ["mainnet", "testnet-10"] {
                 let dir = base.appendingPathComponent("KachatNames", isDirectory: true)
                     .appendingPathComponent(network, isDirectory: true)
-                for name in [file(lowered), "profile-\(suffix).json"] {
+                for name in [file(lowered), file(lowered) + ".unreadable", "profile-\(suffix).json"] {
                     try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
                 }
             }
@@ -1784,6 +1995,7 @@ final class KachatNamesActions: ObservableObject {
             actions.driver?.cancel()
             actions.driver = nil
             actions.pending = []
+            actions.unreadablePending = []
             actions.pendingWallet = nil
         }
     }
@@ -1792,17 +2004,14 @@ final class KachatNamesActions: ObservableObject {
         let address = address.lowercased()
         guard pendingWallet != address else { return }
         pendingWallet = address
-        if let data = KachatNamesRegistry.readFile(Self.file(address)),
-           let list = try? JSONDecoder().decode([KachatNames.PendingRegistration].self, from: data) {
-            pending = list
-        } else {
-            pending = []
-        }
+        let saved = Self.savedList(address)
+        pending = saved.items
+        unreadablePending = saved.unreadable
     }
 
     private func save() {
-        guard let address = pendingWallet, let data = try? JSONEncoder().encode(pending) else { return }
-        KachatNamesRegistry.writeFile(Self.file(address), data)
+        guard let address = pendingWallet else { return }
+        Self.writeList(pending, keeping: unreadablePending, address: address)
     }
 
     private func upsert(_ p: KachatNames.PendingRegistration) {
@@ -1813,8 +2022,8 @@ final class KachatNamesActions: ObservableObject {
     private func remove(_ id: String, address: String) {
         try? KeychainService.shared.deleteKachatCommitSalt(id: id, walletAddress: address)
         guard address == pendingWallet else {
-            let left = Self.saved(address).filter { $0.id != id }
-            if let data = try? JSONEncoder().encode(left) { KachatNamesRegistry.writeFile(Self.file(address), data) }
+            let saved = Self.savedList(address)
+            Self.writeList(saved.items.filter { $0.id != id }, keeping: saved.unreadable, address: address)
             return
         }
         pending.removeAll { $0.id == id }

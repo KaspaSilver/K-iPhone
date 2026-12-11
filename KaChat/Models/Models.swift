@@ -26,8 +26,6 @@ enum SharedFormatting {
         formatter.timeStyle = .short
         return formatter
     }()
-
-    static let iso8601 = ISO8601DateFormatter()
 }
 
 enum SharedDetectors {
@@ -70,12 +68,6 @@ struct Wallet: Codable, Equatable {
         return max(stored < base ? stored : 0, effectiveSpendingAddressIndex < base ? effectiveSpendingAddressIndex : 0)
     }
 
-    var shortAddress: String {
-        guard publicAddress.count > 16 else { return publicAddress }
-        let prefix = String(publicAddress.prefix(10))
-        let suffix = String(publicAddress.suffix(6))
-        return "\(prefix)...\(suffix)"
-    }
 }
 
 /// A single derived spending-chain address as shown in Manage Addresses — always re-derived
@@ -117,10 +109,6 @@ struct SpendingAddressEntry: Identifiable, Equatable, Codable {
         return trimmed.isEmpty ? displayTitle : trimmed
     }
 
-    var shortAddress: String {
-        guard address.count > 20 else { return address }
-        return "\(address.prefix(14))...\(address.suffix(6))"
-    }
 }
 
 struct SeedPhrase: Codable {
@@ -717,11 +705,6 @@ struct PaymentResponse: Codable {
         self.messagePayload = messagePayload
     }
 }
-
-/// `GET /metrics`, used only as a liveness probe (`ping`): any JSON object counts. Its fields
-/// (the indexer's `IndexerMetricsSnapshot`) aren't read, so none are declared - the old ones
-/// named nothing the server sends (XP-011).
-struct IndexerMetrics: Codable {}
 
 struct SelfStashResponse: Codable {
     let txId: String
@@ -1322,8 +1305,6 @@ enum PaymentPoolEnvelope {
 /// content, with the `{`-prefix + byte-size guard before attempting a full decode since `parse`
 /// runs on every intercepted message's content.
 enum PaymentPoolCodec {
-    static func encode(_ content: AddressPoolContent) -> String { encodeAny(content) }
-    static func encode(_ content: AddressPoolRequestContent) -> String { encodeAny(content) }
     static func encode(_ content: PaymentNoticeContent) -> String { encodeAny(content) }
     static func encode(_ content: TokenPaymentNoticeContent) -> String { encodeAny(content) }
 
@@ -1891,6 +1872,19 @@ enum VoiceNotePolicy {
     static let group = Path(partSeconds: 9.8, maxSeconds: 110, maxBytes: 21_000)
     /// Public Chats rooms (KaPost's): the same sizes as 1:1.
     static let publicChat = Path(partSeconds: 14.5, maxSeconds: 170, maxBytes: 31_000)
+
+    /// Estimated WebM bytes of each part a recording of `seconds` goes as on `path`: the live fee while recording
+    /// (moved here from the room recorder, audit 2026-12-10 dead code).
+    static func estimatedPartSizes(forDuration seconds: TimeInterval, path: Path) -> [Int] {
+        VoiceNoteLayout.partSizes(
+            duration: min(seconds, path.maxSeconds),
+            partSeconds: path.partSeconds,
+            bitrate: bitrate,
+            frameMs: frameMs,
+            maxBytes: path.maxBytes,
+            sampleRate: 48_000
+        )
+    }
 }
 
 /// On-chain photo quality, chosen at send time (MESSAGING.md, "Photos: quality tiers and
@@ -2481,11 +2475,10 @@ enum AppAppearance: String, Codable, CaseIterable {
 }
 
 /// In-app language override, independent of the device's system language. `.system` (the
-/// default) means "follow the device setting" - the app never touches `AppleLanguages` in that
-/// case, so it behaves exactly as it did before this setting existed. Any other case persists a
-/// preferred-language override via the standard `AppleLanguages` UserDefaults key, which iOS only
-/// picks up on the next cold launch - there is no in-process Bundle-swizzling here by design (see
-/// the Settings row that sets this: it always prompts for a restart after changing this value).
+/// default) means "follow the device setting". Any other case takes effect at once, with no
+/// restart: the root sets `\.locale` (and `\.layoutDirection` from `isRTL`) and `AppLocalization`
+/// resolves the language's `.lproj` for strings built by hand; UIKit windows get the direction
+/// from `WindowAppearance.setLanguage` in KaChatApp.swift (audit 2026-12-10-3 M7).
 enum AppLanguage: String, Codable, CaseIterable {
     case system
     case ar, arEG = "ar-EG", bn, de, en, es, fa, fr, he, hi, id, it, ja, ko, pt, ru, tr, vi
@@ -2532,6 +2525,23 @@ enum AppLanguage: String, Codable, CaseIterable {
     var locale: Locale? {
         appleLanguageCode.map { Locale(identifier: $0) }
     }
+
+    /// Written right to left: Arabic, Persian and Hebrew. `.system` reads the language the app is
+    /// shown in by the device (audit 2026-12-10-3 M7).
+    var isRTL: Bool {
+        switch self {
+        case .ar, .arEG, .fa, .he:
+            return true
+        case .system:
+            let code = Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first ?? "en"
+            return Locale.characterDirection(forLanguage: code) == .rightToLeft
+        default:
+            return false
+        }
+    }
+
+    /// SwiftUI's direction for this language: one helper for every place that sets it (audit 2026-12-10-5 L7).
+    var layoutDirection: LayoutDirection { isRTL ? .rightToLeft : .leftToRight }
 }
 
 /// Fiat currency for the KAS price shown on the Send screens (`KasPriceModel`). Raw value is the lowercase ISO
@@ -2767,6 +2777,8 @@ enum KaspaExplorer: String, Codable, CaseIterable {
         }
     }
 
+    /// Open these with `KaChatLinkRouter.openAnywhere` or SwiftUI's `openURL`, never `UIApplication.shared.open`: K
+    /// Explorer's `kachat:` links then open in-process, where no other app can claim the scheme (S-L3).
     func txURL(for txId: String) -> URL? {
         URL(string: txBaseURL + txId)
     }
@@ -2790,12 +2802,6 @@ enum NotificationMode: String, Codable, CaseIterable {
         [.disabled, .remotePush]
     }
 
-    var displayName: String {
-        switch self {
-        case .disabled: return AppLocalization.string("Disabled")
-        case .remotePush: return AppLocalization.string("Remote push")
-        }
-    }
 }
 
 // MARK: - Mentions
@@ -3532,10 +3538,6 @@ struct AppSettings: Codable {
         set { notificationMode = newValue ? .remotePush : .disabled }
     }
 
-    var backgroundFetchEnabled: Bool {
-        get { false }
-        set { }
-    }
 }
 
 // MARK: - Error Types
@@ -3723,13 +3725,6 @@ enum PoolType: Int, Codable, CaseIterable {
     case warm = 1   // Validated candidates ready for promotion
     case cold = 2   // Discovery source, unchecked or failed endpoints
 
-    var displayName: String {
-        switch self {
-        case .hot: return "Hot"
-        case .warm: return "Warm"
-        case .cold: return "Cold"
-        }
-    }
 }
 
 /// Origin of endpoint
@@ -3738,13 +3733,6 @@ enum EndpointOrigin: Int, Codable {
     case userAdded = 1      // Manually added by user
     case preProvisioned = 2 // Bundled with app
 
-    var displayName: String {
-        switch self {
-        case .dynamic: return "Discovered"
-        case .userAdded: return "Manual"
-        case .preProvisioned: return "Default"
-        }
-    }
 }
 
 /// A user-saved "host:port" node address, kept purely for quick copy/paste into the
@@ -3870,10 +3858,6 @@ struct GrpcEndpoint: Codable, Identifiable, Equatable {
     var networkType: NetworkType
 
     // Legacy compatibility
-    var isManual: Bool {
-        get { origin == .userAdded }
-        set { if newValue { origin = .userAdded } }
-    }
 
     init(url: String, networkType: NetworkType, origin: EndpointOrigin = .dynamic, pool: PoolType = .cold) {
         self.url = url
@@ -3943,14 +3927,6 @@ struct GrpcEndpoint: Codable, Identifiable, Equatable {
         try container.encode(networkType, forKey: .networkType)
     }
 
-    /// Display-friendly hostname extracted from URL
-    var displayName: String {
-        guard let urlComponents = URLComponents(string: url),
-              let host = urlComponents.host else {
-            return url
-        }
-        return host
-    }
 }
 
 // MARK: - Group Chat Models
@@ -3970,11 +3946,6 @@ struct GroupMember: Codable, Identifiable, Equatable, Hashable {
     var isAdmin: Bool
     var displayName: String?
 
-    /// SHA256(address) hex - matches the on-chain `sender_id` field, used to attribute
-    /// incoming gcomm messages to a roster entry.
-    var senderIdHex: String {
-        GroupCipher.deriveSenderId(senderAddress: address).hexString
-    }
 }
 
 /// Local secret+state bag for a group, persisted in Keychain (device-specific, SE-wrapped,

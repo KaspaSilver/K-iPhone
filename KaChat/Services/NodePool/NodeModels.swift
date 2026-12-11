@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 // MARK: - Endpoint
 
@@ -61,6 +62,10 @@ struct Endpoint: Hashable, Codable, Identifiable {
         if lower.hasPrefix("wss://") || lower.hasPrefix("ws://") {
             guard let parts = URLComponents(string: trimmed), let host = parts.host, !host.isEmpty else { return nil }
             let secure = lower.hasPrefix("wss://")
+            // App Transport Security (NSAllowsLocalNetworking) lets a plain ws:// connection through only on this
+            // device or the local network: refuse it anywhere else (audit 2026-12-10-4 L8). One rule, shared with
+            // Settings (audit 2026-12-10-5 M13).
+            guard secure || Self.allowsPlainWebSocket(host: host) else { return nil }
             var path = parts.percentEncodedPath
             if path == "/" { path = "" }
             // The public nodes' resolver hands out Borsh URLs; K speaks the JSON encoding, which
@@ -100,6 +105,53 @@ struct Endpoint: Hashable, Codable, Identifiable {
 
     /// A TCP port: anything else would trap where it becomes a `UInt16` (audit 2026-12-06 L27).
     static func isValidPort(_ port: Int) -> Bool { (1...65535).contains(port) }
+
+    /// The string key Settings shows for a refused ws:// node (translated where it's shown).
+    static let plainWebSocketRefusal = "Use wss://. Unencrypted connections are only allowed on your own network."
+
+    /// A `ws://` address on a public host, which iOS won't connect to: Settings says to use wss:// instead of
+    /// calling the address malformed (audit 2026-12-10-5 M13).
+    static func isRefusedPlainWebSocket(_ address: String) -> Bool {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.lowercased().hasPrefix("ws://"),
+              let host = URLComponents(string: trimmed)?.host, !host.isEmpty else { return false }
+        return !allowsPlainWebSocket(host: host)
+    }
+
+    /// Where a plain ws:// node may be: this device, a private-range IP address (10/8, 172.16/12, 192.168/16,
+    /// 169.254/16, fc00::/7, fe80::/10), a name with no dots or a `.local` name. Never a public host. Settings
+    /// and `init(url:)` both use it (audit 2026-12-10-5 M13).
+    static func allowsPlainWebSocket(host: String) -> Bool {
+        var bare = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if bare.hasSuffix(".") { bare.removeLast() }
+        // an IPv6 zone ("fe80::1%en0", "%25en0" in a URL) isn't part of the address
+        if let zone = bare.firstIndex(of: "%") { bare = String(bare[..<zone]) }
+        guard !bare.isEmpty else { return false }
+        if bare == "localhost" || bare.hasSuffix(".localhost") { return true }
+        if let v4 = IPv4Address(bare) {
+            let b = [UInt8](v4.rawValue)
+            guard b.count == 4 else { return false }
+            return b[0] == 127 || b[0] == 10
+                || (b[0] == 172 && (16...31).contains(b[1]))
+                || (b[0] == 192 && b[1] == 168)
+                || (b[0] == 169 && b[1] == 254)
+        }
+        if let v6 = IPv6Address(bare) {
+            let b = [UInt8](v6.rawValue)
+            guard b.count == 16 else { return false }
+            if b == [UInt8](repeating: 0, count: 15) + [1] { return true }  // ::1
+            return (b[0] & 0xFE) == 0xFC || (b[0] == 0xFE && (b[1] & 0xC0) == 0x80)
+        }
+        // any other numeric-looking host is a public or malformed address, never a local name
+        if bare.allSatisfy({ $0.isNumber || $0 == "." || $0 == ":" }) { return false }
+        return !bare.contains(".") || bare.hasSuffix(".local")
+    }
+
+    /// The node for log lines: host and port only, never a WebSocket node's path or query (audit 2026-12-10-4 L3).
+    var logLabel: String {
+        let shownHost = host.contains(":") ? "[\(host)]" : host
+        return transport == .wrpcJSON ? "\(secure ? "wss" : "ws")://\(shownHost):\(port)" : "\(host):\(port)"
+    }
 
     private enum CodingKeys: String, CodingKey {
         case host, port, secure, transport, path

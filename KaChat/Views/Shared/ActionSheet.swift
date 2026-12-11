@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// The app's frosted card: the one shared helper every screen draws it with.
+/// Its edge is `KPalette.hairline`, seen on white pages too (audit 2026-12-10-2 M10).
 func glassBackground(cornerRadius: CGFloat) -> some View {
     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         .fill(.regularMaterial)
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                .stroke(KPalette.hairline, lineWidth: 0.8)
         )
         .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
 }
@@ -14,7 +15,7 @@ func glassBackground(cornerRadius: CGFloat) -> some View {
 /// One option in a half-sheet menu: an icon, a title, and a line saying what the option does.
 ///
 /// The app's menus used to be popovers and confirmation dialogs of bare labels, which have room
-/// for a verb and nothing else. Every menu that has since become a sheet - Address Actions, the transaction menu below - is built from this,
+/// for a verb and nothing else. Every half sheet of choices left (a photo's quality, Multisig's setup) is built from this,
 /// so they read as the same kind of object wherever they appear.
 struct ActionSheetRow: View {
     let title: String
@@ -28,57 +29,7 @@ struct ActionSheetRow: View {
     var customIcon: Image? = nil
     let action: () -> Void
 
-    /// Set by `ActionSheetTiles`: draw as a square tile (icon over title) instead of a row.
-    @Environment(\.actionSheetTiles) private var asTile
-
     var body: some View {
-        if asTile {
-            tile
-        } else {
-            row
-        }
-    }
-
-    /// The square form, for long-press menus: the icon and a short title, so a glance says what
-    /// each one does. The explanatory line becomes the VoiceOver hint.
-    private var tile: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                ZStack {
-                    if isBusy {
-                        ProgressView()
-                    } else if let customIcon {
-                        customIcon
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 26, height: 26)
-                    } else {
-                        Image(systemName: systemImage)
-                            .font(.system(size: 24, weight: .semibold))
-                            .foregroundColor(tint)
-                    }
-                }
-                .frame(height: 30)
-                Text(LocalizedStringKey(title))
-                    .font(.caption.weight(.semibold))
-                    .foregroundColor(tint == .accentColor ? .primary : tint)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-            .padding(8)
-            .frame(maxWidth: .infinity)
-            .frame(height: ActionSheetTileMetrics.tileHeight)
-            .background(glassBackground(cornerRadius: 18))
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .opacity(isDisabled ? 0.45 : 1)
-        }
-        .buttonStyle(.plain)
-        .disabled(isBusy || isDisabled)
-        .accessibilityHint(Text(LocalizedStringKey(subtitle)))
-    }
-
-    private var row: some View {
         Button(action: action) {
             HStack(spacing: 12) {
                 Group {
@@ -123,50 +74,6 @@ struct ActionSheetRow: View {
         }
         .buttonStyle(.plain)
         .disabled(isBusy || isDisabled)
-    }
-}
-
-private struct ActionSheetTilesKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    /// Whether `ActionSheetRow`s draw as square tiles (inside `ActionSheetTiles`).
-    var actionSheetTiles: Bool {
-        get { self[ActionSheetTilesKey.self] }
-        set { self[ActionSheetTilesKey.self] = newValue }
-    }
-}
-
-/// Lays the `ActionSheetRow`s inside it out as square tiles, three to a row - the look of every
-/// long-press menu in the app (messages, chat rows, group and room circles, room rows), so each
-/// option reads at a glance instead of as a paragraph.
-struct ActionSheetTiles<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        let spacing = ActionSheetTileMetrics.spacing
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: spacing), count: 3), spacing: spacing) {
-            content
-        }
-        .environment(\.actionSheetTiles, true)
-    }
-}
-
-/// Sizes for `ActionSheetTiles`, and a sheet height to fit them.
-enum ActionSheetTileMetrics {
-    static let tileHeight: CGFloat = 96
-    static let spacing: CGFloat = 12
-
-    /// The grid's height for `count` tiles.
-    static func gridHeight(for count: Int) -> CGFloat {
-        let rows = CGFloat(max(1, (count + 2) / 3))
-        return rows * tileHeight + (rows - 1) * spacing
-    }
-
-    /// A tiles sheet's height: its title area, the grid, and the bottom padding.
-    static func sheetHeight(tiles count: Int, header: CGFloat = 70) -> CGFloat {
-        header + gridHeight(for: count) + 44
     }
 }
 
@@ -270,7 +177,7 @@ enum AddressOptions {
     static func explorer(_ url: URL?) -> [FloatingActionMenu.Item] {
         guard let url else { return [] }
         return [.init(title: "View in Explorer", hint: "Opens this address on your chosen block explorer.",
-                      icon: "globe", showsHint: true) { UIApplication.shared.open(url) }]
+                      icon: "globe", showsHint: true) { Task { @MainActor in KaChatLinkRouter.openAnywhere(url) } }]
     }
 }
 
@@ -280,8 +187,6 @@ struct ReactionsSheetTarget: Identifiable {
     var id: String { txId }
 }
 
-/// So the transaction menu can be presented with `.sheet(item:)`. A txid is already the identity
-/// of a transaction, and the property is computed, so it stays out of the Codable synthesis.
 /// A symbol older iOS versions may not have, with one they do: a missing one is drawn as nothing.
 enum SystemSymbol {
     /// Asked from anywhere, as rows are drawn.
@@ -296,297 +201,10 @@ enum SystemSymbol {
     }
 }
 
+/// A txid is already the identity of a transaction, and the property is computed, so it stays out of the Codable
+/// synthesis.
 extension KaspaFullTransactionResponse: Identifiable {
     var id: String { transactionId }
-}
-
-/// What to do with a transaction you tapped in an address history: look at it, or record it.
-///
-/// Shared by cold storage history, the spending-address histories and the chatting address, all
-/// three of which used to raise their own identical confirmation dialog.
-struct TransactionActionsSheet: View {
-    let transaction: KaspaFullTransactionResponse
-    /// The address the history was viewed under, which is what decides whether this reads as
-    /// money in or money out.
-    let address: String
-    /// What its row says: the candidate, or that it only moved between the wallet's own addresses. Left out, it's read from
-    /// the transaction alone.
-    var row: Row = .unread
-    let onOpenExplorer: () -> Void
-
-    enum Row {
-        case unread
-        case moved
-        case amount(isOutgoing: Bool, sompi: UInt64)
-
-        init(_ info: (isOutgoing: Bool, amountSompi: UInt64)?, moved: Bool) {
-            self = moved ? .moved : info.map { .amount(isOutgoing: $0.isOutgoing, sompi: $0.amountSompi) } ?? .unread
-        }
-    }
-    /// Nil candidate means the transaction has no side involving `address` we can price, so
-    /// there is nothing to record and the option is not offered.
-    var onAddToPortfolio: ((PortfolioCandidateTransaction) -> Void)? = nil
-
-    @Environment(\.dismiss) private var dismiss
-
-    private var candidate: PortfolioCandidateTransaction? {
-        switch row {
-        case .unread: return PortfolioCandidateTransaction(transaction: transaction, address: address)
-        case .moved: return nil
-        case .amount(let isOutgoing, let sompi):
-            return PortfolioCandidateTransaction(transaction: transaction, address: address, isOutgoing: isOutgoing, amountSompi: sompi)
-        }
-    }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            VStack(spacing: 4) {
-                Text("Transaction")
-                    .font(.headline)
-                if let candidate {
-                    Text(summary(candidate))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                Text(transaction.transactionId)
-                    .font(.system(.caption2, design: .monospaced))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            .multilineTextAlignment(.center)
-            .padding(.top, 8)
-
-            ActionSheetRow(
-                title: "Open in Explorer",
-                subtitle: "Opens this transaction on the block explorer.",
-                systemImage: "safari"
-            ) {
-                dismiss()
-                onOpenExplorer()
-            }
-
-            if let candidate, let onAddToPortfolio {
-                ActionSheetRow(
-                    title: "Add to Portfolio",
-                    subtitle: "Records it as a buy or a sell in a portfolio of your choosing.",
-                    systemImage: "chart.pie.fill"
-                ) {
-                    dismiss()
-                    onAddToPortfolio(candidate)
-                }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 24)
-        .fittedSheetDetents(candidate == nil || onAddToPortfolio == nil ? 250 : 320)
-        .presentationDragIndicator(.visible)
-    }
-
-    private func summary(_ candidate: PortfolioCandidateTransaction) -> String {
-        let format = AppLocalization.string(candidate.isOutgoing ? "Sent %@ on %@" : "Received %@ on %@")
-        return String(
-            format: format,
-            locale: AppLocalization.locale,
-            PortfolioFormat.kas(candidate.amountKas),
-            candidate.timestamp.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(AppLocalization.locale))
-        )
-    }
-}
-
-
-/// A URL made Identifiable so `.sheet(item:)` can present on it - `URL` itself is not.
-struct IdentifiedURL: Identifiable {
-    let url: URL
-    var id: String { url.absoluteString }
-    init(_ url: URL) { self.url = url }
-}
-
-/// What to do with a link someone sent: the half-sheet form of the old confirmation dialog.
-///
-/// A dialog of bare labels could show the verb and nothing else, and put the URL in small print
-/// above the buttons. As a sheet the link itself gets room to be read - which matters, because
-/// deciding whether to open a link IS reading it.
-struct LinkActionsSheet: View {
-    let url: URL
-    let onOpen: () -> Void
-    let onCopy: () -> Void
-    /// Nil where replying makes no sense (a message that has no thread to reply in).
-    var onReply: (() -> Void)? = nil
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 12) {
-            // where it goes, whole: a long link's middle is cut out below
-            if let host = url.host {
-                Text(verbatim: host)
-                    .font(.headline)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(url.absoluteString)
-                .font(.footnote.weight(.medium))
-                .foregroundColor(.secondary)
-                .lineLimit(3)
-                .truncationMode(.middle)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, alignment: .center)
-                .padding(.top, 20)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: "Open Link",
-                subtitle: "Opens in your browser.",
-                systemImage: "safari"
-            ) { dismiss(); onOpen() }
-
-            ActionSheetRow(
-                title: "Copy Link",
-                subtitle: "Copies the address to your clipboard.",
-                systemImage: "doc.on.doc"
-            ) { dismiss(); onCopy() }
-
-            if let onReply {
-                ActionSheetRow(
-                    title: "Reply",
-                    subtitle: "Reply to this message instead.",
-                    systemImage: "arrowshape.turn.up.left"
-                ) { dismiss(); onReply() }
-            }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: onReply == nil ? 260 : 330)
-    }
-}
-
-
-/// Repost as-is, or quote it with your own words - the half-sheet form of the old dialog.
-struct RepostActionsSheet: View {
-    let onRepost: () -> Void
-    let onQuote: () -> Void
-    /// Set when the post is already reposted, so the first row offers to take it back.
-    var isReposted: Bool = false
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text(isReposted ? "Reposted" : "Repost")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: isReposted ? "Undo Repost" : "Repost",
-                subtitle: isReposted
-                    ? "Removes it from your profile."
-                    : "Shares it to your followers as-is.",
-                systemImage: isReposted ? "arrow.uturn.backward" : "arrow.2.squarepath",
-                tint: isReposted ? .red : .accentColor
-            ) { dismiss(); onRepost() }
-
-            ActionSheetRow(
-                title: "Quote",
-                subtitle: "Adds your own words above it.",
-                systemImage: "quote.bubble"
-            ) { dismiss(); onQuote() }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: 280)
-    }
-}
-
-
-/// Closing the composer with something written: keep it, or throw it away.
-///
-/// A sheet rather than a confirmation dialog so each choice can say what happens to the post -
-/// "Save Draft" and "Discard" as bare verbs leave you to work out where a saved one goes.
-struct ComposerCloseOptionsSheet: View {
-    let onSaveDraft: () -> Void
-    let onDiscard: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text("Save this post?")
-                .font(.headline)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: "Save Draft",
-                subtitle: "Keep it in Drafts to finish later.",
-                systemImage: "square.and.arrow.down"
-            ) { dismiss(); onSaveDraft() }
-
-            ActionSheetRow(
-                title: "Discard",
-                subtitle: "Throw this away.",
-                systemImage: "trash",
-                tint: .red
-            ) { dismiss(); onDiscard() }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: 280)
-    }
-}
-
-/// A yes/no confirmation, in a half sheet.
-///
-/// The app's confirmations were `.confirmationDialog`s - a stack of bare verbs with the reason
-/// squeezed into a small grey line above them. As a sheet the consequence gets a full row of its
-/// own next to the action it belongs to, which is what someone about to log out or delete
-/// something is actually reading for.
-struct ConfirmActionSheet: View {
-    let title: String
-    let confirmTitle: String
-    /// What actually happens if they go ahead - the row's second line.
-    let confirmSubtitle: String
-    var confirmSystemImage: String = "checkmark.circle"
-    var isDestructive: Bool = true
-    let onConfirm: () -> Void
-
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Text(AppLocalization.string(title))
-                .font(.headline)
-                .multilineTextAlignment(.center)
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-
-            ActionSheetRow(
-                title: confirmTitle,
-                subtitle: confirmSubtitle,
-                systemImage: confirmSystemImage,
-                tint: isDestructive ? .red : .accentColor
-            ) { dismiss(); onConfirm() }
-
-            ActionSheetRow(
-                title: "Cancel",
-                subtitle: "Leave everything as it is.",
-                systemImage: "xmark"
-            ) { dismiss() }
-
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-        .fittedSheetDetent(estimate: 280)
-        .presentationDragIndicator(.visible)
-    }
 }
 
 /// A transaction id made Identifiable, for `.sheet(item:)` presentations keyed on one message.
@@ -606,9 +224,14 @@ struct DeleteAccountSheet: View {
     var notBackedUp = false
     /// Settings only: into the backup steps, in place of the seed phrase row.
     var onBackUp: (() -> Void)? = nil
+    /// The account being deleted (its chatting address): the total of every address it has on this network shows above
+    /// Delete, so what's on it is seen before it goes (owner, 2026-12-10).
+    var accountAddress: String? = nil
     let onConfirm: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    /// nil while it's read; `.failure` when no node or the REST API answered in time.
+    @State private var balance: Result<UInt64, Error>?
 
     var body: some View {
         ScrollView {
@@ -628,7 +251,7 @@ struct DeleteAccountSheet: View {
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)
                     if onBackUp == nil {
-                        Text("To back it up first, sign in to it and tap the backup banner under the balance.")
+                        Text("To back it up first, sign in to it and tap the backup banner at the top of Profile.")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -640,6 +263,10 @@ struct DeleteAccountSheet: View {
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.bottom, 8)
+
+                if accountAddress != nil {
+                    totalBalanceCard
+                }
 
                 if notBackedUp, let onBackUp {
                     ActionSheetRow(
@@ -676,6 +303,160 @@ struct DeleteAccountSheet: View {
         // always full height (owner, 2026-11-26): the warning is never half hidden
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .task(id: accountAddress) { await readBalance() }
+    }
+
+    /// "Total Balance": what the account's chatting address and every spending address this phone derived for it hold.
+    private var totalBalanceCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: SystemSymbol.name("wallet.bifold", else: "creditcard"))
+                .font(.title3)
+                .foregroundColor(.accentColor)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Total Balance")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                switch balance {
+                case .success(let sompi):
+                    Text(verbatim: KaspaUnit.amount(sompi))
+                        .font(.title3.weight(.semibold))
+                        .foregroundColor(sompi > 0 ? .primary : .secondary)
+                case .failure:
+                    Text("Couldn't check")
+                        .font(.body)
+                        .foregroundColor(.secondary)
+                case nil:
+                    ProgressView()
+                        .frame(height: 24)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 16).fill(KPalette.subtleFill))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(KPalette.hairline, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Read once as the warning opens: the chatting address and every spending address this phone derived for the account
+    /// (works for a signed-out account too: no key needed), on this network, from a node, else the REST API (only shown,
+    /// nothing spends it), 35 s at most. An empty answer only the REST API gave is "Couldn't check", never 0 KAS.
+    private func readBalance() async {
+        guard let accountAddress, balance == nil else { return }
+        var seen = Set<String>()
+        // the chatting address on this network: an account saved on the other one keeps its own encoding, and was left
+        // out (audit 2026-12-10-7 D1)
+        let addresses = (WalletManager.accountAddressVariants(accountAddress)
+                         + WalletManager.shared.cachedSpendingAddresses(ofAccount: accountAddress))
+            .map { $0.lowercased() }
+            .filter { NetworkType.isOnActiveNetwork($0) && seen.insert($0).inserted }
+        // nothing to read is no answer, never 0 KAS
+        guard !addresses.isEmpty else {
+            balance = .failure(KasiaError.networkError("No address to check"))
+            return
+        }
+        // 35 s: a node read alone may take 20 s before the REST API is asked (audit 2026-12-10-7 review)
+        let result = await Self.readTotal(of: addresses, within: 35_000_000_000)
+        // the sheet went: nothing to show
+        guard !Task.isCancelled else { return }
+        balance = result
+    }
+
+    /// The read or the time limit, whichever comes first, and the read is stopped then: the limit no longer waits for
+    /// the read to give up (audit 2026-12-10-7). Closing the sheet stops it too.
+    @MainActor
+    private static func readTotal(of addresses: [String], within nanoseconds: UInt64) async -> Result<UInt64, Error> {
+        let once = DeleteAccountBalanceRead()
+        let read = Task { @MainActor in
+            do {
+                let sompi = try await Self.total(of: addresses)
+                once.finish(.success(sompi))
+            } catch {
+                once.finish(.failure(error))
+            }
+        }
+        let timer = Task {
+            try? await Task.sleep(nanoseconds: nanoseconds)
+            once.finish(.failure(CancellationError()))
+        }
+        once.setOnFinish {
+            read.cancel()
+            timer.cancel()
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in once.wait(continuation) }
+        } onCancel: {
+            once.finish(.failure(CancellationError()))
+        }
+    }
+
+    /// Up to 500 addresses a request, one request at a time: an account can have thousands derived (audit 2026-12-10-7).
+    @MainActor
+    private static func total(of addresses: [String]) async throws -> UInt64 {
+        var total: UInt64 = 0
+        var restOnly = false
+        var start = 0
+        while start < addresses.count {
+            try Task.checkCancellation()
+            let end = min(start + 500, addresses.count)
+            let read = try await NodePoolService.shared.getUtxosByAddressesSourced(Array(addresses[start..<end]))
+            if read.fromRest { restOnly = true }
+            let utxos = read.utxos
+            // saturating: a display total never traps on a bad answer
+            for utxo in utxos {
+                let (next, overflow) = total.addingReportingOverflow(utxo.amount)
+                total = overflow ? .max : next
+            }
+            start = end
+        }
+        // the REST API alone saying "nothing" says nothing: shown as Couldn't check before a delete, never 0 KAS
+        // (CLAUDE.md, requireNodeAnswer; audit 2026-12-10-7 review)
+        if total == 0, restOnly { throw KasiaError.networkError("No Kaspa node answered") }
+        return total
+    }
+}
+
+/// `DeleteAccountSheet.readTotal`'s one answer: the first `finish` wins, resumes the waiter once and stops the rest.
+private final class DeleteAccountBalanceRead: @unchecked Sendable {
+    private let lock = NSLock()
+    private var result: Result<UInt64, Error>?
+    private var continuation: CheckedContinuation<Result<UInt64, Error>, Never>?
+    private var onFinish: (() -> Void)?
+
+    func setOnFinish(_ action: @escaping () -> Void) {
+        lock.lock()
+        let already = result != nil
+        if !already { onFinish = action }
+        lock.unlock()
+        if already { action() }
+    }
+
+    func wait(_ waiter: CheckedContinuation<Result<UInt64, Error>, Never>) {
+        lock.lock()
+        if let result {
+            lock.unlock()
+            waiter.resume(returning: result)
+            return
+        }
+        continuation = waiter
+        lock.unlock()
+    }
+
+    func finish(_ answer: Result<UInt64, Error>) {
+        lock.lock()
+        guard result == nil else {
+            lock.unlock()
+            return
+        }
+        result = answer
+        let waiter = continuation
+        continuation = nil
+        let action = onFinish
+        onFinish = nil
+        lock.unlock()
+        action?()
+        waiter?.resume(returning: answer)
     }
 }
 
@@ -724,7 +505,8 @@ struct MessageAction: Identifiable {
     }
     static func explorer(_ url: URL) -> MessageAction {
         MessageAction(title: "View in Explorer", subtitle: "Opens this transaction in the block explorer.", systemImage: "safari") {
-            UIApplication.shared.open(url)
+            // K Explorer's own links open inside K, never through iOS (audit 2026-12-10-6)
+            Task { @MainActor in KaChatLinkRouter.openAnywhere(url) }
         }
     }
     static func reactions(count: Int, _ action: @escaping () -> Void) -> MessageAction {
@@ -1079,6 +861,7 @@ struct PinnedListHeader: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.string("Clear"))  // (audit 2026-12-10-3 L11)
             }
         }
         .padding(.horizontal, 12)
@@ -1300,6 +1083,9 @@ final class PanelPresence {
         holder = nil
         holderIsUp = { false }
     }
+
+    /// A panel menu or question is up somewhere (the starter tips wait for it, audit 2026-12-10 L1).
+    var isAnyUp: Bool { holder != nil && holderIsUp() }
 }
 
 /// What a panel drawn by a SwiftUI value (a question, an action button) holds its place with.
@@ -1415,7 +1201,7 @@ final class PanelMenu: ObservableObject {
         }
         if let next = item.next {
             before = items
-            let back = FloatingActionMenu.Item(title: item.title, hint: item.nextNote, icon: "chevron.left",
+            let back = FloatingActionMenu.Item(title: item.title, hint: item.nextNote, icon: "chevron.backward",
                                                showsHint: !item.nextNote.isEmpty, isBack: true)
             step(to: [back] + next)
             return
@@ -1447,6 +1233,8 @@ final class PanelMenu: ObservableObject {
 struct PanelMenuOverlay: View {
     @ObservedObject var menu: PanelMenu
     @Environment(\.hubSectionHidden) private var hubHidden
+    /// K's language's direction, for the panel's own rows; it's placed by window frames, left to right.
+    @Environment(\.layoutDirection) private var appDirection
 
     @State private var panelHeight: CGFloat = 0
 
@@ -1471,6 +1259,7 @@ struct PanelMenuOverlay: View {
                     .accessibilityHidden(true)
                 FloatingActionPanel(items: menu.items, width: width, highlighted: menu.highlighted,
                                     selected: menu.selected, maxHeight: max(120, room), question: menu.question) { menu.pick($0) }
+                    .environment(\.layoutDirection, appDirection)
                     .onPreferenceChange(FloatingActionRowFrames.self) { menu.rowFrames = $0 }
                     .background(GeometryReader { panel in
                         // Where it rests, as one value taken from the change itself: values the closure
@@ -1491,7 +1280,10 @@ struct PanelMenuOverlay: View {
             }
             .frame(width: area.width, height: area.height, alignment: .topLeading)
         }
-        // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
+        // The offsets are window (physical) coordinates: never mirrored in a right-to-left
+        // language (audit 2026-12-10-3 L10).
+        .environment(\.layoutDirection, .leftToRight)
+        // always in the tree, taking taps as soon as it opens (audit 2026-12-10-5 L7)
         .allowsHitTesting(menu.isOpen)
         .onDisappear { menu.close() }
         .onChange(of: hubHidden) { hidden in if hidden { menu.close() } }
@@ -1760,8 +1552,7 @@ private struct PanelQuestion: ViewModifier {
 
 // MARK: - Floating action menu
 
-/// A floating button at the bottom right whose tap raises its choices out of it in a glass panel, as
-/// Kaspa Hub's menu rises from the dock (owner, 2026-12-02): Posts' and Profile's pencil, the + in
+/// A floating button at the bottom right whose tap raises its choices out of it in a glass panel (owner, 2026-12-02): Posts' and Profile's pencil, the + in
 /// Chats and in Portfolio, Wallet's Send, Receive, Swap and Buy. Tap it and then a choice, or hold it, slide to a choice and let go (it
 /// lights up under the finger). It keeps its own open state, so opening it redraws nothing behind. Lay it
 /// over the whole screen (an overlay): it draws the dimmed backdrop too.
@@ -1857,7 +1648,7 @@ struct FloatingActionMenu: View {
                 .allowsHitTesting(isOpen)
                 .accessibilityHidden(true)
 
-            // always in the tree, taking taps as soon as it opens (as Kaspa Hub's menu)
+            // always in the tree, taking taps as soon as it opens
             panel
                 .padding(.trailing, isPill ? 0 : Self.panelTrailing)
                 .padding(.bottom, Self.panelBottom)
@@ -1921,7 +1712,7 @@ struct FloatingActionMenu: View {
             .background(
                 Capsule()
                     .fill(.regularMaterial)
-                    .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.8))
                     .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
             )
             .contentShape(Capsule())
@@ -2096,7 +1887,7 @@ struct FloatingActionPanel: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
                 .shadow(color: Color.black.opacity(0.25), radius: 18, x: 0, y: 8)
         )
@@ -2454,6 +2245,9 @@ struct StarterTipsPresenter: ViewModifier {
     @State private var showUsername = false
     @State private var showPublicChats = false
     @State private var task: Task<Void, Never>?
+    /// K went to the background since the tips were last looked at: only a real return asks again, never one from Control
+    /// Center or Face ID (`.inactive`, audit 2026-12-10-6 B4).
+    @State private var cameBackFromBackground = false
     @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
@@ -2461,22 +2255,28 @@ struct StarterTipsPresenter: ViewModifier {
             .panelQuestion("Get a Username", note: "A username makes it easier for people to recognize you and find you on K.",
                            isPresented: $showUsername, choices: [
                 .init(title: "Claim a Username", icon: "at") {
+                    StarterTips.username.markShown()
                     NotificationCenter.default.post(name: .openKachatName, object: nil)
                 },
                 .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.username.neverAgain(); askPublicChatsNext() },
-                .init(title: "Not Now", icon: "xmark") { askPublicChatsNext() },
+                .init(title: "Not Now", icon: "xmark") { StarterTips.username.markShown(); askPublicChatsNext() },
             ])
             .panelQuestion("Find People to Talk To", note: "Public chats are where to meet other people on K and talk about anything.",
                            isPresented: $showPublicChats, choices: [
-                .init(title: "Find Public Chats", icon: "number") { AddPublicChatRoute.open() },
+                .init(title: "Find Public Chats", icon: "number") { StarterTips.publicChats.markShown(); AddPublicChatRoute.open() },
                 .init(title: "Don't Show Again", icon: "eye.slash") { StarterTips.publicChats.neverAgain() },
-                .init(title: "Not Now", icon: "xmark") {},
+                .init(title: "Not Now", icon: "xmark") { StarterTips.publicChats.markShown() },
             ])
             .onAppear { schedule(held: isHeld) }
             // the new value, passed in: `self` in this closure is the view as it was before the change, so reading
             // `isHeld` there still saw the Welcome Guide up when it closed, and nothing came
             .onChange(of: isHeld) { held in schedule(held: held) }
-            .onChange(of: scenePhase) { phase in if phase == .active { schedule(held: isHeld) } }
+            .onChange(of: scenePhase) { phase in
+                if phase == .background { cameBackFromBackground = true }
+                guard phase == .active, cameBackFromBackground else { return }
+                cameBackFromBackground = false
+                schedule(held: isHeld)
+            }
             .onDisappear { task?.cancel() }
     }
 
@@ -2486,15 +2286,27 @@ struct StarterTipsPresenter: ViewModifier {
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 600_000_000)
             guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
-            if StarterTips.publicChats.isDue(), await StarterTips.lacksPublicChat(wallet: wallet), StarterTips.screenIsFree() {
-                StarterTips.publicChats.markShown()
+            if StarterTips.publicChats.isDue(), await StarterTips.lacksPublicChat(wallet: wallet) == true, StarterTips.screenIsFree() {
                 showPublicChats = true
+                markShownOnceUp(.publicChats) { showPublicChats }
             }
+        }
+    }
+
+    /// A tip counts as today's showing only once its panel is up: a question refused (another panel came first) puts its
+    /// binding back a turn later, and must not use up the day (audit 2026-12-10 L1). Answering it marks it too.
+    private func markShownOnceUp(_ tip: StarterTips, isUp: @escaping @MainActor () -> Bool) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            if isUp() { tip.markShown() }
         }
     }
 
     private func schedule(held: Bool) {
         guard !held, !StarterTips.heldThisLaunch, task == nil else { return }
+        // neither tip can come (shown today, turned off or settled): no task at all (B4). With no account loaded yet the
+        // task looks again once it is.
+        if WalletManager.shared.currentWallet != nil, !StarterTips.username.isDue(), !StarterTips.publicChats.isDue() { return }
         task = Task { @MainActor in
             defer { task = nil }
             // the tabs settle first: a launch's routes, a notification's screen
@@ -2505,22 +2317,28 @@ struct StarterTipsPresenter: ViewModifier {
                   UIApplication.shared.applicationState == .active,
                   let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
             let usernameDue = StarterTips.username.isDue()
-            let lacksName = usernameDue ? await StarterTips.lacksUsername(wallet: wallet) : false
+            let lacks = usernameDue ? await StarterTips.lacksUsername(wallet: wallet) : nil
+            // owns one: this tip is done for the account (B4)
+            if lacks == false { StarterTips.username.settle() }
+            let lacksName = lacks == true
             AppLog.log("[Tips] username due=%@ lacks=%@ free=%@", "\(usernameDue)", "\(lacksName)", "\(StarterTips.screenIsFree())")
             if lacksName {
                 guard !Task.isCancelled, StarterTips.screenIsFree(),
                       WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
-                StarterTips.username.markShown()
                 showUsername = true
+                markShownOnceUp(.username) { showUsername }
                 return
             }
             let roomsDue = StarterTips.publicChats.isDue()
-            let lacksRoom = roomsDue ? await StarterTips.lacksPublicChat(wallet: wallet) : false
+            let lacksAnyRoom = roomsDue ? await StarterTips.lacksPublicChat(wallet: wallet) : nil
+            // joined one: done for the account (B4)
+            if lacksAnyRoom == false { StarterTips.publicChats.settle() }
+            let lacksRoom = lacksAnyRoom == true
             AppLog.log("[Tips] public chats due=%@ lacks=%@ free=%@", "\(roomsDue)", "\(lacksRoom)", "\(StarterTips.screenIsFree())")
             guard lacksRoom, !Task.isCancelled, StarterTips.screenIsFree(),
                   WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
-            StarterTips.publicChats.markShown()
             showPublicChats = true
+            markShownOnceUp(.publicChats) { showPublicChats }
         }
     }
 }
@@ -2542,12 +2360,15 @@ enum StarterTips: String {
     @MainActor private var wallet: String? { WalletManager.shared.currentWallet?.publicAddress.lowercased() }
     @MainActor private var neverKey: String? { wallet.map { "kachat_tip_never_\(rawValue)_\($0)" } }
     @MainActor private var shownKey: String? { wallet.map { "kachat_tip_shown_\(rawValue)_\($0)" } }
+    /// The account has what the tip is for (a username, a public chat): it never shows again (audit 2026-12-10-6 B4).
+    @MainActor private var settledKey: String? { wallet.map { "kachat_tip_settled_\(rawValue)_\($0)" } }
 
-    /// Not turned off, and not shown in the last 20 hours.
+    /// Not turned off or settled, and not shown in the last 20 hours.
     @MainActor
     func isDue() -> Bool {
         if Self.alwaysShow { return true }
         guard let neverKey, let shownKey, !UserDefaults.standard.bool(forKey: neverKey) else { return false }
+        if let settledKey, UserDefaults.standard.bool(forKey: settledKey) { return false }
         let last = UserDefaults.standard.double(forKey: shownKey)
         return Date().timeIntervalSince1970 - last > 20 * 60 * 60
     }
@@ -2565,27 +2386,42 @@ enum StarterTips: String {
         UserDefaults.standard.set(true, forKey: neverKey)
     }
 
-    /// Only once a complete read of the account's names says it holds none (up to 30 s); a failed read asks nothing.
     @MainActor
-    static func lacksUsername(wallet: String) async -> Bool {
-        if alwaysShow { return true }
-        guard KachatNamesService.isLaunched else { return false }
-        let model = KachatExpiredNamesModel.shared
-        // `ownsAny` alone may still be the last account's, kept from before a switch: only a read for this one counts
-        for _ in 0..<15 {
-            if model.ownershipKnownFor?.lowercased() == wallet.lowercased() { return !model.ownsAny }
-            await model.load()
-            if model.ownershipKnownFor?.lowercased() == wallet.lowercased() { return !model.ownsAny }
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return false }
-        }
-        return false
+    func settle() {
+        guard !Self.alwaysShow, let settledKey else { return }
+        UserDefaults.standard.set(true, forKey: settledKey)
     }
 
-    /// The public chats tip only while this account has joined no public chat: read from its own room store, once that's
-    /// open for it (up to 20 s; the list on screen can still be the last account's). Unknown asks nothing.
+    /// Accounts whose names read failed in this launch: not asked again until K is opened again (B4).
+    @MainActor private static var namesReadFailed: Set<String> = []
+
+    /// True once a complete read of the account's names says it holds none, false when it holds one, nil unknown (a
+    /// failed read asks nothing). One read a launch: a load already running (the dock's) is waited for, up to 30 s, with
+    /// no read of its own (audit 2026-12-10-6 B4; it read again every 2 s, 15 times).
     @MainActor
-    static func lacksPublicChat(wallet: String) async -> Bool {
+    static func lacksUsername(wallet: String) async -> Bool? {
+        if alwaysShow { return true }
+        guard KachatNamesService.isLaunched else { return nil }
+        let key = wallet.lowercased()
+        let model = KachatExpiredNamesModel.shared
+        // `ownsAny` alone may still be the last account's, kept from before a switch: only a read for this one counts
+        if model.ownershipKnownFor?.lowercased() == key { return !model.ownsAny }
+        guard !namesReadFailed.contains(key) else { return nil }
+        await model.load()
+        for _ in 0..<15 {
+            if model.ownershipKnownFor?.lowercased() == key { return !model.ownsAny }
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return nil }
+        }
+        namesReadFailed.insert(key)
+        return nil
+    }
+
+    /// The public chats tip only while this account has joined no public chat (true; false once it has, nil unknown):
+    /// read from its own room store, once that's open for it (up to 20 s; the list on screen can still be the last
+    /// account's). Unknown asks nothing.
+    @MainActor
+    static func lacksPublicChat(wallet: String) async -> Bool? {
         if alwaysShow { return true }
         let store = PublicChatStore.shared
         for _ in 0..<20 {
@@ -2593,14 +2429,16 @@ enum StarterTips: String {
                 return !store.joinedChannels().contains { !PublicChatService.isReservedRoom($0.channelName) }
             }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
-            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return false }
+            guard !Task.isCancelled, WalletManager.shared.currentWallet?.publicAddress == wallet else { return nil }
         }
-        return false
+        return nil
     }
 
-    /// Nothing over the tabs: no sheet or cover, and no other panel.
+    /// Nothing over the tabs: no sheet or cover, and no other panel (K's own panels and the accounts menu aren't
+    /// presented controllers, so they're asked for by name, audit 2026-12-10 L1).
     @MainActor
     static func screenIsFree() -> Bool {
+        guard !PanelPresence.shared.isAnyUp, !AccountMenuState.shared.isPresented else { return false }
         let root = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .flatMap(\.windows)
@@ -2641,6 +2479,20 @@ struct AddPublicChatRouteTaker: ViewModifier {
         AddPublicChatRoute.pending = false
         // after Chats comes up (the route's tap on it closes what was open)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { open() }
+    }
+}
+
+// MARK: - Full-screen viewers
+
+extension View {
+    /// A photo, file or avatar viewer over black: dark whatever the theme, its bar and status bar too (audit 2026-12-10-6
+    /// UI2). SwiftUI's environment, not `preferredColorScheme`: `WindowAppearance` re-stamps every presented controller's
+    /// style with the Theme.
+    func darkViewer() -> some View {
+        self.environment(\.colorScheme, .dark)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(Color.black, for: .navigationBar)
     }
 }
 

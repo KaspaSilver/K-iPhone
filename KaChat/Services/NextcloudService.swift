@@ -15,10 +15,6 @@ struct NextcloudAccount: Codable, Equatable {
     var backupFolder: String? = nil
 
     var serverURL: URL? { URL(string: serverURLString) }
-    var displayName: String {
-        let host = URL(string: serverURLString)?.host ?? serverURLString
-        return "\(username)@\(host)"
-    }
 }
 
 /// One entry from a WebDAV folder listing.
@@ -92,6 +88,11 @@ enum NextcloudError: LocalizedError {
     case backupLocked
     /// The upload finished but the server stored fewer bytes than were sent (a relay cut it).
     case uploadCutOff(sent: Int, stored: Int64)
+    /// The server refused a public link (403, or 404 when sharing is off): its admin turned link sharing off
+    /// (audit 2026-12-10-5 L6).
+    case sharingDisabled
+    /// HTTP 507: the account's storage is full (audit 2026-12-10-5 L6).
+    case quotaExceeded
 
     var errorDescription: String? {
         switch self {
@@ -123,6 +124,10 @@ enum NextcloudError: LocalizedError {
         case .uploadCutOff(let sent, let stored):
             return String(format: AppLocalization.string("The backup upload was cut off: the server stored %lld of %lld bytes. Something between this device and Nextcloud is ending large uploads early."),
                           locale: AppLocalization.locale, stored, Int64(sent))
+        case .sharingDisabled:
+            return AppLocalization.string("Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on.")
+        case .quotaExceeded:
+            return AppLocalization.string("Your Nextcloud storage is full. Free up space there and try again.")
         }
     }
 }
@@ -148,6 +153,15 @@ final class NextcloudService: ObservableObject {
     @Published private(set) var appPasswordRevokeFailure: String?
 
     func clearRevokeFailure() { appPasswordRevokeFailure = nil }
+
+    /// Nextcloud refused the saved app password (401) during Automatic Sync or its change watcher: likely revoked on the
+    /// server. Settings shows a notice under Nextcloud until the account reconnects (audit 2026-12-10-5 L6).
+    @Published private(set) var authFailed = false
+
+    /// Notes a 401 from a background pass; anything else leaves the notice as it is.
+    private func noteBackgroundFailure(_ error: Error) {
+        if let nextcloud = error as? NextcloudError, case .badCredentials = nextcloud, !authFailed { authFailed = true }
+    }
 
     /// "Automatic Sync" toggle (Settings > Storage > Nextcloud), per wallet account. Nextcloud backs
     /// up contacts and nothing else: messages and groups come back from the seed, off the chain.
@@ -333,9 +347,11 @@ final class NextcloudService: ObservableObject {
         syncDebounceTask = nil
         stopChangeWatcher()
         thumbnailCache.removeAllObjects()
+        failedPreviews.removeAll()
 
         currentWalletAddress = walletAddress
         currentWalletHashSuffix = walletAddress.map { KeychainService.walletHashSuffix($0) }
+        authFailed = false  // the other account's notice isn't this one's (L6)
 
         isLoadingWalletState = true
         defer { isLoadingWalletState = false }
@@ -648,9 +664,11 @@ final class NextcloudService: ObservableObject {
             lastAutoSyncAt = now
             // it finished after all: what its expiry marked owed is done (audit 2026-12-07-3 L20)
             if expired, markAtExpiry == dirtyMarks { setPendingSyncDirty(false, walletAddress: walletAtStart) }
+            if authFailed { authFailed = false }  // the password works after all (L6)
             AppLog.log("%@", "[Nextcloud] Automatic sync merged the contacts")
         } catch {
             setPendingSyncDirty(true, walletAddress: walletAtStart)
+            if currentWalletAddress == walletAtStart { noteBackgroundFailure(error) }
             AppLog.log("%@", "[Nextcloud] Automatic sync upload failed (a later trigger retries): \(error.localizedDescription)")
         }
     }
@@ -725,6 +743,7 @@ final class NextcloudService: ObservableObject {
                 backoffFactor = 1
             } catch {
                 backoffFactor = min(backoffFactor * 3, Self.changeWatchBackoffFactorMax)
+                if currentWalletAddress == walletAtStart { noteBackgroundFailure(error) }
             }
         }
         if changeWatcherEpoch == epoch {
@@ -898,6 +917,7 @@ final class NextcloudService: ObservableObject {
         let encoded = try JSONEncoder().encode(candidate)
         try KeychainService.shared.saveNextcloudCredentials(encoded, walletAddress: walletAddress)
         account = candidate
+        authFailed = false  // reconnected with a password the server took (L6)
 
         // Point at the backup this account already has, before anything reads or writes one.
         // Only when the user has not chosen a folder themselves - an explicit choice outranks
@@ -927,6 +947,12 @@ final class NextcloudService: ObservableObject {
         stopChangeWatcher()
         autoBackupTask?.cancel()
         autoBackupTask = nil
+        // the server's thumbnails go with the connection (audit 2026-12-10-6 B2)
+        thumbnailCache.removeAllObjects()
+        failedPreviews.removeAll()
+        if let folder = thumbnailFolder {
+            Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
+        }
         if let walletAddress = currentWalletAddress {
             try? KeychainService.shared.deleteNextcloudCredentials(walletAddress: walletAddress)
         }
@@ -946,6 +972,7 @@ final class NextcloudService: ObservableObject {
             }
         }
         autoBackupEnabled = false
+        authFailed = false
         account = nil
     }
 
@@ -1028,7 +1055,7 @@ final class NextcloudService: ObservableObject {
 
     // MARK: - Thumbnails (the picker's photo grid)
 
-    /// In-memory only — thumbnails are cheap to refetch and shouldn't outlive the session.
+    /// In memory; also kept on disk in Caches by account, file and change time (audit 2026-12-10-6 B2).
     ///
     /// Bounded: NSCache evicts under memory pressure on its own, but "on its own" means after the
     /// system is already struggling. Browsing a large photo grid is thousands of 256px blobs, and
@@ -1040,12 +1067,52 @@ final class NextcloudService: ObservableObject {
         return cache
     }()
 
+    /// Paths (with their change time) whose server preview failed: never asked again this launch, nor
+    /// in a later one while the marker file is kept (audit 2026-12-10-6 B2: a HEIC with no preview was
+    /// asked for, and downloaded whole, every time its cell showed).
+    private var failedPreviews = Set<String>()
+    /// Thumbnails written since the folder was last trimmed.
+    private var thumbnailWrites = 0
+
+    /// A thumbnail's name: the server, the user, the file and when it last changed, so an edited
+    /// file gets a new one (B2).
+    func thumbnailKey(for path: String, modified: Date?) -> String? {
+        guard let account, let server = account.serverURL else { return nil }
+        let stamp = modified.map { String(Int64($0.timeIntervalSince1970)) } ?? ""
+        let raw = "\(server.absoluteString)|\(account.username)|\(path)|\(stamp)"
+        return SHA256.hash(data: Data(raw.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// This account's thumbnails in Caches (the system may clear it; removed on Disconnect) (B2).
+    private var thumbnailFolder: URL? {
+        guard let suffix = currentWalletHashSuffix,
+              let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+        return caches.appendingPathComponent("NextcloudThumbnails", isDirectory: true)
+            .appendingPathComponent(suffix, isDirectory: true)
+    }
+
     /// Server-generated square thumbnail via Nextcloud's authenticated `core/preview` endpoint
     /// (`a=1` keeps aspect by cropping). Works for images everywhere and for videos when the
-    /// server has a video preview provider; nil on any failure (the grid shows an icon).
-    func thumbnailData(for path: String, size: Int = 256) async -> Data? {
-        guard let account, let server = account.serverURL else { return nil }
-        if let cached = thumbnailCache.object(forKey: path as NSString) { return cached as Data }
+    /// server has a video preview provider; nil on any failure (the grid shows an icon). Kept in
+    /// memory and on disk; a preview the server refused isn't asked for again (B2).
+    func thumbnailData(for path: String, modified: Date? = nil, size: Int = 256) async -> Data? {
+        guard let account, let server = account.serverURL,
+              let key = thumbnailKey(for: path, modified: modified) else { return nil }
+        if let cached = thumbnailCache.object(forKey: key as NSString) { return cached as Data }
+        let folder = thumbnailFolder
+        if let folder {
+            let file = folder.appendingPathComponent(key + ".thumb")
+            let marker = folder.appendingPathComponent(key + ".nopreview")
+            let (disk, refused) = await Task.detached(priority: .utility) { () -> (Data?, Bool) in
+                (try? Data(contentsOf: file), FileManager.default.fileExists(atPath: marker.path))
+            }.value
+            if let disk, !disk.isEmpty {
+                thumbnailCache.setObject(disk as NSData, forKey: key as NSString, cost: disk.count)
+                return disk
+            }
+            if refused { failedPreviews.insert(key) }
+        }
+        if failedPreviews.contains(key) { return nil }
         guard var components = URLComponents(url: server.appendingPathComponent("index.php/core/preview.png"),
                                              resolvingAgainstBaseURL: false) else { return nil }
         components.queryItems = [
@@ -1057,18 +1124,50 @@ final class NextcloudService: ObservableObject {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         applyAuth(&request, account: account)
+        // no answer (offline, a timeout): asked again next time
         guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode),
-              !data.isEmpty else { return nil }
-        thumbnailCache.setObject(data as NSData, forKey: path as NSString, cost: data.count)
+              let http = response as? HTTPURLResponse else { return nil }
+        guard (200..<300).contains(http.statusCode), !data.isEmpty else {
+            // the server can't preview this file (no provider: 404, or it failed making one): remembered,
+            // so the picker makes its own once and no cell asks again; sign-in and busy answers aren't
+            if [404, 415, 500, 501].contains(http.statusCode) {
+                failedPreviews.insert(key)
+                writeThumbnailFile(Data(), named: key + ".nopreview")
+            }
+            return nil
+        }
+        thumbnailCache.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+        writeThumbnailFile(data, named: key + ".thumb")
         return data
     }
 
-    /// Lets the picker cache a client-side generated thumbnail (HEIC decode / video frame grab)
-    /// alongside the server-generated ones.
-    func storeThumbnail(_ data: Data, for path: String) {
-        thumbnailCache.setObject(data as NSData, forKey: path as NSString, cost: data.count)
+    /// Lets the picker keep a client-side generated thumbnail (HEIC decode / video frame grab)
+    /// beside the server-generated ones, in memory and on disk (B2).
+    func storeThumbnail(_ data: Data, for path: String, modified: Date? = nil) {
+        guard let key = thumbnailKey(for: path, modified: modified) else { return }
+        thumbnailCache.setObject(data as NSData, forKey: key as NSString, cost: data.count)
+        writeThumbnailFile(data, named: key + ".thumb")
+    }
+
+    /// Written off the main actor; every 100 writes the folder is trimmed to its newest 2,000 files (B2).
+    private func writeThumbnailFile(_ data: Data, named name: String) {
+        guard let folder = thumbnailFolder else { return }
+        thumbnailWrites += 1
+        let trim = thumbnailWrites % 100 == 0
+        Task.detached(priority: .utility) {
+            let manager = FileManager.default
+            try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? data.write(to: folder.appendingPathComponent(name), options: .atomic)
+            guard trim,
+                  let files = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey]),
+                  files.count > 2_000 else { return }
+            let dated = files.map { url in
+                (url, (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast)
+            }
+            for (url, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(2_000) {
+                try? manager.removeItem(at: url)
+            }
+        }
     }
 
     /// Authenticated GET request for a file's raw bytes over WebDAV — used by the thumbnail
@@ -1087,12 +1186,35 @@ final class NextcloudService: ObservableObject {
 
     /// Full file bytes over WebDAV, size-capped — the HEIC thumbnail fallback decodes these
     /// locally (iOS reads HEIC natively even when the server can't).
-    func fileData(for path: String, maxBytes: Int = 25_000_000) async -> Data? {
+    /// A file over the cap is never downloaded whole (audit 2026-12-10-3 L8): refused from its listed size
+    /// (`knownSize`, `NextcloudFile.size`) or its Content-Length, else the download stops once past the cap.
+    func fileData(for path: String, knownSize: Int64? = nil, maxBytes: Int = 25_000_000) async -> Data? {
+        if let knownSize, knownSize > Int64(maxBytes) { return nil }
         guard let request = authenticatedFileRequest(for: path) else { return nil }
-        guard let (data, response) = try? await URLSession.shared.data(for: request),
-              let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode),
-              !data.isEmpty, data.count <= maxBytes else { return nil }
+        return await Self.download(request, maxBytes: maxBytes)
+    }
+
+    /// One session for every download, each task with its own capped reader as its delegate (a session
+    /// per file paid a TLS handshake each time), and at most 3 at once (audit 2026-12-10-6 B2).
+    private nonisolated static let downloadSession = URLSession(configuration: .default)
+    private nonisolated static let downloadGate = NextcloudDownloadGate(limit: 3)
+
+    /// Off the main actor, in chunks as they arrive (it read one byte per loop, up to 25 million times),
+    /// cancelled at once on a non-2xx answer or past the cap (audit 2026-12-10-4 L1).
+    private nonisolated static func download(_ request: URLRequest, maxBytes: Int) async -> Data? {
+        // a cell scrolled away while waiting its turn gives the turn up
+        guard await downloadGate.enter() else { return nil }
+        let receiver = CappedDownload(maxBytes: maxBytes)
+        let task = downloadSession.dataTask(with: request)
+        task.delegate = receiver
+        let data = await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+                receiver.start(task, continuation: continuation)
+            }
+        } onCancel: {
+            task.cancel()
+        }
+        await downloadGate.leave()
         return data
     }
 
@@ -1535,18 +1657,39 @@ final class NextcloudService: ObservableObject {
     /// Pauses between PUT attempts while the file is locked - half a minute in all.
     private static let lockRetryDelays: [Double] = [1, 2, 4, 8, 15]
 
-    /// The backup file's server-side metadata (nil = no backup yet). A missing folder lists
-    /// as a 404, which also just means "no backup yet".
-    func fetchBackupInfo() async -> NextcloudFile? {
-        await migrateLegacyFolderIfNeeded()
-        return await backupInfo()
+    /// What Settings knows of the backup: found, none on the server, or the look failed (audit 2026-12-10-5 L6: any
+    /// failure read as "No backup on this server yet").
+    enum BackupLookup {
+        case found(NextcloudFile)
+        case missing
+        case failed(String)
     }
 
-    /// `fetchBackupInfo` without the folder check, for `performBackup`, which made it already
-    /// (audit 2026-11-25 M3: a backup used to run the migration twice).
+    /// The backup file's server-side metadata. A missing folder lists as a 404, which also just
+    /// means "no backup yet"; any other failure says why (L6).
+    func checkBackup() async -> BackupLookup {
+        await migrateLegacyFolderIfNeeded()
+        do {
+            return try await checkedBackupInfo().map { .found($0) } ?? .missing
+        } catch {
+            return .failed(UserFacingError.message(for: error))
+        }
+    }
+
+    /// `checkBackup` without the folder check, for `performBackup`, which made it already
+    /// (audit 2026-11-25 M3: a backup used to run the migration twice). A failed look is nil here.
     private func backupInfo() async -> NextcloudFile? {
-        guard let listing = try? await listFolder(backupFolderPath) else { return nil }
-        return listing.first { $0.name == Self.backupFileName && !$0.isDirectory }
+        try? await checkedBackupInfo()
+    }
+
+    /// Nil only when the server says there's no backup (no file, or no folder: 404).
+    private func checkedBackupInfo() async throws -> NextcloudFile? {
+        do {
+            let listing = try await listFolder(backupFolderPath)
+            return listing.first { $0.name == Self.backupFileName && !$0.isDirectory }
+        } catch NextcloudError.httpError(let code) where code == 404 {
+            return nil
+        }
     }
 
     /// Downloads the contacts file's bytes. 404 -> `backupNotFound`.
@@ -1592,7 +1735,12 @@ final class NextcloudService: ObservableObject {
     /// The folder chain is created level by level (MKCOL is not recursive; 405 means "already
     /// exists", same convention as `uploadBackup`). An 8-char random prefix on the stored name
     /// keeps same-second filenames (photo_20260811-101502.jpg twice) from overwriting each other.
+    ///
+    /// Runs inside a background task (ended once, by the upload or iOS's expiry), and a file whose share link
+    /// can't be made is deleted again, so a failed send leaves nothing behind (audit 2026-12-10-5 L6).
     func uploadMediaAndShare(data: Data, filename: String, contentType: String) async throws -> URL {
+        let background = MediaPartsBackgroundTask(name: "nextcloud-media-upload")
+        defer { background.end() }
         await migrateLegacyFolderIfNeeded()
         guard let account, let server = account.serverURL else { throw NextcloudError.badCredentials }
 
@@ -1605,6 +1753,7 @@ final class NextcloudService: ObservableObject {
             let (_, mkcolResponse) = try await URLSession.shared.data(for: mkcol)
             if let http = mkcolResponse as? HTTPURLResponse {
                 if http.statusCode == 401 { throw NextcloudError.badCredentials }
+                if http.statusCode == 507 { throw NextcloudError.quotaExceeded }  // (L6)
                 guard (200..<300).contains(http.statusCode) || http.statusCode == 405 else {
                     throw NextcloudError.httpError(http.statusCode)
                 }
@@ -1617,12 +1766,29 @@ final class NextcloudService: ObservableObject {
         put.setValue(contentType, forHTTPHeaderField: "Content-Type")
         applyAuth(&put, account: account)
         put.httpBody = data
+        let fileURL = put.url
         let (_, putResponse) = try await URLSession.shared.data(for: put)
         guard let http = putResponse as? HTTPURLResponse else { throw NextcloudError.malformedResponse }
         if http.statusCode == 401 { throw NextcloudError.badCredentials }
+        if http.statusCode == 507 { throw NextcloudError.quotaExceeded }  // (L6)
         guard (200..<300).contains(http.statusCode) else { throw NextcloudError.httpError(http.statusCode) }
 
-        return try await createPublicShareLink(for: "\(Self.mediaFolderPath)/\(storedName)")
+        do {
+            return try await createPublicShareLink(for: "\(Self.mediaFolderPath)/\(storedName)")
+        } catch {
+            // no link, no message: the uploaded file would sit in K/Media for nothing (L6)
+            if let fileURL { await deleteUploadedFile(at: fileURL, account: account) }
+            throw error
+        }
+    }
+
+    /// Best effort: a file this send uploaded and can't use (audit 2026-12-10-5 L6).
+    private func deleteUploadedFile(at url: URL, account: NextcloudAccount) async {
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        applyAuth(&request, account: account)
+        let status = ((try? await URLSession.shared.data(for: request))?.1 as? HTTPURLResponse)?.statusCode
+        AppLog.log("%@", "[Nextcloud] Removed an upload with no share link (status \(status.map { String($0) } ?? "none"))")
     }
 
     // MARK: - Plain files in the KaChat folder (Address Book export / import)
@@ -1752,6 +1918,9 @@ final class NextcloudService: ObservableObject {
             return url
         }
         if let existing = try await existingPublicShareLink(for: relativePath) { return existing }
+        // OCS answers 403 when public links are off, and 404 when the sharing app is (audit 2026-12-10-5 L6)
+        if http.statusCode == 403 || http.statusCode == 404 { throw NextcloudError.sharingDisabled }
+        if !(200..<300).contains(http.statusCode) { throw NextcloudError.httpError(http.statusCode) }
         throw NextcloudError.malformedResponse
     }
 
@@ -2130,5 +2299,108 @@ final class BackupRestoreCoordinator: ObservableObject {
     private func advance(to value: Double, stage: String) {
         fraction = max(fraction, min(value, 1.0))
         stageText = stage
+    }
+}
+
+/// Collects a download's chunks up to a cap, for `NextcloudService.download`: refuses a non-2xx
+/// answer or a Content-Length past the cap before any body arrives, and stops once the body passes
+/// the cap (audit 2026-12-10-4 L1). Answers exactly once.
+/// At most `limit` downloads at once; a waiter whose task is cancelled leaves the queue (audit 2026-12-10-6 B2).
+private actor NextcloudDownloadGate {
+    private let limit: Int
+    private var running = 0
+    private var waiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+
+    init(limit: Int) { self.limit = limit }
+
+    /// True with a turn taken (give it back with `leave`); false when cancelled first.
+    func enter() async -> Bool {
+        if Task.isCancelled { return false }
+        if running < limit {
+            running += 1
+            return true
+        }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                if Task.isCancelled {
+                    continuation.resume(returning: false)
+                } else {
+                    waiters.append((id, continuation))
+                }
+            }
+        } onCancel: {
+            Task { await self.cancel(id) }
+        }
+    }
+
+    func leave() {
+        // the turn passes straight to the next waiter
+        if waiters.isEmpty {
+            running = max(0, running - 1)
+        } else {
+            waiters.removeFirst().continuation.resume(returning: true)
+        }
+    }
+
+    private func cancel(_ id: UUID) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        waiters.remove(at: index).continuation.resume(returning: false)
+    }
+}
+
+private final class CappedDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let maxBytes: Int
+    private let lock = NSLock()
+    private var buffer = Data()
+    private var refused = false
+    private var continuation: CheckedContinuation<Data?, Never>?
+
+    init(maxBytes: Int) { self.maxBytes = maxBytes }
+
+    func start(_ task: URLSessionDataTask, continuation: CheckedContinuation<Data?, Never>) {
+        lock.lock()
+        self.continuation = continuation
+        lock.unlock()
+        task.resume()
+    }
+
+    private func finish(_ data: Data?) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(returning: data)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              http.expectedContentLength <= Int64(maxBytes) else {
+            lock.lock(); refused = true; lock.unlock()
+            completionHandler(.cancel)
+            return
+        }
+        if http.expectedContentLength > 0 {
+            lock.lock(); buffer.reserveCapacity(Int(http.expectedContentLength)); lock.unlock()
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock()
+        buffer.append(data)
+        let over = buffer.count > maxBytes
+        if over { refused = true; buffer = Data() }
+        lock.unlock()
+        if over { dataTask.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        lock.lock()
+        let result: Data? = (error == nil && !refused && !buffer.isEmpty) ? buffer : nil
+        buffer = Data()
+        lock.unlock()
+        finish(result)
     }
 }

@@ -1,5 +1,96 @@
 import Foundation
+import CryptoKit
 import Combine
+
+/// A saved JSON list read one entry at a time (audit 2026-12-10-2 M4, shared since audit 2026-12-10-3 M1).
+///
+/// Lists were decoded whole with `try?`: one entry this build couldn't read (a field changed, a TestFlight
+/// downgrade) gave [], and the next save wrote [] over every entry. Here each entry is decoded on its own; an
+/// unreadable one is kept as its raw JSON for the list's owner to write back unchanged, and a blob that isn't
+/// even a JSON array is copied aside (`<key>_unreadable`, or `<file>.unreadable`) before anything can overwrite it.
+/// Readable entries are written exactly as `JSONEncoder` / the given encoder writes them, so the format is unchanged.
+enum SavedList {
+    /// A list's entries, and the raw JSON of each one that doesn't decode. Nil when the data isn't a JSON array.
+    static func decodeEach<T: Decodable>(_ type: T.Type, from data: Data, decoder: JSONDecoder = JSONDecoder()) -> (items: [T], unreadable: [Data])? {
+        // every entry readable: one pass, as before
+        if let whole = try? decoder.decode([T].self, from: data) { return (whole, []) }
+        guard let array = (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) as? [Any] else { return nil }
+        var items: [T] = []
+        var unreadable: [Data] = []
+        for element in array {
+            guard let raw = try? JSONSerialization.data(withJSONObject: element, options: [.fragmentsAllowed]) else { continue }
+            if let item = try? decoder.decode(T.self, from: raw) {
+                items.append(item)
+            } else {
+                unreadable.append(raw)
+            }
+        }
+        return (items, unreadable)
+    }
+
+    /// The entries first, then the unreadable ones as they were, as one JSON array. Nil if an entry won't encode.
+    static func encodeEach<T: Encodable>(_ items: [T], keeping unreadable: [Data], encoder: JSONEncoder = JSONEncoder()) -> Data? {
+        var parts: [Data] = []
+        parts.reserveCapacity(items.count + unreadable.count)
+        for item in items {
+            guard let data = try? encoder.encode(item) else { return nil }
+            parts.append(data)
+        }
+        parts += unreadable
+        var out = Data("[".utf8)
+        for (n, part) in parts.enumerated() {
+            if n > 0 { out.append(contentsOf: Array(",".utf8)) }
+            out.append(part)
+        }
+        out.append(contentsOf: Array("]".utf8))
+        return out
+    }
+
+    /// Reads `data` saved under `key`: a blob that isn't a list is copied aside (once) and reads as empty.
+    static func read<T: Decodable>(_ type: T.Type, from data: Data, key: String, decoder: JSONDecoder = JSONDecoder(),
+                                   defaults: UserDefaults = .standard) -> (items: [T], unreadable: [Data]) {
+        guard let decoded = decodeEach(type, from: data, decoder: decoder) else {
+            setAside(data, key: key, defaults: defaults)
+            return ([], [])
+        }
+        if !decoded.unreadable.isEmpty {
+            AppLog.log("[SavedList] %d entries of %@ unreadable: kept as they were", decoded.unreadable.count, key)
+        }
+        return decoded
+    }
+
+    /// The list saved under `key` in UserDefaults; nil when nothing is saved there.
+    static func load<T: Decodable>(_ type: T.Type, key: String, decoder: JSONDecoder = JSONDecoder(),
+                                   defaults: UserDefaults = .standard) -> (items: [T], unreadable: [Data])? {
+        guard let data = defaults.data(forKey: key) else { return nil }
+        return read(type, from: data, key: key, decoder: decoder, defaults: defaults)
+    }
+
+    /// Saves the entries and the unreadable ones under `key`. False when an entry wouldn't encode (nothing written).
+    @discardableResult
+    static func save<T: Encodable>(_ items: [T], keeping unreadable: [Data], key: String, encoder: JSONEncoder = JSONEncoder(),
+                                   defaults: UserDefaults = .standard) -> Bool {
+        guard let data = encodeEach(items, keeping: unreadable, encoder: encoder) else { return false }
+        defaults.set(data, forKey: key)
+        return true
+    }
+
+    /// Copies a blob that isn't a list to `<key>_unreadable`, once, so a later save can't lose it.
+    static func setAside(_ data: Data, key: String, defaults: UserDefaults = .standard) {
+        let aside = key + "_unreadable"
+        if defaults.data(forKey: aside) == nil { defaults.set(data, forKey: aside) }
+        AppLog.log("[SavedList] saved list %@ unreadable: kept aside", key)
+    }
+
+    /// Copies an unreadable file to `<file>.unreadable`, once, so a later write can't lose it.
+    static func setAside(fileAt url: URL) {
+        let aside = url.appendingPathExtension("unreadable")
+        if !FileManager.default.fileExists(atPath: aside.path) {
+            try? FileManager.default.copyItem(at: url, to: aside)
+        }
+        AppLog.log("[SavedList] saved file %@ unreadable: kept aside", url.lastPathComponent)
+    }
+}
 
 /// A multisig wallet K watches (Cold Storage, owner 2026-12-03): a KasSigner group, with what this phone
 /// calls it. Kept per account on this phone, like the other Cold Storage accounts; its descriptor is what
@@ -202,8 +293,11 @@ final class MultisigManager: ObservableObject {
         fates = [:]
         fateTasks = [:]
         gone = []
-        wallets = load([MultisigWallet].self, key: Self.walletsKey) ?? []
-        spends = load([MultisigSpend].self, key: Self.spendsKey) ?? []
+        unreadableEntries = [:]
+        decodedSpends = [:]
+        watchingIndex = nil
+        wallets = loadList(MultisigWallet.self, key: Self.walletsKey)
+        spends = loadList(MultisigSpend.self, key: Self.spendsKey)
         let known = load([String: UInt64].self, key: Self.balancesKey) ?? [:]
         balances = Dictionary(known.compactMap { key, value in UUID(uuidString: key).map { ($0, value) } }, uniquingKeysWith: { first, _ in first })
         AddressActivityNotifier.shared.coldStorageAccountsChanged()
@@ -212,10 +306,14 @@ final class MultisigManager: ObservableObject {
     /// Delete Account: everything of one account's.
     func removeAllData(forWalletAddress address: String) {
         let address = address.lowercased()
-        let removed = UserDefaults.standard.data(forKey: Self.walletsKey + address).flatMap { try? JSONDecoder().decode([MultisigWallet].self, from: $0) } ?? []
+        let removed = UserDefaults.standard.data(forKey: Self.walletsKey + address).flatMap { SavedList.decodeEach(MultisigWallet.self, from: $0)?.items } ?? []
         defer { removed.forEach(forgetLabels) }
         for key in [Self.walletsKey, Self.spendsKey, Self.balancesKey, Self.ownKeysKey, Self.draftKey] {
             UserDefaults.standard.removeObject(forKey: key + address)
+        }
+        // what `loadList` set aside (audit 2026-12-10-2 M4)
+        for key in [Self.walletsKey, Self.spendsKey] {
+            UserDefaults.standard.removeObject(forKey: key + address + "_unreadable")
         }
         if account == address {
             account = nil
@@ -239,18 +337,64 @@ final class MultisigManager: ObservableObject {
         UserDefaults.standard.set(data, forKey: key + account)
     }
 
+    // MARK: Saved lists, one entry at a time (audit 2026-12-10-2 M4)
+    //
+    // The wallets and spends were decoded whole with `try?`: one entry this build couldn't read gave
+    // [], and the next save wrote [] over every wallet. Now each entry is decoded on its own, and an
+    // unreadable one is kept as its raw JSON and written back unchanged.
+
+    /// Entries of this account's lists this build couldn't read, by list key, kept for the next save.
+    private var unreadableEntries: [String: [Data]] = [:]
+
+    private func loadList<T: Decodable>(_ type: T.Type, key: String) -> [T] {
+        guard let account, let decoded = SavedList.load(type, key: key + account) else { return [] }
+        if !decoded.unreadable.isEmpty { unreadableEntries[key] = decoded.unreadable }
+        return decoded.items
+    }
+
+    private func saveList<T: Encodable>(_ items: [T], key: String) {
+        guard let account else { return }
+        SavedList.save(items, keeping: unreadableEntries[key] ?? [], key: key + account)
+    }
+
     private func saveWallets(watchChanged: Bool = true) {
-        save(wallets, key: Self.walletsKey)
+        saveList(wallets, key: Self.walletsKey)
         if watchChanged { AddressActivityNotifier.shared.coldStorageAccountsChanged() }
     }
 
     // MARK: Wallets
 
     func wallet(_ id: UUID) -> MultisigWallet? { wallets.first { $0.id == id } }
-    func wallet(of group: MultisigGroup) -> MultisigWallet? { wallets.first { $0.group == group } }
+
+    /// Every watched address (lowercased) to its wallet, made again only when the wallets change: each call derived
+    /// every place of every wallet on the main actor (audit 2026-12-10-2 L11).
+    private var watchingIndex: (wallets: [MultisigWallet], map: [String: UUID])?
 
     func wallet(watching address: String) -> MultisigWallet? {
-        wallets.first { wallet in wallet.places.contains { (try? wallet.group.address(at: $0))?.lowercased() == address.lowercased() } }
+        if watchingIndex?.wallets != wallets {
+            var map: [String: UUID] = [:]
+            for wallet in wallets {
+                for place in wallet.places {
+                    if let derived = try? wallet.group.address(at: place) { map[derived.lowercased()] = map[derived.lowercased()] ?? wallet.id }
+                }
+            }
+            watchingIndex = (wallets, map)
+        }
+        guard let id = watchingIndex?.map[address.lowercased()] else { return nil }
+        return wallet(id)
+    }
+
+    /// Spends read back, by their request's bytes and group: reading one verifies every signature, and screens and
+    /// checks did it on every build (audit 2026-12-10-2 L11). Bounded; only what read cleanly is kept.
+    private var decodedSpends: [String: MultisigTransaction] = [:]
+
+    func transaction(of kspt: Data, group: MultisigGroup) throws -> MultisigTransaction {
+        let key = SHA256.hash(data: kspt + Data(group.descriptor.utf8)).map { String(format: "%02x", $0) }.joined()
+        if let held = decodedSpends[key] { return held }
+        let read = try MultisigTransaction(kspt: kspt, group: group)
+        if decodedSpends.count > 200 { decodedSpends.removeAll() }
+        decodedSpends[key] = read
+        return read
     }
 
     /// A key seen as a multisig one: in a wallet, in the one being put together, or copied for someone making one.
@@ -261,7 +405,7 @@ final class MultisigManager: ObservableObject {
     /// Coin labels are filed by address, for every account on this phone: gone with the last one watching it.
     private func forgetLabels(of wallet: MultisigWallet) {
         let others = UserDefaults.standard.dictionaryRepresentation().filter { $0.key.hasPrefix(Self.walletsKey) }
-            .compactMap { ($0.value as? Data).flatMap { try? JSONDecoder().decode([MultisigWallet].self, from: $0) } }
+            .compactMap { ($0.value as? Data).flatMap { SavedList.decodeEach(MultisigWallet.self, from: $0)?.items } }
         guard !others.contains(where: { $0.contains { $0.group == wallet.group } }) else { return }
         let places = wallet.places
         let group = wallet.group
@@ -315,7 +459,7 @@ final class MultisigManager: ObservableObject {
         balances[id] = nil
         coins[id] = nil
         saveWallets()
-        save(spends, key: Self.spendsKey)
+        saveList(spends, key: Self.spendsKey)
         saveBalances()
     }
 
@@ -403,9 +547,9 @@ final class MultisigManager: ObservableObject {
     /// One a cosigner has sent: nothing more to wait for.
     func drop(_ transaction: MultisigTransaction, of id: UUID) {
         spends.removeAll { spend in
-            spend.walletId == id && (try? MultisigTransaction(kspt: spend.kspt, group: transaction.group))?.isSameTransaction(as: transaction) == true
+            spend.walletId == id && (try? self.transaction(of: spend.kspt, group: transaction.group))?.isSameTransaction(as: transaction) == true
         }
-        save(spends, key: Self.spendsKey)
+        saveList(spends, key: Self.spendsKey)
     }
 
     // MARK: What it holds
@@ -520,7 +664,7 @@ final class MultisigManager: ObservableObject {
         guard let group = wallet(id)?.group else { return }
         var now = gone
         for spend in spends(of: id) {
-            let inputs = (try? MultisigTransaction(kspt: spend.kspt, group: group))?.inputs ?? []
+            let inputs = (try? self.transaction(of: spend.kspt, group: group))?.inputs ?? []
             if inputs.contains(where: { watched.contains($0.place) && !held.contains($0.outpoint) }) {
                 now.insert(spend.id)
             } else {
@@ -575,7 +719,9 @@ final class MultisigManager: ObservableObject {
         guard await refresh(id, deep: historyReadAt[id] == nil), let all = coins[id] else { throw Failure.unreadable }
         let utxos = all.map(\.utxo)
         let score = await ChatService.shared.resolveVirtualDaaScore(nil, utxos: utxos)
-        let usable = Set(ChatService.shared.unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: score))
+        // no DAA score: no mining reward, as Cold Storage's sends (audit 2026-12-10 L10)
+        let matured = score == nil ? utxos.filter { !$0.isCoinbase } : utxos
+        let usable = Set(ChatService.shared.unreservedUtxos(ChatService.spendableUtxos(matured, virtualDaaScore: score))
             .filter { $0.covenantId == nil }.map(\.id))
         return all.filter { usable.contains($0.utxo.id) && (place == nil || $0.place == place) }
     }
@@ -601,7 +747,7 @@ final class MultisigManager: ObservableObject {
     private func coinsWaiting(in id: UUID) -> Set<String> {
         guard let group = wallet(id)?.group else { return [] }
         return Set(spends(of: id).filter { !gone.contains($0.id) }
-            .flatMap { (try? MultisigTransaction(kspt: $0.kspt, group: group))?.inputs.map(\.outpoint) ?? [] })
+            .flatMap { (try? self.transaction(of: $0.kspt, group: group))?.inputs.map(\.outpoint) ?? [] })
     }
 
     /// It uses a coin of a spend still waiting: once one of the two is sent, the other can't be.
@@ -714,15 +860,15 @@ final class MultisigManager: ObservableObject {
 
     /// Keeps a spend, or adds to the one already here for the same transaction.
     func keep(_ transaction: MultisigTransaction, for id: UUID, recipientName: String? = nil) throws -> MultisigSpend {
-        if let at = spends.firstIndex(where: { $0.walletId == id && (try? MultisigTransaction(kspt: $0.kspt, group: transaction.group))?.isSameTransaction(as: transaction) == true }) {
-            let held = try MultisigTransaction(kspt: spends[at].kspt, group: transaction.group)
+        if let at = spends.firstIndex(where: { $0.walletId == id && (try? self.transaction(of: $0.kspt, group: transaction.group))?.isSameTransaction(as: transaction) == true }) {
+            let held = try self.transaction(of: spends[at].kspt, group: transaction.group)
             spends[at].kspt = try ((try? held.adding(transaction)) ?? held).kspt()
-            save(spends, key: Self.spendsKey)
+            saveList(spends, key: Self.spendsKey)
             return spends[at]
         }
         let spend = MultisigSpend(walletId: id, kspt: try transaction.kspt(), recipientName: recipientName)
         spends.append(spend)
-        save(spends, key: Self.spendsKey)
+        saveList(spends, key: Self.spendsKey)
         update(id) { wallet in
             for place in transaction.outputs.compactMap(\.place)
             where place.cosigner == wallet.branch && place.chain == MultisigPlace.change && wallet.isWithinReach(place) {
@@ -735,18 +881,18 @@ final class MultisigManager: ObservableObject {
     func replace(_ spend: MultisigSpend, with transaction: MultisigTransaction) throws {
         guard let at = spends.firstIndex(where: { $0.id == spend.id }) else { return }
         spends[at].kspt = try transaction.kspt()
-        save(spends, key: Self.spendsKey)
+        saveList(spends, key: Self.spendsKey)
     }
 
     func delete(_ spend: MultisigSpend) {
         spends.removeAll { $0.id == spend.id }
-        save(spends, key: Self.spendsKey)
+        saveList(spends, key: Self.spendsKey)
     }
 
     /// Sends a spend with all its signatures. It stays in the list unless the network took it.
     func send(_ spend: MultisigSpend) async throws -> String {
         guard let wallet = wallet(spend.walletId), let owner = account else { throw Failure.unreadable }
-        let transaction = try MultisigTransaction(kspt: spend.kspt, group: wallet.group)
+        let transaction = try self.transaction(of: spend.kspt, group: wallet.group)
         let finished = try transaction.finished()
         do {
             try await coinsAreThere(transaction)
@@ -770,10 +916,11 @@ final class MultisigManager: ObservableObject {
             // switched meanwhile: it leaves the account it was sent from, not "waiting" there until its fate is read
             // (Android's audit 2026-12-07)
             let key = Self.spendsKey + owner
+            // entry by entry, unreadable ones kept as they were (audit 2026-12-10-2 M4)
             if let data = UserDefaults.standard.data(forKey: key),
-               var saved = try? JSONDecoder().decode([MultisigSpend].self, from: data) {
-                saved.removeAll { $0.id == spend.id }
-                if let encoded = try? JSONEncoder().encode(saved) { UserDefaults.standard.set(encoded, forKey: key) }
+               var saved = SavedList.decodeEach(MultisigSpend.self, from: data) {
+                saved.items.removeAll { $0.id == spend.id }
+                if let encoded = SavedList.encodeEach(saved.items, keeping: saved.unreadable) { UserDefaults.standard.set(encoded, forKey: key) }
             }
         }
         return txId

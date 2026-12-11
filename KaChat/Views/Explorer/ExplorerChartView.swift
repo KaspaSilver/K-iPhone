@@ -97,10 +97,10 @@ extension ExplorerDemo {
     /// The chromatic emission phase: 440 KAS a second, falling every month to halve each year.
     static let chromaticStart = Date(timeIntervalSince1970: 1_651_536_000) // 2022-05-03
 
-    /// `metric` over `period`, oldest first, ending on the home tile's number.
+    /// `metric` over `period`, oldest first. Only the block reward (the emission schedule) and Debug's made-up fees come
+    /// here: hashrate, price and market cap are real histories (audit 2026-12-10-2 L16).
     static func series(_ metric: ExplorerChartMetric, period: ExplorerKPeriod, at now: Date) -> [ExplorerChartPoint] {
         if metric == .networkFees { return feeTotals(period: period, at: now) }
-        let stats = stats(at: now)
         let (start, count): (Date, Int)
         switch period {
         case .day: (start, count) = (now.addingTimeInterval(-86_400), 96)
@@ -109,62 +109,10 @@ extension ExplorerDemo {
         case .allTime: (start, count) = (mainnetLaunch, 200)
         }
         let step = now.timeIntervalSince(start) / Double(count - 1)
-        let dates = (0..<count).map { start.addingTimeInterval(Double($0) * step) }
-        var r = Seeded("chart-\(metric.rawValue)-\(period.rawValue)")
-
-        func walk(ending last: Double, wiggle: Double) -> [Double] {
-            // a random walk built backwards from today's number
-            var values = [last]
-            for _ in 1..<count {
-                let move = Double(r.int(-1000...1000)) / 1000 * wiggle
-                values.append(max(values.last! * (1 + move), last * 0.2))
-            }
-            return values.reversed()
+        return (0..<count).map { index in
+            let date = start.addingTimeInterval(Double(index) * step)
+            return ExplorerChartPoint(date: date, value: rewardPerBlock(at: date))
         }
-
-        let values: [Double]
-        switch metric {
-        case .hashrate:
-            if period == .allTime {
-                // from a few TH/s at launch to today, mostly in 2023-2024
-                values = dates.enumerated().map { index, date in
-                    if index == count - 1 { return stats.hashrate }
-                    let years = date.timeIntervalSince(mainnetLaunch) / (365 * 86_400)
-                    let curve = 1 / (1 + exp(-(years - 2.3) * 2.6))
-                    let noise = 1 + Double(r.int(-60...60)) / 1000
-                    return max(2e12, stats.hashrate * curve * noise)
-                }
-            } else {
-                values = walk(ending: stats.hashrate, wiggle: period == .day ? 0.006 : 0.012)
-            }
-        case .price:
-            if period == .allTime {
-                values = dates.enumerated().map { index, date in
-                    if index == count - 1 { return stats.priceUSD }
-                    let noise = 1 + Double(r.int(-80...80)) / 1000
-                    return priceHistory(at: date) * noise
-                }
-            } else {
-                values = walk(ending: stats.priceUSD, wiggle: period == .day ? 0.004 : 0.012)
-            }
-        case .blockReward:
-            values = dates.map { rewardPerBlock(at: $0) }
-        case .marketCap:
-            let supplyNow = Double(stats.circulatingSupply) / 100_000_000
-            if period == .allTime {
-                values = dates.enumerated().map { index, date in
-                    if index == count - 1 { return supplyNow * stats.priceUSD }
-                    let share = min(1, date.timeIntervalSince(mainnetLaunch) / now.timeIntervalSince(mainnetLaunch))
-                    let supply = supplyNow * (0.38 + 0.62 * sqrt(share))
-                    return supply * priceHistory(at: date) * (1 + Double(r.int(-80...80)) / 1000)
-                }
-            } else {
-                values = walk(ending: supplyNow * stats.priceUSD, wiggle: period == .day ? 0.004 : 0.012)
-            }
-        case .networkFees:
-            return feeTotals(period: period, at: now) // handled above; kept for the switch
-        }
-        return zip(dates, values).map { ExplorerChartPoint(date: $0, value: $1) }
     }
 
     /// Fees paid per hour (24 hours), day (7 and 30 days) or month (all time), in KAS, oldest
@@ -245,23 +193,6 @@ extension ExplorerDemo {
         }
         return date < crescendo ? perSecond : perSecond / 10
     }
-
-    /// A rough shape of KAS's price since launch, through a few known points.
-    private static func priceHistory(at date: Date) -> Double {
-        let points: [(TimeInterval, Double)] = [
-            (1_636_329_600, 0.0003), (1_651_536_000, 0.0009), (1_672_531_200, 0.004),
-            (1_690_848_000, 0.03), (1_704_067_200, 0.10), (1_722_470_400, 0.19),
-            (1_735_689_600, 0.11), (1_746_403_200, 0.10), (1_767_225_600, 0.06),
-            (1_795_000_000, 0.084),
-        ]
-        let t = date.timeIntervalSince1970
-        guard let upper = points.firstIndex(where: { $0.0 >= t }) else { return points.last!.1 }
-        guard upper > 0 else { return points[0].1 }
-        let (t0, v0) = points[upper - 1], (t1, v1) = points[upper]
-        // between two points the price moves evenly on a log scale
-        let f = (t - t0) / (t1 - t0)
-        return exp(log(v0) + (log(v1) - log(v0)) * f)
-    }
 }
 
 /// The point under the finger. Its own object, observed only by the headline and the scrub
@@ -311,7 +242,6 @@ struct ExplorerChartView: View {
     @State private var selection = ExplorerChartSelection()
     @State private var points: [ExplorerChartPoint] = []
     @State private var loading = true
-    @State private var failed = false
     /// Where the fees chart's points came from (the credit under it, or the demo pill).
     @State private var feeSource: ExplorerKStats.FeeSource?
 

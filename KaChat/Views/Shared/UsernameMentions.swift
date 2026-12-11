@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 // @mentions by .kachat username (owner, 2026-11-24): in group chats, public chats and KaPost you
@@ -82,6 +83,16 @@ enum UsernameMention {
     @MainActor
     static func handle(for address: String) -> String? {
         guard let label = KachatNamesRegistry.shared.cachedIdentity(for: address)?.label,
+              KachatNames.Codec.isValid(KachatNames.Codec.normalize(label)) else { return nil }
+        return KachatNameLabel.display(KachatNames.Codec.normalize(label))
+    }
+
+    /// As `handle(for:)`, but asks the network only for an address never looked up: a cached name is used as it is, so
+    /// a room's @ list doesn't queue a lookup per sender on every keystroke (audit 2026-12-10-2 L13).
+    @MainActor
+    static func handleLookingUpOnlyUncached(for address: String) -> String? {
+        let registry = KachatNamesRegistry.shared
+        guard let label = (registry.cachedIdentityWithoutLookup(for: address) ?? registry.cachedIdentity(for: address))?.label,
               KachatNames.Codec.isValid(KachatNames.Codec.normalize(label)) else { return nil }
         return KachatNameLabel.display(KachatNames.Codec.normalize(label))
     }
@@ -235,9 +246,10 @@ struct MentionCandidate: Identifiable, Hashable {
 }
 
 /// The list of people to @ above a composer: tap one to insert their username. Worked out in the
-/// list itself, which watches the names registry, so people show as their usernames arrive.
+/// list itself, which watches names and pictures (`IdentityChangeTicker`, one publish per quarter second rather than
+/// every registry change; audit 2026-12-10-2 L13), so people show as their usernames arrive.
 struct MentionSuggestionList: View {
-    @ObservedObject private var registry = KachatNamesRegistry.shared
+    @ObservedObject private var identities = IdentityChangeTicker.shared
     let source: () -> [MentionCandidate]
     let onPick: (MentionCandidate) -> Void
 
@@ -288,6 +300,31 @@ struct MentionSuggestionList: View {
 enum KaPostMentionSources {
     private static let lock = NSLock()
     private static var recent: [String] = []
+    /// The account `recent` was gathered for: another account starts with none of its names
+    /// (audit 2026-12-10-5 L3: the last account's posters were offered after a switch).
+    private static var recentOwner: String?
+
+    /// Forgets the posters read under another account; the first owner seen is adopted.
+    private static func forgetIfAccountChanged(_ owner: String?) {
+        lock.lock(); defer { lock.unlock() }
+        guard recentOwner != owner else { return }
+        if recentOwner != nil { recent.removeAll() }
+        recentOwner = owner
+    }
+
+    @MainActor private static var accountWatch: AnyCancellable?
+
+    /// Clears the posters the moment the account changes (sign-out, a switch), so the new
+    /// account's own reads are kept. Called by Posts as it shows and by `handles`.
+    @MainActor
+    static func watchAccount() {
+        guard accountWatch == nil else { return }
+        forgetIfAccountChanged(WalletManager.shared.currentWallet?.publicAddress.lowercased())
+        accountWatch = WalletManager.shared.$currentWallet
+            .map { $0?.publicAddress.lowercased() }
+            .removeDuplicates()
+            .sink { owner in forgetIfAccountChanged(owner) }
+    }
 
     /// A poster whose post was read (the feed, threads, profiles): offered by the @.
     static func notePoster(_ address: String) {
@@ -307,6 +344,8 @@ enum KaPostMentionSources {
     @MainActor
     static func handles(query: String, extra: String?) -> [String] {
         let me = WalletManager.shared.currentWallet?.publicAddress.lowercased()
+        watchAccount()
+        forgetIfAccountChanged(me)
         let typed = KachatNames.Codec.normalize(query)
         var seen = Set<String>()
         var out: [String] = []

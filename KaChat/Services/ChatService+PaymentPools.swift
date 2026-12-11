@@ -100,19 +100,16 @@ extension ChatService {
         "kachat_unsent_payment_notices.\(owner.lowercased())"
     }
 
+    /// Delete Account: the kept notices and the copy set aside unreadable (audit 2026-12-10-5 L3).
+    static func removeUnsentNotices(forWallet address: String) {
+        let key = unsentNoticesKey(owner: address)
+        UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: key + "_unreadable")
+    }
+
     private var unsentNotices: [UnsentPaymentNotice] {
-        get {
-            guard let key = unsentNoticesKey, let data = UserDefaults.standard.data(forKey: key) else { return [] }
-            return (try? JSONDecoder().decode([UnsentPaymentNotice].self, from: data)) ?? []
-        }
-        set {
-            guard let key = unsentNoticesKey else { return }
-            if newValue.isEmpty {
-                UserDefaults.standard.removeObject(forKey: key)
-            } else if let data = try? JSONEncoder().encode(newValue) {
-                UserDefaults.standard.set(data, forKey: key)
-            }
-        }
+        guard let key = unsentNoticesKey else { return [] }
+        return Self.readUnsentNotices(key: key).items
     }
 
     /// Kept under the account that made the payment (`owner`), never the one active when the send
@@ -121,13 +118,12 @@ extension ChatService {
     private func keepUnsentNotice(_ notice: UnsentPaymentNotice, owner: String?) {
         guard let owner else { return }
         let key = Self.unsentNoticesKey(owner: owner)
-        var list = UserDefaults.standard.data(forKey: key)
-            .flatMap { try? JSONDecoder().decode([UnsentPaymentNotice].self, from: $0) } ?? []
+        let saved = Self.readUnsentNotices(key: key)
+        var list = saved.items
         guard !list.contains(where: { $0.txId == notice.txId }) else { return }
         list.append(notice)
-        if let data = try? JSONEncoder().encode(Array(list.suffix(50))) {
-            UserDefaults.standard.set(data, forKey: key)
-        }
+        // notices this build can't read are written back as they were (audit 2026-12-10-4 M1)
+        SavedList.save(Array(list.suffix(50)), keeping: saved.unreadable, key: key)
         scheduleUnsentNoticeRetry()
     }
 
@@ -143,7 +139,11 @@ extension ChatService {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
                 guard let self, !Task.isCancelled else { return }
                 if self.unsentNotices.isEmpty { break }
-                guard UIApplication.shared.applicationState == .active else { continue }
+                // nothing while K isn't active: it waits for that, not every 20 s (audit 2026-12-10 L2)
+                if !AppActiveGate.isActive {
+                    await AppActiveGate.untilActive()
+                    guard !Task.isCancelled, Date().timeIntervalSince(started) < 15 * 60 else { break }
+                }
                 await self.sendUnsentPaymentNotices()
             }
             self?.unsentNoticeRetryTask = nil
@@ -160,7 +160,7 @@ extension ChatService {
         // sent from) the other account's.
         guard let owner = WalletManager.shared.currentWallet?.publicAddress else { return }
         let key = Self.unsentNoticesKey(owner: owner)
-        let pending = Self.readUnsentNotices(key: key)
+        let pending = Self.readUnsentNotices(key: key).items
         guard !pending.isEmpty else { return }
         sendingUnsentNotices = true
         defer { sendingUnsentNotices = false }
@@ -181,17 +181,19 @@ extension ChatService {
         }
         guard !sent.isEmpty else { return }
         // Read again: a notice kept while these were sending stays. Only the sent ones go.
-        let remaining = Self.readUnsentNotices(key: key).filter { !sent.contains($0.txId) }
-        if remaining.isEmpty {
+        let saved = Self.readUnsentNotices(key: key)
+        let remaining = saved.items.filter { !sent.contains($0.txId) }
+        if remaining.isEmpty, saved.unreadable.isEmpty {
             UserDefaults.standard.removeObject(forKey: key)
-        } else if let data = try? JSONEncoder().encode(remaining) {
-            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            SavedList.save(remaining, keeping: saved.unreadable, key: key)
         }
     }
 
-    private static func readUnsentNotices(key: String) -> [UnsentPaymentNotice] {
-        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
-        return (try? JSONDecoder().decode([UnsentPaymentNotice].self, from: data)) ?? []
+    /// One notice at a time: one this build can't read is kept as it was, a blob that isn't a list is set
+    /// aside before anything writes the key again (audit 2026-12-10-4 M1).
+    private static func readUnsentNotices(key: String) -> (items: [UnsentPaymentNotice], unreadable: [Data]) {
+        SavedList.load(UnsentPaymentNotice.self, key: key) ?? (items: [], unreadable: [])
     }
 
     /// The chatting address got KAS: the notices waiting for it go out.
@@ -262,7 +264,8 @@ extension ChatService {
                         self.saveMessages()
                         AppLog.log("[ChatService] Removed unverified payment_notice bubble %@ - %@", String(txId.prefix(12)), reason)
                     case .unknown:
-                        break
+                        // checked again when read again, at most once a minute (audit 2026-12-10 H2, 2026-12-10-5 L7)
+                        self.retryHandledSideTxLater(message.txId)
                     }
                     return
                 }
@@ -299,6 +302,7 @@ extension ChatService {
             case .invalid(let reason):
                 AppLog.log("[ChatService] Dropped payment_notice %@ - %@", String(txId.prefix(12)), reason)
             case .unknown:
+                self.retryHandledSideTxLater(message.txId)
                 // no chain answer: never move a record on an unchecked claim; with nothing stored
                 // yet, show it marked unverified (checked again when the notice is read again).
                 // After the await: still this wallet (a switch meanwhile must not file A's bubble
@@ -650,7 +654,8 @@ extension ChatService {
                     self.saveMessages()
                     AppLog.log("[ChatService] Removed unverified token_payment_notice bubble %@ - %@", String(txId.prefix(12)), reason)
                 case .unknown:
-                    break
+                    // checked again when read again, at most once a minute (audit 2026-12-10 H2, 2026-12-10-5 L7)
+                    self.retryHandledSideTxLater(message.txId)
                 }
                 return
             }
@@ -683,7 +688,9 @@ extension ChatService {
             let status: ChatMessage.DeliveryStatus
             switch check {
             case .valid: status = .sent
-            case .unknown: status = .warning
+            case .unknown:
+                status = .warning
+                self.retryHandledSideTxLater(message.txId)
             case .invalid(let reason):
                 AppLog.log("[ChatService] Dropped token_payment_notice %@ - %@", String(txId.prefix(12)), reason)
                 return
@@ -710,7 +717,7 @@ extension ChatService {
         guard settings.notificationsEnabled, !suppressNotificationsUntilSynced,
               let contact = contactsManager.getContact(byAddress: contactAddress),
               settings.shouldDeliverIncomingNotification(for: contact),
-              InAppBanner.isRecent(blockTimeMs: Int64(noticeMessage.blockTime)),
+              InAppBanner.isRecent(blockTimeMs: Int64(clamping: noticeMessage.blockTime)),
               !isChatBlocked(contactAddress) else { return }
         let what = verified ? TokenAmount.amount(notice.amount, token: token) : token.symbol
         InAppBanner.post(

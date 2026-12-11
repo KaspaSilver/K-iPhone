@@ -40,7 +40,7 @@ struct ChessHomeView: View {
                                 Text("Tap to go back to it").font(.caption).foregroundColor(.secondary)
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                            Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundColor(.secondary)
                         }
                         .padding(14)
                         .background(RoundedRectangle(cornerRadius: 16).fill(Color.accentColor.opacity(0.12)))
@@ -124,10 +124,10 @@ struct ChessHomeView: View {
     private var playCard: some View {
         VStack(spacing: 14) {
             // the image itself, not `ChessTabIcon.view`, which tints it teal: on the teal tile
-            // it vanished. White, as on KaPlay's Chess card.
+            // it vanished. Black on the accent, as Arcade's Chess card (audit 2026-12-10-6 UI3).
             Image(uiImage: ChessTabIcon.image(side: 40))
                 .renderingMode(.template)
-                .foregroundColor(.white)
+                .foregroundColor(.black)
                 .frame(width: 84, height: 84)
                 .background(RoundedRectangle(cornerRadius: 22).fill(Color.accentColor))
             Text("1v1, tournaments and five bots. Online moves and bot results go on Kaspa.")

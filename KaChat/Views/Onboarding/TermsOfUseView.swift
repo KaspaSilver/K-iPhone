@@ -31,7 +31,8 @@ enum KaChatTerms {
         ),
         (
             "Contact",
-            "Questions and reports: \(ContentReport.supportEmail)"
+            // The key, with the address put in after lookup (audit 2026-12-10-3 M12).
+            "Questions and reports: %@"
         )
     ]
 }
@@ -44,7 +45,7 @@ private struct KaChatTermsText: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(LocalizedStringKey(section.title))
                         .font(.headline)
-                    Text(LocalizedStringKey(section.text))
+                    sectionText(section.text)
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -53,6 +54,13 @@ private struct KaChatTermsText: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
+    }
+
+    /// The Contact line is looked up first, then given the address: interpolated before lookup,
+    /// it matched no key and stayed English (audit 2026-12-10-3 M12).
+    private func sectionText(_ text: String) -> Text {
+        guard text.contains("%@") else { return Text(LocalizedStringKey(text)) }
+        return Text(verbatim: String(format: AppLocalization.string(text), ContentReport.supportEmail))
     }
 }
 
@@ -94,7 +102,8 @@ struct TermsAcceptanceView: View {
                         .frame(maxWidth: .infinity)
                         .padding()
                         .background(Color.accentColor)
-                        .foregroundColor(.white)
+                        // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                        .foregroundColor(.black)
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
             }

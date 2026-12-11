@@ -318,7 +318,7 @@ extension ChatService {
             }
         }
         try ensureSameAccount()
-        let didWrite = await messageStore.syncFromConversations(
+        await messageStore.syncFromConversations(
             importedConversations,
             encryptionKey: key,
             retention: retention,
@@ -326,9 +326,6 @@ extension ChatService {
             onConversationProgress: onConversationProgress
         )
         progress?(.finalizing)
-        if didWrite {
-            recordLocalSave()
-        }
 
         for conversation in importedConversations {
             if let lastDate = conversation.lastMessage?.timestamp {
@@ -383,6 +380,9 @@ extension ChatService {
 
     func maybeRunCatchUpSync(trigger: CatchUpSyncTrigger, force: Bool = false) async {
         refreshPushReliabilityPrerequisites()
+        // rows shown before their sender was checked (saved across launches) are checked again on
+        // the next beat (audit 2026-12-10-7 review)
+        if trigger == .appActive { scheduleSenderVerification() }
 
         let shouldDebounce = !force &&
             isPushChannelOperational() &&
@@ -541,9 +541,18 @@ extension ChatService {
             // txId check) instead of recounting every historical message as unread from an empty
             // list - skipping this is exactly why previously-read chats once reappeared unread
             // after logout->login.
-            AppLog.log("[ChatService] Phase 3: Loading messages from local store...")
-            await loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
-            AppLog.log("[ChatService] Phase 3 complete")
+            // Not twice: when this account's store was read moments ago (the launch's own load,
+            // `WalletManager.loadWallet`), memory already holds it and every write since came
+            // from memory, so a second full fetch and decrypt adds nothing (audit 2026-12-10-4 M12).
+            if let owner, conversationsHydratedFor == owner,
+               let hydratedAt = conversationsHydratedAt, Date().timeIntervalSince(hydratedAt) < 120,
+               messageStoreReloadTask == nil {
+                AppLog.log("[ChatService] Phase 3: store already loaded for this account, skipped")
+            } else {
+                AppLog.log("[ChatService] Phase 3: Loading messages from local store...")
+                await loadMessagesFromStoreIfNeeded(onlyIfEmpty: false)
+                AppLog.log("[ChatService] Phase 3 complete")
+            }
             guard isStillWanted() else { return }
 
             // Phase 4: Full indexer sync (diff-only writes to reduce DB churn)
@@ -604,10 +613,13 @@ extension ChatService {
 
                 guard !Task.isCancelled else { break }
 
-                // Perform sync - but not from the background. The loop stays alive so the next
-                // tick after returning to the foreground syncs promptly; it just does no
-                // network work while the app is not active (same gate as the open-chat poll).
-                guard UIApplication.shared.applicationState == .active else { continue }
+                // Perform sync - but not from the background. The loop stays alive, waiting for K
+                // to be active again rather than waking every tick, and syncs promptly once it is
+                // (audit 2026-12-10 L2).
+                if !AppActiveGate.isActive {
+                    await AppActiveGate.untilActive()
+                    guard !Task.isCancelled else { break }
+                }
                 // Nor the full sync while the foreground contact sweep runs (audit 2026-11-25
                 // B19): it already covers a down subscription's contacts every 30-60 s, and the
                 // two together doubled the indexer traffic. Without an indexer the sweep does
@@ -1013,17 +1025,18 @@ extension ChatService {
 
         // The sender here is only what the push server says, and a message sealed to us names
         // nobody: only the signatures on the transaction's inputs can. Same check as the
-        // subscription path (`resolveAndProcessSelfStash`).
+        // subscription path (`resolveAndProcessSelfStash`), as released: a forged push is dropped
+        // (the indexer's read files a real one anyway), an unreadable one is filed and checked again
+        // in the background (`UnverifiedSenders`, audit 2026-12-10-7 review).
+        let proven: Bool
         switch await provenSender(of: txId, expected: sender, myAddress: wallet.publicAddress) {
         case .proven:
-            break
+            proven = true
         case .forged:
             AppLog.log("[ChatService] Dropped push %@: not signed by the contact it claims", String(txId.prefix(12)))
             return
         case .unknown:
-            // Not readable yet (the REST API lags a new transaction). Filed as before; a sender
-            // not already a contact arrives auto-added, so in Message Requests, not the chat list.
-            break
+            proven = false
         }
 
         // A wallet switch may have happened during the awaits above.
@@ -1046,8 +1059,10 @@ extension ChatService {
             messageType: msgType
         )
 
-        // Add to conversation using existing method
-        addMessageToConversation(message, contactAddress: sender)
+        // Filed first; then its sender is noted for the background check (audit 2026-12-10-7 review).
+        if addMessageToConversation(message, contactAddress: sender), !proven {
+            noteUnverifiedSender(message, contact: sender, myAddress: wallet.publicAddress)
+        }
         saveMessages()
 
         AppLog.log("[ChatService] Added message from push: %@ from %@", txId, String(sender.suffix(10)))
@@ -1211,6 +1226,11 @@ extension ChatService {
             myAddress: myAddress,
             privateKey: privateKey
         )
+        // Filed as before; its payer (the push server's word) is checked afterwards, only if the row
+        // landed in that payer's own chat (audit 2026-12-10-7 review).
+        if !isOutgoing, isActiveWallet(myAddress) {
+            await noteUnverifiedFiledRow(txId: txId, expectedSender: sender, myAddress: myAddress)
+        }
         if filedFromMempool && !isOutgoing {
             followMempoolFiledPayment(txId: txId, walletAddress: myAddress)
         }
@@ -1404,13 +1424,16 @@ extension ChatService {
     ) async -> Bool {
         let settings = currentSettings
         guard KasiaAPIClient.isUsableBaseURL(settings.indexerURL) else { return false }
+        // With the indexer down this goes straight to the REST step instead of waiting out a
+        // timeout (audit 2026-12-10-2 L10).
+        if await KasiaAPIClient.shared.shouldSkipIndexer() { return false }
         guard let url = URL(string: "\(settings.indexerURL)/v1/messages/tx/\(txId)") else {
             AppLog.log("[ChatService] Invalid URL for fetching message")
             return false
         }
 
         do {
-            let (data, response) = try await URLSession.shared.data(for: Self.timedRequest(url))
+            let (data, response) = try await URLSession.shared.data(for: Self.timedRequest(url, timeout: 10))
 
             guard let httpResponse = response as? HTTPURLResponse,
                   httpResponse.statusCode == 200 else {
@@ -1535,35 +1558,6 @@ extension ChatService {
             AppLog.log("[ChatService] Kaspa tx fetch error: %@ (%@)", txId, error.localizedDescription)
             return nil
         }
-    }
-
-    func resolvePaymentDetailsFromKaspa(
-        txId: String,
-        senderHint: String,
-        myAddress: String
-    ) async -> (receiver: String, amount: UInt64, payload: String?)? {
-        guard let fullTx = await fetchKaspaTransaction(txId: txId) else {
-            return nil
-        }
-
-        if await handleKNSOperationTransactionIfNeeded(
-            fullTx,
-            myAddress: myAddress,
-            source: "kns-push-payment-details"
-        ) {
-            AppLog.log("[ChatService] Suppressing KNS tx %@ while resolving payment details", String(txId.prefix(12)))
-            return nil
-        }
-
-        return Self.paymentDetails(
-            outputs: fullTx.outputs.compactMap { output -> (address: String, amount: UInt64)? in
-                guard let addr = output.scriptPublicKeyAddress, !addr.isEmpty else { return nil }
-                return (address: addr, amount: output.amount)
-            },
-            payload: fullTx.payload,
-            senderHint: senderHint,
-            myAddress: myAddress
-        )
     }
 
     /// Who a payment went to and how much, from its outputs (the REST API's or the node's

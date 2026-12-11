@@ -277,6 +277,12 @@ actor NodeProfiler {
         )
     }
 
+    /// Sets the network without starting any loop: a pool initialized in the background boots
+    /// on it and starts the loops later (audit 2026-12-10-2 M9).
+    func setNetwork(_ network: NetworkType) {
+        self.networkType = network
+    }
+
     /// A node was pinned or unpinned (`NodePoolService.setTrustedNodeAddress`): starts or stops
     /// the probe, discovery and DNS loops to match, if the profiler is running.
     func applyTrustedMode() async {
@@ -496,13 +502,13 @@ actor NodeProfiler {
             // Same node as before - increment counter
             candidateConsecutiveCount += 1
             AppLog.log("[NodeProfiler] Better node %@ confirmed (%d/%d): %.0fms vs %.0fms (%.0f%% improvement)",
-                  bestRecord.endpoint.key, candidateConsecutiveCount, requiredConsecutiveProbes,
+                  bestRecord.endpoint.logLabel, candidateConsecutiveCount, requiredConsecutiveProbes,
                   bestLatency, primaryLatency, (1 - bestLatency / primaryLatency) * 100)
 
             if candidateConsecutiveCount >= requiredConsecutiveProbes {
                 // Trigger reconnection
                 AppLog.log("[NodeProfiler] Triggering reconnect to better node %@ (%.0fms vs %.0fms)",
-                      bestRecord.endpoint.key, bestLatency, primaryLatency)
+                      bestRecord.endpoint.logLabel, bestLatency, primaryLatency)
                 candidateBetterNode = nil
                 candidateConsecutiveCount = 0
                 await onBetterNode(bestRecord.endpoint)
@@ -512,7 +518,7 @@ actor NodeProfiler {
             candidateBetterNode = bestRecord.endpoint
             candidateConsecutiveCount = 1
             AppLog.log("[NodeProfiler] New candidate better node: %@ (%.0fms vs %.0fms, %.0f%% improvement)",
-                  bestRecord.endpoint.key, bestLatency, primaryLatency, (1 - bestLatency / primaryLatency) * 100)
+                  bestRecord.endpoint.logLabel, bestLatency, primaryLatency, (1 - bestLatency / primaryLatency) * 100)
         }
     }
 
@@ -1026,7 +1032,7 @@ actor NodeProfiler {
                 }
             } catch {
                 AppLog.log("[NodeProfiler] GetBlockDagInfo failed for %@ (GetInfo still OK): %@",
-                      endpoint.key, error.localizedDescription)
+                      endpoint.logLabel, error.localizedDescription)
             }
 
             // Update profile with basic info
@@ -1051,7 +1057,7 @@ actor NodeProfiler {
                let knownName = record.profile.networkName, !knownName.isEmpty,
                !NodeRegistry.belongs(record, to: networkType) {
                 AppLog.log("[NodeProfiler] Dropping %@: it is on %@, not %@",
-                      endpoint.key, knownName, networkType.displayName)
+                      endpoint.logLabel, knownName, networkType.displayName)
                 await registry.remove(endpoint)
                 return false
             }
@@ -1094,11 +1100,11 @@ actor NodeProfiler {
                         }
                         peerInfoOk = true
                         AppLog.log("[NodeProfiler] Peer info check passed for %@ (%d bytes, %d peers)",
-                              endpoint.key, peerInfoBytes, peerInfo.infos.count)
+                              endpoint.logLabel, peerInfoBytes, peerInfo.infos.count)
                     }
                 } catch {
                     AppLog.log("[NodeProfiler] Peer info check failed for %@ (possible DPI block): %@",
-                          endpoint.key, error.localizedDescription)
+                          endpoint.logLabel, error.localizedDescription)
                 }
 
                 // Update profile with peer info check result
@@ -1378,7 +1384,7 @@ actor NodeProfiler {
             }
 
             if discovered > 0 {
-                AppLog.log("[NodeProfiler] Discovered %d new peers from %@", discovered, endpoint.key)
+                AppLog.log("[NodeProfiler] Discovered %d new peers from %@", discovered, endpoint.logLabel)
             }
 
             // Track successful discovery
@@ -1391,7 +1397,7 @@ actor NodeProfiler {
             return true
 
         } catch {
-            AppLog.log("[NodeProfiler] Discovery failed from %@: %@", endpoint.key, error.localizedDescription)
+            AppLog.log("[NodeProfiler] Discovery failed from %@: %@", endpoint.logLabel, error.localizedDescription)
             return false
         }
     }
@@ -1484,7 +1490,7 @@ actor NodeProfiler {
                 if success {
                     batchSuccesses += 1
                     successCount += 1
-                    AppLog.log("[NodeProfiler] discovery success %d/%d from %@", successCount, targetSuccesses, endpoint.key)
+                    AppLog.log("[NodeProfiler] discovery success %d/%d from %@", successCount, targetSuccesses, endpoint.logLabel)
                     if successCount >= targetSuccesses {
                         break
                     }
@@ -1559,7 +1565,8 @@ actor NodeProfiler {
 
             let ipv6Host = String(addr[addr.index(after: addr.startIndex)..<closeBracket])
             let portStr = String(addr[addr.index(after: colonAfterBracket)...])
-            guard let parsedPort = Int(portStr) else { return nil }
+            // a peer's port is any text: bounded before `port - 1`, which trapped on Int.min (audit 2026-12-10-3 M15)
+            guard let parsedPort = Int(portStr), (1...65536).contains(parsedPort) else { return nil }
 
             // Check for IPv4-mapped IPv6 address (::ffff:x.x.x.x)
             let ipv4MappedPrefix = "::ffff:"
@@ -1577,7 +1584,7 @@ actor NodeProfiler {
             guard let lastColon = addr.lastIndex(of: ":") else { return nil }
             host = String(addr[..<lastColon])
             let portStr = String(addr[addr.index(after: lastColon)...])
-            guard let parsedPort = Int(portStr) else { return nil }
+            guard let parsedPort = Int(portStr), (1...65536).contains(parsedPort) else { return nil }  // M15
             port = parsedPort
         }
 
@@ -1769,7 +1776,7 @@ actor NodeProfiler {
         }
 
         if tcpScreening.mode == .gate && !passed {
-            AppLog.log("[NodeProfiler] TCP gate blocked candidate probe for %@", record.endpoint.key)
+            AppLog.log("[NodeProfiler] TCP gate blocked candidate probe for %@", record.endpoint.logLabel)
             return false
         }
         return true
@@ -2524,7 +2531,7 @@ actor NodeProfiler {
             let activeNodes = await self.registry.records(inState: .active)
             let verifiedNodes = await self.registry.records(inState: .verified)
             if let workingNode = activeNodes.first ?? verifiedNodes.first {
-                AppLog.log("[NodeProfiler] Calling discovery from %@", workingNode.endpoint.key)
+                AppLog.log("[NodeProfiler] Calling discovery from %@", workingNode.endpoint.logLabel)
                 _ = await self.discoverFromNode(workingNode.endpoint)
             }
             if Task.isCancelled { return }
@@ -2621,55 +2628,106 @@ private actor LocalGeoIPDatabase {
         var resolvedCountry: String? { countryCode ?? countryCodeAlt }
     }
 
-    private struct RangeEntry {
-        let start: UInt32
-        let end: UInt32
-        let lookup: GeoIPLookup
-    }
-
+    /// The table as flat arrays (sorted by start), with country and ASN interned: the 52k parsed rows were kept as
+    /// structs holding strings for the whole session (audit 2026-12-10-4 L7). Freed after 10 idle minutes, reloaded
+    /// on the next lookup.
+    private var starts: [UInt32] = []
+    private var ends: [UInt32] = []
+    private var latitudes: [Float] = []
+    private var longitudes: [Float] = []
+    private var countryIndex: [UInt16] = []
+    private var asnIndex: [UInt16] = []
+    /// Interned strings; index 0 is "none".
+    private var countries: [String?] = [nil]
+    private var asns: [String?] = [nil]
     private var loaded = false
-    private var entries: [RangeEntry] = []
+    private var lastUsed = Date.distantPast
+    private var releaseTask: Task<Void, Never>?
+    private static let idleRelease: TimeInterval = 600
 
     func lookup(ip: String) async -> GeoIPLookup? {
         await loadIfNeeded()
-        guard let target = Self.ipv4ToUInt32(ip), !entries.isEmpty else { return nil }
+        lastUsed = Date()
+        scheduleRelease()
+        guard let target = Self.ipv4ToUInt32(ip), !starts.isEmpty else { return nil }
 
         var low = 0
-        var high = entries.count - 1
+        var high = starts.count - 1
 
         while low <= high {
             let mid = (low + high) / 2
-            let entry = entries[mid]
-            if target < entry.start {
+            if target < starts[mid] {
                 high = mid - 1
-            } else if target > entry.end {
+            } else if target > ends[mid] {
                 low = mid + 1
             } else {
-                return entry.lookup
+                return GeoIPLookup(
+                    latitude: Double(latitudes[mid]),
+                    longitude: Double(longitudes[mid]),
+                    countryCode: countries[Int(countryIndex[mid])],
+                    asn: asns[Int(asnIndex[mid])],
+                    source: "local-geo-db"
+                )
             }
         }
 
         return nil
     }
 
+    private func scheduleRelease() {
+        guard releaseTask == nil else { return }
+        releaseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.idleRelease * 1_000_000_000))
+                guard let self else { return }
+                if await self.releaseIfIdle() { return }
+            }
+        }
+    }
+
+    /// True once freed (the table loads again on the next lookup).
+    private func releaseIfIdle() -> Bool {
+        guard Date().timeIntervalSince(lastUsed) >= Self.idleRelease else { return false }
+        starts = []; ends = []; latitudes = []; longitudes = []; countryIndex = []; asnIndex = []
+        countries = [nil]; asns = [nil]
+        loaded = false
+        releaseTask = nil
+        return true
+    }
+
     private func loadIfNeeded() async {
         guard !loaded else { return }
         loaded = true
 
-        let candidateURLs = [
-            Bundle.main.url(forResource: "geoip-lite", withExtension: "json"),
-            Bundle.main.url(forResource: "geoip_local", withExtension: "json")
-        ].compactMap { $0 }
-
-        guard let url = candidateURLs.first else {
+        // the bundled table only: the old `geoip_local.json` fallback never shipped (audit 2026-12-10)
+        guard let url = Bundle.main.url(forResource: "geoip-lite", withExtension: "json") else {
+            return
+        }
+        // the built arrays, kept in Caches: after a release the 4.9 MB JSON isn't decoded again (audit 2026-12-10-6 B5)
+        let source = Self.packedSource(for: url)
+        if let packed = Self.readPacked(source: source), apply(packed) {
+            AppLog.log("[NodeProfiler] Loaded local GeoIP DB from cache with %d ranges", starts.count)
             return
         }
 
         do {
             let data = try Data(contentsOf: url)
             let decoded = try JSONDecoder().decode([JsonEntry].self, from: data)
-            var built: [RangeEntry] = []
+            var built: [(start: UInt32, end: UInt32, lat: Float, lon: Float, country: UInt16, asn: UInt16)] = []
             built.reserveCapacity(decoded.count)
+            var countryIds: [String: UInt16] = [:]
+            var asnIds: [String: UInt16] = [:]
+            var countryTable: [String?] = [nil]
+            var asnTable: [String?] = [nil]
+            func intern(_ value: String?, _ ids: inout [String: UInt16], _ table: inout [String?]) -> UInt16 {
+                guard let value else { return 0 }
+                if let id = ids[value] { return id }
+                guard table.count < Int(UInt16.max) else { return 0 }
+                let id = UInt16(table.count)
+                table.append(value)
+                ids[value] = id
+                return id
+            }
 
             for item in decoded {
                 guard let latitude = item.resolvedLatitude,
@@ -2687,26 +2745,116 @@ private actor LocalGeoIPDatabase {
                 }
 
                 guard let range else { continue }
-                built.append(
-                    RangeEntry(
-                        start: range.0,
-                        end: range.1,
-                        lookup: GeoIPLookup(
-                            latitude: latitude,
-                            longitude: longitude,
-                            countryCode: item.resolvedCountry,
-                            asn: item.asn,
-                            source: "local-geo-db"
-                        )
-                    )
-                )
+                built.append((
+                    start: range.0,
+                    end: range.1,
+                    lat: Float(latitude),
+                    lon: Float(longitude),
+                    country: intern(item.resolvedCountry, &countryIds, &countryTable),
+                    asn: intern(item.asn, &asnIds, &asnTable)
+                ))
             }
 
-            entries = built.sorted { $0.start < $1.start }
-            AppLog.log("[NodeProfiler] Loaded local GeoIP DB with %d ranges", entries.count)
+            built.sort { $0.start < $1.start }
+            starts = built.map { $0.start }
+            ends = built.map { $0.end }
+            latitudes = built.map { $0.lat }
+            longitudes = built.map { $0.lon }
+            countryIndex = built.map { $0.country }
+            asnIndex = built.map { $0.asn }
+            countries = countryTable
+            asns = asnTable
+            AppLog.log("[NodeProfiler] Loaded local GeoIP DB with %d ranges", starts.count)
+            Self.writePacked(Packed(
+                source: source,
+                starts: Self.pack(starts), ends: Self.pack(ends),
+                latitudes: Self.pack(latitudes), longitudes: Self.pack(longitudes),
+                countryIndex: Self.pack(countryIndex), asnIndex: Self.pack(asnIndex),
+                countries: countryTable.map { $0 ?? "" }, asns: asnTable.map { $0 ?? "" }
+            ))
         } catch {
             AppLog.log("[NodeProfiler] Failed to load local GeoIP DB: %@", error.localizedDescription)
         }
+    }
+
+    // MARK: The built table in Caches (audit 2026-12-10-6 B5)
+
+    /// The arrays as raw bytes, the interned strings as they are ("" at index 0 for none).
+    private struct Packed: Codable {
+        /// Which bundled table (and app build) it was built from; another is rebuilt.
+        let source: String
+        let starts: Data
+        let ends: Data
+        let latitudes: Data
+        let longitudes: Data
+        let countryIndex: Data
+        let asnIndex: Data
+        let countries: [String]
+        let asns: [String]
+    }
+
+    private static var packedURL: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("geoip-lite.packed.plist")
+    }
+
+    private static func packedSource(for url: URL) -> String {
+        let info = Bundle.main.infoDictionary
+        let version = "\(info?["CFBundleShortVersionString"] as? String ?? "")-\(info?["CFBundleVersion"] as? String ?? "")"
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        return "1|\(version)|\(size)"
+    }
+
+    private static func pack<T>(_ values: [T]) -> Data {
+        values.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    /// Copied out (plist data needn't be aligned); nil when the bytes aren't `count` values.
+    private static func unpack<T>(_ data: Data, as type: T.Type, count: Int) -> [T]? {
+        guard data.count == count * MemoryLayout<T>.stride else { return nil }
+        return [T](unsafeUninitializedCapacity: count) { buffer, initialized in
+            _ = data.copyBytes(to: UnsafeMutableRawBufferPointer(buffer))
+            initialized = count
+        }
+    }
+
+    private static func readPacked(source: String) -> Packed? {
+        guard let url = packedURL, let data = try? Data(contentsOf: url),
+              let packed = try? PropertyListDecoder().decode(Packed.self, from: data),
+              packed.source == source, !packed.countries.isEmpty, !packed.asns.isEmpty else { return nil }
+        return packed
+    }
+
+    private static func writePacked(_ packed: Packed) {
+        guard let url = packedURL else { return }
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        guard let data = try? encoder.encode(packed) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    /// False (and nothing set) when the file doesn't hold one whole table.
+    @discardableResult
+    private func apply(_ packed: Packed) -> Bool {
+        let count = packed.starts.count / MemoryLayout<UInt32>.stride
+        guard let newStarts = Self.unpack(packed.starts, as: UInt32.self, count: count),
+              let newEnds = Self.unpack(packed.ends, as: UInt32.self, count: count),
+              let newLatitudes = Self.unpack(packed.latitudes, as: Float.self, count: count),
+              let newLongitudes = Self.unpack(packed.longitudes, as: Float.self, count: count),
+              let newCountryIndex = Self.unpack(packed.countryIndex, as: UInt16.self, count: count),
+              let newAsnIndex = Self.unpack(packed.asnIndex, as: UInt16.self, count: count),
+              newCountryIndex.allSatisfy({ Int($0) < packed.countries.count }),
+              newAsnIndex.allSatisfy({ Int($0) < packed.asns.count }) else { return false }
+        starts = newStarts
+        ends = newEnds
+        latitudes = newLatitudes
+        longitudes = newLongitudes
+        countryIndex = newCountryIndex
+        asnIndex = newAsnIndex
+        // index 0 is "none"
+        countries = [nil] + packed.countries.dropFirst().map { Optional($0) }
+        asns = [nil] + packed.asns.dropFirst().map { Optional($0) }
+        return true
     }
 
     private static func cidrToRange(_ cidr: String) -> (UInt32, UInt32)? {

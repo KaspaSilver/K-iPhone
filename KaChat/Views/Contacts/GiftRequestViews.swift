@@ -49,98 +49,43 @@ struct GiftAskLink: Equatable, Identifiable {
 
 // MARK: - The owner's side: Kaspa Gifts > Gift Requests
 
-/// Your gift request link, the pot that pays for requests, and the requests themselves.
+/// Your gift request link and the pot that pays for requests (the requests themselves are chats).
 struct GiftRequestsView: View {
     @ObservedObject private var store = GiftRequestManager.shared
     @EnvironmentObject private var walletManager: WalletManager
     @State private var showsQR = false
     @State private var showsHelp = false
-    @State private var asksClearAll = false
     @State private var asksTakeOut = false
     @State private var isAdding = false
     @State private var copied = false
     @State private var problem: String?
-    @State private var asksIgnore: GiftRequestManager.Request?
-    @State private var giftingTo: GiftRequestManager.Request?
     /// When the pot takes its next request: a coin just added (or just used) waits 10 minutes first, and a test right
     /// after Add Kaspa counted down for no reason the owner could see (owner, 2026-12-06).
     @State private var potTurnAt: Date?
-    /// `.link` is the screen Kaspa Gifts opens: the link, the pot, and a square for each kind of request with its count
-    /// (owner, 2026-12-05), each opening this screen on its list.
-    var page: Page = .link
-
-    enum Page: CaseIterable {
-        case waiting, gifted, ignored, link
-
-        var name: String {
-            switch self {
-            case .waiting: return "Waiting"
-            case .gifted: return "Gifted"
-            case .ignored: return "Ignored"
-            case .link: return "Your Link"
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .waiting: return "hourglass"
-            case .gifted: return "gift.fill"
-            case .ignored: return "hand.raised.slash"
-            case .link: return "link"
-            }
-        }
-    }
 
     private var link: GiftAskLink? { store.link }
 
     var body: some View {
-        Group {
-            switch page {
-            case .link:
-                ScrollView {
-                    VStack(spacing: 14) {
-                        linkCard
-                        potCard
-                        // the gifts you've given moved to Kaspa Hub > Covenants > Kaspa Gifts (owner, 2026-12-07)
-                    }
-                    .padding(16)
-                }
-                .refreshable { await store.refresh(force: true) }
-            case .waiting:
-                requestList(store.waiting, empty: "No requests waiting. Share your link to get some.", icon: "tray")
-            case .gifted:
-                requestList(store.gifted, empty: "Nobody gifted yet. Who you gift shows here.", icon: "gift")
-            case .ignored:
-                requestList(store.ignored, empty: "Nothing ignored. Requests you ignore show here, and you can still gift them.",
-                            icon: "hand.raised.slash")
+        // the link and the pot alone: requests are chats (owner, 2026-12-06), so the Waiting / Gifted / Ignored lists
+        // are gone (audit 2026-12-10, dead code)
+        ScrollView {
+            VStack(spacing: 14) {
+                linkCard
+                potCard
+                // the gifts you've given moved to Wallet > Covenants > Kaspa Gifts (owner, 2026-12-07)
             }
+            .padding(16)
         }
+        .refreshable { await store.refresh(force: true) }
         .background(Color(.systemBackground).ignoresSafeArea())
-        .navigationTitle(L(page == .link ? "Referral Link" : page.name))
+        .navigationTitle(L("Referral Link"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            if page == .link {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button { showsHelp = true } label: { Image(systemName: "questionmark.circle") }
-                        .accessibilityLabel(Text(verbatim: L("How Gift Requests Work")))
-                }
-            }
-            if page == .ignored, !store.ignored.isEmpty {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button("Clear All") { asksClearAll = true }
-                }
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { showsHelp = true } label: { Image(systemName: "questionmark.circle") }
+                    .accessibilityLabel(Text(verbatim: L("How Gift Requests Work")))
             }
         }
-        .panelQuestion("Delete All Ignored Requests?",
-                       note: L("They leave this list for good. Someone who asks again shows up as a new request."),
-                       isPresented: $asksClearAll,
-                       choices: [
-                           .init(title: "Delete All", icon: "trash", isDestructive: true) {
-                               Haptics.success()
-                               withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.clearIgnored() }
-                           },
-                           .init(title: "Cancel", icon: "xmark"),
-                       ])
         .panelQuestion("Take Everything Out?",
                        note: L("Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again."),
                        isPresented: $asksTakeOut,
@@ -148,20 +93,9 @@ struct GiftRequestsView: View {
                            .init(title: "Take It Out", icon: "arrow.uturn.backward", action: takeOut),
                            .init(title: "Cancel", icon: "xmark"),
                        ])
-        .panelQuestion("Ignore This Request?",
-                       note: L("They aren't told. It moves to Ignored, where you can still gift them."),
-                       isPresented: Binding(get: { asksIgnore != nil }, set: { if !$0 { asksIgnore = nil } }),
-                       choices: [
-                           .init(title: "Ignore", icon: "hand.raised.slash", isDestructive: true) { [id = asksIgnore?.id] in
-                               // the request as the panel opened: closing it clears `asksIgnore` before this runs
-                               guard let id else { return }
-                               withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.answer(id, .ignored) }
-                           },
-                           .init(title: "Cancel", icon: "xmark"),
-                       ])
         .panelNotice("Couldn't Do That", $problem)
         // a route elsewhere closes these (audit 2026-12-08-4 M7)
-        .closesOnRoute { showsHelp = false; showsQR = false; isAdding = false; giftingTo = nil }
+        .closesOnRoute { showsHelp = false; showsQR = false; isAdding = false }
         .sheet(isPresented: $showsHelp) { GiftRequestsHelpView() }
         .sheet(isPresented: $showsQR) {
             VStack(spacing: 0) {
@@ -186,24 +120,6 @@ struct GiftRequestsView: View {
                                   onSent: { _ in store.addedToPot() })
             }
         }
-        // Gift: Send Kaspa to their Chatting Address, from whichever address and as much as you like
-        .sheet(item: $giftingTo) { request in
-            if let wallet = walletManager.currentWallet {
-                WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
-                                  prefillAddress: request.address, prefillName: request.username.map { "@\($0)" } ?? L("Someone New"),
-                                  recipientIsFixed: true, fixedRecipient: .person,
-                                  onSent: { txId in
-                                      withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
-                                          store.answer(request.id, .gifted(sompi: 0, txId: txId))
-                                      }
-                                      Task {
-                                          try? await Task.sleep(nanoseconds: 4_000_000_000)
-                                          // the pot; people's histories keep their 10-minute rule (audit 2026-12-08-5 L22)
-                                          await store.refresh(force: true, scansGifts: false)
-                                      }
-                                  })
-            }
-        }
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -217,6 +133,8 @@ struct GiftRequestsView: View {
                 // on the foreground beat, not a timer of its own (audit 2026-12-07 L12)
                 await ForegroundBeat.sleepUntilNextBeat(offset: 2.6)
                 guard !Task.isCancelled else { return }
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
+                guard UIApplication.shared.applicationState == .active else { continue }
                 // the pot every beat; people's histories only every 10 minutes (audit 2026-12-08-3 L20)
                 await store.refresh(force: true, scansGifts: false)
             }
@@ -330,114 +248,23 @@ struct GiftRequestsView: View {
         .task(id: store.potSompi) {
             guard let owner = walletManager.currentWallet?.publicAddress else { return }
             while !Task.isCancelled {
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
+                await AppActiveGate.untilActive()
+                guard !Task.isCancelled else { return }
                 let next = await GiftRequestAsker.status(of: GiftAskLink(address: owner)).readyAt
                 potTurnAt = next
                 guard let next else { return }
-                try? await Task.sleep(nanoseconds: UInt64(min(max(next.timeIntervalSinceNow + 2, 5), 60) * 1_000_000_000))
-            }
-        }
-    }
-
-    // MARK: Requests
-
-    @ViewBuilder
-    private func requestList(_ requests: [GiftRequestManager.Request], empty: String, icon: String) -> some View {
-        if requests.isEmpty {
-            ScrollView {
-                VStack(spacing: 10) {
-                    Image(systemName: icon)
-                        .font(.scaled(size: 36))
-                        .foregroundColor(.secondary)
-                    Text(verbatim: empty)
-                        .font(.subheadline)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 96)
-                .frame(maxWidth: .infinity)
-            }
-            .refreshable { await store.refresh(force: true) }
-        } else {
-            // a List for the swipe: Ignored's rows slide left to Delete (owner, 2026-12-05)
-            List {
-                ForEach(requests) { request in
-                    requestCard(request)
-                        .padding(.vertical, 6)
-                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            if request.isIgnored {
-                                Button(role: .destructive) {
-                                    Haptics.impact(.medium)
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { store.delete(request.id) }
-                                } label: {
-                                    Label("Delete", systemImage: "trash.fill")
-                                }
-                                .tint(.red)
-                            }
-                        }
-                }
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .refreshable { await store.refresh(force: true) }
-        }
-    }
-
-    private func requestCard(_ request: GiftRequestManager.Request) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                KNSAvatarView(avatarURLString: nil, fallbackText: request.username ?? "?", size: 44, contactAddress: request.address)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: request.username.map { "@\($0)" } ?? GiftRequests.short(request.address))
-                        .font(.headline)
-                        .lineLimit(1)
-                    Text(verbatim: request.at.formatted(.relative(presentation: .named).locale(AppLocalization.locale)))
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                }
-                Spacer(minLength: 8)
-            }
-            if !request.message.isEmpty {
-                Text(verbatim: request.message)
-                    .font(.subheadline)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.07)))
-            }
-            GiftRequestFacts(request: request)
-            switch request.answer {
-            case .waiting:
-                HStack(spacing: 8) {
-                    pill("Gift", icon: "gift.fill", isFilled: true) { giftingTo = request }
-                    pill("Ignore", icon: "hand.raised.slash", isFilled: false) { asksIgnore = request }
-                }
-            case .gifted(let sompi, _):
-                HStack(spacing: 8) {
-                    Label(sompi > 0 ? Lf("Gifted %@", "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)") : L("Gifted"), systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.green)
-                    Spacer()
-                    Button("View Profile") { KaChatLinkRouter.open(.profile(address: request.address)) }
-                        .font(.subheadline.weight(.semibold))
-                }
-            case .ignored:
-                HStack(spacing: 8) {
-                    Label("Ignored", systemImage: "hand.raised.slash")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.secondary)
-                    Spacer()
-                    Button("Gift Anyway") { giftingTo = request }
-                        .font(.subheadline.weight(.semibold))
+                // the turn itself when it comes before the shared foreground beat, else the beat: no 60 s timer of its
+                // own (audit 2026-12-10-6 B6)
+                let untilTurn = max(next.timeIntervalSinceNow + 2, 5)
+                let untilBeat = ForegroundBeat.delayToNextBeat(interval: ForegroundBeat.interval, offset: 3, now: Date())
+                if untilTurn < untilBeat {
+                    try? await Task.sleep(nanoseconds: UInt64(untilTurn * 1_000_000_000))
+                } else {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 3)
                 }
             }
         }
-        .padding(16)
-        .background(sendKaspaGlass(cornerRadius: 20))
     }
 
     private func pill(_ title: String, icon: String, isFilled: Bool, action: @escaping () -> Void) -> some View {
@@ -469,15 +296,16 @@ private struct GiftRequestsHelpView: View {
         var id: String { title }
     }
 
+    // where requests land and how often the pot takes one, as it really works (audit 2026-12-10-4 L5)
     private let parts: [Part] = [
         .init(icon: "link", title: "What It Is",
               text: "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so."),
         .init(icon: "person.badge.plus", title: "What Someone New Does",
-              text: "They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down."),
+              text: "They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down."),
         .init(icon: "sparkles", title: "Only Brand-New Accounts",
               text: "An account that has already received or sent anything can't ask. It's for welcoming people to K, not for anyone who wants free Kaspa."),
         .init(icon: "checklist", title: "What You See",
-              text: "Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier."),
+              text: "Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier."),
         .init(icon: "gift.fill", title: "Gifting",
               text: "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later."),
         .init(icon: "drop.fill", title: "The Request Pot",
@@ -521,38 +349,6 @@ private struct GiftRequestsHelpView: View {
         .safeAreaInset(edge: .bottom) {
             SendContinueButton(title: "Done", isEnabled: true) { dismiss() }
         }
-    }
-}
-
-/// What K knows about whoever asked, so the decision is quick: new or not, a username or not, asked before.
-private struct GiftRequestFacts: View {
-    let request: GiftRequestManager.Request
-
-    var body: some View {
-        HStack(spacing: 6) {
-            switch request.isNewAccount {
-            case true?: chip("New Account", icon: "sparkles", color: .green)
-            case false?: chip("Has History", icon: "clock.arrow.circlepath", color: .orange)
-            case nil: chip("Checking…", icon: "ellipsis", color: .secondary)
-            }
-            if request.username != nil {
-                chip("Username", icon: "at", color: .accentColor)
-            }
-            if request.askedBefore {
-                chip("Asked Before", icon: "exclamationmark.triangle.fill", color: .orange)
-            }
-            Spacer(minLength: 0)
-        }
-    }
-
-    private func chip(_ title: String, icon: String, color: Color) -> some View {
-        Label(L(title), systemImage: icon)
-            .font(.caption.weight(.semibold))
-            .lineLimit(1)
-            .foregroundColor(color)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(color.opacity(0.15)))
     }
 }
 
@@ -747,8 +543,14 @@ struct GiftAskView: View {
             SendContinueButton(title: phase == .sending ? (turnAt == nil ? "Asking…" : "Waiting for Its Turn…") : "Ask for a Gift",
                                isEnabled: phase == .ready, onCancel: { close(leftUnopened: true) }, action: ask)
         } else {
-            SendContinueButton(title: "Done", isEnabled: true) { close(leftUnopened: false) }
+            // In the Welcome Guide a link that could still be used comes up again after it (audit 2026-12-10-4 L5)
+            SendContinueButton(title: "Done", isEnabled: true) { close(leftUnopened: !linkIsSpent) }
         }
+    }
+
+    /// Nothing more this link can do for this account: asked, its own, closed, asked before, or the account is used.
+    private var linkIsSpent: Bool {
+        phase == .sent || isOwn || status == .closed || askedBefore || isNew == false
     }
 
     private func line(_ text: String) -> some View {
@@ -784,10 +586,21 @@ struct GiftAskView: View {
             close(leftUnopened: false)
             return
         }
-        guard let sending = GiftRequestAsker.start(request, onWait: { next in turnAt = next }) else {
+        // A wait found only after the tap goes to the countdown in the chat too, and the screen closes: nobody sits
+        // through a whole turn here (audit 2026-12-10-4 L5).
+        let handOver = GiftRequestHandOver()
+        guard let sending = GiftRequestAsker.start(request, onWait: { next in
+            if handOver.done { GiftRequestCountdown.shared.waiting(next); return }
+            turnAt = next
+            guard let next, next.timeIntervalSinceNow > 5, let task = handOver.task else { return }
+            handOver.done = true
+            GiftRequestCountdown.shared.adopt(request, sending: task, turnAt: next)
+            close(leftUnopened: false)
+        }) else {
             problem = UserFacingError.message(for: GiftRequestAsker.Failure.anotherWaiting)
             return
         }
+        handOver.task = sending
         phase = .sending
         // a little time from iOS if K is left in the middle of the wait (what's left goes the next time K opens)
         let background = GiftRequestBackgroundTime()
@@ -795,10 +608,12 @@ struct GiftAskView: View {
             defer { background.end() }
             do {
                 _ = try await sending.value
+                guard !handOver.done else { return }
                 Haptics.success()
                 turnAt = nil
                 phase = .sent
             } catch {
+                guard !handOver.done else { return }
                 Haptics.error()
                 problem = UserFacingError.message(for: error)
                 if case GiftRequestAsker.Failure.closed = error { status = .closed }
@@ -810,6 +625,14 @@ struct GiftAskView: View {
     /// A request that went on waiting without this screen: on with it if nothing is sending it, and the screen follows it.
     private func followWaiting() async {
         if !GiftRequestAsker.isRunning { GiftRequestAsker.resumePending() }
+        // what's local is looked at every 2 s; the node only on the foreground beat, or once when the turn comes, and
+        // never while K isn't active (audit 2026-12-10-2 L10: a UTXO read and the DAA every 2 s)
+        func nextBeat() -> Date {
+            let now = Date()
+            return now.addingTimeInterval(ForegroundBeat.delayToNextBeat(interval: ForegroundBeat.interval, offset: 2.6, now: now))
+        }
+        var nextRead = nextBeat()
+        var turnRead: Date?
         while phase == .sending, !Task.isCancelled {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard !Task.isCancelled else { return }
@@ -824,6 +647,11 @@ struct GiftAskView: View {
                 problem = L("Your gift request goes out the next time you open K.")
                 return
             }
+            let now = Date()
+            let turnCame = turnAt.map { $0 <= now && $0 != turnRead } ?? false
+            guard now >= nextRead || turnCame, UIApplication.shared.applicationState == .active else { continue }
+            turnRead = turnAt
+            nextRead = nextBeat()
             turnAt = await GiftRequestAsker.status(of: link).readyAt
         }
     }
@@ -873,6 +701,19 @@ final class GiftRequestCountdown: ObservableObject {
         guard let sending = GiftRequestAsker.start(request, onWait: { [weak self] next in self?.phase = .waiting(next) }) else {
             return false
         }
+        adopt(request, sending: sending, turnAt: turnAt)
+        return true
+    }
+
+    /// The pot's next turn, heard by a request the ask screen started and handed over (audit 2026-12-10-4 L5).
+    func waiting(_ next: Date?) {
+        guard rowId != nil, phase != .sent else { return }
+        phase = .waiting(next)
+    }
+
+    /// A request already on its way (`sending`), followed from here: the row in the owner's chat and its countdown.
+    /// The ask screen hands one over when it finds the wait only after the tap (audit 2026-12-10-4 L5).
+    func adopt(_ request: GiftRequestAsker.Prepared, sending: Task<String, Error>, turnAt: Date?) {
         let row = GiftRequestChat.askId(account: request.account, owner: request.link.address, message: request.message)
         account = request.account.lowercased()
         rowId = row
@@ -900,8 +741,14 @@ final class GiftRequestCountdown: ObservableObject {
                 }
             }
         }
-        return true
     }
+}
+
+/// The ask screen's request, once the countdown took it over (audit 2026-12-10-4 L5).
+@MainActor
+private final class GiftRequestHandOver {
+    var task: Task<String, Error>?
+    var done = false
 }
 
 /// A little time from iOS when K is left in the middle of a wait, given back when the wait ends or when iOS asks for it,

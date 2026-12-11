@@ -10,9 +10,6 @@ import CryptoKit
 /// kUSDT's covenant id (`KusdtBalances`). A wrong template or a lying API can only hide coins,
 /// never invent them.
 enum Kusdt {
-    /// kUSDT has 6 decimals, like USDT.
-    static let decimals = 6
-
     // MARK: Deployment
 
     struct Deployment {
@@ -84,8 +81,6 @@ enum Kusdt {
 
     /// KCC-2 owner schemes (SPEC section 4). KaChat holds tokens only as 0x00 (a Schnorr key).
     static let ownerP2PKSchnorr: UInt8 = 0x00
-    static let ownerP2SH: UInt8 = 0x03
-    static let ownerCovenantId: UInt8 = 0x04
 
     /// A KCC20 coin's state: what it holds and who owns it. Encoded as 112 bytes of explicit
     /// pushes: `08 amount(8, LE sign-magnitude) 20 owner 01 scheme 01 borrow 20 guard 20 extension`.

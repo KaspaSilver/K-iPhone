@@ -252,16 +252,4 @@ struct Blake3 {
         h.update(data)
         return h.finalize()
     }
-
-    static func hash(_ bytes: [UInt8]) -> Data {
-        var h = Blake3()
-        h.update(bytes)
-        return h.finalize()
-    }
-
-    static func keyedHash(key: [UInt8], _ data: Data) -> Data {
-        var h = Blake3(key: key)
-        h.update(data)
-        return h.finalize()
-    }
 }

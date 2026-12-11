@@ -236,20 +236,27 @@ final class RecentOutputScripts: @unchecked Sendable {
     static let shared = RecentOutputScripts()
     private let lock = NSLock()
     private var scripts: [String: String] = [:]
+    /// Keys oldest first, as a ring: `head` is the oldest once full. Shifting a 20,000-entry array on every block cost
+    /// more than the block (audit 2026-12-10-3 L8).
     private var order: [String] = []
+    private var head = 0
     private let capacity = 20_000
 
     func record(txId: String, scripts outputScripts: [String]) {
         lock.lock(); defer { lock.unlock() }
         for (i, script) in outputScripts.enumerated() where !script.isEmpty {
             let key = "\(txId.lowercased()):\(i)"
-            if scripts[key] == nil { order.append(key) }
+            if scripts[key] == nil {
+                if order.count < capacity {
+                    order.append(key)
+                } else {
+                    // full: the oldest goes and the new key takes its slot
+                    scripts[order[head]] = nil
+                    order[head] = key
+                    head = (head + 1) % capacity
+                }
+            }
             scripts[key] = script
-        }
-        if order.count > capacity {
-            let drop = order.count - capacity
-            for key in order.prefix(drop) { scripts[key] = nil }
-            order.removeFirst(drop)
         }
     }
 
@@ -382,6 +389,8 @@ actor GRPCStreamConnection {
 
     /// Notification handlers
     private var notificationHandlers: [UUID: NotificationHandler] = [:]
+    /// When a block-added last went on to the handlers (`handleResponse`, audit 2026-12-10-2 L10).
+    private var lastBlockAddedForwardedUptime: TimeInterval = -.infinity
 
     /// Latency EWMA (for health tracking)
     private var latencyEwma = EWMA()
@@ -609,16 +618,28 @@ actor GRPCStreamConnection {
         // Create RPC client
         let client = Protowire_RPCNIOClient(channel: channel)
 
-        // Start bidirectional stream with response handler
-        let stream = client.messageStream { [weak self] response in
-            Task {
-                await self?.handleResponse(response, generation: generation)
+        // Messages are handled in arrival order by one consumer, as the wss path does: a Task
+        // per message let a later answer or notification overtake an earlier one (audit
+        // 2026-12-10 L8). The stream ends when the call does.
+        var incomingContinuation: AsyncStream<Protowire_KaspadMessage>.Continuation!
+        let incoming = AsyncStream<Protowire_KaspadMessage> { incomingContinuation = $0 }
+        let continuation = incomingContinuation!
+        Task { [weak self] in
+            for await message in incoming {
+                guard let self else { return }
+                await self.handleResponse(message, generation: generation)
             }
+        }
+
+        // Start bidirectional stream with response handler
+        let stream = client.messageStream { response in
+            continuation.yield(response)
         }
         self.stream = stream
 
         // Monitor stream status to detect when server closes connection
         stream.status.whenComplete { [weak self] result in
+            continuation.finish()
             Task {
                 await self?.handleStreamClosed(result: result, generation: generation)
             }
@@ -627,6 +648,9 @@ actor GRPCStreamConnection {
         // ClientConnection connects lazily and starting the call above returns at once, so wait
         // here (under the timeout) for the connection to really be up. A first failure ends the
         // attempt: the caller has other nodes, and grpc-swift's own retries end with the close.
+        // Polled every 25 ms for the first 200 ms (a near node is up by then), then every 100 ms:
+        // a slow connect no longer wakes 40 times a second (audit 2026-12-10 L8).
+        var polls = 0
         while true {
             switch channel.connectivity.state {
             case .ready:
@@ -636,7 +660,8 @@ actor GRPCStreamConnection {
             case .idle, .connecting:
                 break
             }
-            try await Task.sleep(nanoseconds: 25_000_000)
+            polls += 1
+            try await Task.sleep(nanoseconds: polls <= 8 ? 25_000_000 : 100_000_000)
         }
     }
 
@@ -672,7 +697,7 @@ actor GRPCStreamConnection {
             return
         }
         guard state == .connected else { return }
-        AppLog.log("[GRPCStream] Socket closed on %@: %@", endpoint.key, error?.localizedDescription ?? "closed")
+        AppLog.log("[GRPCStream] Socket closed on %@: %@", endpoint.logLabel, error?.localizedDescription ?? "closed")
         state = .disconnected
         connectedAt = nil
         closeSocket()
@@ -714,11 +739,11 @@ actor GRPCStreamConnection {
         case .success(let status):
             if status.code != .ok {
                 AppLog.log("[GRPCStream] Stream closed on %@ with status: %@",
-                      endpoint.key, status.code.description)
+                      endpoint.logLabel, status.code.description)
             }
         case .failure(let error):
             AppLog.log("[GRPCStream] Stream failed on %@: %@",
-                  endpoint.key, error.localizedDescription)
+                  endpoint.logLabel, error.localizedDescription)
         }
 
         // Marked disconnected; the pending requests are failed below, since no answer can
@@ -787,7 +812,7 @@ actor GRPCStreamConnection {
             // and `NodePoolService` then redials the pool's dead connections at once
             // (`GRPCConnectionPool.reconnectDisconnected`), this one included.
             guard await MainActor.run(body: { NetworkEpochMonitor.shared.isOnline }) else {
-                AppLog.log("[GRPCStream] Offline - %@ waits for the network to reconnect", self.endpoint.key)
+                AppLog.log("[GRPCStream] Offline - %@ waits for the network to reconnect", self.endpoint.logLabel)
                 return
             }
             // Only the subscription's nodes reconnect without end. Any other connection - a
@@ -848,7 +873,7 @@ actor GRPCStreamConnection {
             _ = try? await ch.close().get()
         }
 
-        AppLog.log("[GRPCStream] Disconnected from %@", endpoint.key)
+        AppLog.log("[GRPCStream] Disconnected from %@", endpoint.logLabel)
     }
 
     // MARK: - Request/Response
@@ -873,7 +898,7 @@ actor GRPCStreamConnection {
         // A live connection is evidence the node is responsive
         if !circuitBreaker.checkState() {
             circuitBreaker.reset()
-            AppLog.log("[GRPCStream] Reset circuit breaker for live connection %@", endpoint.key)
+            AppLog.log("[GRPCStream] Reset circuit breaker for live connection %@", endpoint.logLabel)
         }
 
         // At most one request of this type in flight - see `awaitTypeSlot`.
@@ -1009,7 +1034,16 @@ actor GRPCStreamConnection {
                 if BlockScanRegistry.shared.hasHandlers {
                     BlockScanRegistry.shared.dispatch(ScannedBlock(notification))
                 }
-                handleNotification(.blockAdded, nil)
+                // The notification path only stamps times with it (the scanners above get every
+                // block), so at most one a second goes on to the main actor, not about ten
+                // (audit 2026-12-10-2 L10). utxosChanged is never held.
+                // DispatchTime, not `ProcessInfo.systemUptime`: that one is a required-reason API (boot time) the
+                // privacy manifest would have to declare (audit 2026-12-10-4 U1)
+                let uptime = Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+                if uptime - lastBlockAddedForwardedUptime >= 1 {
+                    lastBlockAddedForwardedUptime = uptime
+                    handleNotification(.blockAdded, nil)
+                }
                 return
 
             // All other notification types
@@ -1038,7 +1072,7 @@ actor GRPCStreamConnection {
                 circuitBreaker.recordSuccess()
 
                 // Unexpected unmatched response - log for debugging
-                AppLog.log("[GRPCStream] Unmatched response on %@: %@", endpoint.key, String(describing: knownType))
+                AppLog.log("[GRPCStream] Unmatched response on %@: %@", endpoint.logLabel, String(describing: knownType))
             }
             return
         }
@@ -1113,7 +1147,7 @@ actor GRPCStreamConnection {
         if pending.generation != connectionGeneration { forgetTimedOutRequest(pending) }
 
         AppLog.log("[GRPCStream] Request timeout on %@ (type: %@)",
-              endpoint.key, String(describing: pending.type))
+              endpoint.logLabel, String(describing: pending.type))
     }
 
     /// Drops a timed-out request kept for its late answer and frees its type's slot.
@@ -1166,7 +1200,7 @@ actor GRPCStreamConnection {
            errorDesc.contains("connection closed") ||
            errorDesc.contains("stream closed") {
             AppLog.log("[GRPCStream] Stream dead on %@ - marking disconnected: %@",
-                  endpoint.key, error.localizedDescription)
+                  endpoint.logLabel, error.localizedDescription)
             markDisconnected()
         }
 
@@ -1366,23 +1400,28 @@ actor GRPCConnectionPool {
     /// LRU eviction to stay at `maxTotalConnections`: the oldest disconnected connection, else
     /// the least recently used connected one with nothing in flight. Pinned ones never go.
     private func evictForRoom() async {
-        var oldestDisconnected: (key: String, at: Date)?
-        var leastUsed: (key: String, at: Date)?
+        var oldestDisconnected: (key: String, conn: GRPCStreamConnection, at: Date)?
+        var leastUsed: (key: String, conn: GRPCStreamConnection, at: Date)?
 
         for (key, conn) in connections where !pinnedKeys.contains(key) {
             if await conn.isConnected {
                 guard await !conn.hasPendingRequests else { continue }
                 let used = await conn.lastRequestAt ?? .distantPast
-                if leastUsed == nil || used < leastUsed!.at { leastUsed = (key, used) }
+                if leastUsed == nil || used < leastUsed!.at { leastUsed = (key, conn, used) }
             } else {
                 let lastActivity = await conn.lastActivityAt
                 if oldestDisconnected == nil || lastActivity < oldestDisconnected!.at {
-                    oldestDisconnected = (key, lastActivity)
+                    oldestDisconnected = (key, conn, lastActivity)
                 }
             }
         }
 
-        if let key = (oldestDisconnected ?? leastUsed)?.key, let conn = connections.removeValue(forKey: key) {
+        // only the connection looked at: one put in its place during the awaits above isn't ours to close
+        // (audit 2026-12-10-3 L8)
+        if let pick = oldestDisconnected ?? leastUsed, connections[pick.key] === pick.conn {
+            let key = pick.key
+            let conn = pick.conn
+            connections.removeValue(forKey: key)
             await conn.disconnect()
             AppLog.log("[GRPCPool] Evicted %@ to stay within %d connections", key, maxTotalConnections)
         }
@@ -1480,6 +1519,8 @@ actor GRPCConnectionPool {
                 let idleSince = lastRequest != nil ? lastRequest! : await conn.lastActivityAt
                 guard now.timeIntervalSince(idleSince) > max(maxAge, 10 * 60),
                       await !conn.hasPendingRequests else { continue }
+                // replaced during the awaits: that one isn't ours to close (audit 2026-12-10-3 L8)
+                guard connections[key] === conn else { continue }
                 // out of the pool first: a caller taking it during the close would reconnect one nobody tracks
                 connections.removeValue(forKey: key)
                 await conn.disconnect()
@@ -1493,7 +1534,8 @@ actor GRPCConnectionPool {
                 continue
             }
 
-            // Remove from the pool, then disconnect (audit 2026-12-05 L17)
+            // Remove from the pool, then disconnect (audit 2026-12-05 L17); only the one looked at (audit 2026-12-10-3 L8)
+            guard connections[key] === conn else { continue }
             connections.removeValue(forKey: key)
             await conn.disconnect()
             pruned += 1

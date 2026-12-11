@@ -235,7 +235,7 @@ struct KachatGlass: ViewModifier {
         content.background(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .fill(.regularMaterial)
-                .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(KPalette.hairline, lineWidth: 0.8))
                 .shadow(color: Color.black.opacity(0.10), radius: 8, x: 0, y: 4)
         )
     }
@@ -359,7 +359,6 @@ final class KachatHubModel: ObservableObject {
     @Published private(set) var loaded = false
 
     var registry: KachatNamesRegistry { .shared }
-    var params: KachatNames.Params? { KachatNamesService.shared.manifest?.params }
     var isLive: Bool { KachatLive.isEnabled && ready == true }
 
     func start() async {
@@ -378,6 +377,9 @@ final class KachatHubModel: ObservableObject {
             ready = false
             upgrading = KachatNamesService.isRegistryUpgrading(error)
             setupError = UserFacingError.message(for: error)
+            // this account's claims still load from disk; they're driven once the registry can be prepared
+            // (audit 2026-12-10-5 M3)
+            KachatNamesActions.shared.resume(drive: false)
             return
         }
         KachatNamesActions.shared.resume()
@@ -402,6 +404,15 @@ final class KachatHubModel: ObservableObject {
 
     func reload() async {
         guard isLive else { return }
+        // read into locals and published once at the end, each only when it changed: the pages redrew up to 8 times per
+        // reload (audit 2026-12-10 L6). What was read before a failure is still published, as before.
+        var listings = self.listings
+        var lapsed = self.lapsed
+        var grace = self.grace
+        var mine = self.mine
+        var myOffers = self.myOffers
+        var activity = self.activity
+        var loadError: String?
         do {
             listings = try await registry.listings()
             lapsed = try await registry.lapsed()
@@ -427,7 +438,14 @@ final class KachatHubModel: ObservableObject {
         } catch {
             loadError = UserFacingError.message(for: error)
         }
-        loaded = true
+        if self.listings != listings { self.listings = listings }
+        if self.lapsed != lapsed { self.lapsed = lapsed }
+        if self.grace != grace { self.grace = grace }
+        if self.mine != mine { self.mine = mine }
+        if self.myOffers != myOffers { self.myOffers = myOffers }
+        if self.activity != activity { self.activity = activity }
+        if self.loadError != loadError { self.loadError = loadError }
+        if !self.loaded { self.loaded = true }
     }
 
     func lookup(_ text: String) async {
@@ -485,7 +503,7 @@ struct KachatLiveSearchResult: View {
                         registeredLine(n)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(Color(.tertiaryLabel))
+                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundColor(Color(.tertiaryLabel))
                 }
                 .contentShape(Rectangle())
             }
@@ -577,7 +595,6 @@ struct KachatTxDoneSheet: View {
 
     private var explorerURL: URL? { AppSettings.load().kaspaExplorer.txURL(for: done.txId) }
     private var stage: KachatNamesActions.TxStage { actions.txStages[done.txId] ?? (done.accepted ? .shown : .sent) }
-    private var inBlock: Bool { stage == .accepted || stage == .shown }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -630,7 +647,7 @@ struct KachatTxDoneSheet: View {
                 // K Explorer (the default) is a `kachat://` link K opens itself; the web browser
                 // only takes http(s) and showed a blank page (audit 2026-11-27 M9)
                 if let url = explorerURL, url.scheme?.lowercased() == "kachat" {
-                    UIApplication.shared.open(url)
+                    KaChatLinkRouter.openAnywhere(url)
                 } else {
                     browserURL = explorerURL
                 }
@@ -675,7 +692,9 @@ struct KachatTxDoneSheet: View {
 
             Spacer(minLength: 0)
         }
-        .presentationDetents([.height(520), .large])
+        .padding(.bottom, 16)
+        // as tall as it is, never a fixed height (audit 2026-12-10-6 L9)
+        .fittedSheetDetent(estimate: 520)
         .presentationDragIndicator(.visible)
         .task {
             // a transaction this sheet wasn't handed by `perform` (a profile save): follow it here
@@ -822,7 +841,8 @@ struct KachatClaimsButton: View {
                     .overlay(alignment: .topTrailing) {
                         Text(verbatim: "\(open.count)")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundColor(.white)
+                            // black on the accent (audit 2026-12-10-6 UI3)
+                            .foregroundColor(.black)
                             .padding(.horizontal, 4)
                             .frame(minWidth: 15, minHeight: 15)
                             .background(Capsule().fill(Color.accentColor))
@@ -831,6 +851,8 @@ struct KachatClaimsButton: View {
             }
             .accessibilityLabel(Text("Names being claimed"))
             .sheet(isPresented: $showList) { KachatClaimsListSheet() }
+            // a route elsewhere closes the claims list (audit 2026-12-10-2 M6)
+            .closesOnRoute { showList = false }
         }
     }
 }
@@ -934,12 +956,14 @@ struct KachatRegistrationCard: View {
             dismissable = await actions.canDismissUnsent(registration)
         }
         .sheet(item: $done) { KachatTxDoneSheet(done: $0) }
-        .alert(Text("Cancel the commit?"), isPresented: $confirmCancel) {
-            Button("Cancel Commit", role: .destructive) { authorizeCancel() }
-            Button("Keep", role: .cancel) {}
-        } message: {
-            KaspaUnit.text("The registration stops and the commit's 0.2 KAS comes back to you, less the network fee.")
-        }
+        .closesOnRoute { done = nil } // (audit 2026-12-10-2 M6)
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        .panelQuestion("Cancel the commit?",
+                       note: KaspaUnit.label(AppLocalization.string("The registration stops and the commit's 0.2 KAS comes back to you, less the network fee.")),
+                       isPresented: $confirmCancel, choices: [
+            .init(title: "Cancel Commit", icon: "arrow.uturn.backward", isDestructive: true) { authorizeCancel() },
+            .init(title: "Keep", icon: "xmark", startsGroup: true),
+        ])
     }
 
     @ViewBuilder
@@ -981,6 +1005,8 @@ struct KachatRegistrationCard: View {
             HStack {
                 Button("Try Again") { actions.retry(registration) }
                     .buttonStyle(.borderedProminent)
+                    // not while Cancel Commit or Done runs (audit 2026-12-10-4 L5)
+                    .disabled(working)
                 if dismissable {
                     // never on chain and never able to land: nothing to cancel, so it can go
                     Button("Done") {
@@ -1171,6 +1197,7 @@ struct KachatLiveAvailablePage: View {
         }
         .padding(.top, 4)
         .sheet(item: $claimTarget) { KachatClaimSheet(target: $0) }
+        .closesOnRoute { claimTarget = nil } // (audit 2026-12-10-2 M6)
         .navigationDestination(isPresented: Binding(get: { openName != nil }, set: { if !$0 { openName = nil } })) {
             if let openName { KachatListingDetailView(info: openName) }
         }
@@ -1229,6 +1256,7 @@ struct KachatMyOffersSection: View {
         .sheet(item: $openOffer) { o in
             KachatOfferDetailSheet(state: KachatOfferState(offer: o, isBuyer: true, isOwner: false))
         }
+        .closesOnRoute { openOffer = nil } // (audit 2026-12-10-2 M6)
     }
 }
 
@@ -1342,12 +1370,6 @@ struct KachatOfferAction: Identifiable {
     var name: KachatNames.NameInfo?
 
     var id: String { "\(kind)-\(offer.id)" }
-
-    /// The action as its own sheet.
-    @ViewBuilder @MainActor
-    var sheet: some View {
-        form(embedded: false, onDone: { _ in })
-    }
 
     /// The action's transaction screen; `embedded` pushes it inside the offer's half sheet
     /// (`KachatOfferDetailSheet`), with Back instead of Cancel.
@@ -1740,6 +1762,9 @@ struct KachatTxSheet<Inputs: View>: View {
     var entryQuestion: LocalizedStringKey? = nil
     /// The entry step's Continue.
     var canContinue = true
+    /// Run when the entry step's Review is tapped; the review shows only when it says true (a fresh
+    /// read the operation needs, audit 2026-12-10-4 M3).
+    var beforeReview: (() async -> Bool)? = nil
     @ViewBuilder var inputs: () -> Inputs
 
     private enum Screen: Int { case entry, review, fee }
@@ -1769,6 +1794,7 @@ struct KachatTxSheet<Inputs: View>: View {
     /// The fee being typed on the fee screen, and the fee it opened with (for its warning).
     @State private var feeDraft = ""
     @State private var feeAtEdit: UInt64?
+    @State private var checkingBeforeReview = false
 
     private var payer: (address: String, key: Data)? {
         if let payerInfo { return (payerInfo.address, payerInfo.key) }
@@ -1845,8 +1871,14 @@ struct KachatTxSheet<Inputs: View>: View {
 
     private var entryScreen: some View {
         SendStepScreen(title: Text(title), onBack: onBack ?? (embedded ? { dismiss() } : nil),
-                       onCancel: { dismiss() }, continueTitle: "Review", canContinue: canContinue) {
-            go(to: .review)
+                       onCancel: { dismiss() }, continueTitle: "Review", canContinue: canContinue && !checkingBeforeReview) {
+            guard let beforeReview else { go(to: .review); return }
+            checkingBeforeReview = true
+            Task {
+                let ready = await beforeReview()
+                checkingBeforeReview = false
+                if ready { go(to: .review) }
+            }
         } content: {
             VStack(alignment: .leading, spacing: 16) {
                 if let entryQuestion {
@@ -2276,7 +2308,7 @@ struct KachatClaimSheet: View {
                                     Text(verbatim: KaspaUnit.amount(price))
                                         .foregroundColor(.secondary)
                                 }
-                                Image(systemName: "chevron.right")
+                                Image(systemName: "chevron.forward")
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundColor(.accentColor)
                             }
@@ -2502,6 +2534,10 @@ struct KachatClaimSheet: View {
             progressId = actions.pending.last(where: { $0.name == target.name && $0.isOpen })?.id
             // no registration to follow (it finished at once): nothing left to show
             if progressId == nil { dismiss() }
+        } catch KachatNamesActions.ActionError.alreadyClaiming(_, let id)
+                    where actions.pending.contains(where: { $0.id == id }) {
+            // this name's claim is already running: its progress, never a second claim (audit 2026-12-10-5 M1)
+            progressId = id
         } catch {
             startError = UserFacingError.message(for: error)
         }
@@ -2679,6 +2715,8 @@ struct KachatLiveNameDetail: View {
             KachatProfileSaveSheet(title: "Set as Primary", confirmTitle: "Set as Primary", doneTitle: "Primary name set",
                                    makeProfile: { await primaryProfile() })
         }
+        // a route elsewhere closes them, from Usernames or Wallet > Your Usernames (audit 2026-12-10-2 M6)
+        .closesOnRoute { sheet = nil; claimTarget = nil; openOffer = nil; confirmPrimary = false }
         .overlay { PanelMenuOverlay(menu: manageMenu) }
     }
 
@@ -3134,6 +3172,8 @@ struct KachatLiveOfferSheet: View {
     @State private var amountText = ""
     @State private var days = 3
     @State private var virtualDaa: UInt64?
+    /// The last read of the DAA score failed: Review says why, and tapping it reads again (audit 2026-12-10-4 M3).
+    @State private var daaReadFailed = false
     @StateObject private var fiatAmountState = KaspaFiatAmountState()
 
     private var amount: UInt64? { KaspaUnit.sompi(fromUserText: amountText).flatMap { $0 > 0 ? $0 : nil } }
@@ -3168,9 +3208,19 @@ struct KachatLiveOfferSheet: View {
             operation: operation, operationKey: "\(amount ?? 0)-\(days)-\(virtualDaa ?? 0)",
             swipeUp: KachatSwipeUp(bar: "Swipe up to Offer", labels: .transaction(done: "Offer sent"), recipient: KachatNameLabel.display(name)),
             entryQuestion: "How much do you offer?",
-            canContinue: operation != nil
+            // Review reads the score again, so an offer is never built from an old one, and a failed
+            // read can be tried again (audit 2026-12-10-4 M3)
+            canContinue: amount != nil && !expiresTooSoon,
+            beforeReview: { await readVirtualDaa() && operation != nil }
         ) {
             VStack(spacing: 8) {
+                if daaReadFailed {
+                    Text("No Kaspa node answered. Try again in a moment.")
+                        .font(.caption)
+                        .foregroundColor(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20)
+                }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Refundable after")
                         .font(.caption.weight(.semibold))
@@ -3197,9 +3247,20 @@ struct KachatLiveOfferSheet: View {
             }
         }
         .task {
-            virtualDaa = await NodePoolService.shared.currentVirtualDaaScore()
+            _ = await readVirtualDaa()
         }
     }
+
+    /// Reads the DAA score; a failed read clears it, so no offer is built from an old one (audit 2026-12-10-4 M3).
+    private func readVirtualDaa() async -> Bool {
+        let score = await NodePoolService.shared.currentVirtualDaaScore()
+        virtualDaa = score
+        daaReadFailed = score == nil
+        return score != nil
+    }
+
+    /// Less than the 10-minute margin left before the name expires: no offer can be made.
+    private var expiresTooSoon: Bool { info.expiresAt - KachatNames.nowMs() - 600_000 <= 0 }
 
     private var belowListing: Bool {
         guard info.isListed, let amount else { return false }
@@ -3268,12 +3329,11 @@ struct KachatExtendSheet: View {
         ) {
             if available > 1 {
                 KachatInputCard {
-                    Picker("Years", selection: $years) {
-                        ForEach(1...Int(available), id: \.self) { y in
-                            KachatYearsText(years: y).tag(Int64(y))
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    // the cycle button: time frames are never a segmented row (audit 2026-12-10-6 L13)
+                    CycleCapsuleButton(options: Array(Int64(1)...available), selection: $years,
+                                       title: { KachatLive.periods($0) },
+                                       hint: "Switches the time period")
+                        .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -3548,6 +3608,9 @@ struct KachatLiveDomainsTab: View {
     /// the offers this wallet made (moved here from the marketplace's former My Names tab)
     @State private var myOffers: [KachatNames.OfferInfo] = []
     @State private var loaded = false
+    /// The last read failed and nothing saved was shown: not "no usernames" (audit 2026-12-10-3 L13).
+    @State private var readFailed = false
+    @State private var shownFromCache = false
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 16) {
@@ -3569,7 +3632,18 @@ struct KachatLiveDomainsTab: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 40)
                 } else {
-                    if names.isEmpty {
+                    if names.isEmpty && readFailed {
+                        VStack(spacing: 12) {
+                            Text("Couldn't load this address's usernames. Pull down to try again.")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                            Button("Retry") { Task { await load() } }
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 40)
+                    } else if names.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "at.circle")
                                 .font(.system(size: 44, weight: .semibold))
@@ -3608,7 +3682,7 @@ struct KachatLiveDomainsTab: View {
             await registry.dropLapsed(from: names) { names = $0 }
         }
         .safeAreaInset(edge: .bottom) {
-            if loaded && !service.registryUpgrading {
+            if loaded && !readFailed && !service.registryUpgrading {
                 inscribeButton
             }
         }
@@ -3666,6 +3740,7 @@ struct KachatLiveDomainsTab: View {
         let grace = registry.graceMs
         names = cached.names.filter { $0.status(graceMs: grace) != .lapsed }
         myOffers = cached.offers
+        shownFromCache = true
         loaded = true
     }
 
@@ -3677,8 +3752,10 @@ struct KachatLiveDomainsTab: View {
         // Your own list (the chatting address's) holds the names and offers on every address of
         // this wallet - one claimed with Buy From too, on any device restored from the seed.
         // Only an answer replaces what is shown (and the saved copy); a failed read keeps it.
+        var answered = false
         if walletAddress.lowercased() == KachatNamesActions.shared.myAddress {
             if let own = try? await KachatNamesActions.shared.ownNamesAndOffers(heldOnly: true) {
+                answered = true
                 names = own.names
                 #if DEBUG
                 if let me = KachatNamesActions.shared.myKey,
@@ -3691,6 +3768,7 @@ struct KachatLiveDomainsTab: View {
                 KachatOwnedNamesCache.save(names: names, offers: myOffers, for: walletAddress)
             }
         } else if let held = try? await registry.heldNames(owner: key) {
+            answered = true
             names = held
             myOffers = (try? await registry.myOffers(buyer: key)) ?? myOffers
             KachatOwnedNamesCache.save(names: names, offers: myOffers, for: walletAddress)
@@ -3701,6 +3779,7 @@ struct KachatLiveDomainsTab: View {
             await KachatNamesActions.shared.returnExpiredOffers(myOffers)
             await KachatNamesActions.shared.withdrawDeclinedOffers(myOffers)
         }
+        readFailed = !answered && !shownFromCache
         loaded = true
     }
 }

@@ -77,8 +77,11 @@ final class KaPostsDraftStore: ObservableObject {
     /// A deleted wallet's drafts go with it.
     func deleteDrafts(forWalletAddress address: String) {
         UserDefaults.standard.removeObject(forKey: key(for: address))
+        // and the copy set aside unreadable (audit 2026-12-10-5 L3)
+        UserDefaults.standard.removeObject(forKey: key(for: address) + "_unreadable")
         if loadedWallet == address {
             drafts = []
+            unreadableDrafts = []
             loadedWallet = nil
         }
     }
@@ -91,15 +94,21 @@ final class KaPostsDraftStore: ObservableObject {
         reload(for: address)
     }
 
+    /// Saved drafts of the loaded wallet this build couldn't read, written back unchanged (audit 2026-12-10-4 M1).
+    private var unreadableDrafts: [Data] = []
+
     private func reload(for address: String?) {
         loadedWallet = address
+        unreadableDrafts = []
         guard let address,
-              let data = UserDefaults.standard.data(forKey: key(for: address)),
-              let decoded = try? JSONDecoder().decode([KaPostSavedDraft].self, from: data) else {
+              let data = UserDefaults.standard.data(forKey: key(for: address)) else {
             drafts = []
             return
         }
-        drafts = decoded.sorted { $0.savedAt > $1.savedAt }
+        // One entry at a time; a blob that isn't a list is set aside, never written over (audit 2026-12-10-4 M1)
+        let saved = SavedList.read(KaPostSavedDraft.self, from: data, key: key(for: address))
+        unreadableDrafts = saved.unreadable
+        drafts = saved.items.sorted { $0.savedAt > $1.savedAt }
     }
 
     /// Makes sure `drafts` belongs to the open account before it is changed and written.
@@ -149,14 +158,14 @@ final class KaPostsDraftStore: ObservableObject {
         }
         guard WalletManager.shared.savedAccounts.contains(where: { WalletManager.isSameAccount($0.publicAddress, address) }) else { return false }
         let storeKey = key(for: address)
-        var stored = UserDefaults.standard.data(forKey: storeKey)
-            .flatMap { try? JSONDecoder().decode([KaPostSavedDraft].self, from: $0) } ?? []
+        let saved = UserDefaults.standard.data(forKey: storeKey)
+            .map { SavedList.read(KaPostSavedDraft.self, from: $0, key: storeKey) }
+        var stored = saved?.items ?? []
         stored.insert(KaPostSavedDraft(
             id: UUID(), text: text, threadSegments: [], quotedRemoteId: nil, replyRemoteId: nil, savedAt: Date()
         ), at: 0)
-        guard let data = try? JSONEncoder().encode(stored) else { return false }
-        UserDefaults.standard.set(data, forKey: storeKey)
-        return true
+        // what this build can't read is written back as it was (audit 2026-12-10-4 M1)
+        return SavedList.save(stored, keeping: saved?.unreadable ?? [], key: storeKey)
     }
 
     func delete(_ id: UUID) {
@@ -167,8 +176,7 @@ final class KaPostsDraftStore: ObservableObject {
 
     private func persist() {
         // Written under the account the list was read for, never whatever is current now.
-        guard let address = loadedWallet, address == Self.currentAddress,
-              let data = try? JSONEncoder().encode(drafts) else { return }
-        UserDefaults.standard.set(data, forKey: key(for: address))
+        guard let address = loadedWallet, address == Self.currentAddress else { return }
+        SavedList.save(drafts, keeping: unreadableDrafts, key: key(for: address))
     }
 }

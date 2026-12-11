@@ -69,7 +69,7 @@ struct QuickReactionBarView: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
                 .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
         )

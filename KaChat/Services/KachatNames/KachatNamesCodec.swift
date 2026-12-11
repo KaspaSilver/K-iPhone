@@ -82,6 +82,9 @@ enum KachatNames {
     static let commitValue: UInt64 = 20_000_000
     /// Change below this is not worth a UTXO (its storage mass alone would outweigh it).
     static let minChange: UInt64 = 20_000_000
+    /// Change under `minChange` is still kept when the transaction's storage mass with it stays within this (the
+    /// standard limit), as the hot wallet's builder decides (audit 2026-12-10-6 MO8).
+    static let maxChangeStorageMass: UInt64 = 100_000
     /// The builders aim for at least this much change.
     static let targetChange: UInt64 = 100_000_000
     /// Relay floor after Toccata: 100 sompi per gram of max(compute, normalized transient).

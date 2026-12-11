@@ -38,6 +38,13 @@
 	<string>K uses the microphone to record audio messages and the sound of videos you take to send in a chat.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>K connects to a Kaspa node or a Nextcloud server on your local network only if you configure one.</string>
+	<!-- A plain ws:// node on your own network (a private IP, a .local or dotless name): Apple's key for local
+	     networks only; public traffic keeps App Transport Security in full (audit 2026-12-10-5 M13). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NFCReaderUsageDescription</key>
 	<string>K uses NFC to save and restore an encrypted backup of your seed phrase on your smart card.</string>
 	<!-- KaChat-NFC's applet first, then the card manager, which only tells a card that hasn't been
@@ -102,10 +109,21 @@
 			</array>
 		</dict>
 	</array>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>KaChat</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>K Digital Freedom</string>
+		</dict>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
-		<true/>
+		<false/>
 		<key>UISceneConfigurations</key>
 		<dict>
 			<key>UIWindowSceneSessionRoleApplication</key>

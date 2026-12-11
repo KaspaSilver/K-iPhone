@@ -77,6 +77,13 @@ struct KasiaTransactionBuilder {
             lock.unlock()
         }
 
+        /// The signed-in account's saved marks, in place of the last account's (audit 2026-12-10-6 MO5).
+        static func replaceAll(with marks: [String: Date]) {
+            lock.lock()
+            expirations = marks
+            lock.unlock()
+        }
+
         /// The largest of `utxos` an unknown-outcome send spent, as "txid:index"; nil when none.
         static func leading(in utxos: [UTXO]) -> String? {
             lock.lock()

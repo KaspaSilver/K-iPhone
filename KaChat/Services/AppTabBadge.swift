@@ -18,8 +18,7 @@ enum AppTabBadge {
         // A name of yours expired and is in grace (owner, 2026-11-27): a red dot until it's
         // renewed or lapses, so the renewal isn't missed.
         case .wallet: return KachatExpiredNamesModel.shared.expired.count
-        // what the tabs inside it hold, so moving one there never hides its badge
-        case .hub: return DockLayout.shared.visibleHub.reduce(0) { $0 + unreadCount(for: $1) }
+        // Kaspa Hub's sections hold no badge of their own (the dock is fixed), so Kaspa Hub has none (audit 2026-12-10-2 L16)
         default: return 0
         }
     }

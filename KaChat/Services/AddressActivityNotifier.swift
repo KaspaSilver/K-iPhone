@@ -642,12 +642,12 @@ final class AddressActivityNotifier: ObservableObject {
                 // dated when they happened (owner, 2026-11-25).
                 // An unknown block time counts as now, as `InAppBanner.isRecent` has it: it's
                 // that new (audit 2026-11-25 C10).
-                let isCurrent = InAppBanner.isRecent(blockTimeMs: Int64(blockTime))
+                let isCurrent = InAppBanner.isRecent(blockTimeMs: Int64(clamping: blockTime))
                 postReceiveNotification(
                     hits: [(address, toAddress)],
                     dedupeKey: tx.transactionId,
                     banner: rings && isCurrent && !pushWasTheNotice,
-                    happenedAtMs: blockTime > 0 ? Int64(blockTime) : nil
+                    happenedAtMs: blockTime > 0 ? Int64(clamping: blockTime) : nil
                 )
             }
         }
@@ -719,8 +719,8 @@ final class AddressActivityNotifier: ObservableObject {
             postReceiveNotification(
                 hits: [(address, toAddress)],
                 dedupeKey: txId,
-                banner: rings && InAppBanner.isRecent(blockTimeMs: Int64(blockTime)) && !pushWasTheNotice,
-                happenedAtMs: blockTime > 0 ? Int64(blockTime) : nil
+                banner: rings && InAppBanner.isRecent(blockTimeMs: Int64(clamping: blockTime)) && !pushWasTheNotice,
+                happenedAtMs: blockTime > 0 ? Int64(clamping: blockTime) : nil
             )
         }
         guard !unread.isEmpty else { return }

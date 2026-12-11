@@ -139,15 +139,19 @@ final class KaPostsScheduledStore: ObservableObject {
         let defaults = UserDefaults.standard
         var reminderIds: [String] = []
         if let data = defaults.data(forKey: storeKey),
-           let stored = try? JSONDecoder().decode([KaPostScheduledEntry].self, from: data) {
+           let stored = SavedList.decodeEach(KaPostScheduledEntry.self, from: data)?.items {
             reminderIds = stored.map { Self.reminderId($0.id) }
         }
         if loadedWallet == walletAddress {
             reminderIds += entries.map { Self.reminderId($0.id) }
             entries = []
+            unreadableEntries = []
+            unreadableReserved = []
             publishReserved()
         }
         defaults.removeObject(forKey: storeKey)
+        // and the copy set aside unreadable (audit 2026-12-10-5 L3)
+        defaults.removeObject(forKey: storeKey + "_unreadable")
         defaults.removeObject(forKey: "\(storeKey)_pending_cancels")
         defaults.removeObject(forKey: "\(storeKey)_lost_cancels")
         if !reminderIds.isEmpty {
@@ -160,18 +164,25 @@ final class KaPostsScheduledStore: ObservableObject {
         let address = WalletManager.shared.currentWallet?.publicAddress
         guard let key = scopedKey else {
             entries = []
+            unreadableEntries = []
+            unreadableReserved = []
             loadedWallet = nil
             publishReserved()
             return
         }
         if loadedWallet == address, !entries.isEmpty { return }
         loadedWallet = address
-        if let data = UserDefaults.standard.data(forKey: key),
-           let decoded = try? JSONDecoder().decode([KaPostScheduledEntry].self, from: data) {
-            entries = decoded.sorted { $0.notBefore < $1.notBefore }
+        // One entry at a time: an entry this build can't read is kept and written back, and its
+        // coins stay reserved; a blob that isn't a list is set aside, never written over (audit 2026-12-10-4 M1).
+        if let data = UserDefaults.standard.data(forKey: key) {
+            let saved = SavedList.read(KaPostScheduledEntry.self, from: data, key: key)
+            entries = saved.items.sorted { $0.notBefore < $1.notBefore }
+            unreadableEntries = saved.unreadable
         } else {
             entries = []
+            unreadableEntries = []
         }
+        unreadableReserved = Self.reservedOutpoints(inUnreadable: unreadableEntries)
         publishReserved()
         // Posts off (owner, 2026-12-01): an account signed in with Posts off has its scheduled
         // posts cancelled and deleted too.
@@ -182,14 +193,31 @@ final class KaPostsScheduledStore: ObservableObject {
 
     private func persist() {
         guard let key = loadedKey else { return }
-        if let data = try? JSONEncoder().encode(entries) {
-            UserDefaults.standard.set(data, forKey: key)
-        }
+        SavedList.save(entries, keeping: unreadableEntries, key: key)
         publishReserved()
     }
 
+    /// Saved entries of the loaded wallet this build couldn't read, written back unchanged (audit 2026-12-10-4 M1).
+    private var unreadableEntries: [Data] = []
+    /// The coins those entries hold, kept out of other spends while they read as scheduled.
+    private var unreadableReserved: Set<String> = []
+
+    /// "txid:index" of every coin an unreadable entry still holds: its `spentOutpoints` while its
+    /// status is scheduled (or missing), read from the raw JSON (audit 2026-12-10-4 M1).
+    private static func reservedOutpoints(inUnreadable raw: [Data]) -> Set<String> {
+        var out = Set<String>()
+        for data in raw {
+            guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { continue }
+            let status = object["status"] as? String
+            guard status == nil || status == KaPostScheduledEntry.Status.scheduled.rawValue,
+                  let outpoints = object["spentOutpoints"] as? [String] else { continue }
+            out.formUnion(outpoints)
+        }
+        return out
+    }
+
     private func publishReserved() {
-        let reserved = Set(entries.filter { $0.status == .scheduled }.flatMap(\.spentOutpoints))
+        let reserved = Set(entries.filter { $0.status == .scheduled }.flatMap(\.spentOutpoints)).union(unreadableReserved)
         Self.reservedLock.lock()
         Self.reservedSnapshot = reserved
         Self.reservedLock.unlock()
@@ -326,10 +354,12 @@ final class KaPostsScheduledStore: ObservableObject {
         let storeKey = key(forWallet: wallet)
         let defaults = UserDefaults.standard
         guard let data = defaults.data(forKey: storeKey),
-              var stored = try? JSONDecoder().decode([KaPostScheduledEntry].self, from: data) else { return }
+              let saved = SavedList.decodeEach(KaPostScheduledEntry.self, from: data) else { return }
+        var stored = saved.items
         let before = stored.count
         stored.removeAll { $0.id == id }
-        guard stored.count != before, let encoded = try? JSONEncoder().encode(stored) else { return }
+        // unreadable entries are written back as they were (audit 2026-12-10-4 M1)
+        guard stored.count != before, let encoded = SavedList.encodeEach(stored, keeping: saved.unreadable) else { return }
         defaults.set(encoded, forKey: storeKey)
     }
 

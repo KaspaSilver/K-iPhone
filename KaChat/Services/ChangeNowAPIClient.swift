@@ -82,15 +82,46 @@ enum ChangeNowError: LocalizedError {
     case noKey
     case httpError(Int, String)
 
+    /// A translated sentence, never ChangeNOW's raw answer: that is logged where it's thrown
+    /// (audit 2026-12-10-5 M11).
     var errorDescription: String? {
         switch self {
         case .invalidURL:
-            return "Invalid ChangeNOW request URL."
+            return AppLocalization.string("K couldn't build the request to ChangeNOW.")
         case .noKey:
             return AppLocalization.string("ChangeNOW swaps aren't available in this build.")
         case .httpError(let code, let body):
-            return body.isEmpty ? "ChangeNOW error (\(code))." : "ChangeNOW error (\(code)): \(body)"
+            return AppLocalization.string(Self.sentenceKey(status: code, body: body))
         }
+    }
+
+    /// ChangeNOW's `error` field ("pair_is_inactive", "out_of_range"...), when its answer has one.
+    static func errorField(_ body: String) -> String? {
+        guard let answer = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any] else { return nil }
+        return (answer["error"] as? String)?.lowercased()
+    }
+
+    /// Which sentence a status and answer get: too many requests, down for now, a pair it doesn't
+    /// offer, an amount out of range, an address it refused, or a generic one.
+    private static func sentenceKey(status: Int, body: String) -> String {
+        let field = errorField(body) ?? ""
+        if status == 429 || field.contains("rate_limit") || field.contains("too_many") {
+            return "ChangeNOW is getting too many requests right now. Try again in a minute."
+        }
+        if status < 0 || status >= 500 {
+            return "ChangeNOW is unavailable for the moment. Try again in a few minutes."
+        }
+        if field.contains("pair") || field.contains("inactive") || field.contains("not_supported") {
+            return "ChangeNOW doesn't offer this pair right now. Try another coin."
+        }
+        if field.contains("range") || field.contains("too_small") || field.contains("too_low")
+            || field.contains("too_high") || field.contains("exceeded") || field.contains("amount") {
+            return "This amount is outside what ChangeNOW accepts for this pair. Try a different amount."
+        }
+        if field.contains("address") {
+            return "ChangeNOW says this address isn't valid for this coin. Check it and try again."
+        }
+        return "ChangeNOW couldn't do this right now. Try again in a moment."
     }
 }
 
@@ -140,6 +171,8 @@ final class ChangeNowAPIClient {
             // ChangeNOW's 4xx responses carry the real reason in the JSON body — a bare
             // "HTTP 400" tells the user nothing actionable.
             let bodyText = String(data: data, encoding: .utf8) ?? ""
+            // logged, never shown: the screen says a translated sentence (audit 2026-12-10-5 M11)
+            AppLog.log("[ChangeNOW] %@ answered %d: %@", request.url?.path ?? "?", http.statusCode, String(bodyText.prefix(300)))
             throw ChangeNowError.httpError(http.statusCode, String(bodyText.prefix(300)))
         }
         return try JSONDecoder().decode(T.self, from: data)

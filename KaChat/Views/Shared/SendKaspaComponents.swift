@@ -7,12 +7,13 @@ import UIKit
 // Max), the fee and balance, the fee speed and coin control, and a slide-to-send button.
 
 /// The frosted card the Send Kaspa pieces sit on.
+/// Its edge is `KPalette.hairline`, seen on white pages too (audit 2026-12-10-2 M10).
 func sendKaspaGlass(cornerRadius: CGFloat) -> some View {
     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         .fill(.regularMaterial)
         .overlay(
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                .stroke(KPalette.hairline, lineWidth: 0.8)
         )
 }
 
@@ -241,6 +242,9 @@ struct KaspaAmountEntry: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Switch between Kaspa and your currency"))
+                    // no amount typed in your currency on an old price (audit 2026-12-10-5 M8)
+                    .disabled(priceModel.priceIsStale)
+                    .opacity(priceModel.priceIsStale ? 0.4 : 1)
                 }
 
                 if showsMax {
@@ -263,7 +267,11 @@ struct KaspaAmountEntry: View {
                 .opacity(maxEnabled ? 1 : 0.5)
                 }
             }
+            if priceModel.priceIsStale, price != nil {
+                StalePriceNote()
+            }
         }
+        .modifier(StalePriceFiatGuard(fiatAmountState: fiatAmountState, priceModel: priceModel))
         .onAppear {
             guard focusOnAppear else { return }
             // The field doesn't exist yet on the tap that presented the screen.
@@ -397,7 +405,7 @@ struct SendFeeControls: View {
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .lineLimit(1)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -578,7 +586,7 @@ struct SendStepHeader: View {
             HStack {
                 if let onBack {
                     Button(action: onBack) {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.body.weight(.semibold))
                             .foregroundColor(.accentColor)
                             .frame(width: 40, height: 40)
@@ -752,7 +760,7 @@ struct SendSlimHeader: View {
             HStack {
                 if let onBack {
                     Button(action: onBack) {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.subheadline.weight(.semibold))
                             .foregroundColor(.accentColor)
                             .frame(width: 30, height: 30)
@@ -1098,6 +1106,38 @@ struct SendFeeEditorScreen: View {
     }
 }
 
+/// "The price is out of date.", under an amount entry while the KAS price is over 15 minutes old
+/// (audit 2026-12-10-5 M8).
+struct StalePriceNote: View {
+    var body: some View {
+        Text("The price is out of date.")
+            .font(.caption)
+            .foregroundColor(.orange)
+            .multilineTextAlignment(.center)
+            .padding(.top, 4)
+    }
+}
+
+/// While the KAS price is stale, an amount entry is in KAS: one typed in your currency goes back
+/// to the KAS it holds, and the switch is off (audit 2026-12-10-5 M8: a fiat amount was sent at a
+/// price of any age).
+@MainActor
+struct StalePriceFiatGuard: ViewModifier {
+    @ObservedObject var fiatAmountState: KaspaFiatAmountState
+    @ObservedObject var priceModel: KasPriceModel
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { backToKasIfStale() }
+            .onChange(of: priceModel.priceIsStale) { _ in backToKasIfStale() }
+    }
+
+    private func backToKasIfStale() {
+        guard priceModel.priceIsStale, fiatAmountState.isFiatMode else { return }
+        fiatAmountState.toggleMode(priceInCurrency: priceModel.currentPriceUsd)
+    }
+}
+
 /// The amount on a send's amount step, typed on the app's own number pad (`KaspaKeypad`), so no
 /// system keyboard comes up: the big amount and its unit, the KAS / your-currency switch and
 /// Max, then the keys. Hands the screen the KAS amount text after every key, like
@@ -1149,6 +1189,9 @@ struct KaspaKeypadAmountEntry: View {
                 .minimumScaleFactor(0.8)
                 .padding(.top, compact ? 2 : 10)
                 .padding(.horizontal, 20)
+            if priceModel.priceIsStale, price != nil {
+                StalePriceNote()
+            }
             Spacer(minLength: compact ? 4 : 8)
             KaspaKeypad(compact: compact) { key in
                 let text = KaspaKeypad.applying(key, to: fiatAmountState.displayText,
@@ -1162,6 +1205,7 @@ struct KaspaKeypadAmountEntry: View {
             }
             .padding(.horizontal, compact ? 8 : 12)
         }
+        .modifier(StalePriceFiatGuard(fiatAmountState: fiatAmountState, priceModel: priceModel))
     }
 
     /// The KAS / your-currency switch and Max.
@@ -1194,6 +1238,9 @@ struct KaspaKeypadAmountEntry: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text("Switch between Kaspa and your currency"))
+                    // no amount typed in your currency on an old price (audit 2026-12-10-5 M8)
+                    .disabled(priceModel.priceIsStale)
+                    .opacity(priceModel.priceIsStale ? 0.4 : 1)
                 }
     }
 
@@ -1292,6 +1339,9 @@ struct KaspaKeypad: View {
                 }
             }
         }
+        // a number pad keeps its layout in every language, delete at the right as on a phone's
+        // own pad (audit 2026-12-10-3 L10)
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     private func keyButton(_ key: Key) -> some View {
@@ -1389,6 +1439,8 @@ struct SendActionButton: View {
 
     @State private var offset: CGFloat = 0
     @State private var reachedEnd = false
+    /// K's language's direction, for the title; the slider itself always runs left to right.
+    @Environment(\.layoutDirection) private var appDirection
     private let height: CGFloat = 56
     private let inset: CGFloat = 4
 
@@ -1430,6 +1482,7 @@ struct SendActionButton: View {
             ZStack(alignment: .leading) {
                 track(progress: progress, knob: knob)
                 label
+                    .environment(\.layoutDirection, appDirection)
                     .opacity(isBusy ? 1 : Double(1 - progress))
                     .frame(maxWidth: .infinity)
                 if !isBusy {
@@ -1473,6 +1526,9 @@ struct SendActionButton: View {
                         )
                 }
             }
+            // The knob's offset and the drag's width are one direction: a slider mirrored in
+            // Arabic, Persian or Hebrew mixed the two (audit 2026-12-10-3 L10).
+            .environment(\.layoutDirection, .leftToRight)
         }
     }
 
@@ -2520,7 +2576,7 @@ struct OwnAddressList: View {
                     .fill(Color(uiColor: .tertiarySystemFill))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                            .stroke(KPalette.hairline, lineWidth: 0.8)
                     )
             )
             .overlay(

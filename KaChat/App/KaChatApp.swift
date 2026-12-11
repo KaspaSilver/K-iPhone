@@ -61,6 +61,8 @@ struct KaChatApp: App {
         // The Appearance setting on every window from the first one on, not from the first
         // screen's onAppear (see `WindowAppearance`).
         WindowAppearance.install(AppSettings.load().appearance)
+        // K's language's direction on every UIKit window from the first one on (audit 2026-12-10-3 M7)
+        WindowAppearance.setLanguage(AppSettings.load().language)
     }
 
     var body: some Scene {
@@ -74,6 +76,10 @@ struct KaChatApp: App {
                 .environmentObject(groupChatService)
                 .onAppear {
                     ChatService.shared.settingsViewModel = settingsViewModel
+                    // the same handler for screens presented outside this view (`TopSheet`, `PanelQuestionLayer`) and
+                    // for `openAnywhere`'s own schemes (audit 2026-12-10-7 Links)
+                    KaChatLinkRouter.rootOpenURL = OpenURLAction { url in openURLInApp(url) }
+                    KaChatLinkRouter.handleOwnLink = { url in handleIncomingURL(url) }
                     applyWindowAppearanceOverride()
                     if #available(iOS 16.0, macCatalyst 16.0, *) {
                         KaChatShortcutsProvider.updateAppShortcutParameters()
@@ -88,6 +94,9 @@ struct KaChatApp: App {
                 .onOpenURL { url in
                     handleIncomingURL(url)
                 }
+                // Every `openURL` in K's views (a `Link`, a "View in Explorer"): K's own links and Kasshi open here,
+                // never through iOS, where another app could claim `kachat:` (S-L3); the rest as before.
+                .environment(\.openURL, OpenURLAction { url in openURLInApp(url) })
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     // Universal links (https://share.kdigitalfreedom.app/u/<address>) - same router.
                     if let url = activity.webpageURL {
@@ -101,6 +110,11 @@ struct KaChatApp: App {
                     applyWindowAppearanceOverride()
                 }
                 .environment(\.locale, settingsViewModel.settings.language.locale ?? .autoupdatingCurrent)
+                // Arabic, Persian and Hebrew lay out right to left at once, not after a relaunch (audit 2026-12-10-3 M7)
+                .environment(\.layoutDirection, settingsViewModel.settings.language.layoutDirection)
+                .onChange(of: settingsViewModel.settings.language) { language in
+                    WindowAppearance.setLanguage(language)
+                }
         }
         .onChange(of: scenePhase) { newPhase in
             handleScenePhaseChange(to: newPhase)
@@ -128,10 +142,12 @@ struct KaChatApp: App {
         var queue: [UIViewController] = [root]
         while let controller = queue.popLast() {
             if let tabs = controller as? UITabBarController {
-                let appearance = UITabBarAppearance()
-                appearance.configureWithDefaultBackground()
-                tabs.tabBar.standardAppearance = appearance
-                tabs.tabBar.scrollEdgeAppearance = appearance
+                // Copies of the bar's own appearances, put back: a repaint without changing its style (a default
+                // background replaced the dock's look until the next sign-in, audit 2026-12-10-2 L14).
+                let standard = tabs.tabBar.standardAppearance.copy()
+                let scrollEdge = tabs.tabBar.scrollEdgeAppearance?.copy()
+                tabs.tabBar.standardAppearance = standard
+                tabs.tabBar.scrollEdgeAppearance = scrollEdge
                 tabs.tabBar.setNeedsLayout()
                 tabs.tabBar.layoutIfNeeded()
             }
@@ -183,7 +199,6 @@ struct KaChatApp: App {
             NodePoolService.shared.enterBackground(pushMode: pushMode)
             // Flush any pending read status updates to the store before backgrounding
             appDelegate.beginBackgroundFlushIfNeeded()
-            ReadStatusSyncManager.shared.flushPendingUpdates()
             // And the messages themselves: a debounced save could otherwise die with the app.
             ChatService.shared.flushMessageStoreForBackground()
             // Flush a debounced chat-list snapshot write now too, rather than leaving it for a
@@ -304,11 +319,6 @@ struct KaChatApp: App {
                     }
                     // Run catch-up sync with push-reliability gating.
                     await ChatService.shared.maybeRunCatchUpSync(trigger: .appActive)
-
-                    // One-time migration to per-device read markers (only when store is ready)
-                    if MessageStore.shared.isStoreLoaded && MessageStore.shared.currentWalletAddress != nil {
-                        ReadStatusSyncManager.shared.runMigrationIfNeeded()
-                    }
                 }
                 // Own-address receive catch-up: diff spending balances against the
                 // persisted baseline and notify for external receipts that landed while away
@@ -342,6 +352,24 @@ struct KaChatApp: App {
         @unknown default:
             break
         }
+    }
+
+    /// The root `openURL`: Kasshi in K's browser, K's own links in-process, the web and email to iOS, nothing else
+    /// (a profile's `shortcuts://` or `tel:` link stays inert, as `openAnywhere`; audit 2026-12-10-7 K1).
+    private func openURLInApp(_ url: URL) -> OpenURLAction.Result {
+        if KasshiRoute.open(url) { return .handled }
+        let scheme = url.scheme?.lowercased() ?? ""
+        // `kachat://share` is the share extension's alone, never content's (as `openAnywhere`)
+        if url.host?.lowercased() == "share", scheme == "kachat" { return .discarded }
+        if KaChatLinkRouter.ownSchemes.contains(scheme) || KaChatInternalLink.parse(url) != nil {
+            handleIncomingURL(url)
+            return .handled
+        }
+        guard KaChatLinkRouter.isSafeExternalLink(url) else {
+            AppLog.log("[Links] refused to open a %@ link", url.scheme ?? "schemeless")
+            return .discarded
+        }
+        return .systemAction
     }
 
     private func handleIncomingURL(_ url: URL) {
@@ -462,14 +490,24 @@ struct KaChatApp: App {
                     object: nil,
                     userInfo: ["contactAddress": share.contactAddress]
                 )
+                // Off the queue before anything is sent: a kill after the submit but before the removal sent it
+                // again on the next launch. The photo is read first, since removing the share deletes its file; a
+                // failure stages what didn't go in the composer below (audit 2026-12-10-3 L6).
+                let sharedImageData: Data? = share.image
+                    .flatMap { SharedDataManager.outboundShareImageFileURL(for: $0) }
+                    .flatMap { try? Data(contentsOf: $0) }
+                SharedDataManager.removeOutboundShare(id: share.id)
                 var textSent = false
                 do {
                     if !cleanedText.isEmpty {
                         try await chatService.sendMessage(to: contact, content: cleanedText)
                         textSent = true
                     }
-                    if let image = share.image {
-                        try await sendSharedImage(image, to: contact)
+                    if share.image != nil {
+                        guard let sharedImageData else {
+                            throw KasiaError.networkError("Could not locate shared image")
+                        }
+                        try await sendSharedImage(data: sharedImageData, to: contact)
                     }
                 } catch {
                     AppLog.log("[Share] Auto-send failed for %@: %@",
@@ -481,9 +519,7 @@ struct KaChatApp: App {
                     if !cleanedText.isEmpty && !textSent {
                         chatService.setDraft(cleanedText, for: share.contactAddress)
                     }
-                    if let image = share.image,
-                       let fileURL = SharedDataManager.outboundShareImageFileURL(for: image),
-                       let imageData = try? Data(contentsOf: fileURL) {
+                    if let imageData = sharedImageData {
                         chatService.stagePendingShareImage(imageData, for: share.contactAddress)
                     }
                     // The chat is already open from the post above, and only reads the composer
@@ -517,12 +553,7 @@ struct KaChatApp: App {
         }
     }
 
-    private func sendSharedImage(_ image: SharedOutboundShare.ImageAttachment, to contact: Contact) async throws {
-        guard let fileURL = SharedDataManager.outboundShareImageFileURL(for: image) else {
-            throw KasiaError.networkError("Could not locate shared image")
-        }
-
-        let imageData = try Data(contentsOf: fileURL)
+    private func sendSharedImage(data imageData: Data, to contact: Contact) async throws {
         guard let uiImage = UIImage(data: imageData) else {
             throw KasiaError.networkError("Shared image could not be decoded")
         }
@@ -625,11 +656,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         // in the App Group plist (see SharedDataManager.purgeLegacySharedSecretsIfPresent).
         SharedDataManager.purgeLegacySharedSecretsIfPresent()
 
-        // Warm up keyboard in background to avoid first-tap delay
-        // Delay slightly to ensure scene is ready (prevents "UIScene accessed before set" warning)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            Self.warmUpKeyboard()
-        }
+        // No keyboard warm-up: it showed and hid the real keyboard at every launch, background
+        // launches included (audit 2026-12-10-4 L7).
 
         return true
     }
@@ -708,33 +736,6 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         )
     }
 #endif
-
-    /// Pre-load keyboard to avoid first-use delay
-    private static func warmUpKeyboard() {
-        // Guard against accessing scene before it's ready
-        guard !UIApplication.shared.connectedScenes.isEmpty else {
-            return
-        }
-
-        let textField = UITextField()
-        textField.autocorrectionType = .no
-        textField.inputAssistantItem.leadingBarButtonGroups = []
-        textField.inputAssistantItem.trailingBarButtonGroups = []
-
-        // Add to window hierarchy temporarily
-        if let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-           let window = windowScene.windows.first {
-            textField.frame = CGRect(x: -100, y: -100, width: 10, height: 10)
-            window.addSubview(textField)
-            textField.becomeFirstResponder()
-
-            // Remove after brief delay
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-                textField.resignFirstResponder()
-                textField.removeFromSuperview()
-            }
-        }
-    }
 
     // Show notifications even when app is in foreground
     func userNotificationCenter(
@@ -1208,7 +1209,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
-        // A gift or invite of yours was opened, or a gift came home: the opener's chat, or Kaspa Hub > Covenants > Kaspa
+        // A gift or invite of yours was opened, or a gift came home: the opener's chat, or Wallet > Covenants > Kaspa
         // Gifts (audit 2026-12-05-2 M2: it fell through to the 1:1 branch below as a chat with "gifts").
         if threadIdentifier == "gifts" {
             // a gift or invite someone opened: their chat, where Accept or Reject is (owner, 2026-12-07); its row's id is
@@ -1264,7 +1265,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
             return
         }
 
-        // A send on hold that can leave, or one nobody started here: Kaspa Hub > Covenants (pending first, so a
+        // A send on hold that can leave, or one nobody started here: Wallet > Covenants (pending first, so a
         // cold start opens it once the tabs mount).
         if threadIdentifier == WaitingPeriodManager.threadId {
             Covenants.open()
@@ -1423,9 +1424,78 @@ class AppDelegate: UIResponder, UIApplicationDelegate, UNUserNotificationCenterD
         didReceiveRemoteNotification userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
     ) {
-        Task {
+        // iOS gives a push's wake about 30 s and cuts the app's background launches when it overstays: the work races a
+        // 25 s deadline inside a background task, the completion is called exactly once, and a push the deadline beat is
+        // queued for `processPendingMessages` (audit 2026-12-10-3 M13).
+        let wake = PushWakeCompletion(completionHandler, userInfo: userInfo)
+        wake.beginBackgroundTask()
+        let deadline = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: PushWakeCompletion.deadlineNanoseconds)
+            guard !Task.isCancelled, !wake.isDone else { return }
+            wake.queueForLater(because: "Wake deadline reached")
+            wake.finish(.failed)
+        }
+        Task { @MainActor in
             let handled = await PushNotificationManager.shared.handleRemoteNotification(userInfo)
-            completionHandler(handled ? .newData : .noData)
+            deadline.cancel()
+            wake.finish(handled ? .newData : .noData)
+        }
+    }
+}
+
+/// A push wake's completion and background task, each finished exactly once, whichever of the work, the deadline or
+/// iOS's expiration comes first (audit 2026-12-10-3 M13).
+@MainActor
+private final class PushWakeCompletion {
+    static let deadlineNanoseconds: UInt64 = 25_000_000_000
+
+    private var completion: ((UIBackgroundFetchResult) -> Void)?
+    private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+    private let userInfo: [AnyHashable: Any]
+
+    /// The push kinds `processPendingMessages` knows how to finish: 1:1 messages and payments, and groups (a catch-up)
+    /// (audit 2026-12-10-5 L7: every kind with a tx_id was queued as a 1:1 message).
+    private static let queueableTypes: Set<String> = ["contextual", "payment", "group_message", "group_control"]
+
+    init(_ completion: @escaping (UIBackgroundFetchResult) -> Void, userInfo: [AnyHashable: Any]) {
+        self.completion = completion
+        self.userInfo = userInfo
+    }
+
+    var isDone: Bool { completion == nil }
+
+    func beginBackgroundTask() {
+        backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "kachat.pushwake") {
+            // iOS calls this on the main thread. Its time ran out first: the push is owed too (L7)
+            MainActor.assumeIsolated {
+                if !self.isDone { self.queueForLater(because: "Wake time expired") }
+                self.finish(.failed)
+            }
+        }
+    }
+
+    /// Queues the push for the next `processPendingMessages`, as `handleRemoteNotificationOnce` would have filed it:
+    /// only the kinds that queue knows, only from this network, never this account's own sends (audit 2026-12-10-5 L7).
+    func queueForLater(because reason: String) {
+        guard let txId = userInfo["tx_id"] as? String, !txId.isEmpty,
+              let sender = userInfo["sender"] as? String,
+              let type = userInfo["type"] as? String,
+              Self.queueableTypes.contains(type),
+              NetworkType.isOnActiveNetwork(sender),
+              sender != WalletManager.shared.currentWallet?.publicAddress else { return }
+        AppLog.log("[Push] %@, queued for later: %@", reason, txId)
+        SharedDataManager.addPendingMessage(txId: txId, sender: sender, type: type)
+    }
+
+    func finish(_ result: UIBackgroundFetchResult) {
+        if let completion {
+            self.completion = nil
+            completion(result)
+        }
+        if backgroundTask != .invalid {
+            let task = backgroundTask
+            backgroundTask = .invalid
+            UIApplication.shared.endBackgroundTask(task)
         }
     }
 }
@@ -1453,7 +1523,7 @@ enum GiftRequestRoute {
     static var pending = false
 }
 
-/// Kaspa Gifts asked for (a gift or invite opened): Kaspa Hub > Covenants > Kaspa Gifts, opened once Covenants shows
+/// Kaspa Gifts asked for (a gift or invite opened): Wallet > Covenants > Kaspa Gifts, opened once Covenants shows
 /// (audit 2026-12-07-2 L14: it was pushed on Wallet, which no longer links to it).
 enum GiftsRoute {
     static var pending = false
@@ -1501,7 +1571,10 @@ enum TopSheet {
         host.modalPresentationStyle = .overFullScreen
         // K's language, as every window-level host (audit 2026-12-08-3 L25)
         host.rootView = AnyView(TopSheetLauncher(content: content.preferredColorScheme(AppSettings.load().appearance.colorScheme)
-            .environment(\.locale, AppLocalization.locale)) { [weak host] in
+            .environment(\.locale, AppLocalization.locale)
+            .environment(\.layoutDirection, AppSettings.load().language.layoutDirection)
+            // K's own links stay in K here too: this host doesn't inherit the root's (audit 2026-12-10-7 Links)
+            .environment(\.openURL, KaChatLinkRouter.rootOpenURL)) { [weak host] in
             host?.dismiss(animated: false)
         })
         top.present(host, animated: false)
@@ -1511,6 +1584,55 @@ enum TopSheet {
                   host.presentedViewController == nil else { return }
             host.dismiss(animated: false)
         }
+    }
+}
+
+/// The app's panel question (`panelQuestion`) asked from outside SwiftUI (a link handled in the app delegate): a clear
+/// layer over the top screen shows it and goes once it's answered or refused (audit 2026-12-10-4 L6). Cancel goes last:
+/// a tap outside picks it.
+enum PanelQuestionLayer {
+    @MainActor
+    static func present(title: String, note: String, choices: [FloatingActionMenu.Item], over top: UIViewController,
+                        tries: Int = 0) {
+        // a controller mid-transition refuses to present; wait for it, as `TopSheet` does
+        if top.isBeingPresented || top.isBeingDismissed || top.presentedViewController != nil || top.view.window == nil {
+            guard tries < 10 else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                guard let next = TopSheet.current() ?? top.view.window?.rootViewController ?? Optional(top) else { return }
+                present(title: title, note: note, choices: choices, over: next, tries: tries + 1)
+            }
+            return
+        }
+        let host = UIHostingController(rootView: AnyView(EmptyView()))
+        host.view.backgroundColor = .clear
+        host.modalPresentationStyle = .overFullScreen
+        host.rootView = AnyView(PanelQuestionLauncher(title: title, note: note, choices: choices) { [weak host] in
+            host?.dismiss(animated: false)
+        }
+        .preferredColorScheme(AppSettings.load().appearance.colorScheme)
+        .environment(\.locale, AppLocalization.locale)
+        .environment(\.layoutDirection, AppSettings.load().language.layoutDirection)
+        // the root's link handling, which this host doesn't inherit (audit 2026-12-10-7 Links)
+        .environment(\.openURL, KaChatLinkRouter.rootOpenURL))
+        top.present(host, animated: false)
+    }
+}
+
+private struct PanelQuestionLauncher: View {
+    let title: String
+    let note: String
+    let choices: [FloatingActionMenu.Item]
+    let onGone: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        Color.clear
+            .ignoresSafeArea()
+            .panelQuestion(title, note: note, isPresented: $shown, choices: choices)
+            // a runloop after the layer is up, so the panel animates in
+            .onAppear { DispatchQueue.main.async { shown = true } }
+            // answered, or refused because another panel is up: the layer goes
+            .onChange(of: shown) { up in if !up { onGone() } }
     }
 }
 
@@ -1554,7 +1676,7 @@ enum InvitesRoute {
     }
 }
 
-/// Kaspa Hub > Covenants, from a notification or a bell row (`route:covenants`).
+/// Wallet > Covenants, from a notification or a bell row (`route:covenants`).
 enum Covenants {
     static let bellTarget = "route:covenants"
 
@@ -1675,6 +1797,7 @@ enum PendingRoutes {
         OwnAddressRoute.pending = nil
         // the Explorer page, Message Requests and an arcade challenge left waiting (audit 2026-12-08-3 L27)
         ExplorerDeepLink.clearForSignOut()
+        KasshiRoute.clearForSignOut()
         GroupChatService.shared.pendingMessageRequestsOpen = false
         ArcadeLinkRouter.shared.challenge = nil
         PublicChatJumpRoute.pending = nil
@@ -1785,17 +1908,175 @@ enum OwnAddressRoute {
     static var pending: String?
 }
 
+/// A Kasshi link tapped anywhere in K (a chat, a post) opens Kasshi in K's own browser on that page, asking first which
+/// address signs in, so the person's wallet works there (owner, 2026-12-10). Never Safari. `KasshiSection`
+/// (KaspaHubView.swift) takes the page; `MainTabView` puts Kasshi on screen and takes its X back to the tab the link
+/// was tapped on.
+@MainActor
+enum KasshiRoute {
+    static let home = URL(string: "https://kasshi.io")!
+
+    /// The page a link asked for, until Kasshi takes it. Old after 30 s, so a route that never opened doesn't show up
+    /// later in Kaspa Hub's own Kasshi.
+    private static var pending: (url: URL, at: Date)?
+    /// The tab the last link was tapped on (nil: Kaspa Hub itself). Set by `MainTabView`.
+    static var returnTab: Int?
+    /// The Hub section the last link was tapped in (on Kaspa Hub): Kasshi's X opens it again, not the Hub's page
+    /// (audit 2026-12-10-7 Links). Set by `MainTabView`.
+    static var returnSection: AppTab?
+
+    /// The https page for a link to a site K's wallet bridge serves (`KaChatSiteWallet.isAllowed`: kasshi.io and its
+    /// subdomains, never "kasshi.io.evil.com"); nil for anything else. No user or password, no other port. An http
+    /// link (what a text detector makes of "kasshi.io/...") goes over https.
+    static func pageURL(for url: URL) -> URL? {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+              url.user == nil, url.password == nil,
+              let host = url.host?.lowercased(), !host.isEmpty,
+              KaChatSiteWallet.isAllowed(host: host) else { return nil }
+        if let port = url.port, port != (scheme == "https" ? 443 : 80) { return nil }
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        components.scheme = "https"
+        components.host = host
+        components.port = nil
+        return components.url
+    }
+
+    /// Opens Kasshi on the link's page; false when it isn't a Kasshi link.
+    @discardableResult
+    static func open(_ url: URL) -> Bool {
+        guard let page = pageURL(for: url) else { return false }
+        // nothing staged with no account signed in or while the Welcome Guide is to come: it would open later, out of
+        // nowhere (audit 2026-12-10-7 Links)
+        guard WalletManager.shared.currentWallet != nil, !WalletManager.shared.justCreatedNewWallet,
+              !WelcomeGuideView.isOnboardingRunPending else {
+            AppLog.log("[Links] a Kasshi link with no account ready: not opened")
+            return true
+        }
+        // a sheet that can't be closed (a send under way): Kasshi opens once it's over, never behind it (audit 2026-12-10-7
+        // Links, as other routes)
+        if keyRoot()?.presentedViewController != nil, !TabSheets.canClose {
+            TabSheets.whenFree("kasshiLink") { _ = open(page) }
+            return true
+        }
+        pending = (page, Date())
+        // another route in the meantime wins (as `ExplorerDeepLink.open`)
+        let tick = RouteTick.count
+        let go = {
+            guard RouteTick.count == tick else {
+                pending = nil
+                return
+            }
+            // a cold start (no tabs yet) opens Kasshi once they're up
+            PendingTabRoute.pending = .kasshi
+            NotificationCenter.default.post(name: .openKasshiLink, object: nil)
+        }
+        // Tapped in a sheet or over Posts (User Info, a post): those close first, or Kasshi opened behind them. Posts'
+        // screens close their own way (a composer keeps its text). A sheet that can't be swiped away stays.
+        guard keyRoot()?.presentedViewController != nil else {
+            go()
+            return true
+        }
+        KaPostsDeepLink.routeOut()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { dismissThenGo(go, tries: 0) }
+        return true
+    }
+
+    private static func keyRoot() -> UIViewController? {
+        UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+            .first?.rootViewController
+    }
+
+    /// Closes what's still up, then opens; waits out a dismissal already running, whose completion would be lost.
+    private static func dismissThenGo(_ go: @escaping () -> Void, tries: Int) {
+        let root = keyRoot()
+        if let dismissing = root?.presentedViewController, dismissing.isBeingDismissed, tries < 8 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { dismissThenGo(go, tries: tries + 1) }
+            return
+        }
+        if let root, root.presentedViewController != nil, TabSheets.canClose {
+            root.dismiss(animated: true) { go() }
+        } else {
+            go()
+        }
+    }
+
+    /// The waiting page, left in place.
+    static func peek() -> URL? {
+        guard let pending, Date().timeIntervalSince(pending.at) < 30 else { return nil }
+        return pending.url
+    }
+
+    /// The waiting page, taken.
+    static func take() -> URL? {
+        defer { pending = nil }
+        return peek()
+    }
+
+    /// Kasshi's X after a link opened it: back to where the link was tapped.
+    static func closeFromLink() {
+        NotificationCenter.default.post(name: .closeKasshiLink, object: nil)
+    }
+
+    /// Both on one of Kasshi's hosts the browser keeps to (its host or a subdomain, "www." aside).
+    static func sameSite(_ a: URL, _ b: URL) -> Bool {
+        guard var first = a.host?.lowercased(), let second = b.host?.lowercased() else { return false }
+        if first.hasPrefix("www.") { first = String(first.dropFirst(4)) }
+        return second == first || second.hasSuffix("." + first)
+    }
+
+    /// Log Out or a switch: nothing waits for the next account.
+    static func clearForSignOut() {
+        pending = nil
+        returnTab = nil
+        returnSection = nil
+    }
+}
+
+extension Notification.Name {
+    /// `KasshiRoute.open`: Kasshi on screen with the page, or the open Kasshi loads it.
+    static let openKasshiLink = Notification.Name("openKasshiLink")
+    /// `KasshiRoute.closeFromLink`: Kasshi closes back to the tab the link was tapped on.
+    static let closeKasshiLink = Notification.Name("closeKasshiLink")
+}
+
 /// The single place an already-validated `KaChatInternalLink` becomes navigation. Used by the
 /// system URL router (`KaChatApp.handleIncomingURL`, for links tapped outside the app) AND by
 /// the in-chat preview cards (`KaChatInternalLinkCardView`), so a link opens the same screen
 /// whichever way the user reached it - and never bounces out to Safari for an in-app target.
 enum KaChatLinkRouter {
+    /// K's own schemes, registered here (KaPost's, KaPay's and KaPlay's since they retired).
+    static let ownSchemes: Set<String> = ["kachat", "kaposts", "kapay", "kachatwallet", "kachatchess", "kachatarcade"]
+
+    /// The root view's `openURL` (`KaChatApp.openURLInApp`), set once it's up. A hosting controller presented outside
+    /// the root view (`TopSheet`, `PanelQuestionLayer`) doesn't inherit it and applies this one (audit 2026-12-10-7
+    /// Links). Until then: the web and email to iOS, nothing else.
+    static var rootOpenURL = OpenURLAction { url in KaChatLinkRouter.isSafeExternalLink(url) ? .systemAction : .discarded }
+
+    /// The root's `handleIncomingURL`, set with `rootOpenURL`: K's own other schemes (a bot or arcade challenge, a
+    /// pre-written post, the market) open the way a system link does.
+    static var handleOwnLink: ((URL) -> Void)?
+
     /// Any URL a user taps inside the app: one of K's links (`KaChatInternalLink`) goes straight to its profile or payment request; everything else leaves the
     /// app as usual. The one call every "Open" button should make.
     @MainActor
     static func openAnywhere(_ url: URL, fromChat: Bool = false) {
         if let link = KaChatInternalLink.parse(url) {
             open(link, fromChat: fromChat)
+            return
+        }
+        // Kasshi opens in K, signed in with the address picked (owner, 2026-12-10)
+        if KasshiRoute.open(url) { return }
+        // K Explorer's own links open here, never through iOS, where another app could claim `kachat:` (S-L3)
+        if let route = ExplorerDeepLink.route(from: url) {
+            ExplorerDeepLink.open(route)
+            return
+        }
+        // K's own other schemes, as the root handler takes them (a bot or arcade challenge, a pre-written post, the
+        // market), never `kachat://share`, which only the share extension sends (audit 2026-12-10-7 Links)
+        if let scheme = url.scheme?.lowercased(), ownSchemes.contains(scheme), let handleOwnLink,
+           !(scheme == "kachat" && url.host?.lowercased() == "share") {
+            handleOwnLink(url)
             return
         }
         guard isSafeExternalLink(url) else {
@@ -1982,12 +2263,17 @@ enum KaChatLinkRouter {
         if hasMixedScripts(normalized) {
             message += "\n\n" + AppLocalization.string("This name mixes letters from different alphabets, so it may be imitating another room.")
         }
-        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: AppLocalization.string("Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: AppLocalization.string("Join"), style: .default) { _ in
-            Task { @MainActor in onJoin() }
-        })
-        presenter.present(alert, animated: true)
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        PanelQuestionLayer.present(title: title, note: message, choices: [
+            // once the panel's layer has gone, so the room opens with nothing over it
+            .init(title: "Join", icon: "plus", action: {
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    onJoin()
+                }
+            }),
+            .init(title: "Cancel", icon: "xmark"),
+        ], over: presenter)
     }
 
     @MainActor
@@ -2078,7 +2364,7 @@ extension Notification.Name {
     static let openProfile = Notification.Name("openProfile")
     /// Wallet > Gift Requests (`GiftRequestRoute`).
     static let openGiftRequests = Notification.Name("openGiftRequests")
-    /// Kaspa Hub > Covenants > Kaspa Gifts (`GiftsRoute`).
+    /// Wallet > Covenants > Kaspa Gifts (`GiftsRoute`).
     static let openGifts = Notification.Name("openGifts")
     static let openInvites = Notification.Name("openInvites")
     /// A fresh address a screen shows was found used on chain and passed over (`purpose`, `index`): the screen asks again
@@ -2251,7 +2537,18 @@ enum RoomVoicePushBursts {
     /// The indexer's previews for a media envelope: "Voice message" for any file or audio today
     /// (a photo too), "Photo" once it tells photos apart (kachat-indexer
     /// docs/ROOM_VOICE_PART_PUSHES.md). Multi-part photos (`mediaPart`) burst the same way.
-    private static let mediaPreviews: Set<String> = ["Voice message", "Photo"]
+    private static let mediaPreviewKeys = ["Voice message", "Photo"]
+
+    /// The previews as the indexer sends them and as the extension rewrote them into K's language (audit 2026-12-10-3
+    /// L12: a non-English body never matched, so each part of a long voice note banner'd).
+    private static var mediaPreviews: Set<String> {
+        var previews = Set(mediaPreviewKeys)
+        for key in mediaPreviewKeys {
+            previews.insert(AppLocalization.string(key))
+            previews.insert(Bundle.main.localizedString(forKey: key, value: nil, table: nil))
+        }
+        return previews
+    }
 
     private struct Burst {
         var lastPush: Date
@@ -2321,11 +2618,46 @@ enum WindowAppearance {
         applyToAllWindows()
     }
 
+    /// The layout direction of K's language on UIKit (bars, sheets, system controls): SwiftUI gets it from
+    /// `\.layoutDirection` at the root, UIKit from each window, its root view and new views (audit 2026-12-10-3 M7).
+    /// System leaves the device's own direction.
+    private static var semantic: UISemanticContentAttribute = .unspecified
+
+    static func setLanguage(_ language: AppLanguage) {
+        let next: UISemanticContentAttribute = language == .system
+            ? .unspecified
+            : (language.isRTL ? .forceRightToLeft : .forceLeftToRight)
+        let changed = next != semantic
+        semantic = next
+        if changed || next != .unspecified { UIView.appearance().semanticContentAttribute = next }
+        applyToAllWindows()
+    }
+
+    private static func applyLayoutDirection(to window: UIWindow) {
+        if window.semanticContentAttribute != semantic { window.semanticContentAttribute = semantic }
+        if let rootView = window.rootViewController?.view, rootView.semanticContentAttribute != semantic {
+            rootView.semanticContentAttribute = semantic
+        }
+        if #available(iOS 17.0, *) {
+            switch semantic {
+            case .forceRightToLeft:
+                if window.traitOverrides.layoutDirection != .rightToLeft { window.traitOverrides.layoutDirection = .rightToLeft }
+            case .forceLeftToRight:
+                if window.traitOverrides.layoutDirection != .leftToRight { window.traitOverrides.layoutDirection = .leftToRight }
+            default:
+                if window.traitOverrides.contains(UITraitLayoutDirection.self) {
+                    window.traitOverrides.remove(UITraitLayoutDirection.self)
+                }
+            }
+        }
+    }
+
     private static func applyToAllWindows() {
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
             for window in windowScene.windows {
                 if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
+                applyLayoutDirection(to: window)
                 // A sheet already up keeps the style it was shown with: a Theme picked inside one (the sign-in screen's
                 // App Settings) left it in the old theme until it closed. Every presented sheet gets it too.
                 var presented = window.rootViewController?.presentedViewController

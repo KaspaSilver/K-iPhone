@@ -77,6 +77,9 @@ final class SharedDataManager {
         /// so the extension reads the message off chain itself to say what it is - and it needs
         /// to know which explorer API to ask, including on testnet or a custom host.
         static let kaspaRestAPIURL = "shared_kaspa_rest_api_url"
+        /// Whether pushes come from K's own push server: only then does the notification extension
+        /// name a 1:1 message's sender, which it can't check (audit 2026-12-10-6 S1).
+        static let pushServerIsBuiltIn = "shared_push_server_is_builtin"
         static let groupOwnTxIds = "shared_group_own_txids"
         static let ownPrimaryKNSDomain = "shared_own_kns_domain"
         // Message Requests (NO_HANDSHAKE_MESSAGING.md), for the notification extension.
@@ -317,11 +320,14 @@ final class SharedDataManager {
         // From the store, not from memory: every group's full history is no longer resident (see
         // `GroupStore.messageRows(forGroup:newestLimit:)`), and a list built from the windowed
         // arrays would drop older own messages - a reaction to one would then stop being flagged
-        // as personal in the push path. Fire-and-forget so the call sites stay synchronous.
-        Task {
-            let txIds = await GroupStore.shared.ownOutgoingTxIds(limit: 500)
-            setIfChanged(txIds, forKey: Keys.groupOwnTxIds)
-        }
+        // as personal in the push path. One coalesced read writes this list and the one by
+        // account (audit 2026-12-10-6 B1).
+        GroupChatService.syncOwnSendsForExtension()
+    }
+
+    /// Writes the list `GroupChatService.syncOwnSendsForExtension` read.
+    static func syncOwnGroupTxIdsForExtension(txIds: [String]) {
+        setIfChanged(txIds, forKey: Keys.groupOwnTxIds)
     }
 
     /// The extension once matched Android's `@{primaryKNSDomain}` mentions against the wallet's
@@ -355,6 +361,7 @@ final class SharedDataManager {
         setIfChanged(settings.incomingNotificationVibrationEnabled, forKey: Keys.incomingNotificationVibrationEnabled)
         setIfChanged(settings.verboseAPILogging, forKey: Keys.verboseAPILogging)
         setIfChanged(settings.kaspaRestAPIURL, forKey: Keys.kaspaRestAPIURL)
+        setIfChanged(isBuiltInPushServer(settings.pushIndexerURL), forKey: Keys.pushServerIsBuiltIn)
         // every activation: a language picked before the extensions read it reaches them too
         syncAppLanguageForExtensions(settings.language.appleLanguageCode)
         setIfChanged(settings.appearance.rawValue, forKey: Keys.appAppearance)
@@ -363,6 +370,36 @@ final class SharedDataManager {
             // encrypted-payload residue outlives the diagnostics session that recorded it.
             setIfChanged(nil, forKey: "last_push_payload")
         }
+    }
+
+    /// K's own push server, however it was typed: case, spaces, a trailing slash, http, https or
+    /// no scheme at all, and the scheme's default port written out (audit 2026-12-10-7 L).
+    static func isBuiltInPushServer(_ url: String) -> Bool {
+        /// "host:port/path", nil when it can't be read or carries a user, query or fragment.
+        func normalized(_ raw: String) -> String? {
+            var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { return nil }
+            let lowered = value.lowercased()
+            if !lowered.hasPrefix("http://") && !lowered.hasPrefix("https://") {
+                guard !value.contains("://") else { return nil }
+                value = "https://" + value
+            }
+            guard let components = URLComponents(string: value),
+                  let scheme = components.scheme?.lowercased(),
+                  let host = components.host?.lowercased(), !host.isEmpty,
+                  components.user == nil, components.password == nil,
+                  components.query == nil, components.fragment == nil else { return nil }
+            let defaultPort = scheme == "http" ? 80 : 443
+            let port = components.port ?? defaultPort
+            // http and https name the same server here; any other port is another server
+            let portPart = (port == 80 || port == 443) ? "" : ":\(port)"
+            var path = components.path
+            while path.hasSuffix("/") { path.removeLast() }
+            return host + portPart + path.lowercased()
+        }
+        guard let builtIn = normalized(AppSettings.defaultPushIndexerURL),
+              let typed = normalized(url) else { return false }
+        return typed == builtIn
     }
 
     /// Sync wallet address for notification extension (used to suppress outgoing pushes)
@@ -374,32 +411,6 @@ final class SharedDataManager {
         // loaded yet, and clearing then wiped what arrived while K was closed (audit 2026-12-01-2
         // L20). Log Out and an account switch clear it (`WalletManager.logout`), Delete Account
         // with `clearAllSharedData`; entries are stamped with their account besides.
-    }
-
-    /// Get contact by address (called from notification extension)
-    static func getContact(address: String) -> SharedContact? {
-        return sharedContactsForCurrentWallet().first { $0.address == address }
-    }
-
-    /// The shared contact list, but ONLY when it belongs to the wallet currently signed in.
-    ///
-    /// `shared_contacts` is one key holding whichever account synced last. That is fine while the
-    /// two stay in step, and wrong the moment they do not: an account switch that has not yet
-    /// re-synced, or a push arriving during one, leaves the extension naming a notification with
-    /// an alias from a DIFFERENT account - someone else's name on a stranger's message. Comparing
-    /// the stamp to the shared wallet address makes that impossible; a mismatch reads as "no
-    /// contacts", so the push falls back to the address, which is merely less friendly rather
-    /// than wrong.
-    private static func sharedContactsForCurrentWallet() -> [SharedContact] {
-        guard let data = sharedDefaults?.data(forKey: Keys.contacts),
-              let contacts = try? JSONDecoder().decode([SharedContact].self, from: data) else {
-            return []
-        }
-        let stamp = sharedDefaults?.string(forKey: Keys.contactsWallet)
-        let current = sharedDefaults?.string(forKey: Keys.walletAddress)
-        // Both absent is the signed-out case and matches; one absent does not.
-        guard stamp == current else { return [] }
-        return contacts
     }
 
     // MARK: - Shared Secrets
@@ -422,27 +433,54 @@ final class SharedDataManager {
     /// signed in now (the App Group's wallet address), so another account never processes it
     /// (audit 2026-12-01 L10).
     static func addPendingMessage(txId: String, sender: String, type: String? = nil) {
-        var pending = getPendingMessages()
-
-        // Avoid duplicates
-        guard !pending.contains(where: { $0.txId == txId }) else { return }
-
-        pending.append(SharedPendingMessage(
-            txId: txId,
-            sender: sender,
-            type: type,
-            timestamp: Int64(Date().timeIntervalSince1970 * 1000),
-            wallet: sharedDefaults?.string(forKey: Keys.walletAddress)?.lowercased()
-        ))
-
+        // The extension writes this key too: read raw right before writing, keep its entries as
+        // they are, and only add this one (audit 2026-12-10-4 L2).
+        var entries = rawList(forKey: Keys.pendingMessages)
+        guard !entries.contains(where: { ($0 as? [String: Any])?["txId"] as? String == txId }) else { return }
+        var entry: [String: Any] = [
+            "txId": txId,
+            "sender": sender,
+            "timestamp": NSNumber(value: Int64(Date().timeIntervalSince1970 * 1000))
+        ]
+        if let type { entry["type"] = type }
+        if let wallet = sharedDefaults?.string(forKey: Keys.walletAddress)?.lowercased() { entry["wallet"] = wallet }
+        entries.append(entry)
         // Keep only last 100 pending messages
-        if pending.count > 100 {
-            pending = Array(pending.suffix(100))
-        }
+        if entries.count > 100 { entries = Array(entries.suffix(100)) }
+        writeRawList(entries, forKey: Keys.pendingMessages)
+    }
 
-        if let data = try? JSONEncoder().encode(pending) {
-            sharedDefaults?.set(data, forKey: Keys.pendingMessages)
+    /// A JSON list in the App Group as written, read right now; [] when there's none or it isn't a list.
+    private static func rawList(forKey key: String) -> [Any] {
+        guard let data = sharedDefaults?.data(forKey: key),
+              let array = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return [] }
+        return array
+    }
+
+    private static func writeRawList(_ entries: [Any], forKey key: String) {
+        if entries.isEmpty {
+            sharedDefaults?.removeObject(forKey: key)
+        } else if let data = try? JSONSerialization.data(withJSONObject: entries) {
+            sharedDefaults?.set(data, forKey: key)
         }
+    }
+
+    /// Takes out of a JSON list in the App Group only the entries `drop` names, read right before
+    /// writing, so what the other process added meanwhile, and entries this build can't read,
+    /// stay as written (audit 2026-12-10-4 L2). Returns what was taken out.
+    @discardableResult
+    private static func removeRawEntries(forKey key: String, where drop: ([String: Any]) -> Bool) -> [[String: Any]] {
+        guard let data = sharedDefaults?.data(forKey: key),
+              let array = (try? JSONSerialization.jsonObject(with: data)) as? [Any] else { return [] }
+        var removed: [[String: Any]] = []
+        let kept = array.filter { element in
+            guard let entry = element as? [String: Any], drop(entry) else { return true }
+            removed.append(entry)
+            return false
+        }
+        guard !removed.isEmpty else { return [] }
+        writeRawList(kept, forKey: key)
+        return removed
     }
 
     /// Get all pending messages
@@ -489,11 +527,9 @@ final class SharedDataManager {
         }
     }
 
-    /// Remove a specific pending message by txId
+    /// Remove a specific pending message by txId: only that entry, from the list as it is now (audit 2026-12-10-4 L2)
     static func removePendingMessage(txId: String) {
-        let pending = getPendingMessages()
-        let filtered = pending.filter { $0.txId != txId }
-        setPendingMessages(filtered)
+        removeRawEntries(forKey: Keys.pendingMessages) { ($0["txId"] as? String) == txId }
     }
 
     // MARK: - Stored Messages (legacy: decrypted text an older extension kept; read once, removed)
@@ -538,34 +574,25 @@ final class SharedDataManager {
         return shares
     }
 
+    /// Only this share comes off the list, read right before writing: one the share extension
+    /// added meanwhile stays (audit 2026-12-10-4 L2).
     static func removeOutboundShare(id: String) {
-        let shares = getOutboundShares()
-        if let share = shares.first(where: { $0.id == id }) {
-            removeOutboundShareFiles(for: share)
-        }
-        let filtered = shares.filter { $0.id != id }
-        if filtered.isEmpty {
-            sharedDefaults?.removeObject(forKey: Keys.outboundShares)
-            return
-        }
-        if let data = try? JSONEncoder().encode(filtered) {
-            sharedDefaults?.set(data, forKey: Keys.outboundShares)
-        }
+        let removed = removeRawEntries(forKey: Keys.outboundShares) { ($0["id"] as? String) == id }
+        removed.compactMap(decodedShare).forEach(removeOutboundShareFiles)
     }
 
     static func pruneOutboundShares() {
         let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
-        let shares = getOutboundShares()
-        let filtered = shares.filter { nowMs - $0.createdAtMs <= SharedOutboundShare.maxAgeMs }
-        let expired = shares.filter { nowMs - $0.createdAtMs > SharedOutboundShare.maxAgeMs }
-        expired.forEach(removeOutboundShareFiles)
-        if filtered.isEmpty {
-            sharedDefaults?.removeObject(forKey: Keys.outboundShares)
-            return
+        let removed = removeRawEntries(forKey: Keys.outboundShares) { entry in
+            guard let created = (entry["createdAtMs"] as? NSNumber)?.int64Value else { return false }
+            return nowMs - created > SharedOutboundShare.maxAgeMs
         }
-        if let data = try? JSONEncoder().encode(filtered) {
-            sharedDefaults?.set(data, forKey: Keys.outboundShares)
-        }
+        removed.compactMap(decodedShare).forEach(removeOutboundShareFiles)
+    }
+
+    private static func decodedShare(_ entry: [String: Any]) -> SharedOutboundShare? {
+        guard let data = try? JSONSerialization.data(withJSONObject: entry) else { return nil }
+        return try? JSONDecoder().decode(SharedOutboundShare.self, from: data)
     }
 
     private static func removeOutboundShareFiles(for share: SharedOutboundShare) {
@@ -616,6 +643,9 @@ final class SharedDataManager {
                     "chat_local_posted_txids", "group_local_posted_txids", "kaposts_displayed_action_ids",
                     "last_push_payload", "last_push_sender", "last_push_tx_id", "last_push_type",
                     "last_push_decrypt_status",
+                    // left behind before (audit 2026-12-10-4 L3)
+                    "last_push_ts", "last_push_payload_len", "voice_part_banners",
+                    "shared_kaposts_hidden_actors", Keys.handledGroupInvites,
                     Keys.groupSilentNotifications, Keys.groupMentionsOnlyNotifications, Keys.kaPostsNotificationKinds,
                     "kachat_portfolio_widget_store"] {
             sharedDefaults?.removeObject(forKey: key)

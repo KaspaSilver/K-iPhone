@@ -50,6 +50,32 @@ private struct ShortcutIntentError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+/// Siri or a shortcut with K not running starts K in the background, and its intent runs before the account has
+/// loaded: contacts and chats were empty, so nobody was found (audit 2026-12-10-3 M16). Every intent and contact query
+/// waits for the account first, up to 10 s.
+enum ShortcutAccountReady {
+    private static let accountWait: TimeInterval = 10
+    /// Chats come from the store after the account; an account with none waits only this long for them.
+    private static let chatsWait: TimeInterval = 3
+
+    @MainActor
+    static func wait(forChats: Bool = false) async {
+        let deadline = Date().addingTimeInterval(accountWait)
+        let wallets = WalletManager.shared
+        // the contacts are loaded in the same step that sets the account (`WalletManager.loadWallet`)
+        while wallets.currentWallet == nil, Date() < deadline, !Task.isCancelled {
+            // signed out with nothing loading: no account is coming
+            if !wallets.isLoading, wallets.isLoggedOut { return }
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        guard forChats, wallets.currentWallet != nil else { return }
+        let chatsDeadline = min(deadline, Date().addingTimeInterval(chatsWait))
+        while ChatService.shared.conversations.isEmpty, Date() < chatsDeadline, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+    }
+}
+
 @available(iOS 16.0, macCatalyst 16.0, *)
 private enum KaChatShortcutHelpers {
     static func jsonString<T: Encodable>(for payload: T) -> String {
@@ -141,6 +167,7 @@ struct GetKaChatContactsIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
+        await ShortcutAccountReady.wait()  // M16
         let normalizedLimit = KaChatShortcutHelpers.normalizedLimit(limit)
         let query = searchText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
@@ -192,6 +219,7 @@ struct GetKaChatMessagesIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
+        await ShortcutAccountReady.wait(forChats: true)  // M16
         let normalizedLimit = KaChatShortcutHelpers.normalizedLimit(limit)
         let selectedAddress = contact?.id
         var payloads: [ShortcutMessagePayload] = []
@@ -269,6 +297,7 @@ struct SendKaChatMessageIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        await ShortcutAccountReady.wait()  // M16
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else {
             throw ShortcutIntentError(key: "Message is empty")
@@ -317,6 +346,7 @@ struct SendKaChatPaymentIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        await ShortcutAccountReady.wait()  // M16
         let amountSompi = try KaChatShortcutHelpers.parseSompi(from: amountKAS)
 
         // Match in-app guard from ChatDetailView.
@@ -336,6 +366,11 @@ struct SendKaChatPaymentIntent: AppIntent {
         var question = String(format: AppLocalization.string("Send %@ to %@?"), KaspaUnit.amount(amountSompi), recipient)
         if let estimate = try? await ChatService.shared.estimatePaymentFee(to: target, amountSompi: amountSompi, note: paymentNote) {
             question += " " + String(format: AppLocalization.string("Network fee: %@"), KaspaUnit.amount(estimate.total(extra: 0)))
+        }
+        // which account pays: with several on the phone, Siri runs whichever is signed in (audit 2026-12-10-3 M16)
+        if let account = WalletManager.shared.currentWallet?.alias.trimmingCharacters(in: .whitespacesAndNewlines),
+           !account.isEmpty {
+            question += "\n" + String(format: AppLocalization.string("From %@"), account)
         }
         if #available(iOS 18.0, *) {
             try await requestConfirmation(actionName: .send, dialog: IntentDialog(stringLiteral: question))
@@ -379,6 +414,7 @@ struct SendKaChatAudioIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        await ShortcutAccountReady.wait()  // M16
         let target = try KaChatShortcutHelpers.resolveContact(from: contact)
 
         let data = audioFile.data

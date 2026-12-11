@@ -31,9 +31,14 @@ struct PendingKNSReveal: Codable {
     var commitSeen: Bool? = nil
     /// Resumes that looked and found no commit coin, while it had never been seen.
     var emptyChecks: Int? = nil
-    /// A domain transfer's details, for its chat notice; nil for a profile update.
+    /// The reveal last submitted for this commit. The record stays until that reveal is accepted
+    /// (or the commit is seen gone twice): one that sits as an orphan or is evicted never lands,
+    /// and this record is the only redeem script (audit 2026-12-10-2 M2). Optional, so records
+    /// saved before it decode.
+    var revealTxId: String? = nil
+    /// A domain transfer's details, for its chat notice; nil for a profile update. (Its `assetId` was never read: dropped,
+    /// and records that carry it still decode, audit 2026-12-10-3 L17.)
     let domain: String?
-    let assetId: String?
     let recipientAddress: String?
 
     var context: KasiaTransactionBuilder.KNSCommitContext {
@@ -66,17 +71,26 @@ enum KNSRevealRecovery {
         "kachat_spending_kns_reveals_\(account)"
     }
 
-    private static func load(account: String) -> [PendingKNSReveal] {
-        guard let data = UserDefaults.standard.data(forKey: defaultsKey(account)),
-              let decoded = try? JSONDecoder().decode([PendingKNSReveal].self, from: data) else { return [] }
-        return decoded
+    /// Where `SavedList` sets aside a list it couldn't read; removed with the account (audit 2026-12-10-4 L3).
+    static func setAsideKey(_ account: String) -> String {
+        defaultsKey(account) + "_unreadable"
     }
 
+    /// Entry by entry: a record this build can't read no longer empties the list, which the next store removed with
+    /// the only copy of its redeem script (audit 2026-12-10-3 M1).
+    private static func load(account: String) -> [PendingKNSReveal] {
+        SavedList.load(PendingKNSReveal.self, key: defaultsKey(account))?.items ?? []
+    }
+
+    /// Records saved before that this build can't read are written back as they were, read again from what's saved
+    /// (audit 2026-12-10-3 M1).
     private static func store(_ reveals: [PendingKNSReveal], account: String) {
-        if reveals.isEmpty {
-            UserDefaults.standard.removeObject(forKey: defaultsKey(account))
-        } else if let data = try? JSONEncoder().encode(reveals) {
-            UserDefaults.standard.set(data, forKey: defaultsKey(account))
+        let key = defaultsKey(account)
+        let unreadable = SavedList.load(PendingKNSReveal.self, key: key)?.unreadable ?? []
+        if reveals.isEmpty && unreadable.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            SavedList.save(reveals, keeping: unreadable, key: key)
         }
     }
 
@@ -96,7 +110,7 @@ enum KNSRevealRecovery {
                 try? await Task.sleep(nanoseconds: UInt64(min(attempt * 2, 8)) * 1_000_000_000)
             }
             do {
-                return try await submitAllowingOrphan(revealTx)
+                return try await submitNoOrphan(revealTx)
             } catch let unknown as SendOutcomeUnknownError {
                 throw unknown
             } catch {
@@ -108,14 +122,10 @@ enum KNSRevealRecovery {
         throw lastError
     }
 
-    private static func submitAllowingOrphan(_ revealTx: KaspaRpcTransaction) async throws -> String {
-        do {
-            return try await NodePoolService.shared.submitTransaction(revealTx, allowOrphan: false).txId
-        } catch {
-            guard error.localizedDescription.lowercased().contains("orphan") else { throw error }
-            AppLog.log("[KNS_REVEAL] retry allowOrphan=true reason=%@", error.localizedDescription)
-            return try await NodePoolService.shared.submitTransaction(revealTx, allowOrphan: true).txId
-        }
+    /// Never into a node's orphan pool: the commit coin was just seen unspent, so a reveal of it is
+    /// never an orphan by right, and one parked there may never land (audit 2026-12-10-2 M2).
+    private static func submitNoOrphan(_ revealTx: KaspaRpcTransaction) async throws -> String {
+        try await NodePoolService.shared.submitTransaction(revealTx, allowOrphan: false, escalateOrphan: false).txId
     }
 
     /// Finishes this account's reveals left by an earlier run. Called when the app comes up and
@@ -155,6 +165,9 @@ enum KNSRevealRecovery {
             ownerKey = wallets.getPrivateKey()
         }
         guard let ownerKey else { return false }
+        // The node is read first: the record holds the only copy of the redeem script, so it goes only once a node no
+        // longer lists the commit unspent, two looks in a row, never on a REST "accepted" alone (a custom REST server's
+        // word) (audit 2026-12-10-6 MO2).
         do {
             let utxos = try await NodePoolService.shared.getUtxosByAddresses([reveal.commitAddress], allowRestFallback: false)
             guard utxos.contains(where: {
@@ -162,7 +175,12 @@ enum KNSRevealRecovery {
             }) else {
                 var counted = reveal
                 counted.emptyChecks = (reveal.emptyChecks ?? 0) + 1
-                if reveal.commitSeen == true {
+                // a reveal REST calls accepted counts as having seen the commit, but still needs the node's two empty looks
+                var revealAccepted = false
+                if reveal.commitSeen != true, let sent = reveal.revealTxId {
+                    revealAccepted = await KachatNamesRegistry.isAccepted(txId: sent)
+                }
+                if reveal.commitSeen == true || revealAccepted {
                     // Seen unspent before, gone now: spent, the reveal went through. The record
                     // is the only copy of the redeem script, so one lagging node's empty answer
                     // isn't enough: it takes two in a row.
@@ -190,6 +208,8 @@ enum KNSRevealRecovery {
                 seen.emptyChecks = 0
                 update(seen, account: account)
             }
+            // the reveal sent last time is still waiting in a mempool: nothing to send again (M2)
+            if let sent = reveal.revealTxId, await NodePoolService.shared.getMempoolEntry(txId: sent) != nil { return false }
             // the reveal's change lands here, so it has to be on the list first
             if let changeIndex = reveal.changeIndex {
                 await wallets.revealSpendingAddress(at: changeIndex, owner: account)
@@ -204,10 +224,14 @@ enum KNSRevealRecovery {
                 revealPriorityFeeSompi: reveal.revealPriorityFeeSompi
             )
             let revealTxId = try await submitRetrying(revealTx)
-            AppLog.log("[KNS_REVEAL] finished commit %@ with reveal %@", label, String(revealTxId.prefix(12)))
-            clear(commitTxId: reveal.commitTxId, account: account)
+            AppLog.log("[KNS_REVEAL] submitted reveal %@ for commit %@", String(revealTxId.prefix(12)), label)
             ChatService.shared.registerSuppressedPaymentTxIds([reveal.commitTxId, revealTxId], reason: "kns-reveal-resumed")
-            return true
+            // Kept with its reveal's id, never cleared on a submit: it goes once that reveal is
+            // accepted or the commit is seen spent twice, on a later look (audit 2026-12-10-2 M2).
+            var submitted = load(account: account).first { $0.commitTxId == reveal.commitTxId } ?? reveal
+            submitted.revealTxId = revealTxId
+            update(submitted, account: account)
+            return false
         } catch {
             AppLog.log("[KNS_REVEAL] could not finish commit %@: %@", label, error.localizedDescription)
             return false

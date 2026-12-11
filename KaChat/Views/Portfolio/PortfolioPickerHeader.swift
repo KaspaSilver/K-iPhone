@@ -184,23 +184,52 @@ struct PortfolioPickerHeader: View {
         onConfirm: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) -> some View {
-        NavigationStack {
-            Form {
-                TextField("Portfolio Name", text: text)
-            }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+        PortfolioNameSheet(title: title, text: text, confirmTitle: confirmTitle, onConfirm: onConfirm, onCancel: onCancel)
+    }
+}
+
+/// A portfolio's name in a half sheet as tall as it is (audit 2026-12-10-6 L9: a Form at a fixed
+/// height before): Cancel, the title and the confirm button over the field, an optional line under it.
+struct PortfolioNameSheet: View {
+    let title: LocalizedStringKey
+    @Binding var text: String
+    var footer: LocalizedStringKey? = nil
+    let confirmTitle: LocalizedStringKey
+    let onConfirm: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        let isEmpty = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack {
+                Text(title)
+                    .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 84)
+                HStack {
                     Button("Cancel", action: onCancel)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                    Spacer()
                     Button(confirmTitle, action: onConfirm)
-                        .disabled(text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .fontWeight(.semibold)
+                        .disabled(isEmpty)
                 }
+            }
+            .frame(minHeight: 44)
+            TextField("Portfolio Name", text: $text)
+                .textInputAutocapitalization(.words)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 48)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.secondarySystemBackground)))
+            if let footer {
+                Text(footer)
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .fittedSheetDetents(180, scrolls: false)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .fittedSheetDetents(150, scrolls: false)
     }
 }
 
@@ -426,7 +455,7 @@ private struct PortfolioCardView: View, Equatable {
                 .overlay(
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
                         .stroke(
-                            isMenuTarget || isActive ? Color.accentColor : Color.white.opacity(0.15),
+                            isMenuTarget || isActive ? Color.accentColor : KPalette.hairline,
                             lineWidth: isMenuTarget ? 2 : (isActive ? 1.5 : 0.8)
                         )
                 )

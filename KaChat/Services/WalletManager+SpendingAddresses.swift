@@ -1,6 +1,7 @@
 import Foundation
 import CryptoKit
 import P256K
+import UIKit
 
 /// Spending-chain address system: a second BIP44 *account* branch off the same wallet seed,
 /// distinct from the identity/chatting address's account (see `WalletManager.deriveKeysFromSeed`,
@@ -130,6 +131,49 @@ extension WalletManager {
         }
         if persistedMaxSpendingAddressIndex == nil, let maxIndex = wallet.maxSpendingAddressIndex {
             persistedMaxSpendingAddressIndex = maxIndex
+        }
+    }
+
+    /// The Welcome Guide's Chatting Address pick (`setChattingAddress`) moves the account to another
+    /// address of the same words. The spending chain is the words' own (m/44'/111111'/1'), but its
+    /// state is kept under the chatting address, so it is carried over: bounds, names, hidden,
+    /// handed-out and waiting slots, the Receive pointer, spent quantum marks and the derived
+    /// addresses. Copied, never moved or deleted: a key the new address already has is kept, the
+    /// chain ends take the larger, index sets are merged (audit 2026-12-10-2 M3).
+    func carrySpendingState(from previous: String, to current: String, previousWallet: Wallet?) async {
+        guard previous != current, let id = Bundle.main.bundleIdentifier else { return }
+        let defaults = UserDefaults.standard
+        let oldEnd = "_\(previous)"
+        // the list snapshot names the old chatting address; KNS reveals are signed by its key
+        let skipped = ["kachat_spending_entries_cache_", "kachat_spending_kns_reveals_"]
+        let domain = defaults.persistentDomain(forName: id) ?? [:]
+        for (key, value) in domain where key.hasPrefix("kachat_spending_") && key.hasSuffix(oldEnd)
+            && !skipped.contains(where: { key.hasPrefix($0) }) {
+            let newKey = String(key.dropLast(oldEnd.count)) + "_\(current)"
+            guard let existing = defaults.object(forKey: newKey) else {
+                defaults.set(value, forKey: newKey)
+                continue
+            }
+            if key.hasSuffix("maxIndex\(oldEnd)"), let old = value as? Int, let new = existing as? Int, old > new {
+                defaults.set(old, forKey: newKey)
+            } else if let old = value as? [Int], let new = existing as? [Int] {
+                defaults.set(Array(Set(old).union(new)), forKey: newKey)
+            } else if let old = value as? [String], let new = existing as? [String] {
+                defaults.set(Array(Set(old).union(new)), forKey: newKey)
+            }
+        }
+        if let from = spendingAddressCacheKey(owner: previous), let to = spendingAddressCacheKey(owner: current) {
+            DerivedAddressStore.copy(from, to: to)
+        }
+        RecentSpendingList.value = nil
+        // the new Wallet record has no chain bounds of its own yet
+        if currentWallet?.publicAddress == current {
+            let maxIndex = [previousWallet?.maxSpendingAddressIndex, currentWallet?.maxSpendingAddressIndex, persistedMaxSpendingAddressIndex]
+                .compactMap { $0 }.filter { !Self.isQuantumIndex($0) }.max()
+            let index = currentWallet?.spendingAddressIndex == nil ? (persistedSpendingAddressIndex ?? previousWallet?.spendingAddressIndex) : nil
+            if maxIndex != nil || index != nil {
+                await updateSpendingBounds(index: index, maxIndex: maxIndex)
+            }
         }
     }
 
@@ -422,6 +466,16 @@ extension WalletManager {
         return "\(base)_\(SettingsViewModel.loadSettings().networkType.rawValue)"
     }
 
+    /// Whether an address is this account's chatting address or one of its spending addresses
+    /// derived on this phone (hidden ones too), from memory only: for screens deciding whether a
+    /// coin event is theirs (audit 2026-12-10-2 M7).
+    func isOwnHotAddress(_ address: String) -> Bool {
+        let lowered = address.lowercased()
+        if currentWallet?.publicAddress.lowercased() == lowered { return true }
+        guard let key = spendingAddressCacheKey() else { return false }
+        return DerivedAddressStore.addresses(key).values.contains { $0.lowercased() == lowered }
+    }
+
     func spendingAddress(at index: Int) -> String? {
         guard index >= 0 else { return nil }
         let cacheKey = spendingAddressCacheKey()
@@ -448,21 +502,10 @@ extension WalletManager {
             guard let chain = quantumChainKey() else { return nil }
             return deriveChildKey(from: chain, index: UInt32(index - Self.quantumIndexBase)).key
         }
-        guard let seedPhrase = try? getSeedPhrase() else { return nil }
-        guard var seed = BIP39.shared.mnemonicToSeed(seedPhrase.phrase, passphrase: seedPhrase.passphrase ?? "") else { return nil }
-        defer { seed.zeroOut() }
-
-        let masterKey = deriveMasterKey(from: seed)
-        let purpose = deriveChildKey(from: masterKey, index: 44 | 0x80000000)
-        let coinType = deriveChildKey(from: purpose, index: 111111 | 0x80000000)
-        let account = deriveChildKey(from: coinType, index: 1 | 0x80000000) // separate account branch, not the identity's account 0
-        let change = deriveChildKey(from: account, index: 0) // external/receive chain, same as identity's own chain
-        let addressIndex = deriveChildKey(from: change, index: UInt32(index))
-        return addressIndex.key
-    }
-
-    func currentSpendingAddress() -> String? {
-        spendingAddress(at: currentSpendingAddressIndex)
+        // m/44'/111111'/1'/0 (a separate account branch, not the identity's account 0), held a minute
+        // (`DerivedNodeCache`): each call redid the Keychain unwrap and PBKDF2 (audit 2026-12-10-2 L11)
+        guard let change = spendingChangeKey() else { return nil }
+        return deriveChildKey(from: change, index: UInt32(index)).key
     }
 
     /// Derives the shared "change" node (m/44'/111111'/1'/0) once, for reuse across every index
@@ -473,6 +516,14 @@ extension WalletManager {
     /// of those once per address - Manage Addresses' load time scaled with the number of revealed
     /// addresses for no reason, since only the final per-index derivation actually differs.
     private func spendingChangeKey() -> (key: Data, chainCode: Data)? {
+        guard let owner = currentWallet?.publicAddress else { return nil }
+        if let held = DerivedNodeCache.node(.spending, owner: owner) { return held }
+        guard let node = deriveSpendingChangeKey() else { return nil }
+        DerivedNodeCache.keep(node, .spending, owner: owner)
+        return node
+    }
+
+    private func deriveSpendingChangeKey() -> (key: Data, chainCode: Data)? {
         guard let seedPhrase = try? getSeedPhrase() else { return nil }
         guard var seed = BIP39.shared.mnemonicToSeed(seedPhrase.phrase, passphrase: seedPhrase.passphrase ?? "") else { return nil }
         defer { seed.zeroOut() }
@@ -493,6 +544,14 @@ extension WalletManager {
     /// The quantum chain node (m/22'/111111'/0'/0), one seed decrypt per call like
     /// `spendingChangeKey()`.
     private func quantumChainKey() -> (key: Data, chainCode: Data)? {
+        guard let owner = currentWallet?.publicAddress else { return nil }
+        if let held = DerivedNodeCache.node(.quantum, owner: owner) { return held }
+        guard let node = deriveQuantumChainKey() else { return nil }
+        DerivedNodeCache.keep(node, .quantum, owner: owner)
+        return node
+    }
+
+    private func deriveQuantumChainKey() -> (key: Data, chainCode: Data)? {
         guard let seedPhrase = try? getSeedPhrase() else { return nil }
         guard var seed = BIP39.shared.mnemonicToSeed(seedPhrase.phrase, passphrase: seedPhrase.passphrase ?? "") else { return nil }
         defer { seed.zeroOut() }
@@ -609,24 +668,14 @@ extension WalletManager {
         return index
     }
 
-    /// One past every quantum slot ever revealed, in public index space - where a spend's
-    /// change goes (fresh and hidden-keyed, whatever chain the spend came from).
-    /// `nextFreshQuantumIndex()`, checked on chain first (IOS-101): the chain's end on this
-    /// phone can sit below slots used elsewhere (another device, a restore that ran before the
-    /// sweep looked far enough). While the REST server says the slot has history it is skipped
-    /// and the end raised, up to 20 times; a check that can't be answered takes the slot as is,
-    /// so an unreachable server never blocks a send.
-    func verifiedFreshQuantumIndex() async -> Int {
-        guard let owner = currentWallet?.publicAddress else { return nextFreshQuantumIndex() }
-        return await verifiedFreshQuantumIndex(owner: owner, chainKey: quantumChainKey())
-    }
-
     /// A fresh quantum slot AND its address, both from the account active when this was called -
     /// for change outputs, whose address must come from the same account the probe checked
     /// (IOS-109). A spend that started on that account keeps its change there even if another
     /// account is active by the time the probe returns. nil when the seed is unavailable.
+    /// nil too when a slot's used-check couldn't be read: a payment request never hands out a slot it couldn't check
+    /// (audit 2026-12-10-4 L5).
     func verifiedFreshQuantumSlot() async -> (index: Int, address: String)? {
-        await verifiedFreshQuantumSlot(skippingHandedOut: false, holdAsChange: false)
+        await verifiedFreshQuantumSlot(skippingHandedOut: false, holdAsChange: false, unknownIsTaken: true)
     }
 
     /// The probe awaits, and meanwhile a payment request (`reserveFreshSpendingAddresses`) or
@@ -635,11 +684,13 @@ extension WalletManager {
     /// and for a change claim not handed out this run (a request's preview) - and the next one
     /// is probed when it was taken. A change claim is held in flight in the same step as that
     /// check, with no await between them.
-    private func verifiedFreshQuantumSlot(skippingHandedOut: Bool, holdAsChange: Bool) async -> (index: Int, address: String)? {
+    private func verifiedFreshQuantumSlot(skippingHandedOut: Bool, holdAsChange: Bool,
+                                          unknownIsTaken: Bool = false) async -> (index: Int, address: String)? {
         guard let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey() else { return nil }
         var atLeast = 0
         for _ in 0..<20 {
-            let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast)
+            guard let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast,
+                                                              unknownIsTaken: unknownIsTaken) else { return nil }
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return nil }
             let key = Self.handedOutKey(owner: owner, index: index)
             if index < nextFreshQuantumIndex(owner: owner)
@@ -715,12 +766,21 @@ extension WalletManager {
     /// account's chain end, even if another account is active when a probe returns. Once the
     /// account has been removed it writes nothing more.
     /// `atLeast`: start no lower than this slot (one just found taken by another claim).
-    private func verifiedFreshQuantumIndex(owner: String, chainKey: (key: Data, chainCode: Data)?, atLeast: Int = 0) async -> Int {
+    /// `unknownIsTaken`: a slot whose used-check couldn't be read gives nil (nothing handed out) instead of counting as
+    /// fresh. Payment requests pass it: a request to an address already used elsewhere is what this check is for (audit
+    /// 2026-12-10-4 L5). Change and Generate keep the old answer, so a send doesn't fail on a slow REST API.
+    private func verifiedFreshQuantumIndex(owner: String, chainKey: (key: Data, chainCode: Data)?, atLeast: Int = 0,
+                                           unknownIsTaken: Bool = false) async -> Int? {
         var index = max(nextFreshQuantumIndex(owner: owner), atLeast)
-        guard let chainKey else { return index }
+        guard let chainKey else { return unknownIsTaken ? nil : index }
         for _ in 0..<20 {
-            guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner),
-                  await ChatService.shared.spendingAddressUsedState(address) == true else { return index }
+            guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return unknownIsTaken ? nil : index }
+            let used = await ChatService.shared.spendingAddressUsedState(address)
+            if used == nil, unknownIsTaken {
+                AppLog.log("%@", "[WalletManager] Couldn't check a fresh slot for a payment request; not handing it out")
+                return nil
+            }
+            guard used == true else { return index }
             AppLog.log("[WalletManager] Quantum slot %d already has history - skipping it", index - Self.quantumIndexBase)
             guard accountStillSaved(owner) else { return index + 1 }
             // used elsewhere (another device, before a restore): covered so it's never handed
@@ -1153,7 +1213,9 @@ extension WalletManager {
         var found: Int?
         var atLeast = 0
         for _ in 0..<20 {
-            let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast)
+            // a slot that couldn't be checked is never reserved (audit 2026-12-10-4 L5)
+            guard let index = await verifiedFreshQuantumIndex(owner: owner, chainKey: chainKey, atLeast: atLeast,
+                                                              unknownIsTaken: true) else { return [] }
             guard let address = quantumAddress(at: index, chainKey: chainKey, owner: owner) else { return [] }
             // once handed out (the retired Receive pointer), never reserved: the request would go out on another
             // address than the one previewed (audit 2026-12-08-3 L14)
@@ -1287,10 +1349,6 @@ extension WalletManager {
         return result
     }
 
-    /// Every revealed spending-chain address (0...maxSpendingAddressIndex), derived with a
-    /// single seed decrypt via the shared change-node key - for callers that need the whole
-    /// set WITHOUT balances (e.g. AddressActivityNotifier's own-address watch set), unlike
-    /// `getSpendingAddressList()` which also fires a UTXO fetch.
     /// Which of this wallet's own addresses `address` is: "Chatting Address", or a spending
     /// address's name ("Address #3", or the name the person gave it). nil for anyone else's.
     /// Cheap enough for a view body: the address-to-index map is built once per account and
@@ -2034,6 +2092,55 @@ extension WalletManager {
 
 }
 
+/// The spending and quantum chain nodes of the signed-in account, held in memory only and for a
+/// minute at most: every spending key, address and sweep redid the Keychain unwrap and PBKDF2 on the
+/// main actor (audit 2026-12-10-2 L11). Never written anywhere; cleared at Log Out, a switch and
+/// Delete Account (`WalletManager.resetCovenants`), as `CovenantKeys`' root is.
+@MainActor
+enum DerivedNodeCache {
+    enum Chain { case spending, quantum }
+    private static let lifetime: TimeInterval = 60
+    private static var held: [Chain: (owner: String, node: (key: Data, chainCode: Data), at: Date)] = [:]
+
+    static func node(_ chain: Chain, owner: String) -> (key: Data, chainCode: Data)? {
+        guard let entry = held[chain], entry.owner == owner, Date().timeIntervalSince(entry.at) < lifetime else {
+            held[chain] = nil
+            return nil
+        }
+        return entry.node
+    }
+
+    static func keep(_ node: (key: Data, chainCode: Data), _ chain: Chain, owner: String) {
+        let at = Date()
+        held[chain] = (owner, node, at)
+        // gone a minute after it was kept, not only when it's next asked for, and at once when K goes to the background
+        // (audit 2026-12-10-3 R6)
+        expiries[chain]?.cancel()
+        expiries[chain] = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(lifetime * 1_000_000_000))
+            guard !Task.isCancelled, held[chain]?.at == at else { return }
+            held[chain] = nil
+            expiries[chain] = nil
+        }
+        if backgroundObserver == nil {
+            backgroundObserver = NotificationCenter.default.addObserver(
+                forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
+            ) { _ in
+                MainActor.assumeIsolated { DerivedNodeCache.reset() }
+            }
+        }
+    }
+
+    private static var expiries: [Chain: Task<Void, Never>] = [:]
+    private static var backgroundObserver: NSObjectProtocol?
+
+    static func reset() {
+        held = [:]
+        expiries.values.forEach { $0.cancel() }
+        expiries = [:]
+    }
+}
+
 /// Derived spending addresses (public and deterministic - never keys), one set per account and
 /// network, each in its own file under Application Support/DerivedAddresses and held in memory
 /// once read.
@@ -2070,6 +2177,23 @@ enum DerivedAddressStore {
         guard sets[key]?[String(index)] != address else { return }
         sets[key]?[String(index)] = address
         dirty.insert(key)
+        scheduleFlush()
+    }
+
+    /// Adds one set's addresses to another's, keeping what the target has: the same words' chain
+    /// under a new chatting address (`carrySpendingState`, audit 2026-12-10-2 M3).
+    static func copy(_ from: String, to: String) {
+        let source = addresses(from)
+        guard !source.isEmpty else { return }
+        var target = addresses(to)
+        target.merge(source) { current, _ in current }
+        guard target != sets[to] else { return }
+        sets[to] = target
+        dirty.insert(to)
+        scheduleFlush()
+    }
+
+    private static func scheduleFlush() {
         guard !flushScheduled else { return }
         flushScheduled = true
         // Coalesced: a Discover pass derives hundreds in a row and writes once. Losing the
@@ -2084,10 +2208,18 @@ enum DerivedAddressStore {
         flushScheduled = false
         let pending = dirty
         dirty = []
+        guard !pending.isEmpty else { return }
+        // finished if K goes to the background mid-write, ended exactly once after the last queued write
+        // (audit 2026-12-10-2 L15)
+        let task = MediaPartsBackgroundTask(name: "DerivedAddressStore.flush")
+        defer { ioQueue.async { Task { @MainActor in task.end() } } }
         for key in pending {
-            guard let set = sets[key], let url = fileURL(key),
-                  let data = try? JSONEncoder().encode(set) else { continue }
-            ioQueue.async { write(data, to: url) }
+            guard let set = sets[key], let url = fileURL(key) else { continue }
+            // a copy, encoded on the queue: a big set is about 1.4 MB, every 2 s during Discover (audit 2026-12-10 L6)
+            ioQueue.async {
+                guard let data = try? JSONEncoder().encode(set) else { return }
+                write(data, to: url)
+            }
         }
     }
 
@@ -2129,13 +2261,18 @@ enum DerivedAddressStore {
 
     /// Drops one set, in memory and on disk (an account being removed).
     static func remove(_ key: String) {
-        sets[key] = nil
+        // held as empty, not dropped: a later read never has to wait for the queued removal on
+        // the main thread (audit 2026-12-10-2 L15)
+        sets[key] = [:]
         dirty.remove(key)
         guard let url = fileURL(key) else { return }
         ioQueue.async { try? FileManager.default.removeItem(at: url) }
     }
 
     private static func readFile(_ key: String) -> [String: String] {
+        // Read only for a set not in memory, and a set is never dropped from memory once read
+        // (`remove` holds it empty), so no write or removal is queued for it: no `ioQueue.sync`
+        // on the main thread (audit 2026-12-10-2 L15).
         guard let url = fileURL(key), let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
         return decoded

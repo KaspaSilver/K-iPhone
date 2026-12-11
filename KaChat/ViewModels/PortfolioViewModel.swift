@@ -47,6 +47,14 @@ final class PortfolioViewModel: ObservableObject {
     /// shown next to the price in `summaryCard`. Nil while unavailable rather than 0, so the UI
     /// can distinguish "no data yet" from "flat".
     @Published private(set) var priceChange24h: Double?
+    /// When `currentPriceUsd` was fetched, and whether that's over 15 minutes ago: the Wallet's
+    /// price card then shows it dimmed "as of" its time, with no 24 h figure (audit 2026-12-10-5 M8).
+    @Published private(set) var priceFetchedAt: Date?
+    @Published private(set) var priceIsStale = false
+    private var priceStaleTimer: Task<Void, Never>?
+    /// What Kaspa holds is worth something only on mainnet: off it, every fiat value is "—", never
+    /// testnet coins at mainnet's price (audit 2026-12-10-5 L4). The price itself still shows.
+    var valuesOnMainnet: Bool { AppSettings.activeNetwork == .mainnet }
     /// Market cap and market-cap rank, shown under the price chart's converter. Nil until the
     /// first successful fetch, and left at its last good value on a later failure - a rank that
     /// blinks out because one request timed out is worse than a slightly stale one.
@@ -104,6 +112,9 @@ final class PortfolioViewModel: ObservableObject {
     private var sevenDayHistoryTask: Task<Void, Never>?
     private let coinGecko: CoinGeckoService
     private var activeWalletAddress: String?
+    /// Set while Portfolio's saved file can't be read (data protection before the first unlock, an I/O error) and a change
+    /// couldn't be saved: a sentence for Portfolio to show. Cleared once a read works (audit 2026-12-10-6 R2).
+    @Published private(set) var ledgerNotice: String?
     /// The one background price-backfill loop (see `startPriceBackfillIfNeeded`) — nil when
     /// idle. Cancelled on wallet switch/clear so a pass never writes into the wrong ledger.
     private var priceBackfillTask: Task<Void, Never>?
@@ -510,6 +521,8 @@ final class PortfolioViewModel: ObservableObject {
                 // the line too, once the Wallet card has drawn one: yesterday's stayed beside today's price
                 // (audit 2026-12-03 M20)
                 if self?.lastChartRefreshAt != nil { self?.refreshChartIfStale() } else { self?.refreshSpotPriceIfStale() }
+                // a file that couldn't be read is read again once K is back (audit 2026-12-10-6 R2)
+                self?.retryUnreadableLedger()
             }
         }
         portfolioSwitchCancellable = PortfolioManager.shared.$activePortfolioId
@@ -555,6 +568,28 @@ final class PortfolioViewModel: ObservableObject {
               let saved = try? JSONDecoder().decode(PersistedPrice.self, from: data) else { return }
         currentPriceUsd = saved.price
         priceChange24h = saved.change24h
+        // a saved price keeps its age: an old one shows as stale, never as current (audit 2026-12-10-5 M8)
+        notePriceFetched(at: min(saved.fetchedAt, Date()))
+    }
+
+    /// Sets `priceFetchedAt` and `priceIsStale`, and arms the moment it goes stale (one timer).
+    private func notePriceFetched(at date: Date?) {
+        priceStaleTimer?.cancel()
+        priceStaleTimer = nil
+        priceFetchedAt = date
+        guard let date else {
+            priceIsStale = false
+            return
+        }
+        let age = Date().timeIntervalSince(date)
+        priceIsStale = age >= KasPriceModel.staleAfter
+        guard !priceIsStale else { return }
+        let wait = max(1, KasPriceModel.staleAfter - age)
+        priceStaleTimer = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.priceFetchedAt == date else { return }
+            self.priceIsStale = true
+        }
     }
 
     private func persistPrice(_ price: Double, change24h: Double?, currency: AppCurrency) {
@@ -571,6 +606,7 @@ final class PortfolioViewModel: ObservableObject {
         currentPriceUsd = result.price
         priceChange24h = result.change24hPercent
         lastPriceFetchAt = Date()
+        notePriceFetched(at: Date())
         persistPrice(result.price, change24h: result.change24hPercent, currency: currency)
         priceRetryTask?.cancel()
         priceRetryTask = nil
@@ -641,6 +677,7 @@ final class PortfolioViewModel: ObservableObject {
         priceRetryTask?.cancel()
         priceRetryTask = nil
         currentPriceUsd = nil
+        notePriceFetched(at: nil)
         restorePersistedPrice()
         refreshPrice()
     }
@@ -655,6 +692,7 @@ final class PortfolioViewModel: ObservableObject {
         let normalizedAddress = normalizeWalletAddress(walletAddress)
         guard activeWalletAddress != normalizedAddress else { return }
         activeWalletAddress = normalizedAddress
+        ledgerNotice = nil
         // A backfill pass in flight belongs to the previous wallet's ledger — stop it before
         // swapping `transactions` out from under it.
         priceBackfillTask?.cancel()
@@ -679,16 +717,21 @@ final class PortfolioViewModel: ObservableObject {
     /// one currency to another (audit 2026-11-29).
     private func stampLegacyCurrencies() {
         let currency = SettingsViewModel.loadSettings().currency
+        // a local copy, assigned once: each write to the @Published array copied it and redrew (audit 2026-12-10-2 M5)
         if transactions.contains(where: { $0.fiatCurrency == nil }) {
-            for index in transactions.indices where transactions[index].fiatCurrency == nil {
-                transactions[index].fiatCurrency = currency.rawValue
+            var rows = transactions
+            for index in rows.indices where rows[index].fiatCurrency == nil {
+                rows[index].fiatCurrency = currency.rawValue
             }
+            transactions = rows
             persist()
         }
         if fees.contains(where: { $0.fiatValue != nil && $0.fiatCurrency == nil }) {
-            for index in fees.indices where fees[index].fiatValue != nil && fees[index].fiatCurrency == nil {
-                fees[index].fiatCurrency = currency.rawValue
+            var records = fees
+            for index in records.indices where records[index].fiatValue != nil && records[index].fiatCurrency == nil {
+                records[index].fiatCurrency = currency.rawValue
             }
+            fees = records
             persistFees()
         }
     }
@@ -696,16 +739,23 @@ final class PortfolioViewModel: ObservableObject {
     /// Rows imported from an address before their note held the transaction ID (owner, 2026-12-04)
     /// get it, once: only where the note is empty, or still the price marker.
     private func fillTransactionIdNotesOnce() {
-        guard let wallet = activeWalletAddress, !PortfolioLedgerStore.hasFilledTransactionIdNotes(walletAddress: wallet) else { return }
+        guard let wallet = activeWalletAddress, !PortfolioLedgerStore.hasFilledTransactionIdNotes(walletAddress: wallet),
+              // an unreadable file read as empty: not done, it runs again once the file reads (audit 2026-12-10-6 R2)
+              !PortfolioLedgerStore.ledgerUnreadable(walletAddress: wallet) else { return }
         var changed = false
-        for index in transactions.indices {
-            let row = transactions[index]
+        var rows = transactions
+        for index in rows.indices {
+            let row = rows[index]
             guard row.sourceAddress != nil, let txId = row.sourceTxId, txId.count == 64, txId.allSatisfy(\.isHexDigit),
                   PortfolioAddressImporter.settledNote(row.notes) == nil else { continue }
-            transactions[index].notes = PortfolioAddressImporter.note(txId: txId, pricePending: PortfolioAddressImporter.isPricePending(row.notes))
+            rows[index].notes = PortfolioAddressImporter.note(txId: txId, pricePending: PortfolioAddressImporter.isPricePending(row.notes))
             changed = true
         }
-        if changed { persist() }
+        // assigned once (audit 2026-12-10-2 M5)
+        if changed {
+            transactions = rows
+            persist()
+        }
         PortfolioLedgerStore.markTransactionIdNotesFilled(walletAddress: wallet)
     }
 
@@ -1084,6 +1134,10 @@ final class PortfolioViewModel: ObservableObject {
     /// `sourceAddress`/`sourceTxId` are set when the row came from a real on-chain transaction
     /// (see `AddToPortfolioSheet`), so a later add of the same transaction can be recognised
     /// instead of silently double-counting it.
+    ///
+    /// Returns whether the row was saved. `keepsIfUnsaved: false` (Add to Portfolio's sheet) takes a row that couldn't
+    /// be saved back out, so the sheet can say so and be tried again rather than look done (audit 2026-12-10-7).
+    @discardableResult
     func addTransaction(
         type: PortfolioTransactionType,
         amountKas: Double,
@@ -1093,10 +1147,11 @@ final class PortfolioViewModel: ObservableObject {
         portfolioId: UUID? = nil,
         sourceAddress: String? = nil,
         sourceTxId: String? = nil,
-        currency: AppCurrency? = nil
-    ) {
+        currency: AppCurrency? = nil,
+        keepsIfUnsaved: Bool = true
+    ) -> Bool {
         guard let activePortfolioId = portfolioId ?? PortfolioManager.shared.activePortfolioId,
-              let amountSompi = Self.sompi(fromKas: amountKas) else { return }
+              let amountSompi = Self.sompi(fromKas: amountKas) else { return false }
         let tx = PortfolioTransaction(
             id: UUID().uuidString,
             type: type,
@@ -1111,7 +1166,9 @@ final class PortfolioViewModel: ObservableObject {
             fiatCurrency: currency ?? currentCurrency
         )
         transactions.append(tx)
-        persist()
+        if persist() { return true }
+        if !keepsIfUnsaved { transactions.removeAll { $0.id == tx.id } }
+        return false
     }
 
     /// KAS to sompi, or nil for an amount no wallet can hold. `Int64(Double)` traps on NaN,
@@ -1189,12 +1246,77 @@ final class PortfolioViewModel: ObservableObject {
     }
 
     /// Saves the ledger. Portfolios stay on the phone: KaChat's Nextcloud backs up contacts only.
-    private func persist() {
-        PortfolioLedgerStore.save(transactions, walletAddress: activeWalletAddress)
+    /// Refused because the file couldn't be read, it reads again, keeping what was added here, and
+    /// says so if it still can't (audit 2026-12-10-6 R2).
+    /// Returns whether it was saved (audit 2026-12-10-7: Add to Portfolio checks it).
+    @discardableResult
+    private func persist() -> Bool {
+        guard let wallet = activeWalletAddress else { return false }
+        if PortfolioLedgerStore.save(transactions, walletAddress: wallet) { return true }
+        if rereadLedger(wallet: wallet), PortfolioLedgerStore.save(transactions, walletAddress: wallet) { return true }
+        ledgerNotice = Self.unreadableNotice
+        return false
     }
 
     private func persistFees() {
-        PortfolioLedgerStore.saveFees(fees, walletAddress: activeWalletAddress)
+        guard let wallet = activeWalletAddress else { return }
+        if PortfolioLedgerStore.saveFees(fees, walletAddress: wallet) { return }
+        if rereadFees(wallet: wallet) {
+            PortfolioLedgerStore.saveFees(fees, walletAddress: wallet)
+        } else {
+            ledgerNotice = Self.unreadableNotice
+        }
+    }
+
+    static var unreadableNotice: String {
+        AppLocalization.string("Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again.")
+    }
+
+    /// Reads the ledger file again: true once it reads, its rows then shown with any added here
+    /// since (by id) after them (audit 2026-12-10-6 R2).
+    private func rereadLedger(wallet: String) -> Bool {
+        guard let defaultPortfolioId = PortfolioManager.shared.portfolios.first?.id else { return false }
+        let stored = PortfolioLedgerStore.load(walletAddress: wallet, defaultPortfolioId: defaultPortfolioId)
+        guard !PortfolioLedgerStore.ledgerUnreadable(walletAddress: wallet) else { return false }
+        let have = Set(stored.map(\.id))
+        transactions = stored + transactions.filter { !have.contains($0.id) }
+        return true
+    }
+
+    private func rereadFees(wallet: String) -> Bool {
+        let stored = PortfolioLedgerStore.loadFees(walletAddress: wallet)
+        guard !PortfolioLedgerStore.feesUnreadable(walletAddress: wallet) else { return false }
+        let have = Set(stored.map(\.id))
+        fees = stored + fees.filter { !have.contains($0.id) }
+        return true
+    }
+
+    /// A ledger or fees file that couldn't be read is read again (K back in front), and what was
+    /// added meanwhile is saved with it (audit 2026-12-10-6 R2).
+    func retryUnreadableLedger() {
+        guard let wallet = activeWalletAddress else { return }
+        let ledgerWasUnreadable = PortfolioLedgerStore.ledgerUnreadable(walletAddress: wallet)
+        let feesWereUnreadable = PortfolioLedgerStore.feesUnreadable(walletAddress: wallet)
+        guard ledgerWasUnreadable || feesWereUnreadable else { return }
+        var stillUnreadable = false
+        if ledgerWasUnreadable {
+            if rereadLedger(wallet: wallet) {
+                PortfolioLedgerStore.save(transactions, walletAddress: wallet)
+                stampLegacyCurrencies()
+                fillTransactionIdNotesOnce()
+                startPriceBackfillIfNeeded()
+            } else {
+                stillUnreadable = true
+            }
+        }
+        if feesWereUnreadable {
+            if rereadFees(wallet: wallet) {
+                PortfolioLedgerStore.saveFees(fees, walletAddress: wallet)
+            } else {
+                stillUnreadable = true
+            }
+        }
+        if !stillUnreadable { ledgerNotice = nil }
     }
 
     /// A deleted portfolio's rows and fees, out of memory as well as off disk - otherwise the
@@ -1205,17 +1327,6 @@ final class PortfolioViewModel: ObservableObject {
         fees.removeAll { $0.portfolioId == portfolioId }
         persist()
         persistFees()
-    }
-
-    /// Permanently deletes this wallet's portfolio ledger, used when a saved account is
-    /// removed from the device entirely. Mirrors ColdStorageManager.clearAllLocalData.
-    func clearAllLocalData() {
-        priceBackfillTask?.cancel()
-        priceBackfillTask = nil
-        PortfolioLedgerStore.save([], walletAddress: activeWalletAddress)
-        PortfolioLedgerStore.saveFees([], walletAddress: activeWalletAddress)
-        transactions = []
-        fees = []
     }
 
     // MARK: - CSV (CoinMarketCap "Transaction History" format)
@@ -1633,17 +1744,20 @@ final class PortfolioViewModel: ObservableObject {
             // Not for a transaction this address already had a row for: an older import recorded
             // its change as a sale, which that buy still balances.
             let ownMoves = importResult.ownMoveTxIds.subtracting(existingTxIds)
+            // one assignment for the moves and the new rows (audit 2026-12-10-2 M5)
+            var rows = transactions
             if !ownMoves.isEmpty {
-                for index in transactions.indices {
-                    let row = transactions[index]
+                for index in rows.indices {
+                    let row = rows[index]
                     guard row.portfolioId == activePortfolioId, row.type == .buy,
                           let txId = row.sourceTxId, ownMoves.contains(txId),
                           let source = row.sourceAddress?.lowercased(), source != lowered,
                           ownAddresses.contains(source) else { continue }
-                    transactions[index].type = .transfer
+                    rows[index].type = .transfer
                 }
             }
-            transactions.append(contentsOf: importResult.imported)
+            rows.append(contentsOf: importResult.imported)
+            transactions = rows
             persist()
             if !importResult.fees.isEmpty {
                 fees.append(contentsOf: importResult.fees)
@@ -1717,26 +1831,36 @@ final class PortfolioViewModel: ObservableObject {
         }
 
         guard !prices.isEmpty, !Task.isCancelled, activeWalletAddress == wallet else { return }
+        // A local copy, assigned once: each write to the @Published array copied all of it and
+        // redrew, O(n²) for a big import (audit 2026-12-10-2 M5).
         var changed = false
-        for index in transactions.indices {
-            let tx = transactions[index]
+        var rows = transactions
+        for index in rows.indices {
+            let tx = rows[index]
             guard PortfolioAddressImporter.isPricePending(tx.notes),
                   let price = prices[PortfolioAddressImporter.utcDay(for: tx.timestamp)] else { continue }
-            transactions[index].fiatValue = tx.amountKas * price
+            rows[index].fiatValue = tx.amountKas * price
             // Priced in today's app currency, whatever the row was stamped with at import.
-            transactions[index].fiatCurrency = currency.rawValue
-            transactions[index].notes = PortfolioAddressImporter.settledNote(tx.notes)
+            rows[index].fiatCurrency = currency.rawValue
+            rows[index].notes = PortfolioAddressImporter.settledNote(tx.notes)
             changed = true
         }
-        if changed { persist() }
+        if changed {
+            transactions = rows
+            persist()
+        }
         var feesChanged = false
-        for index in fees.indices where fees[index].fiatValue == nil {
-            guard let price = prices[PortfolioAddressImporter.utcDay(for: fees[index].timestamp)] else { continue }
-            fees[index].fiatValue = fees[index].amountKas * price
-            fees[index].fiatCurrency = currency.rawValue
+        var records = fees
+        for index in records.indices where records[index].fiatValue == nil {
+            guard let price = prices[PortfolioAddressImporter.utcDay(for: records[index].timestamp)] else { continue }
+            records[index].fiatValue = records[index].amountKas * price
+            records[index].fiatCurrency = currency.rawValue
             feesChanged = true
         }
-        if feesChanged { persistFees() }
+        if feesChanged {
+            fees = records
+            persistFees()
+        }
     }
 
     /// Splits a CSV document into records of fields (RFC 4180): commas and line breaks inside

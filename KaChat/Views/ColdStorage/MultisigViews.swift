@@ -82,7 +82,7 @@ struct MultisigWalletCard: View {
                 HStack(spacing: 4) {
                     Spacer()
                     Text("Tap to Open")
-                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                    Image(systemName: "chevron.forward").font(.caption2.weight(.semibold))
                     Spacer()
                 }
                 .font(.caption.weight(.semibold))
@@ -340,7 +340,7 @@ struct MultisigSetupView: View {
                 ActionSheetRow(title: "Continue Your New Wallet",
                                subtitle: String(format: AppLocalization.string("%lld of %lld, with %lld of its %lld keys added."), locale: AppLocalization.locale,
                                                 Int64(draft.required), Int64(draft.total), Int64(draft.count), Int64(draft.total)),
-                               systemImage: "arrow.right.circle.fill") {
+                               systemImage: "arrow.forward.circle.fill") {
                     required = draft.required
                     total = draft.total
                     mine = draft.mine
@@ -989,7 +989,9 @@ struct MultisigWalletView: View {
     let walletId: UUID
     @ObservedObject private var manager = MultisigManager.shared
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.hubSectionHidden) private var hubHidden
+    /// On screen (`onScreenPresence`): on Wallet's stack a hidden-Hub check never trips, so coin
+    /// activity elsewhere reloaded this over the network for nothing (audit 2026-12-10-2 M7).
+    @State private var onScreen = false
 
     private struct Shown: Identifiable {
         let place: MultisigPlace
@@ -1096,9 +1098,14 @@ struct MultisigWalletView: View {
             }
         }
         .toast(message: toast)
-        .onScreenPresence(appear: { Task { await load() } }, disappear: {})
+        .onScreenPresence(appear: { onScreen = true; Task { await load() } }, disappear: { onScreen = false })
         .onReceive(NotificationCenter.default.publisher(for: .ownAddressActivity)) { _ in reloadAfterActivity() }
-        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { _ in reloadAfterActivity() }
+        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { note in
+            // only coins on this wallet's addresses (M7)
+            if let posted = note.userInfo?[AddressActivityNotifier.utxoActivityAddressesKey] as? [String],
+               !posted.contains(where: { manager.wallet(watching: $0)?.id == walletId }) { return }
+            reloadAfterActivity()
+        }
         .onChange(of: manager.wallet(walletId)) { wallet in
             if wallet == nil { dismiss() } else { Task { await show(); await checkUsed() } }
         }
@@ -1256,7 +1263,8 @@ struct MultisigWalletView: View {
 
     /// Coins moved on one of the phone's own addresses: once, two seconds after the last such change.
     private func reloadAfterActivity() {
-        guard !hubHidden else { return }
+        // off screen: showing again reloads (M7)
+        guard onScreen else { return }
         activityReload?.cancel()
         activityReload = Task {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -1392,7 +1400,8 @@ private struct MultisigSpendRow: View {
     let onTap: () -> Void
 
     var body: some View {
-        let transaction = try? MultisigTransaction(kspt: spend.kspt, group: wallet.group)
+        // read once per request, not on every redraw (audit 2026-12-10-2 L11)
+        let transaction = try? MultisigManager.shared.transaction(of: spend.kspt, group: wallet.group)
         Button {
             Haptics.impact(.light)
             onTap()
@@ -1412,7 +1421,7 @@ private struct MultisigSpendRow: View {
                     }
                 }
                 Spacer(minLength: 8)
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundColor(.secondary)
+                Image(systemName: "chevron.forward").font(.caption.weight(.semibold)).foregroundColor(.secondary)
             }
             .padding(14)
             .background(glassBackground(cornerRadius: 16))
@@ -1476,6 +1485,8 @@ private struct MultisigSendView: View {
     @State private var isEstimatingMax = false
     @State private var tier: WithdrawFeeTier = .normal
     @State private var rate: UInt64 = KaspaFeePolicy.minimumRelayFeePerGramSompi
+    /// The network's rate is in: nothing is signed at the floor rate before it (audit 2026-12-10-4 L5).
+    @State private var rateQuoted = false
     @State private var isBuilding = false
     @State private var built: MultisigTransaction?
     /// Who it was built for: what's typed can change while it's being made.
@@ -1485,6 +1496,8 @@ private struct MultisigSendView: View {
     @State private var usedMax = false
     @State private var maxFailed = false
     @State private var problem: String?
+    /// "Use a High Fee?" is up for the Review (audit 2026-12-10-2 M1).
+    @State private var askHighFee = false
 
     private var address: String? {
         if let address = resolved?.address { return address }
@@ -1509,7 +1522,16 @@ private struct MultisigSendView: View {
             }
             .ignoresKeyboardWhileSliding(slide)
             .toolbar(.hidden, for: .navigationBar)
-            .task { rate = await ColdStorageSendEngine.fetchQuotedFeeRateSompiPerGram() }
+            .highFeeQuestion(isPresented: askHighFee,
+                             note: AppLocalization.string("This is much more than the network needs."),
+                             onUse: { askHighFee = false; keepBuilt() },
+                             onCancel: { askHighFee = false })
+            .task {
+                rate = await ColdStorageSendEngine.fetchQuotedFeeRateSompiPerGram()
+                rateQuoted = true
+            }
+            // a spend built at the floor before the quote came is built again at the quote (audit 2026-12-10-4 L5)
+            .onChange(of: rate) { _ in if step == .review { build() } }
             .onChange(of: input) { lookUp($0) }
             .onChange(of: tier) { _ in if step == .review { build() } }
             .sheet(isPresented: $scanning) {
@@ -1575,16 +1597,14 @@ private struct MultisigSendView: View {
 
     private var review: some View {
         SendStepScreen(title: Text("Review"), onBack: { buildTask?.cancel(); go(.amount) }, onCancel: { dismiss() },
-                       continueTitle: isBuilding ? "Building the transaction…" : "Sign with KasSigner", canContinue: built != nil && !isBuilding) {
+                       continueTitle: isBuilding ? "Building the transaction…" : "Sign with KasSigner", canContinue: built != nil && !isBuilding && rateQuoted) {
             guard let built else { return }
-            do {
-                let spend = try manager.keep(built, for: walletId, recipientName: builtName)
-                Haptics.success()
-                dismiss()
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { onBuilt(spend) }
-            } catch {
-                problem = UserFacingError.message(for: error)
+            // a fee past 1 KAS asks first: every KasSigner would sign it (audit 2026-12-10-2 M1)
+            if built.fee > MessageFeeLimit.maxSompi {
+                askHighFee = true
+                return
             }
+            keepBuilt()
         } content: {
             ScrollView {
                 VStack(spacing: 18) {
@@ -1614,6 +1634,19 @@ private struct MultisigSendView: View {
                 }
                 .padding(20)
             }
+        }
+    }
+
+    /// Saves the built transaction as a spend waiting for signatures and hands it to the signing screen.
+    private func keepBuilt() {
+        guard let built else { return }
+        do {
+            let spend = try manager.keep(built, for: walletId, recipientName: builtName)
+            Haptics.success()
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { onBuilt(spend) }
+        } catch {
+            problem = UserFacingError.message(for: error)
         }
     }
 
@@ -1787,7 +1820,7 @@ struct MultisigSignView: View {
     private var current: (spend: MultisigSpend, transaction: MultisigTransaction)? {
         if let finished { return finished }
         guard let wallet = manager.wallet(walletId), let spend = manager.spends.first(where: { $0.id == spendId }),
-              let transaction = try? MultisigTransaction(kspt: spend.kspt, group: wallet.group) else { return nil }
+              let transaction = try? manager.transaction(of: spend.kspt, group: wallet.group) else { return nil }
         return (spend, transaction)
     }
 
@@ -1808,8 +1841,10 @@ struct MultisigSignView: View {
         .panelNotice("Couldn't Use That", $problem)
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
-                guard !Task.isCancelled, finished == nil, !isSending, let now = current else { continue }
+                // on the foreground beat, and nothing asked while K isn't active (audit 2026-12-10 L3)
+                await ForegroundBeat.sleepUntilNextBeat(offset: 5)
+                guard !Task.isCancelled, UIApplication.shared.applicationState == .active,
+                      finished == nil, !isSending, let now = current else { continue }
                 if await manager.fate(of: now.transaction) == .sent, finished == nil, !isSending { sentElsewhere = true; return }
             }
         }

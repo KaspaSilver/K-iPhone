@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
@@ -43,8 +44,34 @@ enum ChatImageAttachmentLoader {
         return supportedExtensions.contains(fileExtension)
     }
 
+    /// The longest edge a staged photo is kept at: the largest edge `ImagePrep` ever sends
+    /// (`ImagePrep.tierEdges[0]`). The original bytes stay with the composer for Nextcloud and GIFs.
+    static let stagedMaxPixel: CGFloat = 3000
+
+    /// The photo as the composer keeps it: decoded by ImageIO straight to at most
+    /// `stagedMaxPixel` on its longest edge, upright. `UIImage(data:)` kept the camera's full
+    /// 48 MP bitmap (100-190 MB) for a 44 pt thumbnail (audit 2026-12-10-3 M9).
     static func image(from data: Data) -> UIImage? {
-        UIImage(data: data)
+        downsampledImage(from: data, maxPixel: stagedMaxPixel)
+    }
+
+    /// Whether the bytes decode as an image, without keeping a full-size bitmap.
+    static func isDecodableImage(_ data: Data) -> Bool {
+        downsampledImage(from: data, maxPixel: 64) != nil
+    }
+
+    static func downsampledImage(from data: Data, maxPixel: CGFloat) -> UIImage? {
+        let sourceOptions = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(data as CFData, sourceOptions),
+              CGImageSourceGetCount(source) > 0 else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, Int(maxPixel))
+        ] as CFDictionary
+        guard let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     static func loadImageData(from url: URL) throws -> Data {
@@ -60,7 +87,7 @@ enum ChatImageAttachmentLoader {
         }
 
         let data = try Data(contentsOf: url)
-        guard image(from: data) != nil else {
+        guard isDecodableImage(data) else {
             throw LoadError.imageDecodeFailed
         }
         return data
@@ -73,7 +100,7 @@ enum ChatImageAttachmentLoader {
 
         for typeIdentifier in supportedPasteboardImageTypeIdentifiers {
             if let data = pasteboard.data(forPasteboardType: typeIdentifier),
-               image(from: data) != nil {
+               isDecodableImage(data) {
                 return data
             }
         }
@@ -131,7 +158,7 @@ enum ChatImageAttachmentLoader {
 
         for typeIdentifier in supportedImageTypeIdentifiers where provider.hasItemConformingToTypeIdentifier(typeIdentifier) {
             let data = try await loadDataRepresentation(from: provider, typeIdentifier: typeIdentifier)
-            guard image(from: data) != nil else { throw LoadError.imageDecodeFailed }
+            guard isDecodableImage(data) else { throw LoadError.imageDecodeFailed }
             return data
         }
 

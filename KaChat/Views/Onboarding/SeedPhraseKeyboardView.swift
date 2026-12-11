@@ -92,6 +92,10 @@ struct SeedPhraseKeyboardView: View {
         )
         .contentShape(Rectangle())
         .onTapGesture { activeSlot = i }
+        // One element VoiceOver can pick, as a tap does (audit 2026-12-10-3 L11).
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { activeSlot = i }
     }
 
     // MARK: - Suggestions
@@ -154,13 +158,15 @@ struct SeedPhraseKeyboardView: View {
         Button {
             backspace()
         } label: {
-            Image(systemName: "delete.left")
+            Image(systemName: "delete.backward")
                 .font(.scaled(size: 18, weight: .medium))
                 .frame(width: 54, height: 46)
                 .background(Color(.systemGray4))
                 .foregroundColor(.primary)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
         }
+        // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+        .accessibilityLabel(Text("Delete"))
     }
 
     // MARK: - Editing

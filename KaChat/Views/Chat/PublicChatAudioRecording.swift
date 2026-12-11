@@ -1,241 +1,9 @@
 import SwiftUI
 import AVFoundation
 
-/// Records a voice message for a public chat room with KaChat's on-chain voice settings
-/// (`VoiceNotePolicy.publicChat`): 16 kbps CBR Opus in 60 ms frames, parts of at most 14.5 s,
-/// up to 170 s (2:50), as long as 1 KAS of fees allows. A note of one part's length or less is
-/// one untagged message; a longer one goes as tagged parts (`PublicChatService.sendPublicChatVoiceParts`).
-@MainActor
-final class PublicChatAudioRecorder: NSObject, ObservableObject, AVAudioRecorderDelegate {
-    enum State: Equatable {
-        case idle
-        case recording
-        case encoding
-        case failed(String)
-    }
-
-    static let policy = VoiceNotePolicy.publicChat
-    static var maxDuration: TimeInterval { policy.maxSeconds }
-    private static let sampleRate: Double = 48_000
-
-    @Published private(set) var state: State = .idle
-    /// Whole seconds recorded, from the recorder's own clock (`currentTime`): what the 2:50
-    /// cut-off and the live fee go by, so it can't drift from what the file holds.
-    @Published private(set) var elapsedSeconds: TimeInterval = 0
-    /// A call, Siri or another app took the microphone: the recording stopped there and what was
-    /// recorded so far waits for Send or the trash.
-    @Published private(set) var wasInterrupted = false
-
-    private var recorder: AVAudioRecorder?
-    private var timer: Timer?
-    private var pcmURL: URL?
-    private var interruptionObserver: NSObjectProtocol?
-
-    override init() {
-        super.init()
-        interruptionObserver = NotificationCenter.default.addObserver(
-            forName: AVAudioSession.interruptionNotification,
-            object: AVAudioSession.sharedInstance(),
-            queue: .main
-        ) { [weak self] notification in
-            guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-                  AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
-            MainActor.assumeIsolated { self?.handleInterruption() }
-        }
-    }
-
-    deinit {
-        if let interruptionObserver { NotificationCenter.default.removeObserver(interruptionObserver) }
-        timer?.invalidate()
-    }
-
-    func start() {
-        guard state == .idle else { return }
-        Task {
-            let granted = await Self.requestPermission()
-            guard granted else {
-                state = .failed(AppLocalization.string("Allow microphone access in Settings to record voice messages."))
-                return
-            }
-            beginRecording()
-        }
-    }
-
-    private static func requestPermission() async -> Bool {
-        await withCheckedContinuation { continuation in
-            if #available(iOS 17.0, *) {
-                AVAudioApplication.requestRecordPermission { granted in
-                    continuation.resume(returning: granted)
-                }
-            } else {
-                AVAudioSession.sharedInstance().requestRecordPermission { granted in
-                    continuation.resume(returning: granted)
-                }
-            }
-        }
-    }
-
-    private func beginRecording() {
-        do {
-            // Any voice note playing stops, and none starts until the session is given back.
-            VoicePlaybackCoordinator.shared.recordingWillStart()
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playAndRecord, options: [.defaultToSpeaker, .allowBluetoothHFP])
-            try session.setActive(true)
-
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("broadcast_rec_\(UUID().uuidString).caf")
-            let settings: [String: Any] = [
-                AVFormatIDKey: kAudioFormatLinearPCM,
-                AVSampleRateKey: Self.sampleRate,
-                AVNumberOfChannelsKey: 1,
-                AVLinearPCMBitDepthKey: 16,
-                AVLinearPCMIsBigEndianKey: false,
-                AVLinearPCMIsFloatKey: false
-            ]
-            let recorder = try AVAudioRecorder(url: url, settings: settings)
-            recorder.delegate = self
-            recorder.record()
-
-            self.recorder = recorder
-            self.pcmURL = url
-            self.elapsedSeconds = 0
-            self.wasInterrupted = false
-            self.state = .recording
-            startTimer()
-        } catch {
-            releaseAudioSession()
-            state = .failed(UserFacingError.message(for: error))
-        }
-    }
-
-    /// Reads the recorder's clock a few times a second, in the common run loop mode so it keeps
-    /// going while the room is scrolled (the default mode pauses timers during a scroll, which
-    /// held the count - and the 2:50 cut-off - back).
-    private func startTimer() {
-        timer?.invalidate()
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-    }
-
-    private func tick() {
-        guard state == .recording, let recorder else { return }
-        // Only forward: a stopped recorder reads 0.
-        let whole = recorder.currentTime.rounded(.down)
-        if whole > elapsedSeconds { elapsedSeconds = whole }
-    }
-
-    /// The microphone was taken away: the file is closed where it got to, and the bar keeps
-    /// Send and the trash for it.
-    private func handleInterruption() {
-        guard state == .recording, let recorder, !wasInterrupted else { return }
-        tick()
-        timer?.invalidate()
-        timer = nil
-        recorder.stop()
-        wasInterrupted = true
-        releaseAudioSession()
-    }
-
-    /// Gives the audio session back to what it was before recording (other apps' audio may
-    /// resume). Playing a voice bubble sets its own category again.
-    private func releaseAudioSession() {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
-        try? session.setCategory(.soloAmbient)
-        VoicePlaybackCoordinator.shared.recordingDidEnd()
-    }
-
-    func cancel() {
-        let wasActive = recorder != nil
-        timer?.invalidate()
-        timer = nil
-        recorder?.stop()
-        recorder?.delegate = nil
-        recorder = nil
-        if let pcmURL {
-            try? FileManager.default.removeItem(at: pcmURL)
-        }
-        pcmURL = nil
-        state = .idle
-        elapsedSeconds = 0
-        wasInterrupted = false
-        if wasActive { releaseAudioSession() }
-    }
-
-    /// Stops recording and encodes it as the parts it goes as: at most 14.5 s each (one part,
-    /// sent untagged, when it is that short), every part a complete WebM-Opus file. In order.
-    /// Safe to call once `elapsedSeconds` reaches `maxDuration` too (the caller drives that cutoff).
-    func stopAndEncodeParts() async throws -> [Data] {
-        timer?.invalidate()
-        timer = nil
-        guard state == .recording, let recorder, let pcmURL else {
-            throw KasiaError.networkError("Not recording")
-        }
-        state = .encoding
-        let interrupted = wasInterrupted
-        recorder.stop()
-        self.recorder = nil
-        wasInterrupted = false
-        // An interruption already gave the session back.
-        if !interrupted { releaseAudioSession() }
-
-        defer {
-            try? FileManager.default.removeItem(at: pcmURL)
-            self.pcmURL = nil
-            if state == .encoding { state = .idle }
-        }
-
-        let urls = try await WebMOpusEncoder.encodeParts(
-            pcmURL: pcmURL,
-            outputDirectory: FileManager.default.temporaryDirectory,
-            bitrate: VoiceNotePolicy.bitrate,
-            sampleRate: Self.sampleRate,
-            frameMs: VoiceNotePolicy.frameMs,
-            partSeconds: Self.policy.partSeconds,
-            maxParts: VoicePartTag.maxParts,
-            maxBytes: Self.policy.maxBytes
-        )
-        defer { for url in urls { try? FileManager.default.removeItem(at: url) } }
-        let parts = try urls.map { try Data(contentsOf: $0) }
-        state = .idle
-        return parts
-    }
-
-    /// Estimated WebM bytes of each part a recording of `seconds` goes as - the live fee.
-    static func estimatedPartSizes(forDuration seconds: TimeInterval) -> [Int] {
-        VoiceNoteLayout.partSizes(
-            duration: min(seconds, maxDuration),
-            partSeconds: policy.partSeconds,
-            bitrate: VoiceNotePolicy.bitrate,
-            frameMs: VoiceNotePolicy.frameMs,
-            maxBytes: policy.maxBytes,
-            sampleRate: sampleRate
-        )
-    }
-}
-
-/// Voice-note lengths already worked out, so a bubble scrolling back in doesn't parse its audio
-/// again. Keyed by the audio itself (its size and hash), so two notes never share an entry.
+/// The key a room voice note's length and waveform are kept under in `VoiceNoteInfoCache`: the parts themselves (their
+/// count, sizes and hash), so two notes never share an entry.
 enum VoiceNoteDurationCache {
-    private static let cache: NSCache<NSString, NSNumber> = {
-        let cache = NSCache<NSString, NSNumber>()
-        cache.countLimit = 1_000
-        return cache
-    }()
-
-    static func duration(forKey key: String, compute: () -> TimeInterval?) -> TimeInterval? {
-        if let cached = cache.object(forKey: key as NSString) { return cached.doubleValue }
-        guard let duration = compute() else { return nil }
-        cache.setObject(NSNumber(value: duration), forKey: key as NSString)
-        return duration
-    }
-
-    static func key(for data: Data) -> String { "1:\(data.count):\(data.hashValue)" }
-
     static func key(for input: PublicChatVoiceNoteInput) -> String {
         "\(input.count):\(input.signature):\(input.partContents.hashValue)"
     }
@@ -278,6 +46,8 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
     @Published private(set) var waveformSamples: [Float] = []
 
     private var player: AVAudioPlayer?
+    /// The room's players that started, so leaving the room stops them (audit 2026-12-10-2 L13).
+    private static let livePlayers = NSHashTable<PublicChatMultipartAudioPlayer>.weakObjects()
     private var playbackURL: URL?
     private var playbackSignature: String?
     private var loadedSignature: String?
@@ -286,10 +56,7 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
     /// A seek made before playback started: where the next Play begins.
     private var pendingSeekFraction: Double?
 
-    /// The length of the parts present, again whenever a part arrives (unless playing). Read
-    /// from the parts' packets without decoding them (`WebMOpusDecoder.duration(ofParts:)`) and
-    /// kept in `VoiceNoteDurationCache`, so scrolling a bubble back in costs nothing; the audio is
-    /// decoded only on Play.
+    /// The length of the parts present, again whenever a part arrives (unless playing).
     /// The length and waveform come from `VoiceNoteInfoCache` when this note was read before;
     /// otherwise the parts are decoded once off the main thread (as a 1:1 voice note's are) and
     /// cached, so scrolling the bubble back in costs nothing.
@@ -404,6 +171,7 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
             return
         }
         isPlaying = true
+        Self.livePlayers.add(self)
         progressTimer?.invalidate()
         progressTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             Task { @MainActor in
@@ -439,6 +207,13 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
         VoicePlaybackCoordinator.shared.didStop(self)
     }
 
+    /// Stops every room voice note, as `LazyAudioBubble.stopAllPlayback()` does in 1:1 and groups: a room left (a tab
+    /// switch) doesn't keep playing (audit 2026-12-10-2 L13).
+    static func stopAllPlayback() {
+        for player in livePlayers.allObjects { player.stop() }
+        livePlayers.removeAllObjects()
+    }
+
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor [weak self] in
             self?.stop()
@@ -452,6 +227,8 @@ final class PublicChatMultipartAudioPlayer: NSObject, ObservableObject, AVAudioP
 
     deinit {
         progressTimer?.invalidate()
+        // a bubble dropped while playing stops with it (audit 2026-12-10-2 L13)
+        player?.stop()
         VoicePlaybackCoordinator.shared.didStop(self)
         if let playbackURL {
             try? FileManager.default.removeItem(at: playbackURL)

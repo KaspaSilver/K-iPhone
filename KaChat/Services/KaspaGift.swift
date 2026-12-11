@@ -230,14 +230,18 @@ enum KaspaGiftSlots {
 
     /// Every address one's own links could have, with the day each ends on.
     static func addresses(root: Data, sender: Data, from start: UInt64, to end: UInt64, now: Date = Date()) -> [String: UInt64] {
-        var found: [String: UInt64] = [:]
+        addresses(root: root, sender: sender, moments: moments(from: start, to: end, now: now))
+    }
+
+    /// Every moment `addresses(from:to:now:)` looks at, always in the same order: cheap to list again, so discovery keeps
+    /// only how far it read, not the ~130,000 addresses (audit 2026-12-10-3 R7).
+    static func moments(from start: UInt64, to end: UInt64, now: Date) -> [UInt64] {
+        var found: [UInt64] = []
         func look(from start: UInt64, to end: UInt64, step: UInt64, skipping: UInt64? = nil) {
             var at = start
             while at <= end, !Task.isCancelled {
                 if skipping.map({ at % $0 != 0 }) ?? true {
-                    for slot in 0..<count(at: at) {
-                        if let address = KaspaGiftLink(root: root, sender: sender, expiresAt: at + slot)?.gift.address { found[address] = at + slot }
-                    }
+                    for slot in 0..<count(at: at) { found.append(at + slot) }
                 }
                 at += step
             }
@@ -246,6 +250,39 @@ enum KaspaGiftSlots {
         look(from: max(start, moment(from: now.addingTimeInterval(-minutesBack), step: minute)),
              to: min(end, moment(from: now.addingTimeInterval(minutesAhead), step: minute)), step: minute, skipping: quarter)
         return found
+    }
+
+    /// The address of each of these moments' links.
+    static func addresses<S: Sequence>(root: Data, sender: Data, moments: S) -> [String: UInt64] where S.Element == UInt64 {
+        var found: [String: UInt64] = [:]
+        for at in moments {
+            if Task.isCancelled { break }
+            if let address = KaspaGiftLink(root: root, sender: sender, expiresAt: at)?.gift.address { found[address] = at }
+        }
+        return found
+    }
+}
+
+/// Coins from one batched read, by the asked address they sit on (lowercased). The node pool can leave a coin's address
+/// empty, so such a coin is matched by its script to the address that was asked (audit 2026-12-10-3 R4).
+enum UTXOsByAddress {
+    static func group(_ coins: [UTXO], asked: [String]) -> [String: [UTXO]] {
+        let askedSet = Set(asked.map { $0.lowercased() })
+        var byScript: [Data: String]?
+        var out: [String: [UTXO]] = [:]
+        for coin in coins {
+            let address = coin.address.lowercased()
+            if askedSet.contains(address) {
+                out[address, default: []].append(coin)
+                continue
+            }
+            if byScript == nil {
+                byScript = Dictionary(askedSet.compactMap { a in KaspaAddress.scriptPublicKey(from: a).map { ($0, a) } },
+                                      uniquingKeysWith: { first, _ in first })
+            }
+            if let match = byScript?[coin.scriptPublicKey] { out[match, default: []].append(coin) }
+        }
+        return out
     }
 }
 
@@ -358,6 +395,8 @@ final class KaspaGiftManager: ObservableObject {
         // histories and the Explorer call a send to one by its name
         didSet { OwnCovenants.setGifts(Set(given.map { $0.address.lowercased() })) }
     }
+    /// Saved gifts this build couldn't read, written back unchanged on every save (audit 2026-12-10-3 M1).
+    private var unreadableGiven: [Data] = []
     /// What became of gifts that are over, by address: "opened:500000000" or "returned:500000000".
     private var over: [String: String] = [:]
     /// What this phone has just sent, until the chain shows it: the coins stay listed a few seconds, and someone
@@ -366,6 +405,18 @@ final class KaspaGiftManager: ObservableObject {
     private var followedGone = Set<String>()
     private var justSent: [String: (state: State, at: Date)] = [:]
     private var runningFor: String?
+    /// How far `discover` read the words' gift addresses for one account (audit 2026-12-10 M10). Only the range and the
+    /// next chunk are kept: each chunk's addresses are derived again when it's read, not held for a day (audit
+    /// 2026-12-10-3 R7).
+    private struct Discovery {
+        let owner: String
+        let madeAt: Date
+        /// The range the moments were listed for, so a resume lists the very same ones.
+        let end: UInt64
+        let now: Date
+        var next: Int
+    }
+    private var discovery: Discovery?
     /// Until the next gift ends, while K is open.
     private var wake: Task<Void, Never>?
     /// Opened by this account, on this phone: whose a spent link was, when it's tapped again.
@@ -390,9 +441,11 @@ final class KaspaGiftManager: ObservableObject {
         busy = []
         justSent = [:]
         given = []
+        unreadableGiven = []
         openedHere = []
         over = [:]
         followedGone = []
+        discovery = nil
     }
 
     /// The first free slot at or after a moment.
@@ -412,23 +465,61 @@ final class KaspaGiftManager: ObservableObject {
     /// Once per account on this phone: gifts still waiting that only the words know of. Notes bring them back too, with the
     /// ones that are over, but a note needs Kaspa on the Chatting Address.
     private func discover() async {
-        guard let owner = account, !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)),
-              let root = CovenantKeys.root(), let sender = Self.ownKey else { return }
-        let end = UInt64(Date().addingTimeInterval(KaspaGift.longest + 2 * 86_400).timeIntervalSince1970 * 1000)
-        let all = await Task.detached(priority: .utility) { KaspaGiftSlots.addresses(root: root, sender: sender, from: KaspaGiftSlots.first, to: end) }.value
-        let addresses = Array(all.keys)
-        for start in stride(from: 0, to: addresses.count, by: 1_000) {
-            guard owner == account,
-                  let coins = try? await NodePoolService.shared.getUtxosByAddresses(Array(addresses[start..<min(start + 1_000, addresses.count)]), allowRestFallback: false),
-                  owner == account else { return }
-            for (address, found) in Dictionary(grouping: coins.filter({ $0.covenantId == nil && $0.amount >= 1_000_000 }), by: { $0.address.lowercased() }) {
-                guard let expiresAt = all[address], let coin = found.max(by: { $0.amount < $1.amount }), !given.contains(where: { $0.address == address }) else { continue }
-                given.append(Given(address: address, expiresAt: expiresAt, amountSompi: found.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
-                                   txId: coin.outpoint.transactionId.lowercased()))
-                save()
-            }
+        // An account made here is marked looked by `commitCreatedWallet`; owing a backup says nothing more, and could skip
+        // gifts made on another device (audit 2026-12-10-2 L9).
+        guard let owner = account, !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)) else { return }
+        guard let root = CovenantKeys.root(), let sender = Self.ownKey else { return }
+        // the range is kept per account while K runs, so a failed read resumes where it stopped; the end reaches 2 days
+        // past the longest gift, so a day-old range still covers anything given since (audit 2026-12-10 M10)
+        let cached = discovery.flatMap { $0.owner == owner && Date().timeIntervalSince($0.madeAt) < 86_400 ? $0 : nil }
+        let end: UInt64
+        let now: Date
+        var resumeAt = 0
+        if let cached {
+            end = cached.end
+            now = cached.now
+            resumeAt = cached.next
+        } else {
+            now = Date()
+            end = UInt64(now.addingTimeInterval(KaspaGift.longest + 2 * 86_400).timeIntervalSince1970 * 1000)
+            discovery = Discovery(owner: owner, madeAt: now, end: end, now: now, next: 0)
         }
+        // resumes from the first chunk not read yet (audit 2026-12-10 M10); each chunk's 1,000 addresses are derived off
+        // the main thread when it's read, and dropped after (audit 2026-12-10-3 R7)
+        var start = resumeAt
+        // the moments are listed once per discovery (about 1 MB), not again for every chunk (audit 2026-12-10-6 B9)
+        let moments = await Task.detached(priority: .utility) {
+            KaspaGiftSlots.moments(from: KaspaGiftSlots.first, to: end, now: now)
+        }.value
+        while true {
+            let from = start
+            let chunk = await Task.detached(priority: .utility) { () -> (all: [String: UInt64], total: Int) in
+                guard from < moments.count else { return ([:], moments.count) }
+                let slice = moments[from..<min(from + 1_000, moments.count)]
+                return (KaspaGiftSlots.addresses(root: root, sender: sender, moments: slice), moments.count)
+            }.value
+            guard from < chunk.total else { break }
+            let all = Dictionary(chunk.all.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { first, _ in first })
+            let addresses = Array(chunk.all.keys)
+            guard owner == account else { return }
+            if !addresses.isEmpty {
+                guard let coins = try? await NodePoolService.shared.getUtxosByAddresses(addresses, allowRestFallback: false),
+                      owner == account else { return }
+                // by the asked address, also when the pool left a coin's address empty (audit 2026-12-10-3 R4)
+                for (address, found) in UTXOsByAddress.group(coins.filter({ $0.covenantId == nil && $0.amount >= 1_000_000 }), asked: addresses) {
+                    guard let expiresAt = all[address], let coin = found.max(by: { $0.amount < $1.amount }),
+                          !given.contains(where: { $0.address.lowercased() == address }) else { continue }
+                    given.append(Given(address: address, expiresAt: expiresAt, amountSompi: found.reduce(UInt64(0)) { $0.addingSaturated($1.amount) },
+                                       txId: coin.outpoint.transactionId.lowercased()))
+                    save()
+                }
+            }
+            start += 1_000
+            if discovery?.owner == owner { discovery?.next = start }
+        }
+        guard owner == account else { return }
         UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
+        if discovery?.owner == owner { discovery = nil }
     }
 
     /// This account's own, read again after a switch.
@@ -439,7 +530,11 @@ final class KaspaGiftManager: ObservableObject {
         states = [:]
         busy = []
         justSent = [:]
-        given = current.flatMap { UserDefaults.standard.data(forKey: Self.givenKey($0)) }.flatMap { try? JSONDecoder().decode([Given].self, from: $0) } ?? []
+        // entry by entry: one gift this build can't read no longer empties the list, losing the gifts to take back
+        // (audit 2026-12-10-3 M1)
+        let saved = current.flatMap { SavedList.load(Given.self, key: Self.givenKey($0)) }
+        given = saved?.items ?? []
+        unreadableGiven = saved?.unreadable ?? []
         openedHere = Set(current.flatMap { UserDefaults.standard.stringArray(forKey: Self.openedKey($0)) } ?? [])
         over = current.flatMap { UserDefaults.standard.dictionary(forKey: Self.overKey($0)) as? [String: String] } ?? [:]
     }
@@ -479,7 +574,7 @@ final class KaspaGiftManager: ObservableObject {
 
     private func save() {
         guard let account else { return }
-        if let data = try? JSONEncoder().encode(given) { UserDefaults.standard.set(data, forKey: Self.givenKey(account)) }
+        SavedList.save(given, keeping: unreadableGiven, key: Self.givenKey(account))
         UserDefaults.standard.set(over, forKey: Self.overKey(account))
         GiftLinkWatch.changed()
     }
@@ -565,13 +660,16 @@ final class KaspaGiftManager: ObservableObject {
     }
 
     /// Asks the network.
+    /// `prefetched`: this address's coins from `run`'s one read for all of them (audit 2026-12-10-2 L10).
     @discardableResult
-    func refresh(_ gift: KaspaGift) async -> State {
+    func refresh(_ gift: KaspaGift, prefetched: [UTXO]? = nil) async -> State {
         load()
         guard let address = gift.address, let owner = account else { return .unknown }
         let known = state(of: address)
         guard over[address] == nil else { return known }
-        guard let coins = try? await Self.coins(at: address), owner == account else { return known }
+        let read: [UTXO]?
+        if let prefetched { read = prefetched } else { read = try? await Self.coins(at: address) }
+        guard let coins = read, owner == account else { return known }
         if let sent = recentlySent(address), !coins.isEmpty { return sent }
         // a speck sent to a gift that was opened isn't the gift waiting again (audit 2026-12-05 L2): less than it was, or
         // than a gift's least, the history says
@@ -611,6 +709,9 @@ final class KaspaGiftManager: ObservableObject {
             if isOurs, gift.senderAddress != owner.lowercased() {
                 forgetUnnoted(gift, owner: owner)
                 let at = spend.blockTime.map(Double.init).flatMap { $0 > 1_262_304_000_000 ? $0 : nil } ?? Date().timeIntervalSince1970 * 1000
+                // Known Low: the giver is only what the link's script names, so a forged link can name anyone and land
+                // in Chats as them. Proving it needs a signed-funding design (K Desktop and K Android have the same gap);
+                // the sixth pass's funding-address check was undone (audit 2026-12-10-7 G1).
                 GiftRequestChat.postNote(id: spend.transactionId, with: gift.senderAddress,
                                          text: String(format: AppLocalization.string("Sent you a gift: %@"), locale: AppLocalization.locale,
                                                       "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)"),
@@ -661,7 +762,12 @@ final class KaspaGiftManager: ObservableObject {
     private static func coins(at address: String) async throws -> [UTXO] {
         // no node answered: said so, never "this gift isn't there any more" (audit 2026-12-08 L21, 2026-12-08-4 L13)
         let read = try await ChatService.shared.nodeAnsweredUtxos([address])
-        return Array(read
+        return usable(read)
+    }
+
+    /// One address's coins as `coins(at:)` keeps them.
+    private static func usable(_ read: [UTXO]) -> [UTXO] {
+        Array(read
             .filter { $0.amount >= 1_000_000 && $0.isPlainSpendable }
             .sorted { $0.amount > $1.amount }
             .prefix(20))
@@ -709,7 +815,8 @@ final class KaspaGiftManager: ObservableObject {
         let owesNote = entry == .open && gift.senderAddress != owner.lowercased()
         if owesNote { rememberUnnoted(gift, owner: owner) }
         do {
-            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+            // never into a node's orphan pool (audit 2026-12-10-2 L7); it comes in, so no unknown-outcome mark
+            _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
         } catch {
             // an answer that was lost is thrown too: the gift's address says what happened, and a second try spends
             // the same coins
@@ -751,13 +858,24 @@ final class KaspaGiftManager: ObservableObject {
         guard owner == account else { return }
         await refreshUnnoted(owner: owner)
         guard owner == account else { return }
+        // One node read for every gift still out, not one an address (audit 2026-12-10-2 L10); a failed one leaves each
+        // to read its own, as before.
+        let out = given.filter { over[$0.address] == nil }.map(\.address)
+        var batch: [String: [UTXO]]?
+        if !out.isEmpty, let read = try? await ChatService.shared.nodeAnsweredUtxos(out) {
+            guard owner == account else { return }
+            // by the asked address, also when the pool left a coin's address empty (audit 2026-12-10-3 R4)
+            batch = UTXOsByAddress.group(read, asked: out).mapValues(Self.usable)
+        }
+        // the note waits for Kaspa on the Chatting Address: not tried while it's known to hold none (L10)
+        let canPayNote = WalletManager.shared.currentWallet?.balanceSompi != 0
         for item in given {
             guard owner == account else { return }
             guard over[item.address] == nil, let gift = ownLink(expiresAt: item.expiresAt)?.gift, gift.address == item.address else { continue }
             if item.txId == nil { await findLost(item) }
-            await sendNote(item.address)
+            if canPayNote { await sendNote(item.address) }
             guard owner == account, given.contains(where: { $0.address == item.address }) else { continue }
-            let state = await refresh(gift)
+            let state = await refresh(gift, prefetched: batch.map { $0[item.address.lowercased()] ?? [] })
             if isExpired(item.expiresAt), case .waiting = state, recentlySent(item.address) == nil { await takeBack(gift) }
         }
         wakeForNext()
@@ -780,6 +898,10 @@ final class KaspaGiftManager: ObservableObject {
         wake = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(next * 1_000_000))
             guard !Task.isCancelled else { return }
+            // not in the background (audit 2026-12-10-2 L10), but waited for, not dropped: from .inactive (Control Center,
+            // a Face ID prompt) no activation comes to run it (audit 2026-12-10-3 R3)
+            await AppActiveGate.untilActive()
+            guard !Task.isCancelled else { return }
             // not from inside the task it would cancel
             Task { await self?.run() }
         }
@@ -790,6 +912,9 @@ final class KaspaGiftManager: ObservableObject {
         Task {
             for wait in [3, 12, 30, 60, 120] as [UInt64] {
                 try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                // never in the background (L10), and waited for rather than skipped: from .inactive (Control Center, a
+                // Face ID prompt) no activation comes to run it (audit 2026-12-10-5 M12)
+                await AppActiveGate.untilActive()
                 await run()
             }
         }

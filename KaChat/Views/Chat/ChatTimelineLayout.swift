@@ -123,6 +123,9 @@ enum MessageDaySeparatorFormatter {
     private final class LocaleCache {
         private let lock = NSLock()
         private var cached: Locale?
+        /// Bumped on every change, so a resolve that raced a language switch doesn't keep the old locale
+        /// (audit 2026-12-10-4 M2, as `DefaultsBackedCache`).
+        private var generation = 0
         private var observer: NSObjectProtocol?
 
         init() {
@@ -132,6 +135,7 @@ enum MessageDaySeparatorFormatter {
                 guard let self else { return }
                 self.lock.lock()
                 self.cached = nil
+                self.generation &+= 1
                 self.lock.unlock()
             }
         }
@@ -139,10 +143,11 @@ enum MessageDaySeparatorFormatter {
         func locale(resolve: () -> Locale) -> Locale {
             lock.lock()
             if let cached { lock.unlock(); return cached }
+            let started = generation
             lock.unlock()
             let resolved = resolve()
             lock.lock()
-            cached = resolved
+            if generation == started { cached = resolved }
             lock.unlock()
             return resolved
         }

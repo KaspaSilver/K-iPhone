@@ -19,20 +19,11 @@ struct MainTabView: View {
     /// Debounces the off-chat-tab discovery pause/resume so rapid tab-flipping can't thrash it.
     @State private var tabWorkTask: Task<Void, Never>?
     @State private var showWelcomeGuide = false
-    /// Kaspa Hub's glass menu over the dock's left side (`KaspaHubMenu`, owner 2026-11-26). Read
-    /// and written here, observed only by the menu (`HubMenuState`), so the dock doesn't redraw.
-    private var showHubMenu: Bool {
-        get { HubMenuState.shared.isPresented }
-        nonmutating set {
-            if HubMenuState.shared.isPresented != newValue { HubMenuState.shared.isPresented = newValue }
-        }
-    }
     /// The dock tab you were on before a Hub section opened: where its close (Kasshi's X) goes back.
     @State private var tabBeforeHub = AppTab.chats.tag
     /// A Hub section opened (a link, Wallet's Your Usernames) while Kaspa Hub is off the dock
     /// (every section switched off): it shows full screen, closed with its X.
     @State private var sectionWithoutHub: AppTab?
-    @Environment(\.scenePhase) private var scenePhase
     /// Not observed. This view only CALLS into these two (start/stop polling, onboarding holds,
     /// pending routes) and renders nothing from them, but as @EnvironmentObjects every chat
     /// sync step, fetch state, conversation update and balance write re-ran the root TabView -
@@ -44,7 +35,7 @@ struct MainTabView: View {
     @State private var ownAddressSheet: OwnAddressSheetTarget?
     // Not observed here: nothing in this view read it, so every bell entry redrew the root.
     // The dock's badges follow it through `DockBadgeSync` (audit 2026-11-24 #29).
-    /// The dock's tabs, as Customize Dock arranged them (Kaspa Hub always among them).
+    /// The dock's tabs: fixed (`AppTab.defaultDock`), Kaspa Hub leaving it only with every section off.
     @ObservedObject private var layout = DockLayout.shared
     /// The yellow dot on the dock's Profile icon while the account's backup is owed.
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
@@ -94,14 +85,7 @@ struct MainTabView: View {
 
     var body: some View {
         dockTabView
-        // Kaspa Hub's glass menu, rising from the dock's left side like iMessage's + (owner,
-        // 2026-11-26); a section picked opens as a Hub section, the dock in view with Kaspa Hub
-        // lit, and Kaspa Hub tapped again brings the menu back
-        .overlay {
-            KaspaHubMenu { tab in
-                openHubSection(tab)
-            }
-        }
+        // (no Kaspa Hub menu: Kaspa Hub is its own page, and its hold is gone, owner 2026-12-10)
         // Profile held: the saved accounts, to slide into (owner, 2026-12-03)
         .overlay { AccountMenu() }
         // (a section closed, Kasshi's X: Kaspa Hub's own page shows, owner 2026-12-10)
@@ -114,6 +98,8 @@ struct MainTabView: View {
         .fullScreenCover(item: $sectionWithoutHub) { tab in
             NoHubSectionCover(tab: tab) { sectionWithoutHub = nil }
         }
+        // a Kasshi link tapped in K: Kasshi on that page, its X back to where it was tapped (owner, 2026-12-10)
+        .modifier(KasshiLinkRoutes(open: openKasshiLink, closeFromLink: closeKasshiFromLink))
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
         // (as KaPay has it; `KachatNamesActions.resume` sets it on activation)
         .modifier(KachatRegistrationPresenter())
@@ -121,7 +107,7 @@ struct MainTabView: View {
         .onChange(of: layout.dock) { dock in
             installHubTabInterceptor()
             if !dock.contains(where: { $0.tag == selectedTab }) {
-                // Kaspa Hub is a menu, with no screen of its own to land on: Chats
+                // Kaspa Hub left the dock (every section off): Chats
                 let landing: AppTab = .chats
                 selectedTab = landing.tag
                 KaPostsDockRouter.shared.selectedTab = landing
@@ -285,15 +271,7 @@ struct MainTabView: View {
         let interceptor = HubTabInterceptor.shared
         interceptor.hubIndex = { layout.dock.firstIndex(of: .hub) }
         interceptor.onHubTap = { _ = hubTapped() }
-        // held: the menu, whatever a tap would have done, and the finger slides to a section
-        interceptor.canHold = { layout.visibleHub.count > 1 }
-        interceptor.onHubHold = {
-            Haptics.impact(.light)
-            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { showHubMenu = true }
-        }
         interceptor.profileIndex = { layout.dock.firstIndex(of: .profile) }
-        // the tap only closes the held menu: caught before the bar, so its glass stays put
-        interceptor.catchesTouch = { showHubMenu }
         for delay in [0.0, 0.3, 1.0] {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { interceptor.install() }
         }
@@ -301,7 +279,6 @@ struct MainTabView: View {
 
     /// Kaspa Hub tapped (the dock, or its copy over KaPost's screens). Kaspa Hub is its own page again (owner,
     /// 2026-12-10), so it's a tab like the others:
-    /// - the held menu up: it closes;
     /// - from another tab: Kaspa Hub, on the section you were in (as you left it, within a minute), else its page;
     /// - on Kaspa Hub in a section: back to the page, as a tab tapped again goes back to its top.
     /// One section switched on: it opens straight away. Returns true when the tab bar is on Kaspa Hub.
@@ -311,15 +288,10 @@ struct MainTabView: View {
         // no section on: there's no Kaspa Hub to open (audit 2026-11-28 L4)
         guard !layout.visibleHub.isEmpty else { return false }
         if layout.visibleHub.count == 1, let only = layout.visibleHub.first {
-            showHubMenu = false
             if selectedTab != AppTab.hub.tag || HubRouter.shared.openSection != only {
                 openHubSection(only)
                 return true
             }
-            return false
-        }
-        if showHubMenu {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { showHubMenu = false }
             return false
         }
         if selectedTab != AppTab.hub.tag {
@@ -342,6 +314,39 @@ struct MainTabView: View {
     }
 
     private func show(_ tab: AppTab) { show(tab, asTap: true) }
+
+    /// `KasshiRoute.open`: Kasshi as a Hub section (or full screen with Kaspa Hub off the dock), as a link, never a tap.
+    private func openKasshiLink() {
+        guard PendingTabRoute.pending == .kasshi else { return }
+        PendingTabRoute.pending = nil
+        // a post or profile over Posts would sit on top of Kasshi
+        closePostsScreens()
+        let onHub = selectedTab == AppTab.hub.tag
+        let section = HubRouter.shared.openSection
+        // a Kasshi page sending to another Kasshi page: where the X goes back to stays as the first link set it
+        if !(onHub && section == .kasshi) {
+            KasshiRoute.returnTab = onHub ? nil : selectedTab
+            // tapped in a Hub section: Kasshi's X opens that section again, not the Hub's page (audit 2026-12-10-7 Links)
+            KasshiRoute.returnSection = onHub ? section : nil
+        }
+        show(.kasshi, asTap: false)
+    }
+
+    /// Kasshi's X after a link opened it in Kaspa Hub: the section closes and the tab the link was tapped on shows.
+    private func closeKasshiFromLink() {
+        let section = KasshiRoute.returnSection
+        KasshiRoute.returnSection = nil
+        if KasshiRoute.returnTab == nil, let section, layout.visibleHub.contains(section) {
+            HubRouter.shared.open(section)
+            return
+        }
+        HubRouter.shared.close()
+        guard let back = KasshiRoute.returnTab else { return }
+        KasshiRoute.returnTab = nil
+        if selectedTab == AppTab.hub.tag, layout.dock.contains(where: { $0.tag == back }) {
+            handleTabSelectionChange(back, asTap: false)
+        }
+    }
 
     /// Puts `tab` on screen: its dock slot, or Kaspa Hub with it open there. `asTap`: on the tab already
     /// showing it does what tapping it again does (Chats closes back to its list).
@@ -367,7 +372,6 @@ struct MainTabView: View {
             // Kaspa Hub (the dock copy over KaPost's screens): as a dock tap, never a Hub screen
             hubTapped()
         } else if layout.dock.contains(tab) {
-            showHubMenu = false
             // a section shown full screen with Kaspa Hub off the dock goes too (audit 2026-12-08-3 M9), never over a send
             // under way (audit 2026-12-08-5 L14)
             if TabSheets.canClose { sectionWithoutHub = nil }
@@ -384,7 +388,6 @@ struct MainTabView: View {
         // a Hub pick is a move of the person's own: a link waiting a moment (the Explorer's) gives way (audit 2026-12-08-5
         // L16)
         RouteTick.count &+= 1
-        showHubMenu = false
         // no Kaspa Hub on the dock (every section off): the section full screen instead
         guard layout.dock.contains(.hub) else {
             // another section up with a send under way: it's never torn down, this opens once it's over (audit
@@ -407,18 +410,10 @@ struct MainTabView: View {
         Binding(
             get: { selectedTab },
             set: { newValue in
-                // Kaspa Hub tapped (only if `HubTabInterceptor` missed it): the last section, or
-                // the menu over the screen you're on, which stays (`hubTapped`)
+                // Kaspa Hub tapped (only if `HubTabInterceptor` missed it): `hubTapped`
                 if newValue == AppTab.hub.tag {
                     let stay = selectedTab
                     if !hubTapped() { keepTabBar(on: stay, after: newValue) }
-                    return
-                }
-                // The Hub menu is up and the tab on screen is tapped: that only closes the menu.
-                // (A tap on it read as "tapped again", flipping Chats to Public Chats, 2026-11-26.)
-                // Another tab tapped goes there, the menu closing with it.
-                if showHubMenu, newValue == selectedTab {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { showHubMenu = false }
                     return
                 }
                 handleTabSelectionChange(newValue)
@@ -426,11 +421,9 @@ struct MainTabView: View {
         )
     }
 
-    /// The tab bar moves to a tapped tab before K answers, so a tap K turns down (Kaspa Hub, which
-    /// opens its menu instead) left the bar, and the screen, on the Hub's tab while K stayed on the
-    /// one you were on: the old Hub grid showed (2026-11-26). The bar is moved there and back, so it
-    /// ends on your tab. The Hub tab draws nothing without a section open, so the moment it's
-    /// there shows nothing.
+    /// The tab bar moves to a tapped tab before K answers, so a Kaspa Hub tap K turns down (`hubTapped` false: no
+    /// section on) would leave the bar, and the screen, on the Hub's tab while K stayed on the one you were on. The bar
+    /// is moved there and back, so it ends on your tab.
     private func keepTabBar(on tab: Int, after refused: Int) {
         guard refused != tab else { return }
         var quiet = Transaction()
@@ -444,8 +437,6 @@ struct MainTabView: View {
     private func handleTabSelectionChange(_ newValue: Int, asTap: Bool = true) {
         // a dock tap too (L16)
         RouteTick.count &+= 1
-        // another tab: the Hub's menu closes
-        if newValue != AppTab.hub.tag { showHubMenu = false }
         // the clock for forgetting the Hub's section (`HubRouter.rememberFor`)
         if newValue == AppTab.hub.tag {
             HubRouter.shared.noteEntered()
@@ -486,10 +477,9 @@ struct MainTabView: View {
         }
     }
 
-    /// Chats wants live traffic (in its dock slot, or open in Kaspa Hub).
+    /// Chats wants live traffic: its dock slot (it's always on the dock, never a Kaspa Hub section).
     @MainActor private static func chatsOnScreen(tab: Int) -> Bool {
         tab == AppTab.chats.tag
-            || (tab == AppTab.hub.tag && HubRouter.shared.openSection == .chats)
     }
 
     /// `chatsOnScreen` for the tab showing now, for screens outside this view (the in-app
@@ -534,6 +524,8 @@ struct MainTabView: View {
         }
         if let tab = PendingTabRoute.pending {
             PendingTabRoute.pending = nil
+            // a Kasshi link whose page is gone (over 30 s): nothing opens later out of nowhere (audit 2026-12-10-7 Links)
+            if tab == .kasshi, KasshiRoute.peek() == nil { return }
             show(tab)
             return
         }
@@ -807,18 +799,12 @@ private struct DockBadgeSync: ViewModifier {
     }
 }
 
-// MARK: - Kaspa Hub's tap, caught before UIKit selects the tab
+// MARK: - Kaspa Hub's tap and Profile's hold, caught before UIKit selects the tab
 
-/// Kaspa Hub on the dock opens its glass menu instead of being selected (owner, 2026-11-26).
-/// SwiftUI's TabView hears of a tap only after UIKit has switched tabs, so turning it down there
-/// flashed the empty Hub tab, and on iOS 26 the dock's glass slid to Kaspa Hub and back. Two
-/// layers, so neither happens:
-/// - a touch on Kaspa Hub that would only open or close the menu (`catchesTouch`) is taken by a
-///   tap recognizer on the tab bar before any of the bar's own handling sees it, so the glass
-///   never moves (owner, 2026-11-27);
-/// - any other Hub tap reaches UIKit's `shouldSelect` (both the iOS 18 `UITab` form and the
-///   older one), which runs `onHubTap` and keeps UIKit on the tab you're on; `onHubTap` itself
-///   moves to the saved section.
+/// Kaspa Hub's dock tap goes through `onHubTap` (`hubTapped`: back to the section you were in, or the Hub's page) from
+/// UIKit's `shouldSelect` (both the iOS 18 `UITab` form and the older one), which keeps UIKit on the tab you're on, so
+/// nothing flashes. Profile held brings up the saved accounts (`AccountMenu`). Kaspa Hub has no hold since its page came
+/// back (owner, 2026-12-10).
 /// Every other delegate call goes on to SwiftUI's own delegate untouched.
 @MainActor
 final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRecognizerDelegate {
@@ -826,29 +812,19 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
 
     /// Which of the dock's tabs is Kaspa Hub's, by position.
     var hubIndex: () -> Int? = { nil }
-    /// Whether a Hub tap now would only show or hide the menu (no section to go back to).
-    var catchesTouch: () -> Bool = { false }
     var onHubTap: () -> Void = {}
-    /// Kaspa Hub held (owner, 2026-12-02): whether it has a menu to slide into, and bringing it up.
-    var canHold: () -> Bool = { false }
-    var onHubHold: () -> Void = {}
     /// Profile's place on the dock: held, it brings up the saved accounts (`AccountMenu`).
     var profileIndex: () -> Int? = { nil }
 
     private weak var original: UITabBarControllerDelegate?
     private weak var installedOn: UITabBarController?
-    private var recognizer: UITapGestureRecognizer?
-    private var hold: HubHoldRecognizer?
-    private var profileHold: HubHoldRecognizer?
+    private var profileHold: DockHoldRecognizer?
 
     /// A sign-out: the closures holding the last session's tab view go (audit 2026-11-27 L22);
     /// the next session's tabs install their own.
     func reset() {
         hubIndex = { nil }
-        catchesTouch = { false }
         onHubTap = {}
-        canHold = { false }
-        onHubHold = {}
         profileIndex = { nil }
         AccountMenuState.shared.isPresented = false
     }
@@ -860,24 +836,9 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
             original = tabs.delegate
             tabs.delegate = self
         }
-        if installedOn !== tabs || recognizer?.view !== tabs.tabBar {
-            if let old = recognizer { old.view?.removeGestureRecognizer(old) }
-            for old in [hold, profileHold].compactMap({ $0 }) { old.view?.removeGestureRecognizer(old) }
-            let tap = UITapGestureRecognizer(target: self, action: #selector(caughtTap(_:)))
-            tap.delegate = self
-            tap.cancelsTouchesInView = true
-            tap.delaysTouchesBegan = true
-            tabs.tabBar.addGestureRecognizer(tap)
-            recognizer = tap
-            let hold = HubHoldRecognizer(target: self, action: #selector(heldHub(_:)))
-            hold.delegate = self
-            hold.cancelsTouchesInView = true
-            hold.delaysTouchesBegan = true
-            tabs.tabBar.addGestureRecognizer(hold)
-            // a quick tap is still a tap, once it's not a hold
-            tap.require(toFail: hold)
-            self.hold = hold
-            let profileHold = HubHoldRecognizer(target: self, action: #selector(heldProfile(_:)))
+        if installedOn !== tabs || profileHold?.view !== tabs.tabBar {
+            if let old = profileHold { old.view?.removeGestureRecognizer(old) }
+            let profileHold = DockHoldRecognizer(target: self, action: #selector(heldProfile(_:)))
             profileHold.delegate = self
             profileHold.cancelsTouchesInView = true
             profileHold.delaysTouchesBegan = true
@@ -889,30 +850,7 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
 
     // MARK: The touch layer
 
-    @objc private func caughtTap(_ tap: UITapGestureRecognizer) {
-        guard tap.state == .ended else { return }
-        DispatchQueue.main.async { [weak self] in self?.releaseGlass() }
-        onHubTap()
-    }
-
-    @objc private func heldHub(_ hold: HubHoldRecognizer) {
-        let point = hold.location(in: nil)
-        switch hold.state {
-        case .began:
-            onHubHold()
-            HubMenuState.shared.slide(to: point)
-        case .changed: HubMenuState.shared.slide(to: point)
-        case .ended:
-            releaseGlass()
-            HubMenuState.shared.release(at: point, movedAway: hold.distance > 40)
-        case .cancelled:
-            releaseGlass()
-            HubMenuState.shared.slide(to: nil)
-        default: break
-        }
-    }
-
-    @objc private func heldProfile(_ hold: HubHoldRecognizer) {
+    @objc private func heldProfile(_ hold: DockHoldRecognizer) {
         let point = hold.location(in: nil)
         let menu = AccountMenuState.shared
         switch hold.state {
@@ -929,48 +867,16 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        if gestureRecognizer === profileHold {
-            guard let bar = installedOn?.tabBar, let frame = itemFrame(at: profileIndex(), in: bar) else { return false }
-            return frame.contains(touch.location(in: bar))
-        }
-        guard gestureRecognizer === hold ? canHold() : (gestureRecognizer === recognizer && catchesTouch()),
-              let bar = installedOn?.tabBar, let frame = itemFrame(at: hubIndex(), in: bar) else { return false }
-        let takes = frame.contains(touch.location(in: bar))
-        if takes, gestureRecognizer === recognizer { holdGlassStill(in: bar.window) }
-        return takes
-    }
-
-    /// iOS 26's glass swell under a finger (its "flex" interaction) sits on the window and starts as the finger lands,
-    /// whatever waits on what: a caught Kaspa Hub tap still lit and swelled the whole dock for a moment (owner,
-    /// 2026-12-06). For a touch this takes, those recognizers are off until it's over.
-    private var stilledGlass: [UIGestureRecognizer] = []
-    private var glassBack: DispatchWorkItem?
-
-    private func holdGlassStill(in window: UIWindow?) {
-        guard let window, stilledGlass.isEmpty else { return }
-        stilledGlass = (window.gestureRecognizers ?? []).filter {
-            $0.isEnabled && NSStringFromClass(type(of: $0)).contains("FlexInteraction")
-        }
-        stilledGlass.forEach { $0.isEnabled = false }
-        // back once the touch is over; a hold ends it sooner or later than this, so it's a safety net too
-        let back = DispatchWorkItem { [weak self] in self?.releaseGlass() }
-        glassBack = back
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: back)
-    }
-
-    private func releaseGlass() {
-        glassBack?.cancel()
-        glassBack = nil
-        stilledGlass.forEach { $0.isEnabled = true }
-        stilledGlass = []
+        guard gestureRecognizer === profileHold, let bar = installedOn?.tabBar,
+              let frame = itemFrame(at: profileIndex(), in: bar) else { return false }
+        return frame.contains(touch.location(in: bar))
     }
 
     /// The bar's own recognizers (the iOS 26 glass among them) wait for this one, so a touch it
     /// takes never reaches them.
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        guard gestureRecognizer === recognizer || gestureRecognizer === hold || gestureRecognizer === profileHold,
-              other !== recognizer, other !== hold, other !== profileHold, let bar = installedOn?.tabBar,
+        guard gestureRecognizer === profileHold, other !== profileHold, let bar = installedOn?.tabBar,
               let view = other.view else { return false }
         return view.isDescendant(of: bar)
     }
@@ -1056,10 +962,10 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
     }
 }
 
-/// Kaspa Hub or Profile held, or pressed and slid up: begins after a moment, or as soon as the finger heads for the
+/// Profile held, or pressed and slid up: begins after a moment, or as soon as the finger heads for the
 /// menu, then follows it. Lifted before that it fails, and the touch is a tap; slid sideways it fails
 /// too, and the bar has its own drag.
-final class HubHoldRecognizer: UIGestureRecognizer {
+final class DockHoldRecognizer: UIGestureRecognizer {
     private static let delay: TimeInterval = 0.22
     private var start: CGPoint = .zero
     private var timer: Timer?
@@ -1113,6 +1019,18 @@ final class HubHoldRecognizer: UIGestureRecognizer {
         super.reset()
         timer?.invalidate()
         timer = nil
+    }
+}
+
+/// `KasshiRoute`'s two notifications, in their own modifier for the type checker.
+private struct KasshiLinkRoutes: ViewModifier {
+    let open: () -> Void
+    let closeFromLink: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: .openKasshiLink)) { _ in open() }
+            .onReceive(NotificationCenter.default.publisher(for: .closeKasshiLink)) { _ in closeFromLink() }
     }
 }
 

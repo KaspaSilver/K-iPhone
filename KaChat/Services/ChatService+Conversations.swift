@@ -21,7 +21,6 @@ extension ChatService {
         if let viewer { activeConversationViewer = viewer }
         // The chat before it, when its screen hasn't closed yet (and no longer will close this one).
         if let before = activeConversationAddress, before != address {
-            ReadStatusSyncManager.shared.userLeftConversation(before)
             lastLeftConversationAddress = before
         }
         activeConversationAddress = address
@@ -37,6 +36,10 @@ extension ChatService {
             await self.fetchNewMessages(forActiveOnly: address)
         }
         loadReactions(for: address)
+        // its last day's messages still unchecked for their sender go first on the next beat, and its
+        // bubbles get their tags, the account's saved rows loaded first after a switch (audit 2026-12-10-7 review)
+        UnverifiedSenders.shared.openChatChanged()
+        scheduleSenderVerification()
         // Keep the Share Extension's "Recent" list fresh: opening a chat counts as touching it.
         let alias = ContactsManager.shared.displayName(for: address)
         SharedDataManager.recordRecentConversation(address: address, alias: alias)
@@ -69,8 +72,10 @@ extension ChatService {
     /// decrypted rows with photo and voice parts inside them, into memory with no limit. Past
     /// either cap it stops; the rest is still paged in from the store as the reader scrolls up
     /// (`loadOlderMessagesPageAsync`), since the chat isn't marked exhausted.
-    private static let fullHistoryMaxRows = 20_000
-    private static let fullHistoryMaxBytes = 48 * 1024 * 1024
+    /// 2,000 rows / 8 MB since audit 2026-12-10-4 M12 (20,000 / 48 MB before): older pages come in
+    /// as the reader scrolls up, as they always could.
+    private static let fullHistoryMaxRows = 2_000
+    private static let fullHistoryMaxBytes = 8 * 1024 * 1024
 
     private func loadFullHistory(for address: String) {
         fullHistoryLoadTask?.cancel()
@@ -107,7 +112,7 @@ extension ChatService {
                     break
                 }
                 cursor = MessageStore.MessagePageCursor(
-                    blockTime: Int64(oldest.blockTime),
+                    blockTime: Int64(clamping: oldest.blockTime),
                     timestamp: oldest.timestamp,
                     txId: oldest.txId
                 )
@@ -195,7 +200,7 @@ extension ChatService {
         let paged = conversation.messages.filter { $0.messageType != .handshake && $0.deliveryStatus == .sent }
         guard let oldest = (paged.isEmpty ? conversation.messages : paged).min(by: Self.isMessageOrderedBefore) else { return nil }
         return MessageStore.MessagePageCursor(
-            blockTime: Int64(oldest.blockTime),
+            blockTime: Int64(clamping: oldest.blockTime),
             timestamp: oldest.timestamp,
             txId: oldest.txId
         )
@@ -211,16 +216,13 @@ extension ChatService {
             return
         }
         activeConversationViewer = nil
-        // Flush read status for this conversation before clearing
-        if let address = activeConversationAddress {
-            ReadStatusSyncManager.shared.userLeftConversation(address)
-        }
         activeChatPollTask?.cancel()
         activeChatPollTask = nil
         fullHistoryLoadTask?.cancel()
         fullHistoryLoadTask = nil
         if let left = activeConversationAddress { lastLeftConversationAddress = left }
         activeConversationAddress = nil
+        Self.resetIngestIndex() // audit 2026-12-10-4 M12
         AppLog.log("[ChatService] Left conversation")
     }
 
@@ -241,6 +243,7 @@ extension ChatService {
         var updatedConversations = conversations
         updatedConversations[index].messages = trimmed
         conversations = updatedConversations
+        Self.resetIngestIndex() // audit 2026-12-10-4 M12
         // The store still has everything; paging back up must be allowed to find it.
         olderHistoryExhaustedContacts.remove(address)
     }
@@ -366,8 +369,13 @@ extension ChatService {
                    WalletManager.shared.currentWallet != nil,
                    // two seconds of slack: the beat lands a moment either side of the interval
                    self.lastForegroundGroupCatchUpAt.map({ Date().timeIntervalSince($0) >= self.foregroundGroupCatchUpInterval - 2 }) ?? true {
-                    self.lastForegroundGroupCatchUpAt = Date()
-                    await GroupChatService.shared.performCatchUpSync()
+                    // Skipped while the group live pass keeps up, or push covers groups and the last catch-up is under
+                    // 5 minutes old (audit 2026-12-10 M9): only a catch-up that runs moves the clock.
+                    if GroupChatService.shared.sweepGroupCatchUpIsDue(
+                        lastCatchUpAt: self.lastForegroundGroupCatchUpAt, interval: self.foregroundGroupCatchUpInterval) {
+                        self.lastForegroundGroupCatchUpAt = Date()
+                        await GroupChatService.shared.performCatchUpSync()
+                    }
                 }
                 // someone asking through this account's referral link joins Chats (owner, 2026-12-06)
                 GiftRequestManager.shared.checkWhileOpen()
@@ -2767,12 +2775,60 @@ extension ChatService {
         return Set(reservedMessageOutpoints.filter { $0.value > now }.keys)
     }
 
-    /// A submit whose answer was lost: its coins are remembered for as long as a hold lasts.
+    /// How long a "Not confirmed" send's coins lead every pick: a day, saved per account, so a relaunch or a mark ten
+    /// minutes old can't let a resend take other coins while the first send may still land (audit 2026-12-10-6 MO5).
+    /// A mark only orders a pick (it never holds a coin back), so a coin already spent just never shows up again.
+    static let unknownOutcomeMarkLifetime: TimeInterval = 86_400
+    /// At most this many marks are kept, the newest.
+    static let unknownOutcomeMarkCap = 200
+
+    /// Where an account's unknown-outcome marks are saved ("txid:index" -> when marked, seconds since 1970).
+    nonisolated static func unknownOutcomeKey(wallet: String) -> String {
+        "kachat_unknown_outcome_coins_\(wallet.lowercased())"
+    }
+
+    /// A submit whose answer was lost: its coins are remembered for a day, on disk with the account (MO5).
     func markUnknownOutcome(_ outpoints: [UTXO.Outpoint]) {
-        let expiration = Date().addingTimeInterval(reservedOutpointTTL)
+        let expiration = Date().addingTimeInterval(Self.unknownOutcomeMarkLifetime)
         for outpoint in outpoints { unknownOutcomeOutpoints[outpointKey(outpoint)] = expiration }
         // the hot wallet's selectors read them off the main actor (KasiaTransactionBuilder, M1)
         KasiaTransactionBuilder.UnknownOutcomeCoins.mark(outpoints.map { outpointKey($0) }, until: expiration)
+        saveUnknownOutcomeMarks()
+    }
+
+    /// Writes the live marks under the signed-in account, the newest `unknownOutcomeMarkCap` (MO5).
+    private func saveUnknownOutcomeMarks() {
+        guard let wallet = WalletManager.shared.currentWallet?.publicAddress else { return }
+        let now = Date()
+        let live = unknownOutcomeOutpoints.filter { $0.value > now }
+            .sorted { $0.value > $1.value }
+            .prefix(Self.unknownOutcomeMarkCap)
+        // saved as when each was marked
+        var saved: [String: Double] = [:]
+        for (key, until) in live {
+            saved[key] = until.addingTimeInterval(-Self.unknownOutcomeMarkLifetime).timeIntervalSince1970
+        }
+        let defaultsKey = Self.unknownOutcomeKey(wallet: wallet)
+        if saved.isEmpty {
+            UserDefaults.standard.removeObject(forKey: defaultsKey)
+        } else {
+            UserDefaults.standard.set(saved, forKey: defaultsKey)
+        }
+    }
+
+    /// Loads `wallet`'s saved unknown-outcome marks, in place of whatever the last account left in memory: called when
+    /// an account is loaded or signed in (MO5). Marks older than a day are dropped.
+    func loadUnknownOutcomeMarks(for wallet: String) {
+        let saved = UserDefaults.standard.dictionary(forKey: Self.unknownOutcomeKey(wallet: wallet)) as? [String: Double] ?? [:]
+        let now = Date()
+        var marks: [String: Date] = [:]
+        for (key, markedAt) in saved {
+            let until = Date(timeIntervalSince1970: markedAt).addingTimeInterval(Self.unknownOutcomeMarkLifetime)
+            if until > now { marks[key] = until }
+        }
+        unknownOutcomeOutpoints = marks
+        KasiaTransactionBuilder.UnknownOutcomeCoins.replaceAll(with: marks)
+        if marks.count != saved.count { saveUnknownOutcomeMarks() }
     }
 
     /// The coin an automatic pick should lead with after a "Not confirmed" send (KaPay's rule): one
@@ -3524,8 +3580,16 @@ extension ChatService {
         guard let privateKey = WalletManager.shared.getPrivateKey() else {
             throw KasiaError.keychainError("Could not get private key")
         }
+        // the account this send belongs to, captured before it queues (audit 2026-12-10-6 MO9)
+        let owner = wallet.publicAddress
 
         return try await enqueueOutgoingTxOperation {
+            // A send queued behind another can start after an account switch: the key and address above are the old
+            // account's, so it's refused, as `sendFromSpendingAddress` refuses (audit 2026-12-10-6 MO9).
+            guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+                AppLog.log("[ChatService] Refused a queued withdrawal: the account changed")
+                throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+            }
             let rpcManager = NodePoolService.shared
             let settings = self.currentSettings
 
@@ -3568,6 +3632,10 @@ extension ChatService {
             )
 
             try self.checkFeeAgainstReview(tx, spending: spendable, expectedFeeSompi: expectedFeeSompi)
+            // checked again after the reads above (MO9)
+            guard WalletManager.shared.currentWallet?.publicAddress == owner else {
+                throw KasiaError.networkError(AppLocalization.string("Not sent: you switched accounts before this went out."))
+            }
             AppLog.log("[ChatService] Submitting withdrawal via RPC manager...")
             let (txId, endpoint) = try await rpcManager.submitTransaction(
                 tx, allowOrphan: false, escalateOrphan: false,
@@ -3933,6 +4001,7 @@ extension ChatService {
                 spendable = self.unreservedUtxos(ChatService.spendableUtxos(manualUtxos, virtualDaaScore: vds))
             }
             guard !spendable.isEmpty else {
+                if let unknown = ChatService.unknownDaaScoreError(utxos, virtualDaaScore: vds) { throw unknown }
                 throw KasiaError.networkError(AppLocalization.string("No spendable UTXOs available"))
             }
 
@@ -4054,7 +4123,9 @@ extension ChatService {
     static func spendableUtxos(_ utxos: [UTXO], virtualDaaScore: UInt64?) -> [UTXO] {
         utxos.filter { utxo in
             guard utxo.isCoinbase else { return true }
-            guard let vds = virtualDaaScore else { return true }
+            // No DAA score: a mining reward can't be shown mature, so it's out, as the builder's own rule
+            // (`KasiaTransactionBuilder.spendableForBuild`): Max, the chunks and the send all agree (audit 2026-12-10-6 MO6).
+            guard let vds = virtualDaaScore else { return false }
             // overflow (a nonsense DAA score from a node) counts as not yet mature
             let (matureAt, overflow) = utxo.blockDaaScore.addingReportingOverflow(coinbaseMaturity)
             return !overflow && matureAt < vds
@@ -4068,6 +4139,13 @@ extension ChatService {
         if let provided { return provided }
         guard utxos.contains(where: { $0.isCoinbase }) else { return nil }
         return await NodePoolService.shared.currentVirtualDaaScore()
+    }
+
+    /// Why nothing is spendable when mining rewards were left out only because the network's progress
+    /// (the DAA score) couldn't be read, not because they're unripe (audit 2026-12-10-7 L7). nil otherwise.
+    static func unknownDaaScoreError(_ utxos: [UTXO], virtualDaaScore: UInt64?) -> KasiaError? {
+        guard virtualDaaScore == nil, utxos.contains(where: { $0.isCoinbase }) else { return nil }
+        return KasiaError.networkError(AppLocalization.string("Couldn't read the network's progress. Try again in a moment."))
     }
 
     /// The largest set of UTXOs that fit in a single mass-safe transaction (up to
@@ -4106,6 +4184,7 @@ extension ChatService {
         try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: virtualDaaScore))
         guard !spendable.isEmpty else {
+            if let unknown = ChatService.unknownDaaScoreError(utxos, virtualDaaScore: virtualDaaScore) { throw unknown }
             if utxos.contains(where: { $0.isCoinbase }) {
                 throw KasiaError.networkError("These are mining (coinbase) rewards that haven't matured yet. Each becomes spendable a short time (about 1–2 minutes) after it's mined - try again shortly.")
             }
@@ -4140,6 +4219,7 @@ extension ChatService {
         try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: vds))
         guard !spendable.isEmpty else {
+            if let unknown = ChatService.unknownDaaScoreError(utxos, virtualDaaScore: vds) { throw unknown }
             throw KasiaError.networkError("No spendable UTXOs")
         }
         // A quantum source spends every coin it can, whatever coin control says (M2): priced
@@ -4201,6 +4281,7 @@ extension ChatService {
         try requireNodeAnswer(utxos, for: [fromAddress])
         let spendable = unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: vds))
         guard !spendable.isEmpty else {
+            if let unknown = ChatService.unknownDaaScoreError(utxos, virtualDaaScore: vds) { throw unknown }
             throw KasiaError.networkError("No spendable UTXOs")
         }
         // a quantum source's Max is over the coins its send spends (M2, L2)
@@ -4271,7 +4352,15 @@ extension ChatService {
     /// across launches. This is what makes Manage Addresses / Address Visibility (and cold
     /// storage discovery, which shares this primitive) open instantly instead of re-deriving
     /// used-ness over the network every time.
+    /// The old global list, moved once into the first account that loads it (audit 2026-12-10-3 L17).
     private static let usedAddressCacheKey = "kachat_used_addresses_v1"
+    /// Per account (audit 2026-12-10-3 L17): it was one global list, never pruned, that outlived
+    /// Delete Account.
+    private static func usedAddressKey(for account: String) -> String { "\(usedAddressCacheKey)_\(account)" }
+    /// The newest this many are kept (audit 2026-12-10-3 L17).
+    private static let usedAddressCacheCap = 20_000
+    /// The account whose list is in memory.
+    private static var usedAddressOwner: String?
     /// Session-only memory of CONFIRMED-unused probe results. In-memory by design: it must
     /// die with the process so a stale "unused" can never survive into a later launch.
     private static var sessionUnusedAddresses: Set<String> = []
@@ -4282,20 +4371,59 @@ extension ChatService {
     private static var usedAddressSave: Task<Void, Never>?
 
     private static func loadUsedAddressesIfNeeded() {
-        guard usedAddressList == nil else { return }
-        let stored = UserDefaults.standard.array(forKey: usedAddressCacheKey) as? [String] ?? []
+        let owner = WalletManager.shared.currentWallet?.publicAddress ?? ""
+        guard usedAddressList == nil || usedAddressOwner != owner else { return }
+        // Another account's list still waiting to be written goes to its own key first.
+        flushUsedAddressSave()
+        let defaults = UserDefaults.standard
+        var stored = owner.isEmpty ? [] : defaults.array(forKey: usedAddressKey(for: owner)) as? [String] ?? []
+        if !owner.isEmpty, let legacy = defaults.array(forKey: usedAddressCacheKey) as? [String] {
+            // once: the old global list joins this account's (audit 2026-12-10-3 L17)
+            let known = Set(stored)
+            stored.append(contentsOf: legacy.filter { !known.contains($0) })
+            if stored.count > usedAddressCacheCap { stored.removeFirst(stored.count - usedAddressCacheCap) }
+            defaults.set(stored, forKey: usedAddressKey(for: owner))
+            defaults.removeObject(forKey: usedAddressCacheKey)
+        }
+        usedAddressOwner = owner
         usedAddressList = stored
         usedAddressSet = Set(stored)
     }
 
+    /// Writes the list in memory now, under the account it belongs to.
+    private static func flushUsedAddressSave() {
+        guard let pending = usedAddressSave else { return }
+        pending.cancel()
+        usedAddressSave = nil
+        if let owner = usedAddressOwner, !owner.isEmpty, let list = usedAddressList {
+            UserDefaults.standard.set(list, forKey: usedAddressKey(for: owner))
+        }
+    }
+
     /// One write for any number of addresses marked within a second.
     private static func scheduleUsedAddressSave() {
-        guard usedAddressSave == nil else { return }
+        guard usedAddressSave == nil, let owner = usedAddressOwner, !owner.isEmpty else { return }
         usedAddressSave = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard !Task.isCancelled else { return }
             usedAddressSave = nil
-            if let list = usedAddressList { UserDefaults.standard.set(list, forKey: usedAddressCacheKey) }
+            // only while that account's list is still the one in memory
+            if usedAddressOwner == owner, let list = usedAddressList {
+                UserDefaults.standard.set(list, forKey: usedAddressKey(for: owner))
+            }
         }
+    }
+
+    /// Delete Account: the account's used-address list, on disk and in memory (audit 2026-12-10-3 L17).
+    func removeUsedAddressCache(for account: String) {
+        if Self.usedAddressOwner == account {
+            Self.usedAddressSave?.cancel()
+            Self.usedAddressSave = nil
+            Self.usedAddressList = nil
+            Self.usedAddressSet = []
+            Self.usedAddressOwner = nil
+        }
+        UserDefaults.standard.removeObject(forKey: Self.usedAddressKey(for: account))
     }
 
     /// Cache-only, synchronous view of used-ness: `true` = persistently confirmed used,
@@ -4317,6 +4445,12 @@ extension ChatService {
         guard !Self.usedAddressSet.contains(address) else { return }
         Self.usedAddressSet.insert(address)
         Self.usedAddressList?.append(address)
+        if let count = Self.usedAddressList?.count, count > Self.usedAddressCacheCap {
+            // the oldest go first (audit 2026-12-10-3 L17)
+            let dropped = Self.usedAddressList?.prefix(count - Self.usedAddressCacheCap) ?? []
+            Self.usedAddressSet.subtract(dropped)
+            Self.usedAddressList?.removeFirst(count - Self.usedAddressCacheCap)
+        }
         Self.scheduleUsedAddressSave()
     }
 
@@ -4988,6 +5122,8 @@ extension ChatService {
         setChatFetchState(nil, for: address)
         chatFetchCounts.removeValue(forKey: address)
         chatFetchFailed.remove(address)
+        // its reply originals go with it (audit 2026-12-10-4 L1)
+        storedOriginalMemo = storedOriginalMemo.filter { !$0.key.contains("|\(address)|") }
     }
 
     /// Deletes the given messages from this device only - purely local (Core Data + in-memory),
@@ -5013,6 +5149,8 @@ extension ChatService {
         for txId in txIds {
             messageStore.deleteMessage(txId: txId)
         }
+        // a deleted message is no reply's original any more (audit 2026-12-10-4 L1)
+        storedOriginalMemo = storedOriginalMemo.filter { !txIds.contains($0.value.txId) }
 
         // Contact.lastMessageAt is a stored/denormalized field that's only ever bumped forward
         // elsewhere - recompute it down here in case the deleted message(s) included the most
@@ -5595,7 +5733,7 @@ extension ChatService {
                 return
             }
 
-            queueSelfStash(contactAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse)
+            queueSelfStash(contactAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse, owner: walletAddress)
             return
         }
         await submitSelfStashTx(
@@ -5610,8 +5748,9 @@ extension ChatService {
         )
     }
 
-    func queueSelfStash(contactAddress: String, ourAlias: String, theirAlias: String?, isResponse: Bool) {
-        let job = PendingSelfStash(partnerAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse)
+    func queueSelfStash(contactAddress: String, ourAlias: String, theirAlias: String?, isResponse: Bool, owner: String) {
+        // stamped with its account: the queue is one key (audit 2026-12-10-5 L3)
+        let job = PendingSelfStash(partnerAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse, owner: owner)
         pendingSelfStash.append(job)
         savePendingSelfStash()
         AppLog.log("%@", "[ChatService] Queued self-stash for \(contactAddress.suffix(10))")
@@ -5632,9 +5771,9 @@ extension ChatService {
         loadContactStashStateIfNeeded(wallet: wallet)
         guard contactStashIndexComplete,
               !contactStashKnownAddresses.contains(contactAddress),
-              !pendingSelfStash.contains(where: { $0.partnerAddress == contactAddress }),
+              !pendingSelfStash.contains(where: { $0.partnerAddress == contactAddress && ($0.owner == nil || $0.owner == wallet) }),
               needsContactStash(contactAddress) else { return }
-        let job = PendingSelfStash(partnerAddress: contactAddress, ourAlias: "", theirAlias: nil, isResponse: false, contactOnly: true)
+        let job = PendingSelfStash(partnerAddress: contactAddress, ourAlias: "", theirAlias: nil, isResponse: false, contactOnly: true, owner: wallet)
         pendingSelfStash.append(job)
         savePendingSelfStash()
         AppLog.log("%@", "[ChatService] Queued contact note for \(contactAddress.suffix(10))")
@@ -5673,9 +5812,10 @@ extension ChatService {
         Task { [weak self] in await self?.attemptPendingSelfStashSends() }
     }
 
-    /// Records that `contactAddress` has (or is getting) a note.
-    func noteContactStashed(_ contactAddress: String) {
-        guard let wallet = WalletManager.shared.currentWallet?.publicAddress, !contactAddress.isEmpty else { return }
+    /// Records that `contactAddress` has (or is getting) a note, for `wallet`: the account that sent it,
+    /// never whichever is signed in once the send returns (audit 2026-12-10-5 L3).
+    func noteContactStashed(_ contactAddress: String, wallet: String) {
+        guard !contactAddress.isEmpty, WalletManager.shared.currentWallet?.publicAddress == wallet else { return }
         loadContactStashStateIfNeeded(wallet: wallet)
         guard contactStashKnownAddresses.insert(contactAddress).inserted else { return }
         saveContactStashState(wallet: wallet)
@@ -5722,6 +5862,7 @@ extension ChatService {
         removeFetchingData(forWallet: wallet)
         removeWalletImportBaseline(forWallet: wallet)
         removeHistoryReadThrough(forWallet: wallet)
+        removeUsedAddressCache(for: wallet) // audit 2026-12-10-3 L17
     }
 
     func submitSelfStashTx(
@@ -5749,7 +5890,7 @@ extension ChatService {
             AppLog.log("%@", "[ChatService] Self-stash handshake submitted: \(txId.txId.prefix(12))…")
         } catch {
             AppLog.log("%@", "[ChatService] Failed to submit self-stash handshake tx: \(error.localizedDescription)")
-            queueSelfStash(contactAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse)
+            queueSelfStash(contactAddress: contactAddress, ourAlias: ourAlias, theirAlias: theirAlias, isResponse: isResponse, owner: walletAddress)
         }
     }
 
@@ -5797,8 +5938,11 @@ extension ChatService {
             var remaining = usable
             var succeeded: [PendingSelfStash] = []
 
-            for job in pendingSelfStash {
+            // Only this account's jobs; one saved before jobs carried an owner is taken as this
+            // account's (audit 2026-12-10-5 L3).
+            for job in pendingSelfStash where job.owner == nil || job.owner == wallet.publicAddress {
                 guard !remaining.isEmpty else { break }
+                guard WalletManager.shared.currentWallet?.publicAddress == wallet.publicAddress else { break }
                 let (first, rest) = splitUtxosForSelfStash(remaining)
                 remaining = rest
                 do {
@@ -5824,7 +5968,7 @@ extension ChatService {
                     succeeded.append(job)
                     // Noted only once it is actually on its way: the queue does not survive a
                     // wallet switch, and a note marked at queue time would never be written.
-                    noteContactStashed(job.partnerAddress)
+                    noteContactStashed(job.partnerAddress, wallet: wallet.publicAddress)
                 } catch {
                     AppLog.log("%@", "[ChatService] Pending self-stash failed: \(error.localizedDescription)")
                 }
@@ -6124,10 +6268,14 @@ extension ChatService {
         return true
     }
 
+    /// `content`: the copy's readable text, nil when it can't be read; with it, only a pending row
+    /// of the same text sent near the copy's time is taken (audit 2026-12-10-3 M4).
     func updateOldestPendingOutgoingMessage(
         contactAddress: String,
         newTxId: String,
-        messageType: ChatMessage.MessageType
+        messageType: ChatMessage.MessageType,
+        content: String? = nil,
+        copyTimeMs: UInt64? = nil
     ) -> Bool {
         guard let convIndex = conversations.firstIndex(where: { $0.contact.address == contactAddress }) else {
             return false
@@ -6141,7 +6289,10 @@ extension ChatService {
             // content (`updateOutgoingPendingMessageIfMatch`), never by being the oldest: this
             // used to turn it into Sent on another message's transaction.
             let candidates = conversation.messages
-                .filter { $0.isOutgoing && $0.deliveryStatus == .pending && $0.messageType == messageType }
+                .filter {
+                    $0.isOutgoing && $0.deliveryStatus == .pending && $0.messageType == messageType
+                        && Self.pendingRow($0, matchesCopy: content, copyTimeMs: copyTimeMs)
+                }
                 .sorted(by: Self.isMessageOrderedBefore)
             guard let candidate = candidates.first,
                   let msgIndex = conversation.messages.firstIndex(where: { $0.id == candidate.id }) else { return }
@@ -6172,6 +6323,26 @@ extension ChatService {
         return true
     }
 
+    /// A payment read back that matched no pending row by time (the phone's clock off by more than
+    /// `pendingTakeoverWindowMs`): taken over by the one pending payment of the same amount in that
+    /// chat, never when there are two (audit 2026-12-10-4 L1).
+    func takeOverOnlyPendingPayment(contactAddress: String, newTxId: String, copyContent: String) -> Bool {
+        guard let conversation = conversations.first(where: { $0.contact.address == contactAddress }) else { return false }
+        func amountKey(_ content: String) -> String {
+            if let sompi = parseKasAmountFromPaymentContent(content) { return "sompi:\(sompi)" }
+            // not an English line: the text before the memo, as this phone wrote both
+            let head = content.components(separatedBy: " — ").first ?? content
+            return "text:\(head.trimmingCharacters(in: .whitespacesAndNewlines))"
+        }
+        let wanted = amountKey(copyContent)
+        let pendingPayments = conversation.messages.filter {
+            $0.isOutgoing && $0.deliveryStatus == .pending && $0.messageType == .payment && $0.txId != newTxId
+        }
+        let sameAmount = pendingPayments.filter { amountKey($0.content) == wanted }
+        guard sameAmount.count == 1, let only = sameAmount.first else { return false }
+        return updatePendingMessage(only.txId, withRealTxId: newTxId, contactAddress: contactAddress)
+    }
+
     func markConversationAsRead(_ conversation: Conversation) async {
         Self.clearDeliveredNotifications(threadIdentifier: conversation.contact.address)
         // the account this chat is read in: a switch during the store read leaves the other account's chats as they are
@@ -6184,7 +6355,7 @@ extension ChatService {
                 .filter { !$0.isOutgoing }
                 .max(by: { $0.blockTime < $1.blockTime })
             let storeCursor = await messageStore.fetchLatestIncomingCursor(contactAddress: conversation.contact.address)
-            let inMemoryBlockTime = Int64(lastInMemoryIncoming?.blockTime ?? 0)
+            let inMemoryBlockTime = Int64(clamping: lastInMemoryIncoming?.blockTime ?? 0) // audit 2026-12-10-3 L4
             let storeBlockTime = storeCursor?.blockTime ?? 0
 
             // Found again after the await: the list can reorder or shrink meanwhile, and an index
@@ -6360,8 +6531,11 @@ final class KaPostTipLedger: ObservableObject {
         NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
-                self.tipsCache = nil
-                // cards re-read, so tips the extension filed meanwhile show
+                // cards re-read only when the extension filed something meanwhile: every foreground redrew every
+                // payment card (audit 2026-12-10 L9)
+                let loaded = (self.defaults?.dictionary(forKey: Self.sharedKey) as? [String: String]) ?? [:]
+                guard loaded != self.tipsCache else { return }
+                self.tipsCache = loaded
                 self.revision += 1
             }
         }

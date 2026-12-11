@@ -602,6 +602,7 @@ struct KachatListingDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showBuy) { KachatBuySheet() }
         .sheet(isPresented: $showOffer) { KachatOfferSheet() }
+        .closesOnRoute { showBuy = false; showOffer = false } // (audit 2026-12-10-2 M6)
     }
 
     private var nameCard: some View {

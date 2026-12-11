@@ -54,7 +54,9 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
   set in Settings, each `HubSquare` (Wallet's square look: glowing icon, name, `hubBlurb`, faint corner icon); the slider at
   the top right opens Kaspa Hub's settings. A tap on Kaspa Hub from another tab goes to the section you were in (within a
   minute), else the page; on Kaspa Hub in a section, back to the page (`hubTapped`). Closing a section (Kasshi's X) shows the
-  page. Held, Kaspa Hub still brings up the slide-to-pick menu (`KaspaHubMenu`). This replaces "Kaspa Hub is a menu" below.
+  page. Kaspa Hub has no hold and no menu any more (`KaspaHubMenu`, `HubMenuState` are deleted); a card held lifts
+  with Share (copies its `hub/<slug>` link alone, drawn as the section's card in chats and posts) and Open. This replaces
+  "Kaspa Hub is a menu" below.
 - **Covenants is a Wallet square** again (`AppTab.insideTabs[.covenants] = .wallet`, `CovenantsHeldText`: what gifts and any
   waiting period hold), in Buy/Sell History's place; Buy/Sell History is the clock at Wallet's top left. `Covenants.open` and
   `GiftsRoute` reach it through `InsideTabRoute`.
@@ -90,7 +92,7 @@ to half the screen tall, every section in a scrollable list with its badge, in t
 to reorder there, saved with Save; its panel is the action buttons' look since 2026-12-02, never the system's glass, `DockLayout.setHubOrder`, `kachat_hub_order_v1`; alphabetical by
 the name shown until reordered); a tap outside closes
 it). A tap that only opens or closes the menu is caught on the tab bar before the bar sees it, so the dock's glass doesn't move (owner, 2026-11-27; iOS 26's glass swell sits on the window and starts on touch-down, so the window's "FlexInteraction" recognizers are off for a touch it takes, `holdGlassStill`, 2026-12-06); any other Hub tap is caught in UIKit's `shouldSelect` / `shouldSelectTab` (`HubTabInterceptor`, MainTabView.swift), so nothing flashes. Held, or pressed and slid up, Kaspa Hub brings up the menu whatever a tap would do, and the
-finger slides to a section and lets go (owner, 2026-12-02, `HubHoldRecognizer`). A section picked opens as a Hub section, the normal way: the dock in view with Kaspa Hub lit
+finger slides to a section and lets go (owner, 2026-12-02; the recognizer is `DockHoldRecognizer`, Profile's alone since 2026-12-10). A section picked opens as a Hub section, the normal way: the dock in view with Kaspa Hub lit
 (`MainTabView.openHubSection`). The section you last picked is what Kaspa Hub then shows (owner,
 2026-11-27, `MainTabView.hubTapped`): from another tab, tapping Kaspa Hub goes straight back to
 it as you left it; tapping Kaspa Hub while in it brings up the menu to pick another; with nothing
@@ -557,7 +559,8 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
 - `SwipeBackEnabler` restores UIKit's delegate however it goes away and refuses mid-transition.
 - Short language detection: Hangul jamo alone offers nothing; 2-3 non-Latin letters need 0.5 for
   the language (variants summed); a detection redraws a room only when it now offers Translate.
-- The used-address cache (`kachat_used_addresses_v1`) lives in memory with coalesced writes.
+- The used-address cache lives in memory with coalesced writes, per account since 2026-12-10 (`kachat_used_addresses_v1_<account>`,
+  newest 20,000, removed with the account).
 **Buy kUSDT** (owner, 2026-11-29) first asks "How do you want to pay for kUSDT?": Pay with Kaspa
 (the address step, then the order) or, on mainnet, Pay with Debit Card (`BuyKaspaView(kusdtOnly:)`:
 the card purchase titled Buy kUSDT, ending at "kUSDT arrived on your address." with Done, never
@@ -578,6 +581,141 @@ an address to my list if I explicitly added one"):
 - A one-time cleanup per account (`kachat_spending_autoCleanupV1_<wallet>`) hid the empty, used
   addresses already there, except the primary, Tips From, kUSDT and .kachat-name addresses.
   They come back through Address Visibility.
+
+**Rules from the seventh whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-7.md):**
+- Fix passes change the least code that removes the risk, and a change that causes a High is undone before more is piled on.
+  After a pass builds, an independent reviewer reads only that pass's changes before it's called done.
+- The root `openURL` opens only http(s) and mailto outside K (`isSafeExternalLink`); K's own schemes go to `handleIncomingURL`
+  (never `kachat://share` from content); TopSheet and panel hosting controllers get it too (`KaChatLinkRouter.rootOpenURL`).
+- Sign-in-first for Kasshi is for kasshi.io and www only; other subdomains use their own Connect sheet.
+- Delete Account's Total Balance reads the chatting address on the active network plus derived addresses in chunks of 500,
+  35 s at most; an empty answer only REST gave is "Couldn't check".
+
+**Rules from the sixth whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-6.md):**
+- Incoming 1:1 messages and payments are filed exactly as released (shown at once; a push proven forged is dropped, as before).
+  Rows under 24 h old are then checked in the background (`UnverifiedSenders`, ChatService+Fetching.swift): the REST API's
+  transaction and its input signatures, at most 10 rows per `ForegroundBeat`, 3 at a time, only while K is active, off the main
+  thread. The bubble shows "Checking sender…" until settled, "Sender not verified" (orange) when settled unproven (others
+  signed, or 6 unknown answers). It never deletes, hides, holds or rewrites a row, and there is no "forged" verdict: a REST
+  server can fake one (audit 2026-12-10-7 review), so don't add a red or delete path back. The extension names a 1:1 sender
+  only with the built-in push server (`shared_push_server_is_builtin`). Public room authorship rests on the indexer by design.
+- A ChangeNOW deposit or kUSDT trade is "not sent" only while a node still lists every coin it spent unspent; else it's
+  never offered again. A lost submit answer is "sent" only on node evidence or the built-in REST server. Unknown-outcome
+  coin marks are saved per account for 24 h (`kachat_unknown_outcome_coins_<account>`).
+- A gift's or invite's named giver isn't checked (the sixth pass's check flagged real gifts sent from spending addresses and
+  every invite, and was undone): giver forgery is a known Low needing a signed-funding design, in K Desktop and Android too.
+- kUSDT Discover runs only for accounts that ever held kUSDT, or from Manage kUSDT (`userAsked`).
+- **kasshi.io links open in K** (owner, 2026-12-10): any https link to kasshi.io or a subdomain (`KaChatSiteWallet.isAllowed`),
+  tapped in a chat (Open Link), a post or a card, opens Kasshi in K at that page (`KasshiRoute`, `KasshiSection`), asking
+  which address signs in first; Kasshi's X goes back to the tab it was tapped on. A root `OpenURLAction` keeps K's own
+  `kachat:` links (K Explorer's too) inside K: open content links with `KaChatLinkRouter.openAnywhere`, never
+  `UIApplication.shared.open`.
+- Delete Account's warning shows the account's Total Balance (owner, 2026-12-10, `DeleteAccountSheet(accountAddress:)`): the chatting
+  address plus every spending address this phone derived for it (`cachedSpendingAddresses(ofAccount:)`, so a signed-out account
+  works too), on the active network.
+- Hot Send Kaspa and Manage Addresses ask "Use a High Fee?" past 1 KAS. `.kachat` change is kept when storage mass allows.
+- Viewers over a camera or a black page are dark in either Theme (`cameraChrome`, `darkViewer`). White QR cards have a
+  hairline edge.
+
+**Rules from the fifth whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-5.md):**
+- The chat-list snapshot is version 2 (reads 1 and 2): an older build never loads its media stubs. A message is a stub only
+  if the snapshot loaded it this run (`ChatListSnapshotStore.isStub`), never because its text carries the marker.
+- A `.kachat` claim whose commit may have gone shows Claim Started, never Failed; a refused one is marked failed and not
+  resent; one open claim per name (`alreadyClaiming`). Claims reset at Log Out (`resetForSignOut`) and resume after sign-in.
+- The push extension counts a group reply as yours only when `replyToId` is one of your sends (`shared_group_own_sends_v1`).
+- A group change is owed to each member until their key goes (`groupRootOwed`, resent on catch-up, "Not delivered" in Group
+  Info); one membership change per group at a time.
+- ChangeNOW only on mainnet, and only to `kaspa:` payout and refund addresses. kUSDT trades hold background time and the idle
+  timer. A price over 15 minutes old is stale (`KasPriceModel.priceIsStale`): fiat entry is off, Wallet shows "as of".
+- Portfolio merges an older build's UserDefaults copy in by id, and never writes over a file it couldn't read.
+- A failed first page shows its error with Try Again, never an empty state (Posts, rooms). A failed Nextcloud voice upload
+  waits for Retry Upload or an explicit on-chain send.
+- ws:// nodes only on your own network (`Endpoint.allowsPlainWebSocket`, Settings uses the same rule; ATS
+  `NSAllowsLocalNetworking`). Connection Status shows Push and an unusable pinned node.
+- Waits that must not skip a turn while K is `.inactive` use `AppActiveGate.untilActive()` (gifts' and invites' follow-ups too).
+
+**Rules from the fourth whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-4.md):**
+- Nothing may use a required-reason API the privacy manifests don't declare (App Store Connect refuses the upload,
+  ITMS-91053). For elapsed time use `DispatchTime` / `Date`, never `ProcessInfo.systemUptime` or `mach_absolute_time`.
+- A web page's JS dialog (`WebPageDialogs`, ContactsView.swift) answers WebKit exactly once on every path, shows only the
+  main frame of the site's own host, titled with the frame's origin, stops after 3 in 10 s, and refuses `prompt()`.
+- Every saved list goes through `SavedList` (contacts, the Address Book, scheduled posts, drafts, unsent notices too; the
+  Keychain's pending group invites never write `[]` after a failed read).
+- Settings and localization caches carry a generation: a load that raced a save never stores the old copy.
+- `currentVirtualDaaScore()` falls back to a node's profiled score only when it was profiled within 2 minutes, else nil.
+- Launch reads the key and seed once; the account snapshot is rewritten only when a hash of what it holds changed
+  (`kachat_launch_keys_checked_<address>`, never the secrets).
+- Photos and videos sent via Nextcloud have their location stripped first (`MediaLocationStrip`).
+- Delete Account also removes the Diagnostics log (`CrashCapture.removeAll()`); Log Out, switches and Delete Account clear
+  iOS's share-sheet suggestions (`WalletManager.forgetShareSuggestions`).
+- Invites made on another device (K Desktop) are found when a username's coin moved without this phone spending it
+  (`InviteManager.noteNames`), when the saved-invites book changed, on the first read of a session, and on every pull to
+  refresh on Invites (`rescan()`), besides the daily look.
+
+**Rules from the third whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-3.md):**
+- A saved list is read one entry at a time and keeps what it can't read (`SavedList` in MultisigManager.swift): Cold Storage
+  accounts, `.kachat` claims, Waiting Period holds, gifts, invites, swap history, Portfolio, KNS reveals, saved accounts. A
+  blob that isn't a list is copied aside (`<key>_unreadable`, `<file>.unreadable`) before anything can overwrite it. Never
+  `removeObject` or save `[]` over data that failed to decode. Use it for any new saved list.
+- Reply quotes in 1:1 and groups show the stored original (`storedOriginal` / `loadStoredOriginal` on ChatService and
+  GroupChatService), never the envelope's sender; not found, a quote with no name. A reply counts as a mention only when the
+  stored original is yours.
+- A group row rejected for no root or roster holds the live cursor for 2 minutes after it's first seen, then is let go.
+- Pending sends are pruned only after 7 days and when not queued. Another device's sent copy takes over a pending row only when
+  its text matches and it's within 10 minutes.
+- Background waits use `AppActiveGate.untilActive()`, never an exit on `.inactive` (Control Center, Face ID): the `.kachat`
+  driver, gift wake-ups.
+- A push wake finishes within 25 s (`PushWakeCompletion`): what's left is queued for `processPendingMessages`. A txId already
+  being handled is awaited, not handled again.
+- Coin reads try at most 3 nodes within ~20 s, then REST; offline goes straight to REST.
+- K's language sets the layout direction (`AppLanguage.isRTL`, `WindowAppearance.setLanguage`), no relaunch. Chess boards,
+  the amount keypad, the send slider and window-anchored overlays stay left-to-right. Back and disclosure icons are
+  `chevron.backward` / `chevron.forward`.
+- VoiceOver: held bubbles expose their actions and links (`messageActions(linkText:)`); toasts are announced; icon-only
+  buttons carry localized labels.
+- Staged photos are downsampled on load (`ChatImageAttachmentLoader`, 3000 px max), never held at full resolution.
+- `signArbitraryMessage` signs only the domain-separated hash (`.kaspaPersonalMessage`); there is no raw mode.
+
+**Rules from the second whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10-2.md):**
+- The group live pass reads control before messages (the open group's poll too). A pass that rejects a row for no root or not in
+  the roster holds its cursor below it (at most 10 minutes back) and doesn't count as completed, so the cursor-based catch-up runs.
+  A root re-delivered unchanged is skipped; a group keeps its first `createdAt`. A group edit whose target isn't there yet is parked,
+  never claimed.
+- Cold Storage and multisig price from the node's fee estimate; REST is only a fallback, clamped to 10x the minimum relay fee; both
+  Reviews ask `highFeeQuestion` past 1 KAS. A KNS reveal's record stays until the reveal is accepted (`revealTxId`).
+- `setChattingAddress` carries every spending-chain key and the derived-address set to the new address, then runs Discover.
+- Saved lists that can hold many entries decode one entry at a time and keep unreadable ones as raw data (`MultisigManager`); never
+  save over a blob that failed to decode.
+- Contract spends never escalate orphans; those that move Kaspa out mark unknown outcomes. A self-send (kUSDT Combine Coins) passes
+  `marksUnknownOutcome: false`.
+- A screen on Wallet's stack knows it's on screen through `onScreenPresence`, never `hubSectionHidden` (always false there).
+- Card edges are `KPalette.hairline`, never white strokes; text on the accent is black.
+- Group and room drafts save as you type (`ComposerDraftSaver`). Group rows in Chats are value rows (`GroupChatRowContent`).
+- Image and preview downloads share one session per client, the size cap as each task's delegate (`task.delegate`).
+- The node pool started in the background starts paused (`initialize` reads `applicationState`).
+- The notification extension handles each push in its own worker (`NotificationService().process`), so pushes on one instance never
+  share state.
+- `CDReadMarker` is no longer written; read state is `CDConversation.lastReadBlockTime`.
+
+**Rules from the whole-app audit (fixed 2026-12-10, AUDIT_2026-12-10.md):**
+- The message store writes a row only when something in it changed: an outgoing message's text only when the stored copy differs
+  (`storedContentDiffers`), `updatedAt` only then. Reactions, edits, notices and notes the 1:1 polls read again are skipped by
+  `handledSideTxIds` (per account, newest 5,000, 15 minutes) before any decrypt; an edit counts only once its target is found and an
+  unverified notice is forgotten again, so both are retried. `upsertReaction` / `upsertEdit` are no-ops on an unchanged row.
+- Store maintenance (prune, retention, dedupe) runs only while K is active (`AppActiveGate.isActive`), and every batch delete is inside
+  `KCatchObjCException`: the build-96 crash. A loop that should rest while K isn't active awaits `AppActiveGate.untilActive()`.
+- Group pages are stored in one save (`GroupStore.performBatch`). The sweep's group catch-up is skipped while the live pass completed
+  within its interval (`sweepGroupCatchUpIsDue`). The hourly profile rescan asks `/identity/batch` (`refreshIdentities`).
+- Indexer sessions are read under their lock (`currentSessions()`), reset once per failure generation, the old ones invalidated 10 s
+  later. The HTTP/1.1 fallback cancels its connection with its caller and treats `.waiting` as failure; queue waiters are cancellable.
+- Portfolio's ledger and fees are a file per account (Application Support/Portfolio/<address>.ledger.json, .fees.json), held in
+  memory and written off the main thread; the old UserDefaults keys are migrated once. UserDefaults has a 4 MB limit for the app.
+- Kaspa Gifts' one-time discovery keeps its derived map and resumes from the last chunk read; an account made on this phone skips it.
+- Cold Storage and multisig leave coinbase coins out when the DAA score is unknown (a KSPT the node would refuse after signing);
+  hot sends still let the node decide.
+- Screens pushed on Wallet (Covenants) close their sheets with `.closesOnRoute`, never only `onHubSectionLeft`.
+- `KaChatInternalLink.match` gives up on text over 32 KB (a post can be 25,000 bytes) or starting with `{` (media), before lowercasing or caching.
+- Sums over amounts from a node or API saturate where only shown, and refuse in builders (`KachatNames.checkedSum`).
 
 **Rules from the sixth 2026-12-08 audit (fixed 2026-12-08, AUDIT_2026-12-08-6.md):**
 - A route that finds a send under way waits for it with `TabSheets.whenFree(key) { … }` (a later route or tab switch
@@ -700,7 +838,7 @@ an address to my list if I explicitly added one"):
 - A tapped gift notification goes through `GiftLinkWatch.openGiftNotification`: a gift come home (`gift_event` from
   the extension, or one K announced) straight to Kaspa Gifts; an opening waits up to 15 s, for this account, for the
   opener's row. `followOpened` never cancels a running read; a restart wakes its sleep and starts over.
-- Kaspa Gifts opens under Kaspa Hub > Covenants (`GiftsRoute.open`, `Covenants.open`, bell target `route:covenants`);
+- Kaspa Gifts opens under Wallet > Covenants (Kaspa Hub > Covenants until 2026-12-10) (`GiftsRoute.open`, `Covenants.open`, bell target `route:covenants`);
   Wallet no longer hosts it. Covenants' screens read on the foreground beat, and not while hidden.
 - A REST block time of 0 is "now" everywhere a time is filed (`GiftRequestManager.when`). `findGifts` counts only plain
   payments, ten askers a scan (named first, the rest in turn), and never accepts a deleted or blocked chat; requests in
@@ -774,7 +912,7 @@ an address to my list if I explicitly added one"):
 - `WaitingPeriodManager` and `KaspaGiftManager` are `reset()` on Log Out and Delete Account; a send on hold keeps its reminder through both Log Out and a switch.
   `BackgroundTaskManager` wakes K for a hold's end and nothing else.
 - Multisig: `setOwn` changes whose key is yours (each branch has its own count); `imported` is cleared wherever the keys step makes the wallet.
-- A history row's Add to Portfolio takes the row's own amount (`TransactionActionsSheet.row`), never the transaction read alone.
+- A history row's Add to Portfolio takes the row's own amount (`transactionActionsPanel`'s `row`), never the transaction read alone.
 - Who is hidden in a room is in the App Group (`shared_room_hidden_v1`), and checked on every path that shows a message @'ing you.
 - A symbol newer than iOS 16 goes through `SystemSymbol.name(_:else:)`. Web pages are read by `PageHead`, in one pass; no patterns over a page.
 
@@ -1580,8 +1718,7 @@ The 2026-11-27 smoothness audit (AUDIT_SMOOTHNESS_2026-11-27.md):
   Explorer home doesn't observe `ExplorerLive` (`ExplorerStatsObserver`, `ExplorerFeedObserver`;
   no DAA in `ExplorerNetworkStats`), and a chart drag lives in its own object
   (`ExplorerChartSelection`, `PortfolioChartScrub`).
-- Screens: the Hub menu's flag is `HubMenuState` (only the menu observes it), a picked section
-  opens once the menu has faded, and the dock's icons are cached (`DockDotIcon`). Step flows call
+- Screens: the dock's icons are cached (`DockDotIcon`; the Hub menu and `HubMenuState` are gone since 2026-12-10). Step flows call
   `stepSlide.begin()` in `go(to:)` and put `.ignoresKeyboardWhileSliding(stepSlide)` on the step
   stack, so Continue never rides the keyboard while sliding. The App struct observes only
   WalletManager and SettingsViewModel.
@@ -1738,7 +1875,7 @@ stays open while K runs (`HeldPhotoReveals`). While the app is open, every conta
 
 Switching accounts (owner, 2026-12-03): hold the dock's Profile, from any tab, and a panel of the accounts
 saved on this phone rises over it (`AccountMenu`, `Views/Shared/AccountSwitcher.swift`; the hold is Kaspa Hub's,
-`HubHoldRecognizer`); slide to one and let go, or tap one. It was a button at Profile's top left and a half sheet. Picking one runs
+`DockHoldRecognizer`, Profile's alone); slide to one and let go, or tap one. It was a button at Profile's top left and a half sheet. Picking one runs
 `WalletManager.switchToSavedAccount`: Log Out, then sign in, the same steps as the sign-in screen;
 an account whose keys aren't on the phone says so instead (`hasKeysOnThisPhone`). Add Another
 Account logs out to the sign-in screen. The switcher and the sign-in screen's Saved Accounts show
@@ -1834,8 +1971,8 @@ A send is steps, each sliding in (forward from the right, back from the left: a 
    warning above ten times the minimum; Cancel and Confirm at the bottom, Confirm back to the review.
 
 Where the steps start:
-- `WithdrawKaspaView` opens on To; a pre-filled recipient (the Address Book) or a payment
-  request on From, with Back still reaching To (a request's Amount has the amount fixed: no
+- `WithdrawKaspaView` opens on To; a pre-filled recipient (the Address Book) on From, with Back still reaching To; a
+  payment request on From with no Back to To (its recipient is the request's, signed) (a request's Amount has the amount fixed: no
   keypad, the request summary instead); From is skipped when it's fixed (an address's own Send,
   `lockedSource`); Compound UTXOs opens on the Review.
 - The chat's Send KAS steps (`ChatDetailView.paymentSheet`, `PaymentStep`) open under the composer, the keyboard's size
@@ -1997,7 +2134,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   comes back from a cancel, can only go to the next, whose key nobody has seen; `moveOn` takes along whatever is left on one already used. Never put Kaspa on a rule below the current one
   (`depositAddress`). Keys are `CovenantKeys.root()`'s, from the words: never from the chatting key, which is on chain (gift links too). Everything comes back from the words, so
   `WaitingPeriod.choices` (add, never change or drop), `chainLength` and the key names can never change.
-  K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens Kaspa Hub > Covenants). A send found that this phone didn't start
+  K has to be open to push a send through, so a local notification says when (thread `money-rules`, opens Wallet > Covenants). A send found that this phone didn't start
   warns. It can't protect from someone with the seed, and its screen says so.
   **Check any change to the scripts or their spends** with `WaitingPeriodSelfTest` and `scripts/waiting_period_check` (Kaspa's own script engine; it signs as a thief with the key).
   Debug builds launched with `KACHAT_FAKE_WAITING=1` show 100 KAS that isn't there under two rules and send nothing.
@@ -2026,9 +2163,8 @@ asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons
   deposit screen (`WithdrawKaspaView(isSwapDeposit:)`), from another wallet the deposit screen has the address and QR code and no
   send, and a refund goes to the Chatting Address. The funding
   cards' Buy sheet keeps Buy Kaspa with Crypto (`SwapView(start: .buy)`).
-  Swap's screens have Done at the top right. Buy/Sell History (owner, 2026-12-01): the Wallet card
-  shows its count (`SwapService.savedHistoryCount`, read from what's saved so the service, which
-  holds a fresh payout address, isn't started; `historyDidChange`); rows have no trash: Select at
+  Swap's screens have Done at the top right. Buy/Sell History (owner, 2026-12-01; the clock at Wallet's top left since
+  2026-12-10, with no count); rows have no trash: Select at
   the top left picks swaps, with Select All and Delete along the bottom (confirmed). A tap opens a swap's
   details, where a finished swap has a big Add to Portfolio first under the swap (owner,
   2026-12-01), "Added to Portfolio" (off) while a portfolio holds it, read from the saved ledger

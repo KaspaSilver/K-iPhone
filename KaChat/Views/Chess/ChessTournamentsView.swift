@@ -326,7 +326,7 @@ struct ChessTournamentsView: View {
                         .lineLimit(1)
                 }
                 Spacer()
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -410,7 +410,7 @@ struct ChessTournamentsView: View {
                 Text("Watch")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.accentColor)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }
@@ -527,7 +527,8 @@ struct ChessTournamentsView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
                 .background(filled ? Color.accentColor : Color.accentColor.opacity(0.15))
-                .foregroundColor(filled ? .white : .accentColor)
+                // black on the accent (audit 2026-12-10-6 UI3)
+                .foregroundColor(filled ? .black : .accentColor)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
@@ -560,7 +561,7 @@ struct ChessTournamentsView: View {
                 Text(verbatim: action)
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.accentColor)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption.weight(.semibold))
                     .foregroundColor(.secondary)
             }

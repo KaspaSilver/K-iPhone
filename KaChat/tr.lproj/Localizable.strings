@@ -74,7 +74,6 @@
 "Delete Account" = "Hesabı Sil";
 "Delete Group" = "Grubu Sil";
 "Diagnostics" = "Tanılama";
-"Disabled" = "Engelli";
 "Discord user id" = "Discord kullanıcı kimliği";
 "Distance" = "Mesafe";
 "Domain" = "İhtisas";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "K, Kaspa'yi Nasil Kullanir";
 "IP Address Book" = "IP Adres Defteri";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Ag yogunsa, Hizli veya Oncelikli daha yuksek bir ucret oder ve daha hizli onaylanmasina yardimci olur. Ozel bir ucret belirlemek icin ucret tutarina dokunun.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "Ag yogunsa, daha yuksek bir ucret isleminizin daha hizli onaylanmasina yardimci olabilir.";
 "Import" = "İçe Aktar";
 "Import Account" = "Hesabı İçe Aktar";
 "Import Chat History" = "Sohbet Geçmişini İçe Aktar";
 "Import Existing Account" = "Mevcut Hesabı İçe Aktar";
-"Incoming Notifications" = "Gelen Bildirimler";
 "Indexer" = "Indeksleyici";
 "Indexer URL" = "Dizinleyici URL";
 "Info" = "Bilgi";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K, mesajlarinizi dogrudan Kaspa agi uzerinden gondermenizi ve almanizi saglar. Mesajlarinizi gonderirken ucret odemek icin Kaspa gereklidir. Odediginiz ucret, agi guvence altina alan madencilere gider. 5 Kaspa ile yaklaşık 2.500 mesaj gönderebilirsiniz.";
 "Kaspa Explorer" = "Kaspa Kesif Motoru";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "Kaspa Dugumu";
@@ -186,7 +182,6 @@
 "Reconnect" = "Yeniden Bağlan";
 "Redirect URL" = "Yönlendirme URL'si";
 "Refresh Pool" = "Havuzu Yenile";
-"Remote push" = "Uzaktan itme";
 "Remove" = "Kaldir";
 "Rename" = "Yeniden Adlandir";
 "Rename Account" = "Hesabi Yeniden Adlandir";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Mesaj İstekleri";
 "No message requests" = "Mesaj isteği yok";
 "Reject" = "Reddet";
 "Reject this request?" = "Bu isteği reddet?";
@@ -417,7 +411,6 @@
 "Send From" = "Gönderen";
 "Choose which spending address to send from" = "Hangi harcama adresinden gönderileceğini seç";
 "Unpin" = "Sabitlemeyi kaldır";
-"Hold for options" = "Seçenekler için basılı tut";
 "This address is on a different network than the app." = "Bu adres uygulamadan farklı bir ağda.";
 "Claim Testnet Kaspa" = "Testnet Kaspa al";
 "Waiting for the faucet's payment..." = "Musluğun ödemesi bekleniyor...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "%@ boşaltır. Kayıtlı adresler adlarını korur ve onun yerine sahibinin ayarladığı avatarı gösterir.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Bu adresi tanıyacağın bir adla kaydet.";
-"Edit or remove this saved address." = "Kayıtlı bu adresi düzenle veya kaldır.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Ekle (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Dosya İçe Aktar";
 "Export File" = "Dosya Dışa Aktar";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Herhangi bir cihazda içe aktarmak için Nextcloud'undaki K klasörüne kaydet.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Oraya da kaydedip başka bir cihazda içe aktarmak için Ayarlar > Depolama'da Nextcloud'u bağla.";
 "Couldn't read that file." = "Bu dosya okunamadı.";
 "Nothing to export yet. Add a contact first." = "Henüz dışa aktarılacak bir şey yok. Önce bir kişi ekle.";
 "Export failed. Couldn't write the file." = "Dışa aktarma başarısız. Dosya yazılamadı.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Bu sohbetteki okunmamış rozetini kaldırır.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Ödeme İste";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "UTXO'ları Birleştir";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Üst Sıraya Sabitle";
-"Moves it into the row above your chats." = "Sohbetlerinin üstündeki sıraya taşır.";
-"Moves it back into your chats list." = "Sohbet listene geri taşır.";
 "Pinned to the top row" = "Üst sıraya sabitlendi";
 "You can pin up to 8. Unpin one first." = "En fazla 8 tane sabitleyebilirsin. Önce birini kaldır.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "Uygulama Ayarları";
 "Account name" = "Hesap adı";
 "Advanced: Create with a Passphrase" = "Gelişmiş: Parola İfadesiyle Oluştur";
-"Customization" = "Özelleştirme";
 "Security" = "Güvenlik";
 "Show Fee Estimate" = "Ücret Tahminini Göster";
 "Quick Reactions" = "Hızlı Tepkiler";
 "Local storage used: %@" = "Kullanılan yerel depolama: %@";
 "On This Device" = "Bu Cihazda";
-"Cache" = "Önbellek";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Bulut Depolama";
 "Complete Your Backup" = "Yedeklemeni Tamamla";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld kişi";
 "Transaction" = "İşlem";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Bu hesap yedeklenmemiş. Şimdi silersen, hesap ve fonları asla kurtarılamaz.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "Önce yedeklemek için o hesaba giriş yap ve bakiyenin altındaki yedekleme uyarısına dokun.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Önce yedeklemek için o hesaba giriş yap ve Profil'in üstündeki yedekleme uyarısına dokun.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "12 veya 24 kelimenin yedeklendiğinden, varsa parola ifadenin de yedeklendiğinden emin ol. Bunlar bu hesabı ve fonlarını kurtarmanın tek yoludur.";
 "Couldn't load the coins at this address" = "Bu adresteki coin'ler yüklenemedi";
 "Failed to send. Tap to retry." = "Gönderilemedi. Tekrar denemek için dokun.";
@@ -926,7 +910,6 @@
 "Editing message" = "Mesaj düzenleniyor";
 "Replying to %@" = "Yanıt: %@";
 "edited" = "düzenlendi";
-"%lld members" = "%lld üye";
 "Remove photo" = "Fotoğrafı kaldır";
 "Group photo" = "Grup fotoğrafı";
 "Set group photo" = "Grup fotoğrafı ayarla";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Düzenleme bitti";
 "Enter account name" = "Hesap adını gir";
 "Confirm deleting this account" = "Bu hesabın silinmesini onayla";
-"Fee (KAS)" = "Ücret (KAS)";
 "fee: %@ KAS" = "ücret: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "Bu, seçili her sohbetteki tüm mesajları bu cihazdan kalıcı olarak siler. Bu geri alınamaz.";
 "[Payment]" = "[Ödeme]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Metni değiştirir. Herkes yeni sürümü görür.";
 "Clear %@?" = "%@ temizlensin mi?";
 "Clear All Cache?" = "Tüm önbellek temizlensin mi?";
-"Clears the unread badge on this group." = "Bu grubun okunmadı rozetini kaldırır.";
 "Copies the address to your clipboard." = "Adresi panoya kopyalar.";
 "Copies the name to your clipboard." = "Adı panoya kopyalar.";
 "Copies the text to your clipboard." = "Metni panoya kopyalar.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Bu hesaba kendi seçtiğiniz bir ad verir.";
 "Hide Address" = "Adresi Gizle";
 "Invite this contact to a game on chain." = "Bu kişiyi zincir üzerinde bir oyuna davet eder.";
-"KaChat Link" = "KaChat Bağlantısı";
 "Leave everything as it is." = "Her şeyi olduğu gibi bırak.";
 "Leave your messages as they are." = "Mesajlarınızı olduğu gibi bırak.";
 "Link" = "Bağlantı";
 "Message them directly, one to one." = "Doğrudan, bire bir mesaj gönderin.";
-"Moves it back into your chats." = "Sohbetlerinize geri taşır.";
 "Mute User" = "Kullanıcıyı Sessize Al";
 "Nextcloud upload failed — sending on-chain instead" = "Nextcloud yüklemesi başarısız oldu; bunun yerine zincir üzerinden gönderiliyor";
-"No notification from this chat, whatever your app-wide setting says." = "Uygulama genelindeki ayarınız ne olursa olsun bu sohbetten bildirim gelmez.";
-"No notification from this group, mentions included." = "Bahsetmeler dahil bu gruptan bildirim gelmez.";
 "No timer." = "Süresiz.";
 "Node address copied." = "Düğüm adresi kopyalandı.";
-"Notifications from this chat resume." = "Bu sohbetin bildirimleri yeniden başlar.";
-"Notifications from this group resume, including mentions." = "Bahsetmeler dahil bu grubun bildirimleri yeniden başlar.";
 "One minute each, plus one second a move." = "Herkese bir dakika, hamle başına bir saniye.";
 "Open in Explorer" = "Gezginde Aç";
 "Open in K" = "K'te Aç";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Hazırlanıyor...";
 "Private key copied. Clipboard will clear in 30s." = "Özel anahtar kopyalandı. Pano 30 sn içinde temizlenecek.";
 "Public key copied" = "Açık anahtar kopyalandı";
-"Puts the unread badge back so you come across it again." = "Yeniden karşınıza çıkması için okunmadı rozetini geri getirir.";
 "Quotes this message above your reply." = "Bu mesajı yanıtınızın üstünde alıntılar.";
 "Re-fetching handshakes..." = "El sıkışmalar yeniden getiriliyor...";
 "Re-fetching payments..." = "Ödemeler yeniden getiriliyor...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Bu listeden kaldırır. Adres Görünürlüğü'nden yeniden etkinleştirebilirsiniz.";
 "Removes this account and its data from this device." = "Bu hesabı ve verilerini bu cihazdan kaldırır.";
 "Removes this account and its local data from this device." = "Bu hesabı ve yerel verilerini bu cihazdan kaldırır.";
-"Removes this chat and its messages from this device." = "Bu sohbeti ve mesajlarını bu cihazdan kaldırır.";
-"Removes this group and its messages from this device." = "Bu grubu ve mesajlarını bu cihazdan kaldırır.";
-"Reply to this message instead." = "Bunun yerine bu mesajı yanıtla.";
 "Saves or shares the recording as a file." = "Kaydı dosya olarak kaydeder veya paylaşır.";
 "Select Chats..." = "Sohbetleri Seç...";
 "Sends this message again." = "Bu mesajı yeniden gönderir.";
-"Shared File" = "Paylaşılan Dosya";
 "Signs out of this account. Wallet and message data stay on this device." = "Bu hesaptan çıkış yapar. Cüzdan ve mesaj verileri bu cihazda kalır.";
 "Silence" = "Sessize Al";
 "Start a group with the people you choose." = "Seçtiğiniz kişilerle bir grup başlatın.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "Oluşturulan işlem onayladığınla eşleşmedi, bu yüzden hiçbir şey gönderilmedi.";
 "The transaction couldn't be built. Nothing was sent." = "İşlem oluşturulamadı. Hiçbir şey gönderilmedi.";
 "This address needs a little KAS for the network fee." = "Bu adresin ağ ücreti için biraz KAS’a ihtiyacı var.";
-"This address on the Kaspa explorer." = "Bu adres Kaspa gezgininde.";
 "This address's key isn't available on this phone." = "Bu adresin anahtarı bu telefonda yok.";
 "Total KAS" = "Toplam KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Coin Basina Fiyat";
 "Quantity" = "Miktar";
 "Registered" = "Kayıtlı";
-"Remove Cold Storage Account" = "Soguk Depolama Hesabini Kaldir";
 "Scan" = "Tara";
 "Scan Signed Transaction" = "Imzali Islemi Tara";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Bakiyesini izlemek icin KasSigner cihazinizdan disa aktarilan bir kpub'i tarayin veya yapistirin.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Satırla birlikte kaydedilir, böylece bu işlemi yeniden eklersen tanınır.";
 "Portfolio Name" = "Portföy Adı";
 "Reorder Portfolios" = "Portföyleri Yeniden Sırala";
-"This is your only portfolio, so it can't be deleted or reordered." = "Bu tek portföyün olduğu için silinemez veya yeniden sıralanamaz.";
 "Only the name changes. Transactions stay where they are." = "Yalnızca ad değişir. İşlemler olduğu yerde kalır.";
 "Drag a portfolio to change the order its card appears in." = "Kartının görünme sırasını değiştirmek için bir portföyü sürükle.";
 "Import failed. Check the CSV format" = "İçe aktarma başarısız. CSV biçimini kontrol et";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Bunu KasSigner'ında tara";
 "Record a buy or a sell by hand." = "Bir alımı ya da satışı elle kaydet.";
 "Track an address's balance as part of this portfolio." = "Bir adresin bakiyesini bu portföyün parçası olarak izle.";
-"Import & Export" = "İçe ve Dışa Aktar";
 "Read transactions in from a file." = "İşlemleri bir dosyadan oku.";
 "Write this portfolio's transactions out to a file." = "Bu portföyün işlemlerini bir dosyaya yaz.";
 "Delete 1 Transaction?" = "1 İşlem Silinsin mi?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Katil";
-"Menu" = "Menu";
 "Record voice message" = "Sesli Mesaj Kaydet";
 "Translate" = "Çevir";
 "Show Original" = "Orijinali Göster";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Meydan okuma";
 "Chat" = "Sohbet";
 "Checking the indexer..." = "Dizinleyici kontrol ediliyor...";
-"Close menu" = "Menüyü kapat";
 "Close the composer with something written and you'll be offered a draft." = "Bir şey yazılıyken düzenleyiciyi kapatırsan taslak olarak kaydetme seçeneği sunulur.";
 "Comments" = "Yorumlar";
 "Connected, and it has this room's messages." = "Bağlandı ve bu odanın mesajları var.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "Uygulama kapalıyken bile bu herkese açık sohbetteki yeni mesajlar için bildirim alırsın";
 "You're notified of new messages here while the app is open." = "Uygulama açıkken buradaki yeni mesajlardan haberdar edilirsin.";
 "You're notified of new messages here, even when the app is closed." = "Uygulama kapalıyken bile buradaki yeni mesajlardan haberdar edilirsin.";
-"Your post" = "Gönderin";
 "Your posts will show up here." = "Gönderilerin burada görünür.";
 "the Level %lld bot" = "Seviye %lld botu";
 "· edited" = "· düzenlendi";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Satranç sunucusuna ulaşılamıyor. Hamleler ağdan geliyor ve tahta biraz geriden gelebilir.";
 "Chess server unreachable. Showing what this phone has." = "Satranç sunucusuna ulaşılamıyor. Bu telefondakiler gösteriliyor.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Satranç sunucusuna ulaşılamıyor. Oyuncular için ağ izleniyor, bu yüzden uygulama kapalıyken katılan biri görünmeyebilir.";
-"Choose your game" = "Oyununu seç";
 "Claim win" = "Galibiyeti al";
 "Claiming…" = "Alınıyor…";
 "Climb the ladder" = "Merdiveni tırman";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Geçerli bir kpub değil";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Bu herkese açık sohbetteki okunmadı rozetini kaldırır.";
-"No notifications from this public chat." = "Bu herkese açık sohbetten bildirim gelmez.";
-"Notifications from this public chat resume." = "Bu herkese açık sohbetten bildirimler yeniden gelir.";
-"Removes this public chat from your chats." = "Bu herkese açık sohbeti sohbetlerinden kaldırır.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Bu kelimeler kimliğini zaten başka bir adreste tutuyorsa - bir .kachat adı ya da bakiyesi olan bir sohbet adresi - onu burada seç. Yalnızca bakiyesi veya adı olan adresler gösterilir.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Yatırma Adresi";
 "Status: %@" = "Durum: %@";
 "Swap failed" = "Takas başarısız oldu";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "%1$@ KAS alımı, %2$@ fiyatla - hangi portföye ekleneceğini seçin.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "%1$@ KAS satışı, %2$@ fiyatla - hangi portföye ekleneceğini seçin.";
 "Destination tag (optional)" = "Hedef etiketi (isteğe bağlı)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Yalnızca alıcı adres gerektiriyorsa; çoğu borsa gerektirir. Bu olmadan borsa coinlerinizi hesabınıza geçiremez.";
 "Amount to Send" = "Gönderilecek Tutar";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Daha eski gönderilerde ara";
 "%lld read" = "%lld okundu";
 "followed you" = "seni takip etti";
-"tipped your post" = "gönderine bahşiş verdi";
 "Bold" = "Kalın";
 "Italic" = "İtalik";
 "Underline" = "Altı çizili";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Sohbet sessize alındı.";
 "Group silenced." = "Grup sessize alındı.";
 "Notifications on." = "Bildirimler açık.";
-"Accounts" = "Hesaplar";
 "Add Another Account" = "Başka Hesap Ekle";
 "Add Another Account?" = "Başka hesap eklensin mi?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "Oluşturmak ya da içe aktarmak için hesaplar ekranına gideceksin. Bu hesap bu telefonda kayıtlı kalır.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "Oluşturduğunuz Oda Nasıl Çalışır";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Aynı adı yazan herkes aynı odaya katılır. Sahibi ve daveti yoktur.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Geçmişini hiçbir dizinleyici tutmaz. Oda açıkken K onu Kaspa ağından okur ve telefonunuzda saklar.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "K kapalıyken bildirim gelmez. Zili açıkken K yalnızca açıkken bildirir.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Orada söylenen her şey herkese açıktır: herkes Kaspa ağında okuyabilir.";
 "Create Room" = "Oda Oluştur";
 "Name Your Room" = "Odanıza Ad Verin";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Dizinleyicinin tuttuğu bir oda. Siz eklediniz ve K'deki herkes buraya yazabilir.";
 "K Explorer" = "K Gezgini";
 "An address holding Kaspa stays on the list." = "Kaspa bulunan bir adres listede kalır.";
-"Remove Account" = "Hesabı Kaldır";
 "kpub QR" = "kpub QR";
 "Alerts On" = "Uyarılar Açık";
 "Alerts Off" = "Uyarılar Kapalı";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Bu gönderim %lld UTXO gerektirir, ancak KasSigner işlem başına yalnızca %lld girdiyi destekler. Daha küçük bir tutar gönderin veya önce bu adresi birleştirin.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Testnet için bir Gönderiler dizinleyicisi yok. Mainnet'te okumak ve paylaşmak için Ayarlar > Gelişmiş bölümünden Testnet'i kapatın.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Gönderiler sunucusu yanıt vermiyor. Kayıtlı gönderiler ve ağdan gelen yenileri gösteriliyor.";
-"Opens Posts, where everyone's posts are." = "Herkesin gönderilerinin olduğu Gönderiler'i açar.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Gönderiler, Herkese Açık Sohbetler ve Satranç da bu dizinleyiciden okunur.";
 "No K backup was found on this Nextcloud server." = "Bu Nextcloud sunucusunda K yedeği bulunamadı.";
 "That file isn't a K contacts export." = "Bu dosya bir K kişi dışa aktarımı değil.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "%lld takas silinsin mi?";
-"Selected" = "Seçildi";
-"Not Selected" = "Seçilmedi";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "Ne satın almak istiyorsunuz?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Açıldı";
 "This gift isn't there any more. It may have been opened or gone back." = "Bu hediye artık burada değil. Açılmış veya geri dönmüş olabilir.";
 "Sign in again to do this." = "Bunu yapmak için yeniden giriş yap.";
-"Your gift came back" = "Hediyen geri döndü";
 "How long do they have to open it?" = "Açmak için ne kadar süresi olsun?";
 "Choose a Date" = "Tarih Seç";
 "Gift Link" = "Hediye Bağlantısı";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Yeniden senin";
 "Your Gift Is Ready" = "Hediyen Hazır";
 "Not opened by %@, it's yours again." = "%@ tarihine kadar açılmazsa yeniden senin olur.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Kaspa Hub > Covenants > Kaspa Hediyeleri içinde yeniden bulabilirsin.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "Cüzdan > Covenants > Kaspa Hediyeleri içinde yeniden bulabilirsin.";
 "Whoever Opens It First" = "İlk Açan";
 "A QR code or link anyone can open. Yours again if they don't." = "Herkesin açabileceği bir QR kodu ya da bağlantı. Açılmazsa yeniden senin.";
 "%@ Wait" = "%@ Bekleme";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Kaspa'nın bir kısmı için kural koy. Kuralı Kaspa ağı uygular, kimse etrafından dolaşamaz. Sen bile.";
 "Waiting Period" = "Bekleme Süresi";
-"A send waits before it leaves, so you have time to cancel it." = "Gönderim çıkmadan önce bekler, iptal etmeye vaktin olur.";
 "Covenants" = "Covenants";
 "On Hold" = "Beklemede";
 "Your Waiting Periods" = "Bekleme Sürelerin";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "Dokunmayı düşünmediğin Kaspa için.";
 "How long should every send wait?" = "Her gönderim ne kadar beklesin?";
 "Leaves %@" = "Çıkış: %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Fikrini mi değiştirdin? Ondan önce Kaspa Hub > Covenants içinde iptal et. Sonrasında K açıkken gönderir ve sana hatırlatır.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Fikrini mi değiştirdin? Ondan önce Cüzdan > Covenants içinde iptal et. Sonrasında K açıkken gönderir ve sana hatırlatır.";
 "Send at least %@." = "En az %@ gönder.";
 "Leave at least %@, or send everything." = "En az %@ bırak ya da hepsini gönder.";
 "This is more than this rule holds." = "Bu, bu kuraldakinden fazla.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ yolda, alıcı: %2$@.";
 "Your send can leave now" = "Gönderimin artık çıkabilir";
 "Open K for a moment and %1$@ goes to %2$@." = "K'yi bir an aç, %1$@ çıksın. Alıcı: %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ beklemede, alıcı: %2$@. Bu telefonda başlatılmadı. Sen değil misin? Kaspa Hub > Covenants içinde iptal et.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ beklemede, alıcı: %2$@. Bu telefonda başlatılmadı. Sen değil misin? Cüzdan > Covenants içinde iptal et.";
 "A send was started" = "Bir gönderim başlatıldı";
 "Add at least %@." = "En az %@ ekle.";
 "Putting It on Hold" = "Beklemeye Alınıyor";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Önce %@ bekler. Çıkana kadar Kaspa Hub > Covenants içinde iptal edebilirsin.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Önce %@ bekler. Çıkana kadar Cüzdan > Covenants içinde iptal edebilirsin.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "O andan sonra yalnızca Covenants içinden gönderilir ve hep önce bekler. Bu senin için de geçerli.";
 
 "Couldn't reach the network. Try again in a moment." = "Ağa ulaşılamadı. Biraz sonra tekrar dene.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@, K'ya yeni gelenlere Kaspa hediye eder. Sen iste, karar onun.";
 "%@ waiting to be opened" = "%@ açılmayı bekliyor";
 "%d Given" = "%d Verildi";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "İçinde Kaspa olan bir bağlantı veya QR kodu. İlk açan alır.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "Biyografine veya paylaşım yaptığın her yere koyabileceğin, hiç bitmeyen bir bağlantı. K'ya yeni gelen biri dokunur, hesap açar ve senden hediye ister. Her isteği görür, kimin Kaspa alacağına sen karar verirsin. Sen söylemeden hiçbir şey ödenmez.";
-"A permanent link for others to request a gift from you." = "Başkalarının senden hediye isteyebilmesi için kalıcı bir bağlantı.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "Başkalarının senden hediye isteyebilmesi için kalıcı bir bağlantı. %d istek seni bekliyor.";
 "A request pot's owner took its Kaspa out. Only they can." = "İstek havuzunun sahibi Kaspa'sını çıkardı. Bunu yalnızca o yapabilir.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "Bir isteğin mesajı ve adresi mühürlüdür, yalnızca sen okuyabilirsin. Havuzunun bir isteğin ücretini ödediğini ağda herkes görebilir ama kimin istediğini ya da ne yazdığını göremez.";
 "About %@ requests" = "Yaklaşık %@ istek";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Daha Önce İstedi";
 "Couldn't Do That" = "Bu Yapılamadı";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Hediye istemek için yeni bir hesap oluştur. Yalnızca yepyeni hesaplar isteyebilir.";
-"Create or View Your Gift Request Link" = "Hediye İsteği Bağlantını Oluştur veya Gör";
-"Delete All" = "Tümünü Sil";
-"Delete All Ignored Requests?" = "Yok Sayılan Tüm İstekler Silinsin mi?";
-"Each gift shows here until it's opened, or yours again." = "Her hediye, açılana veya yeniden senin olana kadar burada görünür.";
 "For your bio. You decide who gets a gift." = "Biyografin için. Kimin hediye alacağına sen karar verirsin.";
-"Gift" = "Hediye Et";
-"Gift Anyway" = "Yine de Hediye Et";
 "Gift Request" = "Hediye İsteği";
 "Gift Request Link" = "Hediye İsteği Bağlantısı";
 "Gift Request Pot" = "Hediye İsteği Havuzu";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Hediye Edildi";
 "Gifted %@" = "%@ Hediye Edildi";
 "Gifting" = "Hediye Ediliyor";
-"Gifts You've Given" = "Verdiğin Hediyeler";
-"Has History" = "Geçmişi Var";
 "How Gift Requests Work" = "Hediye İstekleri Nasıl Çalışır";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "%@ sana Kaspa gönderirse Sohbet Adresine ulaşır ve bildirim alırsın. Başka bir şey yapman gerekmez.";
 "If Someone Abuses It" = "Biri Kötüye Kullanırsa";
 "Ignore" = "Yok Say";
-"Ignore This Request?" = "Bu İstek Yok Sayılsın mı?";
 "Ignored" = "Yok Sayıldı";
 "Lots of people are asking right now. Try again in a minute." = "Şu anda çok kişi istiyor. Bir dakika sonra tekrar dene.";
 "New Account" = "Yeni Hesap";
 "New to K? Ask them for a gift." = "K'ya yeni misin? Onlardan hediye iste.";
 "No Server" = "Sunucu Yok";
-"No requests waiting. Share your link to get some." = "Bekleyen istek yok. İstek almak için bağlantını paylaş.";
-"Nobody gifted yet. Who you gift shows here." = "Henüz kimseye hediye edilmedi. Hediye ettiklerin burada görünür.";
-"None Yet" = "Henüz Yok";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Yok sayılan bir şey yok. Yok saydığın istekler burada görünür ve yine de hediye edebilirsin.";
 "Only %@ can read it, with your new address." = "Yalnızca %@ okuyabilir, yeni adresinle birlikte.";
 "Only Brand-New Accounts" = "Yalnızca Yepyeni Hesaplar";
 "Pays each request's fee. The rest only ever comes back to you." = "Her isteğin ücretini öder. Kalanı yalnızca sana geri döner.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Bir istekte Hediye Et'i seç, hangi adresinden ve ne kadar gideceğini belirle, sonra göndermek için yukarı kaydır. Açılacak bir bağlantı olmadan doğrudan Sohbet Adreslerine gider ve bildirim alırlar. Ya da Yok Say'ı seç: onlara söylenmez, daha sonra yine hediye edebilirsin.";
 "Privacy" = "Gizlilik";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Biyografine koy ya da göster. Yeni biri tarar, K hesabı açar ve senden hediye ister.";
 "QR Code" = "QR Kodu";
-"Receive a Kaspa Gift" = "Kaspa Hediyesi Al";
 "Request Pot" = "İstek Havuzu";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "İstekler K sunucusundan değil, Kaspa ağı üzerinden geçer. K havuzunu ağdan, geçmişini ise herkesin çalıştırabileceği Kaspa'nın herkese açık gezgin API'sinden okur. K kapalıyken K'nın anlık bildirim servisi sana bir istek geldiğini söyler: yalnızca havuzunun adresini izler, başka bir şey değil.";
 "Say hi (optional)" = "Merhaba de (isteğe bağlı)";
-"Scan or paste a gift someone gave you." = "Biri sana hediye ettiyse tara veya yapıştır.";
-"Send a Kaspa Gift" = "Kaspa Hediyesi Gönder";
-"Someone New" = "Yeni Biri";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Yeni biri, ağ ücretini ödeyen bir istek havuzu aracılığıyla hediye istedi. Not havuzun sahibine mühürlüdür; havuzun geri kalanı içinde kalır.";
-"Someone new asked you for a gift." = "Yeni biri senden hediye istedi.";
 "Take Everything Out?" = "Her Şey Çıkarılsın mı?";
 "Take It Out" = "Çıkar";
 "Taken Out of Request Pots" = "İstek Havuzlarından Çıkarıldı";
 "Taken Out of a Request Pot" = "Bir İstek Havuzundan Çıkarıldı";
 "Taking Out…" = "Çıkarılıyor…";
 "The Request Pot" = "İstek Havuzu";
-"They aren't told. It moves to Ignored, where you can still gift them." = "Onlara söylenmez. Yok Sayılanlar'a taşınır, orada yine hediye edebilirsin.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "Bu listeden kalıcı olarak çıkarlar. Tekrar isteyen biri yeni istek olarak görünür.";
 "This is your own gift request link." = "Bu senin kendi hediye isteği bağlantın.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "Bu senin kendi hediye isteği bağlantın. Dokunan yeni biri senden hediye isteyebilir.";
 "This link isn't accepting requests right now." = "Bu bağlantı şu anda istek kabul etmiyor.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "Sıra bekleniyor: havuz dakikada bir istek alır. K'yı açık tut.";
 "What Someone New Does" = "Yeni Biri Ne Yapar";
 "What You See" = "Ne Görürsün";
-"What do you want to do?" = "Ne yapmak istersin?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "%@ kişisinden zaten hediye istedin. Sana Kaspa gönderirse Sohbet Adresine ulaşır.";
 "You've already asked for a gift with this link." = "Bu bağlantıyla zaten hediye istedin.";
-"Your Gift Request Link" = "Hediye İsteği Bağlantın";
-"Your Link" = "Bağlantın";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Havuzun boş, bu yüzden bağlantın istek kabul etmiyor. Yeniden açmak için Kaspa ekle.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Havuzundaki Kaspa Sohbet Adresine gider ve Kaspa'yı yeniden ekleyene kadar bağlantın istek kabul etmez.";
 "Your message is too long. Make it shorter and try again." = "Mesajın çok uzun. Kısaltıp tekrar dene.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K bu telefonun kayıtlarını okuyamadı. Telefonunun kilidini aç ve tekrar dene.";
-"Gift Request Sent" = "Hediye İsteği Gönderildi";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "Hediye isteğin gönderildi. Sana Kaspa gönderirlerse bildirim alırsın.";
 "K couldn't check your account just now. Check your connection and try again." = "K hesabını şu an kontrol edemedi. Bağlantını kontrol et ve tekrar dene.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "İsteğin, havuzun bir sonraki sırası geldiğinde, %@ sonra gönderilir. K'yı açık tut, yoksa K'yı bir sonraki açışında gönderilir.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "Bu bağlantı 10 dakikada bir istek kabul eder. Sonraki sıra %@ sonra: şimdi iste, o zaman gönderilsin.";
 "Waiting for Its Turn…" = "Sırasını Bekliyor…";
 "Asking…" = "İsteniyor…";
 "%@ opened your gift." = "%@ hediyeni açtı.";
 "Someone opened your gift." = "Biri hediyeni açtı.";
 "Remove Cold Storage Account?" = "Soğuk Depolama Hesabı Kaldırılsın mı?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "Bağlantına dokunur, K'yı kurar ve hesap açarlar. K, başlangıcın bir parçası olarak istersen kısa bir mesajla senden hediye istemeyi önerir. İstemek için Kaspa'ya ihtiyaçları yok. Havuz 10 dakikada bir istek kabul eder, bu yüzden bir istek sırasını bekleyebilir; K geri sayımı gösterir.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "Her istek yeni adresi, varsa kullanıcı adını, mesajı ve ne zaman istendiğini gösterir. Her istek, adını taşıdığı adres tarafından imzalanır, bu yüzden kimse başkası adına isteyemez. Etiketler karar vermene yardım eder: Yeni Hesap veya Geçmişi Var, Kullanıcı Adı ve aynı kişi ya da telefon daha önce istediyse Daha Önce İstedi.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Yeni birinin Kaspa'sı yoktur ve her istek küçük bir ağ ücreti gerektirir. Havuzun bunu öder, istek başına yaklaşık 0.001 ile 0.002 KAS, 10 dakikada bir istek. K havuzunu tek bir coin olarak tutar. Kuralları Kaspa ağının kendisi tarafından korunur: ücretlere harcanmayan her şey yalnızca sana geri dönebilir, bu yüzden kimse alamaz, bağlantınla bile. İstediğin zaman içine Kaspa ekle ya da çıkar. İçinde Kaspa olduğu sürece bağlantın istek kabul eder; boşaldığında bağlantın şu anda istek kabul etmediğini söyler.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "Bir program sahte istekler gönderebilir ama asla Kaspa alamaz: her hediyeye sen karar verirsin. Yapabileceği en kötü şey listeni doldurmak ve havuzunun bir kısmını ücretlere harcamaktır; havuz 10 dakikada bir en fazla 0.0025 KAS'lık bir isteği ödediği için günde en çok yaklaşık 0.36 KAS. Havuzu küçük tut ve gerektiğinde doldur. Kaspa'nı istediğin zaman havuzdan çıkar, bağlantın istek kabul etmeyi bırakır.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "Bağlantına dokunur, K'yı kurar ve hesap açarlar. K, başlangıcın bir parçası olarak istersen kısa bir mesajla senden hediye istemeyi önerir. İstemek için Kaspa'ya ihtiyaçları yok. Havuz art arda en fazla 5 istek kabul eder, sonra yaklaşık her 2 dakikada bir, bu yüzden bir istek sırasını bekleyebilir; K geri sayımı gösterir.";
 "A Kaspa Gift Is Waiting" = "Bir Kaspa hediyesi seni bekliyor";
 "You're Invited to K" = "K'ye davet edildin";
 "Ask %@ for a Gift" = "%@ kişisinden hediye iste";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Hâlâ kontrol ediliyor. Bu değişmezse bağlantınızı kontrol edin.";
 "Tap to Manage Addresses" = "Adresleri yönetmek için dokunun";
 "Sending your gift request…" = "Hediye isteğin gönderiliyor…";
-"Gift request sent" = "Hediye isteği gönderildi";
 "Your gift request goes out the next time you open K." = "Hediye isteğin K'yi bir sonraki açışında gönderilecek.";
 "Request your gift in %@" = "Hediyeni %@ içinde iste";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K bu hediye için yeni bir adres oluşturamadı, bu yüzden hiçbir şey gönderilmedi. Başka bir zaman seçin.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Geçmişini tutmak için bir odanın indeksleyiciye ihtiyacı vardır. Oda Bilgisi'nde bir tane belirleyin; aynısını kullanan herkes aynı geçmişi görür.";
 "No notifications while K is closed." = "K kapalıyken bildirim gelmez.";
 "Want a new room in the default list everyone can join? Ask %@." = "Herkesin katılabileceği varsayılan listede yeni bir oda mı istiyorsun? %@ adlı kişiye sor.";
-"Share Your Referral Link" = "Davet Bağlantını Paylaş";
 "Your link takes its next request in %@." = "Bağlantın sonraki isteği %@ içinde alır.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Yeni birinin Kaspa'sı yoktur ve her istek küçük bir ağ ücreti gerektirir. Bunu kumbaran öder, istek başına yaklaşık 0,001–0,002 KAS. Art arda en fazla 5 istek alır, sonra yaklaşık her 2 dakikada bir. K kumbaranı en fazla 5 coin olarak tutar. Kurallarını Kaspa ağının kendisi uygular: ücrete harcanmayan her şey yalnızca sana dönebilir, yani bağlantınla bile kimse onu alamaz. İstediğin zaman Kaspa ekle ya da çek. İçinde Kaspa oldukça bağlantın istek alır; boşalınca bağlantın şu anda istek almadığını söyler.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Bir program sahte istek gönderebilir ama asla Kaspa alamaz: her hediyeye sen karar verirsin. En kötü ihtimalle listeni doldurur ve kumbaranın bir kısmını ücretlere harcar, günde en fazla yaklaşık 1,8 KAS. Kumbarayı küçük tut ve doldur. Bağlantın spam alıyorsa Çek'e dokun: yeniden Kaspa ekleyene kadar bağlantın istek almaz.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "Hediye istedin.";
 "Send a Gift" = "Hediye Gönder";
 "Your Referral Link" = "Davet Bağlantın";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Her istek, isteyen kişiden gelen bir mesaj olarak yazdıklarıyla birlikte Sohbetler'e gelir. Her biri belirttiği adresle imzalıdır, yani kimse başkası adına isteyemez. Üzerindeki bir satır karar vermene yardım eder: Yeni Hesap, kullanıcı adı ve aynı kişi ya da aynı telefon daha önce istediyse Daha Önce İstedi.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Her istek, isteyen kişiden gelen bir mesaj olarak yazdıklarıyla birlikte Mesaj ve Hediye İstekleri'ne gelir. Her biri belirttiği adresle imzalıdır, yani kimse başkası adına isteyemez. Üzerindeki bir satır karar vermene yardım eder: Yeni Hesap, kullanıcı adı ve aynı kişi ya da aynı telefon daha önce istediyse Daha Önce İstedi.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "İstekte Hediye Gönder'e dokun, hangi adresinden ve ne kadar gideceğini seç, sonra göndermek için yukarı kaydır. Onunla olan sohbetinde görünür. Ya da Yoksay'a dokun: ona söylenmez ve daha sonra yine de Kaspa gönderebilirsin.";
 "This request couldn't go out. Ask again from the link." = "Bu istek gönderilemedi. Bağlantıdan yeniden iste.";
 "Message & Gift Requests" = "Mesaj ve Hediye İstekleri";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Seni K'ya davet etti.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "Standart bir Kaspa adresi.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Biri gönderilerini beğendiğinde, yanıtladığında veya paylaştığında ya da cüzdanına Kaspa geldiğinde burada görünür.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Takas, K'nin işletmediği bir hizmeti kullanır. Devam etmeden önce oku ve kabul et.";
-"Pay with another coin, like Bitcoin or USDT." = "Bitcoin veya USDT gibi başka bir coin ile ödeyin.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Kaspa'nız için, Kaspa ağının kendisinin uyguladığı kurallar; kimse bunları aşamaz.";
-"Send Kaspa or a Kaspa Gift." = "Kaspa veya bir Kaspa Hediyesi gönderin.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Kaspa, kUSDT veya bir Kaspa Hediyesi gönderin.";
 "%@ sent you a Kaspa gift." = "%@ size bir Kaspa hediyesi gönderdi.";
 "That name is K's own. Pick another." = "Bu ad K'nin kendisine ait. Başka bir ad seç.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "K’in kUSDT’ni sorguladığı yer. Listelediği her coin sayılmadan önce Kaspa düğümünde kontrol edilir. Bu ağın varsayılanı için boş bırak.";
 "Shown for kUSDT" = "kUSDT için gösteriliyor";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Bu adres kUSDT listenizde, bu yüzden burada kalır. Önce kUSDT Yönet ekranından gizleyin.";
-"Send Dollars" = "Dolar Gönder";
-"Which stablecoin are you sending?" = "Hangi stablecoin'i gönderiyorsunuz?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Buraya kUSDT gönderme: Cold Storage onu taşıyamaz.";
 "Open Trestly" = "Trestly’yi Aç";
 "Which address should Trestly use?" = "Trestly hangi adresi kullansın?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Kullanıcı adlarını al, satın al ve sat.";
 "Kaspa based websites." = "Kaspa tabanlı web siteleri.";
-"Received %@ on %@" = "%2$@ adresine %1$@ geldi";
 "Balance increased by %@ on %@" = "%2$@ bakiyesi %1$@ arttı";
 "Theme" = "Tema";
 "Light" = "Açık";
 "Dark" = "Koyu";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "En yeni mesaja git";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Beğen";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Beğenme";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Yer İşareti";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Hesap Girişi için Biyometri ile giriş yapmak için bu iPhone'da bir parola belirleyin (Ayarlar > Face ID ve Parola) ya da bunu Uygulama Ayarları > Güvenlik'ten kapatın.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "wss:// kullanın. Şifrelenmemiş bağlantılara yalnızca kendi ağınızda izin verilir.";
+"Pinned Node" = "Sabitlenmiş Düğüm";
+"Not Used" = "Kullanılmıyor";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K sabitlenmiş %@ düğümünü kullanamadı, bu yüzden düğümleri kendisi buluyor. Bağlantı Ayarları'nda yeniden bir düğüm seçin.";
+"Failing" = "Başarısız";
+"Not Registered" = "Kayıtlı Değil";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud artık K'nin uygulama parolasını kabul etmiyor, bu yüzden Otomatik Eşitleme durdu. Bağlantıyı kesin, ardından yeni bir uygulama parolasıyla yeniden bağlanın.";
+"Couldn't check for a backup: %@" = "Yedek kontrol edilemedi: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Nextcloud sunucunuz herkese açık bağlantılara izin vermiyor, bu yüzden dosya bir sohbette paylaşılamaz. Yöneticisinden bağlantıyla paylaşımı açmasını isteyin.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Nextcloud depolama alanınız dolu. Orada yer açın ve yeniden deneyin.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "%@ adını zaten alıyorsunuz. İlerlemesi Alınmakta olan adlar bölümünde.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Bu grupta başka bir değişiklik hâlâ gönderiliyor. Bittiğinde tekrar deneyin.";
+"%lld member(s) didn't get the new photo." = "%lld üye yeni fotoğrafı almadı.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Bu odanın geçmişi yüklenemedi.";
+"Nextcloud upload failed." = "Nextcloud'a yükleme başarısız.";
+"Retry Upload" = "Yüklemeyi Yeniden Dene";
+"Send the first %@ on chain" = "İlk %@ zincir üzerinden gönder";
+"The price is out of date." = "Fiyat güncel değil.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "Bu gruba katılmayacaksın. Cevabın küçük, şifreli bir işlem olarak gider.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Bu GIF'teki konum kaldırılamadı, bu yüzden yüklenmedi. Gönderince zincir üzerinden gider.";
+"Offline: showing saved posts" = "Çevrimdışı: kayıtlı gönderiler gösteriliyor";
+"Not delivered" = "Teslim edilmedi";
+"Resend" = "Yeniden Gönder";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Diğer kriptolarla takas yalnızca mainnet'te kullanılabilir.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Trestly havuzu işleminizi alıyor. K'yi açık tutun; bu bir iki dakika sürebilir.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "%@ itibarıyla";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K, ChangeNOW isteğini oluşturamadı.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW şu anda çok fazla istek alıyor. Bir dakika sonra tekrar deneyin.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW şu an kullanılamıyor. Birkaç dakika sonra tekrar deneyin.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW şu anda bu çifti sunmuyor. Başka bir coin deneyin.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "Bu tutar, ChangeNOW'un bu çift için kabul ettiği aralığın dışında. Farklı bir tutar deneyin.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW bu adresin bu coin için geçerli olmadığını söylüyor. Kontrol edip tekrar deneyin.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW şu anda bunu yapamadı. Birazdan tekrar deneyin.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K bu tür bir adresten işlem yapamaz.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Bu adresten yaptığınız son işlem yanıt almadı ve hâlâ gerçekleşebilir. Adresin geçmişini kontrol edin. K, o işlem ağda göründüğünde veya yaklaşık %lld dk. sonra bu adresten yeniden işlem kabul eder.";
+"K couldn't unlock this address's key." = "K bu adresin anahtarının kilidini açamadı.";
+"Trestly's pool code gave no result." = "Trestly havuz kodu sonuç vermedi.";
+"You declined in K. Nothing was sent." = "K'de reddettiniz. Hiçbir şey gönderilmedi.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Trestly havuz kodu, işlemin gidip gitmediğini söylemeden durdu.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Trestly havuzu bu işlemi yapamadı. Hiçbir şey gönderilmedi.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "ChangeNOW'a ulaşılamadı. Son kontrol: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Fiyat teklifi alınamadı. Tekrar deneyin.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Bu fotoğraf hazırlanamadı.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Portföy kayıtlı girişlerini okuyamadı, bu yüzden değişikliğiniz henüz kaydedilmedi. Telefonunuzun kilidini açıp tekrar deneyin.";
+"Show passphrase" = "Parola ifadesini göster";
+"Hide passphrase" = "Parola ifadesini gizle";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// veya wss://";
+"Checking sender…" = "Gönderen kontrol ediliyor…";
+"Sender not verified" = "Gönderen doğrulanmadı";
+"Couldn't read the network's progress. Try again in a moment." = "Ağın ilerlemesi okunamadı. Birazdan tekrar deneyin.";

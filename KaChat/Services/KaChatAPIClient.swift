@@ -78,11 +78,23 @@ private func truncatedURLForLog(_ raw: String, maxLength: Int = 200) -> String {
     return String(raw.prefix(maxLength)) + "...(+\(raw.count - maxLength) chars)"
 }
 
+/// The HTTP/1.1 fallback's log name for a request: in Release only host and path, never the query
+/// (aliases, tags, blinded group ids), as the URLSession path logs (audit 2026-12-10-4 L4).
+private func http1URLForLog(_ url: URL) -> String {
+    #if DEBUG
+    return truncatedURLForLog(url.absoluteString)
+    #else
+    return (url.host ?? "") + url.path
+    #endif
+}
+
 final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
     static let shared = KasiaAPIClient()
 
     private var session: URLSession!
     private var fallbackSession: URLSession!
+    /// Bumped by every reset, so a burst of failures from one generation resets once (audit 2026-12-10 M2).
+    private var sessionGeneration = 0
     private let sessionLock = NSLock()
     private let requestQueue = IndexerRequestQueue(maxConcurrent: 5)
     /// Whether the indexer is answering, and the history read in its place (see the end of
@@ -164,7 +176,8 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             var request = URLRequest(url: rootURL)
             request.httpMethod = "GET"
             request.timeoutInterval = 8
-            if let (_, response) = try? await session.data(for: request),
+            let primary = currentSessions().primary
+            if let (_, response) = try? await primary.data(for: request),
                let http = response as? HTTPURLResponse {
                 ok = (200...599).contains(http.statusCode)
             }
@@ -591,7 +604,8 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(body)
         return try await requestQueue.enqueue { [self] in
-            let (data, response) = try await session.data(for: request)
+            let primary = currentSessions().primary
+            let (data, response) = try await primary.data(for: request)
             if let http = response as? HTTPURLResponse, [404, 405, 501].contains(http.statusCode) {
                 throw KasiaAPIClientError.endpointUnsupported(endpoint: endpoint)
             }
@@ -628,20 +642,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         )
     }
 
-    // MARK: - Metrics
-
-    func getMetrics() async throws -> IndexerMetrics {
-        let endpoint = "/metrics"
-        return try await get(endpoint: endpoint, params: [:])
-    }
-
     // MARK: - Health Check
-
-    func ping() async -> (isHealthy: Bool, latencyMs: Int?) {
-        let startTime = Date()
-        guard await probeIndexer() else { return (false, nil) }
-        return (true, Int(Date().timeIntervalSince(startTime) * 1000))
-    }
 
     /// Any JSON at all: the probe only asks whether the indexer answers.
     private struct AnyIndexerAnswer: Decodable { init(from decoder: Decoder) throws {} }
@@ -893,8 +894,9 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             if await shouldForceHTTP1() {
                 return try await performHTTP1(url: url)
             }
+            let sessions = currentSessions()
             do {
-                let (data, response) = try await session.data(for: request)
+                let (data, response) = try await sessions.primary.data(for: request)
                 // Detailed metrics logged by URLSessionTaskDelegate
                 let result: T = try processResponse(data: data, response: response, url: url)
                 await recordHTTP2PathSuccess(responseBytes: data.count, source: "primary", url: url)
@@ -905,9 +907,11 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
                 // when the fresh connection fails too, and HTTP/1.1 then works, is DPI suspected
                 // (2026-11-26: one dropped request flagged DPI on good Wi-Fi for the whole session).
                 if shouldRetryWithFallback(error) {
-                    resetSessions()
+                    // Only the first failure of this generation resets; the rest use its fresh
+                    // fallback session (audit 2026-12-10 M2).
+                    let fallbackSession = resetSessions(ifGeneration: sessions.generation)
                     #if DEBUG
-                    AppLog.log("[KasiaAPI] Primary session failed for %@, retrying with fallback session", url.absoluteString)
+                    AppLog.log("[KasiaAPI] Primary session failed for %@, retrying with fallback session", http1URLForLog(url))
                     #endif
                     var fallbackRequest = request
                     fallbackRequest.setValue("close", forHTTPHeaderField: "Connection")
@@ -919,7 +923,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
                     } catch {
                         if await shouldTryHTTP1AfterFailure(url: url, error: error, source: "fallback") {
                             #if DEBUG
-                            AppLog.log("[KasiaAPI] Fallback failed; trying HTTP/1.1 for %@", url.absoluteString)
+                            AppLog.log("[KasiaAPI] Fallback failed; trying HTTP/1.1 for %@", http1URLForLog(url))
                             #endif
                             let result: T = try await performHTTP1(url: url)
                             await markHTTP1ForEpoch()
@@ -1003,14 +1007,14 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             let rootOk = await checkRootReachable()
             if !rootOk {
                 #if DEBUG
-                AppLog.log("[KasiaAPI] HTTP/1.1 root probe failed; staying on HTTP/2 for %@", url.absoluteString)
+                AppLog.log("[KasiaAPI] HTTP/1.1 root probe failed; staying on HTTP/2 for %@", http1URLForLog(url))
                 #endif
                 return false
             }
         }
 
         #if DEBUG
-        AppLog.log("[KasiaAPI] DPI-like failure; trying HTTP/1.1 for %@", url.absoluteString)
+        AppLog.log("[KasiaAPI] DPI-like failure; trying HTTP/1.1 for %@", http1URLForLog(url))
         #endif
         return true
     }
@@ -1076,9 +1080,9 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
             let elapsed = Int(Date().timeIntervalSince(start) * 1000)
             if elapsed > APIRequestLogGate.slowRequestMs {
                 AppLog.log("[KasiaAPI] [%@] SLOW | HTTP/1.1 | TOTAL=%dms",
-                      truncatedURLForLog(url.absoluteString), elapsed)
+                      http1URLForLog(url), elapsed)
             } else if APIRequestLogGate.shared.verboseEnabled {
-                AppLog.log("[KasiaAPI] [%@] OK | HTTP/1.1 | TOTAL=%dms", url.absoluteString, elapsed)
+                AppLog.log("[KasiaAPI] [%@] OK | HTTP/1.1 | TOTAL=%dms", http1URLForLog(url), elapsed)
             } else if let summary = APIRequestLogGate.shared.recordQuietSuccess(durationMs: elapsed) {
                 AppLog.log("%@", summary)
             }
@@ -1086,7 +1090,7 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         } catch {
             let elapsed = Int(Date().timeIntervalSince(start) * 1000)
             AppLog.log("[KasiaAPI] [%@] FAIL | HTTP/1.1 | TOTAL=%dms | err=%@",
-                  truncatedURLForLog(url.absoluteString), elapsed, error.localizedDescription)
+                  http1URLForLog(url), elapsed, error.localizedDescription)
             throw error
         }
     }
@@ -1479,17 +1483,41 @@ final class KasiaAPIClient: NSObject, URLSessionTaskDelegate {
         return false
     }
 
-    private func resetSessions() {
+    /// Both sessions and their generation, read under the lock: `resetSessions` swaps them from
+    /// any thread (audit 2026-12-10 M2).
+    private func currentSessions() -> (primary: URLSession, fallback: URLSession, generation: Int) {
         sessionLock.lock()
         defer { sessionLock.unlock() }
+        return (session!, fallbackSession!, sessionGeneration)
+    }
+
+    /// Replaces both sessions, unless `generation` is given and a reset already happened since
+    /// it was read (audit 2026-12-10 M2). Returns the fallback session to use now.
+    @discardableResult
+    private func resetSessions(ifGeneration generation: Int? = nil) -> URLSession {
+        sessionLock.lock()
+        defer { sessionLock.unlock() }
+
+        if let generation, generation != sessionGeneration, let current = fallbackSession {
+            return current
+        }
 
         let oldSession = session
         let oldFallback = fallbackSession
         session = makeSession(kind: "primary", configuration: makePrimaryConfig())
         fallbackSession = makeSession(kind: "fallback", configuration: makeFallbackConfig())
+        sessionGeneration += 1
 
-        oldSession?.finishTasksAndInvalidate()
-        oldFallback?.finishTasksAndInvalidate()
+        // Invalidated a little later: a request that read the old session just before this
+        // reset may still be creating its task on it, and a task made on an invalidated session
+        // is an exception (audit 2026-12-10 M2). Running tasks finish either way.
+        if oldSession != nil || oldFallback != nil {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 10) {
+                oldSession?.finishTasksAndInvalidate()
+                oldFallback?.finishTasksAndInvalidate()
+            }
+        }
+        return fallbackSession
     }
 
     private func makeSession(kind: String, configuration: URLSessionConfiguration) -> URLSession {
@@ -1569,13 +1597,20 @@ private actor HTTP1Client {
         let connection = NWConnection(host: NWEndpoint.Host(host), port: portValue, using: parameters)
         defer { connection.cancel() }
 
-        let response: (Data, HTTPURLResponse) = try await withTimeout(timeout, onTimeout: {
+        // A cancelled caller cancels the connection, which ends every wait on it below, so it
+        // never holds its indexer queue permit forever (audit 2026-12-10 M3).
+        let response: (Data, HTTPURLResponse) = try await withTaskCancellationHandler {
+            try await withTimeout(timeout, onTimeout: {
+                connection.cancel()
+            }) { [self] in
+                try Task.checkCancellation()
+                try await waitUntilReady(connection)
+                let requestData = buildRequest(url: url, host: host)
+                try await send(connection, data: requestData)
+                return try await receiveHTTPResponse(connection, url: url)
+            }
+        } onCancel: {
             connection.cancel()
-        }) { [self] in
-            try await waitUntilReady(connection)
-            let requestData = buildRequest(url: url, host: host)
-            try await send(connection, data: requestData)
-            return try await receiveHTTPResponse(connection, url: url)
         }
         return response
     }
@@ -1589,6 +1624,10 @@ private actor HTTP1Client {
                     gate.resumeOnce { continuation.resume() }
                 case .failed(let error):
                     gate.resumeOnce { continuation.resume(throwing: error) }
+                case .waiting(let error):
+                    // No path, or the host refuses: a blackholed or offline connection sits
+                    // here and would never become ready (audit 2026-12-10 M3).
+                    gate.resumeOnce { continuation.resume(throwing: error) }
                 case .cancelled:
                     gate.resumeOnce { continuation.resume(throwing: HTTP1ClientError.invalidResponse) }
                 default:
@@ -1596,6 +1635,11 @@ private actor HTTP1Client {
                 }
             }
             connection.start(queue: queue)
+            // cancelled between the check above and `start`: a cancel before start may never
+            // reach the state handler
+            if Task.isCancelled {
+                gate.resumeOnce { continuation.resume(throwing: CancellationError()) }
+            }
         }
     }
 
@@ -1639,6 +1683,13 @@ private actor HTTP1Client {
         var buffer = Data()
         var headers: [String: String]?
         var bodyStart = 0
+        // How far the header end and the chunked terminator were already looked for: each read
+        // looks only at the new bytes and a few before them, not the whole buffer again
+        // (audit 2026-12-10-2 L15).
+        let headerEnd = Data([0x0D, 0x0A, 0x0D, 0x0A])
+        let chunkedEnd = Data([0x0D, 0x0A, 0x30, 0x0D, 0x0A, 0x0D, 0x0A])
+        var headerScannedTo = 0
+        var chunkedScannedTo = 0
 
         while true {
             let (chunk, isComplete) = try await receiveOnce(connection)
@@ -1651,9 +1702,12 @@ private actor HTTP1Client {
             }
 
             if headers == nil {
-                if let range = buffer.range(of: Data([0x0D, 0x0A, 0x0D, 0x0A])) {
+                let from = max(0, headerScannedTo - (headerEnd.count - 1))
+                if let range = buffer.range(of: headerEnd, options: [], in: from..<buffer.count) {
                     bodyStart = range.upperBound
                     headers = parseHeaders(from: buffer[..<range.lowerBound])
+                } else {
+                    headerScannedTo = buffer.count
                 }
             }
 
@@ -1669,9 +1723,11 @@ private actor HTTP1Client {
                         return try parseHTTPResponse(data: Data(full), url: url)
                     }
                 } else if let transfer = headers["transfer-encoding"], transfer.lowercased().contains("chunked") {
-                    if buffer.range(of: Data([0x0D, 0x0A, 0x30, 0x0D, 0x0A, 0x0D, 0x0A]), options: [], in: bodyStart..<buffer.count) != nil {
+                    let from = max(bodyStart, chunkedScannedTo - (chunkedEnd.count - 1))
+                    if buffer.range(of: chunkedEnd, options: [], in: from..<buffer.count) != nil {
                         return try parseHTTPResponse(data: buffer, url: url)
                     }
+                    chunkedScannedTo = buffer.count
                 } else if isComplete {
                     return try parseHTTPResponse(data: buffer, url: url)
                 }
@@ -2145,7 +2201,8 @@ private actor IndexerHealth {
 private actor IndexerRequestQueue {
     private let maxConcurrent: Int
     private var permits: Int
-    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var waiters: [(id: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
+    private var nextWaiterId: UInt64 = 0
 
     init(maxConcurrent: Int = 1) {
         self.maxConcurrent = max(1, maxConcurrent)
@@ -2153,25 +2210,42 @@ private actor IndexerRequestQueue {
     }
 
     func enqueue<T>(_ operation: @escaping () async throws -> T) async throws -> T {
-        await acquire()
+        try await acquire()
         defer { Task { await release() } }
         return try await operation()
     }
 
-    private func acquire() async {
+    /// A cancelled caller leaves the line instead of waiting for a permit it no longer wants:
+    /// offline, each running request can hold its permit for the whole resource timeout
+    /// (audit 2026-12-10 L8).
+    private func acquire() async throws {
+        try Task.checkCancellation()
         if permits > 0 {
             permits -= 1
             return
         }
-        await withCheckedContinuation { continuation in
-            waiters.append(continuation)
+        nextWaiterId &+= 1
+        let id = nextWaiterId
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                waiters.append((id: id, continuation: continuation))
+            }
+        } onCancel: {
+            Task { await self.cancelWaiter(id) }
         }
+    }
+
+    /// Already handed a permit (no longer waiting): nothing to do, the caller releases it.
+    private func cancelWaiter(_ id: UInt64) {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return }
+        let waiter = waiters.remove(at: index)
+        waiter.continuation.resume(throwing: CancellationError())
     }
 
     private func release() async {
         if !waiters.isEmpty {
             let next = waiters.removeFirst()
-            next.resume()
+            next.continuation.resume()
         } else {
             permits = min(permits + 1, maxConcurrent)
         }

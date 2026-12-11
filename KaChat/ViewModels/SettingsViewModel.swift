@@ -45,9 +45,21 @@ private final class AppSettingsCache: @unchecked Sendable {
             self?.invalidate()
         }
     }
+    /// Bumped by `invalidate`, so a load that read the defaults before a save can't store its old copy
+    /// after the save cleared the cache (audit 2026-12-10-4 M2).
+    private var generation = 0
     func get() -> AppSettings? { lock.lock(); defer { lock.unlock() }; return cached }
-    func set(_ settings: AppSettings) { lock.lock(); defer { lock.unlock() }; cached = settings }
-    func invalidate() { lock.lock(); defer { lock.unlock() }; cached = nil }
+    /// The cached copy, or the generation a fresh read must still match when it stores its result.
+    func getOrGeneration() -> (AppSettings?, Int) {
+        lock.lock(); defer { lock.unlock() }
+        return (cached, generation)
+    }
+    /// Stores a fresh read only if nothing invalidated the cache since `generation` was taken.
+    func set(_ settings: AppSettings, ifGeneration started: Int) {
+        lock.lock(); defer { lock.unlock() }
+        if generation == started { cached = settings }
+    }
+    func invalidate() { lock.lock(); defer { lock.unlock() }; cached = nil; generation &+= 1 }
     /// Just the network, without copying the whole settings struct (asked for by every avatar and
     /// row while scrolling).
     func network() -> NetworkType? { lock.lock(); defer { lock.unlock() }; return cached?.networkType }
@@ -102,11 +114,12 @@ extension AppSettings {
     static func load() -> AppSettings {
         _ = accountLoginBiometricsOffMigration
         _ = kExplorerDefaultMigration
-        if let cached = AppSettingsCache.shared.get() { return cached }
+        let (cachedCopy, started) = AppSettingsCache.shared.getOrGeneration()
+        if let cachedCopy { return cachedCopy }
         let userDefaults = UserDefaults.standard
         guard let data = userDefaults.data(forKey: "kachat_app_settings"),
               var settings = try? JSONDecoder().decode(AppSettings.self, from: data) else {
-            AppSettingsCache.shared.set(.default)
+            AppSettingsCache.shared.set(.default, ifGeneration: started)
             return .default
         }
         // One-time migration for anyone still pointed at a superseded default indexer - the
@@ -126,9 +139,11 @@ extension AppSettings {
             migrated = true
         }
         if migrated {
+            // save() invalidates the cache, so the next load reads what was just written
             save(settings)
+            return settings
         }
-        AppSettingsCache.shared.set(settings)
+        AppSettingsCache.shared.set(settings, ifGeneration: started)
         return settings
     }
 
@@ -138,6 +153,8 @@ extension AppSettings {
     static func save(_ settings: AppSettings) {
         guard let data = try? JSONEncoder().encode(settings) else { return }
         UserDefaults.standard.set(data, forKey: "kachat_app_settings")
+        // cleared at once, not only on the notification below (audit 2026-12-10-4 M2)
+        AppSettingsCache.shared.invalidate()
         // Keep the app-group mirror current on this path too - the Diagnostics page's Verbose
         // API Logging toggle saves through here, and the NSE reads that flag from the mirror.
         SharedDataManager.syncNotificationSettingsForExtension(settings)
@@ -156,6 +173,9 @@ final class SettingsViewModel: ObservableObject {
     /// set up for it at launch, so a switch in Connection Settings takes effect on the next
     /// launch - this is what tells the Testnet tab to say so.
     let launchNetworkType: NetworkType
+    /// The settings observer, removed when this model goes: a short-lived copy (a site's sheet) left one behind each
+    /// time (audit 2026-12-10-2 L15).
+    private nonisolated(unsafe) var settingsObserver: NSObjectProtocol?
 
     init() {
         let loaded = AppSettings.load()
@@ -164,7 +184,7 @@ final class SettingsViewModel: ObservableObject {
         // Account switches post .settingsDidChange with a nil object (see WalletManager) so the
         // settings are re-read. Saves post WITH the settings
         // object - skipped here, this instance already holds those values.
-        NotificationCenter.default.addObserver(
+        settingsObserver = NotificationCenter.default.addObserver(
             forName: .settingsDidChange, object: nil, queue: .main
         ) { [weak self] notification in
             guard notification.object == nil else { return }
@@ -172,6 +192,10 @@ final class SettingsViewModel: ObservableObject {
                 self?.settings = AppSettings.load()
             }
         }
+    }
+
+    deinit {
+        if let settingsObserver { NotificationCenter.default.removeObserver(settingsObserver) }
     }
 
     /// Load settings (MainActor convenience)
@@ -182,6 +206,8 @@ final class SettingsViewModel: ObservableObject {
     func saveSettings() {
         guard let data = try? JSONEncoder().encode(settings) else { return }
         userDefaults.set(data, forKey: settingsKey)
+        // cleared at once, not only on the notification below, so nothing in between reads the old copy (audit 2026-12-10-4 M2)
+        AppSettingsCache.shared.invalidate()
         SharedDataManager.syncNotificationSettingsForExtension(settings)
 
         // Notify other services of settings changes

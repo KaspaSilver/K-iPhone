@@ -301,7 +301,10 @@ final class TokenWallet: ObservableObject {
         loadActivityIfNeeded(account: account)
         if !background { isRefreshing = true }
         defer { if isRefreshing { isRefreshing = false } }
-        let targets = everyAddress || lastRefreshed == nil ? allRevealedTargets(account: account) : pollTargets(account: account)
+        // the first lookup after a launch asks about every address only for an account that holds or held kUSDT as far
+        // as this phone knows; otherwise only the poll's few (audit 2026-12-10-6 privacy, 2026-12-10-7)
+        let targets = everyAddress || (lastRefreshed == nil && mayHold(.kusdt))
+            ? allRevealedTargets(account: account) : pollTargets(account: account)
         do {
             let results = try await lookUp(targets)
             // the account may have changed while the lookups ran
@@ -1071,14 +1074,112 @@ final class TokenWallet: ObservableObject {
         }
     }
 
+    /// Delete Account: no poll for the account going while its data is removed, writing it back (audit 2026-12-10-5 L3).
+    /// The next sign-in's MainTabView starts it again.
+    func stopPolling() {
+        pollTask?.cancel()
+        pollTask = nil
+    }
+
     // MARK: Discover
 
     /// Finds the addresses holding the token: the Chatting Address and the regular spending
     /// addresses from the first through 20 past the last one revealed, each looked up (and checked
     /// on the node). Any it finds past the revealed ones are revealed, so they stay on the list.
     /// Reports each address as it goes; returns how many hold some.
-    func discoverHoldings(of token: WalletToken, progress: @escaping (_ checking: Int, _ found: Int) -> Void) async -> Int {
-        await runLookup { await self.performDiscover(of: token, progress: progress) }
+    ///
+    /// `userAsked` (Manage kUSDT's pull and Discover) looks at every address and 20 past the last.
+    /// Otherwise (Wallet's pull, a chat's +) nothing goes to Trestly for an account with no kUSDT
+    /// history on this phone, and only addresses already shown or handed out are asked about
+    /// (audit 2026-12-10-6, privacy).
+    ///
+    /// `checksKaspaHolders` (Wallet's pull): for an account with no kUSDT history, the regular addresses holding Kaspa
+    /// that nothing watches for kUSDT are asked about once (a kUSDT coin carries Kaspa), and again only when their Kaspa
+    /// changed, so new holdings are found without a relaunch; also after the Kaspa Discover running beside it reveals
+    /// any (audit 2026-12-10-7).
+    func discoverHoldings(of token: WalletToken, userAsked: Bool = false, checksKaspaHolders: Bool = true,
+                          progress: @escaping (_ checking: Int, _ found: Int) -> Void) async -> Int {
+        guard userAsked || mayHold(token) else {
+            guard checksKaspaHolders, token == .kusdt else { return 0 }
+            watchKaspaDiscoverOnce()
+            return await lookUpUnwatchedKaspaHolders()
+        }
+        return await runLookup { await self.performDiscover(of: token, lookahead: userAsked ? 20 : 0, progress: progress) }
+    }
+
+    /// Regular addresses holding Kaspa that the regular look doesn't ask about, by the Kaspa balance they were last
+    /// asked about at (this account, this run only).
+    private var kaspaHoldersAsked: [String: UInt64] = [:]
+    private var kaspaHoldersAccount: String?
+    private var kaspaDiscoverObserver: NSObjectProtocol?
+
+    /// Asks Trestly about only the regular addresses holding Kaspa that `pollTargets` leaves out and that weren't asked
+    /// about at this balance. Returns how many hold the token.
+    private func lookUpUnwatchedKaspaHolders() async -> Int {
+        let manager = WalletManager.shared
+        guard let account = manager.currentWallet?.publicAddress else { return 0 }
+        if kaspaHoldersAccount != account {
+            kaspaHoldersAsked = [:]
+            kaspaHoldersAccount = account
+        }
+        let entries = await manager.recentSpendingAddressList()
+        guard manager.currentWallet?.publicAddress == account else { return 0 }
+        let watched = Set(pollTargets(account: account).map { $0.address.lowercased() })
+        let fresh = entries.filter { entry in
+            !entry.isQuantum && entry.balanceUnknown != true && entry.balanceSompi > 0
+                && !watched.contains(entry.address.lowercased())
+                && kaspaHoldersAsked[entry.address.lowercased()] != entry.balanceSompi
+        }
+        guard !fresh.isEmpty else { return 0 }
+        let targets: [(spendingIndex: Int?, address: String)] = fresh.map { (spendingIndex: Optional($0.index), address: $0.address) }
+        return await runLookup {
+            // balances not loaded for this account yet: its own first refresh comes first
+            guard WalletManager.shared.currentWallet?.publicAddress == account, self.loadedAccount == account,
+                  let results = try? await self.lookUp(targets, tolerant: true),
+                  WalletManager.shared.currentWallet?.publicAddress == account, self.loadedAccount == account,
+                  self.kaspaHoldersAccount == account else { return 0 }
+            let answered = Set(results.map { $0.result.address.lowercased() })
+            for entry in fresh where answered.contains(entry.address.lowercased()) {
+                self.kaspaHoldersAsked[entry.address.lowercased()] = entry.balanceSompi
+            }
+            let found = results.filter { !$0.result.coins.isEmpty }
+            guard !found.isEmpty else { return 0 }
+            // history found, not news: kept quietly, and the regular look covers these addresses from now on
+            self.apply(found, for: .kusdt, merging: true)
+            self.rememberSeen(found.flatMap { $0.result.coins }, account: account, token: .kusdt)
+            return found.count
+        }
+    }
+
+    /// The Kaspa Discover a pull runs beside this one may reveal addresses: its "found some" notice (no user info, as
+    /// `discoverSpendingAddresses` posts it) within three minutes asks about those too, once.
+    private func watchKaspaDiscoverOnce() {
+        if let old = kaspaDiscoverObserver { NotificationCenter.default.removeObserver(old) }
+        let started = Date()
+        kaspaDiscoverObserver = NotificationCenter.default.addObserver(forName: .ownAddressUtxoActivity, object: nil, queue: .main) { [weak self] note in
+            guard note.userInfo == nil else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let observer = self.kaspaDiscoverObserver {
+                    NotificationCenter.default.removeObserver(observer)
+                    self.kaspaDiscoverObserver = nil
+                }
+                guard Date().timeIntervalSince(started) < 180 else { return }
+                _ = await self.lookUpUnwatchedKaspaHolders()
+            }
+        }
+    }
+
+    /// The signed-in account holds or held the token as far as this phone knows: balances seen,
+    /// history, known coins, addresses Manage kUSDT lists or kUSDT receive addresses handed out.
+    func mayHold(_ token: WalletToken) -> Bool {
+        guard let account = WalletManager.shared.currentWallet?.publicAddress else { return false }
+        if loadedAccount == account, !holdings(of: token).isEmpty { return true }
+        if !activity(of: token).isEmpty { return true }
+        if let seen = seenOutpoints(account: account, token: token), !seen.isEmpty { return true }
+        if !listedSpendingIndices(of: token).isEmpty { return true }
+        loadReceiveWatchIfNeeded(account: account)
+        return !recentReceiveAddresses.isEmpty
     }
 
     /// Discover, unless one ran in the last `maxAge` seconds for this account (Send Dollars opens
@@ -1086,10 +1187,11 @@ final class TokenWallet: ObservableObject {
     func discoverIfStale(of token: WalletToken, maxAge: TimeInterval = 300) async {
         if loadedAccount == WalletManager.shared.currentWallet?.publicAddress, let lastDiscovered,
            Date().timeIntervalSince(lastDiscovered) < maxAge { return }
-        _ = await discoverHoldings(of: token) { _, _ in }
+        _ = await discoverHoldings(of: token, checksKaspaHolders: false) { _, _ in }
     }
 
-    private func performDiscover(of token: WalletToken, progress: @escaping (_ checking: Int, _ found: Int) -> Void) async -> Int {
+    private func performDiscover(of token: WalletToken, lookahead: Int,
+                                 progress: @escaping (_ checking: Int, _ found: Int) -> Void) async -> Int {
         let manager = WalletManager.shared
         guard let account = manager.currentWallet?.publicAddress else { return 0 }
         if account != loadedAccount {
@@ -1106,7 +1208,8 @@ final class TokenWallet: ObservableObject {
         defer { isDiscovering = false }
         // the addresses on the list before this sweep: what lands there is news, past them it's history found again
         let revealedBefore = manager.maxSpendingAddressIndex
-        let last = manager.maxSpendingAddressIndex + 20
+        // 20 unused addresses past the list only when asked from Manage kUSDT (audit 2026-12-10-6, privacy)
+        let last = manager.maxSpendingAddressIndex + lookahead
         let derived = manager.spendingAddresses(inRange: 0..<(max(last, 0) + 1))
         var targets: [(spendingIndex: Int?, address: String)] = [(nil, account)]
         for index in derived.keys.sorted() {
@@ -1249,7 +1352,10 @@ final class TokenWallet: ObservableObject {
     }
 
     func activity(of token: WalletToken) -> [TokenActivity] {
-        activity[token.id] ?? []
+        // only the signed-in account's: the last account's history never shows under the next, even for the moment
+        // before it's loaded (audit 2026-12-10-5 L3)
+        guard let shown = activityAccount, Self.isShownAccount(shown) else { return [] }
+        return activity[token.id] ?? []
     }
 
     /// One address's activity: its page's history.

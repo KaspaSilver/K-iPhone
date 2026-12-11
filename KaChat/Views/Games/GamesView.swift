@@ -27,14 +27,15 @@ struct GamesView: View {
                     ) {
                         Image(uiImage: ChessTabIcon.image(side: 30))
                             .renderingMode(.template)
-                            .foregroundColor(.white)
+                            // black on the accent, in Light and Dark (audit 2026-12-10-6 UI3)
+                            .foregroundColor(.black)
                     } open: {
                         openChess = true
                     }
                     ForEach(ArcadeGame.allCases) { game in
                         gameCard(title: LocalizedStringKey(game.title), detail: LocalizedStringKey(game.detail)) {
                             ArcadeGameIcon(game: game, size: 26)
-                                .foregroundColor(.white)
+                                .foregroundColor(.black)
                         } open: {
                             openArcade = ArcadeOpen(game: game)
                         }
@@ -121,7 +122,7 @@ struct GamesView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.secondary)
             }

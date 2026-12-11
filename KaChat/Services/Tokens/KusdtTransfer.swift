@@ -111,10 +111,13 @@ enum KusdtTransfer {
         var sum: UInt64 = 0
         for coin in sorted where sum < amount && picked.count < maxTokenInputs {
             picked.append(coin)
-            sum += coin.state.amount
+            // a server's amounts that overflow send nothing (audit 2026-12-10 L7)
+            let (next, overflow) = sum.addingReportingOverflow(coin.state.amount)
+            guard !overflow else { throw Failure.checkFailed }
+            sum = next
         }
         guard sum >= amount else {
-            throw sorted.reduce(0, { $0 + $1.state.amount }) >= amount ? Failure.mergeFirst : Failure.notEnoughToken
+            throw sorted.reduce(UInt64(0), { $0.addingSaturated($1.state.amount) }) >= amount ? Failure.mergeFirst : Failure.notEnoughToken
         }
 
         // 2. the outputs
@@ -122,7 +125,7 @@ enum KusdtTransfer {
         if sum > amount {
             outputs.append((Kusdt.State.plain(owner: senderKey, amount: sum - amount), deployment.tokenValue))
         }
-        let kasIn = picked.reduce(UInt64(0)) { $0 + $1.kasSompi }
+        guard let kasIn = KachatNames.checkedSum(picked.map { $0.kasSompi }) else { throw Failure.checkFailed }
         let kasOut = outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
         let need = kasOut > kasIn ? kasOut - kasIn : 0
         // more coins in than out (Combine Coins, or a send of everything from several coins): the
@@ -301,7 +304,7 @@ enum KusdtTransfer {
             seenInputs.insert("\(id):\(index)")
         }
         guard seenInputs == Set(expectedInputs.keys), txInputs.count == expectedInputs.count else { throw Failure.checkFailed }
-        let inSum = expectedInputs.values.reduce(UInt64(0), +)
+        guard let inSum = KachatNames.checkedSum(expectedInputs.values) else { throw Failure.checkFailed }
         guard inSum >= outSum else { throw Failure.checkFailed }
         // what the transaction really pays, shown on the review and capped like the builder's figure
         let paidFee = inSum - outSum
@@ -334,7 +337,7 @@ enum KusdtTransfer {
             .sorted { (unconfirmed.contains(key($0)) ? 1 : 0, $0.state.amount) > (unconfirmed.contains(key($1)) ? 1 : 0, $1.state.amount) }
             .prefix(maxTokenInputs)
         guard largest.count > 1 else { throw Failure.nothingToCombine }
-        let amount = largest.reduce(UInt64(0)) { $0 + $1.state.amount }
+        guard let amount = KachatNames.checkedSum(largest.map { $0.state.amount }) else { throw Failure.checkFailed }
         return try await prepare(holding: holding, coins: Array(largest), recipient: holding.address, amount: amount)
     }
 
@@ -345,7 +348,10 @@ enum KusdtTransfer {
     static func send(_ prepared: Prepared) async throws -> String {
         // its KAS change comes back with no input from your addresses: not a "Received KAS"
         AddressActivityNotifier.shared.markOwnTransaction(prepared.txid)
-        let (txid, endpoint) = try await NodePoolService.shared.submitRpcTransaction(prepared.rpc, expectedTxId: prepared.txid)
+        // Combine Coins pays itself: its coins mustn't steer the next send's pick (audit 2026-12-10-2 L7)
+        let combine = prepared.recipient.lowercased() == prepared.holding.address.lowercased()
+        let (txid, endpoint) = try await NodePoolService.shared.submitRpcTransaction(
+            prepared.rpc, expectedTxId: prepared.txid, marksUnknownOutcome: !combine)
         AppLog.log("[kUSDT] sent %@ via %@", String(txid.prefix(12)), endpoint)
         if txid.lowercased() != prepared.txid {
             AppLog.log("[kUSDT] the node named %@ for the transaction built as %@", String(txid.prefix(12)), String(prepared.txid.prefix(12)))

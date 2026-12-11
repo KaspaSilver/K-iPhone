@@ -153,10 +153,44 @@ enum CrashCapture {
         let written = Array(line.utf8).withUnsafeBytes { write(logFD, $0.baseAddress, $0.count) }
         if written > 0 { logBytes += UInt64(written) }
         guard logBytes >= logCap else { return }
-        close(logFD)
         _ = rename(logURL.path, oldLogURL.path)
-        logFD = open(logURL.path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o644)
+        // The new file takes over the same descriptor number (dup2), so the crash handlers, which read `logFD`
+        // without the lock, never write to a closed or reused descriptor (audit 2026-12-10-4 L2).
+        let newFD = open(logURL.path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o644)
+        guard newFD >= 0 else { return }
+        if dup2(newFD, logFD) >= 0 { logBytes = 0 }
+        close(newFD)
+    }
+
+    /// Delete Account: removes everything under Diagnostics (the log, the rolled log, crash reports), which can hold
+    /// txids, room names and node addresses, then carries on in a fresh empty log. The open descriptors keep their
+    /// numbers (dup2), so the crash handlers stay safe (audit 2026-12-10-4 L3).
+    static func removeAll() {
+        lock.lock()
+        defer { lock.unlock() }
+        let fm = FileManager.default
+        try? fm.removeItem(at: directory)
+        guard started else { return }
+        try? fm.createDirectory(at: reportsURL, withIntermediateDirectories: true)
+        var dir = directory
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dir.setResourceValues(values)
+        if logFD >= 0 {
+            let newFD = open(logURL.path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0o644)
+            if newFD >= 0 {
+                _ = dup2(newFD, logFD)
+                close(newFD)
+            }
+        }
         logBytes = 0
+        if crashFD >= 0 {
+            let newFD = open(signalURL.path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+            if newFD >= 0 {
+                _ = dup2(newFD, crashFD)
+                close(newFD)
+            }
+        }
     }
 
     /// An uncaught exception: Swift can still run, so it writes the symbols it's given. The abort that follows

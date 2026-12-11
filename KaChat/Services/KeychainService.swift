@@ -95,11 +95,6 @@ final class KeychainService {
         return deviceId
     }
 
-    /// Clears the cached device identifier (used when SE key is deleted)
-    private func clearDeviceIdCache() {
-        cachedDeviceId = nil
-    }
-
     // MARK: - Seed Phrase (Device-specific, SE-wrapped)
 
     func saveSeedPhrase(_ seedPhrase: SeedPhrase) throws {
@@ -361,18 +356,6 @@ final class KeychainService {
         try? deleteLegacyPrivateKey(includeAccessGroup: false)
     }
 
-    func clearAll() throws {
-        try deleteSeedPhrase()
-        try deleteWallet()
-        try deletePrivateKey()
-        // Also clean up any legacy storage
-        try? deleteLegacyPrivateKey(includeAccessGroup: true)
-        try? deleteLegacyPrivateKey(includeAccessGroup: false)
-        try deleteSecureEnclaveKey()
-        clearDeviceIdCache()
-        groupBagCacheLock.withLock { groupBagCache.removeAll() }
-    }
-
     func privateKeyStorageStatus() -> String {
         do {
             let deviceId = try deviceIdentifier()
@@ -400,11 +383,6 @@ final class KeychainService {
         }
     }
 
-    /// Returns the current device identifier for diagnostics
-    func currentDeviceId() -> String? {
-        try? deviceIdentifier()
-    }
-
     // MARK: - Per-Account Snapshots (Device-specific, SE-wrapped)
 
     func saveAccountSnapshot(wallet: Wallet, seedPhrase: SeedPhrase, privateKey: Data) throws {
@@ -421,6 +399,37 @@ final class KeychainService {
 
         let seedPhrase = try JSONDecoder().decode(SeedPhrase.self, from: seedData)
         return (seedPhrase, privateKey)
+    }
+
+    /// Whether both of this account's snapshot items are stored, asked without reading or decrypting them: a launch
+    /// that already knows what they hold only checks they're still there (audit 2026-12-10-4 H1). Throws when the
+    /// Keychain can't answer, which says nothing either way.
+    func hasAccountSnapshot(publicAddress: String) throws -> Bool {
+        for baseKey in [KeychainKey.seedPhrase, .privateKey] {
+            let keyName = try accountScopedKeyName(baseKey: baseKey, publicAddress: publicAddress)
+            guard try sensitiveItemExists(keyName: keyName) else { return false }
+        }
+        return true
+    }
+
+    /// `loadSensitiveDataRaw`'s lookup (with the access group, then without), returning no data.
+    private func sensitiveItemExists(keyName: String) throws -> Bool {
+        for includeAccessGroup in [true, false] {
+            var query = genericPasswordQueryForKey(keyName, includeAccessGroup: includeAccessGroup)
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
+            let status = SecItemCopyMatching(query as CFDictionary, nil)
+            switch status {
+            case errSecSuccess:
+                return true
+            case errSecItemNotFound:
+                continue
+            case errSecMissingEntitlement where includeAccessGroup:
+                continue
+            default:
+                throw KasiaError.keychainError("Failed to look up sensitive data: \(status)")
+            }
+        }
+        return false
     }
 
     func deleteAccountSnapshot(publicAddress: String) throws {
@@ -766,10 +775,6 @@ final class KeychainService {
         return true
     }
 
-    private func secureEnclaveKeyExists() -> Bool {
-        return secureEnclaveKeyExists(includeAccessGroup: true)
-    }
-
     private func secureEnclaveKeyExists(includeAccessGroup: Bool) -> Bool {
         let tagData = secureEnclaveTag.data(using: .utf8) ?? Data()
         var query: [String: Any] = [
@@ -982,15 +987,6 @@ final class KeychainService {
         }
 
         return privateKey
-    }
-
-    private func deleteSecureEnclaveKey() throws {
-        try deleteSecureEnclaveKey(includeAccessGroup: true)
-        try? deleteSecureEnclaveKey(includeAccessGroup: false)
-    }
-
-    private func deletePrivateKey(includeAccessGroup: Bool) throws {
-        try delete(forKey: .privateKey, includeAccessGroup: includeAccessGroup)
     }
 
     private func deleteSecureEnclaveKey(includeAccessGroup: Bool) throws {

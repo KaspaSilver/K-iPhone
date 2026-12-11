@@ -74,7 +74,6 @@
 "Delete Account" = "מחק חשבון";
 "Delete Group" = "מחק קבוצה";
 "Diagnostics" = "אבחון";
-"Disabled" = "נָכֶה";
 "Discord user id" = "זיהוי משתמש של דיסקורד";
 "Distance" = "מרחק";
 "Domain" = "תְחוּם";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "כיצד K משתמש ב-Kaspa";
 "IP Address Book" = "פנקס כתובות IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "אם הרשת עמוסה, מהיר או עדיפות משלמים עמלה גבוהה יותר כדי לעזור לאישור מהיר יותר. הקש על סכום העמלה כדי להגדיר עמלה מותאמת אישית.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "אם הרשת עמוסה, עמלה גבוהה יותר יכולה לעזור לעסקה שלך להתאשר מהר יותר.";
 "Import" = "ייבוא";
 "Import Account" = "ייבא חשבון";
 "Import Chat History" = "ייבוא היסטוריית צ'אט";
 "Import Existing Account" = "ייבא חשבון קיים";
-"Incoming Notifications" = "הודעות נכנסות";
 "Indexer" = "אינדקסר";
 "Indexer URL" = "כתובת מאנדקס";
 "Info" = "מידע";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K מאפשר לך לשלוח ולקבל הודעות ישירות ברשת Kaspa עצמה. נדרש Kaspa כדי לשלם עמלות בעת שליחת ההודעות שלך. העמלה שאתה משלם הולכת לכורים המאבטחים את הרשת. 5 Kaspa מאפשרים לשלוח כ-2,500 הודעות.";
 "Kaspa Explorer" = "סייר קספה";
 "Kaspa Explorer API" = "Kaspa Explorer API";
 "Kaspa Node" = "צומת קספה";
@@ -186,7 +182,6 @@
 "Reconnect" = "התחבר מחדש";
 "Redirect URL" = "כתובת אתר להפניה מחדש";
 "Refresh Pool" = "רענן מאגר";
-"Remote push" = "דחיפה מרחוק";
 "Remove" = "הסר";
 "Rename" = "שנה שם";
 "Rename Account" = "שנה שם חשבון";
@@ -317,7 +312,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "בקשות הודעה";
 "No message requests" = "אין בקשות הודעה";
 "Reject" = "דחייה";
 "Reject this request?" = "לדחות את הבקשה?";
@@ -415,7 +409,6 @@
 "Send From" = "שליחה מ-";
 "Choose which spending address to send from" = "בחרו מאיזו כתובת הוצאה לשלוח";
 "Unpin" = "ביטול הצמדה";
-"Hold for options" = "החזיקו לאפשרויות";
 "This address is on a different network than the app." = "הכתובת הזו שייכת לרשת אחרת מזו של האפליקציה.";
 "Claim Testnet Kaspa" = "קבלת קספה של רשת הבדיקות";
 "Waiting for the faucet's payment..." = "ממתין לתשלום מהברז...";
@@ -527,8 +520,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "משחרר %@. הכתובות השמורות שומרות על השמות שלהן ומציגות במקום זאת את האווטאר שהבעלים הגדירו.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "שמרו את הכתובת הזו בשם שתזהו.";
-"Edit or remove this saved address." = "עריכה או הסרה של הכתובת השמורה.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "הוספה (%lld)";
@@ -539,7 +530,6 @@
 "Import File" = "ייבוא קובץ";
 "Export File" = "ייצוא קובץ";
 "Save it to the K folder in your Nextcloud, to import on any device." = "שמרו בתיקיית K ב-Nextcloud כדי לייבא בכל מכשיר.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "חברו Nextcloud בהגדרות > אחסון כדי לשמור גם שם ולייבא במכשיר אחר.";
 "Couldn't read that file." = "לא ניתן לקרוא את הקובץ.";
 "Nothing to export yet. Add a contact first." = "עדיין אין מה לייצא. קודם צריך להוסיף איש קשר.";
 "Export failed. Couldn't write the file." = "הייצוא נכשל. לא ניתן לכתוב את הקובץ.";
@@ -604,7 +594,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "מסיר את תג הלא-נקרא מהצ׳אט הזה.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "בקשת תשלום";
@@ -750,9 +739,6 @@
 "Compound UTXOs" = "איחוד UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "הצמד לשורה העליונה";
-"Moves it into the row above your chats." = "מעביר אותו לשורה שמעל הצ'אטים שלך.";
-"Moves it back into your chats list." = "מחזיר אותו לרשימת הצ'אטים שלך.";
 "Pinned to the top row" = "הוצמד לשורה העליונה";
 "You can pin up to 8. Unpin one first." = "אפשר לנעוץ עד 8. בטל נעיצה של אחד קודם.";
 
@@ -819,13 +805,11 @@
 "App Settings" = "הגדרות האפליקציה";
 "Account name" = "שם החשבון";
 "Advanced: Create with a Passphrase" = "מתקדם: יצירה עם ביטוי סיסמה";
-"Customization" = "התאמה אישית";
 "Security" = "אבטחה";
 "Show Fee Estimate" = "הצגת הערכת עמלה";
 "Quick Reactions" = "תגובות מהירות";
 "Local storage used: %@" = "אחסון מקומי בשימוש: %@";
 "On This Device" = "במכשיר הזה";
-"Cache" = "מטמון";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "אחסון בענן";
 "Complete Your Backup" = "השלימו את הגיבוי";
@@ -909,7 +893,7 @@
 "%lld people" = "%lld אנשים";
 "Transaction" = "עסקה";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "החשבון הזה לא מגובה. אם תמחקו אותו עכשיו, אי אפשר יהיה לשחזר אותו ואת הכספים שבו לעולם.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "כדי לגבות אותו קודם, התחבר אליו והקש על באנר הגיבוי שמתחת ליתרה.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "כדי לגבות אותו קודם, התחבר אליו והקש על באנר הגיבוי בראש הפרופיל.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "ודאו ש-12 או 24 המילים שלכם מגובות, וגם ביטוי הסיסמה אם יש לכם. הם הדרך היחידה לשחזר את החשבון הזה ואת הכספים שבו.";
 "Couldn't load the coins at this address" = "לא ניתן היה לטעון את המטבעות בכתובת הזו";
 "Failed to send. Tap to retry." = "השליחה נכשלה. הקישו כדי לנסות שוב.";
@@ -924,7 +908,6 @@
 "Editing message" = "עריכת הודעה";
 "Replying to %@" = "משיב ל-%@";
 "edited" = "נערכה";
-"%lld members" = "%lld חברים";
 "Remove photo" = "הסרת תמונה";
 "Group photo" = "תמונת הקבוצה";
 "Set group photo" = "הגדרת תמונת קבוצה";
@@ -1170,7 +1153,6 @@
 "Done editing" = "סיום עריכה";
 "Enter account name" = "הזינו שם לחשבון";
 "Confirm deleting this account" = "אשרו מחיקת החשבון הזה";
-"Fee (KAS)" = "עמלה (KAS)";
 "fee: %@ KAS" = "עמלה: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "פעולה זו מוחקת לצמיתות את כל ההודעות בכל צ'אט שנבחר מהמכשיר הזה. אי אפשר לבטל את זה.";
 "[Payment]" = "[תשלום]";
@@ -1228,7 +1210,6 @@
 "Changes the text. Everyone sees the new version." = "משנה את הטקסט. כולם רואים את הגרסה החדשה.";
 "Clear %@?" = "לנקות את %@?";
 "Clear All Cache?" = "לנקות את כל המטמון?";
-"Clears the unread badge on this group." = "מנקה את תג הלא נקראו של הקבוצה הזו.";
 "Copies the address to your clipboard." = "מעתיק את הכתובת ללוח.";
 "Copies the name to your clipboard." = "מעתיק את השם ללוח.";
 "Copies the text to your clipboard." = "מעתיק את הטקסט ללוח.";
@@ -1241,20 +1222,14 @@
 "Gives this account a name of your own." = "נותן לחשבון הזה שם משלך.";
 "Hide Address" = "הסתר כתובת";
 "Invite this contact to a game on chain." = "הזמן את איש הקשר הזה למשחק על השרשרת.";
-"KaChat Link" = "קישור KaChat";
 "Leave everything as it is." = "השאר הכול כפי שהוא.";
 "Leave your messages as they are." = "השאר את ההודעות שלך כפי שהן.";
 "Link" = "קישור";
 "Message them directly, one to one." = "שלח לו הודעה ישירות, אחד על אחד.";
-"Moves it back into your chats." = "מחזיר אותו לצ'אטים שלך.";
 "Mute User" = "השתק משתמש";
 "Nextcloud upload failed — sending on-chain instead" = "ההעלאה ל-Nextcloud נכשלה, שולח על השרשרת במקום זאת";
-"No notification from this chat, whatever your app-wide setting says." = "ללא התראות מהצ'אט הזה, בלי קשר להגדרה הכללית של האפליקציה.";
-"No notification from this group, mentions included." = "ללא התראות מהקבוצה הזו, כולל אזכורים.";
 "No timer." = "ללא שעון.";
 "Node address copied." = "כתובת הצומת הועתקה.";
-"Notifications from this chat resume." = "ההתראות מהצ'אט הזה יחודשו.";
-"Notifications from this group resume, including mentions." = "ההתראות מהקבוצה הזו יחודשו, כולל אזכורים.";
 "One minute each, plus one second a move." = "דקה לכל אחד, ועוד שנייה לכל מהלך.";
 "Open in Explorer" = "פתח בסייר";
 "Open in K" = "פתח ב-K";
@@ -1271,7 +1246,6 @@
 "Preparing..." = "מכין...";
 "Private key copied. Clipboard will clear in 30s." = "המפתח הפרטי הועתק. הלוח יתנקה בעוד 30 שניות.";
 "Public key copied" = "המפתח הציבורי הועתק";
-"Puts the unread badge back so you come across it again." = "מחזיר את תג הלא נקרא כדי שתיתקל בו שוב.";
 "Quotes this message above your reply." = "מצטט את ההודעה הזו מעל התשובה שלך.";
 "Re-fetching handshakes..." = "מביא מחדש לחיצות יד...";
 "Re-fetching payments..." = "מביא מחדש תשלומים...";
@@ -1282,13 +1256,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "מסיר אותה מהרשימה הזו. אפשר להפעיל אותה מחדש בנראות הכתובת.";
 "Removes this account and its data from this device." = "מסיר את החשבון הזה ואת הנתונים שלו מהמכשיר הזה.";
 "Removes this account and its local data from this device." = "מסיר את החשבון הזה ואת הנתונים המקומיים שלו מהמכשיר הזה.";
-"Removes this chat and its messages from this device." = "מסיר את הצ'אט הזה ואת ההודעות שלו מהמכשיר הזה.";
-"Removes this group and its messages from this device." = "מסיר את הקבוצה הזו ואת ההודעות שלה מהמכשיר הזה.";
-"Reply to this message instead." = "השב להודעה הזו במקום.";
 "Saves or shares the recording as a file." = "שומר את ההקלטה או משתף אותה כקובץ.";
 "Select Chats..." = "בחר צ'אטים...";
 "Sends this message again." = "שולח את ההודעה הזו שוב.";
-"Shared File" = "קובץ משותף";
 "Signs out of this account. Wallet and message data stay on this device." = "מתנתק מהחשבון הזה. נתוני הארנק וההודעות נשארים במכשיר הזה.";
 "Silence" = "השתק";
 "Start a group with the people you choose." = "התחל קבוצה עם האנשים שתבחר.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "העסקה שנבנתה לא תאמה את מה שאישרתם, ולכן לא נשלח דבר.";
 "The transaction couldn't be built. Nothing was sent." = "לא ניתן היה לבנות את העסקה. לא נשלח דבר.";
 "This address needs a little KAS for the network fee." = "הכתובת הזו צריכה מעט KAS לעמלת הרשת.";
-"This address on the Kaspa explorer." = "הכתובת הזו בסייר של Kaspa.";
 "This address's key isn't available on this phone." = "המפתח של הכתובת הזו לא זמין בטלפון הזה.";
 "Total KAS" = "סה״כ KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "מחיר למטבע";
 "Quantity" = "כמות";
 "Registered" = "רשום";
-"Remove Cold Storage Account" = "הסר חשבון אחסון קר";
 "Scan" = "סרוק";
 "Scan Signed Transaction" = "סרוק עסקה חתומה";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "סרוק או הדבק kpub שיוצא מהמכשיר KasSigner שלך כדי לעקוב אחר היתרה שלו.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "נרשם עם השורה, כדי שהעסקה הזו תזוהה אם תוסיפו אותה שוב.";
 "Portfolio Name" = "שם תיק ההשקעות";
 "Reorder Portfolios" = "סידור מחדש של תיקי ההשקעות";
-"This is your only portfolio, so it can't be deleted or reordered." = "זה תיק ההשקעות היחיד שלכם, לכן אי אפשר למחוק אותו או לשנות את סדרו.";
 "Only the name changes. Transactions stay where they are." = "רק השם משתנה. העסקאות נשארות במקומן.";
 "Drag a portfolio to change the order its card appears in." = "גררו תיק השקעות כדי לשנות את סדר הופעת הכרטיס שלו.";
 "Import failed. Check the CSV format" = "הייבוא נכשל. בדקו את פורמט ה-CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "סרקו את זה ב-KasSigner שלכם";
 "Record a buy or a sell by hand." = "רישום ידני של קנייה או מכירה.";
 "Track an address's balance as part of this portfolio." = "מעקב אחרי יתרה של כתובת כחלק מתיק ההשקעות הזה.";
-"Import & Export" = "ייבוא וייצוא";
 "Read transactions in from a file." = "קריאת עסקאות מקובץ.";
 "Write this portfolio's transactions out to a file." = "כתיבת העסקאות של תיק ההשקעות הזה לקובץ.";
 "Delete 1 Transaction?" = "למחוק עסקה אחת?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "הצטרף";
-"Menu" = "תפריט";
 "Record voice message" = "הקלט הודעה קולית";
 "Translate" = "תרגום";
 "Show Original" = "הצגת המקור";
@@ -2166,7 +2131,6 @@
 "Challenge" = "אתגר";
 "Chat" = "צ'אט";
 "Checking the indexer..." = "בודק את האינדקסר...";
-"Close menu" = "סגור תפריט";
 "Close the composer with something written and you'll be offered a draft." = "אם תסגור את העורך כשיש בו טקסט, תוצע לך שמירה כטיוטה.";
 "Comments" = "תגובות";
 "Connected, and it has this room's messages." = "מחובר, ויש בו את ההודעות של החדר הזה.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "תקבל התראות על הודעות חדשות בצ'אט הציבורי הזה, גם כשהאפליקציה סגורה";
 "You're notified of new messages here while the app is open." = "אתה מקבל התראה על הודעות חדשות כאן כשהאפליקציה פתוחה.";
 "You're notified of new messages here, even when the app is closed." = "אתה מקבל התראה על הודעות חדשות כאן, גם כשהאפליקציה סגורה.";
-"Your post" = "הפוסט שלך";
 "Your posts will show up here." = "הפוסטים שלך יופיעו כאן.";
 "the Level %lld bot" = "בוט רמה %lld";
 "· edited" = "· נערך";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "שרת השחמט לא זמין. המסעים מגיעים מהרשת, והלוח עשוי לפגר ברגע.";
 "Chess server unreachable. Showing what this phone has." = "שרת השחמט לא זמין. מוצג מה שיש בטלפון הזה.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "שרת השחמט לא זמין. עוקבים אחרי הרשת כדי למצוא שחקנים, כך שמי שהצטרף כשהאפליקציה הייתה סגורה אולי לא יופיע.";
-"Choose your game" = "בחרו משחק";
 "Claim win" = "דרישת ניצחון";
 "Claiming…" = "דורש…";
 "Climb the ladder" = "טפסו בסולם";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "זה לא kpub תקין";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "מנקה את תג הלא נקראו של הצ'אט הציבורי הזה.";
-"No notifications from this public chat." = "אין התראות מהצ'אט הציבורי הזה.";
-"Notifications from this public chat resume." = "ההתראות מהצ'אט הציבורי הזה חוזרות.";
-"Removes this public chat from your chats." = "מסיר את הצ'אט הציבורי הזה מהצ'אטים שלך.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "אם המילים האלה כבר מחזיקות את הזהות שלך בכתובת אחרת - שם .kachat או יתרת צ'אט עם כסף - בחר/י אותה כאן. מוצגות רק כתובות עם יתרה או שמות.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "כתובת הפקדה";
 "Status: %@" = "מצב: %@";
 "Swap failed" = "ההחלפה נכשלה";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "קנייה של %@ KAS ב-%@ - בחרו לאיזה תיק להוסיף אותה.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "מכירה של %@ KAS ב-%@ - בחרו לאיזה תיק להוסיף אותה.";
 "Destination tag (optional)" = "תג יעד (אופציונלי)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "רק אם כתובת הקבלה דורשת תג, כמו ברוב הבורסות. בלעדיו הבורסה לא תוכל לזכות את המטבעות שלכם.";
 "Amount to Send" = "סכום לשליחה";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "חפש בפוסטים ישנים יותר";
 "%lld read" = "%lld נקראו";
 "followed you" = "התחיל/ה לעקוב אחריך";
-"tipped your post" = "נתן/ה טיפ לפוסט שלך";
 "Bold" = "מודגש";
 "Italic" = "נטוי";
 "Underline" = "קו תחתון";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "הצ'אט הושתק.";
 "Group silenced." = "הקבוצה הושתקה.";
 "Notifications on." = "ההתראות מופעלות.";
-"Accounts" = "חשבונות";
 "Add Another Account" = "הוספת חשבון נוסף";
 "Add Another Account?" = "להוסיף חשבון נוסף?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "תעבור למסך החשבונות כדי ליצור או לייבא חשבון. החשבון הזה נשאר שמור בטלפון.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "איך עובד חדר שאתה יוצר";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "כל מי שמקליד אותו שם נכנס לאותו חדר. אין לו בעלים ואין הזמנה.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "שום אינדקסר לא שומר את ההיסטוריה שלו. K קורא אותה מרשת Kaspa כשהחדר פתוח, ושומר אותה בטלפון שלך.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "אין התראות כש-K סגור. עם הפעמון דולק, K מתריע רק כשהוא פתוח.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "כל מה שנאמר שם ציבורי: כל אחד יכול לקרוא אותו ברשת Kaspa.";
 "Create Room" = "יצירת חדר";
 "Name Your Room" = "תן שם לחדר שלך";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "חדר שהאינדקסר שומר. אתה הוספת אותו, וכל אחד ב-K יכול לפרסם בו.";
 "K Explorer" = "הסייר של K";
 "An address holding Kaspa stays on the list." = "כתובת שמחזיקה קאספה נשארת ברשימה.";
-"Remove Account" = "הסרת החשבון";
 "kpub QR" = "QR של kpub";
 "Alerts On" = "התראות פועלות";
 "Alerts Off" = "התראות כבויות";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "השליחה הזו תדרוש %lld UTXOs, אבל KasSigner תומך רק ב-%lld קלטים לעסקה. שלח סכום קטן יותר או אחד קודם את הכתובת הזו.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "אין אינדקסר פוסטים לרשת הבדיקה. כבה את רשת הבדיקה בהגדרות > מתקדם כדי לקרוא ולפרסם ברשת הראשית.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "השרת של הפוסטים לא עונה. מוצגים פוסטים שמורים וחדשים מהרשת.";
-"Opens Posts, where everyone's posts are." = "פותח את הפוסטים, שם נמצאים הפוסטים של כולם.";
 "Posts, Public Chats and Chess are read from this indexer too." = "גם פוסטים, צ'אטים ציבוריים ושחמט נקראים מהאינדקסר הזה.";
 "No K backup was found on this Nextcloud server." = "לא נמצא גיבוי של K בשרת ה-Nextcloud הזה.";
 "That file isn't a K contacts export." = "הקובץ הזה אינו ייצוא אנשי קשר של K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "למחוק %lld החלפות?";
-"Selected" = "נבחר";
-"Not Selected" = "לא נבחר";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "מה תרצה לקנות?";
@@ -3653,7 +3602,6 @@
 "Opened" = "נפתחה";
 "This gift isn't there any more. It may have been opened or gone back." = "המתנה הזו כבר לא כאן. ייתכן שנפתחה או חזרה.";
 "Sign in again to do this." = "היכנסו שוב כדי לעשות זאת.";
-"Your gift came back" = "המתנה שלך חזרה";
 "How long do they have to open it?" = "כמה זמן יש לפתוח אותה?";
 "Choose a Date" = "בחירת תאריך";
 "Gift Link" = "קישור מתנה";
@@ -3682,13 +3630,11 @@
 "Yours again" = "שוב שלך";
 "Your Gift Is Ready" = "המתנה שלך מוכנה";
 "Not opened by %@, it's yours again." = "אם לא תיפתח עד %@, היא שוב שלך.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "אפשר למצוא אותה שוב ב-Kaspa Hub > Covenants > מתנות Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "אפשר למצוא אותה שוב ב-ארנק > Covenants > מתנות Kaspa.";
 "Whoever Opens It First" = "הראשון שיפתח";
 "A QR code or link anyone can open. Yours again if they don't." = "קוד QR או קישור שכל אחד יכול לפתוח. אם לא ייפתח, שוב שלך.";
 "%@ Wait" = "המתנה של %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "אפשר לקבוע כלל לחלק מה-Kaspa שלך. רשת Kaspa עצמה שומרת עליו, ולכן אף אחד לא יכול לעקוף אותו. אפילו לא מי שקבע אותו.";
 "Waiting Period" = "תקופת המתנה";
-"A send waits before it leaves, so you have time to cancel it." = "שליחה ממתינה לפני שהיא יוצאת, כך שיש זמן לבטל.";
 "Covenants" = "Covenants";
 "On Hold" = "בהמתנה";
 "Your Waiting Periods" = "תקופות ההמתנה שלך";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "ל-Kaspa שלא מתכננים לגעת בו.";
 "How long should every send wait?" = "כמה זמן כל שליחה צריכה להמתין?";
 "Leaves %@" = "יוצא %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "התחרטת? אפשר לבטל לפני כן ב-Kaspa Hub > Covenants. אחר כך K שולחת כשהיא פתוחה, ומזכירה לך.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "התחרטת? אפשר לבטל לפני כן ב-ארנק > Covenants. אחר כך K שולחת כשהיא פתוחה, ומזכירה לך.";
 "Send at least %@." = "יש לשלוח לפחות %@.";
 "Leave at least %@, or send everything." = "יש להשאיר לפחות %@, או לשלוח הכול.";
 "This is more than this rule holds." = "זה יותר ממה שיש בכלל הזה.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ בדרך אל %2$@.";
 "Your send can leave now" = "השליחה שלך יכולה לצאת";
 "Open K for a moment and %1$@ goes to %2$@." = "פותחים את K לרגע ו-%1$@ הולך אל %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ בהמתנה עבור %2$@, וזה לא התחיל בטלפון הזה. זה לא ממך? אפשר לבטל ב-Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ בהמתנה עבור %2$@, וזה לא התחיל בטלפון הזה. זה לא ממך? אפשר לבטל ב-ארנק > Covenants.";
 "A send was started" = "התחילה שליחה";
 "Add at least %@." = "יש להוסיף לפחות %@.";
 "Putting It on Hold" = "מעבירים להמתנה";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "קודם זה ממתין %@. עד שזה יוצא אפשר לבטל ב-Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "קודם זה ממתין %@. עד שזה יוצא אפשר לבטל ב-ארנק > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "מאז אפשר לשלוח רק מ-Covenants, ותמיד אחרי המתנה. זה נכון גם לגביך.";
 
 "Couldn't reach the network. Try again in a moment." = "לא ניתן להגיע לרשת. נסו שוב בעוד רגע.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ נותן Kaspa במתנה למי שחדש ב-K. בקשו, והוא מחליט.";
 "%@ waiting to be opened" = "%@ ממתין לפתיחה";
 "%d Given" = "%d ניתנו";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "קישור או קוד QR עם Kaspa בתוכו. הראשון שיפתח אותו יקבל אותו.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "קישור שלא נגמר, לביו שלכם או לכל מקום שבו אתם מפרסמים. מישהו חדש ב-K לוחץ עליו, יוצר חשבון ומבקש מכם מתנה. אתם רואים כל בקשה ומחליטים מי מקבל Kaspa. שום דבר לא משולם עד שתאמרו.";
-"A permanent link for others to request a gift from you." = "קישור קבוע שדרכו אחרים יכולים לבקש ממכם מתנה.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "קישור קבוע שדרכו אחרים יכולים לבקש ממכם מתנה. %d ממתינות לכם.";
 "A request pot's owner took its Kaspa out. Only they can." = "הבעלים של קופת הבקשות הוציא ממנה את ה-Kaspa. רק הוא יכול.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "ההודעה והכתובת של בקשה חתומות כך שרק אתם יכולים לקרוא אותן. כל אחד יכול לראות ברשת שהקופה שלכם שילמה על בקשה, אבל לא מי ביקש ולא מה כתב.";
 "About %@ requests" = "כ-%@ בקשות";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "ביקש בעבר";
 "Couldn't Do That" = "לא ניתן לבצע";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "צרו חשבון חדש כדי לבקש מתנה. רק חשבונות חדשים לגמרי יכולים לבקש.";
-"Create or View Your Gift Request Link" = "צרו או הציגו את קישור בקשת המתנה שלכם";
-"Delete All" = "מחק הכול";
-"Delete All Ignored Requests?" = "למחוק את כל הבקשות שהתעלמתם מהן?";
-"Each gift shows here until it's opened, or yours again." = "כל מתנה מוצגת כאן עד שתיפתח, או שתחזור אליכם.";
 "For your bio. You decide who gets a gift." = "לביו שלכם. אתם מחליטים מי מקבל מתנה.";
-"Gift" = "תן מתנה";
-"Gift Anyway" = "תן מתנה בכל זאת";
 "Gift Request" = "בקשת מתנה";
 "Gift Request Link" = "קישור בקשת מתנה";
 "Gift Request Pot" = "קופת בקשות מתנה";
@@ -3829,75 +3766,50 @@
 "Gifted" = "ניתנה מתנה";
 "Gifted %@" = "ניתנו %@ במתנה";
 "Gifting" = "נותן מתנה";
-"Gifts You've Given" = "מתנות שנתתם";
-"Has History" = "בעל היסטוריה";
 "How Gift Requests Work" = "איך בקשות מתנה עובדות";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "אם %@ ישלח לכם Kaspa, הוא יגיע לכתובת הצ'אט שלכם ותקבלו התראה. אין מה לעשות מעבר לכך.";
 "If Someone Abuses It" = "אם מישהו מנצל זאת לרעה";
 "Ignore" = "התעלם";
-"Ignore This Request?" = "להתעלם מהבקשה הזו?";
 "Ignored" = "התעלמו";
 "Lots of people are asking right now. Try again in a minute." = "הרבה אנשים מבקשים עכשיו. נסו שוב בעוד דקה.";
 "New Account" = "חשבון חדש";
 "New to K? Ask them for a gift." = "חדשים ב-K? בקשו מהם מתנה.";
 "No Server" = "ללא שרת";
-"No requests waiting. Share your link to get some." = "אין בקשות ממתינות. שתפו את הקישור כדי לקבל.";
-"Nobody gifted yet. Who you gift shows here." = "עדיין לא נתתם מתנה לאף אחד. מי שתתנו לו יופיע כאן.";
-"None Yet" = "עדיין אין";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "אין דבר שהתעלמתם ממנו. בקשות שתתעלמו מהן יופיעו כאן ועדיין תוכלו לתת להן מתנה.";
 "Only %@ can read it, with your new address." = "רק %@ יכול לקרוא אותה, יחד עם הכתובת החדשה שלכם.";
 "Only Brand-New Accounts" = "רק חשבונות חדשים לגמרי";
 "Pays each request's fee. The rest only ever comes back to you." = "משלם את עמלת כל בקשה. השאר חוזר רק אליכם.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "בחרו \"תן מתנה\" בבקשה, בחרו מאיזו כתובת שלכם לשלוח ואת הסכום, ואז החליקו למעלה לשליחה. היא מגיעה ישירות לכתובת הצ'אט שלהם, בלי קישור לפתיחה, והם מקבלים התראה. או בחרו \"התעלם\": לא יודיעו להם, ואפשר לתת להם מתנה גם אחר כך.";
 "Privacy" = "פרטיות";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "שימו אותו בביו או הציגו אותו. מישהו חדש סורק, יוצר חשבון K ומבקש מכם מתנה.";
 "QR Code" = "קוד QR";
-"Receive a Kaspa Gift" = "קבלת מתנת Kaspa";
 "Request Pot" = "קופת בקשות";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "בקשות עוברות ברשת של Kaspa, לא דרך שרת של K. K קורא את הקופה שלכם מהרשת ואת ההיסטוריה שלה מ-API הסייר הציבורי של Kaspa, שכל אחד יכול להריץ. כש-K סגור, שירות ההתראות של K מודיע לכם שבקשה הגיעה: הוא עוקב אחר כתובת הקופה שלכם ותו לא.";
 "Say hi (optional)" = "אמרו שלום (לא חובה)";
-"Scan or paste a gift someone gave you." = "סרקו או הדביקו מתנה שמישהו נתן לכם.";
-"Send a Kaspa Gift" = "שליחת מתנת Kaspa";
-"Someone New" = "מישהו חדש";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "מישהו חדש ביקש מתנה דרך קופת בקשות ששילמה את עמלת הרשת. ההערה חתומה לבעלי הקופה; שאר הקופה נשאר בה.";
-"Someone new asked you for a gift." = "מישהו חדש ביקש ממכם מתנה.";
 "Take Everything Out?" = "להוציא הכול?";
 "Take It Out" = "הוצא";
 "Taken Out of Request Pots" = "הוצא מקופות בקשות";
 "Taken Out of a Request Pot" = "הוצא מקופת בקשות";
 "Taking Out…" = "מוציא…";
 "The Request Pot" = "קופת הבקשות";
-"They aren't told. It moves to Ignored, where you can still gift them." = "לא יודיעו להם. הבקשה עוברת ל\"התעלמו\", ושם עדיין אפשר לתת להם מתנה.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "הן יוצאות מהרשימה הזו לתמיד. מי שיבקש שוב יופיע כבקשה חדשה.";
 "This is your own gift request link." = "זה קישור בקשת המתנה שלכם.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "זה קישור בקשת המתנה שלכם. מישהו חדש שילחץ עליו יוכל לבקש מכם מתנה.";
 "This link isn't accepting requests right now." = "הקישור הזה לא מקבל בקשות כרגע.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "ממתין לתור: הקופה מקבלת בקשה אחת בדקה. השאירו את K פתוח.";
 "What Someone New Does" = "מה מישהו חדש עושה";
 "What You See" = "מה אתם רואים";
-"What do you want to do?" = "מה תרצו לעשות?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "כבר ביקשתם מתנה מ-%@. אם הוא ישלח לכם Kaspa, הוא יגיע לכתובת הצ'אט שלכם.";
 "You've already asked for a gift with this link." = "כבר ביקשתם מתנה עם הקישור הזה.";
-"Your Gift Request Link" = "קישור בקשת המתנה שלכם";
-"Your Link" = "הקישור שלכם";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "הקופה שלכם ריקה, ולכן הקישור לא מקבל בקשות. הוסיפו Kaspa כדי לפתוח אותו שוב.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "ה-Kaspa שבקופה שלכם עובר לכתובת הצ'אט שלכם, והקישור יפסיק לקבל בקשות עד שתוסיפו Kaspa שוב.";
 "Your message is too long. Make it shorter and try again." = "ההודעה שלך ארוכה מדי. קצרו אותה ונסו שוב.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K לא הצליח לקרוא את הרשומות של הטלפון הזה. בטלו את נעילת הטלפון ונסו שוב.";
-"Gift Request Sent" = "בקשת המתנה נשלחה";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "בקשת המתנה שלך יצאה. אם ישלחו לך Kaspa, תקבלו התראה.";
 "K couldn't check your account just now. Check your connection and try again." = "K לא הצליח לבדוק את החשבון שלך כרגע. בדקו את החיבור ונסו שוב.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "הבקשה שלך תצא בעוד %@, כשיגיע התור הבא של הקופה. השאירו את K פתוח, אחרת היא תצא בפעם הבאה שתפתחו את K.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "הקישור הזה מקבל בקשה אחת כל 10 דקות. התור הבא בעוד %@: בקשו עכשיו והיא תצא אז.";
 "Waiting for Its Turn…" = "ממתין לתור…";
 "Asking…" = "מבקש…";
 "%@ opened your gift." = "%@ פתח/ה את המתנה שלך.";
 "Someone opened your gift." = "מישהו פתח את המתנה שלך.";
 "Remove Cold Storage Account?" = "להסיר חשבון אחסון קר?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "הם לוחצים על הקישור שלכם, מתקינים את K ויוצרים חשבון. K מציע להם לבקש מכם מתנה כחלק מההתחלה, עם הודעה קצרה אם רוצים. הם לא צריכים Kaspa כדי לבקש. הקופה מקבלת בקשה אחת כל 10 דקות, ולכן בקשה עשויה להמתין לתורה; K סופר לאחור.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "כל בקשה מציגה את הכתובת החדשה, שם המשתמש אם יש, את ההודעה ומתי ביקשו. כל בקשה חתומה על ידי הכתובת שהיא מציינת, כך שאיש לא יכול לבקש בשם מישהו אחר. תגיות עוזרות להחליט: חשבון חדש או בעל היסטוריה, שם משתמש, ו\"ביקש בעבר\" כשאותו אדם או אותו טלפון ביקשו קודם.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "למישהו חדש אין Kaspa, וכל בקשה צריכה עמלת רשת קטנה. הקופה שלכם משלמת אותה, בערך 0.001 עד 0.002 KAS לבקשה, בקשה אחת כל 10 דקות. K שומר את הקופה שלכם כמטבע אחד. הכללים שלה נשמרים על ידי הרשת של Kaspa עצמה: מה שלא הוצא על עמלות יכול לחזור רק אליכם, כך שאיש לא יכול לקחת אותו, גם לא עם הקישור שלכם. הוסיפו לה Kaspa מתי שתרצו, או הוציאו. כל עוד יש בה Kaspa הקישור שלכם מקבל בקשות; כשהיא ריקה, הקישור אומר שהוא לא מקבל בקשות כרגע.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "תוכנה יכולה לשלוח בקשות מזויפות, אבל היא לא יכולה לקחת Kaspa לעולם: אתם מחליטים על כל מתנה. הכי גרוע שהיא יכולה לעשות הוא למלא את הרשימה ולנצל חלק מהקופה שלכם בעמלות, בערך 0.36 KAS ביום לכל היותר, כי הקופה משלמת על בקשה אחת כל 10 דקות בסך 0.0025 KAS לכל היותר. שמרו על הקופה קטנה ומלאו אותה מחדש. הוציאו את ה-Kaspa מהקופה בכל עת והקישור שלכם יפסיק לקבל בקשות.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "הם לוחצים על הקישור שלכם, מתקינים את K ויוצרים חשבון. K מציע להם לבקש מכם מתנה כחלק מההתחלה, עם הודעה קצרה אם רוצים. הם לא צריכים Kaspa כדי לבקש. הקופה מקבלת עד 5 בקשות ברצף, ואז בערך אחת כל 2 דקות, ולכן בקשה עשויה להמתין לתורה; K סופר לאחור.";
 "A Kaspa Gift Is Waiting" = "מתנת Kaspa מחכה לך";
 "You're Invited to K" = "הוזמנת ל־K";
 "Ask %@ for a Gift" = "בקש מתנה מ־%@";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "עדיין בודקים. אם זה לא משתנה, בדקו את החיבור.";
 "Tap to Manage Addresses" = "הקישו לניהול כתובות";
 "Sending your gift request…" = "שולחים את בקשת המתנה שלך…";
-"Gift request sent" = "בקשת המתנה נשלחה";
 "Your gift request goes out the next time you open K." = "בקשת המתנה שלך תישלח בפעם הבאה שתפתחו את K.";
 "Request your gift in %@" = "בקשו את המתנה שלכם בעוד %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K לא הצליח ליצור כתובת חדשה למתנה הזו, ולכן שום דבר לא נשלח. בחרו זמן אחר.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "כדי לשמור היסטוריה, חדר צריך אינדקסר. הגדירו אחד בפרטי החדר, וכל מי שמשתמש באותו אחד יראה את אותה היסטוריה.";
 "No notifications while K is closed." = "אין התראות כש-K סגור.";
 "Want a new room in the default list everyone can join? Ask %@." = "רוצים חדר חדש ברשימת ברירת המחדל שכולם יכולים להצטרף אליו? בקשו מ-%@.";
-"Share Your Referral Link" = "שתפו את קישור ההפניה שלכם";
 "Your link takes its next request in %@." = "הקישור שלך יקבל את הבקשה הבאה בעוד %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "למי שחדש אין Kaspa, וכל בקשה צריכה עמלת רשת קטנה. הקופה שלך משלמת אותה, בערך 0.001 עד 0.002 KAS לבקשה. היא מקבלת עד 5 בקשות ברצף, ואז בערך אחת כל 2 דקות. K שומר את הקופה שלך בעד 5 מטבעות. את הכללים שלה שומרת רשת Kaspa עצמה: מה שלא הולך לעמלות יכול לחזור רק אליך, כך שאף אחד לא יכול לקחת אותו, גם לא עם הקישור שלך. הוסיפו לה Kaspa מתי שתרצו או הוציאו. כל עוד יש בה Kaspa הקישור שלך מקבל בקשות; כשהיא ריקה, הקישור אומר שהוא לא מקבל בקשות כרגע.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "תוכנה יכולה לשלוח בקשות מזויפות, אבל לעולם לא לקחת Kaspa: אתם מחליטים על כל מתנה. הכי גרוע שהיא יכולה לעשות זה למלא את הרשימה שלכם ולבזבז חלק מהקופה על עמלות, לכל היותר בערך 1.8 KAS ביום. שמרו על קופה קטנה ומלאו אותה. אם הקישור שלכם מקבל ספאם, הקישו הוצאה: הקישור יפסיק לקבל בקשות עד שתוסיפו Kaspa שוב.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "ביקשת מתנה.";
 "Send a Gift" = "שליחת מתנה";
 "Your Referral Link" = "קישור ההפניה שלך";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "כל בקשה מגיעה לצ'אטים כהודעה ממי שביקש, עם מה שכתב. כל בקשה חתומה על ידי הכתובת שהיא מציינת, כך שאף אחד לא יכול לבקש בשם מישהו אחר. שורה עליה עוזרת לך להחליט: חשבון חדש, שם המשתמש שלו, וביקש בעבר כשאותו אדם או אותו טלפון ביקשו קודם.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "כל בקשה מגיעה אל בקשות הודעה ומתנה כהודעה ממי שביקש, עם מה שכתב. כל בקשה חתומה על ידי הכתובת שהיא מציינת, כך שאף אחד לא יכול לבקש בשם מישהו אחר. שורה עליה עוזרת לך להחליט: חשבון חדש, שם המשתמש שלו, וביקש בעבר כשאותו אדם או אותו טלפון ביקשו קודם.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "הקש שליחת מתנה על הבקשה, בחר מאיזו כתובת שלך היא יוצאת וכמה, ואז החלק למעלה כדי לשלוח. היא מופיעה בצ'אט שלך איתו. או הקש התעלם: הוא לא יודע על כך, ועדיין תוכל לשלוח לו קאספה מאוחר יותר.";
 "This request couldn't go out. Ask again from the link." = "הבקשה הזו לא נשלחה. בקש שוב מהקישור.";
 "Message & Gift Requests" = "בקשות הודעה ומתנה";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "הזמין/ה אותך ל-K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "כתובת Kaspa רגילה.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "כשמישהו אוהב, מגיב או משתף את הפוסטים שלך, או כש-Kaspa מגיע לארנק שלך, זה מופיע כאן.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "ההחלפה משתמשת בשירות ש-K לא מפעילה. קראו והסכימו לו לפני שתמשיכו.";
-"Pay with another coin, like Bitcoin or USDT." = "שלם במטבע אחר, כמו ביטקוין או USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "כללים ל-Kaspa שלך שרשת Kaspa עצמה שומרת עליהם, כך שאף אחד לא יכול לעקוף אותם.";
-"Send Kaspa or a Kaspa Gift." = "שלחו Kaspa או מתנת Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "שלחו Kaspa,‏ kUSDT או מתנת Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ שלח/ה לך מתנת Kaspa.";
 "That name is K's own. Pick another." = "השם הזה שייך ל-K. בחרו שם אחר.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "המקום שבו K בודק את ה-kUSDT שלך. כל מטבע שמופיע שם נבדק בצומת Kaspa לפני שהוא נספר. השאר ריק לברירת המחדל של הרשת הזו.";
 "Shown for kUSDT" = "מוצגת בגלל kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "הכתובת הזו ברשימת ה-kUSDT שלכם, ולכן היא נשארת כאן. הסתירו אותה קודם בניהול kUSDT.";
-"Send Dollars" = "שליחת דולרים";
-"Which stablecoin are you sending?" = "איזה מטבע יציב שולחים?";
 "Don't send kUSDT here: Cold Storage can't move it." = "אל תשלחו לכאן kUSDT: Cold Storage לא יכול להזיז אותו.";
 "Open Trestly" = "פתיחת Trestly";
 "Which address should Trestly use?" = "באיזו כתובת Trestly ישתמש?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "בוט: %@";
 "Claim, buy and sell usernames." = "תפסו, קנו ומכרו שמות משתמש.";
 "Kaspa based websites." = "אתרים מבוססי Kaspa.";
-"Received %@ on %@" = "התקבלו %@ ב-%@";
 "Balance increased by %@ on %@" = "היתרה עלתה ב-%@ ב-%@";
 "Theme" = "ערכת נושא";
 "Light" = "בהיר";
 "Dark" = "כהה";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "מעבר להודעה האחרונה";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "אהבתי";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "לא אהבתי";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "סימנייה";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "הגדירו קוד גישה ב-iPhone הזה (הגדרות > Face ID וקוד גישה) כדי להיכנס עם ביומטריה עבור כניסה לחשבון, או כבו אותה בהגדרות האפליקציה > אבטחה.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "השתמשו ב-wss://. חיבורים לא מוצפנים מותרים רק ברשת שלכם.";
+"Pinned Node" = "צומת מוצמד";
+"Not Used" = "לא בשימוש";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K לא הצליח להשתמש בצומת המוצמד %@, ולכן הוא מחפש צמתים בעצמו. בחרו צומת שוב בהגדרות החיבור.";
+"Failing" = "נכשל";
+"Not Registered" = "לא רשום";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud כבר לא מקבל את סיסמת האפליקציה של K, ולכן הסנכרון האוטומטי הופסק. התנתקו, ואז התחברו שוב עם סיסמת אפליקציה חדשה.";
+"Couldn't check for a backup: %@" = "לא ניתן היה לבדוק אם יש גיבוי: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "שרת ה-Nextcloud שלכם לא מתיר קישורים ציבוריים, ולכן אי אפשר לשתף את הקובץ בצ'אט. בקשו ממנהל השרת להפעיל שיתוף בקישור.";
+"Your Nextcloud storage is full. Free up space there and try again." = "האחסון שלכם ב-Nextcloud מלא. פנו שם מקום ונסו שוב.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "אתם כבר תובעים את %@. ההתקדמות מופיעה תחת „שמות בתהליך תביעה”.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "שינוי אחר בקבוצה הזו עדיין נשלח. נסו שוב כשהוא יסתיים.";
+"%lld member(s) didn't get the new photo." = "%lld חברים לא קיבלו את התמונה החדשה.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "לא ניתן לטעון את ההיסטוריה של החדר הזה.";
+"Nextcloud upload failed." = "ההעלאה ל-Nextcloud נכשלה.";
+"Retry Upload" = "נסה להעלות שוב";
+"Send the first %@ on chain" = "שלח את %@ הראשונות דרך השרשרת";
+"The price is out of date." = "המחיר אינו עדכני.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "לא תצטרף לקבוצה הזו. התשובה שלך יוצאת כעסקה קטנה ומוצפנת.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "לא ניתן היה להסיר את המיקום מה-GIF הזה, ולכן הוא לא הועלה. בשליחה הוא יישלח דרך השרשרת במקום.";
+"Offline: showing saved posts" = "לא מקוון: מוצגים פוסטים שמורים";
+"Not delivered" = "לא נמסר";
+"Resend" = "שלח שוב";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "החלפה עם מטבעות קריפטו אחרים זמינה רק ב-mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "המאגר של Trestly מקבל את העסקה שלך. השאר את K פתוח; זה יכול לקחת דקה או שתיים.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "נכון ל-%@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K לא הצליח לבנות את הבקשה ל-ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW מקבל כרגע יותר מדי בקשות. נסה שוב בעוד דקה.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW לא זמין כרגע. נסה שוב בעוד כמה דקות.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW לא מציע כרגע את הצמד הזה. נסה מטבע אחר.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "הסכום הזה מחוץ למה ש-ChangeNOW מקבל עבור הצמד הזה. נסה סכום אחר.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "לפי ChangeNOW הכתובת הזו לא תקפה למטבע הזה. בדוק אותה ונסה שוב.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW לא הצליח לעשות זאת כרגע. נסה שוב בעוד רגע.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K לא יכול לסחור מסוג כתובת כזה.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "העסקה האחרונה שלך מהכתובת הזו לא קיבלה תשובה ועדיין עשויה לעבור. בדוק את ההיסטוריה של הכתובת. K יקבל ממנה עסקאות שוב ברגע שהעסקה ההיא תופיע ברשת, או בעוד כ-%lld דק׳.";
+"K couldn't unlock this address's key." = "K לא הצליח לפתוח את המפתח של הכתובת הזו.";
+"Trestly's pool code gave no result." = "הקוד של המאגר של Trestly לא החזיר תוצאה.";
+"You declined in K. Nothing was sent." = "דחית ב-K. שום דבר לא נשלח.";
+"Trestly's pool code stopped before saying whether the trade went out." = "הקוד של המאגר של Trestly נעצר לפני שאמר אם העסקה יצאה.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "המאגר של Trestly לא הצליח לבצע את העסקה הזו. שום דבר לא נשלח.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "לא ניתן להגיע ל-ChangeNOW. נבדק לאחרונה: %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "לא ניתן היה לקבל הצעת מחיר. נסו שוב.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "לא ניתן היה להכין את התמונה הזו.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "תיק ההשקעות לא הצליח לקרוא את הרשומות השמורות שלו, ולכן השינוי שלך עדיין לא נשמר. בטל את נעילת הטלפון ונסה שוב.";
+"Show passphrase" = "הצגת ביטוי הסיסמה";
+"Hide passphrase" = "הסתרת ביטוי הסיסמה";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// או wss://";
+"Checking sender…" = "בודקים את השולח…";
+"Sender not verified" = "השולח לא אומת";
+"Couldn't read the network's progress. Try again in a moment." = "לא הצלחנו לקרוא את התקדמות הרשת. נסו שוב בעוד רגע.";

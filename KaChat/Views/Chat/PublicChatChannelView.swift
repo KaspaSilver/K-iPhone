@@ -50,12 +50,28 @@ struct PublicChatChannelView: View {
     @State private var composerHasText = false
     @State private var composerRevision = 0
     @State private var composerHeight: CGFloat = 0
+    /// The account the draft was loaded for, as groups' (audit 2026-12-10-2 M12).
+    @State private var draftOwnerAddress: String?
+    @State private var draftSaver = ComposerDraftSaver()
     private var messageText: String {
         get { composerBox.text }
         nonmutating set {
             composerBox.text = newValue
             composerHasText = !newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             composerRevision &+= 1
+            saveDraftSoon()
+        }
+    }
+    private var draftKey: String { "room:\(PublicChatChannelName.normalize(channelName))" }
+    /// Saved as it's typed, so a background kill keeps it; only for the account it was typed in (audit 2026-12-10-2 M12).
+    private func saveDraftSoon() {
+        guard let owner = draftOwnerAddress else { return }
+        let box = composerBox
+        let key = draftKey
+        draftSaver.schedule {
+            guard owner == WalletManager.shared.currentWallet?.publicAddress.lowercased() else { return }
+            // already waited here: written now, not after a second wait (audit 2026-12-10-5 L7)
+            ChatService.shared.setDraft(box.text, for: key, immediate: true)
         }
     }
     private var composerTextBinding: Binding<String> {
@@ -78,6 +94,8 @@ struct PublicChatChannelView: View {
     @State private var mentionQuery: String?
     /// Someone found by looking the typed username up, who may be in no message or contact here.
     @State private var lookedUpMention: MentionCandidate?
+    /// The room's senders for the @ list, by reference so filling it doesn't redraw (audit 2026-12-10-2 L13).
+    @State private var mentionSenders = RoomMentionSenders()
     @State private var isSending = false
     @State private var toastMessage: String?
     /// Message whose reactor list is on screen.
@@ -86,6 +104,8 @@ struct PublicChatChannelView: View {
     @State private var senderSheetTarget: SenderSheetTarget?
     /// Your own message picked for Delete for Everyone, waiting for the confirmation.
     @State private var deleteTarget: PublicChatMessage?
+    /// Messages whose Delete for Everyone is on its way: not offered again, and dimmed (audit 2026-12-10-4 M8).
+    @State private var deletingMessageIds: Set<String> = []
     private struct SenderSheetTarget: Identifiable {
         let address: String
         let isOwnMessage: Bool
@@ -123,7 +143,6 @@ struct PublicChatChannelView: View {
     @State private var feeEstimateTask: Task<Void, Never>?
     /// User-set fee, from tapping the fee pill - see KaChat's ChatDetailView.feeOverrideSompi's doc comment.
     @State private var feeOverrideSompi: UInt64?
-    @State private var showFeeEditor = false
     @State private var feeEditorText = ""
     /// The Network Fee panel under the composer, the keyboard's size (owner, 2026-12-08, as in 1:1 and groups).
     @State private var showFeePanel = false
@@ -213,19 +232,26 @@ struct PublicChatChannelView: View {
         chrome
         .onAppear {
             publicChatService.acquire(channelName)
+            draftOwnerAddress = walletManager.currentWallet?.publicAddress.lowercased()
             // What was typed here last time, exactly as 1:1 chats do.
             if messageText.isEmpty {
-                let saved = ChatService.shared.draft(for: "room:\(PublicChatChannelName.normalize(channelName))")
+                let saved = ChatService.shared.draft(for: draftKey)
                 if !saved.isEmpty { messageText = saved }
             }
         }
         .onDisappear {
             // read before the bottom marker's own (delayed) disappear clears it
             wasAtBottomWhenHidden = isBottomAnchorVisible
-            ChatService.shared.setDraft(messageText, for: "room:\(PublicChatChannelName.normalize(channelName))")
+            draftSaver.cancel()
+            // only for the account it was typed in, as groups' (audit 2026-12-10-2 M12)
+            if let draftOwnerAddress, draftOwnerAddress == walletManager.currentWallet?.publicAddress.lowercased() {
+                ChatService.shared.setDraft(messageText, for: draftKey)
+            }
             // Leaving the room mid-recording: nothing is sent, the file goes, and the audio
             // session is given back.
             if isVoiceNoteActive { recorder.cancel() }
+            // a voice note playing here stops with the room (audit 2026-12-10-2 L13)
+            PublicChatMultipartAudioPlayer.stopAllPlayback()
             publicChatService.release(channelName)
         }
         .task {
@@ -264,6 +290,11 @@ struct PublicChatChannelView: View {
         .panelQuestion(senderPanelTitle, note: senderSheetTarget?.address ?? "", isPresented: senderPanelShown,
                        choices: senderChoices(for: senderSheetTarget))
         .panelQuestion(notifyPanelTitle, note: notifyPanelNote, isPresented: $showNotifySheet, choices: notifyChoices)
+        // a route elsewhere closes this room's sheets (audit 2026-12-10-2 M6)
+        .closesOnRoute {
+            emojiPickerTarget = nil; reactionsSheetTarget = nil; showOwnRoomExplainer = false
+            sendTarget = nil; profileTarget = nil
+        }
         .sheet(item: $emojiPickerTarget) { target in
             emojiPickerSheet(targetTxId: target.id)
         }
@@ -701,7 +732,7 @@ struct PublicChatChannelView: View {
                                 Circle()
                                     .fill(.regularMaterial)
                                     .overlay(
-                                        Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                                        Circle().stroke(KPalette.hairline, lineWidth: 0.8)
                                     )
                                     .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
                                     .frame(width: 36, height: 36)
@@ -711,6 +742,7 @@ struct PublicChatChannelView: View {
                                             .foregroundColor(.primary)
                                     )
                             }
+                            .accessibilityLabel(AppLocalization.string("Go to the newest message"))  // (audit 2026-12-10-3 L11)
                             .padding(.trailing, 12)
                             .padding(.bottom, 12)
                             .transition(.opacity.combined(with: .scale(scale: 0.8)))
@@ -981,7 +1013,8 @@ struct PublicChatChannelView: View {
             detectionRevision: translation.detectionRevision,
             onEdit: canEdit ? { beginEdit(message) } : nil,
             // your own delivered message (a long voice note is several, so not that)
-            onDelete: (message.senderAddress == myAddress && message.deliveryStatus == .sent && voiceNote == nil)
+            onDelete: (message.senderAddress == myAddress && message.deliveryStatus == .sent && voiceNote == nil
+                       && !deletingMessageIds.contains(message.id))
                 ? { deleteTarget = message } : nil,
             voiceNote: voiceNoteInput
         )
@@ -989,6 +1022,8 @@ struct PublicChatChannelView: View {
         // look changed to SwiftUI, so every keystroke, fee estimate, poll and avatar load in the
         // room re-ran the body of every visible row.
         .equatable()
+        // a delete on its way (M8)
+        .opacity(deletingMessageIds.contains(message.id) ? 0.45 : 1)
         .id(message.id)
         .background(
             RoundedRectangle(cornerRadius: 12)
@@ -996,21 +1031,64 @@ struct PublicChatChannelView: View {
         )
     }
 
+    /// When this screen first showed the empty room, for the loading spinner's limit.
+    @State private var emptyShownAt = Date()
+    @State private var retryingHistory = false
+
+    /// An empty room: a spinner until its indexer first answers, "Couldn't load" with a retry
+    /// when that indexer isn't answering, else "No messages yet" (audit 2026-12-10-5 M9: loading
+    /// and an outage both read as an empty room). The service's outage flag isn't published, so
+    /// this asks again every few seconds while it shows.
     private var emptyState: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.scaled(size: 48))
-                .foregroundColor(.secondary)
-            Text("No messages yet")
-                .font(.headline)
-            Text("Be the first to post in #\(channelName).")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-            Spacer()
+        TimelineView(.periodic(from: .now, by: 3)) { context in
+            let source = publicChatService.roomHistorySource(channel: channelName)
+            let fetched = publicChatService.indexerFetchedChannels
+                .contains(PublicChatChannelName.normalize(channelName))
+            VStack(spacing: 16) {
+                Spacer()
+                if source.indexed, source.unreachable || (!fetched && context.date.timeIntervalSince(emptyShownAt) > 30) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.scaled(size: 48))
+                        .foregroundColor(.secondary)
+                    Text("Couldn't load this room's history.")
+                        .font(.headline)
+                        .multilineTextAlignment(.center)
+                    Button {
+                        guard !retryingHistory else { return }
+                        retryingHistory = true
+                        emptyShownAt = Date()
+                        Task {
+                            await publicChatService.refreshFromIndexerNow(channel: channelName)
+                            retryingHistory = false
+                        }
+                    } label: {
+                        if retryingHistory {
+                            ProgressView()
+                        } else {
+                            Text("Try Again")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundColor(.accentColor)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                } else if source.indexed, !fetched {
+                    ProgressView()
+                } else {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.scaled(size: 48))
+                        .foregroundColor(.secondary)
+                    Text("No messages yet")
+                        .font(.headline)
+                    Text("Be the first to post in #\(channelName).")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                }
+                Spacer()
+            }
+            .frame(maxWidth: .infinity)
+            .padding()
         }
-        .frame(maxWidth: .infinity)
-        .padding()
+        .onAppear { emptyShownAt = Date() }
     }
 
     /// People to @ in this room: those who wrote here lately, your contacts, and anyone whose
@@ -1024,18 +1102,44 @@ struct PublicChatChannelView: View {
             let key = address.lowercased()
             // each person once, named or not (their name is looked up as they're considered)
             guard key != me, seen.insert(key).inserted,
-                  let handle = handle ?? UsernameMention.handle(for: address) else { return }
+                  let handle = handle ?? UsernameMention.handleLookingUpOnlyUncached(for: address) else { return }
             if typed.isEmpty || KachatNames.Codec.normalize(handle).hasPrefix(typed) {
                 out.append(MentionCandidate(address: address, handle: handle))
             }
         }
         if let lookedUpMention { consider(lookedUpMention.address, handle: lookedUpMention.handle) }
-        // everyone who has written in this room (newest first), then your contacts
-        for message in publicChatService.messages(forChannel: channelName).reversed() {
-            consider(message.senderAddress)
+        // everyone who has written in this room (newest first), then your contacts; built once per room change, not per
+        // keystroke, and stopping at 50 (audit 2026-12-10-2 L13)
+        for address in roomMentionSenders() {
+            if out.count >= 50 { break }
+            consider(address)
         }
-        for contact in ContactsManager.shared.activeContacts { consider(contact.address) }
+        if out.count < 50 {
+            for contact in ContactsManager.shared.activeContacts {
+                if out.count >= 50 { break }
+                consider(contact.address)
+            }
+        }
         return Array(out.prefix(50))
+    }
+
+    /// The room's distinct senders, newest first, at most 200: kept until the room's messages change (audit 2026-12-10-2
+    /// L13).
+    private func roomMentionSenders() -> [String] {
+        let messages = publicChatService.messages(forChannel: channelName)
+        let key = "\(channelName)|\(messages.count)|\(messages.first?.id ?? "")|\(messages.last?.id ?? "")"
+        if mentionSenders.key == key { return mentionSenders.addresses }
+        var seen = Set<String>()
+        var addresses: [String] = []
+        for message in messages.reversed() {
+            if seen.insert(message.senderAddress.lowercased()).inserted {
+                addresses.append(message.senderAddress)
+                if addresses.count >= 200 { break }
+            }
+        }
+        mentionSenders.key = key
+        mentionSenders.addresses = addresses
+        return addresses
     }
 
     private var composeBar: some View {
@@ -1076,6 +1180,7 @@ struct PublicChatChannelView: View {
                             isFocused: $isMessageFocused,
                             onTextChange: { newValue in
                                 scheduleFeeEstimate(for: newValue)
+                                saveDraftSoon()
                             },
                             onHeightChange: { height in
                                 if abs(height - composerHeight) > 0.5 { composerHeight = height }
@@ -1415,7 +1520,7 @@ struct PublicChatChannelView: View {
     /// Live fee while a voice message is still being recorded: the parts a recording this long
     /// goes as (16 kbps CBR makes their sizes exact to a few bytes), each part's fee added up.
     private func updateRecordingFeeEstimate(elapsedSeconds: TimeInterval) {
-        let partSizes = PublicChatAudioRecorder.estimatedPartSizes(forDuration: max(1, elapsedSeconds))
+        let partSizes = VoiceNotePolicy.estimatedPartSizes(forDuration: max(1, elapsedSeconds), path: VoiceNotePolicy.publicChat)
         isEstimatingFee = false
         feeEstimateSompi = publicChatService.estimatePublicChatVoiceFee(channel: channelName, partSizes: partSizes)
     }
@@ -1689,10 +1794,15 @@ struct PublicChatChannelView: View {
         let target = deleteTarget
         return [
             .init(title: "Delete", icon: "trash", isDestructive: true) {
-                guard let target else { return }
+                guard let target, !deletingMessageIds.contains(target.id) else { return }
+                deletingMessageIds.insert(target.id)
                 Task {
+                    defer { deletingMessageIds.remove(target.id) }
                     do {
                         try await publicChatService.deletePublicChatMessage(target)
+                    } catch is SendOutcomeUnknownError {
+                        // it may have gone out: say so, never "try again" (M8)
+                        showToast(SendOutcomeUnknownError.message)
                     } catch {
                         showToast(AppLocalization.string("Couldn't delete the message. Try again."))
                     }
@@ -1775,7 +1885,7 @@ struct PublicChatChannelView: View {
 
     private var senderPanelTitle: String {
         guard let target = senderSheetTarget else { return "" }
-        return target.isOwnMessage ? "You" : displayName(for: target.address)
+        return target.isOwnMessage ? AppLocalization.string("You") : displayName(for: target.address)
     }
 
     private var senderPanelShown: Binding<Bool> {
@@ -1823,7 +1933,7 @@ private struct PublicChatRoomTitleChip: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundColor(.primary)
                         .lineLimit(1)
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(.secondary.opacity(0.6))
                 }
@@ -2081,7 +2191,7 @@ private struct PublicChatMessageRow: View, Equatable {
                     .frame(maxWidth: .infinity, alignment: isOwnMessage ? .trailing : .leading)
                 }
 
-                Text(isOwnMessage ? "You" : displayName)
+                Text(verbatim: isOwnMessage ? AppLocalization.string("You") : displayName)
                     .font(.caption)
                     .fontWeight(.semibold)
                     .foregroundColor(.accentColor)
@@ -2384,7 +2494,7 @@ private struct PublicChatMessageRow: View, Equatable {
                         // Reply, as 1:1 and groups have it (audit 2026-12-06 L15)
                         actions.append(.reply(onReply))
                         return actions
-                    }) {
+                    }, linkText: voicePayload == nil ? displayText : nil) {
                         bubbleActions(voicePayload: voicePayload)
                     }
             }
@@ -2581,4 +2691,11 @@ private struct OnUserScroll: ViewModifier {
             content
         }
     }
+}
+
+/// The distinct senders a room's @ suggestions walk, kept by reference until the room's messages change (audit
+/// 2026-12-10-2 L13).
+final class RoomMentionSenders {
+    var key = ""
+    var addresses: [String] = []
 }

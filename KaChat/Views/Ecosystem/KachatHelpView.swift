@@ -70,7 +70,7 @@ private struct KachatHelpCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.subheadline.weight(.semibold))
                 .foregroundColor(.secondary)
         }

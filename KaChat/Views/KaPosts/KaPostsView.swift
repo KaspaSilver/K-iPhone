@@ -115,6 +115,52 @@ struct KaPostsLoadMoreFooter: View {
     }
 }
 
+/// A first page that failed, drawn instead of the list's "nothing here" text, which read as if
+/// there were nothing to load (audit 2026-12-10-5 M9).
+struct KaPostsLoadFailedView: View {
+    let message: String
+    let onRetry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.scaled(size: 40))
+                .foregroundColor(.secondary)
+            Text(message)
+                .font(.subheadline)
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 40)
+            Button(action: onRetry) {
+                Text("Try Again")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundColor(.accentColor)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// "Offline: showing saved posts" while the feed's pages come from the phone, not the indexer
+/// (audit 2026-12-10-5 L6, M9). Observes the client itself, so only this line redraws.
+struct KaPostsOfflineNote: View {
+    @ObservedObject private var client = KaPostsAPIClient.shared
+
+    var body: some View {
+        if client.servingSavedPages {
+            Label("Offline: showing saved posts", systemImage: "icloud.slash")
+                .font(.caption.weight(.semibold))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+        }
+    }
+}
+
 /// Prefetch trigger id: the row ~5 from the end, so loading starts BEFORE the user hits bottom.
 /// Returns nil for lists too short to have a distinct trigger row (their footer sentinel
 /// handles it).
@@ -717,6 +763,8 @@ struct KaPostsView: View {
         // Inside Posts every author's avatar may be looked up (owner, 2026-11-30, as K Android
         // build 13): feed, threads, profiles, search, notifications.
         postsBody.environment(\.avatarLooksUpAnyone, true)
+            // the @'s recent posters are this account's only (audit 2026-12-10-5 L3)
+            .onAppear { KaPostMentionSources.watchAccount() }
     }
 
     @ViewBuilder
@@ -970,16 +1018,12 @@ struct KaPostsView: View {
         .sheet(item: $tipTarget) { target in
             tipSheet(target)
         }
-        .alert("Posts", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
-            if unconfirmedThreadId != nil {
-                Button("Save as Draft") { settleUnconfirmedThread(saveDraft: true) }
-                Button("Not Now", role: .cancel) { settleUnconfirmedThread(saveDraft: false) }
-            } else {
-                Button("OK", role: .cancel) { actionError = nil }
-            }
-        } message: {
-            Text(actionError ?? "")
-        }
+        // the app's panels, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Posts", actionNoticeBinding)
+        .panelQuestion("Posts", note: actionError ?? "", isPresented: unconfirmedThreadQuestionShown, choices: [
+            .init(title: "Save as Draft", icon: "doc.text") { settleUnconfirmedThread(saveDraft: true) },
+            .init(title: "Not Now", icon: "xmark", startsGroup: true) { settleUnconfirmedThread(saveDraft: false) },
+        ])
         .sheet(isPresented: $showComposeFundingSheet) {
             // Zero-balance gate: presented INSTEAD of the post composer (see
             // `createPostButton`) - auto-dismisses once the chatting balance turns positive.
@@ -1014,7 +1058,8 @@ struct KaPostsView: View {
         // inherit this environment) resolves the KNS domain and opens that user's profile.
         // Every other link keeps the system behavior.
         .environment(\.openURL, OpenURLAction { url in
-            guard url.scheme == "kachat-mention" else { return .systemAction }
+            // every other link goes through K's router: kasshi.io opens in K, K's own links stay in K (audit 2026-12-10-6)
+            guard url.scheme == "kachat-mention" else { KaChatLinkRouter.openAnywhere(url); return .handled }
             let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
             let domain = url.host ?? url.absoluteString
                 .replacingOccurrences(of: "kachat-mention://", with: "")
@@ -1413,8 +1458,19 @@ struct KaPostsView: View {
             // Wrapped in a ScrollView purely so pull-to-refresh works on an empty tab too -
             // the common bootstrap case while feeds are sparse.
             ScrollView {
-                emptyState(for: tab)
+                KaPostsOfflineNote()
+                // A first page that failed says so, with a retry, instead of "No posts yet"
+                // (audit 2026-12-10-5 M9).
+                if let failure = feedPage.errorMessage, !feedPage.isLoading {
+                    KaPostsLoadFailedView(message: failure) {
+                        feedPage.prepareManualRetry()
+                        Task { await loadFeed() }
+                    }
                     .frame(maxWidth: .infinity, minHeight: 460)
+                } else {
+                    emptyState(for: tab)
+                        .frame(maxWidth: .infinity, minHeight: 460)
+                }
                 // Everything fetched so far was filtered away (all muted, or - on Following -
                 // none of it from accounts you follow locally) while the server still has
                 // older pages. No auto-sentinel here: with nothing on screen it would walk the
@@ -1452,6 +1508,7 @@ struct KaPostsView: View {
                         // draws it again on the way back: the back-to-top button follows that.
                         .onAppear { if feedsAwayFromTop.contains(tab) { feedsAwayFromTop.remove(tab) } }
                         .onDisappear { if !feedsAwayFromTop.contains(tab) { feedsAwayFromTop.insert(tab) } }
+                    KaPostsOfflineNote()
                     ForEach(visiblePosts) { post in
                         let identity = posterIdentity(post.posterAddress)
                         KaPostCellView(
@@ -1595,7 +1652,7 @@ struct KaPostsView: View {
             } label: {
                 Circle()
                     .fill(.regularMaterial)
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .overlay(Circle().stroke(KPalette.hairline, lineWidth: 0.8))
                     .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
                     .frame(width: 40, height: 40)
                     .overlay(
@@ -1642,7 +1699,7 @@ struct KaPostsView: View {
                      : Text("Show \(pendingNewPosts.count) new posts"))
                         .font(.subheadline.weight(.semibold))
                 }
-                .foregroundColor(.white)
+                .foregroundColor(.black) // black on the accent (audit 2026-12-10-6 UI3)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .background(Capsule().fill(Color.accentColor))
@@ -3138,7 +3195,7 @@ struct KaPostsView: View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         return shape
             .fill(.regularMaterial)
-            .overlay(shape.stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+            .overlay(shape.stroke(KPalette.hairline, lineWidth: 0.8))
             .shadow(color: Color.black.opacity(0.15), radius: 10, x: 0, y: 4)
     }
 
@@ -3385,6 +3442,24 @@ struct KaPostsView: View {
         let rest = (remainder.rootText.map { [$0] } ?? []) + remainder.segments
         guard !rest.isEmpty else { return }
         heldPosts.holdThread(localId, segments: rest, replyRemoteId: rest.count == 1 ? remainder.parentTxId : nil)
+    }
+
+    /// A plain error: the notice (UI4).
+    private var actionNoticeBinding: Binding<String?> {
+        Binding(get: { unconfirmedThreadId == nil ? actionError : nil },
+                set: { if $0 == nil { actionError = nil } })
+    }
+
+    /// A thread that may not have gone out: Save as Draft or Not Now (UI4). Put back with no choice picked (another
+    /// panel was up, the section hidden), its text is kept as a draft, never lost.
+    private var unconfirmedThreadQuestionShown: Binding<Bool> {
+        Binding(get: { actionError != nil && unconfirmedThreadId != nil },
+                set: { shown in
+                    guard !shown else { return }
+                    DispatchQueue.main.async {
+                        if unconfirmedThreadId != nil { settleUnconfirmedThread(saveDraft: true) }
+                    }
+                })
     }
 
     private func settleUnconfirmedThread(saveDraft: Bool) {
@@ -6236,7 +6311,7 @@ struct KaPostsView: View {
                     Button {
                         Haptics.impact(.light)
                         profileQRAddress = nil
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { UIApplication.shared.open(url) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { KaChatLinkRouter.openAnywhere(url) }
                     } label: {
                         Label("View in Explorer", systemImage: "safari")
                             .font(.headline)
@@ -6551,6 +6626,12 @@ struct KaPostsView: View {
                     ProgressView()
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 40)
+                } else if items.isEmpty, let failure = pageState.errorMessage {
+                    // a failed first page isn't "No posts yet" (audit 2026-12-10-5 M9)
+                    KaPostsLoadFailedView(message: failure) {
+                        Task { await onRefresh() }
+                    }
+                    .padding(.vertical, 40)
                 } else if items.isEmpty {
                     VStack(spacing: 12) {
                         Image(systemName: emptyIcon)
@@ -7043,11 +7124,7 @@ struct KaPostsView: View {
                     initialText: entry.text
                 )
             }
-            .alert("Posts", isPresented: Binding(get: { scheduledCancelError != nil }, set: { if !$0 { scheduledCancelError = nil } })) {
-                Button("OK", role: .cancel) { scheduledCancelError = nil }
-            } message: {
-                Text(scheduledCancelError ?? "")
-            }
+            .panelNotice("Posts", $scheduledCancelError)  // the app's panel (audit 2026-12-10-6 UI4)
             .task {
                 await scheduledStore.sendDueLocally()
                 await scheduledStore.refreshFromServer()
@@ -7910,7 +7987,6 @@ private struct KaPostCellView: View {
         ])
     }
 
-    @Environment(\.openURL) private var openURL
     /// The Repost button, for its panel to grow from.
     @State private var repostAnchor = KaPostPanelAnchor.Reference()
     /// A report that couldn't go to Mail; non-nil shows `contentReportFallback`.
@@ -8114,6 +8190,12 @@ private struct KaPostCellView: View {
                         // selects does neither reliably - which is why holding a feed post offered
                         // copy-the-whole-thing instead of letting you highlight part of it.
                         .selectableText(isFocused)
+                        // A tap on the card opens the post; VoiceOver gets the same on its text, so
+                        // the action row's own buttons stay separate (audit 2026-12-10-3 L11).
+                        .accessibilityAddTraits(isFocused || onOpenThread == nil ? [] : .isButton)
+                        .accessibilityAction {
+                            if !isFocused { onOpenThread?() }
+                        }
                 }
                 if truncatesLongText && parts.isLong {
                     Button {
@@ -8307,24 +8389,26 @@ private struct KaPostCellView: View {
         }
     }
 
-    /// X's time on the post you opened: "12:00 PM · Nov 25, 2026", in the reader's locale.
+    /// X's time on the post you opened: "12:00 PM · Nov 25, 2026", in the language picked in K.
     static func focusedTimestamp(_ date: Date) -> String {
-        "\(focusedTimeFormatter.string(from: date)) · \(focusedDateFormatter.string(from: date))"
+        "\(dateFormatter(date: .none, time: .short).string(from: date)) · \(dateFormatter(date: .medium, time: .none).string(from: date))"
     }
 
-    private static let focusedTimeFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .none
-        formatter.timeStyle = .short
-        return formatter
-    }()
+    /// Built once per language and style: dates follow the language picked in K, not the phone's,
+    /// and a language switch gets new ones (audit 2026-12-10-3 L12).
+    private static var dateFormatters: [String: DateFormatter] = [:]
 
-    private static let focusedDateFormatter: DateFormatter = {
+    private static func dateFormatter(date: DateFormatter.Style, time: DateFormatter.Style) -> DateFormatter {
+        let locale = AppLocalization.locale
+        let key = "\(locale.identifier)|\(date.rawValue)|\(time.rawValue)"
+        if let cached = dateFormatters[key] { return cached }
         let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .none
+        formatter.locale = locale
+        formatter.dateStyle = date
+        formatter.timeStyle = time
+        dateFormatters[key] = formatter
         return formatter
-    }()
+    }
 
     /// The action row: comment, like, dislike, repost, bookmark, share, Tip and its count, then
     /// the delivery state at the right edge. Its gap is `KaPostActionRowLayout`'s: measured, so
@@ -8336,6 +8420,7 @@ private struct KaPostCellView: View {
                     icon: "bubble.left",
                     count: commentCount,
                     tint: .secondary,
+                    label: "Reply",
                     action: onComment
                 )
                 // Not on chain yet (sending, failed, not confirmed): nothing to reply to.
@@ -8352,6 +8437,8 @@ private struct KaPostCellView: View {
                     icon: post.dislikedByMe ? "hand.thumbsdown.fill" : "hand.thumbsdown",
                     count: post.dislikes,
                     tint: post.dislikedByMe ? .orange : .secondary,
+                    label: "Dislike",
+                    isOn: post.dislikedByMe,
                     action: onDislike
                 )
             } countdown: {
@@ -8362,6 +8449,8 @@ private struct KaPostCellView: View {
                     icon: "arrow.2.squarepath",
                     count: post.reposts,
                     tint: post.repostedByMe ? .accentColor : .secondary,
+                    label: "Repost",
+                    isOn: post.repostedByMe,
                     action: {
                         // The app's panel, growing out of the button (owner, 2026-12-05; a half
                         // sheet before), each choice saying what it does under its name - "Repost"
@@ -8383,6 +8472,8 @@ private struct KaPostCellView: View {
                 icon: post.bookmarkedByMe ? "bookmark.fill" : "bookmark",
                 count: 0,
                 tint: post.bookmarkedByMe ? .accentColor : .secondary,
+                label: "Bookmark",
+                isOn: post.bookmarkedByMe,
                 action: onBookmark
             )
             // Share: a kachat:// link that drops other KaChat users straight into this
@@ -8395,6 +8486,8 @@ private struct KaPostCellView: View {
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
+                // VoiceOver read the bare symbol name (audit 2026-12-10-3 M10).
+                .accessibilityLabel(Text(verbatim: AppLocalization.string("Share")))
             }
             // Tip: opens the 1:1 chat with the poster already in KAS-send mode. Hidden on
             // your own posts (you can't tip yourself).
@@ -8542,6 +8635,10 @@ private struct KaPostCellView: View {
             .foregroundColor(post.likedByMe ? .red : .secondary)
         }
         .buttonStyle(.plain)
+        // A name, the count and whether it's on, not the symbol's name (audit 2026-12-10-3 M10).
+        .accessibilityLabel(Text(verbatim: AppLocalization.string("Like")))
+        .accessibilityValue(post.likes > 0 ? Text(verbatim: "\(post.likes)") : Text(verbatim: ""))
+        .accessibilityAddTraits(post.likedByMe ? .isSelected : [])
     }
 
     private static let linkDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
@@ -8795,6 +8892,7 @@ private struct KaPostCellView: View {
                 .background(Capsule().stroke(Color.orange.opacity(0.55), lineWidth: 1))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(AppLocalization.string("Undo"))  // (audit 2026-12-10-6 L)
     }
 
     /// Manual keyframes (iOS 16-safe): pop in with a spring, one full spin, then dissolve back
@@ -8903,7 +9001,10 @@ private struct KaPostCellView: View {
             ?? URL(string: "https://\(KaChatInternalLink.universalLinkHost)")!
     }
 
-    private func engagementButton(icon: String, count: Int, tint: Color, action: @escaping () -> Void) -> some View {
+    /// `label` is a Localizable.strings key, read out by VoiceOver with the count as its value and
+    /// `isOn` as Selected (audit 2026-12-10-3 M10).
+    private func engagementButton(icon: String, count: Int, tint: Color, label: String, isOn: Bool = false,
+                                  action: @escaping () -> Void) -> some View {
         Button {
             Haptics.impact(.light)
             action()
@@ -8922,20 +9023,15 @@ private struct KaPostCellView: View {
             .foregroundColor(tint)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: AppLocalization.string(label)))
+        .accessibilityValue(count > 0 ? Text(verbatim: "\(count)") : Text(verbatim: ""))
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
-    private static let fullTimestampFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = .autoupdatingCurrent
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
-
-    /// The full date and time a post was made, e.g. "Sep 24, 2026 at 9:27 AM" - in the user's
-    /// own locale and 12/24-hour setting.
+    /// The full date and time a post was made, e.g. "Sep 24, 2026 at 9:27 AM" - in the language
+    /// picked in K (audit 2026-12-10-3 L12).
     static func fullTimestamp(_ date: Date) -> String {
-        fullTimestampFormatter.string(from: date)
+        dateFormatter(date: .medium, time: .short).string(from: date)
     }
 }
 
@@ -9602,7 +9698,7 @@ struct KaPostTipFlow: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -10748,6 +10844,7 @@ private struct KaPostComposerView: View {
                         .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.08)))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(AppLocalization.string("Close"))  // (audit 2026-12-10-6 L)
                 .background(KaPostPanelAnchor(reference: closeAnchor))
                 composerTitle
                     .font(.title3.weight(.bold))
@@ -10959,6 +11056,7 @@ private struct KaPostComposerView: View {
                                 .foregroundColor(.secondary)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(AppLocalization.string("Remove"))  // (audit 2026-12-10-6 L)
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
@@ -11434,7 +11532,7 @@ private struct KaPostComposerView: View {
                 } label: {
                     Label(pollEnabled ? LocalizedStringKey("Remove poll") : LocalizedStringKey("Poll"), systemImage: "chart.bar")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(pollEnabled ? .white : .accentColor)
+                        .foregroundColor(pollEnabled ? .black : .accentColor) // (audit 2026-12-10-6 UI3)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(Capsule().fill(pollEnabled ? Color.accentColor : Color.accentColor.opacity(0.15)))
@@ -11447,7 +11545,7 @@ private struct KaPostComposerView: View {
                 } label: {
                     Label(scheduledAt == nil ? LocalizedStringKey("Schedule") : LocalizedStringKey("Reschedule"), systemImage: "clock")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundColor(scheduledAt == nil ? .accentColor : .white)
+                        .foregroundColor(scheduledAt == nil ? .accentColor : .black) // (audit 2026-12-10-6 UI3)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 7)
                         .background(Capsule().fill(scheduledAt == nil ? Color.accentColor.opacity(0.15) : Color.accentColor))
@@ -11525,6 +11623,7 @@ private struct KaPostComposerView: View {
                                     .foregroundColor(.secondary)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(AppLocalization.string("Remove"))  // (audit 2026-12-10-6 L)
                         }
                     }
                 }
@@ -11580,6 +11679,7 @@ private struct KaPostComposerView: View {
                             .foregroundColor(.secondary)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(AppLocalization.string("Remove"))  // (audit 2026-12-10-6 L)
                 }
             }
             .padding(.horizontal, 16)
@@ -11620,7 +11720,7 @@ private struct KaPostComposerView: View {
                     .font(.caption.weight(.bold))
                     .lineLimit(1)
                 if let time = reposted == nil ? quoted.timestamp : reposted?.timestamp {
-                    Text(time.formatted(.relative(presentation: .named)))
+                    Text(time.formatted(.relative(presentation: .named).locale(AppLocalization.locale)))
                         .font(.caption2)
                         .foregroundColor(.secondary)
                 }
@@ -12247,12 +12347,11 @@ struct KaPostTippersView: View {
 /// the requester's own notification stream, so actor lists populate for YOUR posts; other
 /// authors' posts show counts with an explanatory empty state until K grows list endpoints.
 struct KaPostEngagementView: View {
-    /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own.
-    @ObservedObject private var kachatRegistry = KachatNamesRegistry.shared
-    @ObservedObject private var kachatSocialImages = KachatSocialImageResolver.shared
+    /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own: through
+    /// `IdentityChangeTicker`, one batch per quarter second, not each store (audit 2026-12-10-2 L10).
+    @ObservedObject private var identityTicker = IdentityChangeTicker.shared
     let post: KaPostsView.DraftPost
 
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
 
@@ -12398,7 +12497,7 @@ struct KaPostEngagementView: View {
                     .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(Color.white.opacity(0.15), lineWidth: 0.8)
+                            .stroke(KPalette.hairline, lineWidth: 0.8)
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -12519,7 +12618,7 @@ struct KaPostEngagementView: View {
                 Text(displayName(for: address))
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
-                Text(entry.timestamp.formatted(.relative(presentation: .named)))
+                Text(entry.timestamp.formatted(.relative(presentation: .named).locale(AppLocalization.locale)))
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
@@ -12701,9 +12800,9 @@ struct KaPostEngagementView: View {
 /// KaPosts profile. Server (K indexer) is the source for followers; Following merges the
 /// server list with the local follow store so pre-wiring follows still show.
 struct KaPostsFollowListView: View {
-    /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own.
-    @ObservedObject private var kachatRegistry = KachatNamesRegistry.shared
-    @ObservedObject private var kachatSocialImages = KachatSocialImageResolver.shared
+    /// `.kachat` names, banners and bios (`KachatLive.identityName` and friends) land on their own: through
+    /// `IdentityChangeTicker`, one batch per quarter second, not each store (audit 2026-12-10-2 L10).
+    @ObservedObject private var identityTicker = IdentityChangeTicker.shared
     enum Kind {
         case following
         case followers
@@ -12755,7 +12854,20 @@ struct KaPostsFollowListView: View {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if entries.isEmpty {
-                emptyState
+                // Pull to refresh works here too, and a failed first page says so instead of
+                // "No followers yet" (audit 2026-12-10-5 M9).
+                ScrollView {
+                    if let failure = page.errorMessage {
+                        KaPostsLoadFailedView(message: failure) {
+                            Task { await load() }
+                        }
+                        .padding(.top, 120)
+                    } else {
+                        emptyState
+                            .padding(.top, 120)
+                    }
+                }
+                .refreshable { await load() }
             } else {
                 let triggerId = kaPostsPrefetchTriggerId(entries)
                 List {
@@ -12795,7 +12907,7 @@ struct KaPostsFollowListView: View {
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
                 if let timestamp = entry.timestamp {
-                    Text(timestamp.formatted(.relative(presentation: .named)))
+                    Text(timestamp.formatted(.relative(presentation: .named).locale(AppLocalization.locale)))
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -13157,9 +13269,17 @@ struct KaPostsNotificationsView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if all.isEmpty {
                     ScrollView {
-                        emptyState
-                            .frame(maxWidth: .infinity)
+                        // a failed first page isn't "Nothing yet" (audit 2026-12-10-5 M9)
+                        if let failure = page.errorMessage, !page.isLoading {
+                            KaPostsLoadFailedView(message: failure) {
+                                Task { if await load() { lastLoadedAt = Date() } }
+                            }
                             .padding(.top, 120)
+                        } else {
+                            emptyState
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 120)
+                        }
                     }
                     .refreshable { await load() }
                 } else {
@@ -13254,9 +13374,17 @@ struct KaPostsNotificationsView: View {
         }
     }
 
-    /// Built once, like KaPostCellView's relative formatter: `.relative(presentation:)` makes a
-    /// fresh style per call, and this runs for every notification row on every render.
-    private static let relativeTimeFormat = Date.RelativeFormatStyle(presentation: .named)
+    /// Built once per language, like KaPostCellView's relative formatter: `.relative(presentation:)`
+    /// makes a fresh style per call, and this runs for every notification row on every render. In
+    /// the language picked in K, not the phone's (audit 2026-12-10-3 L12).
+    private static var relativeTimeFormatCache: (id: String, style: Date.RelativeFormatStyle)?
+    private static var relativeTimeFormat: Date.RelativeFormatStyle {
+        let locale = AppLocalization.locale
+        if let cached = relativeTimeFormatCache, cached.id == locale.identifier { return cached.style }
+        let style = Date.RelativeFormatStyle(presentation: .named, locale: locale)
+        relativeTimeFormatCache = (locale.identifier, style)
+        return style
+    }
 
     /// A wallet notification (Kaspa or kUSDT received), drawn like the KaPosts rows; it opens
     /// the address or token it is about (`GlobalNotificationCenter.open`).
@@ -13292,7 +13420,7 @@ struct KaPostsNotificationsView: View {
                     .foregroundColor(.secondary)
             }
             Spacer()
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption2.weight(.bold))
                 .foregroundColor(.secondary)
         }
@@ -13301,6 +13429,10 @@ struct KaPostsNotificationsView: View {
             Haptics.impact(.light)
             GlobalNotificationCenter.open(entry) { dismiss() }
         }
+        // One element VoiceOver can open, as a tap does (audit 2026-12-10-3 L11).
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { GlobalNotificationCenter.open(entry) { dismiss() } }
     }
 
     private func itemRow(_ item: Item) -> some View {
@@ -13344,7 +13476,7 @@ struct KaPostsNotificationsView: View {
                     .foregroundColor(.secondary)
             }
             Spacer()
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption2.weight(.bold))
                 .foregroundColor(.secondary)
         }
@@ -13354,6 +13486,10 @@ struct KaPostsNotificationsView: View {
             Haptics.impact(.light)
             open(item)
         }
+        // One element VoiceOver can open, as a tap does (audit 2026-12-10-3 L11).
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(item) }
     }
 
     private var emptyState: some View {
@@ -13699,13 +13835,8 @@ extension View {
 
     /// A dock tab's title, fixed above its scrolling content like the Feed's: the status chrome
     /// fills the nav bar's center, and a system large title would move with the scroll view.
-    /// The backup strip sits above the title, as on the Feed.
-    func kaPostsFixedTitle(_ title: LocalizedStringKey) -> some View {
-        kaPostsFixedTitle(title) { EmptyView() }
-    }
-
-    /// The same fixed title with something beside it (Profile's Share Profile, owner's call,
-    /// 2026-11-21).
+    /// The backup strip sits above the title, as on the Feed. With something beside it (Profile's
+    /// Share Profile, owner's call, 2026-11-21).
     func kaPostsFixedTitle<Accessory: View>(
         _ title: LocalizedStringKey,
         @ViewBuilder accessory: () -> Accessory
@@ -13742,7 +13873,7 @@ private struct KaPostsStatusChrome: ViewModifier {
                         Haptics.selection()
                         back()
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.body.weight(.semibold))
                     }
                     .accessibilityLabel("Back")

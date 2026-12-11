@@ -27,6 +27,9 @@ enum AppLocalization {
         private var cachedBundle: Bundle?
         private var cachedLocale: Locale?
         private var observer: NSObjectProtocol?
+        /// Bumped by `invalidate`, so a resolve that read the old language can't store it after a
+        /// save cleared the cache (audit 2026-12-10-4 M2).
+        private var generation = 0
 
         private init() {
             observer = NotificationCenter.default.addObserver(
@@ -40,16 +43,18 @@ enum AppLocalization {
             lock.lock()
             cachedBundle = nil
             cachedLocale = nil
+            generation &+= 1
             lock.unlock()
         }
 
         var bundle: Bundle {
             lock.lock()
             if let cachedBundle { lock.unlock(); return cachedBundle }
+            let started = generation
             lock.unlock()
             let resolved = Self.resolveBundle()
             lock.lock()
-            cachedBundle = resolved
+            if generation == started { cachedBundle = resolved }
             lock.unlock()
             return resolved
         }
@@ -57,10 +62,11 @@ enum AppLocalization {
         var locale: Locale {
             lock.lock()
             if let cachedLocale { lock.unlock(); return cachedLocale }
+            let started = generation
             lock.unlock()
             let resolved = Self.resolveLocale()
             lock.lock()
-            cachedLocale = resolved
+            if generation == started { cachedLocale = resolved }
             lock.unlock()
             return resolved
         }

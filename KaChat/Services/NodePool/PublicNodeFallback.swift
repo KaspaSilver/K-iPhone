@@ -16,16 +16,35 @@ enum PublicNodeResolver {
     private static let nodeHostSuffixes = [".kaspa.stream", ".kaspa.red", ".kaspa.green", ".kaspa.blue"]
     private static let maxAnswerBytes = 16 * 1024
 
-    /// Up to `count` distinct nodes for `network`, asking resolvers in a random order.
+    /// Resolvers asked at once: one at a time, 4 s each, a blocked network waited up to a minute
+    /// (audit 2026-12-10 M15).
+    private static let batchSize = 4
+
+    /// Up to `count` distinct nodes for `network`, asking resolvers in a random order, a batch at
+    /// a time, and returning as soon as `count` have answered.
     static func resolve(network: NetworkType, count: Int, avoiding: Set<String> = []) async -> [Endpoint] {
         let networkId = network == .mainnet ? "mainnet" : "testnet-10"
         var found: [Endpoint] = []
         var seen = avoiding
-        for host in resolvers.shuffled() {
-            guard found.count < count else { break }
-            guard let endpoint = await ask(host, networkId: networkId), !seen.contains(endpoint.key) else { continue }
-            seen.insert(endpoint.key)
-            found.append(endpoint)
+        let order = resolvers.shuffled()
+        var start = 0
+        while found.count < count, start < order.count, !Task.isCancelled {
+            let batch = Array(order[start..<min(start + batchSize, order.count)])
+            start += batch.count
+            await withTaskGroup(of: Endpoint?.self) { group in
+                for host in batch {
+                    group.addTask { await Self.ask(host, networkId: networkId) }
+                }
+                for await answer in group {
+                    guard let endpoint = answer, !seen.contains(endpoint.key) else { continue }
+                    seen.insert(endpoint.key)
+                    found.append(endpoint)
+                    if found.count >= count {
+                        group.cancelAll()
+                        break
+                    }
+                }
+            }
         }
         return found
     }

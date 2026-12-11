@@ -43,6 +43,15 @@ final class ColdStorageSendEngine {
         /// send that moves money out has its coins remembered after an unknown outcome
         /// (`NodePoolService.submitTransaction(marksUnknownOutcome:)`, audit 2026-12-01-2 L3).
         var movesMoneyOut: Bool = true
+        /// The address the send was built from: a coin's own address can be empty from the node pool, so the spent
+        /// mark is put on this one (audit 2026-12-10-6 MO7).
+        var sourceAddress: String? = nil
+
+        /// The addresses whose key this spend puts on chain: the source, else the inputs' own non-empty addresses (MO7).
+        var spentFromAddresses: Set<String> {
+            if let sourceAddress, !sourceAddress.isEmpty { return [sourceAddress.lowercased()] }
+            return Set(inputUtxos.map { $0.address.lowercased() }.filter { !$0.isEmpty })
+        }
     }
 
     enum ColdSendError: LocalizedError {
@@ -449,6 +458,7 @@ final class ColdStorageSendEngine {
         unsigned.quantumUnitChain = quantumUnitChain.rawValue
         unsigned.changeAddress = changeSompi > 0 ? (changeAddress ?? fromAddress) : nil
         unsigned.coinsLeftBehind = coinsLeftBehind
+        unsigned.sourceAddress = fromAddress
         let target = toAddress.lowercased()
         let sameQuantumAccount: Bool = {
             guard isQuantumSource,
@@ -623,8 +633,9 @@ final class ColdStorageSendEngine {
             .map(\.element.address)
         guard !ranked.isEmpty,
               let utxos = try? await NodePoolService.shared.getUtxosByAddresses(ranked) else { return nil }
-        let funded = Set(utxos.map { $0.address.lowercased() })
-        for candidate in ranked where !funded.contains(candidate) {
+        // by the address read for, not the coin's own (empty from some nodes) (audit 2026-12-10-6 MO7)
+        let funded = Set(UTXOsByAddress.group(utxos, asked: ranked).keys)
+        for candidate in ranked where !funded.contains(candidate.lowercased()) {
             // never used: no transaction in its history, read now; a read that failed counts as
             // used. A spend would have shown as use, but a revealed key is never change.
             guard await ChatService.shared.spendingAddressUsedState(candidate, skipSessionCache: true) == false,
@@ -670,7 +681,10 @@ final class ColdStorageSendEngine {
         // only the backup server answered: say so, not that the address is empty (audit 2026-12-08 L14)
         try ChatService.shared.requireNodeAnswer(utxos, for: [address])
         let virtualDaaScore = await ChatService.shared.resolveVirtualDaaScore(nil, utxos: utxos)
-        return ChatService.shared.unreservedUtxos(ChatService.spendableUtxos(utxos, virtualDaaScore: virtualDaaScore))
+        // With no DAA score, a mining reward counts as not mature here: a KSPT signed on the unit with one the node then
+        // refuses costs a signing round (audit 2026-12-10 L10). Hot sends keep `spendableUtxos`' own rule.
+        let matured = virtualDaaScore == nil ? utxos.filter { !$0.isCoinbase } : utxos
+        return ChatService.shared.unreservedUtxos(ChatService.spendableUtxos(matured, virtualDaaScore: virtualDaaScore))
     }
 
     /// An address's script length for pricing; 34 (P2PK) when there's no valid address yet.
@@ -678,16 +692,28 @@ final class ColdStorageSendEngine {
         address.flatMap { KaspaAddress.scriptPublicKey(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }?.count ?? 34
     }
 
-    /// Live quoted fee rate (sompi per mass-gram), matching Android's ColdStorageSendEngine:
-    /// whichever is higher, the network's current "normal" bucket quote or the protocol
-    /// minimum. Falls back to the minimum on any request failure, same as Android.
+    /// The most the REST API's fee quote is taken at: 10x the relay floor. Only a node is trusted
+    /// for more (audit 2026-12-10-2 M1).
+    static let restFeeRateCapSompiPerGram: UInt64 = KaspaFeePolicy.minimumRelayFeePerGramSompi * 10
+
+    /// Live quoted fee rate (sompi per mass-gram): the node's own "normal" estimate, as hot sends
+    /// price theirs, never under the protocol minimum. Only when no node answers, the REST API's
+    /// quote, clamped to 10x the minimum: a broken or hostile REST server could otherwise make
+    /// every KasSigner sign a spend paying hundreds of KAS (audit 2026-12-10-2 M1). Falls back to
+    /// the minimum when neither answers.
     static func fetchQuotedFeeRateSompiPerGram() async -> UInt64 {
         let minimum = KaspaFeePolicy.minimumRelayFeePerGramSompi
-        guard let decoded = await fetchFeeEstimateResponse() else { return minimum }
         // One server answering NaN, infinity or 1e30 is ignored rather than paid (IOS-061).
+        if let estimate = try? await NodePoolService.shared.feeEstimate() {
+            let quoted = estimate.normal.feerate
+            if quoted.isFinite, quoted >= 0, quoted <= KachatNames.maxFeerate {
+                return max(UInt64(quoted.rounded(.up)), minimum)
+            }
+        }
+        guard let decoded = await fetchFeeEstimateResponse() else { return minimum }
         guard let quoted = decoded.normalBuckets.first?.feerate,
               quoted.isFinite, quoted >= 0, quoted <= KachatNames.maxFeerate else { return minimum }
-        return max(UInt64(quoted.rounded(.up)), minimum)
+        return min(max(UInt64(quoted.rounded(.up)), minimum), restFeeRateCapSompiPerGram)
     }
 
     private struct FeeEstimateResponseBucket: Decodable {
@@ -855,13 +881,26 @@ final class ColdStorageSendEngine {
         // the account this send started on: the shield comes off there even if the person
         // switched accounts while the submit was out (audit 2026-12-01 L3)
         let owner = WalletManager.shared.currentWallet?.publicAddress
-        let (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false,
+        let txId: String
+        do {
+            (txId, _) = try await NodePoolService.shared.submitTransaction(signedTx, allowOrphan: false, escalateOrphan: false,
                                                                           marksUnknownOutcome: unsignedTx.movesMoneyOut)
+        } catch let unknown as SendOutcomeUnknownError {
+            // It may have landed: its key may be on chain and its change on the fresh quantum
+            // address, as the hot path treats an unknown outcome (audit 2026-12-10-2 L7).
+            if unsignedTx.isQuantumSource {
+                for address in unsignedTx.spentFromAddresses {
+                    WalletManager.shared.markQuantumAddressSpent(address, owner: owner)
+                }
+                noteQuantumChangeSent(unsignedTx.changeAddress)
+            }
+            throw unknown
+        }
         // A quantum address that sent out has its key on chain now: Not Quantum Protected at
         // once, not only when the REST history catches up (owner, 2026-11-30). Only a send
         // reveals it; receiving never does.
         if unsignedTx.isQuantumSource {
-            for address in Set(unsignedTx.inputUtxos.map { $0.address.lowercased() }) {
+            for address in unsignedTx.spentFromAddresses {
                 WalletManager.shared.markQuantumAddressSpent(address, owner: owner)
             }
         }

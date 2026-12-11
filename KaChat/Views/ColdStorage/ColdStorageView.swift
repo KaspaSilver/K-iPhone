@@ -13,9 +13,12 @@ enum ColdStorageClipboard {
             [["public.utf8-plain-text": kpub]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
+        // cleared only if nothing was copied since, judged by the change count: reading the clipboard
+        // would read what another app put there (audit 2026-12-10-4 L4)
+        let copiedChange = UIPasteboard.general.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-            if UIPasteboard.general.string == kpub {
-                UIPasteboard.general.string = ""
+            if UIPasteboard.general.changeCount == copiedChange {
+                UIPasteboard.general.items = []
             }
         }
     }
@@ -167,17 +170,8 @@ struct ColdStorageListView: View {
             importNameSheet
         }
         .tint(.accentColor)
-        .alert(
-            "Import Failed",
-            isPresented: Binding(
-                get: { importError != nil },
-                set: { if !$0 { importError = nil } }
-            )
-        ) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(importError ?? "")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        .panelNotice("Import Failed", $importError)
         .sheet(isPresented: $showManualEntry) {
             manualEntrySheet
         }
@@ -573,7 +567,7 @@ private struct ColdStorageAccountCard: View {
                 HStack(spacing: 4) {
                     Spacer()
                     Text("Tap to View Addresses")
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption2.weight(.semibold))
                     Spacer()
                 }
@@ -613,8 +607,9 @@ struct ColdStorageDetailView: View {
 
     @EnvironmentObject var settingsViewModel: SettingsViewModel
     @ObservedObject private var manager = ColdStorageManager.shared
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.hubSectionHidden) private var hubHidden
+    /// On screen (`onScreenPresence`): on Wallet's stack a hidden-Hub check never trips, so coin
+    /// activity while another screen is up reloaded over the network for nothing (audit 2026-12-10-2 M7).
+    @State private var onScreen = false
 
     @State private var entries: [ColdStorageAddressEntry] = []
     @State private var isLoading = false
@@ -782,19 +777,21 @@ struct ColdStorageDetailView: View {
         // rescanned on every Hub tab selection. Showing again reloads, which also covers any
         // activity skipped below while hidden (audit 2026-11-24 #23).
         .onScreenPresence(appear: {
+            onScreen = true
             let quick = lastFullLoad.map { Date().timeIntervalSince($0) < Self.quickReturn } ?? false
             Task { await loadEntries(balancesOnly: quick && !entries.isEmpty) }
-        }, disappear: {})
+        }, disappear: { onScreen = false })
         // Live own-address receive detected (AddressActivityNotifier) - refresh balances so
-        // the screen reflects the funds without a manual pull.
+        // the screen reflects the funds without a manual pull. Only while on screen: showing
+        // again reloads (M7).
         .onReceive(NotificationCenter.default.publisher(for: .ownAddressActivity)) { _ in
-            guard !hubHidden else { return }
+            guard onScreen else { return }
             reloadAfterActivity()
         }
         // Always-post variant: also fires for self-send change (withdrawal/compound change)
-        // that the notification-gated event above suppresses.
-        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { _ in
-            guard !hubHidden else { return }
+        // that the notification-gated event above suppresses. Only for this account's addresses (M7).
+        .onReceive(NotificationCenter.default.publisher(for: .ownAddressUtxoActivity)) { note in
+            guard onScreen, concernsThisAccount(note) else { return }
             reloadAfterActivity()
         }
         .sheet(isPresented: $showAddQuantum) {
@@ -808,22 +805,22 @@ struct ColdStorageDetailView: View {
                 Task { await loadEntries() }
             }
         }
-        .alert(
-            "Stop Watching This Address?",
-            isPresented: Binding(
-                get: { stopWatchingTarget != nil },
-                set: { if !$0 { stopWatchingTarget = nil } }
-            ),
-            presenting: stopWatchingTarget
-        ) { entry in
-            Button("Stop Watching", role: .destructive) {
-                stopWatching(entry)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { entry in
-            Text(KaspaUnit.label(String(format: AppLocalization.string("Its %@ KAS stay on chain at this address, on your KasSigner; K only stops showing them. Scan the address again from KasSigner to watch it again."),
-                                        locale: AppLocalization.locale, KaspaUnit.plain(entry.balanceSompi))))
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-4 L6)
+        .panelQuestion("Stop Watching This Address?",
+                       note: stopWatchingTarget.map { entry in
+                           KaspaUnit.label(String(format: AppLocalization.string("Its %@ KAS stay on chain at this address, on your KasSigner; K only stops showing them. Scan the address again from KasSigner to watch it again."),
+                                                  locale: AppLocalization.locale, KaspaUnit.plain(entry.balanceSompi)))
+                       } ?? "",
+                       isPresented: Binding(
+                           get: { stopWatchingTarget != nil },
+                           set: { if !$0 { stopWatchingTarget = nil } }
+                       ),
+                       choices: [
+                           .init(title: "Stop Watching", icon: "eye.slash", isDestructive: true) { [target = stopWatchingTarget] in
+                               if let entry = target { stopWatching(entry) }
+                           },
+                           .init(title: "Cancel", icon: "xmark", startsGroup: true),
+                       ])
         .sheet(item: $qrTarget) { entry in
             ColdStorageAddressQRView(entry: entry)
         }
@@ -1008,6 +1005,15 @@ struct ColdStorageDetailView: View {
     /// Coins moved on one of the phone's own addresses: balances again, two seconds after the
     /// last such change, without the per-address used checks and name lookups, which run on
     /// appear and pull (audit 2026-11-27 L21: a full reload on every UTXO change).
+    /// Whether a coin event names one of this account's addresses (or names none, or nothing is
+    /// listed yet): anything else isn't this screen's (audit 2026-12-10-2 M7).
+    private func concernsThisAccount(_ note: Notification) -> Bool {
+        guard let posted = note.userInfo?[AddressActivityNotifier.utxoActivityAddressesKey] as? [String],
+              !entries.isEmpty else { return true }
+        let listed = Set(entries.map { $0.address.lowercased() })
+        return posted.contains { listed.contains($0.lowercased()) }
+    }
+
     private func reloadAfterActivity() {
         activityReload?.cancel()
         activityReload = Task {
@@ -1366,6 +1372,10 @@ private struct ColdSendFlowView: View {
     /// The quantum address this flow reserved for its change (or, compounding a quantum address,
     /// as the destination), handed back if the send never goes out.
     @State private var reservedChange: String?
+    /// "Use a High Fee?" is up for the Review's Build (audit 2026-12-10-2 M1).
+    @State private var askHighFee = false
+    /// The broadcast's outcome is unknown: it may have gone, so its change address is kept (L7).
+    @State private var outcomeUnknown = false
 
     /// Sending from a KasSigner quantum-resistant (KCC-3) address: every coin goes, the change
     /// (or a compound) goes to another quantum address, and the request is KSPT 0x06.
@@ -1494,6 +1504,10 @@ private struct ColdSendFlowView: View {
             // while the KasSigner signs (its QR shown, its reply scanned, the signed one waiting to go): never swiped
             // away, and a route never closes it, so the unsigned transaction isn't lost mid-signing (L39)
             .interactiveDismissDisabled(isMidSigning)
+            .highFeeQuestion(isPresented: askHighFee,
+                             note: AppLocalization.string("This is much more than the network needs."),
+                             onUse: { askHighFee = false; buildTransaction() },
+                             onCancel: { askHighFee = false })
             .task {
                 liveFeeRateSompiPerGram = await ColdStorageSendEngine.fetchQuotedFeeRateSompiPerGram()
                 if isCompoundMode {
@@ -1514,7 +1528,7 @@ private struct ColdSendFlowView: View {
             }
             // Closed before the send went out: the change address goes back to the pool.
             .onDisappear {
-                if sentTransaction == nil {
+                if sentTransaction == nil, !outcomeUnknown {
                     ColdStorageSendEngine.shared.releaseQuantumChange(reservedChange)
                     reservedChange = nil
                 }
@@ -1646,7 +1660,7 @@ private struct ColdSendFlowView: View {
                               onCancel: { dismiss() },
                               continueTitle: isBuilding ? "Building the transaction…" : "Build Unsigned Transaction",
                               canContinue: canBuild && !isBuilding) {
-            buildTransaction()
+            buildAfterFeeCheck()
         } content: {
             ScrollView {
                 VStack(spacing: 18) {
@@ -1752,14 +1766,6 @@ private struct ColdSendFlowView: View {
             value()
                 .multilineTextAlignment(.trailing)
         }
-    }
-
-    /// Commits the manually-typed total fee. A total under the network's minimum is raised to it
-    /// rather than rejected (`setCustomFee`).
-    private func commitCustomFee() {
-        defer { isEditingFee = false }
-        guard let totalSompi = KaspaUnit.sompi(fromUserText: feeEditorText) else { return }
-        setCustomFee(totalSompi: totalSompi)
     }
 
     /// Sign: the unsigned transaction as an animated QR for KasSigner, on literal white
@@ -2138,6 +2144,16 @@ private struct ColdSendFlowView: View {
         }
     }
 
+    /// A fee past 1 KAS asks "Use a High Fee?" before the KasSigner is handed anything to sign
+    /// (audit 2026-12-10-2 M1).
+    private func buildAfterFeeCheck() {
+        if effectiveFeeSompi > MessageFeeLimit.maxSompi {
+            askHighFee = true
+            return
+        }
+        buildTransaction()
+    }
+
     private func buildTransaction() {
         guard let amountSompi else { return }
         step = .building
@@ -2234,6 +2250,12 @@ private struct ColdSendFlowView: View {
                     )
                 }
             } catch {
+                // It may have gone: the compound's fresh address stays taken, never handed back on
+                // close (audit 2026-12-10-2 L7; the engine marks the inputs and change).
+                if error is SendOutcomeUnknownError, unsignedTx.isQuantumSource {
+                    outcomeUnknown = true
+                    if isCompoundMode { ColdStorageSendEngine.shared.noteQuantumChangeSent(reservedChange) }
+                }
                 await MainActor.run {
                     isBroadcasting = false
                     broadcastError = UserFacingError.message(for: error)
@@ -2891,7 +2913,7 @@ struct ColdStorageAddressTransactionHistoryView: View {
 
     private func openInExplorer(_ tx: KaspaFullTransactionResponse) {
         guard let url = settingsViewModel.settings.kaspaExplorer.txURL(for: tx.transactionId) else { return }
-        UIApplication.shared.open(url)
+        KaChatLinkRouter.openAnywhere(url)
     }
 }
 
@@ -2909,6 +2931,21 @@ private struct ColdStorageAddressVisibilityView: View {
     @State private var isLoading = true
     /// Lazily-filled history results for zero-balance addresses (address -> ever used).
     @State private var usedByAddress: [String: Bool] = [:]
+    /// Used answers waiting to be shown: they land together about every 250 ms, not one redraw each (audit 2026-12-10 L6).
+    @State private var usedBatch = UsedBatch()
+    /// The page's rows as last worked out, kept until the page or the entries change (audit 2026-12-10 L6).
+    @State private var pageMemo = PageMemo()
+
+    private final class UsedBatch {
+        var pending: [String: Bool] = [:]
+        var flush: Task<Void, Never>?
+    }
+
+    private final class PageMemo {
+        var key: Int?
+        var rows: [ColdStorageAddressEntry] = []
+    }
+
     /// Pager: 50 addresses per page, endless - pages past the derived set derive future
     /// indices on the fly (checking one reveals it without flooding the main list).
     @State private var page = 0
@@ -2928,13 +2965,32 @@ private struct ColdStorageAddressVisibilityView: View {
     /// loaded entries; anything beyond derives its address fresh (underived = unchecked).
     private var pageEntries: [ColdStorageAddressEntry] {
         // The kpub's chain only: quantum entries sit at 1,000,000+ and have their own section.
-        let byIndex = Dictionary(entries.filter { !$0.isQuantum }.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
+        let chain = entries.filter { !$0.isQuantum }
+        // worked out again only when what a row shows could have changed: every Used answer redrew this, deriving
+        // the page's future addresses each time (audit 2026-12-10 L6)
+        var hasher = Hasher()
+        hasher.combine(page)
+        hasher.combine(currentAccount.kpubString)
+        hasher.combine(AppSettings.activeNetwork)
+        for entry in chain {
+            hasher.combine(entry.index)
+            hasher.combine(entry.address)
+            hasher.combine(entry.balanceSompi)
+            hasher.combine(entry.hidden)
+            hasher.combine(entry.label)
+        }
+        let key = hasher.finalize()
+        if pageMemo.key == key { return pageMemo.rows }
+        let byIndex = Dictionary(chain.map { ($0.index, $0) }, uniquingKeysWith: { first, _ in first })
         let start = page * pageSize
-        return (start..<(start + pageSize)).compactMap { index in
+        let rows: [ColdStorageAddressEntry] = (start..<(start + pageSize)).compactMap { index in
             if let existing = byIndex[index] { return existing }
             guard let address = manager.address(for: currentAccount, at: index) else { return nil }
             return ColdStorageAddressEntry(index: index, address: address, balanceSompi: 0, hidden: true)
         }
+        pageMemo.key = key
+        pageMemo.rows = rows
+        return rows
     }
 
     var body: some View {
@@ -3007,7 +3063,7 @@ private struct ColdStorageAddressVisibilityView: View {
             Button {
                 page = max(0, page - 1)
             } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -3021,7 +3077,7 @@ private struct ColdStorageAddressVisibilityView: View {
             Button {
                 page += 1
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -3101,9 +3157,24 @@ private struct ColdStorageAddressVisibilityView: View {
     /// A failed probe stores nothing, so the row keeps its neutral "…" badge (never a
     /// possibly-wrong "Unused") and the next appearance of the row retries.
     private func ensureUsedLoaded(_ entry: ColdStorageAddressEntry, funded: Bool) async {
-        guard !funded, usedByAddress[entry.address] == nil else { return }
+        guard !funded, usedByAddress[entry.address] == nil, usedBatch.pending[entry.address] == nil else { return }
         if let used = await ChatService.shared.spendingAddressUsedState(entry.address) {
-            usedByAddress[entry.address] = used
+            usedBatch.pending[entry.address] = used
+            scheduleUsedFlush()
+        }
+    }
+
+    /// Shows the Used answers gathered in the last 250 ms in one go (audit 2026-12-10 L6).
+    private func scheduleUsedFlush() {
+        let batch = usedBatch
+        guard batch.flush == nil else { return }
+        batch.flush = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            batch.flush = nil
+            let answers = batch.pending
+            batch.pending = [:]
+            guard !answers.isEmpty else { return }
+            usedByAddress.merge(answers) { _, new in new }
         }
     }
 
@@ -3189,6 +3260,8 @@ private struct ColdStorageKpubQRView: View {
                     .frame(width: 240, height: 240)
                     .padding(16)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                    // an edge, so the white card shows on Light's white page (audit 2026-12-10-6 L10)
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
 
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "eye.fill")
@@ -3278,8 +3351,8 @@ private struct ColdStorageKpubQRView: View {
 
         guard let outputImage = filter.outputImage else { return }
         let scaled = outputImage.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
-        let context = CIContext()
-        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return }
+        // the one shared context, never one per image (audit 2026-12-10-6 B3)
+        guard let cgImage = ByteModeQRCode.ciContext.createCGImage(scaled, from: scaled.extent) else { return }
         qrImage = UIImage(cgImage: cgImage)
     }
 }

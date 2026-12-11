@@ -50,12 +50,24 @@ enum CovenantReader {
     /// Worth keeping for `kind`.
     static func isLong(_ signatureScript: String) -> Bool { lengths.contains(signatureScript.utf8.count) }
 
-    static func kind(signatureScripts: [String], outputs: [String], payloadHex: String) -> ExplorerTxKind? {
+    /// `outputAmounts`, when given, is each output's amount in `outputs`' order.
+    static func kind(signatureScripts: [String], outputs: [String], outputAmounts: [UInt64] = [], payloadHex: String) -> ExplorerTxKind? {
         for script in signatureScripts where isLong(script) {
             guard let (tag, redeem) = lastPushes(script) else { continue }
             if let gift = KaspaGift(redeem: redeem), let entry = KaspaGift.entry(tag: tag) {
-                // the giver opening their own link took it back
-                let isHome = entry == .takeBack || outputs.contains { KaspaAddress(address: $0)?.payload == gift.sender }
+                // The giver opening their own link took it back: by its largest output, as
+                // `KaspaGiftManager.refresh` reads it, never any output, since whoever opens it picks
+                // the outputs and a speck sent to the giver read as "returned". With no amounts,
+                // only when every output goes to the giver (audit 2026-12-10-2 L8).
+                let paysGiver = { (address: String) in KaspaAddress(address: address)?.payload == gift.sender }
+                let wentHome: Bool
+                if outputAmounts.count == outputs.count, !outputs.isEmpty,
+                   let largest = zip(outputs, outputAmounts).max(by: { $0.1 < $1.1 }) {
+                    wentHome = paysGiver(largest.0)
+                } else {
+                    wentHome = !outputs.isEmpty && outputs.allSatisfy(paysGiver)
+                }
+                let isHome = entry == .takeBack || wentHome
                 return isHome ? .giftReturned : .giftOpened
             }
             if let move = WaitingPeriod.move(redeem: redeem, tag: tag, payloadHex: payloadHex) { return move }

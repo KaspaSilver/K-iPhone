@@ -56,7 +56,8 @@ struct ArcadeGameHomeView: View {
 
                 VStack(spacing: 14) {
                     ArcadeGameIcon(game: game, size: 40)
-                        .foregroundColor(.white)
+                        // black on the accent, in Light and Dark (audit 2026-12-10-6 UI3)
+                        .foregroundColor(.black)
                         .frame(width: 84, height: 84)
                         .background(RoundedRectangle(cornerRadius: 22).fill(Color.accentColor))
                     Text(LocalizedStringKey(game.detail))
@@ -128,8 +129,16 @@ struct ArcadeGameHomeView: View {
                 CycleCapsuleButton(options: ChessLeaderboardPeriod.allCases, selection: $period,
                                    title: { $0.cycleTitle }, hint: "Switches the leaderboard period")
             }
-            if rows.isEmpty {
-                Text(boards.serverUnreachable(game)
+            if rows.isEmpty, boards.isLoading(game) {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 20)
+            } else if rows.isEmpty {
+                // With no indexer set the service never asks, so it never says unreachable:
+                // that is not "no scores" either (audit 2026-12-10-3 L13).
+                let noIndexer = PublicChatService.indexerBaseURL(forChannel: ArcadeStamp.channel)
+                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                Text(noIndexer || boards.serverUnreachable(game)
                      ? "The leaderboard couldn't be loaded. Pull down to try again."
                      : "No scores yet. Be the first.")
                     .font(.subheadline)

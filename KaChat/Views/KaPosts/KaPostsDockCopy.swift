@@ -47,6 +47,23 @@ struct KaPostsDockCopy: View {
     @ObservedObject private var backupStatus = AccountBackupStatus.shared
     @ObservedObject private var notifCenter = KaPostsNotificationCenter.shared
     @ObservedObject private var globalNotifCenter = GlobalNotificationCenter.shared
+    /// The Chats and Wallet badges' numbers as last drawn. Their services aren't observed here (they publish far more
+    /// than the badges change), so a change to them sets this, which redraws the copy (audit 2026-12-10 L5).
+    @State private var counts = BadgeCounts()
+
+    private struct BadgeCounts: Equatable {
+        var chats = 0
+        var wallet = 0
+    }
+
+    /// Anything that can move the Chats or Wallet badge, a moment after it settles.
+    @MainActor private static let countChanges: AnyPublisher<Void, Never> = Publishers.Merge3(
+        ChatService.shared.$conversations.map { _ in () },
+        GroupChatService.shared.objectWillChange.map { _ in () },
+        KachatExpiredNamesModel.shared.$expired.map { _ in () }
+    )
+    .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
+    .eraseToAnyPublisher()
 
     /// The capsule's height, matching the system dock.
     static let height: CGFloat = 62
@@ -60,6 +77,13 @@ struct KaPostsDockCopy: View {
         .padding(4)
         .frame(height: Self.height)
         .background(dockBackground)
+        .onAppear { refreshCounts() }
+        .onReceive(Self.countChanges) { _ in refreshCounts() }
+    }
+
+    private func refreshCounts() {
+        let now = BadgeCounts(chats: AppTabBadge.unreadCount(for: .chats), wallet: AppTabBadge.unreadCount(for: .wallet))
+        if now != counts { counts = now }
     }
 
     @ViewBuilder
@@ -69,7 +93,7 @@ struct KaPostsDockCopy: View {
         } else {
             Capsule()
                 .fill(.regularMaterial)
-                .overlay(Capsule().stroke(Color.white.opacity(0.12), lineWidth: 0.6))
+                .overlay(Capsule().stroke(KPalette.hairline, lineWidth: 0.6))
                 .shadow(color: .black.opacity(0.18), radius: 10, x: 0, y: 4)
         }
     }
@@ -149,7 +173,8 @@ struct KaPostsDockCopy: View {
 
     /// The real dock's badges (`AppTabBadge`); an empty label is its dot.
     private func badgeText(for tab: AppTab) -> String? {
-        AppTabBadge.dockLabel(for: tab)
+        _ = counts  // read, so a change to the counts redraws the badges
+        return AppTabBadge.dockLabel(for: tab)
     }
 
     private func accessibilityBadge(for tab: AppTab) -> Text {

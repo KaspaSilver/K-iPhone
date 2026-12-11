@@ -407,7 +407,7 @@ struct TokenManageView: View {
             .background(
                 Circle()
                     .fill(.regularMaterial)
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                    .overlay(Circle().stroke(KPalette.hairline, lineWidth: 0.8))
                     .shadow(color: Color.black.opacity(0.12), radius: 10, x: 0, y: 5)
             )
         }
@@ -446,7 +446,8 @@ struct TokenManageView: View {
         isDiscovering = true
         discoveryChecking = 0
         discoveryFound = 0
-        let found = await tokens.discoverHoldings(of: token) { checking, soFar in
+        // asked for here: every address and 20 past the last (audit 2026-12-10-6, privacy)
+        let found = await tokens.discoverHoldings(of: token, userAsked: true) { checking, soFar in
             discoveryChecking = checking
             discoveryFound = soFar
         }
@@ -579,7 +580,7 @@ struct TokenAddressVisibilityView: View {
             Button {
                 page = max(0, page - 1)
             } label: {
-                Image(systemName: "chevron.left")
+                Image(systemName: "chevron.backward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -593,7 +594,7 @@ struct TokenAddressVisibilityView: View {
             Button {
                 page += 1
             } label: {
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.headline)
                     .frame(width: 44, height: 36)
             }
@@ -1105,7 +1106,7 @@ struct TrestlyConnectSheet: View {
                     .fill(.regularMaterial)
                     .overlay(
                         RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(selected ? Color.accentColor : Color.white.opacity(0.18), lineWidth: selected ? 1.5 : 0.8)
+                            .stroke(selected ? Color.accentColor : KPalette.hairline, lineWidth: selected ? 1.5 : 0.8)
                     )
             )
             .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -1270,7 +1271,8 @@ struct TrestlyWebView: UIViewRepresentable {
             }
             decisionHandler(.cancel)
             if navigationAction.navigationType == .linkActivated, let url, url.scheme == "https" {
-                UIApplication.shared.open(url)
+                // a kasshi.io link opens Kasshi in K (audit 2026-12-10-7 Links)
+                if !MainActor.assumeIsolated({ KasshiRoute.open(url) }) { UIApplication.shared.open(url) }
             }
         }
 
@@ -1281,16 +1283,44 @@ struct TrestlyWebView: UIViewRepresentable {
                 if isTrestly(url) {
                     webView.load(URLRequest(url: url))
                 } else if url.scheme == "https" {
-                    UIApplication.shared.open(url)
+                    // a kasshi.io link opens Kasshi in K (audit 2026-12-10-7 Links)
+                    if !MainActor.assumeIsolated({ KasshiRoute.open(url) }) { UIApplication.shared.open(url) }
                 }
             }
             return nil
         }
 
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { isLoading = true }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { isLoading = false }
-        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { isLoading = false }
-        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { isLoading = false }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            isLoading = false
+            WebPageFailureView.hide(in: webView)
+        }
+        // A failed page says so, with Try Again, not left blank (audit 2026-12-10-3 L13).
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            isLoading = false
+            WebPageFailureView.show(in: webView, error: error, url: webView.url)
+        }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            isLoading = false
+            WebPageFailureView.show(in: webView, error: error, url: webView.url)
+        }
+
+        // The page's own alert(), confirm() and prompt() (audit 2026-12-10-3 L13).
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            WebPageDialogs.alert(message, frame: frame, from: webView, completion: completionHandler)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            WebPageDialogs.confirm(message, frame: frame, from: webView, completion: completionHandler)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                     defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                     completionHandler: @escaping (String?) -> Void) {
+            WebPageDialogs.prompt(prompt, defaultText: defaultText, frame: frame, from: webView, completion: completionHandler)
+        }
     }
 }
 

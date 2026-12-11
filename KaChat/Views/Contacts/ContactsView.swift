@@ -260,8 +260,13 @@ struct ChattingAddressManageView: View {
     @State private var optionsMenu = PanelMenu()
     @State private var showPublicKeySheet = false
     @State private var utxoLabels: [String: String] = [:]
+    /// The coin being renamed in its row (audit 2026-12-10-6 UI4: in place, never a pop-up).
     @State private var renamingUtxo: UTXO?
     @State private var renameUtxoText = ""
+    @FocusState private var utxoNameFocused: Bool
+    /// The coin whose rename field held the keyboard: only its losing focus ends a rename, so starting another coin's
+    /// (which takes the first field away) leaves the new one open (audit 2026-12-10-7).
+    @State private var utxoFocusKey: String?
 
     /// The wallet's own balance for this address (Manage Addresses shows the same number), so the
     /// card and Send don't sit at 0 while the UTXOs load; the UTXOs' sum only when it isn't known.
@@ -393,23 +398,15 @@ struct ChattingAddressManageView: View {
         .sheet(isPresented: $showPrivateKeySheet) {
             ChattingAddressPrivateKeyView(address: address)
         }
-        .alert(
-            "Rename UTXO",
-            isPresented: Binding(
-                get: { renamingUtxo != nil },
-                set: { if !$0 { renamingUtxo = nil } }
-            )
-        ) {
-            TextField("Name", text: $renameUtxoText)
-            Button("Save") {
-                if let renamingUtxo {
-                    WalletManager.shared.setSpendingUtxoLabel(address: address, outpointKey: outpointKey(renamingUtxo), label: renameUtxoText)
-                    utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: address)
-                }
-                renamingUtxo = nil
-            }
-            Button("Cancel", role: .cancel) {
-                renamingUtxo = nil
+        // a route elsewhere closes them, as Manage Addresses' address page (audit 2026-12-10-2 M6)
+        .closesOnRoute { showPublicKeySheet = false; showReceiveSheet = false; showSendSheet = false; showCompoundSheet = false; showPrivateKeySheet = false }
+        // the keyboard going away (Done, return, a tap elsewhere) ends a coin's rename
+        .onChange(of: utxoNameFocused) { focused in
+            if focused {
+                utxoFocusKey = renamingUtxo.map { outpointKey($0) }
+            } else if let held = utxoFocusKey {
+                utxoFocusKey = nil
+                if renamingUtxo.map({ outpointKey($0) }) == held { finishUtxoRename() }
             }
         }
         .task {
@@ -512,13 +509,27 @@ struct ChattingAddressManageView: View {
         }
     }
 
+    /// Saved once, when the rename ends (an empty name clears the label).
+    private func finishUtxoRename() {
+        guard let utxo = renamingUtxo else { return }
+        renamingUtxo = nil
+        WalletManager.shared.setSpendingUtxoLabel(address: address, outpointKey: outpointKey(utxo), label: renameUtxoText)
+        utxoLabels = WalletManager.shared.loadSpendingUtxoLabels(address: address)
+    }
+
     private func utxoRow(_ utxo: UTXO) -> some View {
-        HStack(spacing: 12) {
+        let isRenaming = renamingUtxo.map { outpointKey($0) } == outpointKey(utxo)
+        return HStack(spacing: 12) {
             Image(systemName: utxo.isCoinbase ? "cube.fill" : "circle.grid.2x2.fill")
                 .font(.title2)
                 .foregroundColor(.accentColor)
             VStack(alignment: .leading, spacing: 2) {
-                if let label = utxoLabels[outpointKey(utxo)], !label.isEmpty {
+                if isRenaming {
+                    InlineRenameField(placeholder: AppLocalization.string("Name"), draft: $renameUtxoText,
+                                      focused: $utxoNameFocused, font: .caption.weight(.bold)) {
+                        utxoNameFocused = false
+                    }
+                } else if let label = utxoLabels[outpointKey(utxo)], !label.isEmpty {
                     Text(label)
                         .font(.caption)
                         .fontWeight(.bold)
@@ -541,15 +552,27 @@ struct ChattingAddressManageView: View {
                     .foregroundColor(.secondary)
             }
             Button {
+                if isRenaming {
+                    utxoNameFocused = false
+                    // ended here too: a field that never took the keyboard has no focus to lose
+                    finishUtxoRename()
+                    return
+                }
+                // another coin's rename ends (and saves) first
+                finishUtxoRename()
                 renameUtxoText = utxoLabels[outpointKey(utxo)] ?? ""
                 renamingUtxo = utxo
+                // a turn later: the field doesn't exist yet on this tap
+                DispatchQueue.main.async { utxoNameFocused = true }
             } label: {
-                Image(systemName: "pencil")
+                Image(systemName: isRenaming ? "checkmark" : "pencil")
                     .foregroundColor(.accentColor)
                     .frame(width: 32, height: 32)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+            .accessibilityLabel(Text(isRenaming ? "Done" : "Rename"))
         }
         .padding(.vertical, 4)
     }
@@ -685,7 +708,7 @@ struct ChattingAddressManageView: View {
 
     private func openInExplorer(_ tx: KaspaFullTransactionResponse) {
         guard let url = settingsViewModel.settings.kaspaExplorer.txURL(for: tx.transactionId) else { return }
-        UIApplication.shared.open(url)
+        KaChatLinkRouter.openAnywhere(url)
     }
 }
 
@@ -787,10 +810,12 @@ private struct ChattingAddressPrivateKeyView: View {
             [["public.utf8-plain-text": value]],
             options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(30)]
         )
-        let copiedValue = value
+        // cleared only if nothing was copied since, judged by the change count: reading the clipboard
+        // would read what another app put there (audit 2026-12-10-4 L4)
+        let copiedChange = UIPasteboard.general.changeCount
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
-            if UIPasteboard.general.string == copiedValue {
-                UIPasteboard.general.string = ""
+            if UIPasteboard.general.changeCount == copiedChange {
+                UIPasteboard.general.items = []
             }
         }
     }
@@ -1044,6 +1069,9 @@ struct WithdrawKaspaView: View {
     @State private var source: SendSource = .chatting
     /// The From address's balance, loaded by the From step.
     @State private var sourceBalanceSompi: UInt64?
+    /// The From balance couldn't be read; Retry bumps the count to read again (audit 2026-12-10-4 L5).
+    @State private var sourceBalanceFailed = false
+    @State private var sourceBalanceRetry = 0
     /// A step slide in progress (`StepSlideState`).
     @State private var stepSlide = StepSlideState()
 
@@ -1086,6 +1114,15 @@ struct WithdrawKaspaView: View {
     /// The latest Max request: an older one finishing later (a speed tapped twice fast) is dropped.
     @State private var maxRequest = UUID()
     @State private var customExtraFeeSompi: UInt64?
+    /// A speed picked: it drops any custom fee, even when it's the speed already lit (audit 2026-12-10-4 M11).
+    private var feeTierBinding: Binding<WithdrawFeeTier> {
+        Binding(get: { feeTier }, set: { tier in
+            customExtraFeeSompi = nil
+            isEditingFee = false
+            feeTier = tier
+            if usedMax { setMaxAmount() }
+        })
+    }
     @State private var isEditingFee = false
     @State private var customFeeText = ""
 
@@ -1306,8 +1343,9 @@ struct WithdrawKaspaView: View {
                 if usedMax { setMaxAmount() }
             }
             // the From address's balance: the amount's Available and its check
-            .task(id: source) {
+            .task(id: "\(source)|\(sourceBalanceRetry)") {
                 sourceBalanceSompi = nil
+                sourceBalanceFailed = false
                 if let rule {
                     await WaitingPeriodManager.shared.refresh()
                     guard !Task.isCancelled else { return }
@@ -1318,14 +1356,15 @@ struct WithdrawKaspaView: View {
                 // A failed read says nothing about the balance: left unknown, not shown as 0; nor an empty answer only the
                 // REST API gave (audit 2026-12-08-6 L6)
                 guard let read = try? await NodePoolService.shared.getUtxosByAddressesSourced([address]), !Task.isCancelled,
-                      !(read.fromRest && read.utxos.isEmpty) else { return }
+                      !(read.fromRest && read.utxos.isEmpty) else {
+                    // said, with a retry, never a spinner for good (audit 2026-12-10-4 L5)
+                    if !Task.isCancelled { sourceBalanceFailed = true }
+                    return
+                }
                 sourceBalanceSompi = read.utxos.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
             }
-            .onChange(of: feeTier) { _ in
-                customExtraFeeSompi = nil
-                isEditingFee = false
-                if usedMax { setMaxAmount() }
-            }
+            // a speed is applied by `feeTierBinding`, never an onChange: picking the lit one drops a custom fee too
+            // (audit 2026-12-10-4 M11)
             .onChange(of: customExtraFeeSompi) { _ in
                 if usedMax { setMaxAmount() }
             }
@@ -1350,6 +1389,9 @@ struct WithdrawKaspaView: View {
                     return
                 }
                 isEstimatingFee = true
+                // a new estimate clears an old error, so a failed one shows its Try Again; never the note that a send
+                // may have gone out (audit 2026-12-10-4 L5)
+                if let old = errorMessage, !old.hasPrefix(SendOutcomeUnknownError.message) { errorMessage = nil }
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 guard !Task.isCancelled else { return }
                 if let rule {
@@ -1717,7 +1759,7 @@ struct WithdrawKaspaView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         KaspaGiftQR(link: gift.link)
-                        Text("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
+                        Text("You'll find it again in Wallet > Covenants > Kaspa Gifts.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -1786,12 +1828,24 @@ struct WithdrawKaspaView: View {
                             if let sourceBalanceSompi {
                                 Text(verbatim: "\(KaspaUnit.plain(sourceBalanceSompi)) \(KaspaUnit.symbol)")
                                     .font(.subheadline.monospacedDigit().weight(.semibold))
-                            } else {
+                            } else if !sourceBalanceFailed {
                                 ProgressView().controlSize(.small)
                             }
                         }
                         .padding(14)
                         .background(sendKaspaGlass(cornerRadius: 16))
+                        // a failed read says so, with a retry (audit 2026-12-10-4 L5)
+                        if sourceBalanceFailed {
+                            HStack(spacing: 10) {
+                                Text("No Kaspa node answered. Try again in a moment.")
+                                    .font(.footnote)
+                                    .foregroundColor(.orange)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Spacer(minLength: 0)
+                                Button("Retry") { sourceBalanceRetry += 1 }
+                                    .font(.footnote.weight(.semibold))
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -1867,7 +1921,7 @@ struct WithdrawKaspaView: View {
                         ProgressView().controlSize(.small)
                     }
                     if giftOutcomeUnknown {
-                        Text("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
+                        Text("You'll find it again in Wallet > Covenants > Kaspa Gifts.")
                             .font(.caption)
                             .foregroundColor(.secondary)
                             .multilineTextAlignment(.center)
@@ -1968,7 +2022,7 @@ struct WithdrawKaspaView: View {
                 }
 
                 if let rule {
-                    ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants."), WaitingPeriodText.length(rule)))
+                    ruleNote(String(format: AppLocalization.string("It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants."), WaitingPeriodText.length(rule)))
                 } else if isForInvites {
                     ruleNote(AppLocalization.string("It becomes invites for new people. Nobody can take it out again, and that goes for you too."))
                 } else if recipientIsFixed, fixedRecipient == .waitingPeriod {
@@ -1977,7 +2031,7 @@ struct WithdrawKaspaView: View {
 
                 // The only things that can still change: the fee and the coins it spends.
                 if rule == nil { SendFeeControls(
-                    feeTier: $feeTier,
+                    feeTier: feeTierBinding,
                     isEditingFee: $isEditingFee,
                     customFeeText: $customFeeText,
                     isEstimatingFee: isEstimatingFee,
@@ -1988,7 +2042,9 @@ struct WithdrawKaspaView: View {
                     showsCoinControl: !sourceIsQuantum,
                     coinControlSummary: coinControlSummary(manualUtxos),
                     onCoinControl: { showCoinControl = true },
-                    onEditFee: openFeeEditor
+                    onEditFee: openFeeEditor,
+                    // a custom fee lights no speed (audit 2026-12-10-4 M11)
+                    isCustomFee: customExtraFeeSompi != nil
                 ) }
 
                 if coinsLeftBehind > 0 {
@@ -2004,8 +2060,14 @@ struct WithdrawKaspaView: View {
                         .font(.footnote)
                         .foregroundColor(.red)
                         .multilineTextAlignment(.center)
-                    // A failed estimate holds the swipe: never for good.
-                    if errorMessage == nil {
+                    // A failed estimate holds the swipe: never for good, whatever other error shows (audit 2026-12-10-4 L5).
+                    if let feeError {
+                        if errorMessage != nil, feeError != errorMessage {
+                            Text(feeError)
+                                .font(.footnote)
+                                .foregroundColor(.red)
+                                .multilineTextAlignment(.center)
+                        }
                         Button("Try Again") { feeRefresh += 1 }
                             .font(.footnote.weight(.semibold))
                     }
@@ -2030,10 +2092,30 @@ struct WithdrawKaspaView: View {
         SendFeeEditorScreen(draft: $feeDraft, minimumSompi: normalFeeSompi,
                             onCancel: { go(to: .review) }) { typed in
             // never under the network's minimum
-            guard let normalFeeSompi else { return }
-            customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
-            go(to: .review)
+            guard normalFeeSompi != nil else { return }
+            // past 1 KAS it asks first; Cancel keeps the fee it had (audit 2026-12-10-6 MO4)
+            if typed > MessageFeeLimit.maxSompi {
+                pendingHighFee = typed
+                return
+            }
+            applyTypedFee(typed)
         }
+        .highFeeQuestion(isPresented: pendingHighFee != nil,
+                         note: AppLocalization.string("This is much more than the network needs."),
+                         onUse: {
+                             if let typed = pendingHighFee { applyTypedFee(typed) }
+                             pendingHighFee = nil
+                         },
+                         onCancel: { pendingHighFee = nil })
+    }
+
+    /// A typed fee past 1 KAS, waiting for "Use a High Fee?" (audit 2026-12-10-6 MO4).
+    @State private var pendingHighFee: UInt64?
+
+    private func applyTypedFee(_ typed: UInt64) {
+        guard let normalFeeSompi else { return }
+        customExtraFeeSompi = typed > normalFeeSompi ? typed - normalFeeSompi : 0
+        go(to: .review)
     }
 
     private func ruleNote(_ text: String) -> some View {
@@ -2320,6 +2402,13 @@ struct WithdrawKaspaView: View {
     private func commitCustomFee() {
         defer { isEditingFee = false }
         guard let normalFeeSompi, let totalSompi = KaspaUnit.sompi(fromUserText: customFeeText) else { return }
+        // past 1 KAS it asks first, on the fee editor, where the question is (audit 2026-12-10-6 MO4)
+        if totalSompi > MessageFeeLimit.maxSompi {
+            feeDraft = formatKasTrimmed(totalSompi)
+            go(to: .fee)
+            pendingHighFee = totalSompi
+            return
+        }
         customExtraFeeSompi = totalSompi > normalFeeSompi ? totalSompi - normalFeeSompi : 0
     }
 
@@ -2513,7 +2602,7 @@ struct WithdrawKaspaView: View {
                         // gone, nothing here is shown and nothing is closed: a newer panel may be up (audit 2026-12-08-5 M4)
                         if inlineChat, guardRef.cancelled {
                             if leavesChatTooLittle {
-                                onGiftNotice?(AppLocalization.string("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts."))
+                                onGiftNotice?(AppLocalization.string("You'll find it again in Wallet > Covenants > Kaspa Gifts."))
                             } else {
                                 onGiftLink?(sendingGift.link)
                             }
@@ -2543,7 +2632,7 @@ struct WithdrawKaspaView: View {
                     if inlineChat, guardRef.cancelled {
                         if let sendingGift, error is SendOutcomeUnknownError { KaspaGiftManager.shared.didLose(sendingGift) }
                         onGiftNotice?(error is SendOutcomeUnknownError
-                            ? SendOutcomeUnknownError.message + "\n" + AppLocalization.string("You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts.")
+                            ? SendOutcomeUnknownError.message + "\n" + AppLocalization.string("You'll find it again in Wallet > Covenants > Kaspa Gifts.")
                             : UserFacingError.message(for: error))
                         return
                     }
@@ -2731,7 +2820,7 @@ struct HelpGuidesSection: View {
                 }
                 Spacer()
                 if showsChevron {
-                    Image(systemName: "chevron.right")
+                    Image(systemName: "chevron.forward")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -2882,6 +2971,240 @@ final class WebPageReloader: ObservableObject {
     }
 }
 
+/// A web page's own `alert()` and `confirm()` for K's web views (audit 2026-12-10-3 L13: with no UI
+/// delegate they did nothing). These are the page's dialogs, so they are the system's alert, not
+/// K's panel, shown from the web view's own screen.
+/// - Each completion is called exactly once, as WebKit requires, or WebKit raises an exception K
+///   can't catch: a call-once box answers the default when the alert goes away without a tap, when
+///   `present` is refused, or when the web view's screen goes (audit 2026-12-10-4 U2).
+/// - Only the main frame of the site itself may show one, titled with the frame's own host as
+///   Safari does; an iframe is answered "cancel" with nothing shown. After 3 dialogs in 10 s the
+///   page's dialogs stop showing. `prompt()` is always refused: a page could ask for recovery words
+///   in K's look (audit 2026-12-10-4 U3).
+enum WebPageDialogs {
+    /// Calls the page's completion exactly once; the default if nothing else answered by the time
+    /// it goes away (audit 2026-12-10-4 U2).
+    final class Answer<Value> {
+        private var completion: ((Value) -> Void)?
+        private let fallback: Value
+
+        init(fallback: Value, _ completion: @escaping (Value) -> Void) {
+            self.fallback = fallback
+            self.completion = completion
+        }
+
+        func send(_ value: Value) {
+            guard let completion else { return }
+            self.completion = nil
+            completion(value)
+        }
+
+        func sendDefault() { send(fallback) }
+
+        deinit {
+            if let completion {
+                self.completion = nil
+                completion(fallback)
+            }
+        }
+    }
+
+    /// The alert, answering the default a moment after it leaves the screen untapped (a tap's
+    /// handler runs first, so it wins) (audit 2026-12-10-4 U2).
+    private final class PageAlertController: UIAlertController {
+        var onGone: (() -> Void)?
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            guard let onGone else { return }
+            self.onGone = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: onGone)
+        }
+    }
+
+    /// Recent dialogs of one page, for the 3-in-10-seconds limit (audit 2026-12-10-4 U3).
+    private final class PageDialogLog {
+        /// The site's origin (scheme, host, port) the count is for.
+        var origin: String?
+        var shown: [Date] = []
+        var blocked = false
+        /// The last dialog the page asked for, shown or not: a block lifts after 60 s with none, so a kept-alive
+        /// page (Kasshi) isn't silenced for good (audit 2026-12-10-6 R10).
+        var lastAsked: Date?
+    }
+    private static let blockQuietSeconds: TimeInterval = 60
+    private static var logKey: UInt8 = 0
+
+    @MainActor
+    static func alert(_ message: String, frame: WKFrameInfo, from webView: WKWebView,
+                      completion: @escaping () -> Void) {
+        let answer = Answer<Void>(fallback: ()) { _ in completion() }
+        guard let title = mayShow(frame, in: webView) else { answer.sendDefault(); return }
+        let alert = PageAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: AppLocalization.string("OK"), style: .default) { _ in answer.send(()) })
+        alert.onGone = { answer.sendDefault() }
+        present(alert, from: webView) { answer.sendDefault() }
+    }
+
+    @MainActor
+    static func confirm(_ message: String, frame: WKFrameInfo, from webView: WKWebView,
+                        completion: @escaping (Bool) -> Void) {
+        let answer = Answer<Bool>(fallback: false, completion)
+        guard let title = mayShow(frame, in: webView) else { answer.sendDefault(); return }
+        let alert = PageAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: AppLocalization.string("Cancel"), style: .cancel) { _ in answer.send(false) })
+        alert.addAction(UIAlertAction(title: AppLocalization.string("OK"), style: .default) { _ in answer.send(true) })
+        alert.onGone = { answer.sendDefault() }
+        present(alert, from: webView) { answer.sendDefault() }
+    }
+
+    /// Never shown: a page's text field in K's own alert could ask for anything, recovery words
+    /// included (audit 2026-12-10-4 U3).
+    @MainActor
+    static func prompt(_ message: String, defaultText: String?, frame: WKFrameInfo, from webView: WKWebView,
+                       completion: @escaping (String?) -> Void) {
+        completion(nil)
+    }
+
+    /// The title for a dialog `frame` may show (its own host), or nil when it may not: not the
+    /// main frame, not the site's own host, or the page is over its limit (audit 2026-12-10-4 U3).
+    @MainActor
+    private static func mayShow(_ frame: WKFrameInfo, in webView: WKWebView) -> String? {
+        guard frame.isMainFrame else { return nil }
+        let origin = frame.securityOrigin.host.lowercased()
+        guard !origin.isEmpty, let site = webView.url?.host?.lowercased(), origin == site else { return nil }
+        let log: PageDialogLog
+        if let saved = objc_getAssociatedObject(webView, &logKey) as? PageDialogLog {
+            log = saved
+        } else {
+            log = PageDialogLog()
+            objc_setAssociatedObject(webView, &logKey, log, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+        // Another site starts with a clean slate; the same site's pages share one count, so a page
+        // can't reset it by changing its hash or reloading (audit 2026-12-10-5 L1).
+        let securityOrigin = frame.securityOrigin
+        let pageOrigin = "\(securityOrigin.protocol.lowercased())://\(origin):\(securityOrigin.port)"
+        if log.origin != pageOrigin {
+            log.origin = pageOrigin
+            log.shown = []
+            log.blocked = false
+        }
+        let now = Date()
+        defer { log.lastAsked = now }
+        // quiet for a minute: the block lifts; every ask while blocked starts that minute over (R10)
+        if log.blocked, let last = log.lastAsked, now.timeIntervalSince(last) >= blockQuietSeconds {
+            log.blocked = false
+            log.shown = []
+        }
+        guard !log.blocked else { return nil }
+        log.shown = log.shown.filter { now.timeIntervalSince($0) < 10 }
+        if log.shown.count >= 3 {
+            log.blocked = true
+            return nil
+        }
+        log.shown.append(now)
+        return frame.securityOrigin.host
+    }
+
+    /// The top screen over the web view's own; `unavailable` when there's none, it's busy, or it
+    /// refused the alert (audit 2026-12-10-4 U2).
+    @MainActor
+    private static func present(_ alert: UIAlertController, from webView: WKWebView, unavailable: () -> Void) {
+        var responder: UIResponder? = webView
+        var host: UIViewController?
+        while let next = responder?.next {
+            if let controller = next as? UIViewController { host = controller; break }
+            responder = next
+        }
+        guard var top = host ?? webView.window?.rootViewController else { unavailable(); return }
+        while let presented = top.presentedViewController, !presented.isBeingDismissed { top = presented }
+        guard !top.isBeingDismissed, top.viewIfLoaded?.window != nil else { unavailable(); return }
+        top.present(alert, animated: true)
+        if alert.presentingViewController == nil { unavailable() }
+    }
+}
+
+/// The "couldn't reach the site" state over a web view whose page failed to load (audit
+/// 2026-12-10-3 L13: it stayed blank). A UIKit view inside the web view, so every screen that has
+/// one gets it without its own state. Try Again loads the page again.
+final class WebPageFailureView: UIView {
+    private let label = UILabel()
+    private let button = UIButton(type: .system)
+    private weak var webView: WKWebView?
+    private var retryURL: URL?
+
+    /// Shows the failure for `error`, unless it's only a cancelled or replaced load.
+    @MainActor
+    static func show(in webView: WKWebView, error: Error, url: URL?) {
+        let ns = error as NSError
+        // A load stopped for another (a tap, a redirect, a refused navigation) isn't a failure.
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
+        if ns.domain == "WebKitErrorDomain" && (ns.code == 102 || ns.code == 101) { return }
+        let view = webView.subviews.compactMap { $0 as? WebPageFailureView }.first ?? {
+            let made = WebPageFailureView(webView: webView)
+            made.translatesAutoresizingMaskIntoConstraints = false
+            webView.addSubview(made)
+            NSLayoutConstraint.activate([
+                made.leadingAnchor.constraint(equalTo: webView.leadingAnchor),
+                made.trailingAnchor.constraint(equalTo: webView.trailingAnchor),
+                made.topAnchor.constraint(equalTo: webView.topAnchor),
+                made.bottomAnchor.constraint(equalTo: webView.bottomAnchor),
+            ])
+            return made
+        }()
+        let failedURL = (ns.userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? url ?? webView.url
+        view.retryURL = failedURL
+        let host = failedURL?.host ?? ""
+        view.label.text = String(format: AppLocalization.string("Couldn't reach %@."), host)
+        view.button.setTitle(AppLocalization.string("Try Again"), for: .normal)
+        view.isHidden = false
+        webView.bringSubviewToFront(view)
+    }
+
+    /// The page loaded: the failure goes.
+    @MainActor
+    static func hide(in webView: WKWebView) {
+        webView.subviews.compactMap { $0 as? WebPageFailureView }.forEach { $0.isHidden = true }
+    }
+
+    private init(webView: WKWebView) {
+        self.webView = webView
+        super.init(frame: .zero)
+        backgroundColor = .systemBackground
+        label.numberOfLines = 0
+        label.textAlignment = .center
+        label.font = .preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.textColor = .secondaryLabel
+        button.titleLabel?.font = .preferredFont(forTextStyle: .headline)
+        button.titleLabel?.adjustsFontForContentSizeCategory = true
+        button.addTarget(self, action: #selector(retry), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [label, button])
+        stack.axis = .vertical
+        stack.spacing = 12
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 32),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -32),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc private func retry() {
+        guard let webView else { return }
+        isHidden = true
+        if let retryURL {
+            webView.load(URLRequest(url: retryURL))
+        } else {
+            webView.reload()
+        }
+    }
+}
+
 /// The top right of an in-app website: reload, showing a spinner while the page loads (still a
 /// button then, so a page stuck loading can be loaded again).
 struct WebPageRefreshButton: View {
@@ -2930,7 +3253,16 @@ struct InAppBrowserScreen: View {
     /// 2026-11-27): the site's connect then answers at once and its sign-in is signed with no
     /// second sheet (`KaChatSiteWallet.preConnect`). Cancel browses signed out.
     var signInFirst = false
+    /// Bumped by `KasshiSection` for every link it loads here, so the same link tapped again loads again (audit
+    /// 2026-12-10-7 Links).
+    var loadTick = 0
     let onClose: () -> Void
+
+    /// What `onChange` loads: the page, and the tick, so a repeated link counts.
+    private struct PageLoad: Equatable {
+        let url: URL
+        let tick: Int
+    }
 
     /// K's own sign-in sheet, up when the page opens (`signInFirst`).
     @State private var showSignIn = false
@@ -2993,6 +3325,8 @@ struct InAppBrowserScreen: View {
                         .background(Circle().fill(.regularMaterial))
                 }
                 .buttonStyle(.plain)
+                // icon only: a name for VoiceOver (audit 2026-12-10-6 L14)
+                .accessibilityLabel(Text("Close"))
                 Spacer()
                 Text(verbatim: headerHost)
                     .font(.subheadline.weight(.semibold))
@@ -3042,8 +3376,9 @@ struct InAppBrowserScreen: View {
         // closed for good when the web view goes (`InAppWebView.dismantleUIView`).
         .onAppear {
             siteWallet.reopen()
+            // kasshi.io itself only: another subdomain's own connect raises the usual Connect sheet (audit 2026-12-10-7)
             if signInFirst, !signInAsked, siteWallet.connection == nil,
-               KaChatSiteWallet.isAllowed(host: url.host) {
+               KaChatSiteWallet.signInHosts.contains(url.host?.lowercased() ?? "") {
                 signInAsked = true
                 // a moment after the screen is up, not in the same pass that builds it and the
                 // web view, so the Hub's close and the sheet's rise don't stall each other
@@ -3055,6 +3390,18 @@ struct InAppBrowserScreen: View {
                     showSignIn = true
                 }
             }
+        }
+        // a Kasshi link tapped while Kasshi is open (`KasshiSection`, same site): that page here. Signed in, it stays so;
+        // not yet, K asks which address again (owner, 2026-12-10)
+        .onChange(of: PageLoad(url: url, tick: loadTick)) { load in
+            let next = load.url
+            reloader.startURL = next
+            reloader.webView?.load(URLRequest(url: next))
+            guard signInFirst, siteWallet.connection == nil,
+                  KaChatSiteWallet.signInHosts.contains(next.host?.lowercased() ?? ""),
+                  !showSignIn, !signInWaiting, siteSheet == nil else { return }
+            siteWallet.startingNewPage()
+            showSignIn = true
         }
         .sheet(isPresented: $showSignIn, onDismiss: {
             // a request the page made while K's own sheet was up is shown now
@@ -3073,11 +3420,8 @@ struct InAppBrowserScreen: View {
                 showSignIn = false
             }, onDecline: { showSignIn = false })
         }
-        .alert("Couldn't Sign In", isPresented: Binding(get: { signInError != nil }, set: { if !$0 { signInError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(signInError ?? "")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4)
+        .panelNotice("Couldn't Sign In", $signInError)
         .onAppear { if powersDown { powerDownForBrowsing() } }
         .onDisappear { if powersDown { powerUpAfterBrowsing() } }
     }
@@ -3108,6 +3452,8 @@ private struct InAppWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         siteWallet?.attach(webView)
         webView.navigationDelegate = context.coordinator
+        // the page's alert(), confirm() and prompt() (audit 2026-12-10-3 L13)
+        webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = true
         context.coordinator.observe(webView)
         reloader?.webView = webView
@@ -3127,7 +3473,7 @@ private struct InAppWebView: UIViewRepresentable {
             forName: KaChatSiteWallet.handlerName, contentWorld: .page)
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate {
         fileprivate let parent: InAppWebView
         /// The site the browser was opened on, without a leading "www.".
         private let siteHost: String
@@ -3184,7 +3530,8 @@ private struct InAppWebView: UIViewRepresentable {
                     // keep throwing the person out to Safari.
                     let tapped = navigationAction.navigationType == .linkActivated || frame == nil
                     let firstLoad = webView.backForwardList.currentItem == nil
-                    if tapped || firstLoad {
+                    // a kasshi.io link opens Kasshi in K, never Safari (audit 2026-12-10-7 Links)
+                    if tapped || firstLoad, !MainActor.assumeIsolated({ KasshiRoute.open(target) }) {
                         UIApplication.shared.open(target)
                     }
                     decisionHandler(.cancel)
@@ -3204,16 +3551,37 @@ private struct InAppWebView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             parent.isLoading = false
+            WebPageFailureView.hide(in: webView)
             // signed in from K's own sheet before the page was there: tell the page now
             parent.siteWallet?.pageLoaded()
         }
 
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             parent.isLoading = false
+            // a page that stopped part way is said, not left blank (audit 2026-12-10-3 L13)
+            WebPageFailureView.show(in: webView, error: error, url: webView.url ?? parent.url)
         }
 
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
             parent.isLoading = false
+            WebPageFailureView.show(in: webView, error: error, url: webView.url ?? parent.url)
+        }
+
+        // The page's own dialogs (audit 2026-12-10-3 L13).
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            WebPageDialogs.alert(message, frame: frame, from: webView, completion: completionHandler)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            WebPageDialogs.confirm(message, frame: frame, from: webView, completion: completionHandler)
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String,
+                     defaultText: String?, initiatedByFrame frame: WKFrameInfo,
+                     completionHandler: @escaping (String?) -> Void) {
+            WebPageDialogs.prompt(prompt, defaultText: defaultText, frame: frame, from: webView, completion: completionHandler)
         }
     }
 }

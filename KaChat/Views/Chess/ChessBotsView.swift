@@ -77,7 +77,7 @@ struct ChessBotsView: View {
                 }
             }
             Spacer(minLength: 0)
-            Image(systemName: unlocked ? "chevron.right" : "lock.fill")
+            Image(systemName: unlocked ? "chevron.forward" : "lock.fill")
                 .font(.subheadline.weight(.semibold))
                 .foregroundColor(.secondary)
         }
@@ -174,7 +174,8 @@ struct ChessBotDetailView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Color.accentColor)
-                    .foregroundColor(.white)
+                    // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                    .foregroundColor(.black)
                     .clipShape(RoundedRectangle(cornerRadius: 16))
             }
             .buttonStyle(.plain)

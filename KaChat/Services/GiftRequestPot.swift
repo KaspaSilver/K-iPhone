@@ -518,7 +518,8 @@ enum GiftRequestAsker {
             setPending(Pending(account: me, owner: request.link.address, message: request.message, since: since, sentTxId: id,
                                triedTxIds: tried), for: me)
             do {
-                _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+                // never into a node's orphan pool (audit 2026-12-10-2 L7)
+                _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)
             } catch {
                 if ChatService.shared.acceptedTransactionId(from: error) == nil {
                     // A lost answer isn't a lost race (audit 2026-12-05-2 M5): the pot says whether ours went in.
@@ -692,8 +693,6 @@ final class GiftRequestManager: ObservableObject {
         var factsChecked: Bool? = nil
 
         var isWaiting: Bool { answer == .waiting }
-        var isIgnored: Bool { answer == .ignored }
-        var isGifted: Bool { if case .gifted = answer { return true } else { return false } }
     }
 
     private struct Saved: Codable {
@@ -749,14 +748,6 @@ final class GiftRequestManager: ObservableObject {
     var pot: GiftRequestPot? { WalletManager.shared.currentWallet.flatMap { GiftRequestPot(ownerAddress: $0.publicAddress) } }
     var link: GiftAskLink? { WalletManager.shared.currentWallet.map { GiftAskLink(address: $0.publicAddress) } }
     var waiting: [Request] { requests.filter(\.isWaiting) }
-    var gifted: [Request] { requests.filter(\.isGifted) }
-    var ignored: [Request] { requests.filter(\.isIgnored) }
-    var giftedSompi: UInt64 {
-        requests.reduce(0) { sum, request in
-            if case .gifted(let sompi, _) = request.answer { return sum.addingSaturated(sompi) }
-            return sum
-        }
-    }
 
     /// This account's requests for a view's body: never loads (publishing during a view update, audit 2026-12-07-4 L7);
     /// before `load()` has run for the account, what's saved, read once, and the load is put off to after the update.
@@ -804,8 +795,24 @@ final class GiftRequestManager: ObservableObject {
         GiftRequestCards.shared.note(requests)
     }
 
+    /// Pot transactions this account's key didn't open, newest 2,000 (audit 2026-12-10-2 L11).
+    private var unopenableOwner: String?
+    private var unopenable: Set<String> = []
+    private var unopenableOrder: [String] = []
+
+    private func noteUnopenable(_ id: String) {
+        guard unopenable.insert(id).inserted else { return }
+        unopenableOrder.append(id)
+        if unopenableOrder.count > 2_000 {
+            unopenable.remove(unopenableOrder.removeFirst())
+        }
+    }
+
     func reset() {
         account = nil
+        unopenableOwner = nil
+        unopenable = []
+        unopenableOrder = []
         requests = []
         deleted = []
         deletedSet = []
@@ -880,8 +887,15 @@ final class GiftRequestManager: ObservableObject {
         }
     }
 
-    /// Reads of a request a push named, by its transaction id: one at a time per request.
-    private var following: [String: Task<Bool, Never>] = [:]
+    /// Requests pushes named that aren't read yet, and who waits for each: one shared loop reads the pot for all of them,
+    /// never one per request (audit 2026-12-10-6 B7).
+    private var followPending: Set<String> = []
+    private var followWaiters: [String: [CheckedContinuation<Bool, Never>]] = [:]
+    private var followLoop: Task<Void, Never>?
+    private var followSleep: Task<Void, Never>?
+    private var followStep = 0
+    private var followAccount: String?
+    private static let followWaits: [UInt64] = [0, 3, 5, 8, 15, 30, 60, 120]
 
     /// Whether the request `txId` is read (listed, or deleted here).
     func knows(_ txId: String) -> Bool {
@@ -893,6 +907,7 @@ final class GiftRequestManager: ObservableObject {
     /// tapping it did nothing, and the request showed only after K was restarted). The push comes once the request is
     /// accepted, and the Kaspa REST API often lists it seconds later, so a single read right then found nothing and
     /// the next one was two minutes off. Reads again after 3, 5, 8, 15, 30, 60 and 120 seconds, stopping once it's in.
+    /// A new push starts the schedule over, at once, for every request still waiting.
     @discardableResult
     func follow(txId: String?) async -> Bool {
         guard let id = txId?.lowercased(), !id.isEmpty else {
@@ -900,22 +915,60 @@ final class GiftRequestManager: ObservableObject {
             return false
         }
         if knows(id) { return true }
-        if let task = following[id] { return await task.value }
         let account = WalletManager.shared.currentWallet?.publicAddress.lowercased()
-        let task = Task { @MainActor () -> Bool in
-            for wait in [0, 3, 5, 8, 15, 30, 60, 120] as [UInt64] {
-                if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
-                guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == account else { return false }
-                await self.refresh(force: true, scansGifts: false)
-                if self.knows(id) { return true }
-            }
-            AppLog.log("[GiftRequests] a pushed request was never found in the pot's history")
-            return false
+        if followAccount != account {
+            finishAllFollows(false)
+            followAccount = account
         }
-        following[id] = task
-        let found = await task.value
-        following[id] = nil
-        return found
+        if followPending.insert(id).inserted {
+            followStep = 0
+            // a read waiting out a long gap starts over now
+            followSleep?.cancel()
+        }
+        startFollowLoop()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            followWaiters[id, default: []].append(continuation)
+        }
+    }
+
+    private func startFollowLoop() {
+        guard followLoop == nil else { return }
+        followLoop = Task { @MainActor [weak self] in
+            while let self, !self.followPending.isEmpty {
+                let step = self.followStep
+                guard step < Self.followWaits.count else {
+                    AppLog.log("[GiftRequests] %d pushed requests were never found in the pot's history", self.followPending.count)
+                    self.finishAllFollows(false)
+                    break
+                }
+                let wait = Self.followWaits[step]
+                if wait > 0 {
+                    let sleeper = Task { _ = try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+                    self.followSleep = sleeper
+                    await sleeper.value
+                    self.followSleep = nil
+                }
+                guard WalletManager.shared.currentWallet?.publicAddress.lowercased() == self.followAccount else {
+                    self.finishAllFollows(false)
+                    break
+                }
+                await self.refresh(force: true, scansGifts: false)
+                for id in self.followPending where self.knows(id) { self.finishFollow(id, true) }
+                // a new request meanwhile reset the schedule: this read was its first
+                self.followStep = (self.followStep == step ? step : 0) + 1
+            }
+            self?.followLoop = nil
+        }
+    }
+
+    private func finishFollow(_ id: String, _ found: Bool) {
+        followPending.remove(id)
+        let waiters = followWaiters.removeValue(forKey: id) ?? []
+        for waiter in waiters { waiter.resume(returning: found) }
+    }
+
+    private func finishAllFollows(_ found: Bool) {
+        for id in followPending.union(followWaiters.keys) { finishFollow(id, found) }
     }
 
     /// A tapped request's notification: waits for `follow` to find it, at most `seconds`, so its chat can open. The
@@ -993,14 +1046,40 @@ final class GiftRequestManager: ObservableObject {
             lastRefresh = Date()
             if let latest = history.transactions.compactMap({ $0.blockTime }).max(), latest > (readThrough ?? 0) { readThrough = latest }
         }
-        for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId) && !deletedSet.contains(tx.transactionId) {
+        // Opened off the main actor, a hundred at a time, and what didn't open (spam, another network) isn't opened again
+        // (audit 2026-12-10-2 L11).
+        if unopenableOwner != owner {
+            unopenableOwner = owner
+            unopenable = []
+            unopenableOrder = []
+        }
+        var asks: [KaspaFullTransactionResponse] = []
+        for tx in history.transactions where history.complete && tx.isAccepted != false && !known.contains(tx.transactionId)
+            && !deletedSet.contains(tx.transactionId) && !unopenable.contains(tx.transactionId) {
             guard let input = (tx.inputs ?? []).first(where: { $0.previousOutpointAddress?.lowercased() == address }),
-                  GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask,
-                  let note = GiftRequestNote.open(payloadHex: tx.payload ?? "", privateKey: key, pot: address),
-                  note.a != owner else { continue }
-            let at = Self.when(tx)
-            found.append(Request(id: tx.transactionId, address: note.a, message: note.m, mark: note.d, at: at))
-            known.insert(tx.transactionId)
+                  GiftRequestPot.entry(signatureScriptHex: input.signatureScript ?? "") == .ask else { continue }
+            asks.append(tx)
+        }
+        var start = 0
+        while start < asks.count {
+            let chunk = Array(asks[start..<min(start + 100, asks.count)])
+            start += chunk.count
+            let payloads = chunk.map { $0.payload ?? "" }
+            let potAddress = address
+            let notes = await Task.detached(priority: .userInitiated) {
+                payloads.map { GiftRequestNote.open(payloadHex: $0, privateKey: key, pot: potAddress) }
+            }.value
+            guard owner == account else { return }
+            for (tx, note) in zip(chunk, notes) {
+                guard let note else {
+                    noteUnopenable(tx.transactionId)
+                    continue
+                }
+                guard note.a != owner, !known.contains(tx.transactionId) else { continue }
+                let at = Self.when(tx)
+                found.append(Request(id: tx.transactionId, address: note.a, message: note.m, mark: note.d, at: at))
+                known.insert(tx.transactionId)
+            }
         }
         await fillGiftAmounts(owner: owner)
         // anything slow before rows are added re-checks the account (audit 2026-12-05-2 M8)
@@ -1113,7 +1192,8 @@ final class GiftRequestManager: ObservableObject {
         // and never a lone coin into one coin, whatever the steps down above left (M2)
         guard let transaction, owner == account, !(redo.count == 1 && parts == 1) else { return }
         AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
-        if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)) != nil, parts > 1 {
+        // never into a node's orphan pool (audit 2026-12-10-2 L7)
+        if (try? await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false)) != nil, parts > 1 {
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: splitKey)
         }
     }
@@ -1278,12 +1358,6 @@ final class GiftRequestManager: ObservableObject {
         save()
     }
 
-    func clearIgnored() {
-        for request in ignored where deletedSet.insert(request.id).inserted { deleted.append(request.id) }
-        requests.removeAll(where: \.isIgnored)
-        save()
-    }
-
     /// Everything in the pot to the Chatting Address, 40 coins a transaction (audit 2026-12-05-2 L3): the link stops
     /// taking requests. What's left is read again after, never assumed.
     func takeOut() async throws {
@@ -1316,7 +1390,10 @@ final class GiftRequestManager: ObservableObject {
             let transaction = try pot.takeOut(coins: coins, to: owner, privateKey: key)
             AddressActivityNotifier.shared.markOwnTransaction(KasiaTransactionBuilder.computeTransactionId(transaction))
             do {
-                _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false)
+                // Take Out: Kaspa leaves the pot, so an unknown outcome remembers its coins; never an orphan
+                // (audit 2026-12-10-2 L7)
+                _ = try await NodePoolService.shared.submitTransaction(transaction, allowOrphan: false, escalateOrphan: false,
+                                                                      marksUnknownOutcome: true)
             } catch {
                 guard ChatService.shared.acceptedTransactionId(from: error) != nil else { throw error }
             }

@@ -73,6 +73,8 @@ final class AddressBookManager: ObservableObject {
         guard let wallet, !wallet.isEmpty else {
             entries = []
             deleted = [:]
+            unreadableEntries = []
+            unreadableTombstones = []
             rebuildIndex()
             // signed out: the last account's assigned photos must not keep showing
             // (audit 2026-11-24 #17)
@@ -81,10 +83,13 @@ final class AddressBookManager: ObservableObject {
             photoVersion &+= 1
             return
         }
-        let stored = defaults.data(forKey: Self.entriesKeyPrefix + wallet)
-            .flatMap { try? JSONDecoder().decode([AddressBookEntry].self, from: $0) } ?? []
-        let tombstones = defaults.data(forKey: Self.deletedKeyPrefix + wallet)
-            .flatMap { try? JSONDecoder().decode([AddressBookTombstone].self, from: $0) } ?? []
+        // One entry at a time: what this build can't read is kept and written back, never dropped (audit 2026-12-10-4 M1)
+        let savedEntries = SavedList.load(AddressBookEntry.self, key: Self.entriesKeyPrefix + wallet, defaults: defaults)
+        let savedTombstones = SavedList.load(AddressBookTombstone.self, key: Self.deletedKeyPrefix + wallet, defaults: defaults)
+        unreadableEntries = savedEntries?.unreadable ?? []
+        unreadableTombstones = savedTombstones?.unreadable ?? []
+        let stored = savedEntries?.items ?? []
+        let tombstones = savedTombstones?.items ?? []
         deleted = Dictionary(tombstones.map { (Self.normalize($0.address), $0.deletedAt) }, uniquingKeysWith: max)
         entries = Self.sorted(stored)
         rebuildIndex()
@@ -155,6 +160,9 @@ final class AddressBookManager: ObservableObject {
         let wallet = Self.normalize(walletAddress)
         defaults.removeObject(forKey: Self.entriesKeyPrefix + wallet)
         defaults.removeObject(forKey: Self.deletedKeyPrefix + wallet)
+        // and the copies set aside unreadable (audit 2026-12-10-5 L3)
+        defaults.removeObject(forKey: Self.entriesKeyPrefix + wallet + "_unreadable")
+        defaults.removeObject(forKey: Self.deletedKeyPrefix + wallet + "_unreadable")
         if let directory = Self.photosDirectory(wallet: wallet) {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -324,15 +332,15 @@ final class AddressBookManager: ObservableObject {
                 continue
             }
             let key = Self.entriesKeyPrefix + wallet
-            guard var stored = defaults.data(forKey: key)
-                .flatMap({ try? JSONDecoder().decode([AddressBookEntry].self, from: $0) }) else { continue }
+            guard let saved = defaults.data(forKey: key).flatMap({ SavedList.decodeEach(AddressBookEntry.self, from: $0) }) else { continue }
+            var stored = saved.items
             let dir = Self.photosDirectory(wallet: wallet)
             for i in stored.indices {
                 if let dir, FileManager.default.fileExists(atPath: dir.appendingPathComponent(Self.photoFileName(stored[i].address)).path) {
                     stored[i].updatedAt = now
                 }
             }
-            if let data = try? JSONEncoder().encode(stored) { defaults.set(data, forKey: key) }
+            SavedList.save(stored, keeping: saved.unreadable, key: key, defaults: defaults)
         }
         if let root = Self.photosRoot { try? FileManager.default.removeItem(at: root) }
         photoCache.removeAllObjects()
@@ -640,13 +648,13 @@ final class AddressBookManager: ObservableObject {
         NextcloudService.shared.noteContactActivity()
     }
 
+    /// Saved entries and tombstones of this wallet this build couldn't read, kept as they were (audit 2026-12-10-4 M1).
+    private var unreadableEntries: [Data] = []
+    private var unreadableTombstones: [Data] = []
+
     private func persist() {
         guard let walletAddress else { return }
-        if let data = try? JSONEncoder().encode(entries) {
-            defaults.set(data, forKey: Self.entriesKeyPrefix + walletAddress)
-        }
-        if let data = try? JSONEncoder().encode(archiveTombstones) {
-            defaults.set(data, forKey: Self.deletedKeyPrefix + walletAddress)
-        }
+        SavedList.save(entries, keeping: unreadableEntries, key: Self.entriesKeyPrefix + walletAddress, defaults: defaults)
+        SavedList.save(archiveTombstones, keeping: unreadableTombstones, key: Self.deletedKeyPrefix + walletAddress, defaults: defaults)
     }
 }

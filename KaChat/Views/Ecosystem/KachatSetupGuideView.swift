@@ -215,7 +215,8 @@ struct KNSWizardBottomBar: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
                     .background(Color.accentColor)
-                    .foregroundColor(.white)
+                    // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                    .foregroundColor(.black)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)

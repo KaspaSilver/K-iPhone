@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import UIKit
 
 /// Unified node pool service that integrates all POOLS_v2 components
 /// This is the main entry point for the node pool system
@@ -48,6 +49,10 @@ final class NodePoolService: ObservableObject {
     /// True while public wss nodes stand in for gRPC nodes that don't answer
     /// (`evaluatePublicFallback`).
     @Published private(set) var usingPublicFallback = false
+    /// A pinned node saved in Settings that this build can't use (an address `Endpoint(url:)` no longer takes, such as a
+    /// ws:// node on a public host): its log label, shown in Connection Status instead of being ignored with nothing
+    /// said (audit 2026-12-10-5 M13). Nil when the pin is used or there is none.
+    @Published private(set) var unusablePinnedNode: String?
     /// Off when the user pinned a node of their own: "Connected only to this node" holds. On for
     /// the default node and Automatic Scan.
     private var publicFallbackAllowed = true
@@ -182,6 +187,17 @@ final class NodePoolService: ObservableObject {
         self.networkType = network
         AppLog.log("[NodePool] Initializing for %@", network.displayName)
 
+        // A quick reply, a background refresh or a push wake can be the first connect: launched in
+        // the background, nothing but the connect itself runs (no profiler, stats loop, fallback
+        // watch or block stream) until `enterForeground` lifts the pause (audit 2026-12-10-2 M9).
+        let launchedInBackground = UIApplication.shared.applicationState == .background
+        if launchedInBackground {
+            discoveryPauseReasons.insert(.background)
+            // Left nil so the resume runs the quickBoot skipped here.
+            discoveryPausedAt = nil
+            AppLog.log("[NodePool] Launched in the background: discovery paused until the foreground")
+        }
+
         // Fresh session, fresh verdict window - persisted records may carry failure timestamps
         // from a launch minutes ago on some other network.
         await resetBlockedNetworkDetection(reason: "initialize")
@@ -199,6 +215,7 @@ final class NodePoolService: ObservableObject {
         // discovery/quickBoot work starts, so nothing else gets a chance to upsert.
         let trustedAddress = AppSettings.load().trustedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         let trustedEndpoint = trustedAddress.isEmpty ? nil : Endpoint(url: trustedAddress)
+        noteUnusablePin(trustedAddress, parsed: trustedEndpoint)
         publicFallbackAllowed = Self.allowsPublicFallback(pinned: trustedAddress)
         publicFallbackSince = nil
         usingPublicFallback = false
@@ -260,11 +277,19 @@ final class NodePoolService: ObservableObject {
             .receive(on: DispatchQueue.main)
             .assign(to: &$primaryEndpoint)
 
+        if launchedInBackground {
+            subscriptionManager?.setBlockAddedSuspended(true)
+        }
+
         // Start epoch monitoring
         epochMonitor.start()
 
-        // Start profiler
-        await profiler?.start(network: network)
+        // Start profiler (not in a background launch: `resumeDiscovery` starts it; audit 2026-12-10-2 M9)
+        if launchedInBackground {
+            await profiler?.setNetwork(network)
+        } else {
+            await profiler?.start(network: network)
+        }
 
         // If we have cached active nodes, mark as ready BEFORE quickBoot
         // This allows subscription to start immediately
@@ -276,11 +301,14 @@ final class NodePoolService: ObservableObject {
             await updatePoolStats()
             AppLog.log("[NodePool] Ready with cached nodes - quickBoot will run in background")
 
-            // Run quickBoot in background to refresh/expand pool
-            quickBootTask = Task {
-                await self.profiler?.quickBoot()
-                await self.updatePoolStats()
-                AppLog.log("[NodePool] Background quickBoot complete")
+            // Run quickBoot in background to refresh/expand pool. Not in a background launch,
+            // where the cached nodes are enough to connect; the resume runs it (audit 2026-12-10-2 M9).
+            if !discoveryPauseReasons.contains(.background) {
+                quickBootTask = Task {
+                    await self.profiler?.quickBoot()
+                    await self.updatePoolStats()
+                    AppLog.log("[NodePool] Background quickBoot complete")
+                }
             }
         } else if let trustedEndpoint {
             // Trusted mode with no cached active state (first pin, or a fresh install
@@ -316,9 +344,25 @@ final class NodePoolService: ObservableObject {
             isReady = true
         }
 
-        // Start periodic stats update
-        startPeriodicStatsUpdate()
-        startPublicFallbackWatch()
+        // Start periodic stats update. The phase is read again here: `enterForeground` /
+        // `enterBackground` do nothing on a pool that isn't initialized yet, so a change while this
+        // ran is applied now (audit 2026-12-10-2 M9).
+        let backgroundNow = UIApplication.shared.applicationState == .background
+        if backgroundNow {
+            if !discoveryPauseReasons.contains(.background) {
+                subscriptionManager?.setBlockAddedSuspended(true)
+                await pauseDiscovery(for: .background)
+                await subscriptionManager?.applyBlockAddedSuspension()
+            }
+        } else if discoveryPauseReasons.contains(.background) {
+            subscriptionManager?.setBlockAddedSuspended(false)
+            await resumeDiscovery(for: .background)
+            await subscriptionManager?.applyBlockAddedSuspension()
+            startPublicFallbackWatch()
+        } else {
+            startPeriodicStatsUpdate()
+            startPublicFallbackWatch()
+        }
 
         AppLog.log("[NodePool] Initialization complete")
     }
@@ -336,6 +380,8 @@ final class NodePoolService: ObservableObject {
         // Stop periodic stats update
         statsUpdateTask?.cancel()
         statsUpdateTask = nil
+        trailingStatsUpdateTask?.cancel()
+        trailingStatsUpdateTask = nil
         stopPublicFallbackWatch()
 
         // Stop profiler
@@ -597,35 +643,60 @@ final class NodePoolService: ObservableObject {
         try await readUtxos(addresses, allowRestFallback: true)
     }
 
+    /// A coin read asks at most this many nodes, within this long in all, before the REST API (audit 2026-12-10-3 M14:
+    /// every active node and five more, one after another, took 85 s to over 4 minutes on bad Wi-Fi).
+    private static let utxoReadMaxNodes = 3
+    private static let utxoReadDeadline: TimeInterval = 20
+    /// A node not yet connected is only dialled with this much of the deadline left (its connect takes up to 5 s).
+    private static let utxoReadConnectReserve: TimeInterval = 6
+
     private func readUtxos(_ addresses: [String], allowRestFallback: Bool) async throws -> (utxos: [UTXO], fromRest: Bool) {
         let op: OperationClass = .getUtxosByAddress
-        let activeCandidates = await registry.records(inState: .active)
-            .filter { $0.canHandle(op) }
-            .sorted { $0.rankingLatencyMs < $1.rankingLatencyMs }
-            .map(\.endpoint)
+        let deadline = Date().addingTimeInterval(Self.utxoReadDeadline)
+        var orderedEndpoints: [Endpoint] = []
+        // offline, no node can answer: straight to the REST fallback (M14)
+        if epochMonitor.isOnline {
+            let activeCandidates = await registry.records(inState: .active)
+                .filter { $0.canHandle(op) }
+                .sorted { $0.rankingLatencyMs < $1.rankingLatencyMs }
+                .map(\.endpoint)
 
-        var orderedEndpoints = activeCandidates
-        if orderedEndpoints.isEmpty {
-            orderedEndpoints = await endpointsForRequest(op: op, count: 5)
+            orderedEndpoints = activeCandidates
+            if orderedEndpoints.isEmpty {
+                orderedEndpoints = await endpointsForRequest(op: op, count: Self.utxoReadMaxNodes)
+            }
+
+            if orderedEndpoints.count < Self.utxoReadMaxNodes {
+                let excluded = Set(orderedEndpoints.map(\.key))
+                let fallbackEndpoints = await selector.pickBest(for: op, count: Self.utxoReadMaxNodes, excluding: excluded)
+                orderedEndpoints.append(contentsOf: fallbackEndpoints)
+            }
+            var seen = Set<String>()
+            orderedEndpoints = Array(orderedEndpoints.filter { seen.insert($0.key).inserted }.prefix(Self.utxoReadMaxNodes))
+        } else {
+            AppLog.log("[NodePool] getUtxosByAddresses: offline, skipping nodes")
         }
 
-        let excluded = Set(orderedEndpoints.map(\.key))
-        let fallbackEndpoints = await selector.pickBest(for: op, count: 5, excluding: excluded)
-        orderedEndpoints.append(contentsOf: fallbackEndpoints)
-
-        var attempted = Set<String>()
         var lastError: Error?
 
-        for endpoint in orderedEndpoints where attempted.insert(endpoint.key).inserted {
+        for endpoint in orderedEndpoints {
+            if Task.isCancelled { throw CancellationError() }
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 1 else { break }
             let conn = await connectionPool.connection(for: endpoint)
 
             do {
                 if await !conn.isConnected {
+                    // too little time left to dial this one: a connected node may still be further down (M14)
+                    guard remaining > Self.utxoReadConnectReserve else { continue }
                     try await conn.connect()
                 }
+                if Task.isCancelled { throw CancellationError() }
+                let requestTimeout = min(op.timeout, deadline.timeIntervalSinceNow)
+                guard requestTimeout > 1 else { break }
 
                 let startTime = Date()
-                let utxos = try await requestUtxosByAddresses(addresses, from: conn)
+                let utxos = try await requestUtxosByAddresses(addresses, from: conn, timeout: requestTimeout)
                 let latencyMs = Date().timeIntervalSince(startTime) * 1000
 
                 await registry.recordResult(
@@ -636,11 +707,13 @@ final class NodePoolService: ObservableObject {
                     isError: false
                 )
 
-                await updatePoolStats()
+                await updatePoolStatsAfterRequest()
                 // a node answered, empty or not (audit 2026-12-08-3 L16, L17)
                 for address in addresses { restAnsweredAt[address.lowercased()] = nil }
                 NodeAnswerWatch.shared.noted(nodeAnswered: true)
                 return (utxos, false)
+            } catch is CancellationError where Task.isCancelled {
+                throw CancellationError()
             } catch {
                 let isTimeout = error.localizedDescription.lowercased().contains("timeout")
                 await registry.recordResult(
@@ -652,11 +725,12 @@ final class NodePoolService: ObservableObject {
                 )
                 lastError = error
                 AppLog.log("[NodePool] getUtxosByAddresses failed on %@: %@ (trying next node)",
-                      endpoint.key, error.localizedDescription)
+                      endpoint.logLabel, error.localizedDescription)
             }
         }
 
-        await updatePoolStats()
+        await updatePoolStatsAfterRequest()
+        if Task.isCancelled { throw CancellationError() }
 
         guard allowRestFallback else {
             throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
@@ -682,71 +756,27 @@ final class NodePoolService: ObservableObject {
         throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
     }
 
-    // MARK: - REST Fallback (UTXO reads)
-
-    /// Response shape of the Kaspa REST API's `GET /addresses/{address}/utxos`
-    /// (kaspa-rest-server; amounts and DAA scores are decimal strings).
-    private struct RestUtxoEntry: Decodable {
-        struct RestOutpoint: Decodable {
-            let transactionId: String
-            let index: UInt32
+    /// A saved pin that doesn't parse: logged and kept for Connection Status, never dropped silently. K connects as with
+    /// Automatic Scan meanwhile (audit 2026-12-10-5 M13).
+    private func noteUnusablePin(_ address: String, parsed: Endpoint?) {
+        guard !address.isEmpty, parsed == nil else {
+            if unusablePinnedNode != nil { unusablePinnedNode = nil }
+            return
         }
-        struct RestScriptPublicKey: Decodable {
-            let scriptPublicKey: String
-        }
-        struct RestEntry: Decodable {
-            let amount: String
-            let scriptPublicKey: RestScriptPublicKey
-            let blockDaaScore: String
-            let isCoinbase: Bool?
-        }
-        let address: String
-        let outpoint: RestOutpoint
-        let utxoEntry: RestEntry
+        // host only: a WebSocket address's path or query can carry a key (audit 2026-12-10-4 L3)
+        let host = URLComponents(string: address)?.host ?? String(address.prefix(64))
+        AppLog.log("[NodePool] The pinned node in Settings can't be used by this build (%@); scanning for nodes instead", host)
+        unusablePinnedNode = host
     }
 
+    // MARK: - REST Fallback (UTXO reads)
+
+    /// 100 addresses a request (`RestUtxoReader`, audit 2026-12-10-2 L10), at most four at once,
+    /// decoded off the main actor; the coins come back in address order and any failed read fails
+    /// the whole read, as before (audit 2026-12-10 M15).
     private func getUtxosByAddressesViaRest(_ addresses: [String]) async throws -> [UTXO] {
         let baseURL = AppSettings.load().kaspaRestAPIURL
-        var all: [UTXO] = []
-
-        for address in addresses {
-            guard var components = URLComponents(string: baseURL) else {
-                throw KasiaError.networkError("Invalid Kaspa REST API URL")
-            }
-            components.path += "/addresses/\(address)/utxos"
-            guard let url = components.url else {
-                throw KasiaError.networkError("Invalid Kaspa REST API URL")
-            }
-
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 15
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                throw KasiaError.networkError("Kaspa REST API returned an error for UTXO lookup")
-            }
-
-            let decoded = try JSONDecoder().decode([RestUtxoEntry].self, from: data)
-            for entry in decoded {
-                guard let amount = UInt64(entry.utxoEntry.amount) else { continue }
-                let scriptData = Data(hexString: entry.utxoEntry.scriptPublicKey.scriptPublicKey) ?? Data()
-                all.append(
-                    UTXO(
-                        address: entry.address,
-                        outpoint: UTXO.Outpoint(
-                            transactionId: entry.outpoint.transactionId,
-                            index: entry.outpoint.index
-                        ),
-                        amount: amount,
-                        scriptPublicKey: scriptData,
-                        blockDaaScore: UInt64(entry.utxoEntry.blockDaaScore) ?? 0,
-                        isCoinbase: entry.utxoEntry.isCoinbase ?? false,
-                        fromRest: true
-                    )
-                )
-            }
-        }
-
-        return try all.checkedFromNetwork()
+        return try await RestUtxoReader.read(addresses, baseURL: baseURL)
     }
 
     /// Current virtual DAA score from the pool, used to decide coinbase maturity: a coinbase UTXO
@@ -766,7 +796,13 @@ final class NodePoolService: ObservableObject {
                 return dagInfo.virtualDaaScore
             }
         } catch {
-            let known = await registry.records(inState: .active).compactMap { $0.profile.virtualDaaScore }
+            // Only a score profiled in the last 2 minutes stands in: a saved probe's score can be hours
+            // old, which made offer refund times and invite counts wrong (audit 2026-12-10-4 M3).
+            let cutoff = Date().addingTimeInterval(-120)
+            let known = await registry.records(inState: .active).compactMap { record -> UInt64? in
+                guard let at = record.profile.lastProfiledAt, at >= cutoff else { return nil }
+                return record.profile.virtualDaaScore
+            }
             return known.max()
         }
     }
@@ -874,9 +910,6 @@ final class NodePoolService: ObservableObject {
         }
     }
 
-    /// `submitRpcTransaction` with the same lookup as `submitTransaction`: a failed submit of a
-    /// transaction the network already has (by its locally computed `expectedTxId`) is a send.
-    /// For the version-1 builders (`.kachat`), whose transactions aren't `KaspaRpcTransaction`s.
     /// The node's own fee estimate (sompi per gram, and how many seconds it expects a transaction
     /// paying that to wait): the priority bucket, and the first normal bucket (KaPay's).
     func feeEstimate() async throws -> (priority: (feerate: Double, seconds: Double), normal: (feerate: Double, seconds: Double)) {
@@ -896,7 +929,15 @@ final class NodePoolService: ObservableObject {
         }
     }
 
-    func submitRpcTransaction(_ rpcTransaction: Protowire_RpcTransaction, expectedTxId: String) async throws -> (txId: String, endpoint: String) {
+    /// Submit an already-converted transaction, with the same lookup as `submitTransaction`: a
+    /// failed submit of a transaction the network already has (by its locally computed
+    /// `expectedTxId`) is a send. For the version-1 (Toccata) builders (`.kachat`, kUSDT), which
+    /// fill `computeBudget`, `covenant` and `storageMass` themselves and whose transactions
+    /// aren't `KaspaRpcTransaction`s.
+    /// `marksUnknownOutcome`: false for a self-send (kUSDT Combine Coins), which mustn't steer the next send's coin pick
+    /// (audit 2026-12-10-2 L7; audit 2026-12-01-2 L3).
+    func submitRpcTransaction(_ rpcTransaction: Protowire_RpcTransaction, expectedTxId: String,
+                              marksUnknownOutcome: Bool = true) async throws -> (txId: String, endpoint: String) {
         let spent = rpcTransaction.inputs.map {
             UTXO.Outpoint(transactionId: $0.previousOutpoint.transactionID, index: $0.previousOutpoint.index)
         }
@@ -909,7 +950,7 @@ final class NodePoolService: ObservableObject {
             // not held, for the reason in `submitTransaction`; remembered, so the next kUSDT send
             // from these coins spends one of them again (`KusdtTransfer.prepare`)
             ChatService.shared.releaseSubmitHold(hold)
-            ChatService.shared.markUnknownOutcome(spent)
+            if marksUnknownOutcome { ChatService.shared.markUnknownOutcome(spent) }
             ChatService.shared.invalidateUtxoCache()
             throw unknown
         } catch {
@@ -939,7 +980,9 @@ final class NodePoolService: ObservableObject {
         for attempt in 0..<6 {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
             if await verifiedMempoolHolders(txId: txId, excluding: []) >= 1 { return (txId: txId, endpoint: "already-known") }
-            if await Self.isAcceptedViaREST(txId: txId) { return (txId: txId, endpoint: "already-known") }
+            // only the built-in REST server: a custom one's word alone would turn an unknown outcome into Sent and
+            // skip the coin marks that keep a resend from paying twice (audit 2026-12-10-6 MO3)
+            if await Self.isAcceptedViaREST(txId: txId, builtInOnly: true) { return (txId: txId, endpoint: "already-known") }
         }
         AppLog.log("[NodePool] submit of %@ got no answer and the network doesn't have it yet: outcome unknown", String(txId.prefix(12)))
         throw SendOutcomeUnknownError(txId: txId)
@@ -964,7 +1007,10 @@ final class NodePoolService: ObservableObject {
         for attempt in 0..<2 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 1_500_000_000) }
             if await verifiedMempoolHolders(txId: txId, excluding: skip) >= needed { return true }
-            if await Self.isAcceptedViaREST(txId: txId, builtInOnly: afterRejection) { return true }
+            // Only the built-in REST server, after a refusal or a lost answer alike: a custom one's word alone isn't
+            // node evidence (audit 2026-12-10-6 MO3). `afterRejection` stays for the callers' reading.
+            _ = afterRejection
+            if await Self.isAcceptedViaREST(txId: txId, builtInOnly: true) { return true }
         }
         return false
     }
@@ -1014,7 +1060,7 @@ final class NodePoolService: ObservableObject {
               let recomputed = Self.recomputedTransactionId(mempoolResponse.entry.transaction) else { return false }
         guard recomputed == txId.lowercased() else {
             AppLog.log("[NodePool] %@ answered for %@ with a transaction that hashes to %@: ignored",
-                       endpoint.key, String(txId.prefix(12)), String(recomputed.prefix(12)))
+                       endpoint.logLabel, String(txId.prefix(12)), String(recomputed.prefix(12)))
             return false
         }
         return true
@@ -1060,12 +1106,6 @@ final class NodePoolService: ObservableObject {
               (response as? HTTPURLResponse)?.statusCode == 200,
               let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
         return (j["is_accepted"] as? Bool) == true
-    }
-
-    /// Submit an already-converted transaction. The version-1 (Toccata) builders fill
-    /// `computeBudget`, `covenant` and `storageMass` themselves (`KachatNamesService`).
-    func submitRpcTransaction(_ rpcTransaction: Protowire_RpcTransaction, allowOrphan: Bool = false) async throws -> (txId: String, endpoint: String) {
-        try await submitRpcTransactionRecording(rpcTransaction, allowOrphan: allowOrphan, answers: nil)
     }
 
     /// `submitRpcTransaction`, noting in `answers` which nodes answered with a rejection, for the
@@ -1236,7 +1276,7 @@ final class NodePoolService: ObservableObject {
                 if let (entry, endpoint) = tuple, let entry = entry {
                     group.cancelAll()
                     AppLog.log("[NodePool] getMempoolEntry: FOUND %@ in mempool on attempt %d from %@ (payload: %d chars, outputs: %d, fee: %llu)",
-                          String(txId.prefix(12)), attempt, endpoint.key, entry.payload.count, entry.outputs.count, entry.fee)
+                          String(txId.prefix(12)), attempt, endpoint.logLabel, entry.payload.count, entry.outputs.count, entry.fee)
                     return entry
                 }
             }
@@ -1322,7 +1362,11 @@ final class NodePoolService: ObservableObject {
         }
     }
 
-    private func requestUtxosByAddresses(_ addresses: [String], from conn: GRPCStreamConnection) async throws -> [UTXO] {
+    private func requestUtxosByAddresses(
+        _ addresses: [String],
+        from conn: GRPCStreamConnection,
+        timeout: TimeInterval = OperationClass.getUtxosByAddress.timeout
+    ) async throws -> [UTXO] {
         var msg = Protowire_KaspadMessage()
         var req = Protowire_GetUtxosByAddressesRequestMessage()
         req.addresses = addresses
@@ -1331,7 +1375,7 @@ final class NodePoolService: ObservableObject {
         let response = try await conn.sendRequest(
             msg,
             type: .getUtxosByAddresses,
-            timeout: OperationClass.getUtxosByAddress.timeout
+            timeout: timeout
         )
 
         guard case .getUtxosByAddressesResponse(let utxoResponse) = response.payload else {
@@ -1530,7 +1574,7 @@ final class NodePoolService: ObservableObject {
                     isError: false
                 )
 
-                await updatePoolStats()
+                await updatePoolStatsAfterRequest()
                 return result
 
             } catch {
@@ -1543,11 +1587,11 @@ final class NodePoolService: ObservableObject {
                     isError: true
                 )
                 lastError = error
-                AppLog.log("[NodePool] Request failed on %@: %@", endpoint.key, error.localizedDescription)
+                AppLog.log("[NodePool] Request failed on %@: %@", endpoint.logLabel, error.localizedDescription)
             }
         }
 
-        await updatePoolStats()
+        await updatePoolStatsAfterRequest()
         throw lastError ?? KasiaError.networkError(NodePoolService.noAnswerMessage)
     }
 
@@ -1583,7 +1627,69 @@ final class NodePoolService: ObservableObject {
         // so metered connections don't pay for duplicate racing requests.
         let hedgeDelay = epochMonitor.effectiveHedgeDelayMs * 1_000_000
 
-        let value = await withTaskGroup(of: Result<T, Error>.self, returning: Result<T, Error>.self) { group in
+        // One node's try: the same for a child started by its timer or early (below).
+        let attempt: @Sendable (Endpoint) async -> Result<T, Error> = { endpoint in
+            if Task.isCancelled {
+                return .failure(CancellationError())
+            }
+
+            let conn = await self.connectionPool.connection(for: endpoint)
+            let startTime = Date()
+
+            do {
+                if await !conn.isConnected {
+                    try await conn.connect()
+                }
+
+                let result = try await execute(conn)
+                let latencyMs = Date().timeIntervalSince(startTime) * 1000
+
+                await self.registry.recordResult(
+                    endpoint: endpoint,
+                    epochId: await MainActor.run { self.epochMonitor.epochId },
+                    latencyMs: latencyMs,
+                    isTimeout: false,
+                    isError: false
+                )
+
+                return .success(result)
+            } catch let rejection as NodeRejectedTransactionError {
+                // The node is fine; the transaction was refused. Healthy response.
+                await self.registry.recordResult(
+                    endpoint: endpoint,
+                    epochId: await MainActor.run { self.epochMonitor.epochId },
+                    latencyMs: Date().timeIntervalSince(startTime) * 1000,
+                    isTimeout: false,
+                    isError: false
+                )
+                AppLog.log("[NodePool] %@ rejected the transaction: %@", endpoint.logLabel, rejection.message)
+                return .failure(KasiaError.networkError(rejection.message))
+            } catch {
+                let isTimeout = error.localizedDescription.lowercased().contains("timeout")
+                await self.registry.recordResult(
+                    endpoint: endpoint,
+                    epochId: await MainActor.run { self.epochMonitor.epochId },
+                    latencyMs: nil,
+                    isTimeout: isTimeout,
+                    isError: true
+                )
+                AppLog.log("[NodePool] Hedged request failed on %@: %@", endpoint.logLabel, error.localizedDescription)
+                return .failure(error)
+            }
+        }
+
+        // Each child is (index, outcome); a nil outcome is that index's hedge timer firing. A node
+        // starts when its timer fires or, sooner, when a node before it fails: an instant failure
+        // used to leave the request waiting 3-6 s for the next timer (audit 2026-12-10 L8).
+        let value = await withTaskGroup(of: (Int, Result<T, Error>?).self, returning: Result<T, Error>.self) { group in
+            var started = Set<Int>()
+            var finished = 0
+            func start(_ index: Int) {
+                guard index < selectedEndpoints.count, started.insert(index).inserted else { return }
+                let endpoint = selectedEndpoints[index]
+                group.addTask { (index, await attempt(endpoint)) }
+            }
+
             for (index, endpoint) in selectedEndpoints.enumerated() {
                 // Connected endpoints get no delay, unconnected get longer delays
                 let isConnected = connectedKeys.contains(endpoint.key)
@@ -1594,58 +1700,12 @@ final class NodePoolService: ObservableObject {
                     // Unconnected endpoints get extra delay since connection takes time
                     delay = hedgeDelay * UInt64(index + 1)
                 }
-
-                group.addTask {
-                    if delay > 0 {
+                if delay == 0 {
+                    start(index)
+                } else {
+                    group.addTask {
                         try? await Task.sleep(nanoseconds: delay)
-                    }
-
-                    if Task.isCancelled {
-                        return .failure(CancellationError())
-                    }
-
-                    let conn = await self.connectionPool.connection(for: endpoint)
-                    let startTime = Date()
-
-                    do {
-                        if await !conn.isConnected {
-                            try await conn.connect()
-                        }
-
-                        let result = try await execute(conn)
-                        let latencyMs = Date().timeIntervalSince(startTime) * 1000
-
-                        await self.registry.recordResult(
-                            endpoint: endpoint,
-                            epochId: await MainActor.run { self.epochMonitor.epochId },
-                            latencyMs: latencyMs,
-                            isTimeout: false,
-                            isError: false
-                        )
-
-                        return .success(result)
-                    } catch let rejection as NodeRejectedTransactionError {
-                        // The node is fine; the transaction was refused. Healthy response.
-                        await self.registry.recordResult(
-                            endpoint: endpoint,
-                            epochId: await MainActor.run { self.epochMonitor.epochId },
-                            latencyMs: Date().timeIntervalSince(startTime) * 1000,
-                            isTimeout: false,
-                            isError: false
-                        )
-                        AppLog.log("[NodePool] %@ rejected the transaction: %@", endpoint.key, rejection.message)
-                        return .failure(KasiaError.networkError(rejection.message))
-                    } catch {
-                        let isTimeout = error.localizedDescription.lowercased().contains("timeout")
-                        await self.registry.recordResult(
-                            endpoint: endpoint,
-                            epochId: await MainActor.run { self.epochMonitor.epochId },
-                            latencyMs: nil,
-                            isTimeout: isTimeout,
-                            isError: true
-                        )
-                        AppLog.log("[NodePool] Hedged request failed on %@: %@", endpoint.key, error.localizedDescription)
-                        return .failure(error)
+                        return (index, nil)
                     }
                 }
             }
@@ -1656,20 +1716,36 @@ final class NodePoolService: ObservableObject {
             // cases look identical and impossible to tell apart from the error alone. Surface
             // whichever real error came back last instead.
             var lastError: Error = KasiaError.networkError(NodePoolService.noAnswerMessage)
-            while let outcome = await group.next() {
+            while let event = await group.next() {
+                let index = event.0
+                guard let outcome = event.1 else {
+                    // a timer fired: its node starts, unless a failure started it already
+                    if !Task.isCancelled { start(index) }
+                    continue
+                }
+                finished += 1
                 switch outcome {
                 case .success(let value):
                     group.cancelAll()
                     return .success(value)
                 case .failure(let error):
                     lastError = error
+                    // the next node not yet started goes now
+                    if !Task.isCancelled, let next = (0..<selectedEndpoints.count).first(where: { !started.contains($0) }) {
+                        start(next)
+                    }
+                }
+                // every node tried and failed: no need to wait out the remaining timers
+                if started.count == selectedEndpoints.count, finished == started.count {
+                    group.cancelAll()
+                    break
                 }
             }
 
             return .failure(lastError)
         }
 
-        await updatePoolStats()
+        await updatePoolStatsAfterRequest()
         switch value {
         case .success(let result):
             return result
@@ -1679,6 +1755,29 @@ final class NodePoolService: ObservableObject {
     }
 
     // MARK: - Pool Stats
+
+    /// After a request: the stats at most every 5 s, as `allNodeRecords` does, with one update
+    /// at the end of a burst so the last answer still counts (audit 2026-12-10 L8). Every request
+    /// used to work them all out again.
+    private func updatePoolStatsAfterRequest() async {
+        let since = Date().timeIntervalSince(lastStatsUpdateAt)
+        if since >= Self.requestStatsInterval {
+            await updatePoolStats()
+            return
+        }
+        guard trailingStatsUpdateTask == nil else { return }
+        let wait = Self.requestStatsInterval - since
+        trailingStatsUpdateTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.trailingStatsUpdateTask = nil
+            guard self.isInitialized else { return }
+            await self.updatePoolStats()
+        }
+    }
+
+    private static let requestStatsInterval: TimeInterval = 5
+    private var trailingStatsUpdateTask: Task<Void, Never>?
 
     private func updatePoolStats() async {
         lastStatsUpdateAt = Date()
@@ -1815,7 +1914,7 @@ final class NodePoolService: ObservableObject {
                 }
                 await subscriptionManager?.forgetStandby(amongKeys: Set(dead.map(\.key)))
                 AppLog.log("[NodePool] Public wss node(s) stopped answering, replacing: %@",
-                           dead.map(\.key).joined(separator: ", "))
+                           dead.map(\.logLabel).joined(separator: ", "))
                 standIns = await registry.publicFallbackEndpoints()
             }
         }
@@ -1958,7 +2057,7 @@ final class NodePoolService: ObservableObject {
         usingPublicFallback = true
         handBackSince = nil
         AppLog.log("[NodePool] Using public wss node(s) while gRPC is unreachable: %@",
-                   added.map(\.key).joined(separator: ", "))
+                   added.map(\.logLabel).joined(separator: ", "))
         // Twice each, as for a pinned node: two answers in a row promote it out of candidate.
         for endpoint in added {
             await profiler?.profileEndpoint(endpoint)
@@ -2018,7 +2117,7 @@ final class NodePoolService: ObservableObject {
     private func handleBetterNodeDetected(_ betterEndpoint: Endpoint) async {
         guard let subManager = subscriptionManager else { return }
 
-        AppLog.log("[NodePool] Better node detected: %@ - triggering reconnect", betterEndpoint.key)
+        AppLog.log("[NodePool] Better node detected: %@ - triggering reconnect", betterEndpoint.logLabel)
         await subManager.reconnectToEndpoint(betterEndpoint)
     }
 
@@ -2086,10 +2185,18 @@ final class NodePoolService: ObservableObject {
         await registry.clearDiscoveredNodes(resetRemaining: true)
         await updatePoolStats()
 
-        // Restart profiler and quick boot discovery.
+        // Restart profiler and quick boot discovery. While discovery is paused (another tab, a
+        // website, the background) only the one-shot boot runs, so the pool has nodes again; the
+        // loops, and the boot's background expansion, stay off until the pause lifts. Later
+        // pauses return early once paused, so nothing else would stop them (audit 2026-12-10 M6).
         await profiler?.stop()
-        await profiler?.start(network: networkType)
+        if !isDiscoveryPaused {
+            await profiler?.start(network: networkType)
+        }
         await profiler?.quickBoot()
+        if isDiscoveryPaused {
+            await profiler?.stop()
+        }
         await updatePoolStats()
 
         isRefreshing = false
@@ -2204,6 +2311,7 @@ extension NodePoolService {
     /// and resume normal discovery when `address` is empty/blank.
     func setTrustedNodeAddress(_ address: String?) async {
         let trimmed = address?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        noteUnusablePin(trimmed, parsed: trimmed.isEmpty ? nil : Endpoint(url: trimmed))
         var staleEndpoint: Endpoint?
         // The new choice starts on its own nodes; a public stand-in comes back only if needed.
         publicFallbackAllowed = Self.allowsPublicFallback(pinned: trimmed)
@@ -2280,5 +2388,195 @@ extension NodePoolService {
         // health ping would keep succeeding against a perfectly reachable node that just
         // isn't the trusted one anymore, so force it to re-evaluate against the pinned registry.
         await subscriptionManager?.reconnectToBestNodeIfNeeded()
+    }
+}
+
+// MARK: - REST Fallback (UTXO reads)
+
+/// The Kaspa REST API's UTXO read, kept off the main actor (audit 2026-12-10 M15).
+private enum RestUtxoReader {
+    /// Response shape of the Kaspa REST API's `GET /addresses/{address}/utxos`
+    /// (kaspa-rest-server; amounts and DAA scores are decimal strings).
+    struct Entry: Decodable {
+        struct RestOutpoint: Decodable {
+            let transactionId: String
+            let index: UInt32
+        }
+        struct RestScriptPublicKey: Decodable {
+            let scriptPublicKey: String
+        }
+        struct RestEntry: Decodable {
+            let amount: String
+            let scriptPublicKey: RestScriptPublicKey
+            let blockDaaScore: String
+            let isCoinbase: Bool?
+        }
+        let address: String
+        let outpoint: RestOutpoint
+        let utxoEntry: RestEntry
+    }
+
+    static let maxConcurrent = 4
+    /// Addresses per `POST /addresses/utxos` (audit 2026-12-10-2 L10).
+    static let batchSize = 100
+
+    /// REST APIs that don't serve the batch read (404 / 405 / 501) or answered it in another shape: read one address at a
+    /// time there (audit 2026-12-10-3 R5, 2026-12-10-4 L1).
+    private final class BatchSupport: @unchecked Sendable {
+        private let lock = NSLock()
+        private var unsupported: Set<String> = []
+        func isUnsupported(_ base: String) -> Bool { lock.lock(); defer { lock.unlock() }; return unsupported.contains(base) }
+        func markUnsupported(_ base: String) { lock.lock(); unsupported.insert(base); lock.unlock() }
+    }
+    private static let batchSupport = BatchSupport()
+
+    /// kaspa-rest-server's `POST /addresses/utxos`, 100 addresses a request, instead of one GET per
+    /// address. Per-address GETs where the batch read isn't served (404 / 405 / 501, remembered for this
+    /// API), and for one chunk only when its batch answer is a 2xx that doesn't decode or another 4xx but
+    /// 429 (audit 2026-12-10-5 L7). Coins come back in address order, and any failed read fails the whole
+    /// read, as before (audit 2026-12-10-2 L10).
+    static func read(_ addresses: [String], baseURL: String) async throws -> [UTXO] {
+        guard !addresses.isEmpty else { return [] }
+        let chunks = stride(from: 0, to: addresses.count, by: batchSize).map {
+            Array(addresses[$0..<min($0 + batchSize, addresses.count)])
+        }
+        var perChunk = [[UTXO]](repeating: [], count: chunks.count)
+        try await withThrowingTaskGroup(of: (Int, [UTXO]).self) { group in
+            var next = 0
+            while next < min(maxConcurrent, chunks.count) {
+                let index = next
+                let chunk = chunks[index]
+                group.addTask { (index, try await Self.readChunk(chunk, baseURL: baseURL)) }
+                next += 1
+            }
+            while let result = try await group.next() {
+                perChunk[result.0] = result.1
+                if next < chunks.count {
+                    let index = next
+                    let chunk = chunks[index]
+                    group.addTask { (index, try await Self.readChunk(chunk, baseURL: baseURL)) }
+                    next += 1
+                }
+            }
+        }
+        return try perChunk.flatMap { $0 }.checkedFromNetwork()
+    }
+
+    private static func readChunk(_ addresses: [String], baseURL: String) async throws -> [UTXO] {
+        if !batchSupport.isUnsupported(baseURL), let utxos = try await readBatch(addresses, baseURL: baseURL) {
+            return utxos
+        }
+        return try await readEach(addresses, baseURL: baseURL)
+    }
+
+    /// Nil when this chunk should be read one address at a time (a 4xx but 429, or an answer that doesn't decode).
+    private static func readBatch(_ addresses: [String], baseURL: String) async throws -> [UTXO]? {
+        guard var components = URLComponents(string: baseURL) else {
+            throw KasiaError.networkError("Invalid Kaspa REST API URL")
+        }
+        components.path += "/addresses/utxos"
+        guard let url = components.url else {
+            throw KasiaError.networkError("Invalid Kaspa REST API URL")
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["addresses": addresses])
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw KasiaError.networkError("Kaspa REST API returned an error for UTXO lookup")
+        }
+        // 404 / 405 / 501: this API has no batch read, so per-address reads there from now on. Any other 4xx but 429
+        // falls back for this chunk only, so one odd answer doesn't end batching for the run (audit 2026-12-10-4 L1;
+        // audit 2026-12-10-3 R5 had every refusal fail the whole fallback).
+        if [404, 405, 501].contains(http.statusCode) {
+            batchSupport.markUnsupported(baseURL)
+            return nil
+        }
+        if (400...499).contains(http.statusCode), http.statusCode != 429 {
+            return nil
+        }
+        guard (200...299).contains(http.statusCode) else {
+            throw KasiaError.networkError("Kaspa REST API returned an error for UTXO lookup")
+        }
+        // an answer in another shape: the per-address reads too (R5)
+        guard let decoded = try? JSONDecoder().decode([Entry].self, from: data) else {
+            batchSupport.markUnsupported(baseURL)
+            return nil
+        }
+        // In the order asked, and only for addresses asked.
+        var byAddress: [String: [UTXO]] = [:]
+        for entry in decoded {
+            guard let utxo = utxo(from: entry) else { continue }
+            byAddress[entry.address.lowercased(), default: []].append(utxo)
+        }
+        var seen = Set<String>()
+        return addresses.flatMap { address -> [UTXO] in
+            let key = address.lowercased()
+            guard seen.insert(key).inserted else { return [] }
+            return byAddress[key] ?? []
+        }
+    }
+
+    /// One GET per address, at most four at once (audit 2026-12-10 M15).
+    private static func readEach(_ addresses: [String], baseURL: String) async throws -> [UTXO] {
+        var perAddress = [[UTXO]](repeating: [], count: addresses.count)
+        try await withThrowingTaskGroup(of: (Int, [UTXO]).self) { group in
+            var next = 0
+            while next < min(maxConcurrent, addresses.count) {
+                let index = next
+                let address = addresses[index]
+                group.addTask { (index, try await Self.readOne(address, baseURL: baseURL)) }
+                next += 1
+            }
+            while let result = try await group.next() {
+                perAddress[result.0] = result.1
+                if next < addresses.count {
+                    let index = next
+                    let address = addresses[index]
+                    group.addTask { (index, try await Self.readOne(address, baseURL: baseURL)) }
+                    next += 1
+                }
+            }
+        }
+        return perAddress.flatMap { $0 }
+    }
+
+    private static func utxo(from entry: Entry) -> UTXO? {
+        guard let amount = UInt64(entry.utxoEntry.amount) else { return nil }
+        let scriptData = Data(hexString: entry.utxoEntry.scriptPublicKey.scriptPublicKey) ?? Data()
+        return UTXO(
+            address: entry.address,
+            outpoint: UTXO.Outpoint(
+                transactionId: entry.outpoint.transactionId,
+                index: entry.outpoint.index
+            ),
+            amount: amount,
+            scriptPublicKey: scriptData,
+            blockDaaScore: UInt64(entry.utxoEntry.blockDaaScore) ?? 0,
+            isCoinbase: entry.utxoEntry.isCoinbase ?? false,
+            fromRest: true
+        )
+    }
+
+    static func readOne(_ address: String, baseURL: String) async throws -> [UTXO] {
+        guard var components = URLComponents(string: baseURL) else {
+            throw KasiaError.networkError("Invalid Kaspa REST API URL")
+        }
+        components.path += "/addresses/\(address)/utxos"
+        guard let url = components.url else {
+            throw KasiaError.networkError("Invalid Kaspa REST API URL")
+        }
+
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw KasiaError.networkError("Kaspa REST API returned an error for UTXO lookup")
+        }
+
+        let decoded = try JSONDecoder().decode([Entry].self, from: data)
+        return decoded.compactMap(utxo(from:))
     }
 }

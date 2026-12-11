@@ -779,6 +779,11 @@ extension ChatService {
         trackIncomingUtxoForPushReliability(txId: txId, senderAddress: finalSender)
         await processPayments([payment], isOutgoing: false, myAddress: myAddress, deliveryStatus: .sent)
         clearIncomingResolutionTracking(txId: txId)
+        // Filed as before; the sender (the indexer's or an unchecked input's word) is checked afterwards,
+        // only if the row landed in that sender's own chat (audit 2026-12-10-7 review).
+        if isActiveWallet(myAddress) {
+            await noteUnverifiedFiledRow(txId: txId, expectedSender: finalSender, myAddress: myAddress)
+        }
     }
 
     func scheduleResolveRetry(
@@ -1412,16 +1417,27 @@ extension ChatService {
         guard let tx = await fetchKaspaFullTransaction(txId: txId, retries: 3, delayNs: 800_000_000) else {
             return .unknown
         }
+        return await senderProof(of: tx, expected: expected, myAddress: myAddress)
+    }
+
+    /// `provenSender`'s verdict for a transaction already read (the served-payload comparison it fed is
+    /// gone, audit 2026-12-10-7 review).
+    func senderProof(of tx: KaspaFullTransactionResponse, expected: String, myAddress: String) async -> SenderProof {
         let verdict = await verifyIncomingPaymentSignatures(tx, myAddress: myAddress)
+        let proof: SenderProof
         switch verdict.check {
         case .invalid:
-            return .forged
+            proof = .forged
         case .valid:
-            guard let sender = verdict.sender else { return .unknown }
-            return sender.lowercased() == expected.lowercased() ? .proven : .forged
+            if let sender = verdict.sender {
+                proof = sender.lowercased() == expected.lowercased() ? .proven : .forged
+            } else {
+                proof = .unknown
+            }
         default:
-            return .unknown
+            proof = .unknown
         }
+        return proof
     }
 
     /// Resolve and process self-stash (contextual message) from contact
@@ -1489,7 +1505,8 @@ extension ChatService {
                 AppLog.log("[ChatService] Dropped %@: not signed by the contact it claims", String(txId.prefix(12)))
                 return
             case .unknown:
-                // Not readable yet. The indexer files messages by the sender of the transaction.
+                // Not readable yet. The indexer files messages by the sender of the transaction:
+                // they're shown from there now and checked afterwards (audit 2026-12-10-7 P1).
                 _ = await fetchContextualMessagesFromContact(contactAddress: contactAddress, myAddress: myAddress, privateKey: privateKey)
                 return
             }

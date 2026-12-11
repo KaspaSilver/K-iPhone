@@ -20,7 +20,9 @@ struct KaChatContactEntity: AppEntity {
 @available(iOS 16.0, macCatalyst 16.0, *)
 struct KaChatContactEntityQuery: EntityStringQuery {
     func entities(for identifiers: [KaChatContactEntity.ID]) async throws -> [KaChatContactEntity] {
-        await MainActor.run {
+        // K started by Siri: the account's contacts first (audit 2026-12-10-3 M16)
+        await ShortcutAccountReady.wait()
+        return await MainActor.run {
             let contacts = ContactsManager.shared.contacts
             return identifiers.compactMap { identifier in
                 guard let contact = contacts.first(where: { $0.address == identifier }) else {
@@ -32,7 +34,8 @@ struct KaChatContactEntityQuery: EntityStringQuery {
     }
 
     func suggestedEntities() async throws -> [KaChatContactEntity] {
-        await MainActor.run {
+        await ShortcutAccountReady.wait()  // M16
+        return await MainActor.run {
             ContactsManager.shared.activeContacts
                 .sorted { $0.alias.localizedCaseInsensitiveCompare($1.alias) == .orderedAscending }
                 .map { KaChatContactEntity(id: $0.address, alias: $0.alias) }
@@ -45,6 +48,7 @@ struct KaChatContactEntityQuery: EntityStringQuery {
             return try await suggestedEntities()
         }
 
+        await ShortcutAccountReady.wait()  // M16
         return await MainActor.run {
             ContactsManager.shared.searchContacts(query)
                 .sorted { $0.alias.localizedCaseInsensitiveCompare($1.alias) == .orderedAscending }

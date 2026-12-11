@@ -105,6 +105,8 @@ struct GiftLinkQR: View {
             .frame(width: 236, height: 236)
             .padding(16)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+            // an edge, so the white card shows on a white page in Light (audit 2026-12-10-6 UI)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
             .accessibilityLabel(Text(label))
             Text(note)
                 .font(.footnote)
@@ -148,10 +150,8 @@ struct GiftLinkQR: View {
     }
 }
 
-/// Kaspa Gifts, under Kaspa Hub > Covenants (owner, 2026-12-07): every gift given, and how much Kaspa is still out there waiting to be opened.
+/// Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07): every gift given, and how much Kaspa is still out there waiting to be opened.
 struct KaspaGiftsView: View {
-    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
-    @Environment(\.hubSectionHidden) private var hubHidden
     @ObservedObject private var manager = KaspaGiftManager.shared
     @EnvironmentObject private var walletManager: WalletManager
     @State private var isGiving = false
@@ -176,7 +176,7 @@ struct KaspaGiftsView: View {
                 .padding(.top, 96)
                 .frame(maxWidth: .infinity)
             } else {
-                GivenGiftsSection(keepsCurrent: false)
+                GivenGiftsSection()
                 .padding(16)
             }
         }
@@ -195,6 +195,11 @@ struct KaspaGiftsView: View {
             isGiving = false
             isReceiving = false
         }
+        // Covenants is on Wallet's stack now, where onHubSectionLeft never fires: a route closes them (audit 2026-12-10 M4)
+        .closesOnRoute {
+            isGiving = false
+            isReceiving = false
+        }
         .safeAreaInset(edge: .bottom) {
             HStack(spacing: 12) {
                 button("Send", icon: "arrow.up", isFilled: true) { isGiving = true }
@@ -204,11 +209,12 @@ struct KaspaGiftsView: View {
             .padding(.vertical, 8)
             .background(.bar)
         }
-        .task(id: hubHidden) {
-            guard !hubHidden else { return }
+        // on Wallet's stack, never hidden in Kaspa Hub (audit 2026-12-10-2 L16)
+        .task {
             manager.load()
             while !Task.isCancelled {
-                await manager.run()
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
+                if UIApplication.shared.applicationState == .active { await manager.run() }
                 // the foreground beat, as every poll (audit 2026-12-07-2 L4)
                 await ForegroundBeat.sleepUntilNextBeat(offset: 3)
             }
@@ -231,15 +237,11 @@ struct KaspaGiftsView: View {
     }
 }
 
-/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts, under Kaspa Hub > Covenants (owner, 2026-12-07;
+/// Every gift given, with what's still waiting to be opened: on Kaspa Gifts, under Wallet > Covenants (owner, 2026-12-07;
 /// on the Referral Link screen for a day before). Tap one for its QR code again and Take It Back.
 struct GivenGiftsSection: View {
     /// "Checking…" or that no node answered (audit 2026-12-08-2 L23)
     @ObservedObject private var nodeWatch = NodeAnswerWatch.shared
-    /// Kept alive, hidden in Kaspa Hub: no reads while it doesn't show (`onScreenPresence`'s rule).
-    @Environment(\.hubSectionHidden) private var hubHidden
-    /// Embedded on a screen that doesn't run the gifts itself: load them and keep them current while it shows.
-    var keepsCurrent = true
     @ObservedObject private var manager = KaspaGiftManager.shared
     @State private var opened: KaspaGiftManager.Given?
 
@@ -283,14 +285,9 @@ struct GivenGiftsSection: View {
         }
         .sheet(item: $opened) { KaspaGiftDetailView(address: $0.address) }
         .onHubSectionLeft { opened = nil }
-        .task(id: hubHidden) {
-            guard keepsCurrent, !hubHidden else { return }
-            manager.load()
-            while !Task.isCancelled {
-                await manager.run()
-                await ForegroundBeat.sleepUntilNextBeat(offset: 3)
-            }
-        }
+        // on Wallet's stack onHubSectionLeft never fires (audit 2026-12-10 M4)
+        .closesOnRoute { opened = nil }
+        // its only screen, Kaspa Gifts, runs the gifts itself (audit 2026-12-10-2 L16: `keepsCurrent` was always false)
     }
 
     private func row(_ gift: KaspaGiftManager.Given) -> some View {
@@ -316,7 +313,7 @@ struct GivenGiftsSection: View {
             Text(verbatim: gift.createdAt.formatted(.dateTime.month(.abbreviated).day().locale(AppLocalization.locale)))
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -413,19 +410,6 @@ private struct KaspaGiftDetailView: View {
     }
 }
 
-/// Under Gifts on Wallet: what's still waiting, else how many were given.
-struct KaspaGiftsWaitingText: View {
-    @EnvironmentObject private var walletManager: WalletManager
-    @ObservedObject private var manager = KaspaGiftManager.shared
-
-    var body: some View {
-        let locked = manager.lockedSompi
-        Text(verbatim: locked > 0 ? "\(KaspaUnit.plain(locked)) \(KaspaUnit.symbol)" : "\(manager.sent.count)")
-            .foregroundColor(.secondary)
-            .task(id: walletManager.currentWallet?.publicAddress) { await manager.run() }
-    }
-}
-
 /// Receive Kaspa Gift, from Receive: the camera on the gift's QR code, or its link pasted, then the gift itself.
 struct KaspaGiftReceiveView: View {
     @State private var link: KaspaGiftLinkRouter.Link?
@@ -508,6 +492,7 @@ struct KaspaGiftLinkView: View {
     /// Who gave it (owner, 2026-12-07: never just "Someone"): your name for them, else "@name" once the registry
     /// confirms the giver's address holds it. The giver's address is in the gift's own script.
     @State private var giverName: String?
+    @State private var asksTakeBack = false
 
     private var isOwn: Bool { link.gift.senderAddress == WalletManager.shared.currentWallet?.publicAddress }
 
@@ -567,11 +552,18 @@ struct KaspaGiftLinkView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
             if case .waiting = state {
-                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) }, action: open)
+                // your own gift asks first, as the Kaspa Gifts detail does (audit 2026-12-10-4 M4)
+                SendContinueButton(title: isBusy ? "Opening…" : isOwn ? "Take It Back" : "Open", isEnabled: !isBusy, onCancel: { close(leftUnopened: true) },
+                                   action: { if isOwn { asksTakeBack = true } else { open() } })
             } else {
                 SendContinueButton(title: state.isOver ? "Done" : "Close", isEnabled: true) { close(leftUnopened: !state.isOver) }
             }
         }
+        .panelQuestion("Take This Gift Back?", note: AppLocalization.string("Its link and QR code stop working, and the Kaspa goes to your Chatting Address."),
+                       isPresented: $asksTakeBack, choices: [
+                           .init(title: "Take It Back", icon: "arrow.uturn.backward", action: open),
+                           .init(title: "Cancel", icon: "xmark"),
+                       ])
         .animation(.spring(response: 0.45, dampingFraction: 0.6), value: state)
         .interactiveDismissDisabled(isBusy)
         .task(id: link.gift.senderAddress) {
@@ -582,10 +574,21 @@ struct KaspaGiftLinkView: View {
             giverName = await Self.giverName(giver)
         }
         .task {
+            // backs off while the gift isn't there, as InviteOpenView, and asks nothing while K isn't active
+            // (audit 2026-12-10 M11). A gift waiting is looked at on the shared foreground beat, never a timer of its
+            // own, and not while K isn't active (audit 2026-12-10-6 B6).
+            var looks: UInt64 = 0
             while !Task.isCancelled {
+                await AppActiveGate.untilActive()
+                guard !Task.isCancelled else { return }
                 let state = await manager.refresh(link.gift)
                 if state.isOver { return }
-                try? await Task.sleep(nanoseconds: state == .unknown || state == .empty ? 3_000_000_000 : 15_000_000_000)
+                looks += 1
+                if state == .unknown || state == .empty {
+                    try? await Task.sleep(nanoseconds: min(60, looks < 10 ? 3 : looks * 2) * 1_000_000_000)
+                } else {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 2.5)
+                }
             }
         }
     }
@@ -705,7 +708,8 @@ struct KaPostCovenantCard: View {
                 Spacer(minLength: 0)
                 Text(button)
                     .font(.subheadline.weight(buttonIsLive ? .bold : .semibold))
-                    .foregroundColor(buttonIsLive ? .white : .secondary)
+                    // black on the accent, the rule in both themes (audit 2026-12-10-6 UI)
+                    .foregroundColor(buttonIsLive ? .black : .secondary)
                     .padding(.horizontal, buttonIsLive ? 16 : 14)
                     .padding(.vertical, 8)
                     .background(Capsule().fill(buttonIsLive ? Color.accentColor : Color.secondary.opacity(0.18)))
@@ -767,7 +771,12 @@ struct KaPostGiftCard: View {
             state = KaspaGiftManager.shared.state(of: address)
             if !isOwn, giverName == nil { giverName = await KaspaGiftLinkView.giverName(giver) }
             guard !state.isOver, !Task.isCancelled else { return }
-            state = await KaspaGiftManager.shared.refresh(link.gift)
+            let gift = link.gift
+            if let read = await PostCardRefreshThrottle.refresh(address, { await KaspaGiftManager.shared.refresh(gift) }) {
+                state = read
+            } else {
+                state = KaspaGiftManager.shared.state(of: address)
+            }
         }
     }
 
@@ -805,6 +814,40 @@ struct KaPostGiftCard: View {
     }
 }
 
+/// A gift or invite card in a post asks the network at most once a minute per address, not each time it scrolls into
+/// view; between asks it shows the manager's last known state (audit 2026-12-10 L3).
+@MainActor
+private enum PostCardRefreshThrottle {
+    private static var lastAsked: [String: Date] = [:]
+    private static let spacing: TimeInterval = 60
+    /// The read under way per address: a second card for the same link waits for it rather than staying "unknown"
+    /// (audit 2026-12-10-2 L4).
+    private static var inFlight: [String: Task<KaspaGiftManager.State, Never>] = [:]
+
+    /// The network's answer: the read under way for this address, or a new one when a minute has passed since the last;
+    /// nil when throttled with nothing under way (the manager's last known state stands).
+    static func refresh(_ address: String,
+                        _ read: @escaping @MainActor () async -> KaspaGiftManager.State) async -> KaspaGiftManager.State? {
+        if let running = inFlight[address] { return await running.value }
+        guard mayRefresh(address) else { return nil }
+        let task = Task { @MainActor () -> KaspaGiftManager.State in
+            let value = await read()
+            inFlight[address] = nil
+            return value
+        }
+        inFlight[address] = task
+        return await task.value
+    }
+
+    private static func mayRefresh(_ address: String) -> Bool {
+        let now = Date()
+        if let last = lastAsked[address], now.timeIntervalSince(last) < spacing { return false }
+        if lastAsked.count > 500 { lastAsked = lastAsked.filter { now.timeIntervalSince($0.value) < spacing } }
+        lastAsked[address] = now
+        return true
+    }
+}
+
 /// An invite link in a post (owner, 2026-12-09): who it's from, whether it's still there (read as the invite's screen
 /// reads it) and Open. Its 0.2 KAS is the same for everyone, so nothing is hidden.
 struct KaPostInviteCard: View {
@@ -831,7 +874,12 @@ struct KaPostInviteCard: View {
             inviterName = KaPostCovenantCard.name(of: link.inviterAddress, author: author, authorName: authorName)
             state = InviteManager.shared.state(of: address)
             guard !state.isOver, !Task.isCancelled else { return }
-            state = await InviteManager.shared.refresh(link)
+            let invite = link
+            if let read = await PostCardRefreshThrottle.refresh(address, { await InviteManager.shared.refresh(invite) }) {
+                state = read
+            } else {
+                state = InviteManager.shared.state(of: address)
+            }
         }
     }
 

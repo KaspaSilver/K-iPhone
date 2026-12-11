@@ -40,12 +40,41 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 """
 
+    private static let isc = """
+Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+"""
+
+    private static let ccBy4 = """
+IP Geolocation by DB-IP (https://db-ip.com). K carries a reduced copy of the DB-IP Lite City and ASN data, used to tell where the Kaspa nodes it connects to are. Licensed under the Creative Commons Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/
+"""
+
+    private static let boringssl = """
+BoringSSL is under a combination of the ISC license and the OpenSSL license; the full text is at https://boringssl.googlesource.com/boringssl/+/refs/heads/master/LICENSE
+
+This product includes software developed by the OpenSSL Project for use in the OpenSSL Toolkit (http://www.openssl.org/). This product includes cryptographic software written by Eric Young (eay@cryptsoft.com).
+
+""" + isc
+
+    private static let rustCrates = """
+Trestly's kUSDT builder, which K runs offline, is compiled from Rust and includes rusty-kaspa (ISC), the secp256k1 and secp256k1-sys crates (CC0-1.0, with libsecp256k1 under MIT), blake2 (MIT or Apache 2.0), blake3 (CC0-1.0 or Apache 2.0), and the serde, rayon, arkworks, RISC Zero and other crates they use (MIT or Apache 2.0). Their notices:
+
+""" + isc + "\n" + mit + "\n" + apache2
+
+    // DB-IP's attribution, @noble/hashes, the Rust crates in the kUSDT builder, libsecp256k1 and BoringSSL
+    // (audit 2026-12-10-4 L8)
     private static let notices: [Notice] = [
         Notice(id: "opus", name: "Opus", license: "BSD 3-Clause", holder: "Copyright 2001-2011 Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo", text: bsd3),
         Notice(id: "grpc-swift", name: "grpc-swift", license: "Apache License 2.0", holder: "Copyright 2015-2024, gRPC Authors", text: apache2),
         Notice(id: "swift-protobuf", name: "SwiftProtobuf", license: "Apache License 2.0", holder: "Copyright 2014-2024 Apple Inc. and the SwiftProtobuf project authors", text: apache2),
         Notice(id: "swift-nio", name: "SwiftNIO, swift-crypto, swift-log and the Swift Server ecosystem packages", license: "Apache License 2.0", holder: "Copyright 2017-2024 Apple Inc. and the SwiftNIO project authors", text: apache2),
         Notice(id: "secp256k1", name: "swift-secp256k1 (P256K)", license: "MIT", holder: "Copyright (c) 2021 21.dev and the swift-secp256k1 authors", text: mit),
+        Notice(id: "libsecp256k1", name: "libsecp256k1", license: "MIT", holder: "Copyright (c) 2013 Pieter Wuille and the libsecp256k1 contributors", text: mit),
+        Notice(id: "boringssl", name: "BoringSSL (in SwiftNIO SSL and swift-crypto)", license: "ISC and OpenSSL", holder: "Copyright Google Inc., the OpenSSL Project Authors and Eric Young", text: boringssl),
+        Notice(id: "noble-hashes", name: "@noble/hashes", license: "MIT", holder: "Copyright (c) 2022 Paul Miller (https://paulmillr.com)", text: mit),
+        Notice(id: "kusdt-rust", name: "Rust crates in the kUSDT builder", license: "ISC, CC0, MIT, Apache 2.0", holder: "Copyright the Kaspa developers, the rust-bitcoin developers, the RustCrypto developers, the BLAKE3 authors and the other crates' authors", text: rustCrates),
+        Notice(id: "db-ip", name: "DB-IP Lite", license: "CC BY 4.0", holder: "IP Geolocation by DB-IP", text: ccBy4),
     ]
 
     var body: some View {
@@ -76,7 +105,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
                         .background(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
                                 .fill(.regularMaterial)
-                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.white.opacity(0.18), lineWidth: 0.8))
+                                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(KPalette.hairline, lineWidth: 0.8))
                         )
                     }
                 }

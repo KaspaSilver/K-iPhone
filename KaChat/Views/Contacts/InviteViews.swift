@@ -39,7 +39,8 @@ struct InvitesView: View {
         .navigationTitle("Invites")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() } }
+            // not while an invite is being made, as a swipe can't close it then (audit 2026-12-10-4 L5)
+            ToolbarItem(placement: .navigationBarTrailing) { Button("Done") { dismiss() }.disabled(manager.isMaking) }
         }
         .safeAreaInset(edge: .bottom) { bottom }
         .sheet(item: $shown) { InviteDetailView(address: $0.address) }
@@ -49,6 +50,12 @@ struct InvitesView: View {
                 WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi, isGift: true)
             }
         }
+        // a route elsewhere closes them, so none stays over what it opens (audit 2026-12-10 M5)
+        .closesOnRoute {
+            shown = nil
+            isAdding = false
+            isGifting = false
+        }
         .panelNotice("Couldn't Make an Invite", $problem)
         .panelQuestion("Shared Pot", note: AppLocalization.string("Every invite comes out of it. Anyone can add to it, and the network lets nothing out of it but invites: one a week for each username, up to 5 saved. An invite nobody opens in 30 days goes back. Renewing, listing or moving a username starts its count over."),
                        isPresented: $asksAboutPot, choices: potChoices)
@@ -57,12 +64,14 @@ struct InvitesView: View {
             manager.load()
             // reads histories from the REST API, which can be slow: what counts comes from the nodes
             Task { await manager.run() }
+            // on the foreground beat, and nothing while K isn't active (audit 2026-12-10 L3)
             while !Task.isCancelled {
-                if !manager.isMaking { await manager.refresh() }
-                try? await Task.sleep(nanoseconds: 30_000_000_000)
+                if !manager.isMaking, UIApplication.shared.applicationState == .active { await manager.refresh() }
+                await ForegroundBeat.sleepUntilNextBeat(offset: 4)
             }
         }
-        .refreshable { await manager.refresh() }
+        // a pull looks for links made on any device too, not only the counts (owner, 2026-12-10)
+        .refreshable { await manager.rescan() }
     }
 
     // MARK: How many
@@ -102,7 +111,7 @@ struct InvitesView: View {
     private var potChoices: [FloatingActionMenu.Item] {
         var items: [FloatingActionMenu.Item] = []
         if let address = manager.potAddress, let url = AppSettings.load().kaspaExplorer.addressURL(for: address) {
-            items.append(.init(title: "View in Explorer", icon: "globe") { UIApplication.shared.open(url) })
+            items.append(.init(title: "View in Explorer", icon: "globe") { Task { @MainActor in KaChatLinkRouter.openAnywhere(url) } })
         }
         return items + [.init(title: "OK", icon: "checkmark")]
     }
@@ -165,7 +174,7 @@ struct InvitesView: View {
             Text(verbatim: item.createdAt.formatted(.dateTime.month(.abbreviated).day().locale(AppLocalization.locale)))
                 .font(.caption)
                 .foregroundColor(.secondary)
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption)
                 .foregroundColor(.secondary)
         }
@@ -305,6 +314,8 @@ struct InviteChatsButton: View {
             // read ahead, so Invites opens with its numbers (owner, 2026-12-06)
             .task { await InviteManager.shared.refreshIfStale() }
             .sheet(isPresented: $isShown) { NavigationStack { InvitesView() } }
+            // a route elsewhere closes Invites (audit 2026-12-10 M5)
+            .closesOnRoute { isShown = false }
             // an invite's notification (`InvitesRoute`)
             .onAppear { takeRoute() }
             .onReceive(NotificationCenter.default.publisher(for: .openInvites)) { _ in
@@ -434,7 +445,8 @@ private struct InviteDetailView: View {
         .task {
             while !Task.isCancelled {
                 guard let item = manager.made.first(where: { $0.address == address }), let link = manager.link(item) else { return }
-                if await manager.refresh(link).isOver { return }
+                // nothing asked while K isn't active (audit 2026-12-10 L3)
+                if UIApplication.shared.applicationState == .active, await manager.refresh(link).isOver { return }
                 try? await Task.sleep(nanoseconds: 10_000_000_000)
             }
         }
@@ -558,11 +570,19 @@ struct InviteOpenView: View {
             // every few seconds while one on its way could land; a dead link isn't asked about for ever
             var looks: UInt64 = 0
             while !Task.isCancelled {
+                // nothing asked while K isn't active (audit 2026-12-10-2 L10)
+                await AppActiveGate.untilActive()
+                guard !Task.isCancelled else { return }
                 let state = await manager.refresh(link)
                 if state.isOver { return }
                 looks += 1
-                let wait = state == .unknown || state == .empty ? min(60, looks < 10 ? 3 : looks * 2) : 15
-                try? await Task.sleep(nanoseconds: wait * 1_000_000_000)
+                // one waiting is looked at on the shared foreground beat, never a 15 s timer of its own
+                // (audit 2026-12-10-6 B6)
+                if state == .unknown || state == .empty {
+                    try? await Task.sleep(nanoseconds: min(60, looks < 10 ? 3 : looks * 2) * 1_000_000_000)
+                } else {
+                    await ForegroundBeat.sleepUntilNextBeat(offset: 2.5)
+                }
             }
         }
     }

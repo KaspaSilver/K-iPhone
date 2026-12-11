@@ -416,6 +416,8 @@ private struct PaymentRequestQRSheet: View {
                     .padding(16)
                     // white, with a quiet zone, so every camera reads it in dark mode too
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
+                    // an edge, so the white card shows on Light's white page (audit 2026-12-10-6 L10)
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
 
                     Text("Scan it with an iPhone's camera to pay in K, with everything filled in.")
                         .font(.footnote)
@@ -620,7 +622,7 @@ struct ComposerPaymentRequestPreview: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
         )
     }
@@ -784,7 +786,8 @@ struct KaPostPaymentRequestCard: View {
                         Text(isOwn ? "View" : "Pay")
                     }
                     .font(.subheadline.weight(.bold))
-                    .foregroundColor(isOwn ? .accentColor : .white)
+                    // black on the accent reads in both themes (audit 2026-12-10-2 L14)
+                    .foregroundColor(isOwn ? .accentColor : .black)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .background(Capsule().fill(isOwn ? Color.accentColor.opacity(0.15) : Color.accentColor))

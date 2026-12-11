@@ -136,10 +136,6 @@ struct ColdStorageAddressEntry: Identifiable {
         }
         return String(format: AppLocalization.string("Address #%lld"), locale: AppLocalization.locale, Int64(index))
     }
-    var shortAddress: String {
-        guard address.count > 20 else { return address }
-        return address.prefix(14) + "..." + address.suffix(6)
-    }
 }
 
 enum ColdStorageError: LocalizedError {
@@ -258,6 +254,9 @@ final class ColdStorageManager: ObservableObject {
     @Published private(set) var accounts: [ColdStorageAccount] = []
 
     private let legacyStorageKey = "kachat_cold_storage_accounts"
+    /// Saved accounts this build couldn't read, kept as their raw JSON and written back on every save
+    /// (audit 2026-12-10-3 M1).
+    private var unreadableAccounts: [Data] = []
     /// Bumped whenever an account's hidden addresses change: receive notifications watch only the
     /// addresses an account shows (`AddressActivityNotifier`).
     private(set) var hiddenRevision = 0
@@ -278,6 +277,7 @@ final class ColdStorageManager: ObservableObject {
         let normalizedAddress = normalizeWalletAddress(walletAddress)
         guard activeWalletAddress != normalizedAddress else { return }
         activeWalletAddress = normalizedAddress
+        unreadableAccounts = []
         accounts = normalizedAddress == nil ? [] : loadAccounts()
         AddressActivityNotifier.shared.coldStorageAccountsChanged()
     }
@@ -468,12 +468,6 @@ final class ColdStorageManager: ObservableObject {
             if all.contains(lowered) { return all }
         }
         return [lowered]
-    }
-
-    /// The unit's number for one of this account's quantum addresses, nil when not given.
-    func quantumUnitIndex(of address: String, in account: ColdStorageAccount) -> UInt32? {
-        accounts.first(where: { $0.id == account.id })?
-            .quantumAddresses.first(where: { $0.address == address.lowercased() })?.unitIndex
     }
 
     /// The account's quantum addresses as stored now (the value passed in may be an older copy).
@@ -1047,18 +1041,21 @@ final class ColdStorageManager: ObservableObject {
 
     private func loadAccounts() -> [ColdStorageAccount] {
         guard let storageKey else { return [] }
-        if let data = UserDefaults.standard.data(forKey: storageKey),
-           let decoded = try? JSONDecoder().decode([ColdStorageAccount].self, from: data) {
-            return decoded
+        // entry by entry: one account this build can't read no longer empties the list for the next save to write
+        // over (audit 2026-12-10-3 M1)
+        if let saved = SavedList.load(ColdStorageAccount.self, key: storageKey) {
+            unreadableAccounts = saved.unreadable
+            return saved.items
         }
         // One-time migration: this key predates per-wallet scoping. Claim it for the
         // first wallet that loads after the update, then remove it so no other wallet
         // can also claim it.
         if let legacyData = UserDefaults.standard.data(forKey: legacyStorageKey),
-           let legacyDecoded = try? JSONDecoder().decode([ColdStorageAccount].self, from: legacyData) {
+           let legacyDecoded = SavedList.decodeEach(ColdStorageAccount.self, from: legacyData) {
             UserDefaults.standard.removeObject(forKey: legacyStorageKey)
             UserDefaults.standard.set(legacyData, forKey: storageKey)
-            return legacyDecoded
+            unreadableAccounts = legacyDecoded.unreadable
+            return legacyDecoded.items
         }
         return []
     }
@@ -1066,33 +1063,22 @@ final class ColdStorageManager: ObservableObject {
     private func saveAccounts() {
         // Receive notifications follow the accounts: a switch, a removal or a grown address list.
         defer { AddressActivityNotifier.shared.coldStorageAccountsChanged() }
-        guard let storageKey, let data = try? JSONEncoder().encode(accounts) else { return }
-        UserDefaults.standard.set(data, forKey: storageKey)
+        guard let storageKey else { return }
+        SavedList.save(accounts, keeping: unreadableAccounts, key: storageKey)
     }
 
-    /// Permanently deletes this wallet's cold storage data (accounts list plus each
-    /// account's labels/hidden-address state), used when a saved account is removed
-    /// from the device entirely.
-    func clearAllLocalData() {
-        let removed = accounts
-        if let storageKey {
-            UserDefaults.standard.removeObject(forKey: storageKey)
-        }
-        accounts = []
-        AddressActivityNotifier.shared.coldStorageAccountsChanged()
-        removePerAccountData(of: removed)
-    }
-
-    /// `clearAllLocalData` for any wallet, read from its own key: never switched to, so the
+    /// Permanently deletes a wallet's cold storage data, read from its own key: never switched to, so the
     /// one-time migration above can't hand the pre-per-wallet list to an account being removed.
     func removeAllData(forWalletAddress walletAddress: String) {
         guard let normalized = normalizeWalletAddress(walletAddress) else { return }
         let key = walletStorageKey(for: normalized)
         let stored = UserDefaults.standard.data(forKey: key)
-            .flatMap { try? JSONDecoder().decode([ColdStorageAccount].self, from: $0) } ?? []
+            .flatMap { SavedList.decodeEach(ColdStorageAccount.self, from: $0)?.items } ?? []
         UserDefaults.standard.removeObject(forKey: key)
+        UserDefaults.standard.removeObject(forKey: key + "_unreadable")
         if activeWalletAddress == normalized {
             accounts = []
+            unreadableAccounts = []
             AddressActivityNotifier.shared.coldStorageAccountsChanged()
         }
         removePerAccountData(of: stored)
@@ -1115,7 +1101,7 @@ final class ColdStorageManager: ObservableObject {
         guard !labelled.isEmpty else { return }
         let keptAccounts = stored.flatMap { key, value -> [ColdStorageAccount] in
             guard key.hasPrefix(storageKeyPrefix), let data = value as? Data,
-                  let others = try? JSONDecoder().decode([ColdStorageAccount].self, from: data) else { return [] }
+                  let others = SavedList.decodeEach(ColdStorageAccount.self, from: data)?.items else { return [] }
             return others
         }
         let keptKpubs = Set(keptAccounts.map(\.kpubString))
@@ -1128,14 +1114,23 @@ final class ColdStorageManager: ObservableObject {
                 }
             }
         }
-        for account in removed where !keptKpubs.contains(account.kpubString) {
-            guard let extendedKey = KaspaExtendedPublicKey(kpubString: account.kpubString) else { continue }
-            for network in NetworkType.allCases {
-                for index in 0...max(account.maxAddressIndex, 0) {
-                    guard !labelled.isEmpty else { return }
-                    guard let address = try? extendedKey.receiveAddress(at: UInt32(index), network: network) else { break }
-                    if labelled.remove(address) != nil {
-                        defaults.removeObject(forKey: utxoLabelsKey(for: address))
+        // Deriving up to every address of each account (about 2,000 keys) ran on the main actor: off it now, removing only
+        // labelled addresses as before (audit 2026-12-10-2 L11).
+        let gone = removed.filter { !keptKpubs.contains($0.kpubString) }.map { ($0.kpubString, max($0.maxAddressIndex, 0)) }
+        guard !gone.isEmpty, !labelled.isEmpty else { return }
+        let remaining = labelled
+        let keyFor = utxoLabelsKey(for: "")
+        Task.detached(priority: .utility) {
+            var labelled = remaining
+            for (kpub, maxIndex) in gone {
+                guard let extendedKey = KaspaExtendedPublicKey(kpubString: kpub) else { continue }
+                for network in NetworkType.allCases {
+                    for index in 0...maxIndex {
+                        guard !labelled.isEmpty else { return }
+                        guard let address = try? extendedKey.receiveAddress(at: UInt32(index), network: network) else { break }
+                        if labelled.remove(address) != nil {
+                            UserDefaults.standard.removeObject(forKey: keyFor + address)
+                        }
                     }
                 }
             }

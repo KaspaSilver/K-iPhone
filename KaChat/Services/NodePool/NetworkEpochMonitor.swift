@@ -20,7 +20,8 @@ final class NetworkEpochMonitor: ObservableObject {
 
     // MARK: - Private Properties
 
-    private let monitor = NWPathMonitor()
+    /// A new one per `start()`: a cancelled `NWPathMonitor` can't be started again (audit 2026-12-10 L11).
+    private var monitor: NWPathMonitor?
     private let queue = DispatchQueue(label: "com.kachat.network.epoch.monitor")
     private var currentPath: NWPath?
     private var lastPathChangeTime: Date?
@@ -38,17 +39,21 @@ final class NetworkEpochMonitor: ObservableObject {
     // MARK: - Lifecycle
 
     func start() {
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
             Task { @MainActor in
                 self?.handlePathUpdate(path)
             }
         }
         monitor.start(queue: queue)
+        self.monitor = monitor
         AppLog.log("[NetworkEpoch] Started monitoring")
     }
 
     func stop() {
-        monitor.cancel()
+        monitor?.cancel()
+        monitor = nil
         AppLog.log("[NetworkEpoch] Stopped monitoring")
     }
 

@@ -153,43 +153,6 @@ final class MessageStore {
 
     // MARK: - Wallet Switching
 
-    /// Switch to a different wallet's message store.
-    /// Each wallet has its own SQLite file for complete isolation.
-    /// - Parameter walletAddress: The wallet's public address, or nil to use default store
-    func setCurrentWallet(_ walletAddress: String?) {
-        // Skip if already on this wallet
-        guard walletAddress != currentWalletAddress else { return }
-
-        self.logInfo("[MessageStore] Switching wallet store: \(currentWalletAddress ?? "none") → \(walletAddress ?? "none")")
-
-        resetViewContextBeforeStoreRemoval()
-
-        // Remove existing stores
-        let coordinator = container.persistentStoreCoordinator
-        for store in coordinator.persistentStores {
-            do {
-                try coordinator.remove(store)
-            } catch {
-                self.logInfo("[MessageStore] Failed to remove store: \(error)")
-            }
-        }
-
-        // Update current wallet
-        currentWalletAddress = walletAddress
-        isLoaded = false
-        didLogMissingStore = false
-
-        // Create new store description for this wallet
-        let storeURL = inMemoryMode ? URL(fileURLWithPath: "/dev/null") : storeURLForWallet(walletAddress)
-        let description = NSPersistentStoreDescription(url: storeURL)
-        configureStoreDescription(description)
-
-        container.persistentStoreDescriptions = [description]
-        loadPersistentStores(primaryDescription: description, completion: nil)
-
-        self.logInfo("[MessageStore] Wallet store loaded: \(storeURL.lastPathComponent)")
-    }
-
     /// Switch wallet store asynchronously with completion callback
     func setCurrentWallet(_ walletAddress: String?, completion: (() -> Void)?) {
         guard walletAddress != currentWalletAddress else {
@@ -527,7 +490,7 @@ final class MessageStore {
         let oldest = pageSlice.last
         let cursor = oldest.map {
             MessagePageCursor(
-                blockTime: Int64($0.blockTime),
+                blockTime: Int64(clamping: $0.blockTime),
                 timestamp: $0.timestamp,
                 txId: $0.txId
             )
@@ -802,6 +765,7 @@ final class MessageStore {
         encryptionKey: SymmetricKey,
         retention: MessageRetention,
         performMaintenance: Bool = true,
+        keepingPending: Set<String> = [],
         onConversationProgress: (@Sendable (Int, Int) -> Void)? = nil
     ) async -> Bool {
         guard ensureStoreLoaded() else { return false }
@@ -873,6 +837,8 @@ final class MessageStore {
                     }
 
                     for message in conversation.messages {
+                        // a chat-list snapshot's preview row is never stored (audit 2026-12-10-4 M12)
+                        if ChatListSnapshotStore.isStub(message.content) { continue }
                         // Use cached lookup instead of individual fetch
                         let record = existingMessages[message.txId] ?? CDMessage(context: context)
                         let isNewRecord = record.messageId == nil
@@ -882,17 +848,24 @@ final class MessageStore {
 
                         if !isNewRecord {
                             // Compare key fields to see if anything changed
+                            // the fields an outgoing row's forced write used to carry along too (audit 2026-12-10 H1)
                             needsUpdate = needsUpdate ||
                                 record.deliveryStatus != message.deliveryStatus.rawValue ||
-                                record.acceptingBlock != message.acceptingBlock
+                                record.acceptingBlock != message.acceptingBlock ||
+                                record.blockTime != Int64(clamping: message.blockTime) ||
+                                record.messageType != message.messageType.rawValue ||
+                                record.contactAddress != conversation.contact.address
                         }
 
                         let isPlaceholder = message.isSentPlaceholder
                         let existingHasContent = record.contentEncrypted != nil
-                        let shouldForceOutgoingContent = message.isOutgoing && !isPlaceholder
+                        // Outgoing real text is written only when the stored text differs (a
+                        // placeholder, an older copy), so imports and cross-device restores still
+                        // replace placeholders, but an unchanged sent message isn't re-encrypted and
+                        // rewritten on every sync (audit 2026-12-10 H1).
+                        let shouldForceOutgoingContent = message.isOutgoing && !isPlaceholder && !isNewRecord && existingHasContent
+                            && self.storedContentDiffers(record, from: message.content, key: encryptionKey)
 
-                        // If this is outgoing content with actual text, force an update so imports
-                        // and cross-device restores can replace placeholder entries.
                         if shouldForceOutgoingContent {
                             needsUpdate = true
                         }
@@ -909,7 +882,7 @@ final class MessageStore {
                             record.senderAddress = message.senderAddress
                             record.receiverAddress = message.receiverAddress
                             record.timestamp = message.timestamp
-                            record.blockTime = Int64(message.blockTime)
+                            record.blockTime = Int64(clamping: message.blockTime)
                             record.acceptingBlock = message.acceptingBlock
                             record.isOutgoing = message.isOutgoing
                             record.messageType = message.messageType.rawValue
@@ -968,7 +941,7 @@ final class MessageStore {
                 }
 
                 if performMaintenance {
-                    let didPrune = self.pruneStalePendingMessages(keeping: currentTxIds, walletAddress: walletAddr, in: context)
+                    let didPrune = self.pruneStalePendingMessages(keeping: currentTxIds.union(keepingPending), walletAddress: walletAddr, in: context)
                     let didRetain = self.applyRetention(retention, in: context)
                     let didDedupe = self.dedupeMessagesIfNeeded(in: context, walletAddr: walletAddr)
                     if didPrune || didRetain || didDedupe {
@@ -985,6 +958,8 @@ final class MessageStore {
         let context = container.newBackgroundContext()
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
         context.perform {
+            // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             let newUnread = Int64(unreadCount)
             let request = NSFetchRequest<CDConversation>(entityName: CDConversation.entityName)
             if let walletAddr = walletAddr {
@@ -1042,7 +1017,9 @@ final class MessageStore {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
           context.perform {
             defer { continuation.resume() }
-            guard !self.container.persistentStoreCoordinator.persistentStores.isEmpty else { return }
+            guard !self.container.persistentStoreCoordinator.persistentStores.isEmpty,
+                  // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+                  self.isAttachedStore(for: walletAddr, in: context) else { return }
 
             let messageFetch = NSFetchRequest<CDMessage>(entityName: CDMessage.entityName)
             // Rows are only being deleted, so their (possibly multi-MB, base64 media) content
@@ -1097,25 +1074,9 @@ final class MessageStore {
     ///   - lastReadBlockTime: blockTime of the last read message
     ///   - lastReadAt: When the message was read
     ///   - forceUpdate: If true, skip the blockTime comparison (an archive restore is authoritative)
-    /// Fire-and-forget wrapper, kept for callers that don't need the write durably committed
-    /// before continuing - see `updateReadStatusAndWait` for callers that do (e.g.
-    /// `ChatService.markConversationAsRead`, where a force-quit racing this write used to be
-    /// able to revert the read cursor to its old value on next launch).
-    func updateReadStatus(contactAddress: String, lastReadTxId: String?, lastReadBlockTime: Int64, lastReadAt: Date? = nil, forceUpdate: Bool = false) {
-        Task {
-            await updateReadStatusAndWait(
-                contactAddress: contactAddress,
-                lastReadTxId: lastReadTxId,
-                lastReadBlockTime: lastReadBlockTime,
-                lastReadAt: lastReadAt,
-                forceUpdate: forceUpdate
-            )
-        }
-    }
-
-    /// Awaitable version of `updateReadStatus` - resumes only once the Core Data save has
-    /// actually completed, so a caller can be sure the read cursor is durably on disk (and safe
-    /// from being lost to a force-quit) before it returns.
+    /// Resumes only once the Core Data save has actually completed, so a caller can be sure the
+    /// read cursor is durably on disk (and safe from being lost to a force-quit) before it returns.
+    /// (The unused fire-and-forget `updateReadStatus` is gone, audit 2026-12-10-3 L17.)
     func updateReadStatusAndWait(contactAddress: String, lastReadTxId: String?, lastReadBlockTime: Int64, lastReadAt: Date? = nil, forceUpdate: Bool = false) async {
         guard ensureStoreLoaded() else { return }
         let walletAddr = currentWalletAddress
@@ -1124,6 +1085,8 @@ final class MessageStore {
             context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
             context.perform {
                 defer { continuation.resume() }
+                // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+                guard self.isAttachedStore(for: walletAddr, in: context) else { return }
                 let request = NSFetchRequest<CDConversation>(entityName: CDConversation.entityName)
                 if let walletAddr = walletAddr {
                     request.predicate = NSPredicate(
@@ -1188,6 +1151,22 @@ final class MessageStore {
     /// window. Runs on a background context - see `fetchConversationMeta` for why blocking
     /// `viewContext` here used to be able to freeze the UI (this runs every time a chat is opened,
     /// via `markConversationAsRead`).
+    /// The chat a stored message belongs to, nil when it isn't stored (audit 2026-12-10-3 L3).
+    func contactAddress(ofTxId txId: String) async -> String? {
+        guard ensureStoreLoaded() else { return nil }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            container.performBackgroundTask { context in
+                let request = NSFetchRequest<NSDictionary>(entityName: CDMessage.entityName)
+                request.predicate = NSPredicate(format: "txId == %@", txId)
+                request.resultType = .dictionaryResultType
+                request.propertiesToFetch = ["contactAddress"]
+                request.fetchLimit = 1
+                let row = (try? context.fetch(request))?.first
+                continuation.resume(returning: row?["contactAddress"] as? String)
+            }
+        }
+    }
+
     func fetchLatestIncomingCursor(contactAddress: String) async -> (txId: String?, blockTime: Int64)? {
         guard ensureStoreLoaded() else { return nil }
         let walletAddr = currentWalletAddress
@@ -1222,67 +1201,8 @@ final class MessageStore {
         }
     }
 
-    // MARK: - Per-Device Read Markers (CDReadMarker)
-
-    /// Upsert a read marker for the current device. Only updates if blockTime advances (monotonic).
-    /// - Parameters:
-    ///   - conversationId: Contact address identifying the conversation
-    ///   - deviceId: Device identifier from KeychainService
-    ///   - lastReadTxId: txId of the last read message (optional)
-    ///   - lastReadBlockTime: blockTime of the last read message
-    func upsertReadMarker(conversationId: String, deviceId: String, lastReadTxId: String?, lastReadBlockTime: Int64) {
-        guard ensureStoreLoaded() else { return }
-        guard let walletAddress = currentWalletAddress else {
-            self.logInfo("[MessageStore] upsertReadMarker: No wallet set")
-            return
-        }
-
-        let context = container.newBackgroundContext()
-        context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
-        context.perform {
-            let request = NSFetchRequest<CDReadMarker>(entityName: CDReadMarker.entityName)
-            request.predicate = NSPredicate(
-                format: "walletAddress == %@ AND conversationId == %@ AND deviceId == %@",
-                walletAddress, conversationId, deviceId
-            )
-            request.fetchLimit = 1
-
-            do {
-                let existing = try context.fetch(request).first
-                let marker: CDReadMarker
-
-                if let existing = existing {
-                    // Monotonic update with equal-blockTime tie repair:
-                    // allow updating txId/timestamp when blockTime is equal.
-                    let shouldAdvance = lastReadBlockTime > existing.lastReadBlockTime
-                    let shouldRepairEqual = lastReadBlockTime == existing.lastReadBlockTime &&
-                        existing.lastReadTxId != lastReadTxId &&
-                        lastReadTxId != nil
-                    guard shouldAdvance || shouldRepairEqual else {
-                        self.logInfo("[MessageStore] Skipping read marker update for %@ (existing: %lld, new: %lld)",
-                              String(conversationId.suffix(8)), existing.lastReadBlockTime, lastReadBlockTime)
-                        return
-                    }
-                    marker = existing
-                } else {
-                    marker = CDReadMarker(context: context)
-                    marker.walletAddress = walletAddress
-                    marker.conversationId = conversationId
-                    marker.deviceId = deviceId
-                }
-
-                marker.lastReadTxId = lastReadTxId
-                marker.lastReadBlockTime = lastReadBlockTime
-                marker.updatedAt = Date()
-
-                try context.save()
-                self.logInfo("[MessageStore] Upserted read marker for %@ device=%@ blockTime=%lld",
-                      String(conversationId.suffix(8)), String(deviceId.prefix(8)), lastReadBlockTime)
-            } catch {
-                self.logInfo("[MessageStore] Failed to upsert read marker: \(error)")
-            }
-        }
-    }
+    // CDReadMarker rows were written here and never read (audit 2026-12-10-2 L13): read state is
+    // CDConversation's. The entity stays in the model so no store has to migrate.
 
     /// Purge persistent history older than specified days
     /// - Parameter days: Age threshold in days (default 7)
@@ -1303,78 +1223,26 @@ final class MessageStore {
         }
     }
 
-    // MARK: - Read Marker Migration
-
-    private static let readMarkerMigrationKey = "MessageStore.didMigrateToReadMarkers"
-
-    /// Migrate existing CDConversation.lastReadBlockTime to CDReadMarker for this device.
-    /// One-time migration on first launch after upgrade.
-    /// - Parameter deviceId: Current device identifier from KeychainService
-    func migrateToReadMarkersIfNeeded(deviceId: String) {
-        // Check if already migrated
-        guard !UserDefaults.standard.bool(forKey: Self.readMarkerMigrationKey) else { return }
-        guard ensureStoreLoaded() else { return }
-        guard let walletAddress = currentWalletAddress else { return }
-
-        self.logInfo("[MessageStore] Starting read marker migration for device %@", String(deviceId.prefix(8)))
-
-        let context = container.newBackgroundContext()
-        context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
-
-        context.performAndWait {
-            // Fetch all conversations with read status
-            let request = NSFetchRequest<CDConversation>(entityName: CDConversation.entityName)
-            request.predicate = NSPredicate(
-                format: "(walletAddress == %@ OR walletAddress == nil) AND lastReadBlockTime > 0",
-                walletAddress
-            )
-
-            do {
-                let conversations = try context.fetch(request)
-
-                guard !conversations.isEmpty else {
-                    self.logInfo("[MessageStore] No conversations to migrate")
-                    UserDefaults.standard.set(true, forKey: Self.readMarkerMigrationKey)
-                    return
-                }
-
-                // Create a CDReadMarker for each conversation with read status
-                for conversation in conversations {
-                    let marker = CDReadMarker(context: context)
-                    marker.walletAddress = walletAddress
-                    marker.conversationId = conversation.contactAddress
-                    marker.deviceId = deviceId
-                    marker.lastReadTxId = conversation.lastReadTxId
-                    marker.lastReadBlockTime = conversation.lastReadBlockTime
-                    marker.updatedAt = conversation.lastReadAt ?? Date()
-                }
-
-                try context.save()
-                self.logInfo("[MessageStore] Migrated %d conversations to read markers", conversations.count)
-
-                // Mark migration complete
-                UserDefaults.standard.set(true, forKey: Self.readMarkerMigrationKey)
-            } catch {
-                self.logInfo("[MessageStore] Read marker migration failed: \(error)")
-            }
-        }
-    }
-
     /// `refile`: write it whatever is stored - a payment first shown in the self-chat and then
     /// claimed by its `payment_notice` moves to that chat, with the notice's wording.
     func upsertMessage(_ message: ChatMessage, contactAddress: String, encryptionKey: SymmetricKey, refile: Bool = false) {
-        guard ensureStoreLoaded() else { return }
+        // a chat-list snapshot's preview row is never stored (audit 2026-12-10-4 M12)
+        guard !ChatListSnapshotStore.isStub(message.content), ensureStoreLoaded() else { return }
         let walletAddr = currentWalletAddress
         let context = container.newBackgroundContext()
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
         context.perform {
+            // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             let record = self.fetchOrCreateMessage(txId: message.txId, walletAddress: walletAddr, in: context)
             let isNewRecord = record.messageId == nil
 
             // Check if record needs updating (diff-only for existing records)
             let isPlaceholder = message.isSentPlaceholder
             let existingHasContent = record.contentEncrypted != nil
-            let shouldForceOutgoingContent = message.isOutgoing && !isPlaceholder
+            // Only when the stored text differs (audit 2026-12-10 H1, as syncFromConversations).
+            let shouldForceOutgoingContent = message.isOutgoing && !isPlaceholder && !isNewRecord && existingHasContent
+                && self.storedContentDiffers(record, from: message.content, key: encryptionKey)
             let needsUpdate = isNewRecord || refile ||
                 record.deliveryStatus != message.deliveryStatus.rawValue ||
                 record.acceptingBlock != message.acceptingBlock ||
@@ -1389,7 +1257,7 @@ final class MessageStore {
             record.senderAddress = message.senderAddress
             record.receiverAddress = message.receiverAddress
             record.timestamp = message.timestamp
-            record.blockTime = Int64(message.blockTime)
+            record.blockTime = Int64(clamping: message.blockTime)
             record.acceptingBlock = message.acceptingBlock
             record.isOutgoing = message.isOutgoing
             record.messageType = message.messageType.rawValue
@@ -1801,6 +1669,19 @@ final class MessageStore {
         return try? CryptoUtils.encrypt(data, using: key)
     }
 
+    /// Whether the stored text isn't `content` (none, unreadable with this key, or different).
+    /// Decrypts only when the lengths agree (audit 2026-12-10-2 L2): a sync used to decrypt every stored
+    /// outgoing message, photos included.
+    private func storedContentDiffers(_ record: CDMessage, from content: String, key: SymmetricKey) -> Bool {
+        guard let data = record.contentEncrypted else { return true }
+        guard data.count == content.utf8.count + Self.sealedContentOverhead else { return true }
+        return decryptContent(data, key: key) != content
+    }
+
+    /// AES-GCM's combined box (`CryptoUtils.encrypt`): a 12-byte nonce and a 16-byte tag around
+    /// ciphertext as long as the text.
+    private static let sealedContentOverhead = 12 + 16
+
     private func decryptContent(_ data: Data, key: SymmetricKey) -> String? {
         guard let decrypted = try? CryptoUtils.decrypt(data, using: key) else { return nil }
         return String(data: decrypted, encoding: .utf8)
@@ -1830,7 +1711,7 @@ final class MessageStore {
             receiverAddress: record.receiverAddress ?? "",
             content: content,
             timestamp: record.timestamp ?? Date(),
-            blockTime: UInt64(record.blockTime),
+            blockTime: UInt64(clamping: record.blockTime),
             acceptingBlock: record.acceptingBlock,
             isOutgoing: record.isOutgoing,
             messageType: messageType,
@@ -1867,6 +1748,8 @@ final class MessageStore {
         let context = container.newBackgroundContext()
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
         context.perform {
+            // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             let request = NSFetchRequest<CDReaction>(entityName: CDReaction.entityName)
             if let walletAddr {
                 request.predicate = NSPredicate(format: "targetTxId == %@ AND reactorAddress == %@ AND (walletAddress == %@ OR walletAddress == nil)", targetTxId, reactorAddress, walletAddr)
@@ -1874,6 +1757,14 @@ final class MessageStore {
                 request.predicate = NSPredicate(format: "targetTxId == %@ AND reactorAddress == %@", targetTxId, reactorAddress)
             }
             let existing = (try? context.fetch(request)) ?? []
+            // The same reaction stored already: nothing to write (audit 2026-12-10 H2).
+            if existing.count == 1, let current = existing.first,
+               current.reactionTxId == reactionTxId, current.blockTime == blockTime,
+               current.deliveryStatus == deliveryStatus, current.failedAction == failedAction,
+               current.contactAddress == contactAddress, walletAddr == nil || current.walletAddress == walletAddr,
+               let data = current.emojiEncrypted, self.decryptContent(data, key: encryptionKey) == emoji {
+                return
+            }
             let reaction = existing.first ?? CDReaction(context: context)
             for duplicate in existing.dropFirst() {
                 context.delete(duplicate)
@@ -1911,6 +1802,8 @@ final class MessageStore {
         let context = container.newBackgroundContext()
         context.mergePolicy = NSMergeByPropertyStoreTrumpMergePolicy
         context.perform {
+            // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             let request = NSFetchRequest<CDMessageEdit>(entityName: CDMessageEdit.entityName)
             if let walletAddr {
                 request.predicate = NSPredicate(format: "targetTxId == %@ AND (walletAddress == %@ OR walletAddress == nil)", targetTxId, walletAddr)
@@ -1920,6 +1813,14 @@ final class MessageStore {
             let existing = (try? context.fetch(request)) ?? []
             if let current = existing.first, current.deliveryStatus == nil || current.deliveryStatus == "sent",
                current.blockTime > blockTime, current.editTxId != editTxId {
+                return
+            }
+            // The same edit stored already: nothing to write (audit 2026-12-10 H2).
+            if existing.count == 1, let current = existing.first,
+               current.editTxId == editTxId, current.blockTime == blockTime,
+               current.deliveryStatus == deliveryStatus, current.contactAddress == contactAddress,
+               walletAddr == nil || current.walletAddress == walletAddr,
+               let data = current.textEncrypted, self.decryptContent(data, key: encryptionKey) == text {
                 return
             }
             let edit = existing.first ?? CDMessageEdit(context: context)
@@ -2010,6 +1911,8 @@ final class MessageStore {
         let walletAddr = currentWalletAddress
         let context = container.newBackgroundContext()
         context.perform {
+            // the file attached may be another account's by now (audit 2026-12-10-4 L2)
+            guard self.isAttachedStore(for: walletAddr, in: context) else { return }
             let request = NSFetchRequest<CDReaction>(entityName: CDReaction.entityName)
             if let walletAddr {
                 request.predicate = NSPredicate(format: "targetTxId == %@ AND reactorAddress == %@ AND (walletAddress == %@ OR walletAddress == nil)", targetTxId, reactorAddress, walletAddr)
@@ -2193,8 +2096,8 @@ final class MessageStore {
         ]
 
         // CDReadMarker: per-device read markers, a schema born for cross-device merging and
-        // kept as-is (a model change would migrate every store). No uniqueness constraint;
-        // deduplication is handled manually in upsertReadMarker() by fetching before insert
+        // kept as-is (a model change would migrate every store). Nothing writes or reads it since
+        // audit 2026-12-10-2 L13.
         readMarkerEntity.properties = [
             makeAttribute(name: "walletAddress", type: .stringAttributeType, optional: false, defaultValue: ""),
             makeAttribute(name: "conversationId", type: .stringAttributeType, optional: false, defaultValue: ""),
@@ -2305,38 +2208,52 @@ final class MessageStore {
         return stores.allSatisfy { $0.url?.lastPathComponent == expected }
     }
 
+    /// How old a `pending_` row must be before maintenance may delete it (audit 2026-12-10-3 M3).
+    nonisolated static let stalePendingAge: TimeInterval = 7 * 24 * 60 * 60
+
     /// `walletAddress` is the one captured with the sync, never the live `currentWalletAddress`,
     /// read off the main thread here (audit 2026-12-06 L27).
+    /// Only rows older than `stalePendingAge` go: memory keeps just the newest 50 unsent rows a chat,
+    /// so a recent failed send trimmed from memory was deleted here (audit 2026-12-10-3 M3).
     @discardableResult
     private func pruneStalePendingMessages(keeping currentTxIds: Set<String>, walletAddress: String?, in context: NSManagedObjectContext) -> Bool {
         guard !currentTxIds.isEmpty else { return false }
         guard isAttachedStore(for: walletAddress, in: context) else { return false }
+        let cutoff = Date().addingTimeInterval(-Self.stalePendingAge) as NSDate
         let fetch = NSFetchRequest<NSFetchRequestResult>(entityName: CDMessage.entityName)
         // Filter by the sync's wallet for safety
         if let walletAddr = walletAddress {
             fetch.predicate = NSPredicate(
-                format: "txId BEGINSWITH %@ AND NOT (txId IN %@) AND (walletAddress == %@ OR walletAddress == nil)",
+                format: "txId BEGINSWITH %@ AND NOT (txId IN %@) AND timestamp < %@ AND (walletAddress == %@ OR walletAddress == nil)",
                 "pending_",
                 currentTxIds,
+                cutoff,
                 walletAddr
             )
         } else {
-            fetch.predicate = NSPredicate(format: "txId BEGINSWITH %@ AND NOT (txId IN %@)", "pending_", currentTxIds)
+            fetch.predicate = NSPredicate(format: "txId BEGINSWITH %@ AND NOT (txId IN %@) AND timestamp < %@", "pending_", currentTxIds, cutoff)
         }
         let deleteRequest = NSBatchDeleteRequest(fetchRequest: fetch)
         deleteRequest.resultType = .resultTypeObjectIDs
-        do {
-            let result = try context.execute(deleteRequest) as? NSBatchDeleteResult
-            let objectIds = result?.result as? [NSManagedObjectID] ?? []
-            let didDelete = !objectIds.isEmpty
-            if !objectIds.isEmpty {
-                NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
-            }
-            return didDelete
-        } catch {
-            self.logInfo("[MessageStore] Failed to prune pending messages: \(error)")
+        var result: NSBatchDeleteResult?
+        var failure: Error?
+        // Core Data raises an exception, not an error, for a store it can't open (a locked phone): caught, as
+        // retention does, and the prune waits for next time (audit 2026-12-10 M1).
+        if let exception = KCatchObjCException({
+            do { result = try context.execute(deleteRequest) as? NSBatchDeleteResult } catch { failure = error }
+        }) {
+            self.logInfo("[MessageStore] Prune skipped, the store refused: \(exception.name.rawValue) \(exception.reason ?? "")")
             return false
         }
+        if let failure {
+            self.logInfo("[MessageStore] Failed to prune pending messages: \(failure)")
+            return false
+        }
+        let objectIds = result?.result as? [NSManagedObjectID] ?? []
+        if !objectIds.isEmpty {
+            NSManagedObjectContext.mergeChanges(fromRemoteContextSave: [NSDeletedObjectsKey: objectIds], into: [self.viewContext])
+        }
+        return !objectIds.isEmpty
     }
 
     func currentStoreSizeBytes() -> Int64 {
@@ -2344,7 +2261,9 @@ final class MessageStore {
         return Self.sizeOfStoreFiles(at: storeUrl)
     }
 
+    /// Written from Core Data's background queues, so read and set under `dedupeLock` (audit 2026-12-10 M1).
     private var lastDedupeAt: Date?
+    private let dedupeLock = NSLock()
     private let dedupeMinInterval: TimeInterval = 10 * 60
     private let dedupeThresholdRatio: Double = 1.2
     private let dedupeMinTotalMessages = 1000
@@ -2456,13 +2375,18 @@ final class MessageStore {
 
     private func dedupeMessagesIfNeeded(in context: NSManagedObjectContext, walletAddr: String?) -> Bool {
         let now = Date()
+        // Claimed before the check, which loads every distinct txId: the pass runs at most every 10 minutes,
+        // whatever the check finds (audit 2026-12-10 M1, L9).
+        dedupeLock.lock()
         if let last = lastDedupeAt, now.timeIntervalSince(last) < dedupeMinInterval {
+            dedupeLock.unlock()
             return false
         }
+        lastDedupeAt = now
+        dedupeLock.unlock()
 
         let counts = fetchMessageCounts(in: context, walletAddr: walletAddr)
         guard shouldRunDedupe(total: counts.total, distinct: counts.distinct) else { return false }
-        lastDedupeAt = now
 
         let fetch = NSFetchRequest<NSDictionary>(entityName: CDMessage.entityName)
         fetch.resultType = .dictionaryResultType
@@ -2705,6 +2629,16 @@ enum AppActiveGate {
     private static var observer: NSObjectProtocol?
 
     static var isActive: Bool { UIApplication.shared.applicationState == .active }
+
+    /// Returns once K is active: at once when it is, else when it next becomes active. A loop with nothing to do in the
+    /// background waits here instead of waking on its own timer (audit 2026-12-10 L2). A caller cancelled meanwhile
+    /// still waits for that moment, then sees its cancellation.
+    static func untilActive() async {
+        guard !isActive else { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            whenActive(key: "until-active-\(UUID().uuidString)") { continuation.resume() }
+        }
+    }
 
     /// Runs `work` the next time K becomes active; one per key, the latest wins.
     static func whenActive(key: String, _ work: @escaping () async -> Void) {

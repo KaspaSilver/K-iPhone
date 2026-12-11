@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import WebKit
 import CryptoKit
 
@@ -204,6 +205,11 @@ final class KusdtCore: NSObject {
         guard function == "prepare" || function == "execute" else { throw CoreError.unavailable("bad call") }
         callStarted()
         defer { callEnded() }
+        // A trade can run up to four minutes: background time is held for the whole call, so
+        // leaving K doesn't end it as "maybe sent"; ended once, by the call or iOS's expiry
+        // (audit 2026-12-10-5 M7)
+        let backgroundTime = function == "execute" ? MediaPartsBackgroundTask(name: "kusdt-execute") : nil
+        defer { backgroundTime?.end() }
         try await load()
         try await loadWallet()
         guard let webView else { throw CoreError.unavailable(AppLocalization.string("kUSDT's transaction builder couldn't start.")) }
@@ -233,6 +239,59 @@ final class KusdtCore: NSObject {
             throw CoreError.unavailable(noAnswer)
         }
         return parsed
+    }
+
+    /// A quote (`prepare` with nothing signed or sent) gets 20 seconds in all, the page's start
+    /// included: past that it says so and can be asked again, rather than spinning for the two minutes
+    /// a trade's own limits allow. Safe because a quote moves nothing; the page's late answer is dropped.
+    static let quoteLimit: UInt64 = 20_000_000_000
+
+    /// Quotes whose page call still runs, their 20 s answer given or not: the page can't stop
+    /// one, so a new quote waits for it (`waitForQuotesInPage`) rather than stacking up behind it
+    /// (audit 2026-12-10-6 R6).
+    private(set) var quotesInPage = 0
+    private var quoteIdleWaiters: [CheckedContinuation<Void, Never>] = []
+
+    /// Returns once no quote's page call is running (each is bounded by `callTimeout`).
+    func waitForQuotesInPage() async {
+        while quotesInPage > 0 {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                quoteIdleWaiters.append(continuation)
+            }
+        }
+    }
+
+    private func quoteInPageEnded() {
+        quotesInPage = max(0, quotesInPage - 1)
+        guard quotesInPage == 0 else { return }
+        let waiters = quoteIdleWaiters
+        quoteIdleWaiters = []
+        for waiter in waiters { waiter.resume() }
+    }
+
+    func quote(request: [String: Any]) async throws -> [String: Any] {
+        let gate = CallGate<[String: Any]>()
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<[String: Any], Error>) in
+            gate.continuation = continuation
+            gate.timer = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: Self.quoteLimit)
+                guard !Task.isCancelled else { return }
+                gate.finish(.failure(CoreError.unavailable(AppLocalization.string("Couldn't get a quote. Try again."))))
+            }
+            Task { @MainActor [weak self] in
+                guard let self else { return gate.finish(.failure(CancellationError())) }
+                // an older quote that timed out may still run in the page: waited out here, inside this quote's 20 s
+                // (the timer above already runs), so Try Again never spins past it (audit 2026-12-10-7)
+                await self.waitForQuotesInPage()
+                // the 20 s ran out while waiting: no page call for an answer nobody takes
+                guard gate.continuation != nil else { return }
+                // counted until `wallet("prepare")` returns: the page answering, or its own 90 s limit (R6)
+                self.quotesInPage += 1
+                defer { self.quoteInPageEnded() }
+                do { gate.finish(.success(try await self.wallet("prepare", request: request))) }
+                catch { gate.finish(.failure(error)) }
+            }
+        }
     }
 
     private func loadWallet() async throws {

@@ -24,7 +24,12 @@ struct MessageBubbleView: View, Equatable {
     let onDeclineHandshake: (() -> Void)?
     /// Parsed reply envelope, if `message.content` is a reply.
     let replyQuote: MessageReplyContent?
+    /// The quoted message's sender as found in this chat, or nil when the original isn't loaded:
+    /// then the quote names nobody, since the envelope's sender is whatever its author typed
+    /// (audit 2026-12-10-3 M2).
     let replySenderDisplayName: String?
+    /// The quoted message's own text (with its edit) when it's loaded; else the envelope's preview.
+    let replyQuotePreview: String?
     let onReply: (() -> Void)?
     /// Enters the chat's message multi-select mode with this message pre-selected - nil disables
     /// the "Select" context-menu action entirely (matches `onReply`'s nil-disables convention).
@@ -90,6 +95,10 @@ struct MessageBubbleView: View, Equatable {
     var giftRequest: GiftRequestChat.Card? = nil
     var onGift: (() -> Void)? = nil
     var onIgnoreGift: (() -> Void)? = nil
+    /// An incoming message shown before its sender was checked against the transaction's inputs:
+    /// "Checking sender…" until it's settled, then "Sender not verified" when it couldn't be proven
+    /// (audit 2026-12-10-7 review). A value, so `==` sees it.
+    var senderCheckTag: UnverifiedSenders.Tag? = nil
     @State private var showFullText = false
     /// Long-pressing a link surfaces this instead of the bubble's message sheet:
     /// `LinkifiedMessageTextView`'s own long-press recognizer fires first on a link and marks
@@ -105,6 +114,7 @@ struct MessageBubbleView: View, Equatable {
         onDeclineHandshake: (() -> Void)? = nil,
         replyQuote: MessageReplyContent? = nil,
         replySenderDisplayName: String? = nil,
+        replyQuotePreview: String? = nil,
         onReply: (() -> Void)? = nil,
         onSelect: (() -> Void)? = nil,
         reactions: [MessageStore.ReactionSnapshot] = [],
@@ -130,8 +140,10 @@ struct MessageBubbleView: View, Equatable {
         photoParts: PhotoPartsInput? = nil,
         giftRequest: GiftRequestChat.Card? = nil,
         onGift: (() -> Void)? = nil,
-        onIgnoreGift: (() -> Void)? = nil
+        onIgnoreGift: (() -> Void)? = nil,
+        senderCheckTag: UnverifiedSenders.Tag? = nil
     ) {
+        self.senderCheckTag = message.isOutgoing ? nil : senderCheckTag
         self.giftRequest = giftRequest
         self.onGift = onGift
         self.onIgnoreGift = onIgnoreGift
@@ -145,6 +157,7 @@ struct MessageBubbleView: View, Equatable {
         self.onDeclineHandshake = onDeclineHandshake
         self.replyQuote = replyQuote
         self.replySenderDisplayName = replySenderDisplayName
+        self.replyQuotePreview = replyQuotePreview
         self.onReply = onReply
         self.onSelect = onSelect
         self.reactions = reactions
@@ -177,7 +190,8 @@ struct MessageBubbleView: View, Equatable {
         guard a.chessEnvelope == nil, b.chessEnvelope == nil, a.message == b.message else { return false }
         guard a.reactions == b.reactions, a.myReactorAddress == b.myReactorAddress, a.shownReactionStatus == b.shownReactionStatus,
               a.showQuickReactionBar == b.showQuickReactionBar else { return false }
-        guard a.replyQuote == b.replyQuote, a.replySenderDisplayName == b.replySenderDisplayName, a.isEdited == b.isEdited,
+        guard a.replyQuote == b.replyQuote, a.replySenderDisplayName == b.replySenderDisplayName,
+              a.replyQuotePreview == b.replyQuotePreview, a.isEdited == b.isEdited,
               (a.onEdit == nil) == (b.onEdit == nil), (a.onReact == nil) == (b.onReact == nil),
               (a.onAcceptHandshake == nil) == (b.onAcceptHandshake == nil) else { return false }
         guard a.avatarURLString == b.avatarURLString, a.avatarDisplayName == b.avatarDisplayName, a.photosBlocked == b.photosBlocked,
@@ -185,7 +199,7 @@ struct MessageBubbleView: View, Equatable {
         guard a.voiceParts?.signature == b.voiceParts?.signature, a.voiceParts?.count == b.voiceParts?.count,
               a.photoParts?.count == b.photoParts?.count, a.photoParts?.parts.count == b.photoParts?.parts.count else { return false }
         guard a.giftRequest == b.giftRequest, (a.onGift == nil) == (b.onGift == nil),
-              (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil) else { return false }
+              (a.onIgnoreGift == nil) == (b.onIgnoreGift == nil), a.senderCheckTag == b.senderCheckTag else { return false }
         return b.internalLink == nil
     }
 
@@ -198,7 +212,9 @@ struct MessageBubbleView: View, Equatable {
     /// message, if any. Cached inside `KaChatInternalLink.match`, like the http-link helpers it
     /// sits next to, since this is evaluated from `body` on every visible row.
     private var internalLink: KaChatInternalLink.Match? {
-        KaChatInternalLink.match(in: displayText)
+        // a voice note holds no link: don't hand its payload over at all (audit 2026-12-10 M14)
+        guard message.messageType != .audio else { return nil }
+        return KaChatInternalLink.match(in: displayText)
     }
 
 
@@ -422,6 +438,12 @@ struct MessageBubbleView: View, Equatable {
                         .foregroundColor(.secondary)
                 }
 
+                if let senderCheckText {
+                    Text(verbatim: senderCheckText)
+                        .font(.caption2)
+                        .foregroundColor(senderCheckColor)
+                }
+
                 // A reaction (not the message) that failed to send: red "Retry" under the message,
                 // paired with the red error icon shown on the reaction pill itself.
                 if let localReaction, localReaction.deliveryStatus == .failed {
@@ -607,7 +629,7 @@ struct MessageBubbleView: View, Equatable {
                 }
                 if let onReply { actions.append(.reply(onReply)) }
                 return actions
-            }) {
+            }, linkText: displayText) {
                 var actions: [MessageAction] = [
                     .copyMessage { handleCopy(displayText, toast: "Message copied to clipboard.") }
                 ]
@@ -630,12 +652,22 @@ struct MessageBubbleView: View, Equatable {
 
     private func replyQuoteView(_ reply: MessageReplyContent) -> some View {
         VStack(alignment: message.isOutgoing ? .trailing : .leading, spacing: 2) {
-            Text(replySenderDisplayName ?? Contact.generateDefaultAlias(from: reply.replyToSender))
-                .font(.caption2)
-                .fontWeight(.semibold)
-                .foregroundColor(.accentColor)
-            Text(reply.shownPreview)
+            // The stored original's sender, or nobody: never the name the envelope claims
+            // (audit 2026-12-10-3 M2, as rooms do).
+            if let replySenderDisplayName {
+                Text(verbatim: replySenderDisplayName)
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.accentColor)
+            } else {
+                Text(AppLocalization.string("Original message not loaded"))
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundColor(.secondary)
+            }
+            Text(verbatim: replyQuotePreview ?? reply.shownPreview)
                 .font(.caption)
+                .italic(replySenderDisplayName == nil)
                 .foregroundColor(.secondary)
                 .lineLimit(2)
                 .multilineTextAlignment(message.isOutgoing ? .trailing : .leading)
@@ -1226,7 +1258,7 @@ struct MessageBubbleView: View, Equatable {
         .background {
             if outgoing {
                 LinearGradient(
-                    colors: [kaspaBubbleColor, kaspaBubbleColor.opacity(0.78)],
+                    colors: [kaspaBubbleColor, OutgoingBubble.deepColor],  // solid, not faded (audit 2026-12-10-2 L14)
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
@@ -1260,7 +1292,24 @@ struct MessageBubbleView: View, Equatable {
         }
         .tint(.accentColor)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(displayText))
+        .accessibilityLabel(Text(verbatim: senderCheckText.map { "\(displayText). \($0)" } ?? displayText))
+    }
+
+    /// The sender check's caption, in K's language (audit 2026-12-10-7 review).
+    private var senderCheckText: String? {
+        switch senderCheckTag {
+        case .checking: return AppLocalization.string("Checking sender…")
+        case .notVerified: return AppLocalization.string("Sender not verified")
+        case nil: return nil
+        }
+    }
+
+    /// Orange once settled as not proven; never red: K never says who else sent it (audit 2026-12-10-7 review).
+    private var senderCheckColor: Color {
+        switch senderCheckTag {
+        case .notVerified: return .orange
+        default: return .secondary
+        }
     }
 
     @ViewBuilder
@@ -1533,7 +1582,7 @@ struct KaChatInternalLinkCardView: View {
 
             Spacer(minLength: 0)
 
-            Image(systemName: "chevron.right")
+            Image(systemName: "chevron.forward")
                 .font(.caption.weight(.semibold))
                 .foregroundColor(.secondary)
         }
@@ -1546,7 +1595,7 @@ struct KaChatInternalLinkCardView: View {
                 .fill(.regularMaterial)
                 .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
+                        .stroke(KPalette.hairline, lineWidth: 0.8)
                 )
         )
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -1903,6 +1952,7 @@ struct FullMessageTextView: View {
                     } label: {
                         Image(systemName: "doc.on.doc")
                     }
+                    .accessibilityLabel(AppLocalization.string("Copy"))  // (audit 2026-12-10-6 L)
                 }
             }
         }
@@ -1929,9 +1979,10 @@ private struct ShimmerOverlay: View {
                     .fill(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(0.0),
-                                Color.white.opacity(0.25),
-                                Color.white.opacity(0.0)
+                                // the text's colour, so it shows on white too (audit 2026-12-10-2 L14)
+                                Color.primary.opacity(0.0),
+                                Color.primary.opacity(0.12),
+                                Color.primary.opacity(0.0)
                             ],
                             startPoint: .topLeading,
                             endPoint: .bottomTrailing
@@ -2150,8 +2201,10 @@ struct LazyImageBubble: View {
                 )
             } else {
                 ProgressView()
+                    .tint(.white)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(Color.black.ignoresSafeArea())
+                    .environment(\.colorScheme, .dark)  // (audit 2026-12-10-6 UI2)
             }
         }
     }
@@ -2315,6 +2368,9 @@ struct MediaFile: Codable {
     private static let parsedCache: NSCache<NSString, OptionalMediaFileBox> = {
         let cache = NSCache<NSString, OptionalMediaFileBox>()
         cache.countLimit = 512
+        // A parsed file holds its whole base64 content: bounded by size too, not only by count,
+        // which let it reach about 250 MB (audit 2026-12-10-3 L16).
+        cache.totalCostLimit = 30 * 1024 * 1024
         return cache
     }()
     private static let dataCache: NSCache<NSString, NSData> = {
@@ -2339,10 +2395,6 @@ struct MediaFile: Codable {
 
     var isAudio: Bool {
         mimeType.lowercased().hasPrefix("audio/")
-    }
-
-    var fileData: Data? {
-        fileData(cacheKey: nil)
     }
 
     func fileData(cacheKey token: String?) -> Data? {
@@ -2461,7 +2513,7 @@ struct MediaFile: Codable {
             return nil
         }
         if let key = cacheKey(from: cacheToken) {
-            parsedCache.setObject(OptionalMediaFileBox(file), forKey: key)
+            parsedCache.setObject(OptionalMediaFileBox(file), forKey: key, cost: text.utf8.count)
         }
         return file
     }
@@ -2573,25 +2625,6 @@ enum VoiceNoteInfoCache {
             }))
             guard info(forKey: key) == nil else { return }
             store(Info(duration: duration, waveform: waveform ?? AudioPlaybackHelper.waveform(of: url)), forKey: key)
-        }
-    }
-
-    /// One's own note, read while it waits to be sent, so its bubble has its length and waveform from its first frame.
-    static func prime(_ parts: [Data], mimeType: String) {
-        guard let first = parts.first else { return }
-        Task.detached(priority: .utility) {
-            if parts.count == 1 {
-                let key = key(first)
-                guard info(forKey: key) == nil, let info = try? AudioPlaybackHelper.loadAudioInfo(data: first, mimeType: mimeType) else { return }
-                store(info, forKey: key)
-            } else {
-                let input = VoiceNotePartsInput(count: parts.count, parts: parts.enumerated().map {
-                    .init(index: $0.offset + 1, txId: "", data: $0.element, mimeType: mimeType)
-                })
-                guard info(forKey: key(input)) == nil, let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: parts) else { return }
-                try? FileManager.default.removeItem(at: decoded.url)
-                store(Info(duration: decoded.duration, waveform: decoded.waveform), forKey: key(input))
-            }
         }
     }
 }
@@ -3833,64 +3866,6 @@ struct WebMOpusDecoder {
         let sampleRate: Double
     }
 
-    /// A voice message's length without decoding it: the samples its Opus packets carry (read from
-    /// each packet's TOC byte), less the pre-skip, which is what `decodeToPCMFile` would report.
-    /// Nil when the file doesn't parse. Cheap enough for a bubble to call as it appears.
-    static func duration(of data: Data) -> TimeInterval? {
-        guard let parsed = try? parseWebM(data), !parsed.packets.isEmpty,
-              let head = try? parseOpusHead(parsed.opusHead) else { return nil }
-        let samples = parsed.packets.reduce(0) { $0 + opusPacketSamples48k($1) }
-        let frames = max(0, samples - head.preSkip)
-        return min(Double(frames) / 48_000.0, ComposerMediaLimits.nextcloudVoiceSeconds)
-    }
-
-    /// A long voice note's length without decoding it, as `decodePartsToPCMFile` would report it:
-    /// each part's packet samples less its pre-skip, cut to its Info Duration, summed. Nil when
-    /// no part parses.
-    static func duration(ofParts parts: [Data]) -> TimeInterval? {
-        var total: TimeInterval = 0
-        var counted = 0
-        for part in parts.prefix(VoicePartTag.maxParts) {
-            guard let parsed = try? parseWebM(part), !parsed.packets.isEmpty,
-                  let head = try? parseOpusHead(parsed.opusHead) else { continue }
-            let samples = parsed.packets.reduce(0) { $0 + opusPacketSamples48k($1) }
-            var seconds = Double(max(0, samples - head.preSkip)) / 48_000.0
-            if let durationMs = parsed.durationMs, durationMs.isFinite, durationMs > 0 {
-                seconds = min(seconds, durationMs / 1000.0)
-            }
-            seconds = min(seconds, VoicePartTag.maxPartSeconds + 1)
-            guard seconds > 0 else { continue }
-            total += seconds
-            counted += 1
-        }
-        return counted > 0 ? total : nil
-    }
-
-    /// How many 48 kHz samples one Opus packet decodes to, from its TOC byte (RFC 6716 3.1).
-    /// 0 for an empty or malformed packet.
-    private static func opusPacketSamples48k(_ packet: Data) -> Int {
-        guard let toc = packet.first else { return 0 }
-        let config = Int(toc >> 3)
-        let frameSize: Int
-        if config < 12 {
-            frameSize = [480, 960, 1920, 2880][config & 3]      // SILK: 10, 20, 40, 60 ms
-        } else if config < 16 {
-            frameSize = [480, 960][config & 1]                  // Hybrid: 10, 20 ms
-        } else {
-            frameSize = [120, 240, 480, 960][config & 3]        // CELT: 2.5, 5, 10, 20 ms
-        }
-        let frames: Int
-        switch toc & 0x03 {
-        case 0: frames = 1
-        case 1, 2: frames = 2
-        default:
-            guard packet.count >= 2 else { return 0 }
-            frames = Int(packet[packet.index(after: packet.startIndex)] & 0x3F)
-        }
-        // A packet holds at most 120 ms.
-        return min(frames * frameSize, 5_760)
-    }
-
     private struct ParsedWebM {
         let opusHead: Data
         let packets: [Data]
@@ -4337,10 +4312,6 @@ struct WebMOpusDecoder {
     static func decodePartsToPCMFile(parts: [Data], waveformBars: Int = 40) throws -> DecodedParts {
         throw WebMOpusDecodeError.unsupportedPlatform
     }
-
-    static func duration(of data: Data) -> TimeInterval? { nil }
-
-    static func duration(ofParts parts: [Data]) -> TimeInterval? { nil }
 }
 
 private struct OggOpusDecoder {
@@ -4376,8 +4347,10 @@ private struct ImagePreviewView: View {
     var body: some View {
         NavigationStack {
             ZoomableImageView(image: image, isZoomed: $isZoomed, animatedData: animatedData)
+            .background(Color.black.ignoresSafeArea())
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .darkViewer()  // no white band or black-on-black title in Light (audit 2026-12-10-6 UI2)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button("Close") {
@@ -4549,6 +4522,8 @@ struct ChessBoardThumbnail: View {
                 }
             }
         }
+        // never mirrored in right-to-left languages (audit 2026-12-10-3 M8)
+        .environment(\.layoutDirection, .leftToRight)
         .frame(width: size, height: size)
         .clipShape(RoundedRectangle(cornerRadius: 6))
     }

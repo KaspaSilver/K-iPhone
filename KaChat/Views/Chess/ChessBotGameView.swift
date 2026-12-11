@@ -112,7 +112,7 @@ private struct ChessBotMatchView: View {
                     Button {
                         showLeaveWarning = true
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.body.weight(.semibold))
                     }
                     .accessibilityLabel("Back")
@@ -132,23 +132,24 @@ private struct ChessBotMatchView: View {
                     Button {
                         leave(.done)
                     } label: {
-                        Image(systemName: "chevron.left")
+                        Image(systemName: "chevron.backward")
                             .font(.body.weight(.semibold))
                     }
                     .accessibilityLabel("Back")
                 }
             }
         }
-        .alert("Your win isn't on Kaspa yet", isPresented: Binding(
-            get: { pendingLeave != nil },
-            set: { if !$0 { pendingLeave = nil } }
-        ), presenting: pendingLeave) { action in
-            Button("Retry the stamp") { game.retry() }
-            Button("Leave anyway", role: .destructive) { perform(action) }
-            Button("Stay", role: .cancel) {}
-        } message: { _ in
-            Text("The stamp failed. If you leave now it can't be sent again, and this win won't count on the leaderboard.")
-        }
+        // the app's panel, never a system alert (audit 2026-12-10-6 UI4); a tap outside stays
+        .panelQuestion("Your win isn't on Kaspa yet",
+                       note: "The stamp failed. If you leave now it can't be sent again, and this win won't count on the leaderboard.",
+                       isPresented: Binding(get: { pendingLeave != nil }, set: { if !$0 { pendingLeave = nil } }),
+                       choices: [
+                           .init(title: "Retry the stamp", icon: "arrow.clockwise") { game.retry() },
+                           .init(title: "Leave anyway", icon: "rectangle.portrait.and.arrow.right", isDestructive: true) { [action = pendingLeave] in
+                               if let action { perform(action) }
+                           },
+                           .init(title: "Stay", icon: "xmark"),
+                       ])
         .navigationBarBackButtonHidden(isLockedIn || winStampFailed)
         .toolbar(isLockedIn ? .hidden : .visible, for: .tabBar)
         // Resign, and the back button while the game is on, ask in the app's panel (half sheets
@@ -312,6 +313,8 @@ private struct ChessBotMatchView: View {
                         }
                     }
                 }
+                // a board is never mirrored in a right-to-left language (audit 2026-12-10-3 M8)
+                .environment(\.layoutDirection, .leftToRight)
                 if showEnd, let result = game.result {
                     endOverlay(result)
                         .transition(.opacity)
@@ -434,7 +437,8 @@ private struct ChessBotMatchView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(Color.accentColor)
-                            .foregroundColor(.white)
+                            // black reads on the accent in Light and Dark (audit 2026-12-10-3 L15)
+                            .foregroundColor(.black)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     Button {

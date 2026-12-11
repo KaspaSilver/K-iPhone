@@ -28,7 +28,6 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
 
     /// The old single-note settings, now only for the Nextcloud route's on-chain fallback
     /// (`encodeFallback`): 6 kbps in 20 ms frames, at most ~13 KB.
-    static let maxDuration: TimeInterval = 10
     private static let maxBytes = 13_000
     private static let bitrate: Int32 = 6_000
     private static let sampleRate: Double = 48_000
@@ -231,6 +230,13 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
                     recording = .nextcloud(originalPCMURL: pcmURL, fallback: fallback)
                     preview = pcmURL
                     duration = try AVAudioPlayer(contentsOf: pcmURL).duration
+                    // how much the on-chain fallback holds, for "Send the first 0:09 on chain" (M10)
+                    let fallbackLength = await Task.detached(priority: .userInitiated) { () -> TimeInterval? in
+                        guard let decoded = try? WebMOpusDecoder.decodePartsToPCMFile(parts: [fallback]) else { return nil }
+                        try? FileManager.default.removeItem(at: decoded.url)
+                        return decoded.duration
+                    }.value
+                    self?.fallbackSeconds = min(duration, fallbackLength ?? duration)
                 } else {
                     let urls = try await WebMOpusEncoder.encodeParts(
                         pcmURL: pcmURL,
@@ -275,6 +281,13 @@ final class VoiceNoteRecorder: NSObject, ObservableObject, AVAudioRecorderDelega
             }
         }
     }
+
+    /// How long a Nextcloud note's on-chain fallback is (0 otherwise).
+    private(set) var fallbackSeconds: TimeInterval = 0
+
+    /// The `.ready` note, left in place: a Nextcloud upload reads it and takes it only once the
+    /// upload worked, so a failed one stays in the composer (audit 2026-12-10-5 M10).
+    var readyRecording: Recording? { state == .ready ? encoded : nil }
 
     /// The `.ready` note, for sending; the recorder goes back to idle. From here the caller owns
     /// a Nextcloud recording's original file.

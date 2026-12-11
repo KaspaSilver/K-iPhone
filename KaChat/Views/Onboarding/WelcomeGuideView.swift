@@ -439,6 +439,8 @@ struct WelcomeGuideView: View {
                     .frame(width: 168, height: 168)
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.white))
+                    // an edge, so the white card shows on Light's white page (audit 2026-12-10-6 L10)
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
                     .shadow(color: GuideStyle.glow.opacity(0.35), radius: 22, x: 0, y: 6)
 
                     Text(verbatim: chattingAddress.wrappingAnywhere)
@@ -547,7 +549,8 @@ struct WelcomeGuideView: View {
                 if !address.isEmpty {
                     Text(address)
                         .font(.footnote.monospaced())
-                        .foregroundColor(GuideStyle.glow)
+                        // the accent, not the fixed mint: it read on Light's white card (audit 2026-12-10-6 UI1)
+                        .foregroundColor(.accentColor)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }

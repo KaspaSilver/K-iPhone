@@ -74,7 +74,6 @@
 "Delete Account" = "Hapus Akun";
 "Delete Group" = "Hapus Grup";
 "Diagnostics" = "Diagnostik";
-"Disabled" = "Dinonaktifkan";
 "Discord user id" = "ID Pengguna Discord";
 "Distance" = "Jarak";
 "Domain" = "Domain";
@@ -99,18 +98,15 @@
 "How K Uses Kaspa" = "Cara K Menggunakan Kaspa";
 "IP Address Book" = "Buku Alamat IP";
 "If the network is busy, Fast or Priority pays a higher fee to help this confirm sooner. Tap the fee amount to set a custom fee." = "Jika jaringan sedang sibuk, Cepat atau Prioritas membayar biaya lebih tinggi agar konfirmasi lebih cepat. Ketuk jumlah biaya untuk mengatur biaya kustom.";
-"If the network is busy, a higher fee can help your transaction confirm faster." = "Jika jaringan sedang sibuk, biaya lebih tinggi dapat membantu transaksi Anda terkonfirmasi lebih cepat.";
 "Import" = "Impor";
 "Import Account" = "Impor Akun";
 "Import Chat History" = "Impor Riwayat Obrolan";
 "Import Existing Account" = "Impor Akun yang Ada";
-"Incoming Notifications" = "Pemberitahuan Masuk";
 "Indexer" = "Pengindeks (Indexer)";
 "Indexer URL" = "URL Pengindeks";
 "Info" = "Info";
 "KAS" = "KAS";
 "KaChat" = "KaChat";
-"K lets you send and receive messages on the Kaspa network itself. Kaspa is required to pay fees when sending your messages. The fee you pay goes to miners which secure the network. 5 Kaspa lets you send around 2,500 messages." = "K memungkinkan Anda mengirim dan menerima pesan di jaringan Kaspa itu sendiri. Kaspa diperlukan untuk membayar biaya saat mengirim pesan. Biaya yang Anda bayar diberikan kepada penambang yang mengamankan jaringan. 5 Kaspa cukup untuk mengirim sekitar 2.500 pesan.";
 "Kaspa Explorer" = "Penjelajah Kaspa";
 "Kaspa Explorer API" = "API Penjelajah Kaspa";
 "Kaspa Node" = "Node Kaspa";
@@ -186,7 +182,6 @@
 "Reconnect" = "Hubungkan Ulang";
 "Redirect URL" = "URL Pengalihan";
 "Refresh Pool" = "Segarkan Kumpulan";
-"Remote push" = "Push jarak jauh";
 "Remove" = "Hapus";
 "Rename" = "Ubah Nama";
 "Rename Account" = "Ubah Nama Akun";
@@ -319,7 +314,6 @@
 /* 5.2: name discovery across services */
 
 /* 5.2: Message Requests, Private chats */
-"Message Requests" = "Permintaan Pesan";
 "No message requests" = "Tidak ada permintaan pesan";
 "Reject" = "Tolak";
 "Reject this request?" = "Tolak permintaan ini?";
@@ -417,7 +411,6 @@
 "Send From" = "Kirim Dari";
 "Choose which spending address to send from" = "Pilih alamat pengeluaran untuk mengirim";
 "Unpin" = "Lepas Sematan";
-"Hold for options" = "Tahan untuk opsi";
 "This address is on a different network than the app." = "Alamat ini ada di jaringan yang berbeda dari aplikasi.";
 "Claim Testnet Kaspa" = "Klaim Kaspa Testnet";
 "Waiting for the faucet's payment..." = "Menunggu pembayaran faucet...";
@@ -529,8 +522,6 @@
 "Frees %@. Saved addresses keep their names; they show the avatar their owner set instead." = "Membebaskan %@. Alamat tersimpan tetap memakai namanya dan menampilkan avatar yang dipasang pemiliknya.";
 
 /* Chat row: Address Book tile */
-"Save this address with a name you'll recognize." = "Simpan alamat ini dengan nama yang mudah dikenali.";
-"Edit or remove this saved address." = "Edit atau hapus alamat tersimpan ini.";
 
 /* New Chat / New Group: Address Book picker */
 "Add (%lld)" = "Tambah (%lld)";
@@ -541,7 +532,6 @@
 "Import File" = "Impor File";
 "Export File" = "Ekspor File";
 "Save it to the K folder in your Nextcloud, to import on any device." = "Simpan ke folder K di Nextcloud Anda, untuk diimpor di perangkat mana pun.";
-"Connect Nextcloud in Settings > Storage to also save it there and import it on another device." = "Hubungkan Nextcloud di Pengaturan > Penyimpanan agar bisa disimpan di sana dan diimpor di perangkat lain.";
 "Couldn't read that file." = "File itu tidak bisa dibaca.";
 "Nothing to export yet. Add a contact first." = "Belum ada yang bisa diekspor. Tambahkan kontak dulu.";
 "Export failed. Couldn't write the file." = "Ekspor gagal. File tidak bisa ditulis.";
@@ -606,7 +596,6 @@
 
 /* Kaspa Hub > KaChat Bots: a bot card's unread count (VoiceOver) */
 
-"Clears the unread badge on this chat." = "Menghapus lencana belum dibaca di obrolan ini.";
 
 /* Payment requests: Chats > + > Request Payment, the request card and the pay screen */
 "Request Payment" = "Minta Pembayaran";
@@ -752,9 +741,6 @@
 "Compound UTXOs" = "Gabungkan UTXO";
 
 /* Pin to Top Row; Profile's Send and Receive sheet */
-"Pin to Top Row" = "Sematkan di Baris Atas";
-"Moves it into the row above your chats." = "Memindahkannya ke baris di atas obrolan Anda.";
-"Moves it back into your chats list." = "Mengembalikannya ke daftar obrolan Anda.";
 "Pinned to the top row" = "Disematkan di baris atas";
 "You can pin up to 8. Unpin one first." = "Anda bisa menyematkan hingga 8. Lepas satu dulu.";
 
@@ -821,13 +807,11 @@
 "App Settings" = "Pengaturan Aplikasi";
 "Account name" = "Nama akun";
 "Advanced: Create with a Passphrase" = "Lanjutan: Buat dengan Frasa Sandi";
-"Customization" = "Kustomisasi";
 "Security" = "Keamanan";
 "Show Fee Estimate" = "Tampilkan Perkiraan Biaya";
 "Quick Reactions" = "Reaksi Cepat";
 "Local storage used: %@" = "Penyimpanan lokal terpakai: %@";
 "On This Device" = "Di Perangkat Ini";
-"Cache" = "Cache";
 "Nextcloud" = "Nextcloud";
 "Cloud Storage" = "Penyimpanan Cloud";
 "Complete Your Backup" = "Selesaikan Cadangan Anda";
@@ -911,7 +895,7 @@
 "%lld people" = "%lld orang";
 "Transaction" = "Transaksi";
 "This account isn't backed up. If you delete it now, it and its funds can never be recovered." = "Akun ini belum dicadangkan. Jika Anda menghapusnya sekarang, akun dan dananya tidak akan pernah bisa dipulihkan.";
-"To back it up first, sign in to it and tap the backup banner under the balance." = "Untuk mencadangkannya dulu, masuk ke akun itu dan ketuk pemberitahuan cadangan di bawah saldo.";
+"To back it up first, sign in to it and tap the backup banner at the top of Profile." = "Untuk mencadangkannya dulu, masuk ke akun itu dan ketuk pemberitahuan cadangan di bagian atas Profil.";
 "Make sure your 12 or 24 words are backed up, and your passphrase too if you have one. They are the only way to recover this account and its funds." = "Pastikan 12 atau 24 kata Anda sudah dicadangkan, begitu juga frasa sandi Anda jika punya. Itu satu-satunya cara memulihkan akun ini dan dananya.";
 "Couldn't load the coins at this address" = "Tidak dapat memuat koin di alamat ini";
 "Failed to send. Tap to retry." = "Gagal dikirim. Ketuk untuk mencoba lagi.";
@@ -926,7 +910,6 @@
 "Editing message" = "Mengedit pesan";
 "Replying to %@" = "Membalas %@";
 "edited" = "diedit";
-"%lld members" = "%lld anggota";
 "Remove photo" = "Hapus foto";
 "Group photo" = "Foto grup";
 "Set group photo" = "Atur foto grup";
@@ -1172,7 +1155,6 @@
 "Done editing" = "Selesai mengedit";
 "Enter account name" = "Masukkan nama akun";
 "Confirm deleting this account" = "Konfirmasi penghapusan akun ini";
-"Fee (KAS)" = "Biaya (KAS)";
 "fee: %@ KAS" = "biaya: %@ KAS";
 "This permanently deletes every message in each selected chat from this device. This cannot be undone." = "Ini menghapus permanen semua pesan di setiap obrolan yang dipilih dari perangkat ini. Ini tidak dapat dibatalkan.";
 "[Payment]" = "[Pembayaran]";
@@ -1230,7 +1212,6 @@
 "Changes the text. Everyone sees the new version." = "Mengubah teks. Semua orang melihat versi barunya.";
 "Clear %@?" = "Bersihkan %@?";
 "Clear All Cache?" = "Bersihkan Semua Cache?";
-"Clears the unread badge on this group." = "Menghapus lencana belum dibaca pada grup ini.";
 "Copies the address to your clipboard." = "Menyalin alamat ke papan klip.";
 "Copies the name to your clipboard." = "Menyalin nama ke papan klip.";
 "Copies the text to your clipboard." = "Menyalin teks ke papan klip.";
@@ -1243,20 +1224,14 @@
 "Gives this account a name of your own." = "Memberi akun ini nama pilihan Anda.";
 "Hide Address" = "Sembunyikan Alamat";
 "Invite this contact to a game on chain." = "Undang kontak ini bermain di on-chain.";
-"KaChat Link" = "Tautan KaChat";
 "Leave everything as it is." = "Biarkan semuanya seperti semula.";
 "Leave your messages as they are." = "Biarkan pesan Anda seperti semula.";
 "Link" = "Tautan";
 "Message them directly, one to one." = "Kirim pesan langsung kepada mereka, empat mata.";
-"Moves it back into your chats." = "Memindahkannya kembali ke obrolan Anda.";
 "Mute User" = "Bisukan Pengguna";
 "Nextcloud upload failed — sending on-chain instead" = "Unggahan Nextcloud gagal, mengirim on-chain sebagai gantinya";
-"No notification from this chat, whatever your app-wide setting says." = "Tidak ada notifikasi dari obrolan ini, apa pun pengaturan aplikasi Anda.";
-"No notification from this group, mentions included." = "Tidak ada notifikasi dari grup ini, termasuk sebutan.";
 "No timer." = "Tanpa pengatur waktu.";
 "Node address copied." = "Alamat node disalin.";
-"Notifications from this chat resume." = "Notifikasi dari obrolan ini berlanjut.";
-"Notifications from this group resume, including mentions." = "Notifikasi dari grup ini berlanjut, termasuk sebutan.";
 "One minute each, plus one second a move." = "Masing-masing satu menit, ditambah satu detik per langkah.";
 "Open in Explorer" = "Buka di Penjelajah";
 "Open in K" = "Buka di K";
@@ -1273,7 +1248,6 @@
 "Preparing..." = "Menyiapkan...";
 "Private key copied. Clipboard will clear in 30s." = "Kunci pribadi disalin. Papan klip akan dibersihkan dalam 30 detik.";
 "Public key copied" = "Kunci publik disalin";
-"Puts the unread badge back so you come across it again." = "Mengembalikan lencana belum dibaca agar Anda menemukannya lagi.";
 "Quotes this message above your reply." = "Mengutip pesan ini di atas balasan Anda.";
 "Re-fetching handshakes..." = "Mengambil ulang handshake...";
 "Re-fetching payments..." = "Mengambil ulang pembayaran...";
@@ -1284,13 +1258,9 @@
 "Removes it from this list. Re-enable it in Address Visibility." = "Menghapusnya dari daftar ini. Aktifkan lagi di Visibilitas Alamat.";
 "Removes this account and its data from this device." = "Menghapus akun ini dan datanya dari perangkat ini.";
 "Removes this account and its local data from this device." = "Menghapus akun ini dan data lokalnya dari perangkat ini.";
-"Removes this chat and its messages from this device." = "Menghapus obrolan ini dan pesannya dari perangkat ini.";
-"Removes this group and its messages from this device." = "Menghapus grup ini dan pesannya dari perangkat ini.";
-"Reply to this message instead." = "Balas pesan ini saja.";
 "Saves or shares the recording as a file." = "Menyimpan atau membagikan rekaman sebagai file.";
 "Select Chats..." = "Pilih Obrolan...";
 "Sends this message again." = "Mengirim pesan ini lagi.";
-"Shared File" = "File Dibagikan";
 "Signs out of this account. Wallet and message data stay on this device." = "Keluar dari akun ini. Data dompet dan pesan tetap ada di perangkat ini.";
 "Silence" = "Bisukan";
 "Start a group with the people you choose." = "Mulai grup dengan orang yang Anda pilih.";
@@ -1444,7 +1414,6 @@
 "The built transaction didn't match what you approved, so nothing was sent." = "Transaksi yang dibuat tidak sesuai dengan yang kamu setujui, jadi tidak ada yang dikirim.";
 "The transaction couldn't be built. Nothing was sent." = "Transaksi tidak bisa dibuat. Tidak ada yang dikirim.";
 "This address needs a little KAS for the network fee." = "Alamat ini butuh sedikit KAS untuk biaya jaringan.";
-"This address on the Kaspa explorer." = "Alamat ini di penjelajah Kaspa.";
 "This address's key isn't available on this phone." = "Kunci alamat ini tidak tersedia di ponsel ini.";
 "Total KAS" = "Total KAS";
 "Trestly" = "Trestly";
@@ -1514,7 +1483,6 @@
 "Price Per Coin" = "Harga Per Koin";
 "Quantity" = "Kuantitas";
 "Registered" = "Terdaftar";
-"Remove Cold Storage Account" = "Hapus Akun Penyimpanan Dingin";
 "Scan" = "Pindai";
 "Scan Signed Transaction" = "Pindai Transaksi Tertanda";
 "Scan or paste a kpub exported from your KasSigner device to watch its balance." = "Pindai atau tempel kpub yang diekspor dari perangkat KasSigner Anda untuk memantau saldonya.";
@@ -1801,7 +1769,6 @@
 "Recorded with the row, so this transaction is recognised if you add it again." = "Dicatat bersama barisnya, sehingga transaksi ini dikenali jika Anda menambahkannya lagi.";
 "Portfolio Name" = "Nama Portofolio";
 "Reorder Portfolios" = "Urutkan Ulang Portofolio";
-"This is your only portfolio, so it can't be deleted or reordered." = "Ini satu-satunya portofolio Anda, jadi tidak dapat dihapus atau diurutkan ulang.";
 "Only the name changes. Transactions stay where they are." = "Hanya namanya yang berubah. Transaksi tetap di tempatnya.";
 "Drag a portfolio to change the order its card appears in." = "Seret portofolio untuk mengubah urutan kartunya.";
 "Import failed. Check the CSV format" = "Impor gagal. Periksa format CSV";
@@ -1914,7 +1881,6 @@
 "Scan this on your KasSigner" = "Pindai ini di KasSigner Anda";
 "Record a buy or a sell by hand." = "Catat pembelian atau penjualan secara manual.";
 "Track an address's balance as part of this portfolio." = "Pantau saldo sebuah alamat sebagai bagian dari portofolio ini.";
-"Import & Export" = "Impor & Ekspor";
 "Read transactions in from a file." = "Baca transaksi dari sebuah file.";
 "Write this portfolio's transactions out to a file." = "Tulis transaksi portofolio ini ke sebuah file.";
 "Delete 1 Transaction?" = "Hapus 1 Transaksi?";
@@ -2003,7 +1969,6 @@
 /* KaPosts and Public Chats, from KaPost (2026-11-21) */
 "$" = "$";
 "Join" = "Gabung";
-"Menu" = "Menu";
 "Record voice message" = "Rekam pesan suara";
 "Translate" = "Terjemahkan";
 "Show Original" = "Tampilkan Asli";
@@ -2166,7 +2131,6 @@
 "Challenge" = "Tantangan";
 "Chat" = "Obrolan";
 "Checking the indexer..." = "Memeriksa pengindeks...";
-"Close menu" = "Tutup menu";
 "Close the composer with something written and you'll be offered a draft." = "Jika Anda menutup editor saat sudah ada tulisan, Anda akan ditawari menyimpan draf.";
 "Comments" = "Komentar";
 "Connected, and it has this room's messages." = "Terhubung, dan memiliki pesan ruang ini.";
@@ -2305,7 +2269,6 @@
 "You'll get notifications for new messages in this public chat, even when the app is closed" = "Anda akan mendapat notifikasi pesan baru di obrolan publik ini, bahkan saat aplikasi ditutup";
 "You're notified of new messages here while the app is open." = "Anda diberi tahu pesan baru di sini selama aplikasi terbuka.";
 "You're notified of new messages here, even when the app is closed." = "Anda diberi tahu pesan baru di sini, bahkan saat aplikasi ditutup.";
-"Your post" = "Postingan Anda";
 "Your posts will show up here." = "Postingan Anda akan muncul di sini.";
 "the Level %lld bot" = "Bot Level %lld";
 "· edited" = "· disunting";
@@ -2388,7 +2351,6 @@
 "Chess server unreachable. Moves are coming from the network, and the board may be a moment behind." = "Server catur tidak dapat dijangkau. Langkah datang dari jaringan, dan papan mungkin sedikit tertinggal.";
 "Chess server unreachable. Showing what this phone has." = "Server catur tidak dapat dijangkau. Menampilkan data yang ada di ponsel ini.";
 "Chess server unreachable. Watching the network for players, so someone who joined while the app was away may not show." = "Server catur tidak dapat dijangkau. Memantau jaringan untuk mencari pemain, jadi pemain yang bergabung saat aplikasi tidak aktif mungkin tidak muncul.";
-"Choose your game" = "Pilih permainan Anda";
 "Claim win" = "Klaim kemenangan";
 "Claiming…" = "Mengklaim…";
 "Climb the ladder" = "Naiki tangga";
@@ -2676,10 +2638,6 @@
 "Not a valid kpub" = "Bukan kpub yang valid";
 
 /* Pinned public chats (2026-11-23) */
-"Clears the unread badge on this public chat." = "Menghapus lencana belum dibaca pada obrolan publik ini.";
-"No notifications from this public chat." = "Tidak ada notifikasi dari obrolan publik ini.";
-"Notifications from this public chat resume." = "Notifikasi dari obrolan publik ini berlanjut.";
-"Removes this public chat from your chats." = "Menghapus obrolan publik ini dari obrolanmu.";
 "If these words already hold your identity at a different address - a .kachat name or a funded chatting balance - pick it here. Only addresses with a balance or names are shown." = "Jika kata-kata ini sudah menyimpan identitasmu di alamat lain - nama .kachat atau saldo obrolan yang terisi - pilih di sini. Hanya alamat dengan saldo atau nama yang ditampilkan.";
 
 /* Swap with ChangeNOW and Trestly (2026-11-23) */
@@ -2792,8 +2750,6 @@
 "Deposit Address" = "Alamat Setoran";
 "Status: %@" = "Status: %@";
 "Swap failed" = "Penukaran gagal";
-"Buy %@ KAS at %@ - choose which portfolio to add it to." = "Beli %@ KAS seharga %@ - pilih portofolio untuk menambahkannya.";
-"Sell %@ KAS at %@ - choose which portfolio to add it to." = "Jual %@ KAS seharga %@ - pilih portofolio untuk menambahkannya.";
 "Destination tag (optional)" = "Tag tujuan (opsional)";
 "Only if the receiving address needs one, as most exchanges do. Without it, the exchange can't credit your coins." = "Hanya jika alamat penerima memerlukannya, seperti kebanyakan bursa. Tanpanya, bursa tidak dapat mengkreditkan koin Anda.";
 "Amount to Send" = "Jumlah yang Dikirim";
@@ -2867,7 +2823,6 @@
 "Search older posts" = "Cari postingan lebih lama";
 "%lld read" = "%lld dibaca";
 "followed you" = "mengikuti Anda";
-"tipped your post" = "memberi tip pada postingan Anda";
 "Bold" = "Tebal";
 "Italic" = "Miring";
 "Underline" = "Garis bawah";
@@ -3007,7 +2962,6 @@
 "Chat silenced." = "Obrolan dibisukan.";
 "Group silenced." = "Grup dibisukan.";
 "Notifications on." = "Notifikasi aktif.";
-"Accounts" = "Akun";
 "Add Another Account" = "Tambah Akun Lain";
 "Add Another Account?" = "Tambah akun lain?";
 "You'll go to the accounts screen to create or import one. This account stays saved on this phone." = "Kamu akan masuk ke layar akun untuk membuat atau mengimpor akun. Akun ini tetap tersimpan di ponsel ini.";
@@ -3178,7 +3132,6 @@
 "How a Room You Create Works" = "Cara Kerja Ruang yang Anda Buat";
 "Anyone who types the same name joins the same room. It has no owner and no invite." = "Siapa pun yang mengetik nama yang sama masuk ke ruang yang sama. Tidak ada pemilik dan tidak ada undangan.";
 "No indexer keeps its history. K reads it from the Kaspa network while the room is open, and keeps it on your phone." = "Tidak ada indexer yang menyimpan riwayatnya. K membacanya dari jaringan Kaspa saat ruang terbuka, dan menyimpannya di ponsel Anda.";
-"No notifications while K is closed. With its bell on, K notifies you only while it's open." = "Tidak ada notifikasi saat K tertutup. Dengan lonceng aktif, K memberi tahu Anda hanya saat terbuka.";
 "Everything said there is public: anyone can read it on the Kaspa network." = "Semua yang dikatakan di sana bersifat publik: siapa pun bisa membacanya di jaringan Kaspa.";
 "Create Room" = "Buat Ruang";
 "Name Your Room" = "Beri Nama Ruang Anda";
@@ -3190,7 +3143,6 @@
 "A room the indexer keeps. You added it, and anyone on K can post to it." = "Ruang yang disimpan indexer. Anda yang menambahkannya, dan siapa pun di K bisa memposting di sana.";
 "K Explorer" = "Penjelajah K";
 "An address holding Kaspa stays on the list." = "Alamat yang berisi Kaspa tetap ada di daftar.";
-"Remove Account" = "Hapus Akun";
 "kpub QR" = "QR kpub";
 "Alerts On" = "Notifikasi Aktif";
 "Alerts Off" = "Notifikasi Mati";
@@ -3303,7 +3255,6 @@
 "This send would need %lld UTXOs, but KasSigner only supports %lld inputs per transaction. Send a smaller amount or consolidate this address first." = "Pengiriman ini membutuhkan %lld UTXO, tetapi KasSigner hanya mendukung %lld input per transaksi. Kirim jumlah lebih kecil atau gabungkan alamat ini terlebih dahulu.";
 "There is no Posts indexer for testnet. Turn off Testnet in Settings > Advanced to read and post on mainnet." = "Belum ada indexer Postingan untuk testnet. Matikan Testnet di Pengaturan > Lanjutan untuk membaca dan memposting di mainnet.";
 "Posts' server isn't answering. Showing saved posts and new ones from the network." = "Server Postingan tidak merespons. Menampilkan postingan tersimpan dan yang baru dari jaringan.";
-"Opens Posts, where everyone's posts are." = "Membuka Postingan, tempat postingan semua orang.";
 "Posts, Public Chats and Chess are read from this indexer too." = "Postingan, Obrolan Publik, dan Catur juga dibaca dari indexer ini.";
 "No K backup was found on this Nextcloud server." = "Tidak ditemukan cadangan K di server Nextcloud ini.";
 "That file isn't a K contacts export." = "File itu bukan ekspor kontak K.";
@@ -3541,8 +3492,6 @@
 
 /* Buy/Sell History select (2026-12-01) */
 "Delete %lld Swaps?" = "Hapus %lld Penukaran?";
-"Selected" = "Dipilih";
-"Not Selected" = "Tidak dipilih";
 
 /* Wallet first steps (2026-12-01) */
 "What do you want to buy?" = "Apa yang ingin Anda beli?";
@@ -3653,7 +3602,6 @@
 "Opened" = "Dibuka";
 "This gift isn't there any more. It may have been opened or gone back." = "Hadiah ini sudah tidak ada. Mungkin sudah dibuka atau kembali.";
 "Sign in again to do this." = "Masuk lagi untuk melakukan ini.";
-"Your gift came back" = "Hadiah Anda kembali";
 "How long do they have to open it?" = "Berapa lama waktu untuk membukanya?";
 "Choose a Date" = "Pilih Tanggal";
 "Gift Link" = "Tautan Hadiah";
@@ -3682,13 +3630,11 @@
 "Yours again" = "Milik Anda lagi";
 "Your Gift Is Ready" = "Hadiah Anda Siap";
 "Not opened by %@, it's yours again." = "Jika tidak dibuka sampai %@, kembali menjadi milik Anda.";
-"You'll find it again in Kaspa Hub > Covenants > Kaspa Gifts." = "Temukan lagi di Kaspa Hub > Covenants > Hadiah Kaspa.";
+"You'll find it again in Wallet > Covenants > Kaspa Gifts." = "Temukan lagi di Dompet > Covenants > Hadiah Kaspa.";
 "Whoever Opens It First" = "Yang Pertama Membuka";
 "A QR code or link anyone can open. Yours again if they don't." = "Kode QR atau tautan yang bisa dibuka siapa saja. Jika tidak, kembali menjadi milik Anda.";
 "%@ Wait" = "Tunggu %@";
-"Set a rule for some of your Kaspa. Kaspa's network keeps it, so nobody can get around it. Not even you." = "Buat aturan untuk sebagian Kaspa Anda. Jaringan Kaspa yang menjaganya, jadi tak seorang pun bisa mengakalinya. Anda pun tidak.";
 "Waiting Period" = "Masa Tunggu";
-"A send waits before it leaves, so you have time to cancel it." = "Kiriman menunggu sebelum berangkat, jadi Anda sempat membatalkannya.";
 "Covenants" = "Covenants";
 "On Hold" = "Menunggu";
 "Your Waiting Periods" = "Masa Tunggu Anda";
@@ -3718,7 +3664,7 @@
 "For Kaspa you plan to leave alone." = "Untuk Kaspa yang ingin Anda biarkan.";
 "How long should every send wait?" = "Berapa lama setiap kiriman harus menunggu?";
 "Leaves %@" = "Berangkat %@";
-"Changed your mind? Cancel it in Kaspa Hub > Covenants before then. K sends it on when it's open after that, and reminds you." = "Berubah pikiran? Batalkan sebelum itu di Kaspa Hub > Covenants. Setelahnya, K mengirimnya saat dibuka, dan mengingatkan Anda.";
+"Changed your mind? Cancel it in Wallet > Covenants before then. K sends it on when it's open after that, and reminds you." = "Berubah pikiran? Batalkan sebelum itu di Dompet > Covenants. Setelahnya, K mengirimnya saat dibuka, dan mengingatkan Anda.";
 "Send at least %@." = "Kirim minimal %@.";
 "Leave at least %@, or send everything." = "Sisakan minimal %@, atau kirim semuanya.";
 "This is more than this rule holds." = "Ini lebih dari isi aturan ini.";
@@ -3728,11 +3674,11 @@
 "%1$@ is on its way to %2$@." = "%1$@ sedang menuju %2$@.";
 "Your send can leave now" = "Kiriman Anda bisa berangkat";
 "Open K for a moment and %1$@ goes to %2$@." = "Buka K sebentar dan %1$@ dikirim ke %2$@.";
-"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Kaspa Hub > Covenants." = "%1$@ menunggu dikirim ke %2$@, dan tidak dimulai di ponsel ini. Bukan Anda? Batalkan di Kaspa Hub > Covenants.";
+"%1$@ is on hold for %2$@, and it wasn't started on this phone. Not you? Cancel it in Wallet > Covenants." = "%1$@ menunggu dikirim ke %2$@, dan tidak dimulai di ponsel ini. Bukan Anda? Batalkan di Dompet > Covenants.";
 "A send was started" = "Sebuah kiriman dimulai";
 "Add at least %@." = "Tambah minimal %@.";
 "Putting It on Hold" = "Menaruh di Masa Tunggu";
-"It waits for %@ first. Until it leaves you can cancel it in Kaspa Hub > Covenants." = "Kiriman menunggu %@ dulu. Sebelum berangkat, Anda bisa membatalkannya di Kaspa Hub > Covenants.";
+"It waits for %@ first. Until it leaves you can cancel it in Wallet > Covenants." = "Kiriman menunggu %@ dulu. Sebelum berangkat, Anda bisa membatalkannya di Dompet > Covenants.";
 "From then on it can only be sent from Covenants, and always waits first. That goes for you too." = "Sejak itu hanya bisa dikirim dari Covenants, dan selalu menunggu dulu. Itu berlaku untuk Anda juga.";
 
 "Couldn't reach the network. Try again in a moment." = "Tidak dapat menjangkau jaringan. Coba lagi sebentar lagi.";
@@ -3800,10 +3746,7 @@
 "%@ gives Kaspa to people new to K. Ask, and they decide." = "%@ memberi Kaspa kepada orang yang baru di K. Anda meminta, mereka memutuskan.";
 "%@ waiting to be opened" = "%@ menunggu dibuka";
 "%d Given" = "%d Diberikan";
-"A link or QR code with Kaspa in it. The first to open it gets it." = "Tautan atau kode QR berisi Kaspa. Yang pertama membukanya akan menerimanya.";
 "A link that never runs out, for your bio or anywhere you post. Someone new to K taps it, makes an account and asks you for a gift. You see each request and decide who gets Kaspa. Nothing is paid until you say so." = "Tautan yang tidak pernah habis, untuk bio Anda atau di mana pun Anda memposting. Orang baru di K mengetuknya, membuat akun, dan meminta hadiah kepada Anda. Anda melihat setiap permintaan dan memutuskan siapa yang mendapat Kaspa. Tidak ada yang dibayar sampai Anda setuju.";
-"A permanent link for others to request a gift from you." = "Tautan permanen agar orang lain dapat meminta hadiah dari Anda.";
-"A permanent link for others to request a gift from you. %d waiting for you." = "Tautan permanen agar orang lain dapat meminta hadiah dari Anda. %d menunggu Anda.";
 "A request pot's owner took its Kaspa out. Only they can." = "Pemilik kantong permintaan mengambil Kaspa-nya. Hanya mereka yang bisa.";
 "A request's message and address are sealed so only you can read them. Anyone can see on the network that your pot paid for a request, but not who asked or what they said." = "Pesan dan alamat dalam permintaan disegel sehingga hanya Anda yang dapat membacanya. Siapa pun dapat melihat di jaringan bahwa kantong Anda membayar sebuah permintaan, tetapi tidak tahu siapa yang meminta atau apa yang mereka tulis.";
 "About %@ requests" = "Sekitar %@ permintaan";
@@ -3813,13 +3756,7 @@
 "Asked Before" = "Pernah Meminta";
 "Couldn't Do That" = "Tidak Bisa Dilakukan";
 "Create a new account to ask for a gift. Only brand-new accounts can ask." = "Buat akun baru untuk meminta hadiah. Hanya akun yang benar-benar baru yang bisa meminta.";
-"Create or View Your Gift Request Link" = "Buat atau Lihat Tautan Permintaan Hadiah Anda";
-"Delete All" = "Hapus Semua";
-"Delete All Ignored Requests?" = "Hapus Semua Permintaan yang Diabaikan?";
-"Each gift shows here until it's opened, or yours again." = "Setiap hadiah ditampilkan di sini sampai dibuka, atau kembali menjadi milik Anda.";
 "For your bio. You decide who gets a gift." = "Untuk bio Anda. Anda yang memutuskan siapa mendapat hadiah.";
-"Gift" = "Hadiah";
-"Gift Anyway" = "Tetap Beri Hadiah";
 "Gift Request" = "Permintaan Hadiah";
 "Gift Request Link" = "Tautan Permintaan Hadiah";
 "Gift Request Pot" = "Kantong Permintaan Hadiah";
@@ -3829,75 +3766,50 @@
 "Gifted" = "Diberi Hadiah";
 "Gifted %@" = "Memberi Hadiah %@";
 "Gifting" = "Memberi Hadiah";
-"Gifts You've Given" = "Hadiah yang Anda Berikan";
-"Has History" = "Punya Riwayat";
 "How Gift Requests Work" = "Cara Kerja Permintaan Hadiah";
 "If %@ sends you Kaspa, it lands on your Chatting Address and you'll get a notification. Nothing more to do." = "Jika %@ mengirimi Anda Kaspa, Kaspa akan masuk ke Alamat Obrolan Anda dan Anda akan mendapat notifikasi. Tidak ada yang perlu dilakukan lagi.";
 "If Someone Abuses It" = "Jika Ada yang Menyalahgunakan";
 "Ignore" = "Abaikan";
-"Ignore This Request?" = "Abaikan Permintaan Ini?";
 "Ignored" = "Diabaikan";
 "Lots of people are asking right now. Try again in a minute." = "Banyak orang sedang meminta saat ini. Coba lagi dalam semenit.";
 "New Account" = "Akun Baru";
 "New to K? Ask them for a gift." = "Baru di K? Minta hadiah kepada mereka.";
 "No Server" = "Tanpa Server";
-"No requests waiting. Share your link to get some." = "Tidak ada permintaan yang menunggu. Bagikan tautan Anda untuk mendapatkannya.";
-"Nobody gifted yet. Who you gift shows here." = "Belum ada yang diberi hadiah. Orang yang Anda beri hadiah tampil di sini.";
-"None Yet" = "Belum Ada";
-"Nothing ignored. Requests you ignore show here, and you can still gift them." = "Tidak ada yang diabaikan. Permintaan yang Anda abaikan tampil di sini, dan Anda masih bisa memberi mereka hadiah.";
 "Only %@ can read it, with your new address." = "Hanya %@ yang dapat membacanya, beserta alamat baru Anda.";
 "Only Brand-New Accounts" = "Hanya Akun yang Benar-Benar Baru";
 "Pays each request's fee. The rest only ever comes back to you." = "Membayar biaya setiap permintaan. Sisanya hanya akan kembali kepada Anda.";
-"Pick Gift on a request, choose which of your addresses it comes from and how much, then swipe up to send. It goes straight to their Chatting Address, with no link to open, and they get a notification. Or Ignore it: they aren't told, and you can still gift them later." = "Pilih Hadiah pada permintaan, pilih alamat Anda mana yang mengirim dan berapa jumlahnya, lalu geser ke atas untuk mengirim. Hadiah langsung masuk ke Alamat Obrolan mereka, tanpa tautan untuk dibuka, dan mereka mendapat notifikasi. Atau Abaikan: mereka tidak diberi tahu, dan Anda masih bisa memberi hadiah nanti.";
 "Privacy" = "Privasi";
 "Put it in your bio, or show it. Someone new scans it, makes a K account and asks you for a gift." = "Taruh di bio Anda, atau tunjukkan. Orang baru memindainya, membuat akun K, dan meminta hadiah kepada Anda.";
 "QR Code" = "Kode QR";
-"Receive a Kaspa Gift" = "Terima Hadiah Kaspa";
 "Request Pot" = "Kantong Permintaan";
 "Requests travel on Kaspa's network, not through a K server. K reads your pot from the network and its history from Kaspa's public explorer API, which anyone can run. With K closed, K's push service tells you a request came in: it watches your pot's address and nothing more." = "Permintaan berjalan lewat jaringan Kaspa, bukan lewat server K. K membaca kantong Anda dari jaringan dan riwayatnya dari API penjelajah publik Kaspa yang dapat dijalankan siapa pun. Saat K ditutup, layanan push K memberi tahu Anda ada permintaan masuk: layanan itu hanya memantau alamat kantong Anda dan tidak lebih.";
 "Say hi (optional)" = "Sapa (opsional)";
-"Scan or paste a gift someone gave you." = "Pindai atau tempel hadiah yang diberikan seseorang kepada Anda.";
-"Send a Kaspa Gift" = "Kirim Hadiah Kaspa";
-"Someone New" = "Orang Baru";
 "Someone new asked for a gift through a request pot, which paid the network fee. The note is sealed to the pot's owner; the rest of the pot stays in it." = "Orang baru meminta hadiah lewat kantong permintaan, yang membayar biaya jaringan. Catatannya disegel untuk pemilik kantong; sisa kantong tetap di dalamnya.";
-"Someone new asked you for a gift." = "Orang baru meminta hadiah kepada Anda.";
 "Take Everything Out?" = "Ambil Semuanya?";
 "Take It Out" = "Ambil Keluar";
 "Taken Out of Request Pots" = "Diambil dari Kantong Permintaan";
 "Taken Out of a Request Pot" = "Diambil dari Kantong Permintaan";
 "Taking Out…" = "Mengambil…";
 "The Request Pot" = "Kantong Permintaan";
-"They aren't told. It moves to Ignored, where you can still gift them." = "Mereka tidak diberi tahu. Permintaan pindah ke Diabaikan, tempat Anda masih bisa memberi mereka hadiah.";
-"They leave this list for good. Someone who asks again shows up as a new request." = "Permintaan hilang dari daftar ini selamanya. Orang yang meminta lagi akan muncul sebagai permintaan baru.";
 "This is your own gift request link." = "Ini tautan permintaan hadiah Anda sendiri.";
 "This is your own gift request link. Someone new who taps it can ask you for a gift." = "Ini tautan permintaan hadiah Anda sendiri. Orang baru yang mengetuknya dapat meminta hadiah kepada Anda.";
 "This link isn't accepting requests right now." = "Tautan ini sedang tidak menerima permintaan.";
-"Waiting for a turn: the pot takes one request a minute. Keep K open." = "Menunggu giliran: kantong menerima satu permintaan per menit. Biarkan K tetap terbuka.";
 "What Someone New Does" = "Yang Dilakukan Orang Baru";
 "What You See" = "Yang Anda Lihat";
-"What do you want to do?" = "Apa yang ingin Anda lakukan?";
 "You've already asked %@ for a gift. If they send you Kaspa, it lands on your Chatting Address." = "Anda sudah meminta hadiah kepada %@. Jika mereka mengirimi Anda Kaspa, Kaspa masuk ke Alamat Obrolan Anda.";
 "You've already asked for a gift with this link." = "Anda sudah meminta hadiah dengan tautan ini.";
-"Your Gift Request Link" = "Tautan Permintaan Hadiah Anda";
-"Your Link" = "Tautan Anda";
 "Your pot is empty, so your link isn't accepting requests. Add Kaspa to open it again." = "Kantong Anda kosong, jadi tautan Anda tidak menerima permintaan. Tambahkan Kaspa untuk membukanya lagi.";
 "Your pot's Kaspa goes to your Chatting Address, and your link stops accepting requests until you add Kaspa again." = "Kaspa di kantong Anda masuk ke Alamat Obrolan Anda, dan tautan Anda berhenti menerima permintaan sampai Anda menambahkan Kaspa lagi.";
 "Your message is too long. Make it shorter and try again." = "Pesanmu terlalu panjang. Persingkat lalu coba lagi.";
 "K couldn't read this phone's records. Unlock your phone and try again." = "K tidak dapat membaca catatan ponsel ini. Buka kunci ponselmu lalu coba lagi.";
-"Gift Request Sent" = "Permintaan Hadiah Terkirim";
-"Your gift request went out. If they send you Kaspa, you'll get a notification." = "Permintaan hadiahmu telah dikirim. Jika mereka mengirimkan Kaspa kepadamu, kamu akan mendapat notifikasi.";
 "K couldn't check your account just now. Check your connection and try again." = "K tidak dapat memeriksa akunmu saat ini. Periksa koneksimu lalu coba lagi.";
 "Your request goes out in %@, when the pot's next turn comes. Keep K open, or it goes the next time you open K." = "Permintaanmu dikirim dalam %@, saat giliran kantong berikutnya tiba. Biarkan K tetap terbuka, atau permintaan dikirim saat kamu membuka K lagi.";
-"This link takes one request every 10 minutes. The next turn is in %@: ask now and it goes out then." = "Tautan ini menerima satu permintaan setiap 10 menit. Giliran berikutnya dalam %@: minta sekarang dan permintaan dikirim saat itu.";
 "Waiting for Its Turn…" = "Menunggu Giliran…";
 "Asking…" = "Meminta…";
 "%@ opened your gift." = "%@ membuka hadiahmu.";
 "Someone opened your gift." = "Seseorang membuka hadiahmu.";
 "Remove Cold Storage Account?" = "Hapus Akun Penyimpanan Dingin?";
-"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes one request every 10 minutes, so a request may wait its turn; K counts it down." = "Mereka mengetuk tautanmu, memasang K, dan membuat akun. K menawarkan untuk meminta hadiah kepadamu saat memulai, dengan pesan singkat jika mau. Mereka tidak perlu Kaspa untuk meminta. Kantong menerima satu permintaan setiap 10 menit, jadi permintaan mungkin menunggu gilirannya; K menghitung mundur.";
-"Each request shows their new address, their username if they have one, their message and when they asked. Each is signed by the address it names, so nobody can ask in someone else's name. Tags help you decide: New Account or Has History, Username, and Asked Before when the same person or phone asked earlier." = "Setiap permintaan menampilkan alamat baru mereka, nama pengguna jika ada, pesan, dan waktu mereka meminta. Setiap permintaan ditandatangani oleh alamat yang disebutnya, jadi tidak ada yang bisa meminta atas nama orang lain. Label membantumu memutuskan: Akun Baru atau Punya Riwayat, Nama Pengguna, dan Pernah Meminta saat orang atau ponsel yang sama pernah meminta sebelumnya.";
-"Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request, one request every 10 minutes. K keeps your pot as one coin. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Orang baru tidak punya Kaspa, dan setiap permintaan butuh biaya jaringan kecil. Kantongmu yang membayarnya, sekitar 0,001 sampai 0,002 KAS per permintaan, satu permintaan setiap 10 menit. K menyimpan kantongmu sebagai satu koin. Aturannya dijaga oleh jaringan Kaspa sendiri: yang tidak terpakai untuk biaya hanya bisa kembali kepadamu, jadi tidak ada yang bisa mengambilnya, bahkan dengan tautanmu. Tambahkan Kaspa kapan saja, atau ambil keluar. Selama berisi Kaspa, tautanmu menerima permintaan; jika kosong, tautanmu menyatakan sedang tidak menerima permintaan.";
-"A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 0.36 KAS a day at most, since the pot pays for one request every 10 minutes at 0.0025 KAS at most. Keep the pot small and top it up. Take your Kaspa out of the pot at any time and your link stops accepting requests." = "Program dapat mengirim permintaan palsu, tetapi tidak pernah bisa mengambil Kaspa: kamu yang memutuskan setiap hadiah. Paling buruk, daftarmu penuh dan sebagian kantong terpakai untuk biaya, sekitar 0,36 KAS per hari paling banyak, karena kantong membayar satu permintaan setiap 10 menit dengan biaya maksimal 0,0025 KAS. Jaga agar kantong tetap kecil dan isi ulang. Ambil Kaspa dari kantong kapan saja dan tautanmu berhenti menerima permintaan.";
+"They tap your link, install K and create an account. K offers to ask you for a gift as part of getting started, with a short message if they like. They need no Kaspa to ask. The pot takes up to 5 requests back to back, then about one every 2 minutes, so a request may wait its turn; K counts it down." = "Mereka mengetuk tautanmu, memasang K, dan membuat akun. K menawarkan untuk meminta hadiah kepadamu saat memulai, dengan pesan singkat jika mau. Mereka tidak perlu Kaspa untuk meminta. Kantong menerima hingga 5 permintaan berturut-turut, lalu sekitar satu setiap 2 menit, jadi permintaan mungkin menunggu gilirannya; K menghitung mundur.";
 "A Kaspa Gift Is Waiting" = "Hadiah Kaspa menunggumu";
 "You're Invited to K" = "Kamu diundang ke K";
 "Ask %@ for a Gift" = "Minta hadiah ke %@";
@@ -3905,7 +3817,6 @@
 "Still checking. If this doesn't change, check your connection." = "Masih memeriksa. Jika ini tidak berubah, periksa koneksi Anda.";
 "Tap to Manage Addresses" = "Ketuk untuk Kelola Alamat";
 "Sending your gift request…" = "Mengirim permintaan hadiahmu…";
-"Gift request sent" = "Permintaan hadiah terkirim";
 "Your gift request goes out the next time you open K." = "Permintaan hadiahmu terkirim saat kamu membuka K lagi.";
 "Request your gift in %@" = "Minta hadiahmu dalam %@";
 "K couldn't make a new address for this gift, so nothing was sent. Pick another time." = "K tidak bisa membuat alamat baru untuk hadiah ini, jadi tidak ada yang dikirim. Pilih waktu lain.";
@@ -3914,7 +3825,6 @@
 "To keep its history, a room needs an indexer. Set one in Room Info, and everyone using the same one sees the same history." = "Agar riwayatnya tersimpan, ruangan butuh indexer. Atur di Info Ruangan, dan semua yang memakai indexer yang sama melihat riwayat yang sama.";
 "No notifications while K is closed." = "Tidak ada notifikasi saat K ditutup.";
 "Want a new room in the default list everyone can join? Ask %@." = "Ingin ruangan baru di daftar bawaan yang bisa diikuti semua orang? Tanya %@.";
-"Share Your Referral Link" = "Bagikan Tautan Referalmu";
 "Your link takes its next request in %@." = "Tautanmu menerima permintaan berikutnya dalam %@.";
 "Someone new has no Kaspa, and every request needs a small network fee. Your pot pays it, about 0.001 to 0.002 KAS a request. It takes up to 5 requests back to back, then about one every 2 minutes. K keeps your pot as up to 5 coins. Its rules are kept by Kaspa's network itself: whatever isn't spent on fees can only ever come back to you, so nobody can take it, not even with your link. Add Kaspa to it whenever you like, or take it out. While it holds Kaspa your link accepts requests; once it's empty, your link says it isn't accepting requests right now." = "Orang baru tidak punya Kaspa, dan setiap permintaan butuh biaya jaringan kecil. Pot-mu yang membayarnya, sekitar 0,001 sampai 0,002 KAS per permintaan. Pot menerima hingga 5 permintaan berturut-turut, lalu sekitar satu setiap 2 menit. K menyimpan pot-mu dalam paling banyak 5 koin. Aturannya dijaga oleh jaringan Kaspa sendiri: yang tidak terpakai untuk biaya hanya bisa kembali padamu, jadi tak ada yang bisa mengambilnya, bahkan dengan tautanmu. Tambahkan Kaspa kapan saja, atau tarik. Selama berisi Kaspa, tautanmu menerima permintaan; saat kosong, tautanmu bilang sedang tidak menerima permintaan.";
 "A program can send fake requests, but it can never take Kaspa: you decide every gift. The worst it can do is fill your list and use up some of your pot in fees, about 1.8 KAS a day at most. Keep the pot small and top it up. If your link is being spammed, tap Take Out: your link stops accepting requests until you add Kaspa again." = "Program bisa mengirim permintaan palsu, tapi tak pernah bisa mengambil Kaspa: kamu yang memutuskan setiap hadiah. Paling buruk ia memenuhi daftarmu dan memakai sebagian pot untuk biaya, paling banyak sekitar 1,8 KAS sehari. Jaga pot tetap kecil dan isi ulang. Jika tautanmu kena spam, ketuk Tarik: tautanmu berhenti menerima permintaan sampai kamu menambah Kaspa lagi.";
@@ -3927,7 +3837,7 @@
 "You asked for a gift." = "Kamu meminta hadiah.";
 "Send a Gift" = "Kirim Hadiah";
 "Your Referral Link" = "Tautan Referal Kamu";
-"Each request comes into Chats as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Setiap permintaan masuk ke Chat sebagai pesan dari orang yang meminta, beserta yang ia tulis. Setiap permintaan ditandatangani oleh alamat yang disebutkannya, jadi tidak ada yang bisa meminta atas nama orang lain. Satu baris di situ membantumu memutuskan: Akun Baru, username-nya, dan Pernah Meminta jika orang atau ponsel yang sama pernah meminta.";
+"Each request comes into Message & Gift Requests as a message from whoever asked, with what they wrote. Each is signed by the address it names, so nobody can ask in someone else's name. A line on it helps you decide: New Account, their username, and Asked Before when the same person or phone asked earlier." = "Setiap permintaan masuk ke Permintaan Pesan & Hadiah sebagai pesan dari orang yang meminta, beserta yang ia tulis. Setiap permintaan ditandatangani oleh alamat yang disebutkannya, jadi tidak ada yang bisa meminta atas nama orang lain. Satu baris di situ membantumu memutuskan: Akun Baru, username-nya, dan Pernah Meminta jika orang atau ponsel yang sama pernah meminta.";
 "Tap Send a Gift on the request, choose which of your addresses it comes from and how much, then swipe up to send. It shows in your chat with them. Or tap Ignore: they aren't told, and you can still send them Kaspa later." = "Ketuk Kirim Hadiah pada permintaan, pilih dari alamatmu yang mana dan berapa banyak, lalu usap ke atas untuk mengirim. Hadiahnya muncul di chatmu dengannya. Atau ketuk Abaikan: ia tidak diberi tahu, dan kamu tetap bisa mengirim Kaspa nanti.";
 "This request couldn't go out. Ask again from the link." = "Permintaan ini tidak bisa dikirim. Minta lagi dari tautannya.";
 "Message & Gift Requests" = "Permintaan Pesan & Hadiah";
@@ -3938,12 +3848,7 @@
 "Invited you to K." = "Mengundangmu ke K.";
 
 /* Trestly closed (2026-12-07): kUSDT left K */
-"A standard Kaspa address." = "Alamat Kaspa biasa.";
-"When someone likes, replies to or shares your posts, or Kaspa arrives in your wallet, it shows up here." = "Saat seseorang menyukai, membalas, atau membagikan postinganmu, atau Kaspa masuk ke dompetmu, itu muncul di sini.";
-"Swap uses a service K doesn't run. Read and agree to it before you continue." = "Tukar memakai layanan yang tidak dijalankan K. Baca dan setujui sebelum melanjutkan.";
-"Pay with another coin, like Bitcoin or USDT." = "Bayar dengan koin lain, seperti Bitcoin atau USDT.";
 "Rules for your Kaspa that Kaspa's network itself keeps, so nobody can get around them." = "Aturan untuk Kaspa Anda yang dijaga sendiri oleh jaringan Kaspa, jadi tidak ada yang bisa mengakalinya.";
-"Send Kaspa or a Kaspa Gift." = "Kirim Kaspa atau Hadiah Kaspa.";
 "Send Kaspa, kUSDT or a Kaspa Gift." = "Kirim Kaspa, kUSDT atau Hadiah Kaspa.";
 "%@ sent you a Kaspa gift." = "%@ mengirimi Anda hadiah Kaspa.";
 "That name is K's own. Pick another." = "Nama itu milik K. Pilih yang lain.";
@@ -3978,8 +3883,6 @@
 "Where K looks up your kUSDT. Every coin it lists is checked on the Kaspa node before it counts. Leave it blank for this network's default." = "Tempat K mencari kUSDT-mu. Setiap koin yang dicantumkan diperiksa di node Kaspa sebelum dihitung. Biarkan kosong untuk bawaan jaringan ini.";
 "Shown for kUSDT" = "Ditampilkan untuk kUSDT";
 "This address is on your kUSDT list, so it stays here. Hide it from Manage kUSDT first." = "Alamat ini ada di daftar kUSDT Anda, jadi tetap di sini. Sembunyikan dulu dari Kelola kUSDT.";
-"Send Dollars" = "Kirim Dolar";
-"Which stablecoin are you sending?" = "Stablecoin mana yang Anda kirim?";
 "Don't send kUSDT here: Cold Storage can't move it." = "Jangan kirim kUSDT ke sini: Cold Storage tidak bisa memindahkannya.";
 "Open Trestly" = "Buka Trestly";
 "Which address should Trestly use?" = "Alamat mana yang dipakai Trestly?";
@@ -4084,8 +3987,95 @@
 "Bot: %@" = "Bot: %@";
 "Claim, buy and sell usernames." = "Klaim, beli, dan jual nama pengguna.";
 "Kaspa based websites." = "Situs web berbasis Kaspa.";
-"Received %@ on %@" = "Menerima %@ di %@";
 "Balance increased by %@ on %@" = "Saldo bertambah %@ di %@";
 "Theme" = "Tema";
 "Light" = "Terang";
 "Dark" = "Gelap";
+
+/* Jump-to-newest button in chats, for VoiceOver (audit 2026-12-10-3 L11) */
+"Go to the newest message" = "Ke pesan terbaru";
+
+/* Posts' like button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Like" = "Suka";
+
+/* Posts' dislike button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Dislike" = "Tidak Suka";
+
+/* Posts' bookmark button, for VoiceOver (audit 2026-12-10-3 M10) */
+"Bookmark" = "Markah";
+
+/* Sign-in with biometrics on a phone with no passcode (audit 2026-12-10-3 L14) */
+"Set a passcode on this iPhone (Settings > Face ID & Passcode) to sign in with Biometrics for Account Login, or turn it off in App Settings > Security." = "Atur kode sandi di iPhone ini (Pengaturan > Face ID & Kode Sandi) untuk masuk dengan Biometrik untuk Login Akun, atau matikan di Pengaturan Aplikasi > Keamanan.";
+
+/* Node pin, push status and Nextcloud failures (audit 2026-12-10-5 M13, L6) */
+"Use wss://. Unencrypted connections are only allowed on your own network." = "Gunakan wss://. Koneksi tanpa enkripsi hanya diizinkan di jaringan Anda sendiri.";
+"Pinned Node" = "Node yang Disematkan";
+"Not Used" = "Tidak Dipakai";
+"K couldn't use the pinned node %@, so it's finding nodes by itself. Choose a node again in Connection Settings." = "K tidak dapat memakai node yang disematkan %@, jadi K mencari node sendiri. Pilih node lagi di Pengaturan Koneksi.";
+"Failing" = "Gagal";
+"Not Registered" = "Belum Terdaftar";
+"Nextcloud no longer accepts K's app password, so Automatic Sync has stopped. Disconnect, then connect again with a new app password." = "Nextcloud tidak lagi menerima kata sandi aplikasi K, jadi Sinkronisasi Otomatis berhenti. Putuskan sambungan, lalu sambungkan lagi dengan kata sandi aplikasi yang baru.";
+"Couldn't check for a backup: %@" = "Tidak dapat memeriksa cadangan: %@";
+"Your Nextcloud server doesn't allow public links, so the file can't be shared in a chat. Ask its admin to turn link sharing on." = "Server Nextcloud Anda tidak mengizinkan tautan publik, jadi file tidak dapat dibagikan di chat. Minta admin server untuk mengaktifkan berbagi tautan.";
+"Your Nextcloud storage is full. Free up space there and try again." = "Penyimpanan Nextcloud Anda penuh. Kosongkan ruang di sana lalu coba lagi.";
+/* .kachat: a claim of this name is already running (audit 2026-12-10-5 M1) */
+"You're already claiming %@. Its progress is under Names being claimed." = "Anda sudah mengklaim %@. Progresnya ada di Nama yang sedang diklaim.";
+
+/* Groups: membership changes one at a time, photo copies that didn't go (audit 2026-12-10-5 L5) */
+"Another change to this group is still being sent. Try again once it's done." = "Perubahan lain pada grup ini masih dikirim. Coba lagi setelah selesai.";
+"%lld member(s) didn't get the new photo." = "%lld anggota tidak menerima foto baru.";
+
+/* audit 2026-12-10-5 (Posts, rooms, voice notes, price, groups) */
+"Couldn't load this room's history." = "Riwayat ruangan ini tidak dapat dimuat.";
+"Nextcloud upload failed." = "Unggahan ke Nextcloud gagal.";
+"Retry Upload" = "Coba Unggah Lagi";
+"Send the first %@ on chain" = "Kirim %@ pertama lewat chain";
+"The price is out of date." = "Harganya sudah usang.";
+"You won't join this group. Your answer goes out as a small encrypted transaction." = "Kamu tidak akan bergabung dengan grup ini. Jawabanmu dikirim sebagai transaksi kecil yang terenkripsi.";
+"This GIF's location couldn't be removed, so it wasn't uploaded. Send puts it on chain instead." = "Lokasi di GIF ini tidak bisa dihapus, jadi tidak diunggah. Saat dikirim, GIF akan lewat chain.";
+"Offline: showing saved posts" = "Offline: menampilkan postingan tersimpan";
+"Not delivered" = "Tidak terkirim";
+"Resend" = "Kirim Ulang";
+/* Swap: ChangeNOW is mainnet only (audit 2026-12-10-5 M2) */
+"Swapping with other cryptos is only available on mainnet." = "Tukar dengan kripto lain hanya tersedia di mainnet.";
+/* Swap: a kUSDT trade can take a few minutes (audit 2026-12-10-5 M7) */
+"Trestly's pool is taking your trade. Keep K open; this can take a minute or two." = "Pool Trestly sedang menerima transaksi Anda. Biarkan K tetap terbuka; ini bisa memakan waktu satu atau dua menit.";
+/* Wallet's price card: a price over 15 minutes old, with its time (audit 2026-12-10-5 M8) */
+"as of %@" = "per %@";
+/* Swap: ChangeNOW errors as sentences, never its raw answer (audit 2026-12-10-5 M11) */
+"K couldn't build the request to ChangeNOW." = "K tidak dapat menyusun permintaan ke ChangeNOW.";
+"ChangeNOW is getting too many requests right now. Try again in a minute." = "ChangeNOW sedang menerima terlalu banyak permintaan. Coba lagi dalam satu menit.";
+"ChangeNOW is unavailable for the moment. Try again in a few minutes." = "ChangeNOW sedang tidak tersedia. Coba lagi dalam beberapa menit.";
+"ChangeNOW doesn't offer this pair right now. Try another coin." = "ChangeNOW sedang tidak menawarkan pasangan ini. Coba koin lain.";
+"This amount is outside what ChangeNOW accepts for this pair. Try a different amount." = "Jumlah ini di luar yang diterima ChangeNOW untuk pasangan ini. Coba jumlah lain.";
+"ChangeNOW says this address isn't valid for this coin. Check it and try again." = "ChangeNOW menyatakan alamat ini tidak valid untuk koin ini. Periksa dan coba lagi.";
+"ChangeNOW couldn't do this right now. Try again in a moment." = "ChangeNOW tidak dapat melakukannya saat ini. Coba lagi sebentar lagi.";
+/* Swap: Trestly trade errors, translated (audit 2026-12-10-5 M11) */
+"K can't trade from this kind of address." = "K tidak dapat bertransaksi dari jenis alamat ini.";
+"Your last trade from this address gave no answer and may still go through. Check the address's history. K takes trades from it again once that one shows on the network, or in about %lld min." = "Transaksi terakhir Anda dari alamat ini tidak mendapat jawaban dan mungkin masih berhasil. Periksa riwayat alamat ini. K menerima transaksi darinya lagi setelah transaksi itu muncul di jaringan, atau dalam sekitar %lld mnt.";
+"K couldn't unlock this address's key." = "K tidak dapat membuka kunci alamat ini.";
+"Trestly's pool code gave no result." = "Kode pool Trestly tidak memberikan hasil.";
+"You declined in K. Nothing was sent." = "Anda menolak di K. Tidak ada yang dikirim.";
+"Trestly's pool code stopped before saying whether the trade went out." = "Kode pool Trestly berhenti sebelum menyatakan apakah transaksi terkirim.";
+"Trestly's pool couldn't do this trade. Nothing was sent." = "Pool Trestly tidak dapat melakukan transaksi ini. Tidak ada yang dikirim.";
+/* Swap deposit: ChangeNOW didn't answer three times in a row (audit 2026-12-10-5 M11) */
+"Couldn't reach ChangeNOW. Last checked %@." = "Tidak dapat menghubungi ChangeNOW. Terakhir diperiksa %@.";
+
+/* kUSDT quote gave no answer within 20 s */
+"Couldn't get a quote. Try again." = "Tidak bisa mendapatkan penawaran. Coba lagi.";
+
+/* A photo in the composer that couldn't be made small enough for any quality (audit 2026-12-10-6 B8) */
+"Couldn't prepare this photo." = "Tidak dapat menyiapkan foto ini.";
+
+/* A gift's or invite's giver named only by its link (audit 2026-12-10-6) */
+
+/* Under Unverified: why the giver's name can't be trusted (audit 2026-12-10-6) */
+
+/* Portfolio's saved file couldn't be read and a change wasn't saved (audit 2026-12-10-6 R2) */
+"Portfolio couldn't read its saved entries, so your change isn't saved yet. Unlock your phone and try again." = "Portofolio tidak bisa membaca entri yang tersimpan, jadi perubahan Anda belum disimpan. Buka kunci ponsel Anda dan coba lagi.";
+"Show passphrase" = "Tampilkan frasa sandi";
+"Hide passphrase" = "Sembunyikan frasa sandi";
+"host:port, grpcs:// or wss://" = "host:port, grpcs:// atau wss://";
+"Checking sender…" = "Memeriksa pengirim…";
+"Sender not verified" = "Pengirim belum terverifikasi";
+"Couldn't read the network's progress. Try again in a moment." = "Tidak dapat membaca kemajuan jaringan. Coba lagi sebentar lagi.";

@@ -102,13 +102,24 @@ struct KachatFeeStatsView: View {
     /// Whole KAS, grouped ("37,222 KAS"); under 100 KAS, two decimals.
     private func kasText(_ sompi: UInt64) -> String {
         let kas = Double(sompi) / 100_000_000
+        let number = Self.kasFormatter(digits: kas < 100 ? 2 : 0).string(from: NSNumber(value: kas)) ?? KaspaUnit.plain(sompi)
+        return "\(number) \(KaspaUnit.symbol)"
+    }
+
+    /// One formatter per language and digit count, not one per call (audit 2026-12-10-2 L16).
+    private static var kasFormatters: [String: NumberFormatter] = [:]
+
+    private static func kasFormatter(digits: Int) -> NumberFormatter {
+        let locale = AppLocalization.locale
+        let key = "\(locale.identifier)|\(digits)"
+        if let cached = kasFormatters[key] { return cached }
         let formatter = NumberFormatter()
-        formatter.locale = AppLocalization.locale
+        formatter.locale = locale
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = true
-        formatter.maximumFractionDigits = kas < 100 ? 2 : 0
-        let number = formatter.string(from: NSNumber(value: kas)) ?? KaspaUnit.plain(sompi)
-        return "\(number) \(KaspaUnit.symbol)"
+        formatter.maximumFractionDigits = digits
+        kasFormatters[key] = formatter
+        return formatter
     }
 
     private func fiatText(_ sompi: UInt64) -> String? {
