@@ -646,9 +646,17 @@ struct KaPostsView: View {
     /// Full screen from the feed: Search (its button, top right), and Bookmarks, Drafts or Scheduled
     /// (the action button, `SavedPage`). Your profile and the settings have their own dock tabs, and
     /// notifications are behind Profile's bell (owner's calls, 2026-11-21).
-    enum SideMenuItem: String, Identifiable {
-        case search, saved
-        var id: String { rawValue }
+    /// The page rides in the item (owner, 2026-12-12): set beside it in state, the cover was built from the copy before
+    /// it landed, and Drafts and Scheduled opened on Bookmarks.
+    enum SideMenuItem: Identifiable, Hashable {
+        case search
+        case saved(SavedPage)
+        var id: String {
+            switch self {
+            case .search: return "search"
+            case .saved(let page): return "saved-\(page.rawValue)"
+            }
+        }
     }
 
     /// The action button's screens besides New Post.
@@ -667,7 +675,6 @@ struct KaPostsView: View {
     }
 
     @State private var menuSheet: SideMenuItem?
-    @State private var savedPage: SavedPage = .bookmarks
     /// The draft currently open in the composer, presented from the drafts sheet.
     @State private var editingDraft: KaPostSavedDraft?
     /// The post a reopened draft was replying to or quoting, once resolved from its stored id.
@@ -792,8 +799,8 @@ struct KaPostsView: View {
         .fullScreenCover(item: $menuSheet) { item in
             Group {
                 switch item {
-                case .saved:
-                    savedScreen
+                case .saved(let page):
+                    savedScreen(page)
                 case .search:
                     KaPostsSearchView(
                         onOpenPost: { txId in
@@ -1302,12 +1309,11 @@ struct KaPostsView: View {
     }
 
     private func openSaved(_ page: SavedPage) {
-        savedPage = page
-        kaPostsPresent { menuSheet = .saved }
+        kaPostsPresent { menuSheet = .saved(page) }
     }
 
     /// Bookmarks, Drafts or Scheduled, whichever the action button opened, under its own title.
-    private var savedScreen: some View {
+    private func savedScreen(_ savedPage: SavedPage) -> some View {
         NavigationStack {
             VStack(spacing: 0) {
                 Text(LocalizedStringKey(savedPage.rawValue))

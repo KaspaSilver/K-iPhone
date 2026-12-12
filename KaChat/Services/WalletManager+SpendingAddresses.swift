@@ -900,18 +900,32 @@ extension WalletManager {
     func freshQuantumReceiveSlot() async -> (index: Int, address: String)? {
         guard let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey(),
               let pointerKey = spendingDefaultsKey("quantumReceiveIndex", owner: owner) else { return nil }
-        // Rule 1: last time's, while untouched
+        // Rule 1: last time's, at once, with nothing asked of the network (owner, 2026-12-12: it waited on a check every
+        // open, and on cellular a failed check showed no address at all). Only a use this phone already knows of moves it
+        // on; the network is asked when it's handed out (`handOutQuantumReceive`), as the regular Receive does.
         if let index = UserDefaults.standard.object(forKey: pointerKey) as? Int, Self.isQuantumIndex(index),
            let address = quantumAddress(at: index, chainKey: chainKey, owner: owner),
            !isFreshChangeInFlight(address),
-           await ChatService.shared.spendingAddressUsedState(address) != true,
            ChatService.shared.cachedSpendingAddressUsedState(address) != true {
-            return currentWallet?.publicAddress == owner ? (index, address) : nil
+            return (index, address)
         }
-        // Rule 2: a fresh slot, checked on chain (a slot that couldn't be checked is never handed out)
-        guard let slot = await verifiedFreshQuantumSlot(), currentWallet?.publicAddress == owner else { return nil }
+        // the one worked out ahead (the Wallet tab warms it), while nothing has taken it
+        if let warm = Self.quantumReceiveWarm[owner],
+           warm.index >= nextFreshQuantumIndex(owner: owner),
+           !handedOutReceiveIndices(owner: owner).contains(warm.index),
+           !isFreshChangeInFlight(warm.address) {
+            return warm
+        }
+        // Rule 2: a fresh slot past the chain's end, checked on chain; an unanswered check doesn't stop it (a slot past
+        // every one this account handed out), and the hand-out asks again
+        guard let slot = await verifiedFreshQuantumSlot(skippingHandedOut: false, holdAsChange: false, unknownIsTaken: false),
+              currentWallet?.publicAddress == owner else { return nil }
+        Self.quantumReceiveWarm[owner] = slot
         return slot
     }
+
+    /// `freshQuantumReceiveSlot`'s fresh slot, worked out ahead so Receive > Kaspa opens at once; by account.
+    private static var quantumReceiveWarm: [String: (index: Int, address: String)] = [:]
 
     /// The address Receive > Kaspa showed, handed out now (a moment on screen, or copied): exactly that one, remembered
     /// for next time, watched for payments and hidden until one lands. Only if something else took it meanwhile (a
@@ -948,7 +962,7 @@ extension WalletManager {
         }
         if !keep {
             guard currentWallet?.publicAddress == owner else { return .notNow }
-            guard let next = await verifiedFreshQuantumSlot() else {
+            guard let next = await verifiedFreshQuantumSlot(skippingHandedOut: false, holdAsChange: false, unknownIsTaken: false) else {
                 return currentWallet?.publicAddress == owner ? .shownLost : .notNow
             }
             chosen = next

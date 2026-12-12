@@ -316,7 +316,7 @@ struct WalletView: View {
         )
     }
 
-    /// Receive (owner, 2026-12-12): a full-height sheet asking what you want to receive (Chatting Address, Kaspa on a fresh
+    /// Receive (owner, 2026-12-12): a full-height sheet asking what you want to receive (Kaspa on a fresh
     /// quantum-resistant address, kUSDT on a fresh regular one), then its QR.
     private var receiveChoiceSheet: some View {
         ReceiveSwitcherSheet()
@@ -421,6 +421,8 @@ struct WalletView: View {
     }
 
     private func warmReceiveAddress() async {
+        // Receive > Kaspa's quantum-resistant one too, so it opens at once (owner, 2026-12-12)
+        _ = await walletManager.freshQuantumReceiveSlot()
         guard let address = await walletManager.freshReceiveAddress() else { return }
         ReceiveAddressWarmCache.store(address, for: walletManager.currentWallet?.publicAddress)
         ProfileQRCodeCache.preload(address: address, completion: nil)
@@ -789,8 +791,8 @@ private struct CovenantsHeldText: View {
     }
 }
 
-/// Receive (owner, 2026-12-12): "What do you want to receive?" first, then that address's QR, with Back to the choice:
-/// - Chatting Address;
+/// Receive (owner, 2026-12-12): "What do you want to receive?" first, then that address's QR, with Back to the choice
+/// (the Chatting Address isn't offered: it's only for an account with no spending keys here):
 /// - Kaspa: a fresh quantum-resistant address (`freshQuantumReceiveSlot`, handed out as shown by `handOutQuantumReceive`), Kaspa only;
 /// - kUSDT: a fresh regular address (`freshReceiveAddress`), which takes Kaspa too;
 /// - Kaspa Gift: the camera, or paste a gift's link (`KaspaGiftReceiveView`).
@@ -826,11 +828,6 @@ private struct ReceiveSwitcherSheet: View {
 
     private var choice: some View {
         StepChoiceSheet(title: "Receive", question: "What do you want to receive?") {
-            ActionSheetRow(
-                title: "Chatting Address",
-                subtitle: "Your public address: whoever pays here can see it's you.",
-                systemImage: "person.crop.circle"
-            ) { pick(.chatting) }
             ActionSheetRow(
                 title: "Kaspa",
                 subtitle: "A fresh quantum-resistant address, for Kaspa only.",
