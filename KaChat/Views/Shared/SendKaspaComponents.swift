@@ -1128,8 +1128,16 @@ struct StalePriceFiatGuard: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onAppear { backToKasIfStale() }
-            .onChange(of: priceModel.priceIsStale) { _ in backToKasIfStale() }
+            // The price is fetched at launch and on Wallet only: an amount asked for anywhere else (a chat's gift or
+            // Send KAS) after 15 minutes read "The price is out of date." and never fetched one (owner, 2026-12-12).
+            .onAppear {
+                priceModel.refreshIfStale()
+                backToKasIfStale()
+            }
+            .onChange(of: priceModel.priceIsStale) { stale in
+                if stale { priceModel.refreshIfStale() }
+                backToKasIfStale()
+            }
     }
 
     private func backToKasIfStale() {

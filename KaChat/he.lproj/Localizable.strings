@@ -4079,3 +4079,10 @@
 "Checking sender…" = "בודקים את השולח…";
 "Sender not verified" = "השולח לא אומת";
 "Couldn't read the network's progress. Try again in a moment." = "לא הצלחנו לקרוא את התקדמות הרשת. נסו שוב בעוד רגע.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "מה תרצו לקבל?";
+"Your public address: whoever pays here can see it's you." = "הכתובת הציבורית שלכם: מי שמשלם לכאן יכול לראות שזה אתם.";
+"A fresh quantum-resistant address, for Kaspa only." = "כתובת חדשה עמידה לקוונטים, ל-Kaspa בלבד.";
+"A fresh regular address, for kUSDT and Kaspa." = "כתובת רגילה חדשה, ל-kUSDT ול-Kaspa.";
+"Receive kUSDT" = "קבלת kUSDT";

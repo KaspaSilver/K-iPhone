@@ -732,23 +732,34 @@ struct WhoCanMessageView: View {
 private struct AccountNameSection: View {
     @EnvironmentObject private var walletManager: WalletManager
     @State private var name = ""
+    /// The account this page was opened for, and its name then. A save goes to that account only, and only when the
+    /// name was changed here: the page closing after a switch wrote this account's name onto the next one (owner,
+    /// 2026-12-12).
+    @State private var accountAddress: String?
+    @State private var openedWith = ""
 
     var body: some View {
         Section("Account Name") {
             TextField("Account name", text: $name)
                 .submitLabel(.done)
                 .onSubmit(save)
-                .onAppear { name = walletManager.currentWallet?.alias ?? "" }
+                .onAppear {
+                    let wallet = walletManager.currentWallet
+                    accountAddress = wallet?.publicAddress
+                    openedWith = wallet?.alias ?? ""
+                    name = openedWith
+                }
                 .onDisappear(perform: save)
         }
     }
 
     private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let wallet = walletManager.currentWallet, !trimmed.isEmpty, trimmed != wallet.alias,
-              let account = walletManager.savedAccounts.first(where: { $0.publicAddress == wallet.publicAddress })
+        guard let accountAddress, !trimmed.isEmpty, trimmed != openedWith.trimmingCharacters(in: .whitespacesAndNewlines),
+              let account = walletManager.savedAccounts.first(where: { $0.publicAddress == accountAddress })
         else { return }
         walletManager.renameSavedAccount(account, to: trimmed)
+        openedWith = trimmed
     }
 }
 

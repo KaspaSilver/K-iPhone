@@ -479,10 +479,16 @@ final class KasPriceModel: ObservableObject {
         return task
     }
 
+    /// One fetch at a time: amount entries ask on appear too, and CoinGecko's keyless tier refuses a burst.
+    private var refreshing = false
+
     private func refresh() {
+        guard !refreshing, retryTask == nil else { return }
+        refreshing = true
         let currency = currentCurrency
         Task { [weak self] in
             guard let self else { return }
+            defer { self.refreshing = false }
             if let result = await CoinGeckoService.shared.getCurrentPrice(currency: currency) {
                 self.apply(result.price, change24h: result.change24hPercent, currency: currency)
             } else {
@@ -527,6 +533,8 @@ final class KasPriceModel: ObservableObject {
         currentCurrency = newCurrency
         retryTask?.cancel()
         retryTask = nil
+        // a fetch in flight is for the old currency (its answer is dropped): the new one is asked for at once
+        refreshing = false
         currentPriceUsd = nil
         lastFetchAt = nil
         noteFetched(at: nil)

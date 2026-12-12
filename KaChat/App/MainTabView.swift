@@ -100,6 +100,7 @@ struct MainTabView: View {
         }
         // a Kasshi link tapped in K: Kasshi on that page, its X back to where it was tapped (owner, 2026-12-10)
         .modifier(KasshiLinkRoutes(open: openKasshiLink, closeFromLink: closeKasshiFromLink))
+        .modifier(ProfileHoldReinstall(selectedTab: selectedTab))
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
         // (as KaPay has it; `KachatNamesActions.resume` sets it on activation)
         .modifier(KachatRegistrationPresenter())
@@ -866,9 +867,22 @@ final class HubTabInterceptor: NSObject, UITabBarControllerDelegate, UIGestureRe
         }
     }
 
+    /// Profile's button as last found, with the bar's size then: while the glass moves (a tab just tapped) its two copies
+    /// of the buttons can sit apart and none is found, and the hold did nothing (owner, 2026-12-12).
+    private var lastProfileFrame: (frame: CGRect, barSize: CGSize, index: Int, direction: UIUserInterfaceLayoutDirection)?
+
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        guard gestureRecognizer === profileHold, let bar = installedOn?.tabBar,
-              let frame = itemFrame(at: profileIndex(), in: bar) else { return false }
+        guard gestureRecognizer === profileHold, let bar = installedOn?.tabBar, let index = profileIndex() else { return false }
+        let frame: CGRect
+        if let found = itemFrame(at: index, in: bar) {
+            frame = found
+            lastProfileFrame = (found, bar.bounds.size, index, bar.effectiveUserInterfaceLayoutDirection)
+        } else if let last = lastProfileFrame, last.barSize == bar.bounds.size, last.index == index,
+                  last.direction == bar.effectiveUserInterfaceLayoutDirection {
+            frame = last.frame
+        } else {
+            return false
+        }
         return frame.contains(touch.location(in: bar))
     }
 
@@ -1019,6 +1033,23 @@ final class DockHoldRecognizer: UIGestureRecognizer {
         super.reset()
         timer?.invalidate()
         timer = nil
+    }
+}
+
+/// Profile's hold put back on the dock whenever K comes back or the tab changes: iOS can rebuild the tab bar (back
+/// from the background, a cover closing) after the few looks made when the tabs first appear, and the hold was gone
+/// until the next sign-in (owner, 2026-12-12). `install` does nothing when it's already there.
+private struct ProfileHoldReinstall: ViewModifier {
+    let selectedTab: Int
+
+    func body(content: Content) -> some View {
+        content
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                HubTabInterceptor.shared.install()
+            }
+            .onChange(of: selectedTab) { _ in
+                DispatchQueue.main.async { HubTabInterceptor.shared.install() }
+            }
     }
 }
 

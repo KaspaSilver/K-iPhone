@@ -4082,3 +4082,10 @@
 "Checking sender…" = "Absender wird geprüft…";
 "Sender not verified" = "Absender nicht bestätigt";
 "Couldn't read the network's progress. Try again in a moment." = "Der Fortschritt des Netzwerks konnte nicht gelesen werden. Versuche es gleich noch einmal.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "Was möchtest du empfangen?";
+"Your public address: whoever pays here can see it's you." = "Deine öffentliche Adresse: Wer hierher zahlt, sieht, dass du es bist.";
+"A fresh quantum-resistant address, for Kaspa only." = "Eine neue quantenresistente Adresse, nur für Kaspa.";
+"A fresh regular address, for kUSDT and Kaspa." = "Eine neue normale Adresse, für kUSDT und Kaspa.";
+"Receive kUSDT" = "kUSDT empfangen";

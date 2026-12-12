@@ -50,6 +50,8 @@ struct KaPostsDockCopy: View {
     /// The Chats and Wallet badges' numbers as last drawn. Their services aren't observed here (they publish far more
     /// than the badges change), so a change to them sets this, which redraws the copy (audit 2026-12-10 L5).
     @State private var counts = BadgeCounts()
+    /// Profile was just held: the tap its release would make is skipped.
+    @State private var heldProfile = false
 
     private struct BadgeCounts: Equatable {
         var chats = 0
@@ -102,6 +104,10 @@ struct KaPostsDockCopy: View {
         let selected = router.selectedTab == tab
         let badgeText = badgeText(for: tab)
         return Button {
+            if heldProfile {
+                heldProfile = false
+                return
+            }
             Haptics.selection()
             NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
             router.select(tab)
@@ -137,6 +143,21 @@ struct KaPostsDockCopy: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        // Profile held here brings up the saved accounts too, as on the real dock: this copy is what shows over
+        // Posts' screens, and holding it did nothing (owner, 2026-12-12). The screens close first, since the
+        // accounts menu is drawn over the tabs under them; then a tap on an account switches.
+        .simultaneousGesture(LongPressGesture(minimumDuration: 0.3).onEnded { _ in
+            // a sheet that can't be swiped away keeps the screens up, and the menu would open hidden under them
+            guard tab == .profile, !WalletManager.shared.isSwitchingAccount, TabSheets.canClose else { return }
+            heldProfile = true
+            // a finger slid off before lifting never taps: the skip doesn't wait for a tap that won't come
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { heldProfile = false }
+            Haptics.impact(.light)
+            NotificationCenter.default.post(name: .kaPostsCloseCovers, object: nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { AccountMenuState.shared.isPresented = true }
+            }
+        })
         .accessibilityLabel(Text(LocalizedStringKey(tab.label)))
         .accessibilityValue(accessibilityBadge(for: tab))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)

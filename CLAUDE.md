@@ -188,8 +188,8 @@ member rows show Invited or Declined. Creating a group and adding members confir
 every transaction in a progress half sheet (`GroupActionSheets.swift`, fed by `GroupChatService`'s
 `GroupActionReport`: setting up, each invite or "Sending the new group key: 3 of 10", the recovery
 copy, the photo), which can't be swiped away until Done (owner, 2026-11-24). Chats'
-floating + raises New Chat, New Group Chat and Add Public Chat (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address or Fresh Address in a
-half sheet, owner 2026-11-28)
+floating + raises New Chat, New Group Chat and Add Public Chat (`FloatingActionMenu`). Wallet (`WalletView`, since 2026-11-04; its Receive first asks Chatting Address, Kaspa or kUSDT,
+owner 2026-12-12)
 holds the account's money, laid out as KaPay's Wallet tab (2026-11-19): Kaspa's price chart (owner, 2026-12-02, `WalletPriceCard`,
 opening the full chart, where the USD beside the price opens a panel of what to compare against: bitcoin, VOO, gold, silver (owner, 2026-12-04; a gear and a sheet before); it left Portfolio, whose Value card is now the whole width, both `TrendCard`),
 one Assets row (`WalletAssetsRow`: the Kaspa and kUSDT logos and what everything is worth; a Kaspa-only row from 2026-12-07 until
@@ -2148,7 +2148,7 @@ Back since 2026-11-23 (owner's call; it left for App Review guideline 3.1.5(iii)
 asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons open the card purchases and `SwapView` full screen
 (`Views/Tokens/SwapView.swift`, `SwapService`, `SwapModels`, `ChangeNowAPIClient`).
 - **Buy and Swap** (owner, 2026-12-01; they replaced Buy and Sell): the Wallet's actions are Send,
-  Receive, **Swap** and **Buy** (in its action button since 2026-12-02, where Buy reads "Buy with Debit Card"). Swap and Buy each open first as a full-height sheet like Send's "What are you sending?" (owner, 2026-12-01: `StepChoiceSheet` in SendKaspaComponents.swift: step header, big question, choices, Cancel pinned at the bottom); a choice slides its screen in within the same sheet, as Send's steps do (`SwapStartSheet` holds `SwapView(start: .swapKusdt / .swapOther)`, `BuyStartSheet` the card purchases, WalletView.swift). Swap's choices are "Kaspa with kUSDT" ("Swap between Kaspa and kUSDT, right on one of your addresses.") and "Kaspa with Other Cryptos" ("Swap between Kaspa and Bitcoin, Ethereum, USDT and more."). Receive's sheet (`ReceiveSwitcherSheet`, WalletView.swift) shows the QR at once: a fresh address first, with two buttons to switch, Fresh Address on the left and Chatting Address on the right (`SelectablePill`, no cycle button), Done at the bottom; one screen, never scrolling (`\.receiveFitsScreen` on `AddressReceiveView`: no title row, the QR shrinks to the space left, up to 240). Buy's ("What do you want to buy?", `BuyKaspaSheet(showsTitle: false)`) has only Buy Kaspa with
+  Receive, **Swap** and **Buy** (in its action button since 2026-12-02, where Buy reads "Buy with Debit Card"). Swap and Buy each open first as a full-height sheet like Send's "What are you sending?" (owner, 2026-12-01: `StepChoiceSheet` in SendKaspaComponents.swift: step header, big question, choices, Cancel pinned at the bottom); a choice slides its screen in within the same sheet, as Send's steps do (`SwapStartSheet` holds `SwapView(start: .swapKusdt / .swapOther)`, `BuyStartSheet` the card purchases, WalletView.swift). Swap's choices are "Kaspa with kUSDT" ("Swap between Kaspa and kUSDT, right on one of your addresses.") and "Kaspa with Other Cryptos" ("Swap between Kaspa and Bitcoin, Ethereum, USDT and more."). Receive's sheet (`ReceiveSwitcherSheet`, WalletView.swift) first asks "What do you want to receive?" (owner, 2026-12-12; the Fresh Address / Chatting Address pills are gone): Chatting Address, Kaspa (a fresh quantum-resistant address, `freshQuantumReceiveSlot`, handed out exactly as shown by `handOutQuantumReceive`, reused while unused, its own pointer `kachat_spending_quantumReceiveIndex_<account>`) or kUSDT (a fresh regular address, `freshReceiveAddress`), or Kaspa Gift (the gift scanner; no longer a button under the QR), then that QR with Back to the choice (`FreshReceivePage`), Done at the bottom; one screen, never scrolling (`\.receiveFitsScreen` on `AddressReceiveView`: no title row, the QR shrinks to the space left, up to 240). Buy's ("What do you want to buy?", `BuyKaspaSheet(showsTitle: false)`) has only Buy Kaspa with
   Debit Card and Buy kUSDT with Debit Card (`DebitCardBuy.kusdtOnlyResume`, `BuyKaspaView(kusdtOnly:)`);
   on testnet it says card buying is mainnet only. Swap's sheet asks "What
   do you want to swap?" and opens `SwapView(start: .swapKusdt / .swapOther)`: **kUSDT** (`SwapMode.kusdt`: "Which address do you want to swap with?",
@@ -2320,7 +2320,8 @@ Ported from KaPay on 2026-11-19 (KaPay's CLAUDE.md "Tokens (kUSDT)" is the full 
 `lowestUnusedRegularAddress` (a hidden regular slot confirmed unused, else one past the chain's end checked on chain, used
 ones passed over and covered hidden); shown or copied it's revealed hidden-until-paid. The quantum pointer of the 2026-12-07
 build is retired (never handed out again). No fresh address is handed out twice on either chain (`isFreshIndexTaken`).
-Payment Request's Fresh Address stays quantum.
+Payment Request's Fresh Address stays quantum. Since 2026-12-12 Receive asks first: kUSDT is this regular address, Kaspa a fresh
+quantum-resistant one (`freshQuantumReceiveSlot` / `handOutQuantumReceive`, its own pointer, never the retired one).
 
 ## Documentation
 

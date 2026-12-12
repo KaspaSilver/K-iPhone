@@ -4079,3 +4079,10 @@
 "Checking sender…" = "جارٍ التحقق من المرسل…";
 "Sender not verified" = "لم يتم التحقق من المرسل";
 "Couldn't read the network's progress. Try again in a moment." = "تعذّرت قراءة تقدّم الشبكة. حاول مرة أخرى بعد قليل.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "ماذا تريد أن تستلم؟";
+"Your public address: whoever pays here can see it's you." = "عنوانك العام: من يدفع هنا يمكنه أن يرى أنك أنت.";
+"A fresh quantum-resistant address, for Kaspa only." = "عنوان جديد مقاوم للحوسبة الكمّية، لـ Kaspa فقط.";
+"A fresh regular address, for kUSDT and Kaspa." = "عنوان عادي جديد، لـ kUSDT و Kaspa.";
+"Receive kUSDT" = "استلام kUSDT";

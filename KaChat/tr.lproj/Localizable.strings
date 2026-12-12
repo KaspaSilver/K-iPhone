@@ -4079,3 +4079,10 @@
 "Checking sender…" = "Gönderen kontrol ediliyor…";
 "Sender not verified" = "Gönderen doğrulanmadı";
 "Couldn't read the network's progress. Try again in a moment." = "Ağın ilerlemesi okunamadı. Birazdan tekrar deneyin.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "Ne almak istiyorsun?";
+"Your public address: whoever pays here can see it's you." = "Herkese açık adresin: buraya ödeme yapan kişi senin olduğunu görebilir.";
+"A fresh quantum-resistant address, for Kaspa only." = "Yeni, kuantuma dayanıklı bir adres; yalnızca Kaspa için.";
+"A fresh regular address, for kUSDT and Kaspa." = "Yeni, normal bir adres; kUSDT ve Kaspa için.";
+"Receive kUSDT" = "kUSDT Al";

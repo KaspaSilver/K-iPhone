@@ -4079,3 +4079,10 @@
 "Checking sender…" = "Checking sender…";
 "Sender not verified" = "Sender not verified";
 "Couldn't read the network's progress. Try again in a moment." = "Couldn't read the network's progress. Try again in a moment.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "What do you want to receive?";
+"Your public address: whoever pays here can see it's you." = "Your public address: whoever pays here can see it's you.";
+"A fresh quantum-resistant address, for Kaspa only." = "A fresh quantum-resistant address, for Kaspa only.";
+"A fresh regular address, for kUSDT and Kaspa." = "A fresh regular address, for kUSDT and Kaspa.";
+"Receive kUSDT" = "Receive kUSDT";

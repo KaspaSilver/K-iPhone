@@ -4079,3 +4079,10 @@
 "Checking sender…" = "正在核实发送者…";
 "Sender not verified" = "发送者未核实";
 "Couldn't read the network's progress. Try again in a moment." = "无法读取网络进度。请稍后再试。";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "你想接收什么？";
+"Your public address: whoever pays here can see it's you." = "你的公开地址：付款到这里的人能看出是你。";
+"A fresh quantum-resistant address, for Kaspa only." = "一个全新的抗量子地址，仅限 Kaspa。";
+"A fresh regular address, for kUSDT and Kaspa." = "一个全新的普通地址，用于 kUSDT 和 Kaspa。";
+"Receive kUSDT" = "接收 kUSDT";

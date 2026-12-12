@@ -4079,3 +4079,10 @@
 "Checking sender…" = "Проверка отправителя…";
 "Sender not verified" = "Отправитель не подтверждён";
 "Couldn't read the network's progress. Try again in a moment." = "Не удалось узнать состояние сети. Попробуйте ещё раз через минуту.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "Что вы хотите получить?";
+"Your public address: whoever pays here can see it's you." = "Ваш публичный адрес: тот, кто платит сюда, видит, что это вы.";
+"A fresh quantum-resistant address, for Kaspa only." = "Новый квантово-устойчивый адрес, только для Kaspa.";
+"A fresh regular address, for kUSDT and Kaspa." = "Новый обычный адрес, для kUSDT и Kaspa.";
+"Receive kUSDT" = "Получить kUSDT";

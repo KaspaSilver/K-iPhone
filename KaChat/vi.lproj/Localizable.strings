@@ -4079,3 +4079,10 @@
 "Checking sender…" = "Đang kiểm tra người gửi…";
 "Sender not verified" = "Chưa xác minh người gửi";
 "Couldn't read the network's progress. Try again in a moment." = "Không đọc được tiến độ của mạng. Hãy thử lại sau giây lát.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "Bạn muốn nhận gì?";
+"Your public address: whoever pays here can see it's you." = "Địa chỉ công khai của bạn: ai trả tiền vào đây đều thấy đó là bạn.";
+"A fresh quantum-resistant address, for Kaspa only." = "Một địa chỉ chống lượng tử mới, chỉ dành cho Kaspa.";
+"A fresh regular address, for kUSDT and Kaspa." = "Một địa chỉ thường mới, dành cho kUSDT và Kaspa.";
+"Receive kUSDT" = "Nhận kUSDT";

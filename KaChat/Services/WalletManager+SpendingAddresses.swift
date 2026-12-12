@@ -892,6 +892,73 @@ extension WalletManager {
 
     private static var receiveResolve: (owner: String, fresh: Bool, task: Task<(index: Int, address: String)?, Never>)?
 
+    /// Receive > Kaspa (owner, 2026-12-12): a fresh quantum-resistant address, for Kaspa only (kUSDT can't be traded
+    /// from one; Receive > kUSDT gives a regular address, `freshReceiveAddress`). As the regular one: the address handed
+    /// out last time while it's still unused and no send's change, else a fresh slot past the quantum chain's end,
+    /// checked on chain. Opening Receive doesn't use up a new address each time. Writes nothing: the screen shows it, then
+    /// hands out exactly that one with `handOutQuantumReceive`. nil when none could be worked out or checked.
+    func freshQuantumReceiveSlot() async -> (index: Int, address: String)? {
+        guard let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey(),
+              let pointerKey = spendingDefaultsKey("quantumReceiveIndex", owner: owner) else { return nil }
+        // Rule 1: last time's, while untouched
+        if let index = UserDefaults.standard.object(forKey: pointerKey) as? Int, Self.isQuantumIndex(index),
+           let address = quantumAddress(at: index, chainKey: chainKey, owner: owner),
+           !isFreshChangeInFlight(address),
+           await ChatService.shared.spendingAddressUsedState(address) != true,
+           ChatService.shared.cachedSpendingAddressUsedState(address) != true {
+            return currentWallet?.publicAddress == owner ? (index, address) : nil
+        }
+        // Rule 2: a fresh slot, checked on chain (a slot that couldn't be checked is never handed out)
+        guard let slot = await verifiedFreshQuantumSlot(), currentWallet?.publicAddress == owner else { return nil }
+        return slot
+    }
+
+    /// The address Receive > Kaspa showed, handed out now (a moment on screen, or copied): exactly that one, remembered
+    /// for next time, watched for payments and hidden until one lands. Only if something else took it meanwhile (a
+    /// payment request, a send's change) or it turned out used is another one handed out instead, and returned so the QR
+    /// changes. An unanswered used-check keeps the one shown: re-probing lost it (review, 2026-12-12).
+    /// What became of the address shown.
+    enum QuantumHandOut {
+        /// Handed out: the one shown, or another in its place (the QR changes to it).
+        case handedOut(String)
+        /// The one shown was taken or used, and no other could be checked: it must leave the screen.
+        case shownLost
+        /// Nothing done (an account switch, no keys): the one shown stays, tried again later.
+        case notNow
+    }
+
+    func handOutQuantumReceive(_ slot: (index: Int, address: String)) async -> QuantumHandOut {
+        guard let owner = currentWallet?.publicAddress, let chainKey = quantumChainKey(),
+              let pointerKey = spendingDefaultsKey("quantumReceiveIndex", owner: owner),
+              Self.isQuantumIndex(slot.index),
+              quantumAddress(at: slot.index, chainKey: chainKey, owner: owner)?.lowercased() == slot.address.lowercased()
+        else { return .notNow }
+        func stillOurs() -> Bool {
+            let pointer = UserDefaults.standard.object(forKey: pointerKey) as? Int
+            let free = slot.index == pointer
+                || (slot.index >= nextFreshQuantumIndex(owner: owner) && !handedOutReceiveIndices(owner: owner).contains(slot.index))
+            return free && !isFreshChangeInFlight(slot.address)
+        }
+        var chosen = slot
+        var keep = stillOurs() && ChatService.shared.cachedSpendingAddressUsedState(slot.address) != true
+        if keep {
+            let used = await ChatService.shared.spendingAddressUsedState(slot.address, skipSessionCache: true)
+            // checked again after the await: a payment request or a send's change may have taken it meanwhile
+            keep = used != true && stillOurs()
+        }
+        if !keep {
+            guard currentWallet?.publicAddress == owner else { return .notNow }
+            guard let next = await verifiedFreshQuantumSlot() else {
+                return currentWallet?.publicAddress == owner ? .shownLost : .notNow
+            }
+            chosen = next
+        }
+        guard currentWallet?.publicAddress == owner else { return .notNow }
+        UserDefaults.standard.set(chosen.index, forKey: pointerKey)
+        await revealSpendingAddress(at: chosen.index, owner: owner, shown: false)
+        return .handedOut(chosen.address)
+    }
+
     /// `askFresh`: the pointer's use is asked of the network, not this session's answer, as it's about to be shown
     /// (audit 2026-12-07-2 M4). Warming the QR answers from what's known (audit 2026-12-07-3 L15: every Wallet
     /// appearance waited on the REST API); Kaspa landing marks an address used as it arrives.

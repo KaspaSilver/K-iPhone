@@ -316,8 +316,8 @@ struct WalletView: View {
         )
     }
 
-    /// Receive (owner, 2026-12-01): a full-height sheet showing the QR at once, a fresh address
-    /// first, with Fresh Address and Chatting Address buttons to switch.
+    /// Receive (owner, 2026-12-12): a full-height sheet asking what you want to receive (Chatting Address, Kaspa on a fresh
+    /// quantum-resistant address, kUSDT on a fresh regular one), then its QR.
     private var receiveChoiceSheet: some View {
         ReceiveSwitcherSheet()
     }
@@ -789,87 +789,101 @@ private struct CovenantsHeldText: View {
     }
 }
 
-/// Receive, from the Wallet tab (owner, 2026-12-01): the QR right away instead of a choice first.
-/// A fresh address shows first; two buttons switch between Fresh Address (left) and the Chatting
-/// Address (right). Done at the bottom, as Send's first step has Cancel.
+/// Receive (owner, 2026-12-12): "What do you want to receive?" first, then that address's QR, with Back to the choice:
+/// - Chatting Address;
+/// - Kaspa: a fresh quantum-resistant address (`freshQuantumReceiveSlot`, handed out as shown by `handOutQuantumReceive`), Kaspa only;
+/// - kUSDT: a fresh regular address (`freshReceiveAddress`), which takes Kaspa too;
+/// - Kaspa Gift: the camera, or paste a gift's link (`KaspaGiftReceiveView`).
+/// (The Fresh Address / Chatting Address pills of 2026-12-01 are gone.)
 ///
-/// The fresh address is worked out once for the sheet (audit 2026-12-01-2 D5: switching the
-/// buttons rebuilt the page and asked again), from the one the Wallet tab warmed (the Receive
-/// pointer, reused while unpaid). It's revealed (watched for payments, kept off Manage Addresses
-/// until something lands) only once it's really handed out: on screen for a moment, or copied
-/// (L9: every open revealed one, even to show the Chatting Address). An account whose spending
-/// keys can't be derived here (no words on this phone) shows only the Chatting Address, without
-/// the two buttons (D1: Fresh Address could only say it was unlocking).
+/// A fresh address is worked out once per page (audit 2026-12-01-2 D5) and revealed (watched for payments, kept off
+/// Manage Addresses until something lands) only once it's really handed out: on screen for a moment, or copied (L9). An
+/// account whose spending keys can't be derived here (no words on this phone) goes straight to the Chatting Address,
+/// with no choice (D1).
 private struct ReceiveSwitcherSheet: View {
-    private enum Page: Hashable { case chatting, fresh }
+    enum Page: Hashable { case chatting, kaspa, kusdt }
     @EnvironmentObject private var walletManager: WalletManager
     @Environment(\.dismiss) private var dismiss
-    @State private var page: Page = .fresh
+    /// nil: the choice.
+    @State private var page: Page?
     /// nil until checked as the sheet opens.
     @State private var keysAvailable: Bool?
-    @State private var freshAddress: String?
-    @State private var resolving = true
-    @State private var revealed = false
     /// Receive Kaspa Gift, tapped: the camera takes the sheet over.
     @State private var receivesGift = false
-
-    /// How long the fresh address is on screen before it counts as handed out.
-    private static let revealAfterNanoseconds: UInt64 = 1_000_000_000
-
-    private var offersFresh: Bool { keysAvailable != false }
 
     var body: some View {
         ZStack {
             if receivesGift {
                 KaspaGiftReceiveView().transition(.move(edge: .trailing))
+            } else if let page {
+                addresses(page).transition(.move(edge: .trailing))
             } else {
-                addresses.transition(.move(edge: .leading))
+                choice.transition(.move(edge: .leading))
+            }
+        }
+        .onAppear(perform: checkKeys)
+    }
+
+    private var choice: some View {
+        StepChoiceSheet(title: "Receive", question: "What do you want to receive?") {
+            ActionSheetRow(
+                title: "Chatting Address",
+                subtitle: "Your public address: whoever pays here can see it's you.",
+                systemImage: "person.crop.circle"
+            ) { pick(.chatting) }
+            ActionSheetRow(
+                title: "Kaspa",
+                subtitle: "A fresh quantum-resistant address, for Kaspa only.",
+                systemImage: "lock.shield",
+                customIcon: Image("KaspaLogo")
+            ) { pick(.kaspa) }
+            ActionSheetRow(
+                title: "kUSDT",
+                subtitle: "A fresh regular address, for kUSDT and Kaspa.",
+                systemImage: "dollarsign.circle",
+                customIcon: BuyKaspaSheet.kusdtLogo
+            ) { pick(.kusdt) }
+            // a gift someone sent: the camera, or paste its link (owner, 2026-12-12)
+            ActionSheetRow(
+                title: "Kaspa Gift",
+                subtitle: "Scan the gift's QR code, or paste its link",
+                systemImage: "gift.fill"
+            ) {
+                Haptics.selection()
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { receivesGift = true }
             }
         }
     }
 
-    private var addresses: some View {
+    private func pick(_ next: Page) {
+        Haptics.selection()
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { page = next }
+    }
+
+    private func addresses(_ page: Page) -> some View {
         VStack(spacing: 0) {
-            SendStepHeader(titleText: Text("Receive"))
-            // two buttons, Fresh Address on the left (owner, 2026-12-01), as Send's From step
-            if offersFresh {
-                HStack(spacing: 10) {
-                    SelectablePill(title: "Fresh Address", selected: page == .fresh) { page = .fresh }
-                    SelectablePill(title: "Chatting Address", selected: page == .chatting) { page = .chatting }
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 6)
-            }
+            // no Back when there's nothing to choose (no spending keys here)
+            SendStepHeader(titleText: Text("Receive"), onBack: keysAvailable == false ? nil : {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { self.page = nil }
+            })
             Group {
-                if page == .fresh && offersFresh {
-                    freshPage
-                } else if let wallet = walletManager.currentWallet {
-                    ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
+                switch page {
+                case .chatting:
+                    if let wallet = walletManager.currentWallet {
+                        ChattingAddressQRView(address: wallet.publicAddress, balanceSompi: wallet.balanceSompi)
+                    }
+                case .kaspa: FreshReceivePage(quantum: true)
+                case .kusdt: FreshReceivePage(quantum: false)
                 }
             }
-            .id(page)
-            .transition(.opacity)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             // one screen, no scrolling where it fits (owner, 2026-12-01): the QR shrinks to fit
             .environment(\.receiveFitsScreen, true)
         }
-        .animation(.easeInOut(duration: 0.2), value: page)
         .background(QRScreenStyle.background.ignoresSafeArea())
         .safeAreaInset(edge: .bottom) {
+            // Receive Kaspa Gift is one of the choices now (owner, 2026-12-12), not a button here
             VStack(spacing: 10) {
-                Button {
-                    Haptics.impact(.light)
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { receivesGift = true }
-                } label: {
-                    Label("Receive Kaspa Gift", systemImage: "gift.fill")
-                        .font(.headline)
-                        .foregroundColor(.accentColor)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 50)
-                        .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-                }
-                .buttonStyle(.plain)
                 Button { dismiss() } label: {
                     Text("Done")
                         .font(.headline)
@@ -885,49 +899,10 @@ private struct ReceiveSwitcherSheet: View {
             .padding(.vertical, 8)
             .background(QRScreenStyle.background.ignoresSafeArea())
         }
-        .onAppear(perform: checkKeys)
-        .task { await resolveFresh() }
-        // handed out once it has been on screen a moment; leaving it sooner reveals nothing
-        .task(id: "\(page == .fresh)|\(freshAddress ?? "")") {
-            guard page == .fresh, offersFresh, freshAddress != nil, !revealed else { return }
-            try? await Task.sleep(nanoseconds: Self.revealAfterNanoseconds)
-            guard !Task.isCancelled, page == .fresh else { return }
-            await revealFresh()
-        }
-    }
-
-    /// The shared receive screen: a fresh REGULAR address (again since 2026-12-08), which takes
-    /// kUSDT as well as Kaspa.
-    @ViewBuilder
-    private var freshPage: some View {
-        if let freshAddress {
-            AddressReceiveView(
-                title: AppLocalization.string("Receive Kaspa"),
-                address: freshAddress,
-                addressLabel: walletManager.ownAddressLabel(for: freshAddress),
-                privacyNote: ReceiveNotes.freshAddress,
-                notes: [
-                    ReceiveNotes.kaspaAndKusdt,
-                    ReceiveNote(kind: .info, text: AppLocalization.string("It lands in this account and shows in your spending total. Use it for everything except .kachat names.")),
-                ],
-                // copied: handed out now
-                onHandedOut: { Task { await revealFresh() } },
-                icon: { KaspaLogoIcon() }
-            )
-        } else if resolving {
-            ProgressView("Preparing a fresh address")
-                .font(.subheadline)
-                .padding()
-        } else {
-            Text("Spending address is unlocking — go back and try again.")
-                .font(.subheadline)
-                .foregroundColor(.secondary)
-                .padding()
-        }
     }
 
     /// Whether this account's spending addresses can be worked out here: the warmed address says
-    /// so at once, else one derivation (cached after the first).
+    /// so at once, else one derivation (cached after the first). Without them, only the Chatting Address.
     private func checkKeys() {
         guard keysAvailable == nil else { return }
         let account = walletManager.currentWallet?.publicAddress
@@ -935,40 +910,125 @@ private struct ReceiveSwitcherSheet: View {
         keysAvailable = available
         if !available { page = .chatting }
     }
+}
 
-    /// The fresh address, once for the sheet: the warmed one at once, then confirmed without
-    /// revealing anything. It changes only if the warmed one went stale (a QR must not change
-    /// under a pointed camera for any lesser reason).
-    private func resolveFresh() async {
-        guard freshAddress == nil, keysAvailable != false else { resolving = false; return }
+/// Receive's Kaspa page (a fresh quantum-resistant address) or kUSDT page (a fresh regular one), each worked out once
+/// while it shows, and handed out after a moment on screen or a copy.
+private struct FreshReceivePage: View {
+    let quantum: Bool
+    @EnvironmentObject private var walletManager: WalletManager
+    @State private var address: String?
+    /// The Kaspa page's slot: the one shown is the one handed out (`handOutQuantumReceive`).
+    @State private var quantumSlot: (index: Int, address: String)?
+    @State private var resolving = true
+    @State private var revealed = false
+
+    /// How long the fresh address is on screen before it counts as handed out.
+    private static let revealAfterNanoseconds: UInt64 = 1_000_000_000
+
+    var body: some View {
+        Group {
+            if let address {
+                AddressReceiveView(
+                    title: AppLocalization.string(quantum ? "Receive Kaspa" : "Receive kUSDT"),
+                    address: address,
+                    addressLabel: walletManager.ownAddressLabel(for: address),
+                    privacyNote: ReceiveNotes.freshAddress,
+                    notes: quantum
+                        ? [ReceiveNotes.quantumAddress, ReceiveNotes.kaspaOnly]
+                        : [
+                            ReceiveNotes.kaspaAndKusdt,
+                            ReceiveNote(kind: .info, text: AppLocalization.string("It lands in this account and shows in your spending total. Use it for everything except .kachat names.")),
+                        ],
+                    // copied: handed out now
+                    onHandedOut: { Task { await reveal() } },
+                    icon: { KaspaLogoIcon() }
+                )
+            } else if resolving {
+                ProgressView("Preparing a fresh address")
+                    .font(.subheadline)
+                    .padding()
+            } else {
+                // the Kaspa page's check couldn't be answered; the kUSDT page has no keys to work one out
+                VStack(spacing: 12) {
+                    Text(quantum ? "Couldn't prepare the next address. Try again." : "Spending address is unlocking — go back and try again.")
+                        .font(.subheadline)
+                        .foregroundColor(.secondary)
+                        .multilineTextAlignment(.center)
+                    if quantum {
+                        Button("Try Again") {
+                            resolving = true
+                            Task { await resolve() }
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+                }
+                .padding()
+            }
+        }
+        .task { await resolve() }
+        // handed out once it has been on screen a moment; leaving it sooner reveals nothing
+        .task(id: address ?? "") {
+            guard address != nil, !revealed else { return }
+            try? await Task.sleep(nanoseconds: Self.revealAfterNanoseconds)
+            guard !Task.isCancelled else { return }
+            await reveal()
+        }
+    }
+
+    /// The address, once for the page, nothing revealed. The regular one starts from the one the Wallet tab warmed;
+    /// it changes only if that went stale (a QR must not change under a pointed camera for any lesser reason).
+    private func resolve() async {
+        guard address == nil else { resolving = false; return }
         let account = walletManager.currentWallet?.publicAddress
+        if quantum {
+            let resolved = await walletManager.freshQuantumReceiveSlot()
+            guard walletManager.currentWallet?.publicAddress == account else { return }
+            quantumSlot = resolved
+            address = resolved?.address
+            resolving = false
+            return
+        }
         if let warmed = ReceiveAddressWarmCache.address(for: account) {
-            freshAddress = warmed
+            address = warmed
             resolving = false
         }
         let resolved = await walletManager.freshReceiveAddress(revealing: false)
         guard walletManager.currentWallet?.publicAddress == account else { return }
         if let resolved {
-            if resolved != freshAddress { freshAddress = resolved }
+            if resolved != address { address = resolved }
             ReceiveAddressWarmCache.store(resolved, for: account)
-        } else if freshAddress == nil {
-            // nothing can be derived: only the Chatting Address (D1)
-            keysAvailable = false
-            page = .chatting
         }
         resolving = false
     }
 
-    /// Reveals the fresh address shown, once: watched for payments, off Manage Addresses until
-    /// something lands (`freshReceiveAddress(revealing:)`, the same rules as before).
-    private func revealFresh() async {
-        guard !revealed, freshAddress != nil else { return }
+    /// Reveals the address shown, once: watched for payments, off Manage Addresses until something lands.
+    private func reveal() async {
+        guard !revealed, address != nil else { return }
         revealed = true
         let account = walletManager.currentWallet?.publicAddress
-        let resolved = await walletManager.freshReceiveAddress(revealing: true)
-        guard walletManager.currentWallet?.publicAddress == account, let resolved else { return }
-        if resolved != freshAddress { freshAddress = resolved }
-        ReceiveAddressWarmCache.store(resolved, for: account)
+        let resolved: String?
+        if quantum {
+            guard let quantumSlot else { revealed = false; return }
+            switch await walletManager.handOutQuantumReceive(quantumSlot) {
+            case .handedOut(let handed): resolved = handed
+            case .shownLost:
+                // taken or used meanwhile, and no other could be checked: off the screen, never left to be scanned
+                guard walletManager.currentWallet?.publicAddress == account else { return }
+                self.quantumSlot = nil
+                address = nil
+                revealed = false
+                return
+            case .notNow: resolved = nil
+            }
+        } else {
+            resolved = await walletManager.freshReceiveAddress(revealing: true)
+        }
+        guard walletManager.currentWallet?.publicAddress == account else { return }
+        // not handed out: tried again on the next copy
+        guard let resolved else { revealed = false; return }
+        if resolved != address { address = resolved }
+        if !quantum { ReceiveAddressWarmCache.store(resolved, for: account) }
     }
 }
 

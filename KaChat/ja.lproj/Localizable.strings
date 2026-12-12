@@ -4079,3 +4079,10 @@
 "Checking sender…" = "送信者を確認中…";
 "Sender not verified" = "送信者は未確認";
 "Couldn't read the network's progress. Try again in a moment." = "ネットワークの進行状況を読み取れませんでした。少し待ってからもう一度お試しください。";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "何を受け取りますか？";
+"Your public address: whoever pays here can see it's you." = "公開アドレス：ここに支払う人にはあなただと分かります。";
+"A fresh quantum-resistant address, for Kaspa only." = "新しい耐量子アドレス（Kaspa 専用）。";
+"A fresh regular address, for kUSDT and Kaspa." = "新しい通常アドレス（kUSDT と Kaspa 用）。";
+"Receive kUSDT" = "kUSDT を受け取る";

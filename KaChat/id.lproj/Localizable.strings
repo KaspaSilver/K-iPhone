@@ -4079,3 +4079,10 @@
 "Checking sender…" = "Memeriksa pengirim…";
 "Sender not verified" = "Pengirim belum terverifikasi";
 "Couldn't read the network's progress. Try again in a moment." = "Tidak dapat membaca kemajuan jaringan. Coba lagi sebentar lagi.";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "Apa yang ingin kamu terima?";
+"Your public address: whoever pays here can see it's you." = "Alamat publikmu: siapa pun yang membayar di sini bisa tahu itu kamu.";
+"A fresh quantum-resistant address, for Kaspa only." = "Alamat baru yang tahan kuantum, khusus Kaspa.";
+"A fresh regular address, for kUSDT and Kaspa." = "Alamat biasa yang baru, untuk kUSDT dan Kaspa.";
+"Receive kUSDT" = "Terima kUSDT";

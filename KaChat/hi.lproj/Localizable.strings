@@ -4079,3 +4079,10 @@
 "Checking sender…" = "प्रेषक की जाँच हो रही है…";
 "Sender not verified" = "प्रेषक सत्यापित नहीं";
 "Couldn't read the network's progress. Try again in a moment." = "नेटवर्क की प्रगति पढ़ी नहीं जा सकी। थोड़ी देर में फिर कोशिश करें।";
+
+/* Receive: what you want to receive first (owner, 2026-12-12) */
+"What do you want to receive?" = "आप क्या प्राप्त करना चाहते हैं?";
+"Your public address: whoever pays here can see it's you." = "आपका सार्वजनिक पता: यहाँ भुगतान करने वाला देख सकता है कि यह आप हैं।";
+"A fresh quantum-resistant address, for Kaspa only." = "एक नया क्वांटम-प्रतिरोधी पता, सिर्फ़ Kaspa के लिए।";
+"A fresh regular address, for kUSDT and Kaspa." = "एक नया सामान्य पता, kUSDT और Kaspa के लिए।";
+"Receive kUSDT" = "kUSDT प्राप्त करें";
