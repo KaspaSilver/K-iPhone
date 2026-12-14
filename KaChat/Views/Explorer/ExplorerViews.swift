@@ -132,7 +132,7 @@ struct ExplorerView: View {
         // the live numbers tick only while the Explorer shows (a hidden Hub section is gone) and the app is active.
         // On the stack, not its root: a page pushed in the Explorer keeps the feed live and its "12s ago" ticking,
         // where it stopped and resubscribed on every push (audit 2026-12-10 L4)
-        .onScreenPresence(appear: { onScreen = true; updateLive() },
+        .onScreenPresence(appear: { onScreen = true; updateLive(); ExplorerAPI.warmMarketCap() },
                           disappear: { onScreen = false; updateLive() })
         .environment(\.explorerPaused, !running)
     }
@@ -636,9 +636,10 @@ struct ExplorerView: View {
                                      showsChevron: true)
                 }
                 .buttonStyle(ChatHeaderChipButtonStyle())
-                Button { open(.chart(.price)) } label: {
-                    ExplorerStatTile(icon: "KaspaLogo", color: .accentColor, title: "KAS Price",
-                                     value: String(format: "$%.4f", stats.priceUSD),
+                // Market Cap in the KAS Price tile's place: the price's chart is Wallet's (owner, 2026-12-14)
+                Button { open(.chart(.marketCap)) } label: {
+                    ExplorerStatTile(icon: "chart.bar.fill", color: .accentColor, title: "Market Cap",
+                                     value: ExplorerFormat.compactUSD(Double(stats.circulatingSupply) / 100_000_000 * stats.priceUSD),
                                      detail: "US dollars", showsChevron: true)
                 }
                 .buttonStyle(ChatHeaderChipButtonStyle())
@@ -648,10 +649,11 @@ struct ExplorerView: View {
                                      detail: "per block, lower in \(ExplorerFormat.daysUntil(stats.nextRewardDrop, now: Date()))", showsChevron: true)
                 }
                 .buttonStyle(ChatHeaderChipButtonStyle())
-                Button { open(.chart(.marketCap)) } label: {
-                    ExplorerStatTile(icon: "chart.bar.fill", color: .accentColor, title: "Market Cap",
-                                     value: ExplorerFormat.compactUSD(Double(stats.circulatingSupply) / 100_000_000 * stats.priceUSD),
-                                     detail: "US dollars", showsChevron: true)
+                // and the richest addresses where Market Cap was (owner, 2026-12-14)
+                Button { open(.topAddresses) } label: {
+                    ExplorerStatTile(icon: "list.number", color: .accentColor, title: "Top Addresses",
+                                     value: "1,000",
+                                     detail: "holding the most Kaspa", showsChevron: true)
                 }
                 .buttonStyle(ChatHeaderChipButtonStyle())
             }
@@ -758,7 +760,46 @@ struct ExplorerPage: View {
                 ExplorerAddressView(info: $0)
             }
         case .chart(let metric): ExplorerChartView(metric: metric)
+        case .topAddresses:
+            ExplorerLoader(title: "Top Addresses", load: { try await ExplorerAPI.topAddresses() }) {
+                ExplorerTopAddressesView(list: $0)
+            }
         }
+    }
+}
+
+/// The 1,000 addresses holding the most Kaspa, from kaspa.stream's ranking (owner, 2026-12-14). A tap opens the address.
+struct ExplorerTopAddressesView: View {
+    let list: ExplorerAPI.TopAddresses
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(list.rows) { row in
+                    NavigationLink(value: ExplorerRoute.address(row.address)) {
+                        HStack(spacing: 12) {
+                            Text(verbatim: "\(row.rank)")
+                                .font(.subheadline.monospacedDigit().weight(.semibold))
+                                .foregroundColor(.secondary)
+                                .frame(minWidth: 36, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: row.address)
+                                    .font(.caption.monospaced())
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Text(verbatim: "\(ExplorerFormat.grouped(row.kas)) KAS")
+                                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                if let updated = list.updated {
+                    Text(verbatim: "Ranked by kaspa.stream, \(updated.formatted(date: .abbreviated, time: .shortened)).")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
     }
 }
 
@@ -828,6 +869,8 @@ struct ExplorerTransactionView: View {
     let transaction: ExplorerTransaction
     @State private var toast: String?
     @State private var showPayload = false
+    /// The payload shown as text, when it reads as text (owner, 2026-12-14).
+    @State private var payloadDecoded = false
     /// Read in `body` so the USD line redraws when a price lands (`ExplorerPriceRedraw`).
     @State private var priceStamp = 0
     private var own: String? { WalletManager.shared.currentWallet?.publicAddress }
@@ -997,16 +1040,30 @@ struct ExplorerTransactionView: View {
                 }
                 .buttonStyle(.plain)
                 if showPayload {
-                    Text(verbatim: tx.payloadHex)
+                    let decoded = ExplorerFormat.payloadText(tx.payloadHex)
+                    let showsText = payloadDecoded && decoded != nil
+                    Text(verbatim: showsText ? (decoded ?? "") : tx.payloadHex)
                         .font(.system(.caption, design: .monospaced))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(showsText ? .primary : .secondary)
                         .textSelection(.enabled)
-                    Button {
-                        UIPasteboard.general.string = tx.payloadHex
-                        copied()
-                    } label: {
-                        Label("Copy Payload", systemImage: "doc.on.doc")
-                            .font(.footnote.weight(.semibold))
+                    HStack(spacing: 20) {
+                        Button {
+                            UIPasteboard.general.string = showsText ? decoded : tx.payloadHex
+                            copied()
+                        } label: {
+                            Label(showsText ? "Copy Text" : "Copy Payload", systemImage: "doc.on.doc")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        // the bytes as text, when they are text (a K message is sealed: only its prefix reads)
+                        if decoded != nil {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.2)) { payloadDecoded.toggle() }
+                            } label: {
+                                Label(payloadDecoded ? "Show Hex" : "Decode",
+                                      systemImage: payloadDecoded ? "number" : "text.alignleft")
+                                    .font(.footnote.weight(.semibold))
+                            }
+                        }
                     }
                 }
             }
@@ -2450,9 +2507,18 @@ enum ExplorerFormat {
     /// 2026-11-25 E3).
     @MainActor private static var relative: (locale: Locale, formatter: RelativeDateTimeFormatter)?
 
+    /// "12/01/2026 1:00PM": past an hour, the full date and time, 12-hour (owner, 2026-12-14: "1 day ago" said too little).
+    private static let fullDate: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "MM/dd/yyyy h:mma"
+        return formatter
+    }()
+
     @MainActor static func ago(_ date: Date, now: Date) -> String {
         let seconds = max(0, now.timeIntervalSince(date))
         if seconds < 5 { return AppLocalization.string("just now") }
+        if seconds >= 3600 { return fullDate.string(from: date) }
         let locale = AppLocalization.locale
         let formatter: RelativeDateTimeFormatter
         if let relative, relative.locale == locale {
@@ -2464,6 +2530,20 @@ enum ExplorerFormat {
             relative = (locale, formatter)
         }
         return formatter.localizedString(for: date, relativeTo: now)
+    }
+
+    /// A payload's bytes as text, when they're UTF-8 and mostly readable; nil otherwise (owner, 2026-12-14: Decode).
+    static func payloadText(_ hex: String) -> String? {
+        guard !hex.isEmpty, hex.count % 2 == 0, hex.count <= 200_000, let data = Data(hexString: hex),
+              let text = String(data: data, encoding: .utf8), !text.isEmpty else { return nil }
+        let scalars = text.unicodeScalars
+        let readable = scalars.filter { scalar in
+            if scalar == "\n" || scalar == "\t" || scalar == "\r" { return true }
+            let category = scalar.properties.generalCategory
+            return category != .control && category != .format && category != .unassigned && category != .privateUse
+        }.count
+        guard Double(readable) / Double(scalars.count) >= 0.9 else { return nil }
+        return text
     }
 
     static func hashrate(_ hashesPerSecond: Double) -> String {

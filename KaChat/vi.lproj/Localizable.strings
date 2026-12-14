@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "Một địa chỉ chống lượng tử mới, chỉ dành cho Kaspa.";
 "A fresh regular address, for kUSDT and Kaspa." = "Một địa chỉ thường mới, dành cho kUSDT và Kaspa.";
 "Receive kUSDT" = "Nhận kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "Số tiền bất kỳ";
+"Exact Amount" = "Số tiền cụ thể";
+"Whoever pays picks the amount." = "Người trả tự chọn số tiền.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "Két sắt";
+"Create a Vault" = "Tạo két sắt";
+"A Vault for Your Kaspa" = "Một két sắt cho Kaspa của bạn";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Mỗi lệnh rút khỏi két sắt sẽ chờ trước: 10 phút, một ngày, tối đa một tuần.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Chỉ cụm từ khôi phục của bạn mới có thể hủy một lệnh rút hoặc chuyển tất cả về địa chỉ an toàn.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Cụm từ khôi phục là 12 từ riêng. Hãy chép lại và cất riêng khỏi các từ của tài khoản.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "Dù ai đó có được các từ của tài khoản hay điện thoại của bạn, họ vẫn không thể lấy Kaspa ra trước khi bạn chặn lại.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "Mất cụm từ khôi phục, bạn vẫn rút được Kaspa qua thời gian chờ. Mất cả hai cụm từ thì không ai rút được.";
+"Recovery Phrase" = "Cụm từ khôi phục";
+"Write Down Your Recovery Phrase" = "Chép lại cụm từ khôi phục";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "12 từ này hủy lệnh rút và cứu két sắt của bạn. K không giữ chúng. Hãy chép lại và cất riêng khỏi các từ của tài khoản.";
+"Check Your Recovery Phrase" = "Kiểm tra cụm từ khôi phục";
+"Word #%lld" = "Từ số %lld";
+"That's not the word. Look at what you wrote down." = "Không phải từ đó. Hãy xem lại những gì bạn đã chép.";
+"Saving your vault…" = "Đang lưu két sắt…";
+"Enter Your Recovery Phrase" = "Nhập cụm từ khôi phục";
+"Type the 12 words of your vault's Recovery Phrase." = "Nhập 12 từ trong cụm từ khôi phục của két sắt.";
+"That Recovery Phrase isn't this vault's." = "Cụm từ khôi phục đó không phải của két sắt này.";
+"Sweep to Safe Address" = "Cứu về địa chỉ an toàn";
+"Swept %@ to your Safe Address." = "Đã cứu %@ về địa chỉ an toàn của bạn.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ sẽ về địa chỉ an toàn của bạn và không bao giờ đến %2$@. Bạn sẽ cần cụm từ khôi phục.";
+"Sweep Everything to Your Safe Address?" = "Cứu tất cả về địa chỉ an toàn?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "Mọi lệnh rút đang chờ bị hủy và mọi thứ trong két sắt về địa chỉ an toàn. Hãy làm vậy nếu các từ của tài khoản có thể đã bị lộ.";
+"Safe Address" = "Địa chỉ an toàn";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "Chỉ cụm từ khôi phục mới chuyển được Kaspa từ đây. Nhập nó vào bất kỳ ví Kaspa nào để dùng.";
+"Sweep" = "Cứu";
+"How long should every withdrawal wait?" = "Mỗi lệnh rút nên chờ bao lâu?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "Đã hủy. Giờ nằm ở địa chỉ an toàn của bạn.";
+"Move from Safe Address" = "Chuyển từ địa chỉ an toàn";
+"Where should it go?" = "Chuyển đến đâu?";
+"Moved from your Safe Address." = "Đã chuyển từ địa chỉ an toàn của bạn.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "Chỉ cụm từ khôi phục mới chuyển được Kaspa từ đây. Đây là địa chỉ chống lượng tử: khóa của nó được giữ kín cho đến khi chi tiêu.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "Đã sao chép địa chỉ trò chuyện %@";
+"Chatting Address copied" = "Đã sao chép địa chỉ trò chuyện";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "Thời gian chờ tối thiểu 10 phút.";
+"A wait is at most 30 days." = "Thời gian chờ tối đa 30 ngày.";
+"You already have a vault with this wait." = "Bạn đã có một két với thời gian chờ này.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "Két sắt";
+"Add Vault" = "Thêm két sắt";
+"Vault Details" = "Chi tiết két sắt";
+"What is a vault?" = "Két sắt là gì?";

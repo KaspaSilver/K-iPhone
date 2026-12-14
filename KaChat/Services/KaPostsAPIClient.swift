@@ -2107,9 +2107,9 @@ final class KaPostsNotificationService {
         let text = KaPostsAPIClient.stripMarker(notification.decodedContent ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let kind = KaPostsBannerLedger.kind(contentType: notification.contentType, voteType: notification.voteType, hasText: !text.isEmpty)
-        // A tip is a payment in the tipper's chat: that chat's banner says "Received a tip" and
-        // opens the chat, so this one would be a second notice for it.
-        if kind == "tip" { return }
+        // A tip is a Posts notice (owner, 2026-12-14: never the tipper's chat). Its payment push, if it came, is the
+        // same tip by its txid: no second banner.
+        if kind == "tip", InAppBanner.pushArrived(notification.id.lowercased()) { return }
         let ledgerKey = KaPostsBannerLedger.key(actorPubkey: notification.userPublicKey, postId: notification.contentId, kind: kind)
         // Its push already came (maybe the one you tapped to open K): no second banner.
         guard !InAppBanner.pushArrived("kaposts:" + ledgerKey), KaPostsBannerLedger.claim(ledgerKey) else { return }
@@ -2124,7 +2124,13 @@ final class KaPostsNotificationService {
         switch kind {
         case "like": headline = line("%@ liked your post")
         case "dislike": headline = line("%@ disliked your post")
-        // No "tip": a tip returned above (its chat's banner says it).
+        case "tip":
+            if let sompi = notification.tipAmountSompi, sompi > 0 {
+                headline = String(format: L("%1$@ tipped your post: %2$@"), locale: locale, name,
+                                  "\(KaspaUnit.plain(sompi)) \(KaspaUnit.symbol)")
+            } else {
+                headline = line("%@ tipped your post")
+            }
         case "reply": headline = line("%@ replied to your post")
         case "quote": headline = line("%@ quoted your post")
         case "repost": headline = line("%@ reposted your post")

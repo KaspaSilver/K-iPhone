@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "Yeni, kuantuma dayanıklı bir adres; yalnızca Kaspa için.";
 "A fresh regular address, for kUSDT and Kaspa." = "Yeni, normal bir adres; kUSDT ve Kaspa için.";
 "Receive kUSDT" = "kUSDT Al";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "Herhangi Bir Tutar";
+"Exact Amount" = "Belirli Tutar";
+"Whoever pays picks the amount." = "Ödeyen kişi tutarı seçer.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "Kasa";
+"Create a Vault" = "Kasa Oluştur";
+"A Vault for Your Kaspa" = "Kaspa'ların İçin Bir Kasa";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Kasandan yapılan her çekim önce bekler: 10 dakika, bir gün, bir haftaya kadar.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Bir çekimi yalnızca Kurtarma İfaden iptal edebilir veya her şeyi Güvenli Adresine taşıyabilir.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Kurtarma İfaden kendine ait 12 kelimedir. Bir yere yaz ve hesabının kelimelerinden ayrı sakla.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "Biri hesabının kelimelerini ya da telefonunu ele geçirse bile, sen onu durdurmadan Kaspa'nı çıkaramaz.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "Kurtarma İfadeni kaybedersen Kaspa'nı yine bekleme süresinden geçerek çıkarabilirsin. İki ifadeyi de kaybedersen kimse çıkaramaz.";
+"Recovery Phrase" = "Kurtarma İfadesi";
+"Write Down Your Recovery Phrase" = "Kurtarma İfadeni Yaz";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "Bu 12 kelime çekimleri iptal eder ve kasanı kurtarır. K onları saklamaz. Bir yere yaz ve hesabının kelimelerinden ayrı sakla.";
+"Check Your Recovery Phrase" = "Kurtarma İfadeni Kontrol Et";
+"Word #%lld" = "%lld. kelime";
+"That's not the word. Look at what you wrote down." = "Bu o kelime değil. Yazdığına bak.";
+"Saving your vault…" = "Kasan kaydediliyor…";
+"Enter Your Recovery Phrase" = "Kurtarma İfadeni Gir";
+"Type the 12 words of your vault's Recovery Phrase." = "Kasanın Kurtarma İfadesinin 12 kelimesini yaz.";
+"That Recovery Phrase isn't this vault's." = "Bu Kurtarma İfadesi bu kasaya ait değil.";
+"Sweep to Safe Address" = "Güvenli Adrese Kurtar";
+"Swept %@ to your Safe Address." = "%@ Güvenli Adresine kurtarıldı.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ Güvenli Adresine gider ve %2$@ adresine asla ulaşmaz. Kurtarma İfaden gerekecek.";
+"Sweep Everything to Your Safe Address?" = "Her Şey Güvenli Adresine Kurtarılsın mı?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "Bekleyen her çekim iptal edilir ve kasadaki her şey Güvenli Adresine gider. Hesabının kelimeleri sızmış olabilirse bunu yap.";
+"Safe Address" = "Güvenli Adres";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "Buradan Kaspa'yı yalnızca Kurtarma İfaden taşıyabilir. Kullanmak için onu herhangi bir Kaspa cüzdanına aktar.";
+"Sweep" = "Kurtar";
+"How long should every withdrawal wait?" = "Her çekim ne kadar beklesin?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "İptal edildi. Artık Güvenli Adresinde.";
+"Move from Safe Address" = "Güvenli Adresten Taşı";
+"Where should it go?" = "Nereye gitsin?";
+"Moved from your Safe Address." = "Güvenli Adresinden taşındı.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "Buradan Kaspa'yı yalnızca Kurtarma İfaden taşıyabilir. Kuantuma dayanıklı bir adrestir: harcayana kadar anahtarı gizli kalır.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "Sohbet adresi kopyalandı %@";
+"Chatting Address copied" = "Sohbet adresi kopyalandı";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "Bekleme en az 10 dakikadır.";
+"A wait is at most 30 days." = "Bekleme en fazla 30 gündür.";
+"You already have a vault with this wait." = "Bu bekleme süresine sahip bir kasan zaten var.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "Kasalar";
+"Add Vault" = "Kasa Ekle";
+"Vault Details" = "Kasa Ayrıntıları";
+"What is a vault?" = "Kasa nedir?";

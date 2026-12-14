@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "एक नया क्वांटम-प्रतिरोधी पता, सिर्फ़ Kaspa के लिए।";
 "A fresh regular address, for kUSDT and Kaspa." = "एक नया सामान्य पता, kUSDT और Kaspa के लिए।";
 "Receive kUSDT" = "kUSDT प्राप्त करें";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "कोई भी राशि";
+"Exact Amount" = "सटीक राशि";
+"Whoever pays picks the amount." = "भुगतान करने वाला राशि चुनता है।";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "तिजोरी";
+"Create a Vault" = "तिजोरी बनाएँ";
+"A Vault for Your Kaspa" = "आपके Kaspa के लिए एक तिजोरी";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "आपकी तिजोरी से हर निकासी पहले रुकती है: 10 मिनट, एक दिन, एक हफ़्ते तक।";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "सिर्फ़ आपका रिकवरी फ़्रेज़ किसी निकासी को रद्द कर सकता है या सब कुछ आपके सुरक्षित पते पर भेज सकता है।";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "आपका रिकवरी फ़्रेज़ अपने 12 शब्द हैं। इसे लिख लें और अपने खाते के शब्दों से अलग रखें।";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "अगर किसी को आपके खाते के शब्द या आपका फ़ोन मिल भी जाए, तो भी वह आपके रोकने से पहले आपका Kaspa नहीं निकाल सकता।";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "रिकवरी फ़्रेज़ खोने पर भी आप इंतज़ार के बाद अपना Kaspa निकाल सकते हैं। दोनों फ़्रेज़ खो जाएँ तो कोई नहीं निकाल सकता।";
+"Recovery Phrase" = "रिकवरी फ़्रेज़";
+"Write Down Your Recovery Phrase" = "अपना रिकवरी फ़्रेज़ लिख लें";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "ये 12 शब्द निकासियाँ रद्द करते हैं और आपकी तिजोरी बचाते हैं। K इन्हें नहीं रखता। इन्हें लिख लें और अपने खाते के शब्दों से अलग रखें।";
+"Check Your Recovery Phrase" = "अपना रिकवरी फ़्रेज़ जाँचें";
+"Word #%lld" = "शब्द #%lld";
+"That's not the word. Look at what you wrote down." = "यह वह शब्द नहीं है। जो लिखा है उसे देखें।";
+"Saving your vault…" = "आपकी तिजोरी सहेजी जा रही है…";
+"Enter Your Recovery Phrase" = "अपना रिकवरी फ़्रेज़ डालें";
+"Type the 12 words of your vault's Recovery Phrase." = "अपनी तिजोरी के रिकवरी फ़्रेज़ के 12 शब्द लिखें।";
+"That Recovery Phrase isn't this vault's." = "यह रिकवरी फ़्रेज़ इस तिजोरी का नहीं है।";
+"Sweep to Safe Address" = "सुरक्षित पते पर बचाएँ";
+"Swept %@ to your Safe Address." = "%@ आपके सुरक्षित पते पर बचा लिया गया।";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ आपके सुरक्षित पते पर जाएगा और %2$@ तक कभी नहीं पहुँचेगा। आपको अपना रिकवरी फ़्रेज़ चाहिए होगा।";
+"Sweep Everything to Your Safe Address?" = "सब कुछ अपने सुरक्षित पते पर बचाएँ?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "हर रुकी हुई निकासी रद्द होगी और तिजोरी का सब कुछ आपके सुरक्षित पते पर जाएगा। ऐसा तब करें जब आपके खाते के शब्द लीक हो गए हों।";
+"Safe Address" = "सुरक्षित पता";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "यहाँ से Kaspa सिर्फ़ आपका रिकवरी फ़्रेज़ हिला सकता है। इस्तेमाल करने के लिए इसे किसी भी Kaspa वॉलेट में इंपोर्ट करें।";
+"Sweep" = "बचाएँ";
+"How long should every withdrawal wait?" = "हर निकासी कितनी देर रुके?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "रद्द किया गया। अब आपके सुरक्षित पते पर है।";
+"Move from Safe Address" = "सुरक्षित पते से भेजें";
+"Where should it go?" = "कहाँ भेजना है?";
+"Moved from your Safe Address." = "आपके सुरक्षित पते से भेजा गया।";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "यहाँ से Kaspa सिर्फ़ आपका रिकवरी फ़्रेज़ हिला सकता है। यह क्वांटम-प्रतिरोधी पता है: खर्च होने तक इसकी कुंजी छिपी रहती है।";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "चैटिंग पता कॉपी हुआ %@";
+"Chatting Address copied" = "चैटिंग पता कॉपी हुआ";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "प्रतीक्षा कम से कम 10 मिनट की होती है।";
+"A wait is at most 30 days." = "प्रतीक्षा अधिकतम 30 दिन की होती है।";
+"You already have a vault with this wait." = "इस प्रतीक्षा समय वाली तिजोरी आपके पास पहले से है।";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "तिजोरियाँ";
+"Add Vault" = "तिजोरी जोड़ें";
+"Vault Details" = "तिजोरी का विवरण";
+"What is a vault?" = "तिजोरी क्या है?";

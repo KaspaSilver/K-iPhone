@@ -2838,6 +2838,8 @@ extension ChatService {
             var conversationAddress = contactAddress
             // the payload arrives hex-encoded, or (some indexer rows) with its text root intact
             let rawPayload = payment.messagePayload ?? ""
+            // a tip either way (one sent from another device too): filed, so it goes to Your Address
+            noteTipReceived(txId: payment.txId, payload: rawPayload)
             let isChatPayment = Self.isPaymentRawPayload(rawPayload)
                 || ["kchat:1:pay:", "ciph_msg:1:pay:", "ciph_msg:pay:", Self.tipPrefix].contains { rawPayload.hasPrefix($0) }
             if !isOutgoing, !isChatPayment, contactsManager.getContact(byAddress: contactAddress) == nil {
@@ -3162,8 +3164,51 @@ extension ChatService {
     /// with no banner (the opener's own "Sent you a gift", audit 2026-12-07-2 L2).
     /// Returns whether a chat's rows changed (a row added, or a pending or unreadable one replaced): an edit, reaction or
     /// notice is never a row (audit 2026-12-10 H2).
+    /// A tip's row as Your Address files it: its text ends in "From: <address>" (received) or "To: <address>" (sent), which
+    /// the payment card shows as "From @name" / "To @name" (`MessageBubbleView.paymentCardParts`).
+    nonisolated static func tipRowForOwnChat(_ message: ChatMessage, otherAddress: String) -> ChatMessage {
+        let marker = message.isOutgoing ? "To:" : "From:"
+        let line = "\(marker) \(otherAddress)"
+        let content = message.content.hasSuffix("\n\(line)") ? message.content : "\(message.content)\n\(line)"
+        return ChatMessage(id: message.id, txId: message.txId, senderAddress: message.senderAddress,
+                           receiverAddress: message.receiverAddress, content: content, timestamp: message.timestamp,
+                           blockTime: message.blockTime, acceptingBlock: message.acceptingBlock, isOutgoing: message.isOutgoing,
+                           messageType: message.messageType, deliveryStatus: message.deliveryStatus)
+    }
+
+    /// A tip just sent: its row leaves the chat with the poster for Your Address (owner, 2026-12-14), and that chat goes too
+    /// when the tip was all it held and nobody saved them as a contact.
+    func moveSentTipToOwnChat(txId: String, contactAddress: String) {
+        guard let me = WalletManager.shared.currentWallet?.publicAddress,
+              contactAddress.lowercased() != me.lowercased(),
+              KaPostTipLedger.shared.postId(for: txId) != nil,
+              let index = conversations.firstIndex(where: { $0.contact.address == contactAddress }),
+              let row = conversations[index].messages.first(where: { $0.txId == txId }) else { return }
+        conversations[index].messages.removeAll { $0.txId == txId }
+        markConversationDirty(contactAddress)
+        messageStore.deleteMessage(txId: txId)
+        addMessageToConversation(Self.tipRowForOwnChat(row, otherAddress: contactAddress), contactAddress: me, quiet: true)
+        if conversations[index].messages.isEmpty,
+           (contactsManager.getContact(byAddress: contactAddress) ?? conversations[index].contact).isAutoAdded {
+            conversations.remove(at: index)
+            Task { await messageStore.deleteConversation(contactAddress: contactAddress) }
+        }
+        saveMessages()
+    }
+
     @discardableResult
     func addMessageToConversation(_ message: ChatMessage, contactAddress: String, local: Bool = false, quiet: Bool = false) -> Bool {
+        // A Posts tip, received or sent, is never a row in a chat with the other person (owner, 2026-12-14): it's filed in
+        // Your Address (your own chat), its card naming who it's from or to, so a tip never starts a chat. Known by its
+        // payload (`noteTipReceived`), the push extension's filing, or the send (`moveSentTipToOwnChat`). Quiet: the bell
+        // and the Posts notice announce it.
+        if !local, message.messageType == .payment,
+           let me = WalletManager.shared.currentWallet?.publicAddress,
+           contactAddress.lowercased() != me.lowercased(),
+           KaPostTipLedger.shared.postId(for: message.txId) != nil {
+            return addMessageToConversation(Self.tipRowForOwnChat(message, otherAddress: contactAddress),
+                                            contactAddress: me, quiet: true)
+        }
         // Another network's message (a push from the service this device registered with on
         // the other network) never enters this network's chats.
         guard NetworkType.isOnActiveNetwork(contactAddress) else {
@@ -4730,13 +4775,13 @@ final class UnverifiedSenders: ObservableObject {
 
     // MARK: The tag
 
-    /// The bubble's tag for an incoming message of the open chat, for a day: "Checking sender…" until
-    /// it's settled, "Sender not verified" once settled as not proven, nothing once proven. Never
-    /// from time passing alone (audit 2026-12-10-7 review).
+    /// The bubble's tag for an incoming message of the open chat, for a day: "Sender not verified" once settled as not
+    /// proven; nothing while it's checked or once proven (owner, 2026-12-14: the check runs out of sight, and only
+    /// something wrong shows). Never from time passing alone (audit 2026-12-10-7 review).
     func tag(txId: String, now: Date = Date()) -> Tag? {
         guard !openChatInfo.isEmpty, let info = openChatInfo[txId.lowercased()] else { return nil }
         guard Self.isWithin(info.timeMs, Self.recentWindowMs, nowMs: Self.nowMs(now)) else { return nil }
-        return info.state == .settled ? .notVerified : .checking
+        return info.state == .settled ? .notVerified : nil
     }
 
     /// The chat on screen changed: the current account's rows are loaded (after a switch), then the

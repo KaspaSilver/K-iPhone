@@ -1180,6 +1180,9 @@ struct MessageBubbleView: View, Equatable {
 
         /// "12.50 kUSDT" or "2.5 KAS".
         var amountWithUnit: String { "\(amountText) \(token?.symbol ?? KaspaUnit.symbol)" }
+        /// Who it's from (received) or to (sent), for a payment filed in Your Address: a tip (owner, 2026-12-14), or one
+        /// from someone who isn't a contact. Its text's last line, "From: <address>" / "To: <address>".
+        var counterparty: String? = nil
     }
 
     /// nil when the content doesn't look like a standard payment phrase (foreign/legacy data) -
@@ -1192,8 +1195,19 @@ struct MessageBubbleView: View, Equatable {
     static func paymentCardParts(for message: ChatMessage) -> PaymentCardParts? {
         guard message.messageType == .payment else { return nil }
         guard message.content.utf8.count <= 512 else { return nil }
+        // "From: kaspa:…" / "To: kaspa:…" as the last line (the label may be translated): the other side, off the text
+        var text = message.content
+        var counterparty: String?
+        if let newline = text.lastIndex(of: "\n") {
+            let last = text[text.index(after: newline)...].trimmingCharacters(in: .whitespaces)
+            let words = last.split(separator: " ")
+            if words.count == 2, words[0].hasSuffix(":"), KaspaAddress.isValid(String(words[1])) {
+                counterparty = String(words[1])
+                text = String(text[..<newline])
+            }
+        }
         // Note separator matches the "Sent %@ KAS — %@" template family.
-        let pieces = message.content.components(separatedBy: " — ")
+        let pieces = text.components(separatedBy: " — ")
         let head = pieces[0]
         let noteRaw = pieces.count > 1 ? pieces.dropFirst().joined(separator: " — ") : nil
         guard let amountToken = head
@@ -1204,7 +1218,8 @@ struct MessageBubbleView: View, Equatable {
         let note = noteRaw?.trimmingCharacters(in: .whitespacesAndNewlines)
         let words = head.components(separatedBy: .whitespaces)
         let token = WalletToken.all.first { words.contains($0.symbol) }
-        return PaymentCardParts(amountText: amountToken, note: (note?.isEmpty == false) ? note : nil, token: token)
+        return PaymentCardParts(amountText: amountToken, note: (note?.isEmpty == false) ? note : nil, token: token,
+                                counterparty: counterparty)
     }
 
     /// Apple-Pay-in-iMessage style payment card: KaspaLogo leading, the amount large and bold,
@@ -1244,6 +1259,15 @@ struct MessageBubbleView: View, Equatable {
                     .foregroundColor(outgoing ? .white : .primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
+                if let counterparty = parts.counterparty {
+                    // who it's from or to, plainly (owner, 2026-12-14): their name when K knows one
+                    Text(verbatim: String(format: AppLocalization.string(outgoing ? "To %@" : "From %@"),
+                                          ContactsManager.shared.displayName(for: counterparty)))
+                        .font(.caption.weight(.semibold))
+                        .foregroundColor(outgoing ? Color.white.opacity(0.9) : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 if let note = parts.note {
                     Text(note)
                         .font(.caption)
@@ -1489,7 +1513,7 @@ struct KaChatInternalLinkCardView: View {
         case .profile(let address):
             return ContactsManager.shared.displayName(for: address)
         case .paymentRequest(let request):
-            return "\(request.amountText) \(KaspaUnit.symbol)"
+            return request.amountLabel
         case .kaPost:
             // the poster, named the way a profile card names them
             if let author = kaPostPreview?.authorAddress {

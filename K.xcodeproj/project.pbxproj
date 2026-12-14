@@ -10,6 +10,7 @@
 		RULB00000000000000000004 /* MoneyRulesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000004 /* MoneyRulesViews.swift */; };
 		RULB00000000000000000003 /* WaitingPeriodSelfTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */; };
 		RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000002 /* WaitingPeriodManager.swift */; };
+		VLTB00000000000000000001 /* VaultRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = VLTF00000000000000000001 /* VaultRecovery.swift */; };
 		RULB00000000000000000001 /* WaitingPeriod.swift in Sources */ = {isa = PBXBuildFile; fileRef = RULF00000000000000000001 /* WaitingPeriod.swift */; };
 		MSGN00000000000000000001 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
 		MSGN00000000000000000002 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = MSGNF0000000000000000001 /* MessageNotification.swift */; };
@@ -351,6 +352,7 @@
 		RULF00000000000000000004 /* MoneyRulesViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoneyRulesViews.swift; sourceTree = "<group>"; };
 		RULF00000000000000000003 /* WaitingPeriodSelfTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriodSelfTest.swift; sourceTree = "<group>"; };
 		RULF00000000000000000002 /* WaitingPeriodManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriodManager.swift; sourceTree = "<group>"; };
+		VLTF00000000000000000001 /* VaultRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultRecovery.swift; sourceTree = "<group>"; };
 		RULF00000000000000000001 /* WaitingPeriod.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitingPeriod.swift; sourceTree = "<group>"; };
 		MSGNF0000000000000000001 /* MessageNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageNotification.swift; sourceTree = "<group>"; };
 		KUSDTFREF000000000000901 /* AddressBalanceCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddressBalanceCard.swift; sourceTree = "<group>"; };
@@ -889,6 +891,7 @@
 				INVF00000000000000000002 /* Invites.swift */,
 				INVF00000000000000000003 /* InviteManager.swift */,
 				RULF00000000000000000002 /* WaitingPeriodManager.swift */,
+				VLTF00000000000000000001 /* VaultRecovery.swift */,
 				RULF00000000000000000001 /* WaitingPeriod.swift */,
 				SWPF33C72D4CF80939A90C29 /* ArcadeServices.swift */,
 				SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */,
@@ -1586,6 +1589,7 @@
 				INVB00000000000000000002 /* Invites.swift in Sources */,
 				INVB00000000000000000003 /* InviteManager.swift in Sources */,
 				RULB00000000000000000002 /* WaitingPeriodManager.swift in Sources */,
+				VLTB00000000000000000001 /* VaultRecovery.swift in Sources */,
 				RULB00000000000000000001 /* WaitingPeriod.swift in Sources */,
 				SWPB7A02603BDE2024404229 /* ArcadeViews.swift in Sources */,
 				SWPB33C72D4CF80939A90C29 /* ArcadeServices.swift in Sources */,

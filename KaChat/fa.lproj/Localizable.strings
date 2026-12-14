@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "یک آدرس تازهٔ مقاوم در برابر کوانتوم، فقط برای Kaspa.";
 "A fresh regular address, for kUSDT and Kaspa." = "یک آدرس معمولی تازه، برای kUSDT و Kaspa.";
 "Receive kUSDT" = "دریافت kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "هر مبلغی";
+"Exact Amount" = "مبلغ دقیق";
+"Whoever pays picks the amount." = "هر کس پرداخت کند مبلغ را انتخاب می‌کند.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "گاوصندوق";
+"Create a Vault" = "ساخت گاوصندوق";
+"A Vault for Your Kaspa" = "گاوصندوقی برای Kaspa شما";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "هر برداشت از گاوصندوق اول صبر می‌کند: ۱۰ دقیقه، یک روز، تا یک هفته.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "فقط عبارت بازیابی شما می‌تواند برداشتی را لغو کند یا همه را به آدرس امن ببرد.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "عبارت بازیابی ۱۲ کلمهٔ جداگانه است. آن را بنویسید و جدا از کلمات حسابتان نگه دارید.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "حتی اگر کسی کلمات حساب یا گوشی شما را به دست آورد، پیش از آنکه جلویش را بگیرید نمی‌تواند Kaspa را بیرون ببرد.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "اگر عبارت بازیابی را گم کنید، باز هم می‌توانید Kaspa را با گذر از انتظار بیرون بیاورید. اگر هر دو عبارت را گم کنید، هیچ‌کس نمی‌تواند.";
+"Recovery Phrase" = "عبارت بازیابی";
+"Write Down Your Recovery Phrase" = "عبارت بازیابی را بنویسید";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "این ۱۲ کلمه برداشت‌ها را لغو و گاوصندوق را نجات می‌دهند. K آن‌ها را نگه نمی‌دارد. آن‌ها را بنویسید و جدا از کلمات حسابتان نگه دارید.";
+"Check Your Recovery Phrase" = "عبارت بازیابی را بررسی کنید";
+"Word #%lld" = "کلمهٔ %lld";
+"That's not the word. Look at what you wrote down." = "این آن کلمه نیست. به آنچه نوشته‌اید نگاه کنید.";
+"Saving your vault…" = "در حال ذخیرهٔ گاوصندوق…";
+"Enter Your Recovery Phrase" = "عبارت بازیابی را وارد کنید";
+"Type the 12 words of your vault's Recovery Phrase." = "۱۲ کلمهٔ عبارت بازیابی گاوصندوق را بنویسید.";
+"That Recovery Phrase isn't this vault's." = "این عبارت بازیابی مال این گاوصندوق نیست.";
+"Sweep to Safe Address" = "انتقال امن به آدرس امن";
+"Swept %@ to your Safe Address." = "%@ به آدرس امن شما منتقل شد.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ به آدرس امن شما می‌رود و هرگز به %2$@ نمی‌رسد. عبارت بازیابی لازم است.";
+"Sweep Everything to Your Safe Address?" = "همه به آدرس امن منتقل شود؟";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "هر برداشت در انتظار لغو می‌شود و همهٔ گاوصندوق به آدرس امن می‌رود. اگر کلمات حسابتان ممکن است لو رفته باشد این کار را بکنید.";
+"Safe Address" = "آدرس امن";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "فقط عبارت بازیابی می‌تواند Kaspa را از اینجا جابه‌جا کند. برای استفاده آن را در هر کیف پول Kaspa وارد کنید.";
+"Sweep" = "انتقال امن";
+"How long should every withdrawal wait?" = "هر برداشت چقدر صبر کند؟";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "لغو شد. اکنون در آدرس امن شماست.";
+"Move from Safe Address" = "انتقال از آدرس امن";
+"Where should it go?" = "به کجا برود؟";
+"Moved from your Safe Address." = "از آدرس امن شما منتقل شد.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "فقط عبارت بازیابی می‌تواند Kaspa را از اینجا جابه‌جا کند. این آدرسی مقاوم در برابر کوانتوم است: کلیدش تا زمان خرج کردن پنهان می‌ماند.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "آدرس گفت‌وگو کپی شد %@";
+"Chatting Address copied" = "آدرس گفت‌وگو کپی شد";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "مدت انتظار حداقل ۱۰ دقیقه است.";
+"A wait is at most 30 days." = "مدت انتظار حداکثر ۳۰ روز است.";
+"You already have a vault with this wait." = "شما از قبل یک گاوصندوق با این مدت انتظار دارید.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "گاوصندوق‌ها";
+"Add Vault" = "افزودن گاوصندوق";
+"Vault Details" = "جزئیات گاوصندوق";
+"What is a vault?" = "گاوصندوق چیست؟";

@@ -84,6 +84,46 @@ extension View {
     }
 }
 
+/// A toast any piece can show, drawn once over the tabs (`AppToastHost` on MainTabView): for something on many screens' bars,
+/// such as the balance, which copies the Chatting Address (owner, 2026-12-14).
+@MainActor
+final class AppToast: ObservableObject {
+    static let shared = AppToast()
+    @Published private(set) var message: String?
+    @Published private(set) var style: ToastStyle = .success
+    private var token = UUID()
+
+    static func show(_ message: String, style: ToastStyle = .success) {
+        let toast = shared
+        let token = UUID()
+        toast.token = token
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+            toast.style = style
+            toast.message = message
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            guard toast.token == token else { return }
+            withAnimation(.easeInOut(duration: 0.25)) { toast.message = nil }
+        }
+    }
+}
+
+/// Where `AppToast` shows: above the dock.
+struct AppToastHost: ViewModifier {
+    @ObservedObject private var toast = AppToast.shared
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .bottom) {
+            if let message = toast.message {
+                ToastBanner(message: message, style: toast.style)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .padding(.bottom, 96)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
 extension String {
     /// App-standard toast text for copying an address: "Address kaspa:qz3x...m2aj...8f2k copied".
     /// Every address-copy confirmation across the app must use this so the wording and the

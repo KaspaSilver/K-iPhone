@@ -369,6 +369,14 @@ lets a stranger's first DM past Who Can Message (audit 2026-12-01 M6).
   "KaPosts") and names the actor from `actor_pubkey` as K does: a contact's name, else their
   .kachat name from `shared_identity_names` (the registry's cached names, newest 500, written
   with the contacts sync; nothing looked up), else the server's subtitle.
+- **A tip is never a chat with the other person** (owner, 2026-12-14, replacing what follows): received or sent, it's
+  filed in Your Address (your own chat), quiet, its card saying "From @name" / "To @name" (the row's last line, "From: <address>"
+  / "To: <address>", read by `paymentCardParts` as `counterparty`); the received one is announced by Profile's bell and a
+  Posts notice ("KaPost", "Received a tip", opening the post). `addMessageToConversation` redirects any payment
+  `KaPostTipLedger` knows (`tipRowForOwnChat`; `noteTipReceived` files tips from payloads); a sent tip moves there once it
+  has gone (`moveSentTipToOwnChat`), dropping the chat with the poster if it was empty and auto-added. The extension words a
+  tip's payment push as a Posts notice (`applyTipAsPostsNotice`) and leaves the KaPost push a KaPost notice; the Posts poll
+  banners tips.
 - KaPost tips in chats (owner, 2026-11-22): a tip (`kchat:1:tip:`) is a payment in the tipper's
   1:1 chat. `KaPostTipLedger` (App Group `kapost_tips_v1`: tip txid -> post txid) is filled when
   K sends a tip, by the notification extension, or by reading the payment's transaction once;
@@ -595,7 +603,7 @@ an address to my list if I explicitly added one"):
 - Incoming 1:1 messages and payments are filed exactly as released (shown at once; a push proven forged is dropped, as before).
   Rows under 24 h old are then checked in the background (`UnverifiedSenders`, ChatService+Fetching.swift): the REST API's
   transaction and its input signatures, at most 10 rows per `ForegroundBeat`, 3 at a time, only while K is active, off the main
-  thread. The bubble shows "Checking sender…" until settled, "Sender not verified" (orange) when settled unproven (others
+  thread. The bubble shows nothing while it's checked (owner, 2026-12-14: no "Checking sender…"), "Sender not verified" (orange) when settled unproven (others
   signed, or 6 unknown answers). It never deletes, hides, holds or rewrites a row, and there is no "forged" verdict: a REST
   server can fake one (audit 2026-12-10-7 review), so don't add a red or delete path back. The extension names a 1:1 sender
   only with the built-in push server (`shared_push_server_is_builtin`). Public room authorship rests on the indexer by design.
@@ -1203,8 +1211,9 @@ built only while the Explorer shows, client "explorer"), since that API has no l
 or transaction seconds old opens from the node's copy until kaspa.stream indexes it. Transactions
 are labelled by what they are in K from their payload and covenants (`ExplorerAPI.classify`:
 KaChat message, handshake, public chat, KaPost, .kachat, kUSDT, swap, chess, arcade...). Home:
-search, the live DAA score, tiles (Hashrate, Mempool from the node, Network Fee, KAS Price, Block
-Reward, Market Cap), supply, K Activity, then Blocks / Transactions / K Activity lists. Battery (audit
+search, the live DAA score, tiles (Hashrate, Mempool from the node, Network Fee, Market Cap, Block
+Reward, Top Addresses: owner 2026-12-14, KAS Price's tile gone, the 1,000 addresses holding the most Kaspa from
+kaspa.stream's `/addresses/top`, `ExplorerTopAddressesView`), supply, K Activity, then Blocks / Transactions / K Activity lists. Battery (audit
 2026-11-25): the live card's block graph runs at 30 fps and pauses with the feed (hidden in the Hub,
 not active); blocks are converted and classified off the main thread, by payload prefix only
 (KaPost signatures are checked only on a transaction's own page); the feed resets on a network
@@ -1346,7 +1355,8 @@ back; `DpiModeState.claimHTTP2Probe`), and a working probe clears "Suspected".
 
 Network endpoints are in Settings > Advanced > Connection Settings: a card per connection (Indexer, Node, Domains, Explorer, Trestly), each opening its own screen with Save (Node saves as you pick), as KaPay has it. All configurable:
 - **Network**: mainnet / testnet toggle
-- **Node**: pinned out of the box to `grpcs://node.kaspium.io`, Kaspium's own default (`AppSettings.defaultTrustedNodeAddress`, since 2026-11-21; settings still on the retired `toccata.kaspium.io` move to it as they decode). Use Default resets to it. A node is `host:port`, `grpcs://host` or a wRPC `wss://host/path` (a resolver's `/wrpc/borsh` path is taken as its `/wrpc/json` sibling)
+- **Node** on testnet-10 (owner, 2026-12-14): `wss://alpha-10.kaspa.stream/kaspa/testnet-10/wrpc/json` by default
+  (`AppSettings.defaultNodeAddress(for:)`, set once for a testnet profile kept from when it scanned). On mainnet: **Node**: pinned out of the box to `grpcs://node.kaspium.io`, Kaspium's own default (`AppSettings.defaultTrustedNodeAddress`, since 2026-11-21; settings still on the retired `toccata.kaspium.io` move to it as they decode). Use Default resets to it. A node is `host:port`, `grpcs://host` or a wRPC `wss://host/path` (a resolver's `/wrpc/borsh` path is taken as its `/wrpc/json` sibling)
 - **Indexer URL**: Kasia message indexer endpoint
 - **KaChat Names Indexer URL** (Domains tab, `AppSettings.kachatNamesIndexerURL`): where `.kachat` names and profiles are read. Separate from the message indexer so a user can run their own names indexer; same KaChat indexer by default (`indexer.kachat.app`, `AppSettings.defaultIndexerURL`; saved `kachat.duckdns.org` defaults migrate forward as settings decode; testnet has no default indexer, so its chat, push and names fields start blank and the retired `tnkachat.duckdns.org` is cleared), and settings saved before it existed copy the message indexer. Falls back to the chain walker when it can't serve the registry.
 - **Kaspa REST API URL**: Block explorer API for transaction lookups
@@ -1983,6 +1993,9 @@ Where the steps start:
   the encrypted memo field (it changes the fee, so a Max amount is worked out again), the
   empty-chatting-address warning and the dust warning.
 
+A request can be for **Any Amount** (owner, 2026-12-14: Request Payment's Exact Amount / Any Amount pills): its link has no
+`amount` (`PaymentRequest.isAnyAmount`, `amountSompi` 0) and Send Kaspa shows the keypad for it; K before 5.6, K Desktop and
+K Android don't read such a link as a request until they learn it.
 Every payment request is paid here, on Send Kaspa with it filled in, wherever it was tapped,
 pasted or scanned (since 2026-11-21: KaPay is retired, so `KaPayHandoff` is gone;
 `KaChatLinkRouter.openPaymentRequest`). Your own request shows itself. A request's QR holds its
@@ -2121,6 +2134,19 @@ Change these pieces rather than one screen, so the screens stay matched.
   A username sent to its own owner is invites being made (`KachatNames.Event.isInvite`), never a transfer. Renewing, listing or moving one starts its count over: its page offers Keep Them first (`InviteKeepNote`).
   Debug builds launched with `KACHAT_FAKE_INVITES=1` show three that aren't there and send nothing.
 
+- **Vault** (owner, 2026-12-14, K 5.6; **testnet only** until the owner says mainnet, `WaitingPeriodManager.isComingSoon`):
+  Waiting Period became the Vault (nobody had used it; the Swift types keep the old names). Withdrawals wait; only a separate
+  12-word **Recovery Phrase** (`VaultRecovery`: the recovery key `m/44'/111111'/0'/0/0` signs, the **Safe Address** is a
+  quantum-resistant KIP-22 script address of `m/22'/111111'/0'/0/0`; K keeps only the two public keys, sealed on chain as a
+  `kvr:1:` self-send) cancels them or sweeps the vault (`sweep`), and only to the Safe Address; Move from Safe Address
+  (`moveFromSafe`) spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
+  `contracts/vault.sil`, `vault_hold.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
+  (`KACHAT_WAITING_OUT`) and `scripts/vault_check` (101 of 101 on 2026-12-14; it builds with gift_request_check's Cargo.lock, a
+  dependency was yanked). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, open); K's own checks
+  are the fallback. The wait is a days / hours / minutes wheel (owner, 2026-12-14: whole minutes, 10 minutes to 30 days,
+  `WaitingPeriod.isValid`); a wait that wasn't one of the old buttons is found from the words only because the `kvr:1:` record
+  lists it (`VaultRecovery.record(keys:waits:)`, rewritten when a new one is added), so keep `choices` and that list.
+  What follows about Waiting Period describes the same machinery.
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
   `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period, and Covenants lists only Kaspa Gifts (Waiting Period shows again once it's out, or while it holds Kaspa). Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
   send or take it out, and it keeps running: never drop that. What follows is how it works once it's out.

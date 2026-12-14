@@ -825,40 +825,52 @@ No indexer or server has a part in it. Three SilverScript contracts, the same fo
 K lets a phone open one, never its own maker, and never an account holding a username: the network can't tell who is new. `InviteSelfTest` and `scripts/invite_check` put every transaction K makes through Kaspa's own rules, and
 `contracts/invite_test.rs` everything a thief could try.
 
-## Covenants: Waiting Period
+## Covenants: Vault
 
-Since 2026-12-04, Wallet > Covenants > Waiting Period: Kaspa that can't be sent straight away. A send is put on hold for as long as
-the rule says (10 minutes, 1 hour, 12 hours, 1 day, 3 days or 1 week), can be cancelled until it leaves, and then goes to the one address
-it was started for. The network holds all of it, whoever has the key; no indexer or server has a part in it. It stays quantum resistant after a
-spend: no address is used again once its key has been shown.
+Since 2026-12-14 (K 5.6, testnet first), Wallet > Covenants > Vault, replacing Waiting Period (Coming Soon, never used): Kaspa
+that can only leave through a waiting period (10 minutes, 1 hour, 12 hours, 1 day, 3 days or 1 week), during which a separate
+**Recovery Phrase** can cancel the withdrawal or sweep the whole vault, and only to the **Safe Address**. The account's words can
+start a withdrawal but never finish one early, and can never cancel or sweep: a leaked phrase or a stolen phone loses the race to
+the Recovery Phrase. The network holds all of it; no indexer or server has a part, but for an alert push. It stays quantum
+resistant after a spend: no address is used again once its key has been shown.
 
-1. **The contracts** are `contracts/waiting_period.sil` (the rule) and `contracts/waiting_period_hold.sil` (a send on hold), `silverc` 0.1.0.
-   `WaitingPeriod.swift` has both scripts; `scripts/waiting_period_check/compile.py` makes them again with silverc.
-   - The rules of one wait are a **chain of 1,000**, each naming the script of the one after it (`next`), made from the last one back. Kaspa is under the first
-     whose key hasn't been shown. A spend shows its key, and what isn't sent can only go to `next`. After the last, `next` is 37 zero bytes: only everything can be sent from it.
-   - Keys come from the **seed**, not from the chatting key, which is on chain: `root` = HKDF-SHA256(64-byte BIP39 seed, no salt, info `kachat-covenants-v1`, 32 bytes);
-     rule `i` of a wait of `w` seconds is owned by HKDF-SHA256(`root`, info `waiting:<w>:<i>:spend`, 32 bytes) and its sends are cancelled by `waiting:<w>:<i>:cancel`.
-   - The wait is the age of the coin in DAA score, ten a second: `86400` seconds is `864000`.
-   - In a hold, who it's for is the BLAKE2b-256 of their script public key with its version (`0000` and the script), and the cancelling key is only its BLAKE2b-256.
+1. **The contracts** are `contracts/vault.sil` (the vault rule) and `contracts/vault_hold.sil` (a withdrawal on hold), `silverc`
+   0.1.0. `WaitingPeriod.swift` builds both scripts (the type keeps its old name); `scripts/vault_check/compile.py` makes them again.
+   - The vault's rules are a **chain of 1,000**, each naming the script of the one after it (`next`), made from the last back. After
+     the last, `next` is 35 zero bytes.
+   - The **owner** key of rule `i` for a wait of `w` seconds: HKDF-SHA256(`root`, info `vault:<w>:<i>:spend`, 32 bytes), `root`
+     being HKDF-SHA256(64-byte BIP39 seed, info `kachat-covenants-v1`).
+   - The **Recovery Phrase** is its own 12-word BIP39 phrase (no passphrase) giving two keys: the **recovery key**
+     `m/44'/111111'/0'/0/0`, which signs cancels and sweeps (the scripts hold only its BLAKE2b-256, `recoveryHash`), and the
+     **Safe Address** key `m/22'/111111'/0'/0/0`. The Safe Address is quantum resistant: P2SH of `20 <x-only> ac` (KIP-22, as K's
+     quantum addresses and KasSigner v1.1's), so its key shows only when it spends, and a recovery key a cancel revealed can only
+     push Kaspa there. K moves Kaspa out of it with the Recovery Phrase (Move from Safe Address); most Kaspa wallets can't open
+     it yet. K keeps only the two public keys. A KasSigner can stand in for both later with no new contract.
+   - The wait is the age of the coin in DAA score, ten a second. In a hold, who it's for is the BLAKE2b-256 of their script public
+     key with its version.
 
 2. **Spending** (transaction version 0, sig op count 1 on every input; arguments first, then `04 <tag>`, then the script pushed):
-   - *Start* (the rule): the recipient hash, the signature, tag `bbdd094a`. At most 8 coins, and K takes all of them up to that. Output 0 is the hold; output 1, if any, is
-     `next`. Payload: `kmr:1:hold:<recipient address>`, which is how a restored wallet knows who a send is for.
-   - *Move* (the rule): the same with output 0 being `next` and nothing on hold, with no wait. K does it for Kaspa found on a rule whose key has been shown.
-   - *Send* (the hold): tag `151a4c95`, no signature, the input's sequence at least the wait, one input, one output: the recipient. Anyone can do it.
-   - *Cancel* (the hold): the cancelling key, its signature, tag `7668511c`, one input, one output: `next`. At any time until it has left.
-   - None may pay the network more than 0.1 KAS, so a stolen key can't burn it.
+   - *Start* (vault): the recipient hash, the owner's signature, tag `b1cfd577`. At most 8 coins. Output 0 is the hold, output 1, if
+     any, `next`. Payload `kvt:1:hold:<recipient address>`. *Move* is the same with output 0 `next` and no hold.
+   - *Recover* (vault): the recovery x-only key, its signature, tag `0f9275c2`. At most 8 coins, one output: the Safe Address.
+   - *Send* (hold): tag `151a4c95`, no signature, the input's sequence at least the wait, one input, one output: the recipient.
+   - *Cancel* (hold): the recovery x-only key, its signature, tag `7668511c`, one input, one output: the Safe Address. Any time until
+     it has left.
+   - None may pay the network more than 0.1 KAS. The vault script holds two signature checks (start, recover) and runs one.
 
-3. **What becomes of it.** Something has to ask the network to let a send through once its wait is over: K does when it's open (and when iOS gives it
-   a moment in the background), and reminds the person. Everything comes back from the seed: the chains are worked out, the ones ever used are found by asking
-   which addresses were active, and their histories hold each start and its payload.
-   Sent and cancelled are final only from the accepted spend, never from a node taking the transaction. A coin that goes without this phone spending it is looked
-   up until its spend is found, then the chain is followed: whoever started it, the person hears of it while it can still be cancelled.
+3. **The recovery keys come back from the words**: a `kvr:1:<hex>` self-send from the Chatting Address carries both public keys
+   (recovery, then Safe Address; 64 bytes), then each wait picked on the wheel that isn't one of the old buttons (600, 3600, 43200,
+   86400, 259200, 604800 s) as 4 bytes big-endian (at most 32), sealed with AES-GCM under HKDF-SHA256(`root`, info `vault-recovery-record`,
+   32 bytes). A new record is written whenever a new wheel wait isn't in the last one; restoring takes the newest record's keys and
+   the waits of every record with those keys, then tries the button waits and those. A wait is whole minutes, 10 minutes to 30 days.
+   K finds it in the Chatting Address's REST history. The Recovery Phrase itself is never stored or sent.
 
-4. **What it isn't:** protection from someone with the seed. They can start and cancel sends too. Someone with only a key a spend has shown (a quantum computer)
-   can start a hold of their own from what's left on that address, which the owner can cancel, and nothing more.
+4. **Alerts**: K checks every vault on opening, coming back and on the foreground beat, and warns of a withdrawal this phone didn't
+   start. With K closed, the push service sends `vault_spent` when a registered `vault_addresses` entry is spent
+   (kachat-indexer docs/VAULT_SPENT_PUSH.md, open).
 
-`scripts/waiting_period_check` runs K's transactions, and 63 attempts of its own signed with the right keys, through Kaspa's own script engine.
+`scripts/vault_check` runs K's transactions (`WaitingPeriodSelfTest`, `KACHAT_WAITING_OUT`) and 87 attempts of its own through
+Kaspa's own script engine: 101 of 101 as they should be (2026-12-14).
 
 ## Token Payments in a Chat (`token_payment_notice`)
 

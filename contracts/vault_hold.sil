@@ -1,0 +1,29 @@
+// K: a withdrawal the Vault (vault.sil) put on hold, until its time is over.
+//
+// After `wait` (the age of the coin, in DAA score: ten a second) it can go to whoever it was started for, and nowhere
+// else. That needs no signature, so anyone can push it through. Until it has left, the recovery key can cancel it, to
+// the Safe Address (`safe`) only. The recovery key is only known by its hash until it's used, and it's never the
+// account's own words.
+
+pragma silverscript ^0.1.0;
+
+contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wait) {
+    int constant MAX_FEE = 10000000;
+
+    entry send() {
+        require(this.ageDaa >= wait);
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(blake2b(tx.outputs[0].scriptPubKey) == recipient);
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+
+    entry cancel(pubkey key, sig keySig) {
+        require(blake2b(byte[](key)) == recoveryKey);
+        require(checkSig(keySig, key));
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](safe));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+}

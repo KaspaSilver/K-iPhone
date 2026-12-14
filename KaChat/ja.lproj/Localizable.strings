@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "新しい耐量子アドレス（Kaspa 専用）。";
 "A fresh regular address, for kUSDT and Kaspa." = "新しい通常アドレス（kUSDT と Kaspa 用）。";
 "Receive kUSDT" = "kUSDT を受け取る";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "金額指定なし";
+"Exact Amount" = "金額を指定";
+"Whoever pays picks the amount." = "支払う人が金額を決めます。";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "金庫";
+"Create a Vault" = "金庫を作成";
+"A Vault for Your Kaspa" = "あなたのKaspaのための金庫";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "金庫からの引き出しはまず待機します：10分、1日、最長1週間。";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "引き出しを取り消したり、すべてを安全なアドレスに移したりできるのはリカバリーフレーズだけです。";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "リカバリーフレーズは専用の12単語です。書き留めて、アカウントの単語とは別に保管してください。";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "誰かがアカウントの単語やスマホを手に入れても、あなたが止める前にKaspaを持ち出すことはできません。";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "リカバリーフレーズをなくしても、待機を経ればKaspaは引き出せます。両方のフレーズをなくすと誰にも引き出せません。";
+"Recovery Phrase" = "リカバリーフレーズ";
+"Write Down Your Recovery Phrase" = "リカバリーフレーズを書き留める";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "この12単語で引き出しを取り消し、金庫を退避できます。Kは保存しません。書き留めて、アカウントの単語とは別に保管してください。";
+"Check Your Recovery Phrase" = "リカバリーフレーズを確認";
+"Word #%lld" = "単語 %lld";
+"That's not the word. Look at what you wrote down." = "その単語ではありません。書き留めたものを見てください。";
+"Saving your vault…" = "金庫を保存しています…";
+"Enter Your Recovery Phrase" = "リカバリーフレーズを入力";
+"Type the 12 words of your vault's Recovery Phrase." = "金庫のリカバリーフレーズの12単語を入力してください。";
+"That Recovery Phrase isn't this vault's." = "そのリカバリーフレーズはこの金庫のものではありません。";
+"Sweep to Safe Address" = "安全なアドレスへ退避";
+"Swept %@ to your Safe Address." = "%@ を安全なアドレスへ退避しました。";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ は安全なアドレスへ移り、%2$@ には届きません。リカバリーフレーズが必要です。";
+"Sweep Everything to Your Safe Address?" = "すべてを安全なアドレスへ退避しますか？";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "待機中の引き出しはすべて取り消され、金庫の中身はすべて安全なアドレスへ移ります。アカウントの単語が漏れたかもしれないときに行ってください。";
+"Safe Address" = "安全なアドレス";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "ここからKaspaを動かせるのはリカバリーフレーズだけです。使うには任意のKaspaウォレットにインポートしてください。";
+"Sweep" = "退避";
+"How long should every withdrawal wait?" = "引き出しはどれくらい待つ？";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "取り消しました。安全なアドレスにあります。";
+"Move from Safe Address" = "安全なアドレスから移動";
+"Where should it go?" = "どこへ送りますか？";
+"Moved from your Safe Address." = "安全なアドレスから移動しました。";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "ここからKaspaを動かせるのはリカバリーフレーズだけです。耐量子アドレスなので、使うまで鍵は隠れたままです。";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "チャットアドレスをコピーしました %@";
+"Chatting Address copied" = "チャットアドレスをコピーしました";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "待機時間は10分以上です。";
+"A wait is at most 30 days." = "待機時間は最長30日です。";
+"You already have a vault with this wait." = "この待機時間の金庫はすでにあります。";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "金庫";
+"Add Vault" = "金庫を追加";
+"Vault Details" = "金庫の詳細";
+"What is a vault?" = "金庫とは？";

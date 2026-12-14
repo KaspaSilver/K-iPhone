@@ -514,8 +514,10 @@ enum ExplorerRoute: Hashable {
     case transaction(String)
     case block(String)
     case address(String)
-    /// A home tile's full chart (Hashrate, KAS Price, Block Reward, Market Cap).
+    /// A home tile's full chart (Hashrate, Network Fee, Block Reward, Market Cap).
     case chart(ExplorerChartMetric)
+    /// The 1,000 addresses holding the most Kaspa (owner, 2026-12-14; the KAS Price tile's place before).
+    case topAddresses
 }
 
 /// What a typed search turns out to be.
@@ -703,7 +705,7 @@ struct AddressHistoryKind {
         case .giftSent: return "history.kind.giftSent"
         case .giftOpened: return "history.kind.giftOpened"
         case .giftReturned: return "history.kind.giftReturned"
-        case .waitingAdded, .waitingHeld, .waitingCancelled: return "Waiting Period"
+        case .waitingAdded, .waitingHeld, .waitingCancelled: return "Vault"
         case .inviteAdded: return "history.kind.inviteAdded"
         case .inviteMade, .inviteReturned: return "Invites"
         case .inviteOpened: return "history.kind.inviteOpened"

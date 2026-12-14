@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "অবশিষ্ট ক্যাসপা সরানো হয়েছে";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS একটি নতুন কোয়ান্টাম সুরক্ষিত ঠিকানায় গেছে।";
 "Received %@ on %@" = "%2$@-এ %1$@ পাওয়া গেছে";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "ভল্ট থেকে উত্তোলন শুরু হয়েছে";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa আপনার ভল্ট থেকে বের হচ্ছে। আপনি নন? Wallet > Covenants-এ রিকভারি ফ্রেজ দিয়ে বাতিল করুন।";

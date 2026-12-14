@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "남은 Kaspa 이동됨";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS가 새 양자 보호 주소로 이동했습니다.";
 "Received %@ on %@" = "%2$@에서 %1$@ 받음";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "금고 인출이 시작됐어요";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa가 금고에서 나가고 있어요. 본인이 아니라면 Wallet > Covenants에서 복구 문구로 취소하세요.";

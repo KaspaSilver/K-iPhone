@@ -458,6 +458,45 @@ enum ExplorerAPI {
         return (read, txs.count < limit ? nil : next)
     }
 
+    /// kaspa.stream's ranking of the addresses holding the most Kaspa (`/addresses/top`: 10,000, amounts in whole KAS),
+    /// its first 1,000 (owner, 2026-12-14). Only well-formed rows on this network.
+    struct TopAddresses {
+        struct Row: Identifiable {
+            /// From 1.
+            let rank: Int
+            let address: String
+            let kas: UInt64
+            var id: String { address }
+        }
+        let rows: [Row]
+        let updated: Date?
+    }
+
+    private struct TopAnswer: Decodable {
+        struct Entry: Decodable {
+            let rank: Int
+            let address: String
+            let amount: Double
+        }
+        let timestamp: Double?
+        let ranking: [Entry]
+    }
+
+    static func topAddresses() async throws -> TopAddresses {
+        let answers = try await get([TopAnswer].self, "/addresses/top")
+        guard let answer = answers.first else { throw Failure.badAnswer }
+        var seen = Set<String>()
+        let rows = answer.ranking
+            .sorted { $0.rank < $1.rank }
+            .filter { KaspaAddress.isValidOnActiveNetwork($0.address) && $0.amount.isFinite && $0.amount >= 0 && seen.insert($0.address).inserted }
+            .prefix(1000)
+            .enumerated()
+            .map { TopAddresses.Row(rank: $0.offset + 1, address: $0.element.address, kas: UInt64(min($0.element.amount, 30_000_000_000))) }
+        guard !rows.isEmpty else { throw Failure.badAnswer }
+        let updated = answer.timestamp.map { Date(timeIntervalSince1970: ($0 > 100_000_000_000 ? $0 / 1000 : $0)) }
+        return TopAddresses(rows: Array(rows), updated: updated)
+    }
+
     static func address(_ address: String) async throws -> ExplorerAddress {
         async let balance = get(BalanceAnswer.self, "/addresses/\(address)/balance")
         async let count = try? get(CountAnswer.self, "/addresses/\(address)/transactions-count")
@@ -590,7 +629,19 @@ enum ExplorerAPI {
     }
 
     /// KAS's price over `period`, from the price feed Portfolio uses (CoinGecko, then Gate.io).
+    /// The price history behind the Market Cap chart, kept 5 minutes and asked once at a time (owner, 2026-12-14: Market
+    /// Cap took a while to open; CoinGecko's keyless tier throttles K's other price asks, and a throttled one waits before
+    /// Gate.io). The Explorer home warms the chart's first period (`warmMarketCap`).
     static func priceHistory(_ period: ExplorerKPeriod) async -> [ExplorerChartPoint] {
+        await ExplorerPriceHistoryCache.shared.points(period) { await fetchPriceHistory(period) }
+    }
+
+    /// The Market Cap chart's first period (30 days), fetched ahead while the Explorer home shows.
+    static func warmMarketCap() {
+        Task.detached(priority: .utility) { _ = await priceHistory(.month) }
+    }
+
+    private static func fetchPriceHistory(_ period: ExplorerKPeriod) async -> [ExplorerChartPoint] {
         let days: Int
         switch period {
         case .day: days = 1
@@ -1203,5 +1254,23 @@ final class ExplorerKStats: ObservableObject {
         let status = (response as? HTTPURLResponse)?.statusCode
         guard let status, (200...299).contains(status), data.count <= maxBytes else { return (nil, status) }
         return (try? JSONDecoder().decode(T.self, from: data), status)
+    }
+}
+
+/// `ExplorerAPI.priceHistory`'s answers by period: 5 minutes, one fetch at a time; an empty answer isn't kept.
+actor ExplorerPriceHistoryCache {
+    static let shared = ExplorerPriceHistoryCache()
+    private var kept: [ExplorerKPeriod: (at: Date, points: [ExplorerChartPoint])] = [:]
+    private var running: [ExplorerKPeriod: Task<[ExplorerChartPoint], Never>] = [:]
+
+    func points(_ period: ExplorerKPeriod, fetch: @escaping @Sendable () async -> [ExplorerChartPoint]) async -> [ExplorerChartPoint] {
+        if let entry = kept[period], Date().timeIntervalSince(entry.at) < 300 { return entry.points }
+        if let task = running[period] { return await task.value }
+        let task = Task { await fetch() }
+        running[period] = task
+        let points = await task.value
+        running[period] = nil
+        if !points.isEmpty { kept[period] = (Date(), points) }
+        return points
     }
 }

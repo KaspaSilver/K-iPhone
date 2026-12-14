@@ -276,6 +276,18 @@ class NotificationService: UNNotificationServiceExtension {
             return
         }
 
+        // Kaspa left one of this account's vaults (owner, 2026-12-14; kachat-indexer docs/VAULT_SPENT_PUSH.md): a withdrawal
+        // was started, here or anywhere. It can still be cancelled with the Recovery Phrase, so it always rings; K opens on
+        // Covenants (thread `money-rules`, as its own vault notices).
+        if (userInfo["type"] as? String) == "vault_spent" {
+            content.threadIdentifier = "money-rules"
+            content.subtitle = ""
+            content.title = localizedPushString("Vault Withdrawal Started", comment: "")
+            content.body = localizedPushString("Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants.", comment: "")
+            contentHandler(content)
+            return
+        }
+
         // Someone new asked this account for a gift through its request pot (owner, 2026-12-05;
         // kachat-indexer docs/GIFT_REQUEST_PUSH.md). Who and what they said is sealed in the request: K shows it.
         if (userInfo["type"] as? String) == "gift_request" {
@@ -372,12 +384,10 @@ class NotificationService: UNNotificationServiceExtension {
                 // a server that doesn't honor that switch): nothing shows
                 // (audit 2026-11-24 notifications).
                 silence(content)
-            } else if (!content.title.isEmpty || !content.body.isEmpty),
-                      kind == "tip",
-                      applyKaPostsTip(content, request: request, userInfo: userInfo) {
-                // A tip is a payment in the tipper's chat: one "Received a tip" notice that opens
-                // that chat (done above).
             } else if !content.title.isEmpty || !content.body.isEmpty {
+                // A tip stays a Posts notice, opening the post (owner, 2026-12-14: never the tipper's chat, so being
+                // tipped starts no chat): its post is only filed, so the tip's payment isn't a chat row either.
+                if kind == "tip" { recordKaPostsTip(request: request, userInfo: userInfo) }
                 // The product is "KaPost" (the server still titles it "KaPosts"), and the person
                 // is named as K names them, not by a short address.
                 content.title = "KaPost"
@@ -663,15 +673,16 @@ class NotificationService: UNNotificationServiceExtension {
         case "payment":
             handlePayment(content: content, userInfo: userInfo)
             // A KaPost tip arrives as a payment push too (same txid as its "tipped your post"
-            // push): it says "Received a tip", and whichever of the two comes second is quiet.
+            // push): it's a Posts notice, "Received a tip", opening the post, never the tipper's chat (owner,
+            // 2026-12-14), and whichever of the two comes second is quiet.
             let finish = { [weak self] in
                 guard let self else { return }
                 self.finishContextual(content: content, txId: txId, senderAddress: senderAddress,
                                       messageType: messageType, shouldIncrementUnread: shouldIncrementUnread,
                                       contentHandler: contentHandler)
             }
-            if Self.knownTipPost(txId: txId) != nil {
-                applyTipWording(content, userInfo: userInfo)
+            if let postId = Self.knownTipPost(txId: txId) {
+                applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
                 finish()
                 return
             }
@@ -680,7 +691,7 @@ class NotificationService: UNNotificationServiceExtension {
             if let pushed = userInfo["payload"] as? String, !pushed.isEmpty {
                 if let postId = Self.tipPostId(payloadHex: pushed) {
                     Self.recordTip(txId: txId, postId: postId)
-                    applyTipWording(content, userInfo: userInfo)
+                    applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
                 }
                 finish()
                 return
@@ -692,7 +703,7 @@ class NotificationService: UNNotificationServiceExtension {
                 guard let self else { return }
                 if let payloadHex, let postId = Self.tipPostId(payloadHex: payloadHex) {
                     Self.recordTip(txId: txId, postId: postId)
-                    self.applyTipWording(content, userInfo: userInfo)
+                    self.applyTipAsPostsNotice(content, userInfo: userInfo, postId: postId, senderAddress: senderAddress)
                 }
                 finish()
             }
@@ -784,6 +795,22 @@ class NotificationService: UNNotificationServiceExtension {
             content.badge = nil
             content.interruptionLevel = .passive
         }
+    }
+
+    /// A tip's payment push as a Posts notice (owner, 2026-12-14): "KaPost", "Received a tip: 0.2 KAS", in Posts' thread,
+    /// opening the tipped post. Never the tipper's chat: being tipped starts no chat. The tipper is named only for K's own
+    /// push server, as a payment's sender is.
+    private func applyTipAsPostsNotice(_ content: UNMutableNotificationContent, userInfo: [AnyHashable: Any],
+                                       postId: String, senderAddress: String) {
+        applyTipWording(content, userInfo: userInfo)
+        content.title = "KaPost"
+        content.subtitle = Self.pushServerIsBuiltIn ? (knownName(of: senderAddress) ?? "") : ""
+        content.threadIdentifier = "kaposts"
+        content.categoryIdentifier = ""
+        var info = content.userInfo
+        info["postId"] = postId.lowercased()
+        info["kaposts_kind"] = "tip"
+        content.userInfo = info
     }
 
     /// A `gift_opened` push in K's words: "alice opened your gift: 5 KAS", "alice joined K with your invite.". False for
@@ -878,60 +905,13 @@ class NotificationService: UNNotificationServiceExtension {
         return kas
     }
 
-    /// A KaPost "tipped your post" push becomes the tipper's chat notice, exactly as the tip's
-    /// payment push reads: titled with their name, "Received a tip: 0.2 KAS", in their chat's
-    /// thread, opening that chat, as a payment push (`tx_id` = the tip's txid, its collapse id).
-    /// False when the push doesn't name the tipper or the tip, so it stays as sent.
-    private func applyKaPostsTip(_ content: UNMutableNotificationContent, request: UNNotificationRequest, userInfo: [AnyHashable: Any]) -> Bool {
+    /// A KaPost "tipped your post" push: its tip (the push's id is the tip's txid) and the post it tipped, filed, so the
+    /// tip's payment is known as a tip and kept out of Chats (owner, 2026-12-14).
+    private func recordKaPostsTip(request: UNNotificationRequest, userInfo: [AnyHashable: Any]) {
         let txId = request.identifier.lowercased()
         guard txId.count == 64, txId.allSatisfy({ $0.isHexDigit }),
-              var key = (userInfo["actor_pubkey"] as? String)?.lowercased() else { return false }
-        if key.count == 66 { key = String(key.dropFirst(2)) }
-        let hrp = getWalletAddress().flatMap { Self.addressNetwork($0) } ?? "kaspa"
-        guard let address = Self.kaspaAddress(xOnlyPublicKeyHex: key, hrp: hrp) else { return false }
-        if let postId = userInfo["postId"] as? String, postId.count == 64 {
-            Self.recordTip(txId: txId, postId: postId)
-        }
-        // It reads as a payment in the tipper's chat, so it follows that chat's rules: nothing
-        // from a blocked address, nothing for a contact set to Off, no sound for No Sound
-        // (audit 2026-11-24 notifications). Handled either way, so it isn't shown as sent.
-        if isBlockedAddress(address) {
-            silence(content)
-            return true
-        }
-        let contact = getSharedContact(address: address)
-        switch effectiveNotificationMode(for: contact, defaultSoundEnabled: globalSoundEnabled) {
-        case .off:
-            silence(content)
-            return true
-        case .noSound:
-            content.sound = nil
-        case .sound:
-            content.sound = .default
-            soundChoice.contactChoseSound = contact?.notificationModeOverride == EffectiveNotificationMode.sound.rawValue
-        }
-        // Who tipped is only the push server's word here, as for a 1:1 payment: named only for K's
-        // own push server (audit 2026-12-10-7 L, the sixth pass's S1 rule).
-        if Self.pushServerIsBuiltIn {
-            content.title = kaPostsActorName(userInfo["actor_pubkey"] as? String) ?? formatAddress(address)
-            soundChoice.sender = (address, false)
-        } else {
-            content.title = localizedPushString("Received payment", comment: "Push title for a payment whose sender isn't checked yet")
-        }
-        content.subtitle = ""
-        // "tipped your post: 0.2 KAS" -> "0.2"
-        let amount = request.content.body.components(separatedBy: ": ").last?
-            .components(separatedBy: " ").first
-            .flatMap { Double($0) != nil ? $0 : nil }
-        applyTipWording(content, userInfo: userInfo, amountText: amount)
-        content.threadIdentifier = address
-        content.categoryIdentifier = "KACHAT_MESSAGE"
-        var info = content.userInfo
-        info["tx_id"] = txId
-        info["sender"] = address
-        info["type"] = "payment"
-        content.userInfo = info
-        return true
+              let postId = userInfo["postId"] as? String, postId.count == 64 else { return }
+        Self.recordTip(txId: txId, postId: postId)
     }
 
     // MARK: - Push arrival ledger

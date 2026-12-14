@@ -78,6 +78,9 @@ final class WaitingPeriodManager: ObservableObject {
     private var followedAt: [Int: Date] = [:]
     private var reminded: Set<String> = []
     private var runningFor: String?
+    /// When the vault's record was last looked for, by account, and last tried on chain.
+    private var restoreTriedAt: [String: Date] = [:]
+    private var recordTriedAt: Date?
     private var loop: Task<Void, Never>?
 
     static func waitsKey(_ wallet: String) -> String { "kachat_waiting_waits_\(wallet.lowercased())" }
@@ -122,7 +125,7 @@ final class WaitingPeriodManager: ObservableObject {
         clear()
         account = current
         let defaults = UserDefaults.standard
-        waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.choices.contains($0) }.sorted() ?? []
+        waits = current.flatMap { defaults.array(forKey: Self.waitsKey($0)) as? [Int] }?.filter { WaitingPeriod.isValid($0) }.sorted() ?? []
         // entry by entry: one hold this build can't read no longer empties the list for the next save (audit 2026-12-10-3 M1)
         let savedHolds = current.flatMap { SavedList.load(Hold.self, key: Self.holdsKey($0)) }
         holds = savedHolds?.items ?? []
@@ -138,8 +141,12 @@ final class WaitingPeriodManager: ObservableObject {
     private func chain(_ wait: Int) async -> [WaitingPeriod] {
         load()
         if let known = chains[wait] { return known }
-        guard let owner = account, let root = CovenantKeys.root(), WaitingPeriod.choices.contains(wait) else { return [] }
-        let task = chainTasks[wait] ?? Task.detached(priority: .userInitiated) { WaitingPeriod.chain(root: root, wait: wait) }
+        // a vault is made with the Recovery Phrase's public key (VaultRecovery): none, no vault
+        guard let owner = account, let root = CovenantKeys.root(), WaitingPeriod.isValid(wait),
+              let keys = VaultRecovery.keys(account: owner) else { return [] }
+        let task = chainTasks[wait] ?? Task.detached(priority: .userInitiated) {
+            WaitingPeriod.chain(root: root, wait: wait, recoveryKey: keys.recovery, safeKey: keys.safe)
+        }
         chainTasks[wait] = task
         let made = await task.value
         guard owner == account, !made.isEmpty else { return [] }
@@ -154,6 +161,8 @@ final class WaitingPeriodManager: ObservableObject {
         guard index > currentIndex(wait) else { return }
         current["\(wait)"] = index
         save()
+        // the push service watches the vault's current rule (`vault_addresses`): it moved on
+        Task { await PushNotificationManager.shared.updateWatchedAddresses() }
     }
 
     enum Deposit: Equatable {
@@ -207,9 +216,9 @@ final class WaitingPeriodManager: ObservableObject {
     var waiting: [Hold] { holds.filter { $0.outcome == nil }.sorted { $0.leavesAt < $1.leavesAt } }
     var past: [Hold] { holds.filter { $0.outcome != nil }.sorted { ($0.endedAt ?? $0.startedAt) > ($1.endedAt ?? $1.startedAt) } }
 
-    /// Covenants aren't out yet (owner, 2026-12-04: gifts first): Wallet's square says Coming soon, and nothing new goes
-    /// under one.
-    static let isComingSoon = true
+    /// The Vault (owner, 2026-12-14; Waiting Period was Coming Soon and nobody used it): on testnet first, while it's
+    /// tested there; mainnet stays Coming Soon until the owner says so.
+    static var isComingSoon: Bool { AppSettings.activeNetwork == .mainnet }
 
     /// Someone who tried one before still has Kaspa in it, or may have: it's shown to them, to send or take out.
     var hasKaspaUnderRules: Bool { !waiting.isEmpty || waits.contains { balances[$0] != 0 } }
@@ -221,9 +230,21 @@ final class WaitingPeriodManager: ObservableObject {
 
     func add(wait: Int) {
         load()
-        guard WaitingPeriod.choices.contains(wait), !waits.contains(wait) else { return }
+        guard WaitingPeriod.isValid(wait), !waits.contains(wait) else { return }
         waits = (waits + [wait]).sorted()
         save()
+        Task {
+            _ = await chain(wait)
+            await PushNotificationManager.shared.updateWatchedAddresses()
+            // a wait picked on the wheel goes in the vault's record, so the words find it: once the deposit has gone
+            // (its coin is reserved before this; `run` tries again on every opening if this fails)
+            guard let owner = account, let keys = VaultRecovery.keys(account: owner),
+                  VaultRecovery.needsRecord(account: owner, waits: waits) else { return }
+            try? await Task.sleep(nanoseconds: 20_000_000_000)
+            guard owner == account else { return }
+            recordTriedAt = Date()
+            try? await VaultRecovery.record(keys: keys, waits: waits)
+        }
     }
 
     /// Off the list; only with nothing under it.
@@ -377,19 +398,113 @@ final class WaitingPeriodManager: ObservableObject {
         return rules.indices.contains(hold.index) ? rules[hold.index] : nil
     }
 
-    func cancel(_ hold: Hold) async throws {
+    /// To the Safe Address, signed by the Recovery Phrase typed in (never kept): the account's words can't cancel.
+    func cancel(_ hold: Hold, recoveryWords: [String]) async throws {
         load()
-        guard let root = CovenantKeys.root(), let owner = account, let rule = await rule(of: hold) else { throw Failure.signedOut }
+        guard let owner = account, let rule = await rule(of: hold) else { throw Failure.signedOut }
+        guard let keys = VaultRecovery.keys(account: owner),
+              let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
         guard busy.insert(hold.txId).inserted else { return }
         defer { busy.remove(hold.txId) }
         guard let coin = try await coin(of: hold), owner == account else {
             await refresh()
             throw Failure.gone
         }
-        let txId = try await submit(try rule.cancel(coin, for: hold.to, root: root), leaves: false)
+        // it leaves the vault: an unknown outcome remembers its coin
+        let txId = try await submit(try rule.cancel(coin, for: hold.to, recoveryKey: key), leaves: true)
         guard owner == account else { return }
         close(hold.txId, .cancelled, txId)
-        if let held = balances[hold.wait] { balances[hold.wait] = held.addingSaturated(hold.sompi) }
+    }
+
+    /// Everything in the vault to the Safe Address, signed by the Recovery Phrase typed in: what to do the moment a
+    /// withdrawal you didn't start shows up, or the account's words may have leaked. Withdrawals on hold are cancelled
+    /// too. Returns what was swept, in sompi.
+    @discardableResult
+    func sweep(_ wait: Int, recoveryWords: [String]) async throws -> UInt64 {
+        load()
+        guard let owner = account else { throw Failure.signedOut }
+        guard let keys = VaultRecovery.keys(account: owner),
+              let key = VaultRecovery.recoveryKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
+        var swept: UInt64 = 0
+        // the holds first: each is a coin of its own
+        for hold in waiting where hold.wait == wait && !busy.contains(hold.txId) {
+            guard owner == account else { break }
+            if (try? await cancel(hold, recoveryWords: recoveryWords)) != nil { swept = swept.addingSaturated(hold.sompi) }
+        }
+        let rules = await chain(wait)
+        guard owner == account, !rules.isEmpty else { throw Failure.signedOut }
+        // every rule up to just past the current one: what isn't held at the current one (more coins than a spend takes,
+        // something added late) is on one before it
+        var byAddress: [String: WaitingPeriod] = [:]
+        for rule in rules.prefix(currentIndex(wait) + 2) { if let address = rule.address { byAddress[address.lowercased()] = rule } }
+        let read = try await ChatService.shared.nodeAnsweredUtxos(Array(byAddress.keys))
+        guard owner == account else { throw Failure.signedOut }
+        let coins = read.filter { $0.isPlainSpendable && $0.amount >= 1_000_000 }
+        for (address, found) in UTXOsByAddress.group(coins, asked: Array(byAddress.keys)) {
+            guard let rule = byAddress[address], !found.isEmpty else { continue }
+            // eight coins a spend, as many spends as it takes
+            var left = found.sorted { $0.amount > $1.amount }
+            while !left.isEmpty, owner == account {
+                let batch = Array(left.prefix(WaitingPeriod.maxCoins))
+                left.removeFirst(batch.count)
+                let transaction = try rule.recover(batch, recoveryKey: key)
+                let spent = transaction.inputs.map { "\($0.previousOutpoint.transactionId.lowercased()):\($0.previousOutpoint.index)" }
+                spentHere.formUnion(spent)
+                _ = try await submit(transaction, leaves: true)
+                swept = swept.addingSaturated(transaction.outputs.first?.value ?? 0)
+            }
+        }
+        guard owner == account else { return swept }
+        balances[wait] = 0
+        save()
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+        return swept
+    }
+
+    /// The Safe Address of this account's vaults, once a Recovery Phrase was made.
+    var safeAddress: String? {
+        VaultRecovery.keys(account: account ?? WalletManager.shared.currentWallet?.publicAddress).flatMap { VaultRecovery.safeAddress(safeKey: $0.safe) }
+    }
+
+    /// Everything on the Safe Address to `destination`, signed with the Recovery Phrase's Safe Address key (typed in, never
+    /// kept). Returns the transaction id.
+    func moveFromSafe(to destination: String, recoveryWords: [String]) async throws -> String {
+        load()
+        guard let owner = account, let keys = VaultRecovery.keys(account: owner), let safe = VaultRecovery.safeAddress(safeKey: keys.safe) else {
+            throw Failure.signedOut
+        }
+        guard let key = VaultRecovery.safeKey(words: recoveryWords, matching: keys) else { throw WaitingPeriod.Failure.notThisVault }
+        guard KaspaAddress.isValidOnActiveNetwork(destination) else { throw KasiaError.invalidAddress }
+        let coins = try await ChatService.shared.nodeAnsweredUtxos([safe]).filter { $0.isPlainSpendable }
+        guard owner == account else { throw Failure.signedOut }
+        let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
+        guard total > WaitingPeriod.minimumSompi else { throw WaitingPeriod.Failure.notEnough }
+        let redeem = WaitingPeriod.safeRedeem(safeKey: keys.safe)
+        let score = await NodePoolService.shared.currentVirtualDaaScore()
+        // everything: a first build learns the fee, the second sends all but it, with no change
+        func build(_ amount: UInt64) throws -> KaspaRpcTransaction {
+            try KasiaTransactionBuilder.buildPlainTransferTx(from: safe, to: destination, amount: amount, senderPrivateKey: key, utxos: coins,
+                                                             manualUtxos: coins, virtualDaaScore: score, senderRedeemScript: redeem)
+        }
+        let probe = try build(total - 1_000_000)
+        let fee = total - probe.outputs.reduce(UInt64(0)) { $0.addingSaturated($1.value) }
+        let transaction = try build(total - fee)
+        let txId = try await submit(transaction, leaves: true)
+        NotificationCenter.default.post(name: .ownAddressActivity, object: nil)
+        return txId
+    }
+
+    /// The addresses a withdrawal would be spent from (each vault's current rule and the one after it), for the push
+    /// service's `vault_addresses`: a push the moment one is spent (kachat-indexer docs/VAULT_SPENT_PUSH.md).
+    func pushAddresses() -> [String] {
+        guard let owner = account ?? WalletManager.shared.currentWallet?.publicAddress, owner == account else { return [] }
+        var addresses: [String] = []
+        for wait in waits {
+            guard let rules = chains[wait], !rules.isEmpty else { continue }
+            let at = currentIndex(wait)
+            for rule in rules[at..<min(at + 2, rules.count)] { if let address = rule.address { addresses.append(address.lowercased()) } }
+        }
+        return Array(addresses.prefix(24))
     }
 
     /// `leaves`: the Kaspa goes out of the account (a send let through), so an unknown outcome
@@ -749,7 +864,9 @@ final class WaitingPeriodManager: ObservableObject {
     /// Once per account on this phone: which waits were ever used, how far along each is, and the sends they started.
     private func discover() async {
         guard let owner = account else { return }
-        for wait in WaitingPeriod.choices {
+        // the waits K offered as buttons, then any the vault's record names (a wait picked on the wheel)
+        let recorded = VaultRecovery.recordedWaits(account: owner).filter { !WaitingPeriod.choices.contains($0) }
+        for wait in WaitingPeriod.choices + recorded {
             guard await discover(wait, adds: true), owner == account else { return }
         }
         UserDefaults.standard.set(true, forKey: Self.lookedKey(owner))
@@ -796,8 +913,24 @@ final class WaitingPeriodManager: ObservableObject {
         guard let owner = account, runningFor != owner else { return }
         runningFor = owner
         defer { if runningFor == owner { runningFor = nil } }
+        // the vault's Recovery Phrase public key, found again from the words (its sealed record on chain): read at most
+        // once an hour while there's none, since an account with no vault has none to find
+        if VaultRecovery.keys(account: owner) == nil {
+            guard Date().timeIntervalSince(restoreTriedAt[owner] ?? .distantPast) > 3600 else { return }
+            restoreTriedAt[owner] = Date()
+            guard await VaultRecovery.restore() == true, owner == account else { return }
+            chains = [:]
+        }
         if !UserDefaults.standard.bool(forKey: Self.lookedKey(owner)) { await discover() }
         guard owner == account, !waits.isEmpty || holds.contains(where: { $0.end == nil }) else { return }
+        // the recovery key's record not on chain yet (no Kaspa on the Chatting Address when the vault was made): again
+        // also when a wait picked on the wheel isn't in it yet: without it the words couldn't find that vault
+        if let keys = VaultRecovery.keys(account: owner), VaultRecovery.needsRecord(account: owner, waits: waits),
+           Date().timeIntervalSince(recordTriedAt ?? .distantPast) > 600 {
+            recordTriedAt = Date()
+            try? await VaultRecovery.record(keys: keys, waits: waits)
+            guard owner == account else { return }
+        }
         await refresh()
         await letThrough()
         guard owner == account else { return }

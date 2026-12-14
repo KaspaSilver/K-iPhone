@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""What silverc makes of the Vault's contracts, for every wait K offers, for VaultSelfTest to compare:
+   python3 compile.py <silverc> /private/tmp/vault.silverc.json
+Owner 2222..., the recovery key's hash 5555..., the Safe Address's script (version and all, a quantum-resistant script
+address) 0000 aa20 6666... 87, the next
+rule's script (version and all) 0000 3333..., who a hold is for 1111..."""
+import json, os, subprocess, sys, tempfile
+
+SILVERC, OUT = sys.argv[1], sys.argv[2]
+CONTRACTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "contracts")
+OWNER, RECOVERY, WHO = bytes([0x22] * 32), bytes([0x55] * 32), bytes([0x11] * 32)
+SAFE = bytes([0, 0, 0xaa, 0x20]) + bytes([0x66] * 32) + bytes([0x87])
+NEXT = bytes([0, 0]) + bytes([0x33] * 35)
+WAITS = [600, 3600, 43200, 86400, 259200, 604800, 5400, 9000, 864000, 2592000]  # the buttons', then waits only the wheel picks
+
+
+def compiled(source, args, contract):
+    with tempfile.TemporaryDirectory() as folder:
+        json.dump(args, open(folder + "/args.json", "w"))
+        subprocess.run([SILVERC, os.path.join(CONTRACTS, source), "--constructor-args", folder + "/args.json", "-o", folder + "/out.json"], check=True)
+        made = json.load(open(folder + "/out.json"))["contracts"][contract]
+    script = made["compiled"].get("script") or made["compiled"].get("bytecode")
+    tags = {name: entry["dispatch_tag"] for name, entry in made["entries"].items()}
+    return (bytes.fromhex(script) if isinstance(script, str) else bytes(script)), tags
+
+
+def data(value):
+    return {"kind": "bytes", "value": list(value)}
+
+
+out = {}
+for wait in WAITS:
+    hold, hold_tags = compiled("vault_hold.sil", [data(WHO), data(RECOVERY), data(SAFE), {"kind": "int", "value": wait * 10}], "VaultHold")
+    assert hold.count(WHO) == 1
+    head, tail = hold.split(WHO)
+    rule, rule_tags = compiled("vault.sil", [data(OWNER), data(RECOVERY), data(SAFE), data(NEXT), data(head), data(tail)], "Vault")
+    out[str(wait)] = {"rule": rule.hex(), "holdHead": head.hex(), "holdTail": tail.hex(), **rule_tags, **hold_tags}
+json.dump(out, open(OUT, "w"), indent=1)

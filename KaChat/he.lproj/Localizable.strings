@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "כתובת חדשה עמידה לקוונטים, ל-Kaspa בלבד.";
 "A fresh regular address, for kUSDT and Kaspa." = "כתובת רגילה חדשה, ל-kUSDT ול-Kaspa.";
 "Receive kUSDT" = "קבלת kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "כל סכום";
+"Exact Amount" = "סכום מדויק";
+"Whoever pays picks the amount." = "מי שמשלם בוחר את הסכום.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "כספת";
+"Create a Vault" = "יצירת כספת";
+"A Vault for Your Kaspa" = "כספת ל-Kaspa שלכם";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "כל משיכה מהכספת ממתינה קודם: 10 דקות, יום, עד שבוע.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "רק ביטוי השחזור יכול לבטל משיכה או להעביר הכול לכתובת הבטוחה.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "ביטוי השחזור הוא 12 מילים משלו. רשמו אותו ושמרו אותו בנפרד מהמילים של החשבון.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "גם אם מישהו ישיג את המילים של החשבון או את הטלפון, הוא לא יוכל להוציא את ה-Kaspa לפני שתעצרו אותו.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "אם תאבדו את ביטוי השחזור, עדיין תוכלו להוציא את ה-Kaspa דרך ההמתנה. אם תאבדו את שני הביטויים, אף אחד לא יוכל.";
+"Recovery Phrase" = "ביטוי שחזור";
+"Write Down Your Recovery Phrase" = "רשמו את ביטוי השחזור";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "12 המילים האלה מבטלות משיכות ומחלצות את הכספת. K לא שומר אותן. רשמו אותן ושמרו אותן בנפרד מהמילים של החשבון.";
+"Check Your Recovery Phrase" = "בדקו את ביטוי השחזור";
+"Word #%lld" = "מילה מס׳ %lld";
+"That's not the word. Look at what you wrote down." = "זו לא המילה. הסתכלו במה שרשמתם.";
+"Saving your vault…" = "שומרים את הכספת…";
+"Enter Your Recovery Phrase" = "הזינו את ביטוי השחזור";
+"Type the 12 words of your vault's Recovery Phrase." = "הקלידו את 12 המילים של ביטוי השחזור של הכספת.";
+"That Recovery Phrase isn't this vault's." = "ביטוי השחזור הזה לא שייך לכספת הזו.";
+"Sweep to Safe Address" = "חילוץ לכתובת הבטוחה";
+"Swept %@ to your Safe Address." = "%@ חולץ לכתובת הבטוחה.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ יעבור לכתובת הבטוחה ולעולם לא יגיע אל %2$@. תצטרכו את ביטוי השחזור.";
+"Sweep Everything to Your Safe Address?" = "לחלץ הכול לכתובת הבטוחה?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "כל משיכה ממתינה מבוטלת וכל מה שבכספת עובר לכתובת הבטוחה. עשו זאת אם המילים של החשבון אולי דלפו.";
+"Safe Address" = "הכתובת הבטוחה";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "רק ביטוי השחזור יכול להעביר Kaspa מכאן. ייבאו אותו לכל ארנק Kaspa כדי להשתמש בו.";
+"Sweep" = "חילוץ";
+"How long should every withdrawal wait?" = "כמה זמן כל משיכה תמתין?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "בוטל. עכשיו בכתובת הבטוחה שלכם.";
+"Move from Safe Address" = "העברה מהכתובת הבטוחה";
+"Where should it go?" = "לאן להעביר?";
+"Moved from your Safe Address." = "הועבר מהכתובת הבטוחה שלכם.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "רק ביטוי השחזור יכול להעביר Kaspa מכאן. זו כתובת עמידה לקוונטים: המפתח שלה נשאר מוסתר עד שמוציאים ממנה.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "כתובת הצ'אט הועתקה %@";
+"Chatting Address copied" = "כתובת הצ'אט הועתקה";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "המתנה היא לפחות 10 דקות.";
+"A wait is at most 30 days." = "המתנה היא לכל היותר 30 ימים.";
+"You already have a vault with this wait." = "כבר יש לך כספת עם זמן ההמתנה הזה.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "כספות";
+"Add Vault" = "הוספת כספת";
+"Vault Details" = "פרטי הכספת";
+"What is a vault?" = "מהי כספת?";

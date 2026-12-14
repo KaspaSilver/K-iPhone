@@ -21,6 +21,12 @@ also goes there as its own `docs/<TOPIC>.md` ("For / From / Status", what to bui
 
 ## Open
 
+- **2026-12-14 - Push when Kaspa leaves a vault.** `WaitingPeriodManager.pushAddresses` (each vault's current address and
+  the next), `PushNotificationManager` (`vault_addresses` on register and update), the extension's `vault_spent` branch. A
+  `vault_spent` push (`tx_id`, `address`) when an accepted transaction spends a registered vault address, with **no
+  self-send filter** (a thief's withdrawal must never be filtered out). K 5.6's Vault: a separate Recovery Phrase cancels
+  withdrawals while they wait, so the owner must hear at once. K also checks on every open. In the indexer repo as
+  `docs/VAULT_SPENT_PUSH.md` (not committed there yet).
 - **2026-12-05 - Push when someone asks for a gift.** `GiftRequestManager` (the pot address once it held Kaspa),
   `PushNotificationManager` (`gift_request_pots` on register and update), the extension's `gift_request` branch. A
   `gift_request` push (`tx_id`, `address`) when an accepted transaction spends a registered pot with the `ask` tag

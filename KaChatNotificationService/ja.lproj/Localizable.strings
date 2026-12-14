@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "残りのKaspaを移動しました";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KASが新しい量子耐性アドレスに移りました。";
 "Received %@ on %@" = "%2$@ で %1$@ を受け取りました";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "金庫からの引き出しが始まりました";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspaが金庫から出ようとしています。心当たりがない場合は、Wallet > Covenantsでリカバリーフレーズを使って取り消してください。";

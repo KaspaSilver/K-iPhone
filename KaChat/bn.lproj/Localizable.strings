@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "একটি নতুন কোয়ান্টাম-প্রতিরোধী ঠিকানা, শুধু Kaspa-র জন্য।";
 "A fresh regular address, for kUSDT and Kaspa." = "একটি নতুন সাধারণ ঠিকানা, kUSDT ও Kaspa-র জন্য।";
 "Receive kUSDT" = "kUSDT গ্রহণ করুন";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "যেকোনো পরিমাণ";
+"Exact Amount" = "নির্দিষ্ট পরিমাণ";
+"Whoever pays picks the amount." = "যে পেমেন্ট করবে সে পরিমাণ বেছে নেবে।";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "ভল্ট";
+"Create a Vault" = "ভল্ট তৈরি করুন";
+"A Vault for Your Kaspa" = "আপনার Kaspa-র জন্য একটি ভল্ট";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "আপনার ভল্ট থেকে প্রতিটি উত্তোলন আগে অপেক্ষা করে: ১০ মিনিট, এক দিন, এক সপ্তাহ পর্যন্ত।";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "শুধু আপনার রিকভারি ফ্রেজই কোনো উত্তোলন বাতিল করতে বা সবকিছু আপনার নিরাপদ ঠিকানায় সরাতে পারে।";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "আপনার রিকভারি ফ্রেজ আলাদা ১২টি শব্দ। এটি লিখে রাখুন এবং অ্যাকাউন্টের শব্দ থেকে আলাদা রাখুন।";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "কেউ আপনার অ্যাকাউন্টের শব্দ বা ফোন পেলেও, আপনি থামানোর আগে সে আপনার Kaspa বের করতে পারবে না।";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "রিকভারি ফ্রেজ হারালেও অপেক্ষার মধ্য দিয়ে আপনার Kaspa বের করতে পারবেন। দুটো ফ্রেজই হারালে কেউ পারবে না।";
+"Recovery Phrase" = "রিকভারি ফ্রেজ";
+"Write Down Your Recovery Phrase" = "আপনার রিকভারি ফ্রেজ লিখে রাখুন";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "এই ১২টি শব্দ উত্তোলন বাতিল করে এবং আপনার ভল্ট সরিয়ে নেয়। K এগুলো রাখে না। লিখে রাখুন এবং অ্যাকাউন্টের শব্দ থেকে আলাদা রাখুন।";
+"Check Your Recovery Phrase" = "আপনার রিকভারি ফ্রেজ যাচাই করুন";
+"Word #%lld" = "শব্দ #%lld";
+"That's not the word. Look at what you wrote down." = "এটি সেই শব্দ নয়। যা লিখেছেন তা দেখুন।";
+"Saving your vault…" = "আপনার ভল্ট সংরক্ষণ হচ্ছে…";
+"Enter Your Recovery Phrase" = "আপনার রিকভারি ফ্রেজ দিন";
+"Type the 12 words of your vault's Recovery Phrase." = "আপনার ভল্টের রিকভারি ফ্রেজের ১২টি শব্দ লিখুন।";
+"That Recovery Phrase isn't this vault's." = "এই রিকভারি ফ্রেজ এই ভল্টের নয়।";
+"Sweep to Safe Address" = "নিরাপদ ঠিকানায় সরান";
+"Swept %@ to your Safe Address." = "%@ আপনার নিরাপদ ঠিকানায় সরানো হয়েছে।";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ আপনার নিরাপদ ঠিকানায় যাবে এবং কখনো %2$@-এ পৌঁছাবে না। আপনার রিকভারি ফ্রেজ লাগবে।";
+"Sweep Everything to Your Safe Address?" = "সবকিছু নিরাপদ ঠিকানায় সরাবেন?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "অপেক্ষমাণ প্রতিটি উত্তোলন বাতিল হবে এবং ভল্টের সবকিছু আপনার নিরাপদ ঠিকানায় যাবে। অ্যাকাউন্টের শব্দ ফাঁস হয়ে থাকতে পারলে এটি করুন।";
+"Safe Address" = "নিরাপদ ঠিকানা";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "এখান থেকে Kaspa শুধু আপনার রিকভারি ফ্রেজই সরাতে পারে। ব্যবহার করতে যেকোনো Kaspa ওয়ালেটে এটি ইমপোর্ট করুন।";
+"Sweep" = "সরান";
+"How long should every withdrawal wait?" = "প্রতিটি উত্তোলন কতক্ষণ অপেক্ষা করবে?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "বাতিল হয়েছে। এখন আপনার নিরাপদ ঠিকানায় আছে।";
+"Move from Safe Address" = "নিরাপদ ঠিকানা থেকে সরান";
+"Where should it go?" = "কোথায় যাবে?";
+"Moved from your Safe Address." = "আপনার নিরাপদ ঠিকানা থেকে সরানো হয়েছে।";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "এখান থেকে Kaspa শুধু আপনার রিকভারি ফ্রেজই সরাতে পারে। এটি কোয়ান্টাম-প্রতিরোধী ঠিকানা: খরচ না হওয়া পর্যন্ত চাবি লুকানো থাকে।";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "চ্যাটিং ঠিকানা কপি হয়েছে %@";
+"Chatting Address copied" = "চ্যাটিং ঠিকানা কপি হয়েছে";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "অপেক্ষা কমপক্ষে ১০ মিনিট।";
+"A wait is at most 30 days." = "অপেক্ষা সর্বোচ্চ ৩০ দিন।";
+"You already have a vault with this wait." = "এই অপেক্ষার সময় দিয়ে আপনার ইতিমধ্যে একটি ভল্ট আছে।";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "ভল্টসমূহ";
+"Add Vault" = "ভল্ট যোগ করুন";
+"Vault Details" = "ভল্টের বিবরণ";
+"What is a vault?" = "ভল্ট কী?";

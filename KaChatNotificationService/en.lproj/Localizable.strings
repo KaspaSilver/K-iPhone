@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "Leftover Kaspa Moved";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS went to a fresh quantum-protected address.";
 "Received %@ on %@" = "Received %@ on %@";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "Vault Withdrawal Started";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants.";

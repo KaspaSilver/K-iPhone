@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "عنوان جديد مقاوم للكمّ، لـ Kaspa بس.";
 "A fresh regular address, for kUSDT and Kaspa." = "عنوان عادي جديد، لـ kUSDT و Kaspa.";
 "Receive kUSDT" = "استلام kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "أي مبلغ";
+"Exact Amount" = "مبلغ محدد";
+"Whoever pays picks the amount." = "اللي هيدفع يختار المبلغ.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "خزنة";
+"Create a Vault" = "اعمل خزنة";
+"A Vault for Your Kaspa" = "خزنة للـ Kaspa بتاعك";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "كل سحب من خزنتك بيستنى الأول: 10 دقايق، يوم، لحد أسبوع.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "عبارة الاسترجاع بس هي اللي تقدر تلغي سحب أو تنقل كل حاجة لعنوانك الآمن.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "عبارة الاسترجاع هي 12 كلمة لوحدها. اكتبها وخليها بعيد عن كلمات حسابك.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "حتى لو حد خد كلمات حسابك أو موبايلك، مش هيقدر يطلّع الـ Kaspa بتاعك قبل ما توقفه.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "لو ضيّعت عبارة الاسترجاع لسه تقدر تطلّع الـ Kaspa بعد الانتظار. لو ضيّعت العبارتين محدش يقدر.";
+"Recovery Phrase" = "عبارة الاسترجاع";
+"Write Down Your Recovery Phrase" = "اكتب عبارة الاسترجاع";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "الـ 12 كلمة دول بيلغوا السحب وينقذوا خزنتك. K مش بيحتفظ بيهم. اكتبهم وخليهم بعيد عن كلمات حسابك.";
+"Check Your Recovery Phrase" = "اتأكد من عبارة الاسترجاع";
+"Word #%lld" = "الكلمة رقم %lld";
+"That's not the word. Look at what you wrote down." = "دي مش الكلمة. بص على اللي كتبته.";
+"Saving your vault…" = "بنحفظ خزنتك…";
+"Enter Your Recovery Phrase" = "اكتب عبارة الاسترجاع";
+"Type the 12 words of your vault's Recovery Phrase." = "اكتب الـ 12 كلمة بتوع عبارة استرجاع خزنتك.";
+"That Recovery Phrase isn't this vault's." = "عبارة الاسترجاع دي مش بتاعة الخزنة دي.";
+"Sweep to Safe Address" = "أنقذ للعنوان الآمن";
+"Swept %@ to your Safe Address." = "اتنقل %@ لعنوانك الآمن.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ هيروح لعنوانك الآمن ومش هيوصل لـ %2$@ أبدًا. هتحتاج عبارة الاسترجاع.";
+"Sweep Everything to Your Safe Address?" = "تنقذ كل حاجة لعنوانك الآمن؟";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "كل سحب مستني هيتلغي وكل اللي في الخزنة هيروح لعنوانك الآمن. اعمل كده لو كلمات حسابك ممكن تكون اتسربت.";
+"Safe Address" = "العنوان الآمن";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "عبارة الاسترجاع بس هي اللي تقدر تنقل Kaspa من هنا. استوردها في أي محفظة Kaspa عشان تستخدمها.";
+"Sweep" = "إنقاذ";
+"How long should every withdrawal wait?" = "كل سحب يستنى قد إيه؟";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "اتلغى. بقى دلوقتي في عنوانك الآمن.";
+"Move from Safe Address" = "انقل من العنوان الآمن";
+"Where should it go?" = "يروح فين؟";
+"Moved from your Safe Address." = "اتنقل من عنوانك الآمن.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "عبارة الاسترجاع بس هي اللي تقدر تنقل Kaspa من هنا. ده عنوان مقاوم للكمّ: مفتاحه بيفضل متخبّي لحد ما يصرف منه.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "اتنسخ عنوان الشات %@";
+"Chatting Address copied" = "اتنسخ عنوان الشات";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "مدة الانتظار 10 دقايق على الأقل.";
+"A wait is at most 30 days." = "مدة الانتظار 30 يوم على الأكثر.";
+"You already have a vault with this wait." = "عندك خزنة بنفس مدة الانتظار دي.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "الخزن";
+"Add Vault" = "ضيف خزنة";
+"Vault Details" = "تفاصيل الخزنة";
+"What is a vault?" = "يعني إيه خزنة؟";

@@ -358,7 +358,8 @@ enum KaChatInternalLink: Equatable {
 ///
 /// `https://share.kdigitalfreedom.app/pay/<address>?amount=<KAS>&memo=<text>&chat=1` (or `kachat://pay/...`):
 /// - the address without `kaspa:` on mainnet (like profile links), with `kaspatest:` on testnet;
-/// - `amount` in KAS, at most 8 decimals, "." as the separator;
+/// - `amount` in KAS, at most 8 decimals, "." as the separator; left out, the payer picks the amount (Any Amount,
+///   owner 2026-12-14: `amountSompi` 0; K before 5.6 doesn't read such a link as a request);
 /// - `memo` optional, at most `memoLimit` characters;
 /// - `chat=1` when the address is the requester's chatting address: then the payment goes as a
 ///   chat payment, with the memo encrypted to them in it. A spending address can't read a memo,
@@ -382,6 +383,14 @@ struct PaymentRequest: Equatable, Identifiable {
     let signature: Data?
     /// Each opening is its own sheet, even for the same request.
     let id = UUID()
+
+    /// No amount asked: whoever pays picks it (owner, 2026-12-14).
+    var isAnyAmount: Bool { amountSompi == 0 }
+
+    /// "12.5 KAS", or "Any Amount".
+    var amountLabel: String {
+        isAnyAmount ? AppLocalization.string("Any Amount") : "\(amountText) \(KaspaUnit.symbol)"
+    }
 
     static let memoLimit = 140
     private static let unreserved = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
@@ -434,8 +443,15 @@ struct PaymentRequest: Equatable, Identifiable {
         guard KaspaAddress.isValidOnActiveNetwork(full) else { return nil }
         let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         func value(_ name: String) -> String? { items.first { $0.name.lowercased() == name }?.value }
-        guard let amountText = value("amount"), amountText.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
-              let sompi = KaspaUnit.sompi(fromUserText: amountText), sompi > 0 else { return nil }
+        // no amount: Any Amount (0); one given must be exact and positive
+        let sompi: UInt64
+        if let amountText = value("amount") {
+            guard amountText.allSatisfy({ $0.isASCII && ($0.isNumber || $0 == ".") }),
+                  let parsed = KaspaUnit.sompi(fromUserText: amountText), parsed > 0 else { return nil }
+            sompi = parsed
+        } else {
+            sompi = 0
+        }
         let unsigned = PaymentRequest(address: full, amountSompi: sompi, memo: value("memo") ?? "", toChattingAddress: value("chat") == "1")
         switch (value("by"), value("sig")) {
         case (nil, nil):
@@ -473,18 +489,19 @@ struct PaymentRequest: Equatable, Identifiable {
     /// The link's address segment and query, shared by both forms.
     var linkTail: String {
         let path = address.hasPrefix("kaspa:") ? String(address.dropFirst("kaspa:".count)) : address
-        var query = "amount=\(amountText)"
+        // Any Amount leaves `amount` out
+        var parts: [String] = isAnyAmount ? [] : ["amount=\(amountText)"]
         // Only unreserved characters stay as they are: "&", "=", "+", "#" and spaces in a memo are
         // all escaped, so it reads back exactly as written whatever decodes it.
         if !memo.isEmpty, let encoded = memo.addingPercentEncoding(withAllowedCharacters: Self.unreserved) {
-            query += "&memo=\(encoded)"
+            parts.append("memo=\(encoded)")
         }
-        if toChattingAddress { query += "&chat=1" }
+        if toChattingAddress { parts.append("chat=1") }
         if let creator, let signature {
             let by = creator.hasPrefix("kaspa:") ? String(creator.dropFirst("kaspa:".count)) : creator
-            query += "&by=\(by)&sig=\(signature.hexString)"
+            parts.append("by=\(by)&sig=\(signature.hexString)")
         }
-        return "\(path)?\(query)"
+        return parts.isEmpty ? path : "\(path)?\(parts.joined(separator: "&"))"
     }
 
     /// The link the Copy button gives out.

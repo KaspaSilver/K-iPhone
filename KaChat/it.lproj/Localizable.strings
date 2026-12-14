@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "Un nuovo indirizzo resistente ai quanti, solo per Kaspa.";
 "A fresh regular address, for kUSDT and Kaspa." = "Un nuovo indirizzo normale, per kUSDT e Kaspa.";
 "Receive kUSDT" = "Ricevi kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "Importo libero";
+"Exact Amount" = "Importo esatto";
+"Whoever pays picks the amount." = "Chi paga sceglie l’importo.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "Cassaforte";
+"Create a Vault" = "Crea una cassaforte";
+"A Vault for Your Kaspa" = "Una cassaforte per i tuoi Kaspa";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Ogni prelievo dalla tua cassaforte prima aspetta: 10 minuti, un giorno, fino a una settimana.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Solo la tua frase di recupero può annullare un prelievo o spostare tutto al tuo indirizzo sicuro.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "La tua frase di recupero è fatta di 12 parole sue. Scrivila e tienila separata dalle parole del tuo account.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "Se qualcuno ottiene le parole del tuo account o il tuo telefono, non può comunque portare via i tuoi Kaspa prima che tu lo fermi.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "Se perdi la frase di recupero puoi comunque prelevare i tuoi Kaspa passando per l’attesa. Se perdi entrambe le frasi, nessuno può.";
+"Recovery Phrase" = "Frase di recupero";
+"Write Down Your Recovery Phrase" = "Scrivi la tua frase di recupero";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "Queste 12 parole annullano i prelievi e mettono al sicuro la tua cassaforte. K non le conserva. Scrivile e tienile separate dalle parole del tuo account.";
+"Check Your Recovery Phrase" = "Controlla la tua frase di recupero";
+"Word #%lld" = "Parola n. %lld";
+"That's not the word. Look at what you wrote down." = "Non è la parola giusta. Guarda cosa hai scritto.";
+"Saving your vault…" = "Salvataggio della cassaforte…";
+"Enter Your Recovery Phrase" = "Inserisci la tua frase di recupero";
+"Type the 12 words of your vault's Recovery Phrase." = "Scrivi le 12 parole della frase di recupero della tua cassaforte.";
+"That Recovery Phrase isn't this vault's." = "Questa frase di recupero non è di questa cassaforte.";
+"Sweep to Safe Address" = "Metti al sicuro sull’indirizzo sicuro";
+"Swept %@ to your Safe Address." = "%@ messi al sicuro sul tuo indirizzo sicuro.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ va al tuo indirizzo sicuro e non arriva mai a %2$@. Ti servirà la frase di recupero.";
+"Sweep Everything to Your Safe Address?" = "Mettere tutto al sicuro sull’indirizzo sicuro?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "Ogni prelievo in attesa viene annullato e tutto ciò che è nella cassaforte va al tuo indirizzo sicuro. Fallo se le parole del tuo account potrebbero essere trapelate.";
+"Safe Address" = "Indirizzo sicuro";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "Solo la tua frase di recupero può spostare Kaspa da qui. Importala in qualsiasi wallet Kaspa per usarla.";
+"Sweep" = "Metti al sicuro";
+"How long should every withdrawal wait?" = "Quanto deve aspettare ogni prelievo?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "Annullato. Ora è sul tuo indirizzo sicuro.";
+"Move from Safe Address" = "Sposta dall’indirizzo sicuro";
+"Where should it go?" = "Dove deve andare?";
+"Moved from your Safe Address." = "Spostato dal tuo indirizzo sicuro.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "Solo la tua frase di recupero può spostare Kaspa da qui. È un indirizzo resistente ai quanti: la sua chiave resta nascosta finché non spende.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "Indirizzo di chat copiato %@";
+"Chatting Address copied" = "Indirizzo di chat copiato";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "L'attesa è di almeno 10 minuti.";
+"A wait is at most 30 days." = "L'attesa è al massimo di 30 giorni.";
+"You already have a vault with this wait." = "Hai già una cassaforte con questa attesa.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "Casseforti";
+"Add Vault" = "Aggiungi cassaforte";
+"Vault Details" = "Dettagli della cassaforte";
+"What is a vault?" = "Che cos'è una cassaforte?";

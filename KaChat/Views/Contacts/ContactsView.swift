@@ -1521,8 +1521,8 @@ struct WithdrawKaspaView: View {
                     .padding(.top, 4)
                 }
 
-                if let activeRequest {
-                    // A request's amount is fixed: no keypad, the request itself instead.
+                if let activeRequest, !activeRequest.isAnyAmount {
+                    // A request's amount is fixed: no keypad, the request itself instead (Any Amount has the keypad).
                     ScrollView {
                         VStack(spacing: 18) {
                             reviewAmount
@@ -2248,6 +2248,8 @@ struct WithdrawKaspaView: View {
         isEstimatingMax = false
         addressInput = request.address
         isValidAddress = KaspaAddress.isValidOnActiveNetwork(request.address)
+        // Any Amount: the payer types it on the keypad (owner, 2026-12-14)
+        guard !request.isAnyAmount else { return }
         // the exact amount is what's sent; the field shows it in whichever unit it is in
         amountInput = request.amountText
         _ = fiatAmountState.setMaxSompi(request.amountSompi, priceInCurrency: priceModel.currentPriceUsd)

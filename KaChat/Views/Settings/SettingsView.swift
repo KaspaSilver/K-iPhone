@@ -101,6 +101,15 @@ struct SettingsView: View {
                         HelpAndAboutPage(onWelcomeGuide: { showWelcomeGuideReplay = true })
                     }
                     donateSection
+                    // the app's version, under everything (owner, 2026-12-14)
+                    Section {
+                    } footer: {
+                        Text(verbatim: "K \(AppVersion.display)")
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 8)
+                    }
                 }
             }
             // the form's own background, behind the header and the bar too
@@ -625,12 +634,7 @@ struct WhoCanMessageView: View {
                 .monospacedDigit()
                 .foregroundColor(.secondary)
         }
-        .onTapGesture {
-            guard sompi != nil else { return }
-            UIPasteboard.general.string = exact
-            Haptics.success()
-            showToast("Balance copied to clipboard.")
-        }
+        // a tap copies the Chatting Address (FundOrBalance), wherever the balance shows (owner, 2026-12-14)
     }
 
     /// The seed phrase, behind the biometric gate when enabled.
@@ -2213,9 +2217,8 @@ struct ConnectionSettingsView: View {
                 selection: Binding(get: { nodeChoiceSelection }, set: { applyNodeChoice($0) })
             ) {
                 // The shipped default node is a mainnet node.
-                if settingsViewModel.settings.networkType == .mainnet || nodeChoiceSelection == .defaultNode {
-                    Text("Default (Recommended)").tag(NodeChoice.defaultNode)
-                }
+                // both networks have a default node (testnet since 2026-12-14)
+                Text("Default (Recommended)").tag(NodeChoice.defaultNode)
                 Text("Automatic Scan").tag(NodeChoice.automatic)
                 ForEach(settingsViewModel.settings.savedNodeAddresses) { entry in
                     Text(entry.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? entry.address : entry.label)
@@ -2674,7 +2677,7 @@ struct ConnectionSettingsView: View {
     }
 
     private var normalizedDefaultAddress: String {
-        AppSettings.defaultTrustedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        AppSettings.defaultNodeAddress(for: settingsViewModel.settings.networkType).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var nodeChoiceSelection: NodeChoice {
@@ -2697,7 +2700,7 @@ struct ConnectionSettingsView: View {
         let address: String
         switch choice {
         case .automatic: address = ""
-        case .defaultNode: address = AppSettings.defaultTrustedNodeAddress
+        case .defaultNode: address = AppSettings.defaultNodeAddress(for: settingsViewModel.settings.networkType)
         case .saved(let addr): address = addr
         case .custom(let addr): address = addr
         }
@@ -2738,7 +2741,7 @@ struct KaspaNodeQuickAccessSections: View {
     }
 
     private var normalizedDefaultAddress: String {
-        AppSettings.defaultTrustedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        AppSettings.defaultNodeAddress(for: settingsViewModel.settings.networkType).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var selection: NodeChoice {
@@ -2763,9 +2766,8 @@ struct KaspaNodeQuickAccessSections: View {
                 selection: Binding(get: { selection }, set: { apply($0) })
             ) {
                 // The shipped default node is a mainnet node.
-                if settingsViewModel.settings.networkType == .mainnet || selection == .defaultNode {
-                    Text("Default (Recommended)").tag(NodeChoice.defaultNode)
-                }
+                // both networks have a default node (testnet since 2026-12-14)
+                Text("Default (Recommended)").tag(NodeChoice.defaultNode)
                 Text("Automatic Scan").tag(NodeChoice.automatic)
                 ForEach(settingsViewModel.settings.savedNodeAddresses) { entry in
                     Text(entry.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? entry.address : entry.label)
@@ -2796,7 +2798,7 @@ struct KaspaNodeQuickAccessSections: View {
         let address: String
         switch choice {
         case .automatic: address = ""
-        case .defaultNode: address = AppSettings.defaultTrustedNodeAddress
+        case .defaultNode: address = AppSettings.defaultNodeAddress(for: settingsViewModel.settings.networkType)
         case .saved(let addr): address = addr
         case .custom(let addr): address = addr
         }
@@ -3060,13 +3062,29 @@ struct FundOrBalance<Balance: View>: View {
     let balanceSompi: UInt64?
     @ViewBuilder let balance: () -> Balance
     @ObservedObject private var buyFlow = BuyKaspaFlowPresence.shared
-
     var body: some View {
         if balanceSompi == 0 || buyFlow.isOpen {
             FundChattingAddressButton()
         } else {
+            // a tap copies the Chatting Address, on every screen that shows the balance, and a toast says what was copied
+            // (owner, 2026-12-14)
             balance()
+                .contentShape(Rectangle())
+            .onTapGesture { copyChattingAddress() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(Text("Copy Address"))
         }
+    }
+
+    private func copyChattingAddress() {
+        guard let address = WalletManager.shared.currentWallet?.publicAddress else { return }
+        UIPasteboard.general.string = address
+        WalletManager.shared.noteAddressHandedOut(address)
+        Haptics.success()
+        // "kaspa:xxxx...xxxx": the prefix, then the payload's first and last four (owner, 2026-12-14)
+        let parts = address.split(separator: ":", maxSplits: 1).map(String.init)
+        let short = parts.count == 2 && parts[1].count > 8 ? "\(parts[0]):\(parts[1].prefix(4))...\(parts[1].suffix(4))" : address
+        AppToast.show(String(format: AppLocalization.string("Chatting Address copied %@"), short))
     }
 }
 

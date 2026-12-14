@@ -59,3 +59,7 @@
 "Leftover Kaspa Moved" = "Sisa Kaspa Dipindahkan";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS masuk ke alamat baru yang terlindungi kuantum.";
 "Received %@ on %@" = "Menerima %@ di %@";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "Penarikan Brankas Dimulai";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa sedang keluar dari brankasmu. Bukan kamu? Batalkan dengan frasa pemulihanmu di Wallet > Covenants.";

@@ -2189,12 +2189,7 @@ struct ChatListView: View {
                 .monospacedDigit()
                 .foregroundColor(.secondary)
         }
-        .onTapGesture {
-            guard sompi != nil else { return }
-            UIPasteboard.general.string = exact
-            Haptics.success()
-            showToast("Balance copied to clipboard.")
-        }
+        // a tap copies the Chatting Address (FundOrBalance), wherever the balance shows (owner, 2026-12-14)
     }
 
 
@@ -2819,7 +2814,9 @@ struct ConversationRowContent: View, Equatable {
                     result = AppLocalization.string("Shared a KaChat profile")
                 }
             case .paymentRequest(let request):
-                result = KaspaUnit.label(String(format: AppLocalization.string("Payment request: %@ KAS"), request.amountText))
+                result = request.isAnyAmount
+                    ? AppLocalization.string("Payment Request")
+                    : KaspaUnit.label(String(format: AppLocalization.string("Payment request: %@ KAS"), request.amountText))
             case .kaPost:
                 result = AppLocalization.string("Shared a KaPost")
             case .publicChatRoom(let channel):

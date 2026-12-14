@@ -3089,6 +3089,14 @@ struct AppSettings: Codable {
     /// answered "mainnet", kaspad 2.1.0, synced, UTXO index on - TLS-secured, hence the
     /// `grpcs://` scheme (see Endpoint.secure/Endpoint(url:)).
     static let defaultTrustedNodeAddress = "grpcs://node.kaspium.io"
+    /// Testnet-10's default (owner, 2026-12-14): a public kaspa.stream node over wRPC, as kaspa.stream's resolvers hand
+    /// out. Checked that day: synced, UTXO index on, kaspad 2.1.0, network testnet-10. Before it, testnet scanned.
+    static let defaultTestnetNodeAddress = "wss://alpha-10.kaspa.stream/kaspa/testnet-10/wrpc/json"
+
+    /// The network's default node: what "Default (Recommended)" picks in Connection Settings.
+    static func defaultNodeAddress(for network: NetworkType) -> String {
+        network == .mainnet ? defaultTrustedNodeAddress : defaultTestnetNodeAddress
+    }
     /// Earlier defaults, moved to `defaultTrustedNodeAddress` when settings decode: toccata.kaspium.io
     /// (Kaspium's stopgap while node.kaspium.io's certificate had expired) no longer answers.
     static let legacyDefaultTrustedNodeAddresses: Set<String> = ["grpcs://toccata.kaspium.io"]
@@ -3172,6 +3180,13 @@ struct AppSettings: Codable {
         kachatNamesIndexerURL = next.kachatNamesIndexerURL
         kaspaRestAPIURL = next.kaspaRestAPIURL
         trustedNodeAddress = next.trustedNodeAddress
+        // testnet kept from before it had a default node (scanning): the default, once (owner, 2026-12-14)
+        let tn10DefaultKey = "kachat_tn10_default_node_v1"
+        if network == .testnet, trustedNodeAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !UserDefaults.standard.bool(forKey: tn10DefaultKey) {
+            trustedNodeAddress = Self.defaultTestnetNodeAddress
+        }
+        if network == .testnet { UserDefaults.standard.set(true, forKey: tn10DefaultKey) }
         savedNodeAddresses = next.savedNodeAddresses
         trestlyAPIURL = next.trestlyAPIURL ?? Self.defaultTrestlyAPIURL(for: network)
         trestlySiteURL = next.trestlySiteURL ?? Self.defaultTrestlySiteURL(for: network)
@@ -3826,7 +3841,7 @@ struct ConnectionProfile: Codable, Equatable {
                 pushIndexerURL: AppSettings.defaultTestnetIndexerURL,
                 kachatNamesIndexerURL: AppSettings.defaultTestnetIndexerURL,
                 kaspaRestAPIURL: AppSettings.defaultKaspaTestnetURL,
-                trustedNodeAddress: "",
+                trustedNodeAddress: AppSettings.defaultTestnetNodeAddress,
                 savedNodeAddresses: [],
                 trestlyAPIURL: AppSettings.defaultTrestlyAPIURL(for: .testnet),
                 trestlySiteURL: AppSettings.defaultTrestlySiteURL(for: .testnet)

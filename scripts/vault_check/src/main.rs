@@ -1,0 +1,409 @@
+// Runs the Vault (contracts/vault.sil, vault_hold.sil) through Kaspa's own script engine, with the limits consensus sets:
+//   cargo run --release -- <silverc> [K's JSON]
+// It compiles both contracts with silverc for test keys, then puts through every transaction K makes, which must pass,
+// and everything someone holding a key could try, signed properly each time, which must fail: a thief with the
+// account's words or a key a spend has shown, a quantum computer, and the recovery key used anywhere but the Safe
+// Address. With K's JSON (VaultSelfTest) its own signed transactions are run too.
+
+use kaspa_consensus_core::hashing::sighash::{calc_schnorr_signature_hash, SigHashReusedValuesUnsync};
+use kaspa_consensus_core::hashing::sighash_type::SIG_HASH_ALL;
+use kaspa_consensus_core::mass::SigopCount;
+use kaspa_consensus_core::tx::*;
+use kaspa_txscript::{caches::Cache, get_sig_op_count_upper_bound, EngineCtx, EngineFlags, TxScriptEngine};
+use serde_json::{json, Value};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const KAS: u64 = 100_000_000;
+const MAX_FEE: u64 = 10_000_000;
+/// One day, in DAA score.
+const WAIT: u64 = 864_000;
+
+fn hexed(v: &Value) -> Vec<u8> {
+    hex::decode(v.as_str().unwrap()).unwrap()
+}
+
+fn blake(data: &[u8]) -> [u8; 32] {
+    blake2b_simd::Params::new().hash_length(32).hash(data).as_bytes().try_into().unwrap()
+}
+
+fn p2sh(redeem: &[u8]) -> Vec<u8> {
+    [&[0xaa, 0x20], &blake(redeem)[..], &[0x87]].concat()
+}
+
+/// A script public key as the scripts see it: its version first.
+fn versioned(script: &[u8]) -> Vec<u8> {
+    [&[0, 0], script].concat()
+}
+
+fn pay_to_key(key: &[u8; 32]) -> Vec<u8> {
+    [&[0x20], &key[..], &[0xac]].concat()
+}
+
+fn pay_to(byte: u8) -> Vec<u8> {
+    pay_to_key(&[byte; 32])
+}
+
+fn push(data: &[u8]) -> Vec<u8> {
+    match data.len() {
+        n @ 1..=75 => [&[n as u8], data].concat(),
+        n @ 76..=255 => [&[0x4c, n as u8], data].concat(),
+        n => [&[0x4d, n as u8, (n >> 8) as u8], data].concat(),
+    }
+}
+
+/// silverc's output for `source` with these constructor arguments: the script and each entry's dispatch tag.
+fn compile(silverc: &Path, contracts: &Path, source: &str, contract: &str, args: Value) -> (Vec<u8>, Value) {
+    let folder = std::env::temp_dir().join(format!("vault_check_{}_{}", contract, std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let args_path = folder.join("args.json");
+    let out_path = folder.join("out.json");
+    std::fs::write(&args_path, serde_json::to_vec(&args).unwrap()).unwrap();
+    let status = Command::new(silverc)
+        .arg(contracts.join(source))
+        .arg("--constructor-args")
+        .arg(&args_path)
+        .arg("-o")
+        .arg(&out_path)
+        .status()
+        .expect("silverc runs");
+    assert!(status.success(), "silverc compiled {source}");
+    let made: Value = serde_json::from_slice(&std::fs::read(&out_path).unwrap()).unwrap();
+    let made = &made["contracts"][contract];
+    let compiled = &made["compiled"];
+    let script = compiled.get("script").or_else(|| compiled.get("bytecode")).unwrap();
+    let script = match script {
+        Value::String(text) => hex::decode(text).unwrap(),
+        Value::Array(bytes) => bytes.iter().map(|b| b.as_u64().unwrap() as u8).collect(),
+        _ => panic!("no script"),
+    };
+    let tags: serde_json::Map<String, Value> =
+        made["entries"].as_object().unwrap().iter().map(|(name, entry)| (name.clone(), entry["dispatch_tag"].clone())).collect();
+    std::fs::remove_dir_all(&folder).ok();
+    (script, Value::Object(tags))
+}
+
+fn bytes_arg(value: &[u8]) -> Value {
+    json!({ "kind": "bytes", "value": value })
+}
+
+fn run(tx: &Transaction, entries: Vec<UtxoEntry>) -> Result<(), String> {
+    let populated = PopulatedTransaction::new(tx, entries);
+    let reused = SigHashReusedValuesUnsync::new();
+    let cache = Cache::new(100);
+    for (index, input) in tx.inputs.iter().enumerate() {
+        TxScriptEngine::from_transaction_input_with_script_units_limit(
+            &populated,
+            input,
+            index,
+            &populated.entries[index],
+            EngineCtx::new(&cache).with_reused(&reused),
+            EngineFlags { covenants_enabled: true, ..Default::default() },
+            input.compute_commit.allowed_script_units(),
+        )
+        .execute()
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+struct Coin {
+    amount: u64,
+    script: Vec<u8>,
+    sequence: u64,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Entry {
+    /// The vault: on hold for this recipient hash, or moved to the next rule.
+    Start([u8; 32]),
+    /// The vault: everything to the Safe Address, by the recovery key.
+    Recover,
+    /// The hold: to its recipient, after the wait.
+    Send,
+    /// The hold: to the Safe Address, by the recovery key.
+    Cancel,
+}
+
+struct Tags {
+    start: Vec<u8>,
+    recover: Vec<u8>,
+    send: Vec<u8>,
+    cancel: Vec<u8>,
+}
+
+/// Signs properly with `key` for every coin, then runs it.
+fn attempt(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u8], coins: &[Coin], outputs: &[(u64, Vec<u8>)]) -> Result<(), String> {
+    let inputs = coins
+        .iter()
+        .enumerate()
+        .map(|(i, c)| TransactionInput {
+            previous_outpoint: TransactionOutpoint { transaction_id: format!("{:064x}", i + 1).parse().unwrap(), index: 0 },
+            signature_script: vec![],
+            sequence: c.sequence,
+            compute_commit: SigopCount(1).into(),
+        })
+        .collect();
+    let outputs = outputs
+        .iter()
+        .map(|(value, script)| TransactionOutput { value: *value, script_public_key: ScriptPublicKey::from_vec(0, script.clone()), covenant: None })
+        .collect();
+    let entries: Vec<UtxoEntry> =
+        coins.iter().map(|c| UtxoEntry::new(c.amount, ScriptPublicKey::from_vec(0, c.script.clone()), 1, false, None)).collect();
+    let mut tx = Transaction::new(0, inputs, outputs, 0, Default::default(), 0, vec![]);
+    let unsigned = tx.clone();
+    let populated = PopulatedTransaction::new(&unsigned, entries.clone());
+    let reused = SigHashReusedValuesUnsync::new();
+    let xonly = key.x_only_public_key().0.serialize();
+    for i in 0..coins.len() {
+        let hash = calc_schnorr_signature_hash(&populated, i, SIG_HASH_ALL, &reused);
+        let message = secp256k1::Message::from_digest_slice(&hash.as_bytes()).unwrap();
+        let signature = [&key.sign_schnorr(message).as_ref()[..], &[1]].concat();
+        tx.inputs[i].signature_script = match entry {
+            Entry::Start(recipient) => [push(&recipient), push(&signature), push(&tags.start), push(redeem)].concat(),
+            Entry::Recover => [push(&xonly), push(&signature), push(&tags.recover), push(redeem)].concat(),
+            Entry::Send => [push(&tags.send), push(redeem)].concat(),
+            Entry::Cancel => [push(&xonly), push(&signature), push(&tags.cancel), push(redeem)].concat(),
+        };
+    }
+    let spk = &entries[0].script_public_key;
+    let sigops = get_sig_op_count_upper_bound::<PopulatedTransaction, SigHashReusedValuesUnsync>(&tx.inputs[0].signature_script, spk);
+    // the vault holds two signature checks (start, recover) and runs exactly one; every input declares one, and the
+    // engine refuses an input that runs more than it declared
+    assert!(sigops <= 2, "at most two signature operations in a script, found {sigops}");
+    run(&tx, entries)
+}
+
+fn main() {
+    let silverc = PathBuf::from(std::env::args().nth(1).expect("the silverc binary"));
+    let contracts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../contracts");
+    let pair = |bytes: &[u8]| secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, bytes).unwrap();
+
+    let owner = pair(&[0x21; 32]);
+    let recovery = pair(&[0x31; 32]);
+    let thief = pair(&[0x66; 32]);
+    let stranger = pair(&[0x77; 32]);
+    let owner_x = owner.x_only_public_key().0.serialize();
+    let recovery_x = recovery.x_only_public_key().0.serialize();
+    let recovery_hash = blake(&recovery_x);
+    // the Safe Address: a quantum-resistant script address (KIP-22, `<key> OP_CHECKSIG` behind its hash) of the Recovery
+    // Phrase's second key, never the one that signs cancels and sweeps
+    let safe_key = pair(&[0x41; 32]);
+    let safe = p2sh(&pay_to_key(&safe_key.x_only_public_key().0.serialize()));
+    let recovery_own = pay_to_key(&recovery_x);
+    let next = p2sh(&[0x51]);
+    let marker = [0x11u8; 32];
+
+    let (hold_marked, hold_tags) = compile(
+        &silverc,
+        &contracts,
+        "vault_hold.sil",
+        "VaultHold",
+        json!([bytes_arg(&marker), bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), { "kind": "int", "value": WAIT }]),
+    );
+    assert_eq!(hold_marked.windows(32).filter(|w| *w == marker).count(), 1, "the recipient once in the hold's script");
+    let at = hold_marked.windows(32).position(|w| w == marker).unwrap();
+    let (hold_head, hold_tail) = (hold_marked[..at].to_vec(), hold_marked[at + 32..].to_vec());
+    let (rule, rule_tags) = compile(
+        &silverc,
+        &contracts,
+        "vault.sil",
+        "Vault",
+        json!([bytes_arg(&owner_x), bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), bytes_arg(&versioned(&next)),
+               bytes_arg(&hold_head), bytes_arg(&hold_tail)]),
+    );
+    let tag = |tags: &Value, name: &str| hex::decode(tags[name].as_str().unwrap()).unwrap();
+    let tags = Tags {
+        start: tag(&rule_tags, "start"),
+        recover: tag(&rule_tags, "recover"),
+        send: tag(&hold_tags, "send"),
+        cancel: tag(&hold_tags, "cancel"),
+    };
+    println!("vault {} bytes, hold {} bytes; tags {} {} {} {}", rule.len(), hold_marked.len(), hex::encode(&tags.start),
+             hex::encode(&tags.recover), hex::encode(&tags.send), hex::encode(&tags.cancel));
+    if let Some(out) = std::env::args().nth(3) {
+        // what K's self-test compares its own scripts with
+        let summary = json!({ "rule": hex::encode(&rule), "holdHead": hex::encode(&hold_head), "holdTail": hex::encode(&hold_tail),
+                              "tags": { "start": hex::encode(&tags.start), "recover": hex::encode(&tags.recover),
+                                        "send": hex::encode(&tags.send), "cancel": hex::encode(&tags.cancel) } });
+        std::fs::write(out, serde_json::to_vec_pretty(&summary).unwrap()).unwrap();
+    }
+
+    let mut failed = 0;
+    let mut count = 0;
+    let mut check = |name: &str, ok: bool, result: Result<(), String>| {
+        count += 1;
+        let good = result.is_ok() == ok;
+        if !good {
+            failed += 1;
+        }
+        println!("{} {name}: {}", if good { "ok  " } else { "FAIL" }, result.err().unwrap_or("passes".into()));
+    };
+
+    // K's own signed transactions, as they would reach a node (VaultSelfTest)
+    if let Some(path) = std::env::args().nth(2).filter(|p| p != "-") {
+        let k: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        for case in k["cases"].as_array().unwrap_or(&vec![]) {
+            let inputs = case["inputs"].as_array().unwrap();
+            let tx = Transaction::new(
+                0,
+                inputs
+                    .iter()
+                    .map(|i| TransactionInput {
+                        previous_outpoint: TransactionOutpoint {
+                            transaction_id: i["txId"].as_str().unwrap().parse().unwrap(),
+                            index: i["index"].as_u64().unwrap() as u32,
+                        },
+                        signature_script: hexed(&i["signatureScript"]),
+                        sequence: i["sequence"].as_u64().unwrap(),
+                        compute_commit: SigopCount(i["sigOps"].as_u64().unwrap() as u8).into(),
+                    })
+                    .collect(),
+                case["outputs"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|o| TransactionOutput {
+                        value: o["value"].as_u64().unwrap(),
+                        script_public_key: ScriptPublicKey::from_vec(0, hexed(&o["script"])),
+                        covenant: None,
+                    })
+                    .collect(),
+                0,
+                Default::default(),
+                0,
+                hexed(&case["payload"]),
+            );
+            assert_eq!(tx.id().to_string(), case["id"].as_str().unwrap(), "transaction id");
+            let entries = inputs
+                .iter()
+                .map(|i| UtxoEntry::new(i["amount"].as_u64().unwrap(), ScriptPublicKey::from_vec(0, hexed(&i["script"])), 1, false, None))
+                .collect();
+            check(&format!("K: {}", case["name"].as_str().unwrap()), true, run(&tx, entries));
+        }
+    }
+
+    let vault = p2sh(&rule);
+    assert_ne!(vault, next, "the next rule is another address");
+    let friend = pay_to(0x44);
+    let thief_spk = pay_to_key(&thief.x_only_public_key().0.serialize());
+    let to = |script: &[u8]| blake(&versioned(script));
+    let hold_for = |recipient: &[u8; 32]| [&hold_head[..], &recipient[..], &hold_tail[..]].concat();
+    let friend_hash = to(&friend);
+    let hold_redeem = hold_for(&friend_hash);
+    let hold = p2sh(&hold_redeem);
+    let coin = |kas: u64| Coin { amount: kas * KAS, script: vault.clone(), sequence: 0 };
+    let start = Entry::Start(friend_hash);
+    let fee = 1_000_000;
+
+    // starting a withdrawal: the owner's key, into a hold or to the next rule
+    let s = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, start, &rule, coins, outputs);
+    check("start, with the rest to the next rule", true, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, next.clone())]));
+    check("start, everything", true, s(&owner, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
+    check("start, the most fee", true, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - MAX_FEE, next.clone())]));
+    for n in 2..=8 {
+        let coins: Vec<Coin> = (0..n).map(|_| coin(10)).collect();
+        check(&format!("start, {n} coins"), true, s(&owner, &coins, &[(5 * KAS, hold.clone()), ((10 * n - 5) * KAS - fee, next.clone())]));
+        check(&format!("{n} coins moved to the next rule"), true, s(&owner, &coins, &[(10 * n * KAS - fee, next.clone())]));
+    }
+    let nine: Vec<Coin> = (0..9).map(|_| coin(10)).collect();
+    check("start, 9 coins", false, s(&owner, &nine, &[(5 * KAS, hold.clone()), (85 * KAS - fee, next.clone())]));
+    check("straight to the thief", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, thief_spk.clone())]));
+    check("straight to the one it's for", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, friend.clone())]));
+    check("straight to the Safe Address", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
+    check("the rest to the thief", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, thief_spk.clone())]));
+    check("the rest back to the key that was shown", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, vault.clone())]));
+    check("moved, part to the thief", false, s(&owner, &[coin(100)], &[(30 * KAS, next.clone()), (70 * KAS - fee, thief_spk.clone())]));
+    check("moved to itself", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, vault.clone())]));
+    check("a third output", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (30 * KAS, next.clone()), (40 * KAS - fee, thief_spk.clone())]));
+    check("two holds", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, hold.clone())]));
+    check("the rest burned as a fee", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone())]));
+    check("a sompi too much fee", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - MAX_FEE - 1, next.clone())]));
+    check("moved, burned as a fee", false, s(&owner, &[coin(100)], &[(100 * KAS - MAX_FEE - 1, next.clone())]));
+    check("two coins, one burned", false, s(&owner, &[coin(50), coin(50)], &[(50 * KAS - fee, hold.clone())]));
+    check("to a hold for someone else than it says", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, p2sh(&hold_for(&to(&thief_spk))))]));
+    let changed = |from: &[u8], to: &[u8]| -> Vec<u8> {
+        let at = hold_redeem.windows(from.len()).position(|w| w == from).expect("in the hold's script");
+        p2sh(&[&hold_redeem[..at], to, &hold_redeem[at + from.len()..]].concat())
+    };
+    let wait = WAIT.to_le_bytes();
+    let wait = push(&wait[..wait.iter().rposition(|b| *b != 0).map_or(0, |at| at + 1)]);
+    check("to a hold with no wait", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, changed(&wait, &[0x51]))]));
+    check("to a hold that cancels to the thief", false,
+          s(&owner, &[coin(100)], &[(100 * KAS - fee, changed(&versioned(&safe), &versioned(&thief_spk)))]));
+    check("to a hold the owner's key can cancel", false,
+          s(&owner, &[coin(100)], &[(100 * KAS - fee, changed(&recovery_hash, &blake(&owner_x)))]));
+    check("to a hold the thief can cancel", false,
+          s(&owner, &[coin(100)], &[(100 * KAS - fee, changed(&recovery_hash, &blake(&thief.x_only_public_key().0.serialize())))]));
+    check("a coin of the thief's beside it", true, s(&owner, &[coin(100), coin(1)], &[(30 * KAS, hold.clone()), (71 * KAS - fee, next.clone())]));
+    check("start, the thief's key", false, s(&thief, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
+    check("start, the recovery key", false, s(&recovery, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
+    // the most someone with the owner's key (the account's words leaked) can do: a hold of their own, which the recovery
+    // key cancels, to the Safe Address
+    let theirs = hold_for(&to(&thief_spk));
+    check("a hold for the thief, with the owner's key", true,
+          attempt(&tags, &owner, Entry::Start(to(&thief_spk)), &rule, &[coin(100)], &[(100 * KAS - fee, p2sh(&theirs))]));
+    let their_coin = |sequence| Coin { amount: 100 * KAS, script: p2sh(&theirs), sequence };
+    check("which the recovery key cancels", true, attempt(&tags, &recovery, Entry::Cancel, &theirs, &[their_coin(0)], &[(100 * KAS - fee, safe.clone())]));
+    check("which can't leave early", false, attempt(&tags, &owner, Entry::Send, &theirs, &[their_coin(WAIT - 1)], &[(100 * KAS - fee, thief_spk.clone())]));
+    check("which the owner's key can't cancel", false, attempt(&tags, &owner, Entry::Cancel, &theirs, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())]));
+
+    // the recovery key on the vault: everything to the Safe Address, at any time
+    let r = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Recover, &rule, coins, outputs);
+    check("recover, everything to the Safe Address", true, r(&recovery, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
+    check("recover, the most fee", true, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_FEE, safe.clone())]));
+    for n in 2..=8 {
+        let coins: Vec<Coin> = (0..n).map(|_| coin(10)).collect();
+        check(&format!("recover, {n} coins"), true, r(&recovery, &coins, &[(10 * n * KAS - fee, safe.clone())]));
+    }
+    check("recover, 9 coins", false, r(&recovery, &nine, &[(90 * KAS - fee, safe.clone())]));
+    check("recover, the owner's key", false, r(&owner, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
+    check("recover, the thief's key", false, r(&thief, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
+    check("recover, to the thief", false, r(&recovery, &[coin(100)], &[(100 * KAS - fee, thief_spk.clone())]));
+    check("recover, to the next rule", false, r(&recovery, &[coin(100)], &[(100 * KAS - fee, next.clone())]));
+    // a quantum computer that worked the recovery key out from a cancel it saw: it can only push Kaspa to the Safe Address,
+    // whose own key is another, hidden behind a hash
+    check("recover, to the recovery key's own address", false, r(&recovery, &[coin(100)], &[(100 * KAS - fee, recovery_own.clone())]));
+    check("recover, part to the thief", false, r(&recovery, &[coin(100)], &[(60 * KAS, safe.clone()), (40 * KAS - fee, thief_spk.clone())]));
+    check("recover, burned as a fee", false, r(&recovery, &[coin(100)], &[(100 * KAS - MAX_FEE - 1, safe.clone())]));
+    check("recover, two coins, one burned", false, r(&recovery, &[coin(50), coin(50)], &[(50 * KAS - fee, safe.clone())]));
+    // someone else's key that hashes differently but signs: still refused
+    let wrong_key = attempt(&tags, &stranger, Entry::Recover, &rule, &[coin(100)], &[(100 * KAS - fee, safe.clone())]);
+    check("recover, a stranger's key", false, wrong_key);
+
+    // on hold
+    let held = |kas: u64, sequence: u64| Coin { amount: kas * KAS, script: hold.clone(), sequence };
+    let h = |key: &secp256k1::Keypair, entry: Entry, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, entry, &hold_redeem, coins, outputs);
+    check("send, after the wait", true, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, by anyone", true, h(&stranger, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, later", true, h(&recovery, Entry::Send, &[held(30, WAIT + 500_000)], &[(30 * KAS - MAX_FEE, friend.clone())]));
+    check("send, one too soon", false, h(&recovery, Entry::Send, &[held(30, WAIT - 1)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, no sequence", false, h(&recovery, Entry::Send, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the sequence turned off", false, h(&recovery, Entry::Send, &[held(30, u64::MAX)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the sequence turned off but long enough", false, h(&recovery, Entry::Send, &[held(30, (1 << 63) | WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, past what's counted", false, h(&recovery, Entry::Send, &[held(30, 1 << 32)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, to the thief", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("send, part to the thief", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(1 * KAS, friend.clone()), (29 * KAS - fee, thief_spk.clone())]));
+    check("send, burned as a fee", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - MAX_FEE - 1, friend.clone())]));
+    check("send, two paying once", false, h(&recovery, Entry::Send, &[held(30, WAIT), held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("cancel, at once", true, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel, after the wait too", true, h(&recovery, Entry::Cancel, &[held(30, WAIT)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel, the owner's key", false, h(&owner, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel, the thief's key", false, h(&thief, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel, to the vault it came from", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, vault.clone())]));
+    check("cancel, to the next rule", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, next.clone())]));
+    check("cancel, to the thief", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("cancel, to the recovery key's own address", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, recovery_own.clone())]));
+    check("cancel, the Safe Address's own key", false, h(&safe_key, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel, to the one it was for", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
+    check("cancel, burned as a fee", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - MAX_FEE - 1, safe.clone())]));
+    check("cancel, part to the thief", false, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(1 * KAS, safe.clone()), (29 * KAS - fee, thief_spk.clone())]));
+    check("cancel, two coming back as one", false, h(&recovery, Entry::Cancel, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    // the hold's other entry with the vault's tag, and the vault's with the hold's: nothing passes
+    check("recover on a hold", false, h(&recovery, Entry::Recover, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
+    check("cancel on the vault", false, attempt(&tags, &recovery, Entry::Cancel, &rule, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
+    check("send on the vault, after a day", false, attempt(&tags, &recovery, Entry::Send, &rule, &[Coin { amount: 100 * KAS, script: vault.clone(), sequence: WAIT }], &[(100 * KAS - fee, friend.clone())]));
+
+    println!("{} of {count} as they should be", count - failed);
+    std::process::exit(if failed == 0 { 0 } else { 1 });
+}

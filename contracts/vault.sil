@@ -1,0 +1,60 @@
+// K: Vault (Wallet > Covenants), replacing Waiting Period (owner, 2026-12-14).
+//
+// Kaspa in a vault can't be sent straight to anyone. `start` puts some of it on hold (vault_hold.sil) for the address
+// picked; whatever isn't sent goes to `next`, the same vault with the next key, which nobody has seen yet. `recover`
+// takes all of it to `safe` at any time, and only the recovery key can: a separate Recovery Phrase, never the account's
+// words, so a leaked key or a stolen phone can start a withdrawal but never finish one before the recovery key cancels
+// it, and can never stop the recovery key.
+//
+// The vault's rules are a chain made beforehand, each naming the one after it, so a key a spend has shown (or that a
+// quantum computer works out from it) can't send anything anywhere but into a hold the recovery key can cancel.
+//
+// `holdHead` and `holdTail` are the hold's script around who it's for. Its other values are already in them: the
+// recovery key's hash, `safe`, and the wait.
+
+pragma silverscript ^0.1.0;
+
+contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[] holdHead, byte[] holdTail) {
+    // the most a spend may leave to the miners, in sompi: without it whoever has a key could burn it all
+    int constant MAX_FEE = 10000000;
+    int constant MAX_COINS = 8;
+
+    entry start(byte[32] recipient, sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+
+        // on hold for someone, or all of it to the next rule
+        byte[] hold = holdHead + byte[](recipient) + holdTail;
+        byte[] first = tx.outputs[0].scriptPubKey;
+        require(first == byte[](new ScriptPubKeyP2SHFromRedeemScript(hold)) || first == byte[](next));
+
+        int kept = tx.outputs[0].value;
+        require(tx.outputs.length <= 2);
+        if (tx.outputs.length == 2) {
+            require(tx.outputs[1].scriptPubKey == byte[](next));
+            kept = kept + tx.outputs[1].value;
+        }
+
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(kept >= total - MAX_FEE);
+    }
+
+    entry recover(pubkey key, sig keySig) {
+        require(blake2b(byte[](key)) == recoveryKey);
+        require(checkSig(keySig, key));
+
+        // everything, to the Safe Address only
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](safe));
+
+        int total = 0;
+        require(tx.inputs.length <= MAX_COINS);
+        for (i, 0, tx.inputs.length, MAX_COINS) {
+            total = total + tx.inputs[i].value;
+        }
+        require(tx.outputs[0].value >= total - MAX_FEE);
+    }
+}

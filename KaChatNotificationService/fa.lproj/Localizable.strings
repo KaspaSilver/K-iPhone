@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "کاسپای باقی‌مانده منتقل شد";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS به یک نشانی تازهٔ محافظت‌شده در برابر کوانتوم رفت.";
 "Received %@ on %@" = "%@ در %@ دریافت شد";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "برداشت از گاوصندوق آغاز شد";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa در حال خروج از گاوصندوق شماست. شما نبودید؟ با عبارت بازیابی در Wallet > Covenants لغوش کنید.";

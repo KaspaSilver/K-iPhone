@@ -1082,6 +1082,9 @@ extension ChatService {
             AppLog.log("[ChatService] No wallet for push payment")
             return false
         }
+        // a Posts tip is filed as one, and never becomes a chat row (owner, 2026-12-14)
+        let tipPayload = payload ?? mempoolEntry?.payload ?? prefetchedTransaction?.payload
+        if let tipPayload { noteTipReceived(txId: txId, payload: tipPayload) }
 
         if await findLocalMessage(txId: txId) != nil {
             AppLog.log("[ChatService] Push payment already exists: %@", txId)

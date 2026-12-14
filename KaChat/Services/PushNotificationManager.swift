@@ -590,6 +590,7 @@ final class PushNotificationManager: ObservableObject {
             watchOnlyAddresses: collectWatchOnlyAddresses(),
             giftAddresses: collectGiftAddresses(),
             giftRequestPots: collectGiftRequestPots(),
+            vaultAddresses: collectVaultAddresses(),
             auth: auth
         )
 
@@ -918,6 +919,7 @@ final class PushNotificationManager: ObservableObject {
             watchOnlyAddresses: collectWatchOnlyAddresses(),
             giftAddresses: collectGiftAddresses(),
             giftRequestPots: collectGiftRequestPots(),
+            vaultAddresses: collectVaultAddresses(),
             auth: auth
         )
 
@@ -1063,9 +1065,10 @@ final class PushNotificationManager: ObservableObject {
         let watchOnly = collectWatchOnlyAddresses().joined(separator: "+")
         let gifts = collectGiftAddresses().joined(separator: "+")
         let pots = collectGiftRequestPots().joined(separator: "+")
+        let vaults = collectVaultAddresses().joined(separator: "+")
         return (addrs + ["|"] + groupIds + ["|"] + aliasList + ["|", primary] + ["|", apnsEnvironment] + ["|", silentGroups]
                 + ["|"] + publicChatChannels + ["|"] + hiddenPublicChat + ["|", kapostsKey, kaPostsKinds, watchAuthors, hiddenAuthors]
-                + ["|", Self.appMarker, watchOnly] + ["|", gifts] + ["|", pots]).joined(separator: ",")
+                + ["|", Self.appMarker, watchOnly] + ["|", gifts] + ["|", pots] + ["|", vaults]).joined(separator: ",")
     }
 
     /// Whether there's anything for the push service to send this device: chats, groups, the
@@ -1074,7 +1077,7 @@ final class PushNotificationManager: ObservableObject {
     private func hasAnythingToWatch(watchedAddresses: [String], watchedGroupIds: [String]) -> Bool {
         !watchedAddresses.isEmpty || !watchedGroupIds.isEmpty
             || !collectWatchOnlyAddresses().isEmpty || collectPrimaryAddress() != nil || !collectGiftAddresses().isEmpty
-            || !collectGiftRequestPots().isEmpty
+            || !collectGiftRequestPots().isEmpty || !collectVaultAddresses().isEmpty
     }
 
     /// The registration's `app` field: K takes every kind of push (docs/K_ALL_IN_ONE_PUSH.md).
@@ -1089,6 +1092,11 @@ final class PushNotificationManager: ObservableObject {
     /// request while K is closed (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
     private func collectGiftRequestPots() -> [String] {
         GiftRequestManager.registeredPot().map { [$0] } ?? []
+    }
+
+    /// The vault addresses a withdrawal would be spent from (`vault_addresses`).
+    private func collectVaultAddresses() -> [String] {
+        WaitingPeriodManager.shared.pushAddresses()
     }
 
     /// The addresses whose Received KAS pushes this device wants (`watch_only_addresses`).
@@ -2724,6 +2732,10 @@ struct PushRegistrationRequest: Codable {
     /// This account's gift request pot (owner, 2026-12-05): a `gift_request` push for each request
     /// (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
     let giftRequestPots: [String]
+    /// This account's vault addresses a withdrawal would be spent from (owner, 2026-12-14): a `vault_spent` push the
+    /// moment one is spent, so a withdrawal nobody started here is seen while it can still be cancelled
+    /// (kachat-indexer docs/VAULT_SPENT_PUSH.md). K also checks every time it opens.
+    let vaultAddresses: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2750,6 +2762,7 @@ struct PushRegistrationRequest: Codable {
         case watchOnlyAddresses = "watch_only_addresses"
         case giftAddresses = "gift_addresses"
         case giftRequestPots = "gift_request_pots"
+        case vaultAddresses = "vault_addresses"
         case auth
     }
 }
@@ -2797,6 +2810,10 @@ struct PushUpdateRequest: Codable {
     /// This account's gift request pot (owner, 2026-12-05): a `gift_request` push for each request
     /// (kachat-indexer docs/GIFT_REQUEST_PUSH.md).
     let giftRequestPots: [String]
+    /// This account's vault addresses a withdrawal would be spent from (owner, 2026-12-14): a `vault_spent` push the
+    /// moment one is spent, so a withdrawal nobody started here is seen while it can still be cancelled
+    /// (kachat-indexer docs/VAULT_SPENT_PUSH.md). K also checks every time it opens.
+    let vaultAddresses: [String]
     let auth: PushAuthRequest?
 
     enum CodingKeys: String, CodingKey {
@@ -2822,6 +2839,7 @@ struct PushUpdateRequest: Codable {
         case watchOnlyAddresses = "watch_only_addresses"
         case giftAddresses = "gift_addresses"
         case giftRequestPots = "gift_request_pots"
+        case vaultAddresses = "vault_addresses"
         case auth
     }
 }

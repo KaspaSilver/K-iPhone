@@ -101,6 +101,8 @@ struct MainTabView: View {
         // a Kasshi link tapped in K: Kasshi on that page, its X back to where it was tapped (owner, 2026-12-10)
         .modifier(KasshiLinkRoutes(open: openKasshiLink, closeFromLink: closeKasshiFromLink))
         .modifier(ProfileHoldReinstall(selectedTab: selectedTab))
+        // a toast any piece can show over the tabs (the balance's Chatting Address copy)
+        .modifier(AppToastHost())
         // a .kachat registration in flight: its progress half sheet, back up after a relaunch
         // (as KaPay has it; `KachatNamesActions.resume` sets it on activation)
         .modifier(KachatRegistrationPresenter())

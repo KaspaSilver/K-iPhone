@@ -323,6 +323,15 @@ extension ChatService {
         return (fields[0], fields[2], fields[3], fields[4])
     }
 
+    /// A payment (received, or sent from another device) whose payload (hex, or its text root intact) is a Posts tip: filed
+    /// in `KaPostTipLedger`, so `addMessageToConversation` files it in Your Address (owner, 2026-12-14).
+    func noteTipReceived(txId: String, payload: String) {
+        guard !payload.isEmpty else { return }
+        let data: Data? = payload.hasPrefix(Self.tipPrefix) ? Data(payload.utf8) : Self.hexStringToData(payload)
+        guard let data, let parts = Self.tipParts(data) else { return }
+        KaPostTipLedger.shared.record(txId: txId, postId: parts.postId)
+    }
+
     /// The sealed payment record inside a tip, as bytes.
     nonisolated static func tipSealedBytes(_ payloadData: Data) -> Data? {
         guard let parts = tipParts(payloadData) else { return nil }

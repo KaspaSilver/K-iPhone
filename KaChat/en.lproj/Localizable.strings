@@ -4086,3 +4086,59 @@
 "A fresh quantum-resistant address, for Kaspa only." = "A fresh quantum-resistant address, for Kaspa only.";
 "A fresh regular address, for kUSDT and Kaspa." = "A fresh regular address, for kUSDT and Kaspa.";
 "Receive kUSDT" = "Receive kUSDT";
+
+/* Request Payment: Any Amount (owner, 2026-12-14) */
+"Any Amount" = "Any Amount";
+"Exact Amount" = "Exact Amount";
+"Whoever pays picks the amount." = "Whoever pays picks the amount.";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault" = "Vault";
+"Create a Vault" = "Create a Vault";
+"A Vault for Your Kaspa" = "A Vault for Your Kaspa";
+"Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week.";
+"Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address.";
+"Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words.";
+"If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them." = "If someone gets your account's words or your phone, they still can't get your Kaspa out before you stop them.";
+"Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can." = "Lose your Recovery Phrase and you can still take your Kaspa out, through the wait. Lose both phrases and nobody can.";
+"Recovery Phrase" = "Recovery Phrase";
+"Write Down Your Recovery Phrase" = "Write Down Your Recovery Phrase";
+"These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words." = "These 12 words cancel withdrawals and sweep your vault. K doesn't keep them. Write them down and keep them apart from your account's words.";
+"Check Your Recovery Phrase" = "Check Your Recovery Phrase";
+"Word #%lld" = "Word #%lld";
+"That's not the word. Look at what you wrote down." = "That's not the word. Look at what you wrote down.";
+"Saving your vault…" = "Saving your vault…";
+"Enter Your Recovery Phrase" = "Enter Your Recovery Phrase";
+"Type the 12 words of your vault's Recovery Phrase." = "Type the 12 words of your vault's Recovery Phrase.";
+"That Recovery Phrase isn't this vault's." = "That Recovery Phrase isn't this vault's.";
+"Sweep to Safe Address" = "Sweep to Safe Address";
+"Swept %@ to your Safe Address." = "Swept %@ to your Safe Address.";
+"%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase." = "%1$@ goes to your Safe Address and never reaches %2$@. You'll need your Recovery Phrase.";
+"Sweep Everything to Your Safe Address?" = "Sweep Everything to Your Safe Address?";
+"Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked." = "Every withdrawal on hold is cancelled and everything in the vault goes to your Safe Address. Do this if your account's words may have leaked.";
+"Safe Address" = "Safe Address";
+"Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it." = "Only your Recovery Phrase can move Kaspa from here. Import it into any Kaspa wallet to use it.";
+"Sweep" = "Sweep";
+"How long should every withdrawal wait?" = "How long should every withdrawal wait?";
+
+/* Vault: the quantum-resistant Safe Address (owner, 2026-12-14) */
+"Cancelled. Now in your Safe Address." = "Cancelled. Now in your Safe Address.";
+"Move from Safe Address" = "Move from Safe Address";
+"Where should it go?" = "Where should it go?";
+"Moved from your Safe Address." = "Moved from your Safe Address.";
+"Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends." = "Only your Recovery Phrase can move Kaspa from here. It's a quantum-resistant address: its key stays hidden until it spends.";
+
+/* The top balance tapped (owner, 2026-12-14) */
+"Chatting Address copied %@" = "Chatting Address copied %@";
+"Chatting Address copied" = "Chatting Address copied";
+
+/* The vault's wait wheel (owner, 2026-12-14) */
+"A wait is at least 10 minutes." = "A wait is at least 10 minutes.";
+"A wait is at most 30 days." = "A wait is at most 30 days.";
+"You already have a vault with this wait." = "You already have a vault with this wait.";
+
+/* The Vaults screen (owner, 2026-12-14) */
+"Vaults" = "Vaults";
+"Add Vault" = "Add Vault";
+"Vault Details" = "Vault Details";
+"What is a vault?" = "What is a vault?";

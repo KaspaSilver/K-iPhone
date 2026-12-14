@@ -661,7 +661,7 @@ struct SendContinueButton: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
-        .background(.bar)
+        // no bar behind it: the button sits clean on the screen (owner, 2026-12-14)
     }
 
     private var mainRow: some View {

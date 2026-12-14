@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "Đã chuyển Kaspa còn lại";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS đã chuyển đến một địa chỉ mới được bảo vệ lượng tử.";
 "Received %@ on %@" = "Đã nhận %@ vào %@";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "Đã bắt đầu rút khỏi két sắt";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa đang rời két sắt của bạn. Không phải bạn? Hủy bằng cụm từ khôi phục trong Wallet > Covenants.";

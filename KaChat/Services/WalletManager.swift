@@ -1028,6 +1028,7 @@ final class WalletManager: ObservableObject {
                 // not kept in memory to be written back (audit 2026-12-04 M23)
                 Self.resetCovenants()
                 WaitingPeriodManager.removeAllData(forWalletAddress: variant)
+                VaultRecovery.removeAllData(forWalletAddress: variant)
                 PortfolioLedgerStore.clearAllLocalData(walletAddress: variant.lowercased())
                 // Scheduled KaPosts: their signed transactions and text, and their reminders.
                 KaPostsScheduledStore.shared.removeAll(forWallet: variant)

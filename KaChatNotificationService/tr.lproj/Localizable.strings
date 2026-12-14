@@ -65,3 +65,7 @@
 "Leftover Kaspa Moved" = "Kalan Kaspa Taşındı";
 "%@ KAS went to a fresh quantum-protected address." = "%@ KAS yeni bir kuantuma karşı korumalı adrese gitti.";
 "Received %@ on %@" = "%2$@ adresine %1$@ geldi";
+
+/* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
+"Vault Withdrawal Started" = "Kasadan Çekim Başladı";
+"Kaspa is leaving your vault. Not you? Cancel it with your Recovery Phrase in Wallet > Covenants." = "Kaspa kasandan çıkıyor. Sen değil misin? Wallet > Covenants'ta Kurtarma İfadenle iptal et.";

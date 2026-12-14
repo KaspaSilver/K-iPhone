@@ -3426,6 +3426,8 @@ extension ChatService {
             )
             clearNoInputRetryState(for: activePendingTxId)
             saveMessages()
+            // a tip goes to Your Address, never the chat with the poster (owner, 2026-12-14)
+            if tip != nil, tipPayload != nil { moveSentTipToOwnChat(txId: txId, contactAddress: contact.address) }
             if !fromChattingAddress {
                 // a spend reveals the key for good: the shield comes off (KIP-22)
                 if let spendingIndex = sourceSpendingIndex, WalletManager.isQuantumIndex(spendingIndex) {
@@ -3457,6 +3459,10 @@ extension ChatService {
                 )
                 clearNoInputRetryState(for: activePendingTxId)
                 saveMessages()
+                if let tip {
+                    KaPostTipLedger.shared.record(txId: acceptedTxId, postId: tip.postId)
+                    moveSentTipToOwnChat(txId: acceptedTxId, contactAddress: contact.address)
+                }
                 if !fromChattingAddress, let spendingIndex = sourceSpendingIndex, WalletManager.isQuantumIndex(spendingIndex) {
                     WalletManager.shared.markQuantumAddressSpent(sourceAddress, owner: wallet.publicAddress)
                 }

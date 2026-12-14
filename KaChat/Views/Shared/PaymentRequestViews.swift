@@ -27,6 +27,8 @@ struct CreatePaymentRequestView: View {
     @State private var nextFreshAddress: String?
     @State private var chosenAddress: String?
     @State private var amountInput = ""
+    /// Any Amount: no amount in the request, whoever pays picks it (owner, 2026-12-14).
+    @State private var anyAmount = false
     @State private var memo = ""
     @State private var copied = false
     @State private var isWorking = false
@@ -49,7 +51,7 @@ struct CreatePaymentRequestView: View {
 
     /// Ready to hand out: an amount, and an address (or a fresh one to be made).
     private var canMake: Bool {
-        amountSompi != nil && (destination == .fresh || chosenAddress != nil)
+        (anyAmount || amountSompi != nil) && (destination == .fresh || chosenAddress != nil)
     }
 
     /// Like a send, in steps: where to be paid, how much (on the app's keypad), then the review
@@ -80,6 +82,7 @@ struct CreatePaymentRequestView: View {
             .ignoresKeyboardWhileSliding(stepSlide)
             .toolbar(.hidden, for: .navigationBar)
             .onChange(of: amountInput) { _ in copied = false }
+            .onChange(of: anyAmount) { _ in copied = false }
             .onChange(of: memo) { _ in copied = false }
             .onChange(of: destination) { _ in copied = false }
             .onChange(of: chosenAddress) { _ in copied = false }
@@ -172,7 +175,7 @@ struct CreatePaymentRequestView: View {
 
     private var amountStep: some View {
         SendStepScreen(title: Text("Request Payment"), onBack: { go(to: .destination) }, onCancel: { dismiss() },
-                       continueTitle: "Review", canContinue: amountSompi != nil) {
+                       continueTitle: "Review", canContinue: anyAmount || amountSompi != nil) {
             go(to: .review)
         } content: {
             VStack(spacing: 0) {
@@ -187,15 +190,34 @@ struct CreatePaymentRequestView: View {
                             }
                         }
                     }
+                    // an exact amount on the keypad, or Any Amount: whoever pays picks it (owner, 2026-12-14)
+                    HStack(spacing: 10) {
+                        SelectablePill(title: "Exact Amount", selected: !anyAmount) { anyAmount = false }
+                        SelectablePill(title: "Any Amount", selected: anyAmount) { anyAmount = true }
+                    }
+                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
-                KaspaKeypadAmountEntry(
-                    fiatAmountState: fiatAmountState,
-                    onAmountChange: { amountInput = $0 },
-                    showsMax: false,
-                    onMax: {}
-                )
+                if anyAmount {
+                    VStack(spacing: 8) {
+                        Text("Any Amount")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                        Text("Whoever pays picks the amount.")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    KaspaKeypadAmountEntry(
+                        fiatAmountState: fiatAmountState,
+                        onAmountChange: { amountInput = $0 },
+                        showsMax: false,
+                        onMax: {}
+                    )
+                }
             }
         }
     }
@@ -217,7 +239,15 @@ struct CreatePaymentRequestView: View {
                         Text("You're requesting")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
-                        if let amountSompi {
+                        if anyAmount {
+                            Text("Any Amount")
+                                .font(.system(size: 40, weight: .bold, design: .rounded))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            Text("Whoever pays picks the amount.")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        } else if let amountSompi {
                             Text(verbatim: "\(KaspaUnit.plain(amountSompi)) \(KaspaUnit.symbol)")
                                 .font(.system(size: 40, weight: .bold, design: .rounded))
                                 .monospacedDigit()
@@ -301,7 +331,7 @@ struct CreatePaymentRequestView: View {
     /// even when it's paid to a spending address, which has no identity). A fresh address is
     /// reserved here, the first time it's needed.
     private func makeRequest() async -> PaymentRequest? {
-        guard let sompi = amountSompi else { return nil }
+        guard let sompi = anyAmount ? 0 : amountSompi else { return nil }
         let address: String
         switch destination {
         case .fresh:
@@ -387,7 +417,7 @@ private struct PaymentRequestQRSheet: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 4) {
-                        Text(verbatim: "\(KaspaUnit.plain(request.amountSompi)) \(KaspaUnit.symbol)")
+                        Text(verbatim: request.amountLabel)
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .monospacedDigit()
                             .lineLimit(1)
@@ -489,7 +519,7 @@ struct PaymentRequestSummary: View {
                 .font(.caption.weight(.semibold))
                 .foregroundColor(.accentColor)
                 .textCase(.uppercase)
-            Text(verbatim: "\(request.amountText) \(KaspaUnit.symbol)")
+            Text(verbatim: request.amountLabel)
                 .font(.headline)
             // above the memo, which is whatever its maker typed
             if request.creator == nil {
@@ -593,7 +623,7 @@ struct ComposerPaymentRequestPreview: View {
                     .font(.caption2.weight(.semibold))
                     .foregroundColor(.accentColor)
                     .textCase(.uppercase)
-                Text(verbatim: "\(request.amountText) \(KaspaUnit.symbol)")
+                Text(verbatim: request.amountLabel)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(.primary)
                     .lineLimit(1)
@@ -640,7 +670,7 @@ struct OwnPaymentRequestView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     VStack(spacing: 6) {
-                        Text(verbatim: "\(request.amountText) \(KaspaUnit.symbol)")
+                        Text(verbatim: request.amountLabel)
                             .font(.system(size: 40, weight: .bold, design: .rounded))
                             .multilineTextAlignment(.center)
                         if !request.memo.isEmpty {
@@ -711,7 +741,7 @@ struct KaPostPaymentRequestCard: View {
 
     private var fiatText: String? {
         let currency = settingsViewModel.settings.currency
-        guard let price = priceService.price(in: currency), price > 0 else { return nil }
+        guard !request.isAnyAmount, let price = priceService.price(in: currency), price > 0 else { return nil }
         return "\u{2248} " + formatFiatAmount(Double(request.amountSompi) / 100_000_000 * price, currency: currency)
     }
 
@@ -739,7 +769,7 @@ struct KaPostPaymentRequestCard: View {
                             .foregroundColor(.accentColor)
                             .textCase(.uppercase)
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(verbatim: "\(request.amountText) \(KaspaUnit.symbol)")
+                            Text(verbatim: request.amountLabel)
                                 .font(.system(.title2, design: .rounded).weight(.bold))
                                 .foregroundColor(.primary)
                                 .lineLimit(1)
