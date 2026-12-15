@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "Deslize para cima para fechar";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "Chave pública estendida";
+"The kpub, to watch this account in another wallet. It can't spend." = "O kpub, para acompanhar esta conta em outra carteira. Ele não pode gastar.";
+"Couldn't make this account's extended public key." = "Não foi possível criar a chave pública estendida desta conta.";
+"Other Addresses" = "Outros endereços";
+"The account other wallets open with your words. It holds your Chatting Address." = "A conta que outras carteiras abrem com suas palavras. Ela contém seu endereço de chat.";
+"Your regular addresses in Manage Addresses." = "Seus endereços comuns em Gerenciar endereços.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "Cole ou escaneie em outra carteira para acompanhar esses endereços lá. Ele não pode gastar.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Quem o tiver vê cada endereço, saldo e pagamento. Nunca o compartilhe junto com uma chave privada desta conta: juntos podem gastar tudo.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Endereços com proteção quântica não estão nele: um kpub mostraria as chaves que eles escondem.";
+"Unlock to view your extended public key" = "Desbloqueie para ver sua chave pública estendida";

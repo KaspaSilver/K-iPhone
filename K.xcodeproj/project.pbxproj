@@ -103,6 +103,7 @@
 		E81000192D4C00010000000D /* ChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000182D4C00010000000D /* ChatDetailView.swift */; };
 		E810001B2D4C00010000000E /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001A2D4C00010000000E /* ContactsView.swift */; };
 		E810001D2D4C00010000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001C2D4C00010000000F /* SettingsView.swift */; };
+		971CB999791B2378B2363339 /* AccountKpubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8600F753040074CF282B1BB3 /* AccountKpubView.swift */; };
 		NFCT0000000000000001 /* NFCCardBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = NFCT0000000000000002 /* NFCCardBackupView.swift */; };
 		E81000212D4C000100000011 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000202D4C000100000011 /* Models.swift */; };
 		E81000232D4C000100000012 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000222D4C000100000012 /* MainTabView.swift */; };
@@ -194,8 +195,10 @@
 		ABVW0000000000000001 /* AccountBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABVW0000000000000002 /* AccountBackupView.swift */; };
 		NFCT0000000000000005 /* NFCCardRestoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = NFCT0000000000000006 /* NFCCardRestoreView.swift */; };
 		WMSA00010001000100000001 /* WalletManager+SpendingAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */; };
+		638CC204FB580F4F1E4318E4 /* WalletManager+AccountKpub.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECFC4400ABF64230CDEA2A48 /* WalletManager+AccountKpub.swift */; };
 		PORTB72D1A36B406604A4E0A /* Base58.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF28275F65F6ECD47C84C /* Base58.swift */; };
 		PORTBBACC7CFDFABF7F4A582 /* KaspaExtendedPublicKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */; };
+		5D60560B52F0F9A6A7BA216D /* RIPEMD160.swift in Sources */ = {isa = PBXBuildFile; fileRef = A598497BD94474774B451466 /* RIPEMD160.swift */; };
 		PORTBF30B8868FB2ED94FD03 /* MarketPairService.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF2E4D68B2ED86A68B5BC /* MarketPairService.swift */; };
 		PORTB948DF6A6C0A7A665B00 /* PortfolioManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFBDB43F5D37ED05D74E5 /* PortfolioManager.swift */; };
 		PORTBC8F37D3322B7E034A18 /* PortfolioLedgerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFA9D37592F3677B6F4F7 /* PortfolioLedgerStore.swift */; };
@@ -447,6 +450,7 @@
 		E81000182D4C00010000000D /* ChatDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChatDetailView.swift; sourceTree = "<group>"; };
 		E810001A2D4C00010000000E /* ContactsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsView.swift; sourceTree = "<group>"; };
 		E810001C2D4C00010000000F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		8600F753040074CF282B1BB3 /* AccountKpubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountKpubView.swift; sourceTree = "<group>"; };
 		NFCT0000000000000002 /* NFCCardBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCCardBackupView.swift; sourceTree = "<group>"; };
 		E81000202D4C000100000011 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		E81000222D4C000100000012 /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
@@ -572,8 +576,10 @@
 		ABVW0000000000000002 /* AccountBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountBackupView.swift; sourceTree = "<group>"; };
 		NFCT0000000000000006 /* NFCCardRestoreView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCCardRestoreView.swift; sourceTree = "<group>"; };
 		WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletManager+SpendingAddresses.swift"; sourceTree = "<group>"; };
+		ECFC4400ABF64230CDEA2A48 /* WalletManager+AccountKpub.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalletManager+AccountKpub.swift"; sourceTree = "<group>"; };
 		PORTF28275F65F6ECD47C84C /* Base58.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Base58.swift; sourceTree = "<group>"; };
 		PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KaspaExtendedPublicKey.swift; sourceTree = "<group>"; };
+		A598497BD94474774B451466 /* RIPEMD160.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RIPEMD160.swift; sourceTree = "<group>"; };
 		PORTF2E4D68B2ED86A68B5BC /* MarketPairService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketPairService.swift; sourceTree = "<group>"; };
 		PORTFBDB43F5D37ED05D74E5 /* PortfolioManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioManager.swift; sourceTree = "<group>"; };
 		PORTFA9D37592F3677B6F4F7 /* PortfolioLedgerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioLedgerStore.swift; sourceTree = "<group>"; };
@@ -924,6 +930,7 @@
 				E81000062D4C000100000004 /* WalletManager.swift */,
 				KSWL0001A00000000000001 /* KaChatSiteWallet.swift */,
 				WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */,
+				ECFC4400ABF64230CDEA2A48 /* WalletManager+AccountKpub.swift */,
 				E81000082D4C000100000005 /* KeychainService.swift */,
 				E810000A2D4C000100000006 /* KaChatAPIClient.swift */,
 				E810000C2D4C000100000007 /* ContactsManager.swift */,
@@ -1016,6 +1023,7 @@
 				MSF0000000000000000000A1 /* MultisigGroup.swift */,
 				CSTOF841595F7FAE28D5E3AB /* ByteModeQRCode.swift */,
 				PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */,
+				A598497BD94474774B451466 /* RIPEMD160.swift */,
 				PORTF28275F65F6ECD47C84C /* Base58.swift */,
 				E810002E2D4C000100000018 /* CryptoUtils.swift */,
 				KBUY0001A00000000000001 /* EthereumCrypto.swift */,
@@ -1128,6 +1136,7 @@
 			isa = PBXGroup;
 			children = (
 				E810001C2D4C00010000000F /* SettingsView.swift */,
+				8600F753040074CF282B1BB3 /* AccountKpubView.swift */,
 				NFCT0000000000000002 /* NFCCardBackupView.swift */,
 				OSL0001A000000000000001 /* OpenSourceLicensesView.swift */,
 			);
@@ -1692,6 +1701,7 @@
 				PORTB948DF6A6C0A7A665B00 /* PortfolioManager.swift in Sources */,
 				PORTBF30B8868FB2ED94FD03 /* MarketPairService.swift in Sources */,
 				PORTBBACC7CFDFABF7F4A582 /* KaspaExtendedPublicKey.swift in Sources */,
+				5D60560B52F0F9A6A7BA216D /* RIPEMD160.swift in Sources */,
 				PORTB72D1A36B406604A4E0A /* Base58.swift in Sources */,
 				E81000012D4C000100000001 /* KaChatApp.swift in Sources */,
 				E81000032D4C000100000002 /* ContentView.swift in Sources */,
@@ -1699,6 +1709,7 @@
 				E81000072D4C000100000004 /* WalletManager.swift in Sources */,
 				KSWL0001B00000000000001 /* KaChatSiteWallet.swift in Sources */,
 				WMSA00010001000100000001 /* WalletManager+SpendingAddresses.swift in Sources */,
+				638CC204FB580F4F1E4318E4 /* WalletManager+AccountKpub.swift in Sources */,
 				E81000092D4C000100000005 /* KeychainService.swift in Sources */,
 				E810000B2D4C000100000006 /* KaChatAPIClient.swift in Sources */,
 				E810000D2D4C000100000007 /* ContactsManager.swift in Sources */,
@@ -1755,6 +1766,7 @@
 				NC0002B0000000000000001 /* NextcloudPickerView.swift in Sources */,
 				CAMV0000000000000001 /* CameraCaptureView.swift in Sources */,
 				E810001D2D4C00010000000F /* SettingsView.swift in Sources */,
+				971CB999791B2378B2363339 /* AccountKpubView.swift in Sources */,
 				NFCT0000000000000001 /* NFCCardBackupView.swift in Sources */,
 				E8F100122D4C0001000000FF /* Toast.swift in Sources */,
 				E8F1AC710001000000000001 /* ActionSheet.swift in Sources */,

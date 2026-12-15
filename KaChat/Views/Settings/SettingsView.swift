@@ -29,6 +29,7 @@ struct SettingsView: View {
 
     @State private var showDonate = false
     @State private var showSeedPhrase = false
+    @State private var showAccountKpub = false
     @State private var showNFCCardBackup = false
     /// The backup steps from Back Up Account. Finishing them clears the backup banner.
     @State private var showAccountBackup = false
@@ -72,7 +73,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Settings")
                     // a route elsewhere closes these (audit 2026-12-08-5 L13)
-                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false; showDonate = false }
+                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountKpub = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false; showDonate = false }
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
@@ -543,6 +544,25 @@ struct WhoCanMessageView: View {
                 }
                 #endif
             }
+            // to watch this account in another wallet (owner, 2026-12-15)
+            Section {
+                Button {
+                    unlockSeedPhrase(reason: "Unlock to view your extended public key") { showAccountKpub = true }
+                } label: {
+                    Label {
+                        Text("Extended Public Key")
+                            .foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "eye")
+                            .foregroundColor(.accentColor)
+                    }
+                }
+                .sheet(isPresented: $showAccountKpub) {
+                    AccountKpubView()
+                }
+            } footer: {
+                Text("The kpub, to watch this account in another wallet. It can't spend.")
+            }
             SecuritySection()
             deleteAccountSection
         }
@@ -638,9 +658,9 @@ struct WhoCanMessageView: View {
     }
 
     /// The seed phrase, behind the biometric gate when enabled.
-    private func unlockSeedPhrase(_ show: @escaping () -> Void) {
+    private func unlockSeedPhrase(reason: String = "Unlock to view your 12 or 24 words", _ show: @escaping () -> Void) {
         if settingsViewModel.settings.biometricSeedPhraseEnabled {
-            DeviceAuth.authenticate(reason: "Unlock to view your 12 or 24 words", onSuccess: show)
+            DeviceAuth.authenticate(reason: reason, onSuccess: show)
         } else {
             show()
         }

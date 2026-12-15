@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "Смахните вверх, чтобы закрыть";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "Расширенный открытый ключ";
+"The kpub, to watch this account in another wallet. It can't spend." = "kpub, чтобы следить за этим аккаунтом в другом кошельке. Тратить он не может.";
+"Couldn't make this account's extended public key." = "Не удалось создать расширенный открытый ключ этого аккаунта.";
+"Other Addresses" = "Другие адреса";
+"The account other wallets open with your words. It holds your Chatting Address." = "Аккаунт, который другие кошельки открывают по вашим словам. В нём ваш адрес для чата.";
+"Your regular addresses in Manage Addresses." = "Ваши обычные адреса в разделе «Управление адресами».";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "Вставьте или отсканируйте его в другом кошельке, чтобы следить там за этими адресами. Тратить он не может.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Тот, у кого он есть, видит каждый адрес, баланс и платёж. Никогда не передавайте его вместе с закрытым ключом этого аккаунта: вместе они могут потратить всё.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Адресов с квантовой защитой в нём нет: kpub раскрыл бы ключи, которые они скрывают.";
+"Unlock to view your extended public key" = "Разблокируйте, чтобы увидеть расширенный открытый ключ";

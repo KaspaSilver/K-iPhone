@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "Kapatmak için yukarı kaydır";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "Genişletilmiş Açık Anahtar";
+"The kpub, to watch this account in another wallet. It can't spend." = "Bu hesabı başka bir cüzdanda izlemek için kpub. Harcama yapamaz.";
+"Couldn't make this account's extended public key." = "Bu hesabın genişletilmiş açık anahtarı oluşturulamadı.";
+"Other Addresses" = "Diğer Adresler";
+"The account other wallets open with your words. It holds your Chatting Address." = "Diğer cüzdanların kelimelerinle açtığı hesap. Sohbet Adresin bunun içinde.";
+"Your regular addresses in Manage Addresses." = "Adresleri Yönet'teki normal adreslerin.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "Bu adresleri orada izlemek için başka bir cüzdana yapıştır veya tarat. Harcama yapamaz.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Ona sahip olan her adresi, bakiyeyi ve ödemeyi görür. Asla bu hesabın bir özel anahtarıyla birlikte paylaşma: ikisi birlikte her şeyi harcayabilir.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Kuantum korumalı adresler içinde değil: bir kpub gizledikleri anahtarları gösterirdi.";
+"Unlock to view your extended public key" = "Genişletilmiş açık anahtarını görmek için kilidi aç";

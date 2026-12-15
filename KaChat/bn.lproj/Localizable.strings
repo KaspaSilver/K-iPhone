@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "বন্ধ করতে উপরে সোয়াইপ করুন";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "বর্ধিত পাবলিক কী";
+"The kpub, to watch this account in another wallet. It can't spend." = "kpub, অন্য ওয়ালেটে এই অ্যাকাউন্ট দেখার জন্য। এটি খরচ করতে পারে না।";
+"Couldn't make this account's extended public key." = "এই অ্যাকাউন্টের বর্ধিত পাবলিক কী তৈরি করা যায়নি।";
+"Other Addresses" = "অন্যান্য ঠিকানা";
+"The account other wallets open with your words. It holds your Chatting Address." = "যে অ্যাকাউন্ট অন্য ওয়ালেট আপনার শব্দ দিয়ে খোলে। এতে আপনার চ্যাট ঠিকানা আছে।";
+"Your regular addresses in Manage Addresses." = "ঠিকানা পরিচালনা করুন-এ আপনার সাধারণ ঠিকানাগুলো।";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "সেখানে এই ঠিকানাগুলো দেখতে অন্য ওয়ালেটে এটি পেস্ট বা স্ক্যান করুন। এটি খরচ করতে পারে না।";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "যার কাছে এটি আছে সে প্রতিটি ঠিকানা, ব্যালান্স ও পেমেন্ট দেখতে পায়। এই অ্যাকাউন্টের কোনো প্রাইভেট কী-র সাথে কখনো এটি শেয়ার করবেন না: দুটো একসাথে সবকিছু খরচ করতে পারে।";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "কোয়ান্টাম-সুরক্ষিত ঠিকানা এতে নেই: kpub তাদের লুকানো কী প্রকাশ করে দিত।";
+"Unlock to view your extended public key" = "আপনার বর্ধিত পাবলিক কী দেখতে আনলক করুন";

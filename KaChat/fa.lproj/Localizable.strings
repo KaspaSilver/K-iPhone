@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "برای بستن به بالا بکشید";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "کلید عمومی توسعه‌یافته";
+"The kpub, to watch this account in another wallet. It can't spend." = "kpub، برای دیدن این حساب در کیف پول دیگر. نمی‌تواند خرج کند.";
+"Couldn't make this account's extended public key." = "ساختن کلید عمومی توسعه‌یافته این حساب ممکن نشد.";
+"Other Addresses" = "آدرس‌های دیگر";
+"The account other wallets open with your words. It holds your Chatting Address." = "حسابی که کیف پول‌های دیگر با کلمات شما باز می‌کنند. آدرس گفتگوی شما در آن است.";
+"Your regular addresses in Manage Addresses." = "آدرس‌های معمولی شما در مدیریت آدرس‌ها.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "آن را در کیف پول دیگری بچسبانید یا اسکن کنید تا این آدرس‌ها را آنجا ببینید. نمی‌تواند خرج کند.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "هر کس آن را داشته باشد هر آدرس، موجودی و پرداختی را می‌بیند. هرگز آن را همراه با کلید خصوصی این حساب به اشتراک نگذارید: این دو با هم می‌توانند همه چیز را خرج کنند.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "آدرس‌های مقاوم در برابر کوانتوم در آن نیستند: kpub کلیدهایی را که آن‌ها پنهان می‌کنند آشکار می‌کرد.";
+"Unlock to view your extended public key" = "برای دیدن کلید عمومی توسعه‌یافته قفل را باز کنید";

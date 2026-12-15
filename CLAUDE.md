@@ -1779,7 +1779,12 @@ addresses are enough.
 
 Seven rows, most used first (owner, 2026-12-02; fourteen, alphabetical, before). A new option goes on one
 of these pages, not in a row of its own on Settings:
-- **Account** (`accountPage`): Account Name, Back Up Account, Security's biometric switches, Delete Account last.
+- **Account** (`accountPage`): Account Name, Back Up Account, Extended Public Key, Security's biometric switches, Delete Account last.
+  Extended Public Key (owner, 2026-12-15, `AccountKpubView`, `WalletManager.accountKpub`): the account's kpub as a QR with Copy
+  kpub, no text (as Cold Storage), behind the seed's biometric gate, to watch it in another wallet. Two pages: Chatting Address
+  (m/44'/111111'/0', standard-path accounts only) and Other Addresses (m/44'/111111'/1', Manage Addresses' regular ones); never
+  quantum ones. Each is checked before it shows: its addresses must be the account's own. The parent fingerprint uses `RIPEMD160`
+  (scripts/test_ripemd160.swift).
 - **Notifications** (`NotificationsHubPage`): one page, no sub-pages: the master switch, sound and vibration, Wallet, Posts.
 - **Chats & Posts**: Who Can Message You?, Quick Reactions, Tipping, the cool down, Muted, Blocked.
 - **Appearance**: Theme, Language, Currency, Show Fee Estimate, Show Profile Badge, Kaspa Hub.

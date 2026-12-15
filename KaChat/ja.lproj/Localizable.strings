@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "上にスワイプして閉じる";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "拡張公開鍵";
+"The kpub, to watch this account in another wallet. It can't spend." = "別のウォレットでこのアカウントを見守るための kpub です。送金はできません。";
+"Couldn't make this account's extended public key." = "このアカウントの拡張公開鍵を作成できませんでした。";
+"Other Addresses" = "その他のアドレス";
+"The account other wallets open with your words. It holds your Chatting Address." = "他のウォレットがあなたの単語で開くアカウントです。チャットアドレスが含まれます。";
+"Your regular addresses in Manage Addresses." = "「アドレスを管理」にある通常のアドレスです。";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "別のウォレットに貼り付けるかスキャンすると、そこでこれらのアドレスを見守れます。送金はできません。";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "持っている人は、すべてのアドレス、残高、支払いを見られます。このアカウントの秘密鍵と一緒に共有しないでください。両方そろうとすべて送金できます。";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "量子保護アドレスは含まれません。kpub は、それらが隠している鍵を明かしてしまうためです。";
+"Unlock to view your extended public key" = "拡張公開鍵を表示するにはロックを解除してください";

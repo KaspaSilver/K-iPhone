@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "Geser ke atas untuk menutup";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "Kunci Publik Diperluas";
+"The kpub, to watch this account in another wallet. It can't spend." = "kpub, untuk memantau akun ini di dompet lain. Tidak bisa membelanjakan.";
+"Couldn't make this account's extended public key." = "Tidak dapat membuat kunci publik diperluas akun ini.";
+"Other Addresses" = "Alamat Lain";
+"The account other wallets open with your words. It holds your Chatting Address." = "Akun yang dibuka dompet lain dengan kata-katamu. Berisi Alamat Chat-mu.";
+"Your regular addresses in Manage Addresses." = "Alamat biasamu di Kelola Alamat.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "Tempel atau pindai di dompet lain untuk memantau alamat-alamat ini di sana. Tidak bisa membelanjakan.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Siapa pun yang memilikinya melihat setiap alamat, saldo, dan pembayaran. Jangan pernah membagikannya bersama kunci privat akun ini: keduanya bersama bisa membelanjakan semuanya.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Alamat yang dilindungi kuantum tidak termasuk: kpub akan memperlihatkan kunci yang mereka sembunyikan.";
+"Unlock to view your extended public key" = "Buka kunci untuk melihat kunci publik diperluasmu";

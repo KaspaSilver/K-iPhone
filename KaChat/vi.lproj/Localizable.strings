@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "Vuốt lên để đóng";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "Khóa công khai mở rộng";
+"The kpub, to watch this account in another wallet. It can't spend." = "kpub, để theo dõi tài khoản này trong ví khác. Nó không thể chi tiêu.";
+"Couldn't make this account's extended public key." = "Không thể tạo khóa công khai mở rộng của tài khoản này.";
+"Other Addresses" = "Địa chỉ khác";
+"The account other wallets open with your words. It holds your Chatting Address." = "Tài khoản mà các ví khác mở bằng các từ của bạn. Nó chứa Địa chỉ trò chuyện của bạn.";
+"Your regular addresses in Manage Addresses." = "Các địa chỉ thường của bạn trong Quản lý địa chỉ.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "Dán hoặc quét vào ví khác để theo dõi các địa chỉ này ở đó. Nó không thể chi tiêu.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Ai có nó sẽ thấy mọi địa chỉ, số dư và khoản thanh toán. Đừng bao giờ chia sẻ nó cùng với khóa riêng của tài khoản này: cả hai cùng nhau có thể chi tiêu mọi thứ.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Không có địa chỉ chống lượng tử trong đó: kpub sẽ để lộ các khóa mà chúng che giấu.";
+"Unlock to view your extended public key" = "Mở khóa để xem khóa công khai mở rộng của bạn";

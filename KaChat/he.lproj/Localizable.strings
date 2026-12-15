@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "החליקו למעלה כדי לסגור";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "מפתח ציבורי מורחב";
+"The kpub, to watch this account in another wallet. It can't spend." = "ה־kpub, כדי לעקוב אחרי החשבון הזה בארנק אחר. הוא לא יכול להוציא.";
+"Couldn't make this account's extended public key." = "לא ניתן היה ליצור את המפתח הציבורי המורחב של החשבון הזה.";
+"Other Addresses" = "כתובות אחרות";
+"The account other wallets open with your words. It holds your Chatting Address." = "החשבון שארנקים אחרים פותחים עם המילים שלך. כתובת הצ'אט שלך נמצאת בו.";
+"Your regular addresses in Manage Addresses." = "הכתובות הרגילות שלך בניהול כתובות.";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "הדבק או סרוק אותו בארנק אחר כדי לעקוב שם אחרי הכתובות האלה. הוא לא יכול להוציא.";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "מי שמחזיק בו רואה כל כתובת, יתרה ותשלום. לעולם אל תשתף אותו יחד עם מפתח פרטי של החשבון הזה: שניהם יחד יכולים להוציא הכול.";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "כתובות מוגנות קוונטית אינן בו: kpub היה חושף את המפתחות שהן מסתירות.";
+"Unlock to view your extended public key" = "בטל את הנעילה כדי לראות את המפתח הציבורי המורחב שלך";

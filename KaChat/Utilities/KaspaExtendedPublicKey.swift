@@ -86,3 +86,20 @@ struct KaspaExtendedPublicKey {
         return addressKey.address(network: network)
     }
 }
+
+extension KaspaExtendedPublicKey {
+    /// Writes an account node as "kpub…" (BIP32's 78 bytes: version, depth, the parent's fingerprint,
+    /// the child number, chain code, compressed key; Base58Check), what Kaspium, KasWare and
+    /// KasSigner read. Public data only.
+    static func serialize(publicKey: Data, chainCode: Data, depth: UInt8, parentPublicKey: Data, childNumber: UInt32) -> String? {
+        guard publicKey.count == 33, chainCode.count == 32, parentPublicKey.count == 33 else { return nil }
+        var payload = Data(versionBytes)
+        payload.append(depth)
+        payload.append(RIPEMD160.hash(Data(SHA256.hash(data: parentPublicKey))).prefix(4))
+        payload.append(contentsOf: [24, 16, 8, 0].map { UInt8(truncatingIfNeeded: childNumber >> UInt32($0)) })
+        payload.append(chainCode)
+        payload.append(publicKey)
+        let checksum = Data(SHA256.hash(data: Data(SHA256.hash(data: payload)))).prefix(4)
+        return Base58.encode(payload + checksum)
+    }
+}

@@ -4167,3 +4167,15 @@
 
 /* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
 "Swipe up to dismiss" = "向上轻扫以关闭";
+
+/* Extended Public Key (Settings > Account) */
+"Extended Public Key" = "扩展公钥";
+"The kpub, to watch this account in another wallet. It can't spend." = "用于在其他钱包中查看此账户的 kpub。它无法花费。";
+"Couldn't make this account's extended public key." = "无法生成此账户的扩展公钥。";
+"Other Addresses" = "其他地址";
+"The account other wallets open with your words. It holds your Chatting Address." = "其他钱包用你的助记词打开的账户。其中包含你的聊天地址。";
+"Your regular addresses in Manage Addresses." = "“管理地址”中的普通地址。";
+"Paste or scan it into another wallet to watch these addresses there. It can't spend." = "粘贴或扫描到其他钱包，即可在那里查看这些地址。它无法花费。";
+"Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "拥有它的人能看到其中每个地址、余额和付款。切勿将它与此账户的私钥一起分享：两者合在一起可以花掉全部资金。";
+"Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "其中不含抗量子地址：kpub 会暴露它们隐藏的密钥。";
+"Unlock to view your extended public key" = "解锁以查看你的扩展公钥";
