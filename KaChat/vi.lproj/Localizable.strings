@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Ai có nó sẽ thấy mọi địa chỉ, số dư và khoản thanh toán. Đừng bao giờ chia sẻ nó cùng với khóa riêng của tài khoản này: cả hai cùng nhau có thể chi tiêu mọi thứ.";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Không có địa chỉ chống lượng tử trong đó: kpub sẽ để lộ các khóa mà chúng che giấu.";
 "Unlock to view your extended public key" = "Mở khóa để xem khóa công khai mở rộng của bạn";
+"Buying isn't offered in your App Store country." = "Tính năng mua không có ở quốc gia App Store của bạn.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "Hoán đổi dùng một dịch vụ mà K không vận hành. Hãy đọc và đồng ý trước khi tiếp tục.";

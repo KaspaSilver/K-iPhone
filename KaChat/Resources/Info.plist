@@ -45,16 +45,6 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NFCReaderUsageDescription</key>
-	<string>K uses NFC to save and restore an encrypted backup of your seed phrase on your smart card.</string>
-	<!-- KaChat-NFC's applet first, then the card manager, which only tells a card that hasn't been
-	     loaded yet from one that isn't a smart card. iOS only reports a card as an ISO 7816 tag
-	     when it answers one of these. See NFCCard.swift. -->
-	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
-	<array>
-		<string>F04B41434841544E464301</string>
-		<string>A000000151000000</string>
-	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>INSendMessageIntent</string>

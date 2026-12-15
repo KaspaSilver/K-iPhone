@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "من يملكه يرى كل عنوان ورصيد ودفعة فيه. لا تشاركه أبدًا مع مفتاح خاص لهذا الحساب: فمعًا يمكنهما إنفاق كل شيء.";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "العناوين المحمية كميًا ليست فيه: فمفتاح kpub سيكشف المفاتيح التي تخفيها.";
 "Unlock to view your extended public key" = "افتح القفل لعرض مفتاحك العام الموسّع";
+"Buying isn't offered in your App Store country." = "الشراء غير متاح في بلد متجر App Store الخاص بك.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "تستخدم المبادلة خدمة لا يديرها K. اقرأ ووافق قبل المتابعة.";

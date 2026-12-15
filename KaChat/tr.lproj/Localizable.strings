@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Ona sahip olan her adresi, bakiyeyi ve ödemeyi görür. Asla bu hesabın bir özel anahtarıyla birlikte paylaşma: ikisi birlikte her şeyi harcayabilir.";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Kuantum korumalı adresler içinde değil: bir kpub gizledikleri anahtarları gösterirdi.";
 "Unlock to view your extended public key" = "Genişletilmiş açık anahtarını görmek için kilidi aç";
+"Buying isn't offered in your App Store country." = "Satın alma, App Store ülkende sunulmuyor.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "Swap, K'nin işletmediği bir hizmeti kullanır. Devam etmeden önce oku ve kabul et.";

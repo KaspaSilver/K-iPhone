@@ -3,5 +3,4 @@
 "NSMicrophoneUsageDescription" = "Kは、ボイスメッセージと、チャットで送るために撮影するビデオの音声の録音にマイクを使用します。";
 "NSFaceIDUsageDescription" = "Kは、シードフレーズと秘密鍵の表示、アカウントの削除と.kachatネームの取引の確認、そして設定でオンにしている場合の再サインインにFace IDを使用します。";
 "NSLocalNetworkUsageDescription" = "Kがローカルネットワーク上のKaspaノードやNextcloudサーバに接続するのは、あなたが設定した場合だけです。";
-"NFCReaderUsageDescription" = "Kは、シードフレーズの暗号化されたバックアップをスマートカードに保存・復元するためにNFCを使用します。";
 "NSPhotoLibraryAddUsageDescription" = "Kは、受信した画像を写真ライブラリに保存します。";

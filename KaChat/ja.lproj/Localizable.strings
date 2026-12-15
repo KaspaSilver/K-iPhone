@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "持っている人は、すべてのアドレス、残高、支払いを見られます。このアカウントの秘密鍵と一緒に共有しないでください。両方そろうとすべて送金できます。";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "量子保護アドレスは含まれません。kpub は、それらが隠している鍵を明かしてしまうためです。";
 "Unlock to view your extended public key" = "拡張公開鍵を表示するにはロックを解除してください";
+"Buying isn't offered in your App Store country." = "お使いの App Store の国では購入を利用できません。";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "スワップは K が運営していないサービスを使います。続ける前に読んで同意してください。";

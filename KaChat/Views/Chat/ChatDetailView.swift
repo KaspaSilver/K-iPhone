@@ -8050,18 +8050,21 @@ struct ChatFundingBanner: View {
                         .background(Capsule().fill(Color.accentColor.opacity(0.16)))
                 }
                 .buttonStyle(.plain)
-                Button {
-                    Haptics.impact(.light)
-                    showBuyKaspa = true
-                } label: {
-                    Label("Buy Kaspa", systemImage: "plus")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundColor(.black)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 38)
-                        .background(Capsule().fill(Color.accentColor))
+                // only where there's something to buy with, by App Store country (owner, 2026-12-15)
+                if BuyKaspaFlow.offersBuying {
+                    Button {
+                        Haptics.impact(.light)
+                        showBuyKaspa = true
+                    } label: {
+                        Label("Buy Kaspa", systemImage: "plus")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.black)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 38)
+                            .background(Capsule().fill(Color.accentColor))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.horizontal, 14)
@@ -8172,18 +8175,20 @@ struct ZeroBalanceFundingCardView: View {
                 }
             }
 
-            Button {
-                Haptics.impact(.light)
-                showBuyKaspa = true
-            } label: {
-                Label("Buy Kaspa", systemImage: "plus")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.black)
-                    .frame(maxWidth: .infinity)
-                    .frame(height: 44)
-                    .background(Capsule().fill(Color.accentColor))
+            if BuyKaspaFlow.offersBuying {
+                Button {
+                    Haptics.impact(.light)
+                    showBuyKaspa = true
+                } label: {
+                    Label("Buy Kaspa", systemImage: "plus")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundColor(.black)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .background(Capsule().fill(Color.accentColor))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(16)
         .frame(maxWidth: .infinity)

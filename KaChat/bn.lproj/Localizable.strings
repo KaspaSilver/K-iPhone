@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "যার কাছে এটি আছে সে প্রতিটি ঠিকানা, ব্যালান্স ও পেমেন্ট দেখতে পায়। এই অ্যাকাউন্টের কোনো প্রাইভেট কী-র সাথে কখনো এটি শেয়ার করবেন না: দুটো একসাথে সবকিছু খরচ করতে পারে।";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "কোয়ান্টাম-সুরক্ষিত ঠিকানা এতে নেই: kpub তাদের লুকানো কী প্রকাশ করে দিত।";
 "Unlock to view your extended public key" = "আপনার বর্ধিত পাবলিক কী দেখতে আনলক করুন";
+"Buying isn't offered in your App Store country." = "আপনার App Store দেশে কেনার সুবিধা নেই।";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "সোয়াপ এমন একটি পরিষেবা ব্যবহার করে যা K চালায় না। চালিয়ে যাওয়ার আগে পড়ুন ও সম্মতি দিন।";

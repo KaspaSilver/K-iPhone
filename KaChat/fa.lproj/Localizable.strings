@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "هر کس آن را داشته باشد هر آدرس، موجودی و پرداختی را می‌بیند. هرگز آن را همراه با کلید خصوصی این حساب به اشتراک نگذارید: این دو با هم می‌توانند همه چیز را خرج کنند.";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "آدرس‌های مقاوم در برابر کوانتوم در آن نیستند: kpub کلیدهایی را که آن‌ها پنهان می‌کنند آشکار می‌کرد.";
 "Unlock to view your extended public key" = "برای دیدن کلید عمومی توسعه‌یافته قفل را باز کنید";
+"Buying isn't offered in your App Store country." = "خرید در کشور App Store شما ارائه نمی‌شود.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "تبادل از سرویسی استفاده می‌کند که K آن را اداره نمی‌کند. پیش از ادامه بخوانید و بپذیرید.";

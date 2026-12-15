@@ -66,6 +66,8 @@ struct SwapView: View {
     @State private var portfolioCandidate: PortfolioCandidateTransaction?
     /// The address picked for an earlier swap is cleared once, as this one opens.
     @State private var pickResetDone = false
+    /// Buy Kaspa with Crypto with one coin to pay with: its pair set once.
+    @State private var singleCoinPrepared = false
 
     @State private var pendingPortfolioSwapId: String?
     /// Buy/Sell History's Select (owner, 2026-12-01): no trash per row; Select picks swaps (or
@@ -88,10 +90,25 @@ struct SwapView: View {
 
     var body: some View {
         // the history is only a list: no agreement needed to read it
-        if swapService.agreementsAccepted || start == .history {
+        let missing = neededAgreements.filter { !swapService.agreementAccepted($0) }
+        if missing.isEmpty {
             swapScreen
         } else {
-            SwapAgreementsView(onCancel: { dismiss() }, onAccept: { swapService.acceptAgreements() })
+            SwapAgreementsView(providers: missing, onCancel: { dismiss() }, onAccept: { swapService.acceptAgreements(missing) })
+        }
+    }
+
+    /// The providers this Swap can use here (owner, 2026-12-15): Trestly for kUSDT, ChangeNOW for other coins, each only
+    /// where offered in this App Store country. The history needs none.
+    private var neededAgreements: [SwapService.AgreementProvider] {
+        let coins = SwapCoinChoiceList.everyCoin(includingKaspa: false)
+        let pool = coins.contains(.kusdt)
+        let changeNow = coins.contains { $0 != .kusdt }
+        switch start {
+        case .history: return []
+        case .swapKusdt, .form: return pool ? [.trestly] : []
+        case .swapOther: return changeNow ? [.changeNow] : []
+        case .buy: return (changeNow ? [.changeNow] : []) + (pool ? [.trestly] : [])
         }
     }
 
@@ -265,14 +282,25 @@ struct SwapView: View {
     private var rootScreen: some View {
         switch start {
         case .buy:
-            SwapCoinChoiceList(
-                question: AppLocalization.string("What do you want to pay with?"),
-                coins: SwapCoinChoiceList.everyCoin(includingKaspa: false)
-            ) { coin in
-                choosePair(from: coin, to: .kas)
+            let coins = SwapCoinChoiceList.everyCoin(includingKaspa: false)
+            if coins.count == 1, let only = coins.first {
+                // one coin to pay with here (by App Store country): no question, straight to where it lands
+                SwapDestinationStep { path.append(.form) }
+                    .onAppear {
+                        guard !singleCoinPrepared else { return }
+                        singleCoinPrepared = true
+                        preparePair(from: only, to: .kas)
+                    }
+            } else {
+                SwapCoinChoiceList(
+                    question: AppLocalization.string("What do you want to pay with?"),
+                    coins: coins
+                ) { coin in
+                    choosePair(from: coin, to: .kas)
+                }
+                .navigationTitle("Buy Kaspa")
+                .navigationBarTitleDisplayMode(.inline)
             }
-            .navigationTitle("Buy Kaspa")
-            .navigationBarTitleDisplayMode(.inline)
         case .swapKusdt:
             SwapSellFromStep(title: "Swap", kusdtSwap: true) { path.append(.form) }
         case .swapOther:
@@ -1474,6 +1502,8 @@ func swapCoinIcon(_ coin: SwapCoin, size: CGFloat = 20) -> some View {
 /// run, each with its terms and its own checkbox (owner's call, 2026-11-23: two agreements, one box
 /// each). Continue unlocks when both are checked.
 struct SwapAgreementsView: View {
+    /// Only the providers offered here and not yet agreed to (owner, 2026-12-15).
+    var providers: [SwapService.AgreementProvider] = SwapService.AgreementProvider.allCases
     let onCancel: () -> Void
     let onAccept: () -> Void
 
@@ -1497,11 +1527,14 @@ struct SwapAgreementsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Swap uses two services K doesn't run. Read and agree to both before you continue.")
+                    Text(providers.count > 1
+                         ? "Swap uses two services K doesn't run. Read and agree to both before you continue."
+                         : "Swap uses a service K doesn't run. Read and agree before you continue.")
                         .font(.subheadline)
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
 
+                    if providers.contains(.changeNow) {
                     agreementCard(
                         title: "ChangeNOW",
                         subtitle: "Coins on other networks",
@@ -1514,7 +1547,9 @@ struct SwapAgreementsView: View {
                         checkboxText: "I understand ChangeNOW is a third party, not K, and I agree to ChangeNOW's Terms of Use.",
                         checked: $changeNowChecked
                     )
+                    }
 
+                    if providers.contains(.trestly) {
                     agreementCard(
                         title: "Trestly",
                         subtitle: "kUSDT on Kaspa",
@@ -1525,6 +1560,7 @@ struct SwapAgreementsView: View {
                         checkboxText: "I understand Trestly is a third party, not K, and I agree to Trestly's Terms of Service.",
                         checked: $trestlyChecked
                     )
+                    }
                 }
                 .padding(20)
             }
@@ -1536,7 +1572,7 @@ struct SwapAgreementsView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                let ready = changeNowChecked && trestlyChecked
+                let ready = (changeNowChecked || !providers.contains(.changeNow)) && (trestlyChecked || !providers.contains(.trestly))
                 Button {
                     Haptics.success()
                     onAccept()
@@ -1692,7 +1728,9 @@ struct BuyKaspaSheet: View {
                 ) { onReceive() }
             }
             if offersNothing {
-                Text("Buying with a debit card is only available on mainnet.")
+                Text(AppSettings.activeNetwork == .mainnet
+                     ? "Buying isn't offered in your App Store country."
+                     : "Buying with a debit card is only available on mainnet.")
                     .font(.subheadline)
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.center)
@@ -1725,9 +1763,10 @@ struct SwapCoinChoiceList: View {
     /// Every coin K swaps, in the list's order.
     static func everyCoin(includingKaspa: Bool) -> [SwapCoin] {
         var list: [SwapCoin] = includingKaspa ? [.kas] : []
-        list.append(.kusdt)
+        // each only where its provider may be offered, by App Store country (owner, 2026-12-15)
+        if ExchangeAvailability.allows(.kusdtPool) { list.append(.kusdt) }
         // ChangeNOW's coins are mainnet only (audit 2026-12-10-5 M2)
-        guard AppSettings.activeNetwork == .mainnet else { return list }
+        guard AppSettings.activeNetwork == .mainnet, ExchangeAvailability.allows(.changeNow) else { return list }
         for ticker in ["usdc", "usdt"] {
             list += SwapCoin.curated.filter { $0.ticker == ticker }
         }
@@ -2988,7 +3027,7 @@ struct BuyKaspaFlow: ViewModifier {
                 isPresented = false
                 // off mainnet there's no crypto buy (ChangeNOW): the sheet says buying is mainnet
                 // only, never straight to the coin list (audit 2026-12-10-5 M2)
-                if DebitCardBuy.isOffered || offersReceive || AppSettings.activeNetwork != .mainnet {
+                if DebitCardBuy.isOffered || offersReceive || AppSettings.activeNetwork != .mainnet || !Self.offersCrypto {
                     showSheet = true
                 } else {
                     swapCover = .buy
@@ -3008,7 +3047,7 @@ struct BuyKaspaFlow: ViewModifier {
                 BuyKaspaSheet(
                     // mainnet only: ChangeNOW's payout and refund on testnet would be kaspatest:
                     // addresses (audit 2026-12-10-5 M2)
-                    onCrypto: AppSettings.activeNetwork == .mainnet ? { choose { swapCover = .buy } } : nil,
+                    onCrypto: Self.offersCrypto ? { choose { swapCover = .buy } } : nil,
                     onDebitCard: DebitCardBuy.isOffered ? {
                         choose {
                             DebitCardBuy.open(openSwap: { swapCover = $0 },
@@ -3045,6 +3084,16 @@ struct BuyKaspaFlow: ViewModifier {
     private func choose(_ next: @escaping () -> Void) {
         afterSheet = next
         showSheet = false
+    }
+
+    /// Buy Kaspa with Crypto: mainnet, with a coin to pay with in this App Store country (kUSDT or ChangeNOW's).
+    @MainActor static var offersCrypto: Bool {
+        AppSettings.activeNetwork == .mainnet && !SwapCoinChoiceList.everyCoin(includingKaspa: false).isEmpty
+    }
+
+    /// Anything to buy Kaspa with here: a funding card's Buy Kaspa shows only then (testnet keeps it, to say why).
+    @MainActor static var offersBuying: Bool {
+        AppSettings.activeNetwork != .mainnet || DebitCardBuy.isOffered || offersCrypto
     }
 }
 

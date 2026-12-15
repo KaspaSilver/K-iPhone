@@ -11,6 +11,8 @@ struct WalletView: View {
     @ObservedObject private var priceModel = KasPriceModel.shared
     /// The eye at the top right: what the account holds, hidden on this screen.
     @ObservedObject private var privacy = WalletPrivacy.shared
+    /// Swap and Buy by App Store country (`transactItems`)
+    @ObservedObject private var exchangeAvailability = ExchangeAvailability.shared
 
     /// Every revealed spending address together. Nil until it's known, which shows as a dash.
     @State private var spendingTotalSompi: UInt64?
@@ -377,14 +379,26 @@ struct WalletView: View {
             label: "Actions",
             width: 264,
             pillTitle: "Transact",
-            items: [
-                .init(title: "Send", icon: "arrow.up") { action = .send },
-                .init(title: "Receive", icon: "arrow.down") { action = .receiveChoice },
-                .init(title: "Request Payment", icon: "doc.text") { action = .request },
-                .init(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true },
-                .init(title: "Buy with Debit Card", icon: "creditcard") { showSwapChoice = true },
-            ] + faucetItems
+            items: transactItems
         )
+    }
+
+    /// Swap and Buy only where a provider may be offered, by App Store country (owner, 2026-12-15; App Review
+    /// 3.1.5(iii)). Testnet keeps Buy, which says card buying is mainnet only.
+    private var transactItems: [FloatingActionMenu.Item] {
+        _ = exchangeAvailability.country
+        var items: [FloatingActionMenu.Item] = [
+            .init(title: "Send", icon: "arrow.up") { action = .send },
+            .init(title: "Receive", icon: "arrow.down") { action = .receiveChoice },
+            .init(title: "Request Payment", icon: "doc.text") { action = .request },
+        ]
+        if ExchangeAvailability.allows(.kusdtPool) || (AppSettings.activeNetwork == .mainnet && ExchangeAvailability.allows(.changeNow)) {
+            items.append(.init(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true })
+        }
+        if AppSettings.activeNetwork != .mainnet || DebitCardBuy.isOffered {
+            items.append(.init(title: "Buy with Debit Card", icon: "creditcard") { showSwapChoice = true })
+        }
+        return items + faucetItems
     }
 
     /// Testnet only: free TN10 coins for the chatting address, from the faucet (owner, 2026-12-14: in Transact, a card on
@@ -1249,6 +1263,14 @@ private struct FreshReceivePage: View {
 private struct SwapStartSheet: View {
     @State private var start: SwapView.Start?
 
+    /// One swap offered here (by App Store country): it opens straight, with no question (owner, 2026-12-15).
+    init() {
+        var offered: [SwapView.Start] = []
+        if ExchangeAvailability.allows(.kusdtPool) { offered.append(.swapKusdt) }
+        if AppSettings.activeNetwork == .mainnet, ExchangeAvailability.allows(.changeNow) { offered.append(.swapOther) }
+        _start = State(initialValue: offered.count == 1 ? offered[0] : nil)
+    }
+
     var body: some View {
         ZStack {
             if let start {
@@ -1256,15 +1278,18 @@ private struct SwapStartSheet: View {
                     .transition(.move(edge: .trailing))
             } else {
                 StepChoiceSheet(title: "Swap", question: "What do you want to swap?") {
-                    ActionSheetRow(
-                        title: "Kaspa with kUSDT",
-                        subtitle: "Swap between Kaspa and kUSDT, right on one of your addresses.",
-                        systemImage: "dollarsign.circle",
-                        customIcon: BuyKaspaSheet.kusdtLogo
-                    ) { pick(.swapKusdt) }
+                    // each only where its provider may be offered, by App Store country (owner, 2026-12-15)
+                    if ExchangeAvailability.allows(.kusdtPool) {
+                        ActionSheetRow(
+                            title: "Kaspa with kUSDT",
+                            subtitle: "Swap between Kaspa and kUSDT, right on one of your addresses.",
+                            systemImage: "dollarsign.circle",
+                            customIcon: BuyKaspaSheet.kusdtLogo
+                        ) { pick(.swapKusdt) }
+                    }
                     // ChangeNOW is mainnet only: on testnet its payout and refund would be kaspatest:
                     // addresses, and real coins could be paid in (audit 2026-12-10-5 M2)
-                    if AppSettings.activeNetwork == .mainnet {
+                    if AppSettings.activeNetwork == .mainnet, ExchangeAvailability.allows(.changeNow) {
                         ActionSheetRow(
                             title: "Kaspa with Other Cryptos",
                             subtitle: "Swap between Kaspa and Bitcoin, Ethereum, USDT and more.",

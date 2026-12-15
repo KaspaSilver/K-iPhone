@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "Quien lo tenga verá cada dirección, saldo y pago. Nunca lo compartas junto con una clave privada de esta cuenta: juntas pueden gastarlo todo.";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "Las direcciones con protección cuántica no están incluidas: un kpub mostraría las claves que ocultan.";
 "Unlock to view your extended public key" = "Desbloquea para ver tu clave pública extendida";
+"Buying isn't offered in your App Store country." = "La compra no está disponible en el país de tu App Store.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "Swap usa un servicio que K no gestiona. Léelo y acéptalo antes de continuar.";

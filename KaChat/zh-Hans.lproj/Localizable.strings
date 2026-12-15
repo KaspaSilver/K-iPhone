@@ -4179,3 +4179,5 @@
 "Whoever has it sees every address, balance and payment on it. Never share it with a private key of this account: the two together can spend everything." = "拥有它的人能看到其中每个地址、余额和付款。切勿将它与此账户的私钥一起分享：两者合在一起可以花掉全部资金。";
 "Quantum-protected addresses aren't in it: a kpub would show the keys they hide." = "其中不含抗量子地址：kpub 会暴露它们隐藏的密钥。";
 "Unlock to view your extended public key" = "解锁以查看你的扩展公钥";
+"Buying isn't offered in your App Store country." = "你的 App Store 所在国家或地区不提供购买。";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "兑换使用一项并非由 K 运营的服务。继续之前请阅读并同意。";

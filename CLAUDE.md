@@ -1801,8 +1801,8 @@ of these pages, not in a row of its own on Settings:
   should do the same.
 - **Help & About**: the guides, then version, support and the legal pages.
 
-Under them, **Donate to K** (owner, 2026-12-02, mainnet only): Send Kaspa filled in with @kdigitalfreedom's address, which is
-written in the code, never looked up by name.
+There is no **Donate to K** in 5.5.1 or 5.6 (owner, 2026-12-15: App Review 3.1.1 holds that paying the developer needs In-App
+Purchase), nor in 5.6 since main was merged in. It was under them since 2026-12-02: Send Kaspa filled in with @kdigitalfreedom's address.
 
 The sign-in screen's App Settings (`AppSettingsView`) reuses Appearance, Security and Advanced.
 
@@ -1865,6 +1865,11 @@ the words or from a card, or finishing the steps starts a six-month timer; when 
 `BackupHygieneView` asks for five random words in random order on `SeedPhraseKeyboardView`, then
 the passphrase if there is one. Passing, or Can't Complete This and the backup steps again, starts
 the timer over; closing leaves the card up.
+
+**NFC is out of 5.5.1 and 5.6** (owner, 2026-12-15, App Review 2.1 asked for a hardware video; 5.6 by merging main): NFCCard.swift,
+NFCCardBackupView.swift and NFCCardRestoreView.swift aren't in the app target's Sources, their two buttons are behind
+`#if KACHAT_NFC` (never set), and the NFC entitlement, `NFCReaderUsageDescription` and the ISO 7816 identifiers are gone.
+To bring it back: the three files into Sources, the flag (or the old `#if`), and those keys. What follows is how it works.
 
 **NFC card backup** (`Services/NFCCard.swift`, in production builds since 2026-11-04;
 `NFCCard.isAvailable` hides it where NFC can't read these cards, such as iPad): an extra copy of the words of a seed phrase the user
@@ -2184,6 +2189,19 @@ Change these pieces rather than one screen, so the screens stay matched.
   Debug builds launched with `KACHAT_FAKE_WAITING=1` show 100 KAS that isn't there under two rules and send nothing.
 
 ### Swap
+
+**By App Store country** (owner, 2026-12-15, App Review 3.1.5(iii) for 5.5.1): `ExchangeAvailability` reads the Apple ID's
+App Store country (StoreKit `Storefront`, remembered in `kachat_storefront_country_v1`) and each exchange feature shows only
+where its provider may be offered. Hidden, never greyed out; no answer offers nothing (debug builds act as the US, or
+`KACHAT_STOREFRONT=GBR`). ChangeNOW (Other Cryptos, Buy Kaspa with Crypto's coins): not US, UK, India, Russia, Belarus (its
+terms, section 11). Card buy (`DebitCardBuy.isOffered`, Stripe's onramp): US and EU only, or to follow an order under way.
+kUSDT pool (Swap's kUSDT, Swap Stablecoins, Open Trestly): not UK, Russia, Belarus (Trestly's terms, section 5). The UK has
+none (FCA promotion rules). Transact drops Swap or Buy when nothing is left in them; a chat's funding Buy Kaspa hides when
+there's nothing to buy with (`BuyKaspaFlow.offersBuying`). History, sends and holdings show everywhere.
+With one swap left (the kUSDT pool where ChangeNOW is hidden, or the reverse) Swap opens it straight, no question
+(`SwapStartSheet`), and Buy Kaspa with Crypto with one coin skips "What do you want to pay with?". Before You Swap asks only
+for the agreements of providers that Swap can use here (`SwapView.neededAgreements`; each kept on its own,
+`kachat_swap_agreements_v1_<changenow|trestly>_<account>`; the older key counts as both).
 
 kUSDT, Trestly and the debit card buy were removed on 2026-12-07 (Trestly was to close) and brought back on 2026-12-08
 (owner: it isn't closing), as they were before.
