@@ -3,5 +3,4 @@
 "NSMicrophoneUsageDescription" = "K utilise le micro pour enregistrer des messages vocaux et le son des vidéos que vous filmez pour les envoyer dans une discussion.";
 "NSFaceIDUsageDescription" = "K utilise Face ID pour afficher votre phrase de récupération et vos clés privées, confirmer la suppression d’un compte et les transactions de noms .kachat, et vous reconnecter lorsqu’il est activé dans Réglages.";
 "NSLocalNetworkUsageDescription" = "K se connecte à un nœud Kaspa ou à un serveur Nextcloud de votre réseau local uniquement si vous en configurez un.";
-"NFCReaderUsageDescription" = "K utilise le NFC pour enregistrer et restaurer une sauvegarde chiffrée de votre phrase de récupération sur votre carte à puce.";
 "NSPhotoLibraryAddUsageDescription" = "K enregistre les images reçues dans votre photothèque.";

@@ -3,5 +3,4 @@
 "NSMicrophoneUsageDescription" = "K menggunakan mikrofon untuk merekam pesan suara dan suara video yang Anda ambil untuk dikirim di chat.";
 "NSFaceIDUsageDescription" = "K menggunakan Face ID untuk menampilkan frasa pemulihan dan kunci pribadi Anda, mengonfirmasi penghapusan akun dan transaksi nama .kachat, serta masuk kembali jika diaktifkan di Pengaturan.";
 "NSLocalNetworkUsageDescription" = "K hanya terhubung ke node Kaspa atau server Nextcloud di jaringan lokal Anda jika Anda mengaturnya.";
-"NFCReaderUsageDescription" = "K menggunakan NFC untuk menyimpan dan memulihkan cadangan terenkripsi frasa pemulihan Anda di kartu pintar Anda.";
 "NSPhotoLibraryAddUsageDescription" = "K menyimpan gambar yang diterima ke perpustakaan foto Anda.";

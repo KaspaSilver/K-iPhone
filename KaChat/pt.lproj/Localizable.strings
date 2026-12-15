@@ -4086,3 +4086,5 @@
 "A fresh quantum-resistant address, for Kaspa only." = "Um endereço novo resistente a quântica, só para Kaspa.";
 "A fresh regular address, for kUSDT and Kaspa." = "Um endereço comum novo, para kUSDT e Kaspa.";
 "Receive kUSDT" = "Receber kUSDT";
+"Buying isn't offered in your App Store country." = "A compra não é oferecida no país da sua App Store.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "O Swap usa um serviço que o K não opera. Leia e concorde antes de continuar.";

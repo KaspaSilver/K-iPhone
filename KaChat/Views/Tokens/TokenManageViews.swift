@@ -73,11 +73,11 @@ struct TokenManageView: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 bridgedPill
-                if token == .kusdt { openTrestlyPill }
+                if token == .kusdt, ExchangeAvailability.allows(.kusdtPool) { openTrestlyPill }
             }
             VStack(alignment: .leading, spacing: 8) {
                 bridgedPill
-                if token == .kusdt { openTrestlyPill }
+                if token == .kusdt, ExchangeAvailability.allows(.kusdtPool) { openTrestlyPill }
             }
         }
     }

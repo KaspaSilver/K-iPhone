@@ -4086,3 +4086,5 @@
 "A fresh quantum-resistant address, for Kaspa only." = "새 양자 내성 주소예요. Kaspa 전용이에요.";
 "A fresh regular address, for kUSDT and Kaspa." = "새 일반 주소예요. kUSDT와 Kaspa용이에요.";
 "Receive kUSDT" = "kUSDT 받기";
+"Buying isn't offered in your App Store country." = "App Store 국가에서는 구매를 제공하지 않습니다.";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "스왑은 K가 운영하지 않는 서비스를 사용합니다. 계속하기 전에 읽고 동의하세요.";

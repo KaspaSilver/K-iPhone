@@ -27,7 +27,6 @@ struct SettingsView: View {
     // this view only presents the blocking modal and observes.
     @ObservedObject private var resyncCoordinator = IncomingResyncCoordinator.shared
 
-    @State private var showDonate = false
     @State private var showSeedPhrase = false
     @State private var showNFCCardBackup = false
     /// The backup steps from Back Up Account. Finishing them clears the backup banner.
@@ -72,7 +71,7 @@ struct SettingsView: View {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Settings")
                     // a route elsewhere closes these (audit 2026-12-08-5 L13)
-                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false; showDonate = false }
+                    .closesOnRoute { showWelcomeGuideReplay = false; showSeedPhrase = false; showAccountBackup = false; showNFCCardBackup = false; showChatHistoryShareSheet = false }
                     .fullScreenCover(isPresented: $showWelcomeGuideReplay) {
                         WelcomeGuideView(onFinished: { showWelcomeGuideReplay = false })
                     }
@@ -100,7 +99,6 @@ struct SettingsView: View {
                     settingsCategoryRow("Help & About", icon: "questionmark.circle", tint: .accentColor) {
                         HelpAndAboutPage(onWelcomeGuide: { showWelcomeGuideReplay = true })
                     }
-                    donateSection
                 }
             }
             // the form's own background, behind the header and the bar too
@@ -142,7 +140,7 @@ struct SettingsView: View {
                 AccountBackupView()
             }
             .sheet(isPresented: $showNFCCardBackup) {
-                #if canImport(CoreNFC) && !targetEnvironment(macCatalyst)
+                #if KACHAT_NFC && canImport(CoreNFC) && !targetEnvironment(macCatalyst) // NFC is out of 5.5.1 (owner, 2026-12-15, App Review 2.1)
                 NFCCardBackupView()
                 #endif
             }
@@ -201,37 +199,8 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Donate
-
-    /// @kdigitalfreedom's address. Written here, not looked up from the username: a name can lapse or
-    /// be sold, and a donation must never follow it to someone else.
-    private static let donationAddress = "kaspa:qqu4esq4aw8n06dscadan6mx0y98w09wzpts6curehp4pwz0vdtc2wv0cxzsy"
-
-    /// Donate to K, on its own under the list (owner, 2026-12-02): Send Kaspa with the address filled
-    /// in, so it opens on From. Mainnet only: testnet coins aren't worth giving.
-    @ViewBuilder
-    private var donateSection: some View {
-        if let wallet = walletManager.currentWallet, settingsViewModel.launchNetworkType == .mainnet {
-            Section {
-                Button {
-                    Haptics.impact(.light)
-                    showDonate = true
-                } label: {
-                    Label {
-                        Text("Donate to K")
-                            .foregroundColor(.primary)
-                    } icon: {
-                        Image(systemName: "heart.fill")
-                            .foregroundColor(.accentColor)
-                    }
-                }
-                .sheet(isPresented: $showDonate) {
-                    WithdrawKaspaView(fromAddress: wallet.publicAddress, availableBalanceSompi: wallet.balanceSompi,
-                                      prefillAddress: Self.donationAddress, prefillName: "kdigitalfreedom")
-                }
-            }
-        }
-    }
+    // Donate to K left 5.5.1 (owner, 2026-12-15): App Review 3.1.1 holds that paying the developer needs In-App
+    // Purchase.
 
     // MARK: - Settings categories (each section is its own page)
 
@@ -517,7 +486,7 @@ struct WhoCanMessageView: View {
                             .foregroundColor(.accentColor)
                     }
                 }
-                #if canImport(CoreNFC) && !targetEnvironment(macCatalyst)
+                #if KACHAT_NFC && canImport(CoreNFC) && !targetEnvironment(macCatalyst) // NFC is out of 5.5.1 (owner, 2026-12-15, App Review 2.1)
                 // Without a passphrase, nothing would protect the seed if someone got past the PIN.
                 if NFCCard.isAvailable && accountHasPassphrase {
                     Button {

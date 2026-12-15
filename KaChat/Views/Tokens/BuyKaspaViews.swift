@@ -5,7 +5,12 @@ import SafariServices
 /// 2026-11-26: the card on the Wallet tab is gone); its order's stage shows there under it.
 enum DebitCardBuy {
     /// Trestly sells by card on mainnet only.
-    static var isOffered: Bool { AppSettings.load().networkType == .mainnet }
+    /// Mainnet, and only where Stripe's onramp may be offered (`ExchangeAvailability`), or to follow an order already
+    /// under way (owner, 2026-12-15).
+    @MainActor static var isOffered: Bool {
+        guard AppSettings.load().networkType == .mainnet else { return false }
+        return ExchangeAvailability.allows(.cardBuy) || (CardBuyTracker.shared.buy?.isFollowed ?? false)
+    }
 
     /// Buy Kaspa with Debit Card tapped: a paid order whose kUSDT arrived goes on to Buy Kaspa with
     /// that kUSDT (`openSwap(.form)`); one still on its way, or refunded, opens on its page; anything else

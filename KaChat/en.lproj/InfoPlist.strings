@@ -3,5 +3,4 @@
 "NSMicrophoneUsageDescription" = "K uses the microphone to record audio messages and the sound of videos you take to send in a chat.";
 "NSFaceIDUsageDescription" = "K uses Face ID to show your seed phrase and private keys, to confirm deleting an account and .kachat name transactions, and to sign back in when turned on in Settings.";
 "NSLocalNetworkUsageDescription" = "K connects to a Kaspa node or a Nextcloud server on your local network only if you configure one.";
-"NFCReaderUsageDescription" = "K uses NFC to save and restore an encrypted backup of your seed phrase on your smart card.";
 "NSPhotoLibraryAddUsageDescription" = "K saves received images to your photo library.";

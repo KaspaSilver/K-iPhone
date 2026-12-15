@@ -102,7 +102,6 @@
 		E81000192D4C00010000000D /* ChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000182D4C00010000000D /* ChatDetailView.swift */; };
 		E810001B2D4C00010000000E /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001A2D4C00010000000E /* ContactsView.swift */; };
 		E810001D2D4C00010000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E810001C2D4C00010000000F /* SettingsView.swift */; };
-		NFCT0000000000000001 /* NFCCardBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = NFCT0000000000000002 /* NFCCardBackupView.swift */; };
 		E81000212D4C000100000011 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000202D4C000100000011 /* Models.swift */; };
 		E81000232D4C000100000012 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000222D4C000100000012 /* MainTabView.swift */; };
 		E81000292D4C000100000015 /* SettingsViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E81000282D4C000100000015 /* SettingsViewModel.swift */; };
@@ -140,7 +139,6 @@
 		KCNMRES00000000000000004 /* kachat-names-mainnet.json in Resources */ = {isa = PBXBuildFile; fileRef = KCNMRES00000000000000003 /* kachat-names-mainnet.json */; };
 		GN0001B0000000000000001 /* GlobalNotificationCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = GN0001A0000000000000001 /* GlobalNotificationCenter.swift */; };
 		ABST0000000000000001 /* AccountBackupStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABST0000000000000002 /* AccountBackupStatus.swift */; };
-		NFCT0000000000000003 /* NFCCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = NFCT0000000000000004 /* NFCCard.swift */; };
 		GRCP00010001000100000001 /* GroupCipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = GRCP00010001000000000001 /* GroupCipher.swift */; };
 		GRCS00010001000100000001 /* GroupChatService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GRCS00010001000000000001 /* GroupChatService.swift */; };
 		GRDV00010001000100000001 /* GroupChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GRDV00010001000000000001 /* GroupChatDetailView.swift */; };
@@ -191,7 +189,6 @@
 		SPMPB000100010001 /* SwiftProtobuf in Frameworks */ = {isa = PBXBuildFile; productRef = SPMPB000100010002 /* SwiftProtobuf */; };
 		WLCM0000000000000001 /* WelcomeGuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = WLCM0000000000000002 /* WelcomeGuideView.swift */; };
 		ABVW0000000000000001 /* AccountBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABVW0000000000000002 /* AccountBackupView.swift */; };
-		NFCT0000000000000005 /* NFCCardRestoreView.swift in Sources */ = {isa = PBXBuildFile; fileRef = NFCT0000000000000006 /* NFCCardRestoreView.swift */; };
 		WMSA00010001000100000001 /* WalletManager+SpendingAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = WMSA00010001000000000001 /* WalletManager+SpendingAddresses.swift */; };
 		PORTB72D1A36B406604A4E0A /* Base58.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTF28275F65F6ECD47C84C /* Base58.swift */; };
 		PORTBBACC7CFDFABF7F4A582 /* KaspaExtendedPublicKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = PORTFE789B52E15F1FF003DA /* KaspaExtendedPublicKey.swift */; };
@@ -290,6 +287,7 @@
 		SWPB799F718596E111DF9E36 /* SwapModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF799F718596E111DF9E36 /* SwapModels.swift */; };
 		SWPB6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift */; };
 		SWPB7D656481ADC6CE7FDE26 /* SwapService.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF7D656481ADC6CE7FDE26 /* SwapService.swift */; };
+		313413948AEFA40312B16B48 /* ExchangeAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAEFCB0FA2CE55D9C0FB3CB2 /* ExchangeAvailability.swift */; };
 		SWPB640915434456890E959D /* SwapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF640915434456890E959D /* SwapView.swift */; };
 		SWPB02F40588D5EF1BF904D3 /* TrestlyTrade.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF02F40588D5EF1BF904D3 /* TrestlyTrade.swift */; };
 		SWPB69C1DF314D4C7C529F68 /* ArcadeEngines.swift in Sources */ = {isa = PBXBuildFile; fileRef = SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */; };
@@ -667,6 +665,7 @@
 		SWPF799F718596E111DF9E36 /* SwapModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapModels.swift; sourceTree = "<group>"; };
 		SWPF6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeNowAPIClient.swift; sourceTree = "<group>"; };
 		SWPF7D656481ADC6CE7FDE26 /* SwapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapService.swift; sourceTree = "<group>"; };
+		EAEFCB0FA2CE55D9C0FB3CB2 /* ExchangeAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExchangeAvailability.swift; sourceTree = "<group>"; };
 		SWPF640915434456890E959D /* SwapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwapView.swift; sourceTree = "<group>"; };
 		SWPF02F40588D5EF1BF904D3 /* TrestlyTrade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrestlyTrade.swift; sourceTree = "<group>"; };
 		SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArcadeEngines.swift; sourceTree = "<group>"; };
@@ -893,6 +892,7 @@
 				SWPF33C72D4CF80939A90C29 /* ArcadeServices.swift */,
 				SWPF69C1DF314D4C7C529F68 /* ArcadeEngines.swift */,
 				SWPF7D656481ADC6CE7FDE26 /* SwapService.swift */,
+				EAEFCB0FA2CE55D9C0FB3CB2 /* ExchangeAvailability.swift */,
 				SWPF6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift */,
 				P4F9640F42366B92EA34BC3B /* ChessTournamentService.swift */,
 				P4F375224340C122F0666E99 /* ChessTournamentEngine.swift */,
@@ -1593,6 +1593,7 @@
 				SWPB02F40588D5EF1BF904D3 /* TrestlyTrade.swift in Sources */,
 				SWPB640915434456890E959D /* SwapView.swift in Sources */,
 				SWPB7D656481ADC6CE7FDE26 /* SwapService.swift in Sources */,
+				313413948AEFA40312B16B48 /* ExchangeAvailability.swift in Sources */,
 				SWPB6E70BCFA013E2985B337 /* ChangeNowAPIClient.swift in Sources */,
 				SWPB799F718596E111DF9E36 /* SwapModels.swift in Sources */,
 				P5GBEF99EC3EE12C1EC2C325 /* KachatSetupGuideView.swift in Sources */,
@@ -1721,7 +1722,6 @@
 				E810FB122D4C00010000000B /* SeedPhraseKeyboardView.swift in Sources */,
 				WLCM0000000000000001 /* WelcomeGuideView.swift in Sources */,
 				ABVW0000000000000001 /* AccountBackupView.swift in Sources */,
-				NFCT0000000000000005 /* NFCCardRestoreView.swift in Sources */,
 				CHAD00010001000100000001 /* ChattingAddressPickerView.swift in Sources */,
 				E81000172D4C00010000000C /* ChatListView.swift in Sources */,
 				GRPCHATLV000100010000002 /* GroupChatListView.swift in Sources */,
@@ -1738,7 +1738,6 @@
 				NC0001B0000000000000001 /* NextcloudService.swift in Sources */,
 				GN0001B0000000000000001 /* GlobalNotificationCenter.swift in Sources */,
 				ABST0000000000000001 /* AccountBackupStatus.swift in Sources */,
-				NFCT0000000000000003 /* NFCCard.swift in Sources */,
 				AB0001B0000000000000001 /* AppTabBadge.swift in Sources */,
 				CH0002B0000000000000001 /* ChessGameService.swift in Sources */,
 				OSL0001B000000000000001 /* OpenSourceLicensesView.swift in Sources */,
@@ -1751,7 +1750,6 @@
 				NC0002B0000000000000001 /* NextcloudPickerView.swift in Sources */,
 				CAMV0000000000000001 /* CameraCaptureView.swift in Sources */,
 				E810001D2D4C00010000000F /* SettingsView.swift in Sources */,
-				NFCT0000000000000001 /* NFCCardBackupView.swift in Sources */,
 				E8F100122D4C0001000000FF /* Toast.swift in Sources */,
 				E8F1AC710001000000000001 /* ActionSheet.swift in Sources */,
 				SKCM00010001000100000001 /* SendKaspaComponents.swift in Sources */,

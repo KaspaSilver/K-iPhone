@@ -115,6 +115,7 @@ struct MainTabView: View {
             }
         }
         .onAppear {
+            _ = ExchangeAvailability.shared // reads the App Store country for Swap and Buy (App Review 3.1.5(iii))
             LaunchTrace.mark("main tabs on screen")
             // a new sign-in's tabs start on Chats, whatever tab the last account left from (audit 2026-12-03 M10)
             KaPostsDockRouter.shared.selectedTab = AppTab.allCases.first { $0.tag == selectedTab } ?? .chats

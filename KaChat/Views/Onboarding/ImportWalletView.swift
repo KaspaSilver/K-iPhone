@@ -18,7 +18,7 @@ struct ImportNameStep: View {
                 ImportLengthStep(alias: alias.trimmingCharacters(in: .whitespacesAndNewlines))
             }
             .navigationDestination(isPresented: $showNFCCardRestore) {
-                #if canImport(CoreNFC) && !targetEnvironment(macCatalyst)
+                #if KACHAT_NFC && canImport(CoreNFC) && !targetEnvironment(macCatalyst) // NFC is out of 5.5.1 (owner, 2026-12-15, App Review 2.1)
                 NFCCardRestoreView()
                 #endif
             }
@@ -26,7 +26,7 @@ struct ImportNameStep: View {
 
     @ViewBuilder
     private var nfcRestoreButton: some View {
-        #if canImport(CoreNFC) && !targetEnvironment(macCatalyst)
+        #if KACHAT_NFC && canImport(CoreNFC) && !targetEnvironment(macCatalyst) // NFC is out of 5.5.1 (owner, 2026-12-15, App Review 2.1)
         if NFCCard.isAvailable {
             Button {
                 showNFCCardRestore = true

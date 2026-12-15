@@ -4086,3 +4086,5 @@
 "A fresh quantum-resistant address, for Kaspa only." = "新しい耐量子アドレス（Kaspa 専用）。";
 "A fresh regular address, for kUSDT and Kaspa." = "新しい通常アドレス（kUSDT と Kaspa 用）。";
 "Receive kUSDT" = "kUSDT を受け取る";
+"Buying isn't offered in your App Store country." = "お使いの App Store の国では購入を利用できません。";
+"Swap uses a service K doesn't run. Read and agree before you continue." = "スワップは K が運営していないサービスを使います。続ける前に読んで同意してください。";

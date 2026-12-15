@@ -334,7 +334,9 @@ struct TokenSendView: View {
                                 .font(.subheadline)
                                 .foregroundColor(.secondary)
                         }
-                        // buy some here: Swap Stablecoins (Trestly's site, inside KaChat since 2026-11-21)
+                        // buy some here: Swap Stablecoins (Trestly's site, inside KaChat since 2026-11-21), where
+                        // Trestly may be offered (owner, 2026-12-15)
+                        if ExchangeAvailability.allows(.kusdtPool) {
                         Button {
                             Haptics.impact(.light)
                             showBuyStablecoins = true
@@ -347,6 +349,7 @@ struct TokenSendView: View {
                                 .background(Capsule().fill(Color.accentColor))
                         }
                         .buttonStyle(.plain)
+                        }
                         if token.id == WalletToken.kusdt.id, DebitCardBuy.isOffered {
                             debitCardButton
                         }

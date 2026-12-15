@@ -1801,14 +1801,28 @@ final class SwapService: ObservableObject {
         currentAccount.map { agreementsStorageKey(account: $0) }
     }
 
-    var agreementsAccepted: Bool {
-        guard let key = Self.agreementsKey else { return false }
-        return UserDefaults.standard.bool(forKey: key)
+    /// Each provider's agreement on its own (owner, 2026-12-15): only the ones offered in this App Store country are
+    /// asked for (`ExchangeAvailability`). The key above, from before, means both were accepted.
+    enum AgreementProvider: String, CaseIterable {
+        case changeNow = "changenow"
+        case trestly
     }
 
-    func acceptAgreements() {
-        guard let key = Self.agreementsKey else { return }
-        UserDefaults.standard.set(true, forKey: key)
+    private static func agreementKey(_ provider: AgreementProvider, version: Int = SwapService.agreementsVersion, account: String) -> String {
+        "kachat_swap_agreements_v\(version)_\(provider.rawValue)_\(account)"
+    }
+
+    func agreementAccepted(_ provider: AgreementProvider) -> Bool {
+        guard let account = Self.currentAccount, let both = Self.agreementsKey else { return false }
+        return UserDefaults.standard.bool(forKey: both)
+            || UserDefaults.standard.bool(forKey: Self.agreementKey(provider, account: account))
+    }
+
+    func acceptAgreements(_ providers: [AgreementProvider]) {
+        guard let account = Self.currentAccount else { return }
+        for provider in providers {
+            UserDefaults.standard.set(true, forKey: Self.agreementKey(provider, account: account))
+        }
         objectWillChange.send()
     }
 
@@ -1949,6 +1963,9 @@ final class SwapService: ObservableObject {
         UserDefaults.standard.removeObject(forKey: trestlyInputsKey(account: account))
         for version in 1...agreementsVersion {
             UserDefaults.standard.removeObject(forKey: agreementsStorageKey(version: version, account: account))
+            for provider in AgreementProvider.allCases {
+                UserDefaults.standard.removeObject(forKey: agreementKey(provider, version: version, account: account))
+            }
         }
     }
 }
