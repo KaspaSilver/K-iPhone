@@ -2833,124 +2833,69 @@ struct HelpGuidesSection: View {
 }
 
 
-// MARK: - Claim Testnet Kaspa (Profile, testnet only)
+// MARK: - Claim Testnet Kaspa (Wallet's Transact, testnet only)
 
-/// "Claim Testnet Kaspa", above the Chatting card on testnet. The official TN10 faucet sits
-/// behind a Cloudflare check, so it can't be claimed from in the background: the button copies
-/// the chatting address (`kaspatest:` form) and opens the faucet in the in-app browser, with a
-/// strip saying it's copied, where you paste it, pass the
-/// check and claim the most it offers. The faucet allows one claim a day, so once the address's
-/// balance goes up after a visit the button locks for 24 hours (kept per address).
-struct TestnetFaucetClaimButton: View {
-    let address: String
-
-    static let faucetURL = URL(string: "https://faucet-tn10.kaspanet.io")!
+/// "Claim Testnet Kaspa", in Wallet's Transact on testnet (owner, 2026-12-14; a card on Wallet before). The official TN10
+/// faucet sits behind a Cloudflare check, so it can't be claimed in the background: the choice copies the chatting address
+/// (`kaspatest:` form) and opens the faucet in the in-app browser, with a strip saying it's copied, where you paste it,
+/// pass the check and claim the most it offers. The faucet allows one claim a day, so once the address's balance goes up
+/// after a visit the choice is off for 24 hours (kept per address), saying when it's back.
+@MainActor
+enum TestnetFaucet {
+    static let faucetURL = URL(string: "https://faucet-tn10.kaspa.stream")!
     private static let lockInterval: TimeInterval = 24 * 60 * 60
 
-    @ObservedObject private var walletManager = WalletManager.shared
-    @State private var showFaucet = false
-    @State private var balanceBefore: UInt64?
-    @State private var checkingClaim = false
-    @State private var claimedAt: Date?
+    static var notice: String {
+        AppLocalization.string("Your TN10 chatting address is copied. Paste it into the faucet's address field.")
+    }
 
-    private var defaultsKey: String { "kachat_tn10_faucet_claimed_\(address.lowercased())" }
+    private static func defaultsKey(_ address: String) -> String { "kachat_tn10_faucet_claimed_\(address.lowercased())" }
 
-    /// The chatting address in its TN10 (`kaspatest:`) form - what the faucet's address field
-    /// takes. The wallet already shows it that way on testnet; this makes sure of it.
-    private var tn10Address: String {
+    /// The chatting address in its TN10 (`kaspatest:`) form - what the faucet's address field takes.
+    static func tn10Address(_ address: String) -> String {
         guard let a = KaspaAddress(address: address.lowercased()), a.hrp != "kaspatest" else { return address }
         let converted = KaspaAddress(hrp: "kaspatest", type: a.type, payload: a.payload).address
         return converted.isEmpty ? address : converted
     }
 
-    private func unlockDate(_ now: Date) -> Date? {
-        guard let claimedAt else { return nil }
-        let until = claimedAt.addingTimeInterval(Self.lockInterval)
+    /// When it can be claimed again; nil when it can now.
+    static func unlockDate(for address: String, now: Date = Date()) -> Date? {
+        guard let claimedAt = UserDefaults.standard.object(forKey: defaultsKey(address)) as? Date else { return nil }
+        let until = claimedAt.addingTimeInterval(lockInterval)
         return until > now ? until : nil
     }
 
-    private func remaining(until: Date, now: Date) -> String {
+    /// "Claimed. You can claim again in 15h 21m."
+    static func lockedNote(until: Date, now: Date = Date()) -> String {
         let f = DateComponentsFormatter()
         f.allowedUnits = until.timeIntervalSince(now) >= 3600 ? [.hour, .minute] : [.minute]
         f.unitsStyle = .abbreviated
         f.calendar?.locale = AppLocalization.locale
-        return f.string(from: max(60, until.timeIntervalSince(now))) ?? ""
+        let left = f.string(from: max(60, until.timeIntervalSince(now))) ?? ""
+        return String(format: AppLocalization.string("Claimed. You can claim again in %@."), left)
     }
 
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let until = unlockDate(context.date)
-            Button {
-                UIPasteboard.general.string = tn10Address
-                Haptics.success()
-                balanceBefore = walletManager.currentWallet?.balanceSompi
-                showFaucet = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: checkingClaim ? "hourglass" : (until == nil ? "drop.fill" : "checkmark.circle.fill"))
-                        .font(.title3)
-                        .foregroundColor(until == nil ? .accentColor : .secondary)
-                        .frame(width: 28)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Claim Testnet Kaspa")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundColor(until == nil ? .primary : .secondary)
-                        Group {
-                            if checkingClaim {
-                                Text("Waiting for the faucet's payment...")
-                            } else if let until {
-                                Text(verbatim: String(format: AppLocalization.string("Claimed. You can claim again in %@."), remaining(until: until, now: context.date)))
-                            } else {
-                                Text("Copies your chatting address and opens the TN10 faucet: paste it, pass the check and claim the most it offers.")
-                            }
-                        }
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                        .multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                    if until == nil, !checkingClaim {
-                        Image(systemName: "arrow.up.right.square")
-                            .foregroundColor(.secondary)
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.accentColor.opacity(until == nil ? 0.15 : 0.06)))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(until != nil || checkingClaim)
-        }
-        .onAppear {
-            claimedAt = UserDefaults.standard.object(forKey: defaultsKey) as? Date
-        }
-        .fullScreenCover(isPresented: $showFaucet, onDismiss: { Task { await checkForClaim() } }) {
-            InAppBrowserScreen(
-                url: Self.faucetURL,
-                notice: AppLocalization.string("Your TN10 chatting address is copied. Paste it into the faucet's address field.")
-            ) { showFaucet = false }
-        }
+    /// Copies the address before the faucet opens.
+    static func prepare(address: String) {
+        UIPasteboard.general.string = tn10Address(address)
+        Haptics.success()
     }
 
-    /// After the faucet closes: the payment usually lands within seconds, so watch the chatting
-    /// balance for up to a minute. A rise means the claim went through - lock for 24 hours.
-    /// No rise (no claim, or the faucet refused) leaves the button free to try again.
-    private func checkForClaim() async {
-        guard let before = balanceBefore else { return }
-        checkingClaim = true
-        defer { checkingClaim = false }
+    /// After the faucet closes: the payment usually lands within seconds, so the chatting balance is watched for up to a
+    /// minute. A rise means the claim went through: off for 24 hours. True when it did.
+    static func checkForClaim(address: String, balanceBefore: UInt64?) async -> Bool {
+        guard let before = balanceBefore else { return false }
+        let walletManager = WalletManager.shared
         for attempt in 0..<12 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+            guard walletManager.currentWallet?.publicAddress == address else { return false }
             if let now = try? await walletManager.refreshBalance(force: true), now > before {
-                let at = Date()
-                claimedAt = at
-                UserDefaults.standard.set(at, forKey: defaultsKey)
+                UserDefaults.standard.set(Date(), forKey: defaultsKey(address))
                 Haptics.success()
-                return
+                return true
             }
         }
+        return false
     }
 }
 

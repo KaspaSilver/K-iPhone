@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "支払う人が金額を決めます。";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "金庫";
-"Create a Vault" = "金庫を作成";
-"A Vault for Your Kaspa" = "あなたのKaspaのための金庫";
+"Timed Vault" = "時限金庫";
+"Create a Timed Vault" = "時限金庫を作成";
+"A Timed Vault for Your Kaspa" = "あなたのKaspaのための時限金庫";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "金庫からの引き出しはまず待機します：10分、1日、最長1週間。";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "引き出しを取り消したり、すべてを安全なアドレスに移したりできるのはリカバリーフレーズだけです。";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "リカバリーフレーズは専用の12単語です。書き留めて、アカウントの単語とは別に保管してください。";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "この待機時間の金庫はすでにあります。";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "金庫";
-"Add Vault" = "金庫を追加";
-"Vault Details" = "金庫の詳細";
-"What is a vault?" = "金庫とは？";
+"Timed Vaults" = "時限金庫";
+"Add Timed Vault" = "時限金庫を追加";
+"Timed Vault Details" = "時限金庫の詳細";
+"What is a timed vault?" = "時限金庫とは？";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "送金待ちのKaspaがあります";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@が時限金庫からの送金を待っています。タップして確認またはキャンセルできます。";
+"Ready to leave the next time K is open." = "次にKを開いたときに送金されます。";
+"Next leaves %@." = "次の送金：%@";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "チャット用アドレス、または新しい耐量子アドレス。";
+"The address you chat from. It's the same every time." = "チャットに使うアドレスです。毎回同じです。";
+"Fresh Quantum-Resistant Address" = "新しい耐量子アドレス";
+"A new address each time, for Kaspa only." = "毎回新しいアドレス。Kaspa専用です。";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "これは金庫の最後のアドレスです。すべて送金するか、セーフアドレスにスイープしてください。";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "この金庫は使い切りました。さらにKaspaを入れるには新しい時限金庫を作成してください。";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "この金庫は使い切り、最後のアドレスの鍵がチェーン上に公開されています。Kaspaをセーフアドレスにスイープし、新しい時限金庫を作成してください。";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "残りは最後のアドレスです。次の送金ではすべて送る必要があります。早めに新しい時限金庫を作成してください。";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "残り%d個のアドレス：送金ごとに1つ使います。早めに新しい時限金庫を作成してください。";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "テストネットのKaspaを受け取りました。";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "上にスワイプして閉じる";

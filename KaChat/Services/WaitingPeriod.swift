@@ -306,6 +306,8 @@ struct WaitingPeriod: Equatable {
         case tooManyCoins(UInt64)
         /// The Recovery Phrase typed isn't this vault's.
         case notThisVault
+        /// The chain's last address: nothing can be left behind on it (owner, 2026-12-14).
+        case lastAddress
 
         var errorDescription: String? {
             let minimum = "\(KaspaUnit.plain(WaitingPeriod.minimumSompi)) \(KaspaUnit.symbol)"
@@ -316,6 +318,7 @@ struct WaitingPeriod: Equatable {
             case .tooManyCoins(let most):
                 return String(format: AppLocalization.string("One send can carry %@ from here. Send the rest after it."), "\(KaspaUnit.plain(most)) \(KaspaUnit.symbol)")
             case .notThisVault: return AppLocalization.string("That Recovery Phrase isn't this vault's.")
+            case .lastAddress: return AppLocalization.string("This is the vault's last address: send everything, or sweep it to your Safe Address.")
             }
         }
     }
@@ -343,7 +346,7 @@ struct WaitingPeriod: Equatable {
         guard let amount else { return try spend(coins, recipientHash: hash, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil } }
         guard all.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > amount else { throw Failure.notEnough }
         guard total > amount else { throw Failure.tooManyCoins(total) }
-        guard next != Self.nowhere else { throw Failure.leavesTooLittle }
+        guard next != Self.nowhere else { throw Failure.lastAddress }
         // the fee is worked out on what's left before it
         guard total - amount >= Self.minimumSompi.addingSaturated(Self.maxFeeSompi / 2) else {
             let whole = try spend(coins, recipientHash: hash, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil }

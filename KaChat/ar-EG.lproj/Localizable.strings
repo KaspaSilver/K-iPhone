@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "اللي هيدفع يختار المبلغ.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "خزنة";
-"Create a Vault" = "اعمل خزنة";
-"A Vault for Your Kaspa" = "خزنة للـ Kaspa بتاعك";
+"Timed Vault" = "خزنة زمنية";
+"Create a Timed Vault" = "اعمل خزنة زمنية";
+"A Timed Vault for Your Kaspa" = "خزنة زمنية للـ Kaspa بتاعك";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "كل سحب من خزنتك بيستنى الأول: 10 دقايق، يوم، لحد أسبوع.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "عبارة الاسترجاع بس هي اللي تقدر تلغي سحب أو تنقل كل حاجة لعنوانك الآمن.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "عبارة الاسترجاع هي 12 كلمة لوحدها. اكتبها وخليها بعيد عن كلمات حسابك.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "عندك خزنة بنفس مدة الانتظار دي.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "الخزن";
-"Add Vault" = "ضيف خزنة";
-"Vault Details" = "تفاصيل الخزنة";
-"What is a vault?" = "يعني إيه خزنة؟";
+"Timed Vaults" = "الخزن الزمنية";
+"Add Timed Vault" = "ضيف خزنة زمنية";
+"Timed Vault Details" = "تفاصيل الخزنة الزمنية";
+"What is a timed vault?" = "يعني إيه خزنة زمنية؟";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "في Kaspa مستنية تتبعت";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ مستنية تخرج من خزنتك الزمنية. دوس عشان تشوفها أو تلغيها.";
+"Ready to leave the next time K is open." = "جاهزة تخرج أول ما تفتح K المرة الجاية.";
+"Next leaves %@." = "اللي بعدها تخرج %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "عنوان الشات بتاعك، أو عنوان جديد مقاوم للكمّي.";
+"The address you chat from. It's the same every time." = "العنوان اللي بتشات منه. هو هو كل مرة.";
+"Fresh Quantum-Resistant Address" = "عنوان جديد مقاوم للكمّي";
+"A new address each time, for Kaspa only." = "عنوان جديد كل مرة، لـ Kaspa بس.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "ده آخر عنوان في الخزنة: ابعت كل حاجة، أو انقلها لعنوانك الآمن.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "الخزنة دي خلصت. اعمل خزنة زمنية جديدة عشان Kaspa أكتر.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "الخزنة دي خلصت، ومفتاح آخر عنوان فيها بقى على السلسلة. انقل الـ Kaspa اللي فيها لعنوانك الآمن، واعمل خزنة زمنية جديدة.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "فاضل آخر عنوان: الإرسال الجاي لازم يبعت كل حاجة. اعمل خزنة زمنية جديدة قريب.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "فاضل %d عنوان: كل إرسال بياخد واحد. اعمل خزنة زمنية جديدة قريب.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "وصلت Kaspa التجريبية.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "اسحب لفوق عشان تقفل";

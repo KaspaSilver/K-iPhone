@@ -88,6 +88,8 @@ struct MainTabView: View {
         // (no Kaspa Hub menu: Kaspa Hub is its own page, and its hold is gone, owner 2026-12-10)
         // Profile held: the saved accounts, to slide into (owner, 2026-12-03)
         .overlay { AccountMenu() }
+        // Kaspa on hold to send from a Timed Vault: drops in from the top over any tab, swiped up to go (owner, 2026-12-14)
+        .overlay(alignment: .top) { VaultHoldDropBanner() }
         // (a section closed, Kasshi's X: Kaspa Hub's own page shows, owner 2026-12-10)
         // The dock badges, from whichever tab is showing. Its own modifier: inline, these pushed
         // the body past what the type checker can solve.
@@ -765,6 +767,8 @@ private struct DockBadgeSync: ViewModifier {
             // from any tab - on appear (each sign-in rebuilds the tabs), on every registry change,
             // and when the app comes back.
             .onReceive(KachatExpiredNamesModel.shared.$expired) { _ in sync() }
+            // Kaspa on hold to send from a Timed Vault (owner, 2026-12-14)
+            .onReceive(WaitingPeriodManager.shared.$holds) { _ in sync() }
             .onReceive(KachatNamesRegistry.shared.$revision.removeDuplicates()) { _ in loadExpiredNames() }
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
                 loadExpiredNames()
@@ -772,6 +776,8 @@ private struct DockBadgeSync: ViewModifier {
             .onChange(of: selectedTab) { _ in sync() }
             .onChange(of: dockTabs) { _ in sync() }
             .onAppear {
+                // this account's holds, read from the phone, so the dot shows before anything else loads them
+                WaitingPeriodManager.shared.load()
                 sync()
                 loadExpiredNames()
             }

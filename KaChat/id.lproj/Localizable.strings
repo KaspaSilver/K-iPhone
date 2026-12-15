@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "Yang membayar memilih jumlahnya.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "Brankas";
-"Create a Vault" = "Buat Brankas";
-"A Vault for Your Kaspa" = "Brankas untuk Kaspa-mu";
+"Timed Vault" = "Brankas Berwaktu";
+"Create a Timed Vault" = "Buat Brankas Berwaktu";
+"A Timed Vault for Your Kaspa" = "Brankas Berwaktu untuk Kaspa-mu";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Setiap penarikan dari brankasmu menunggu dulu: 10 menit, sehari, hingga seminggu.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Hanya frasa pemulihanmu yang bisa membatalkan penarikan atau memindahkan semuanya ke alamat amanmu.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Frasa pemulihanmu adalah 12 kata tersendiri. Tulis dan simpan terpisah dari kata-kata akunmu.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "Kamu sudah punya brankas dengan waktu tunggu ini.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "Brankas";
-"Add Vault" = "Tambah Brankas";
-"Vault Details" = "Detail Brankas";
-"What is a vault?" = "Apa itu brankas?";
+"Timed Vaults" = "Brankas Berwaktu";
+"Add Timed Vault" = "Tambah Brankas Berwaktu";
+"Timed Vault Details" = "Detail Brankas Berwaktu";
+"What is a timed vault?" = "Apa itu brankas berwaktu?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa Ditahan untuk Dikirim";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ menunggu keluar dari Brankas Berwaktu-mu. Ketuk untuk melihat atau membatalkannya.";
+"Ready to leave the next time K is open." = "Siap keluar saat K dibuka berikutnya.";
+"Next leaves %@." = "Berikutnya keluar %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "Alamat Chat-mu, atau alamat baru yang tahan kuantum.";
+"The address you chat from. It's the same every time." = "Alamat yang kamu pakai untuk chat. Selalu sama.";
+"Fresh Quantum-Resistant Address" = "Alamat Baru Tahan Kuantum";
+"A new address each time, for Kaspa only." = "Alamat baru setiap kali, hanya untuk Kaspa.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "Ini alamat terakhir brankas: kirim semuanya, atau sapu ke Alamat Aman-mu.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "Brankas ini sudah habis. Buat Brankas Berwaktu baru untuk Kaspa lainnya.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "Brankas ini sudah habis, dan kunci alamat terakhirnya ada di chain. Sapu Kaspa-nya ke Alamat Aman-mu, dan buat Brankas Berwaktu baru.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "Tinggal alamat terakhir: kiriman berikutnya harus mengirim semuanya. Segera buat Brankas Berwaktu baru.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "Tersisa %d alamat: setiap kiriman memakai satu. Segera buat Brankas Berwaktu baru.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Kaspa testnet diterima.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "Geser ke atas untuk menutup";

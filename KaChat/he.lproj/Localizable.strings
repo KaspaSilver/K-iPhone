@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "מי שמשלם בוחר את הסכום.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "כספת";
-"Create a Vault" = "יצירת כספת";
-"A Vault for Your Kaspa" = "כספת ל-Kaspa שלכם";
+"Timed Vault" = "כספת מתוזמנת";
+"Create a Timed Vault" = "יצירת כספת מתוזמנת";
+"A Timed Vault for Your Kaspa" = "כספת מתוזמנת ל-Kaspa שלכם";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "כל משיכה מהכספת ממתינה קודם: 10 דקות, יום, עד שבוע.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "רק ביטוי השחזור יכול לבטל משיכה או להעביר הכול לכתובת הבטוחה.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "ביטוי השחזור הוא 12 מילים משלו. רשמו אותו ושמרו אותו בנפרד מהמילים של החשבון.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "כבר יש לך כספת עם זמן ההמתנה הזה.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "כספות";
-"Add Vault" = "הוספת כספת";
-"Vault Details" = "פרטי הכספת";
-"What is a vault?" = "מהי כספת?";
+"Timed Vaults" = "כספות מתוזמנות";
+"Add Timed Vault" = "הוספת כספת מתוזמנת";
+"Timed Vault Details" = "פרטי הכספת המתוזמנת";
+"What is a timed vault?" = "מהי כספת מתוזמנת?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa ממתינה לשליחה";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ ממתינים לצאת מהכספת המתוזמנת שלכם. הקישו כדי לראות או לבטל.";
+"Ready to leave the next time K is open." = "מוכנה לצאת בפעם הבאה ש-K פתוחה.";
+"Next leaves %@." = "הבאה יוצאת %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "כתובת הצ'אט שלכם, או כתובת חדשה עמידה לקוונטים.";
+"The address you chat from. It's the same every time." = "הכתובת שממנה אתם משוחחים. היא זהה בכל פעם.";
+"Fresh Quantum-Resistant Address" = "כתובת חדשה עמידה לקוונטים";
+"A new address each time, for Kaspa only." = "כתובת חדשה בכל פעם, ל-Kaspa בלבד.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "זו הכתובת האחרונה של הכספת: שלחו הכול, או העבירו לכתובת הבטוחה שלכם.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "הכספת הזו נוצלה עד הסוף. צרו כספת מתוזמנת חדשה ליותר Kaspa.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "הכספת הזו נוצלה עד הסוף, והמפתח של הכתובת האחרונה שלה נמצא בשרשרת. העבירו את ה-Kaspa שבה לכתובת הבטוחה שלכם, וצרו כספת מתוזמנת חדשה.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "נשארה הכתובת האחרונה: השליחה הבאה חייבת לשלוח הכול. צרו בקרוב כספת מתוזמנת חדשה.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "נשארו %d כתובות: כל שליחה משתמשת באחת. צרו בקרוב כספת מתוזמנת חדשה.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Kaspa של רשת הבדיקה התקבלו.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "החליקו למעלה כדי לסגור";

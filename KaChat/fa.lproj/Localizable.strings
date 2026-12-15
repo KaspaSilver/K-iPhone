@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "هر کس پرداخت کند مبلغ را انتخاب می‌کند.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "گاوصندوق";
-"Create a Vault" = "ساخت گاوصندوق";
-"A Vault for Your Kaspa" = "گاوصندوقی برای Kaspa شما";
+"Timed Vault" = "گاوصندوق زمان‌دار";
+"Create a Timed Vault" = "ساخت گاوصندوق زمان‌دار";
+"A Timed Vault for Your Kaspa" = "گاوصندوق زمان‌داری برای Kaspa شما";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "هر برداشت از گاوصندوق اول صبر می‌کند: ۱۰ دقیقه، یک روز، تا یک هفته.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "فقط عبارت بازیابی شما می‌تواند برداشتی را لغو کند یا همه را به آدرس امن ببرد.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "عبارت بازیابی ۱۲ کلمهٔ جداگانه است. آن را بنویسید و جدا از کلمات حسابتان نگه دارید.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "شما از قبل یک گاوصندوق با این مدت انتظار دارید.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "گاوصندوق‌ها";
-"Add Vault" = "افزودن گاوصندوق";
-"Vault Details" = "جزئیات گاوصندوق";
-"What is a vault?" = "گاوصندوق چیست؟";
+"Timed Vaults" = "گاوصندوق‌های زمان‌دار";
+"Add Timed Vault" = "افزودن گاوصندوق زمان‌دار";
+"Timed Vault Details" = "جزئیات گاوصندوق زمان‌دار";
+"What is a timed vault?" = "گاوصندوق زمان‌دار چیست؟";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa در انتظار ارسال است";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ در انتظار خروج از گاوصندوق زمان‌دار شماست. برای دیدن یا لغو آن ضربه بزنید.";
+"Ready to leave the next time K is open." = "آماده خروج دفعه بعد که K باز باشد.";
+"Next leaves %@." = "بعدی %@ خارج می‌شود.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "آدرس گفتگوی شما، یا یک آدرس تازه مقاوم در برابر کوانتوم.";
+"The address you chat from. It's the same every time." = "آدرسی که از آن گفتگو می‌کنید. هر بار همان است.";
+"Fresh Quantum-Resistant Address" = "آدرس تازه مقاوم در برابر کوانتوم";
+"A new address each time, for Kaspa only." = "هر بار یک آدرس تازه، فقط برای Kaspa.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "این آخرین آدرس گاوصندوق است: همه را بفرستید، یا آن را به آدرس امن خود منتقل کنید.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "این گاوصندوق تمام شده است. برای Kaspa بیشتر یک گاوصندوق زمان‌دار تازه بسازید.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "این گاوصندوق تمام شده و کلید آخرین آدرسش روی زنجیره است. Kaspa آن را به آدرس امن خود منتقل کنید و یک گاوصندوق زمان‌دار تازه بسازید.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "آخرین آدرس مانده: ارسال بعدی باید همه را بفرستد. به‌زودی یک گاوصندوق زمان‌دار تازه بسازید.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "%d آدرس مانده: هر ارسال یکی را مصرف می‌کند. به‌زودی یک گاوصندوق زمان‌دار تازه بسازید.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Kaspa شبکه آزمایشی دریافت شد.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "برای بستن به بالا بکشید";

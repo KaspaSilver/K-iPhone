@@ -73,6 +73,12 @@ same green cast in Light (`OnboardingView.pageBackground`). A Theme picked with 
 - **Received notices** read "Received 50 KAS on kaspa:qq…" (the address it landed on), in the bell, K's banner and the push
   (the extension rewrites `address_activity`); a send's leftover going to a fresh quantum-protected address is "Leftover
   Kaspa Moved" (`OwnChangeLedger` notes it in the App Group before the send goes out).
+- **Wallet is one screen** (owner, 2026-12-14): no scrolling, nothing under Transact. The four squares take what the cards above
+  leave (`squares(height:)`, the cards measured directly; a preference kept an early reading), Transact's 84 pt kept clear; rows under
+  100 pt draw the squares compact (`walletSquareCompact`: name over value, or all on one line when shorter still).
+  Short of room for full squares (a banner up), the price card drops its chart line first (`TrendCard.showsLine`). Pull to
+  refresh still scans. Claim Testnet Kaspa is in Transact on testnet (`TestnetFaucet`, faucet-tn10.kaspa.stream), not a card;
+  off for a day after a claim, saying when it's back.
 - Hub blurbs: Usernames "Claim, buy and sell usernames.", Websites "Kaspa based websites." (no ".kachat").
 
 **Section names (owner, 2026-11-26):** the chats tab is **Chats** (dock, title), KaPost is **Posts**
@@ -2134,7 +2140,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   A username sent to its own owner is invites being made (`KachatNames.Event.isInvite`), never a transfer. Renewing, listing or moving one starts its count over: its page offers Keep Them first (`InviteKeepNote`).
   Debug builds launched with `KACHAT_FAKE_INVITES=1` show three that aren't there and send nothing.
 
-- **Vault** (owner, 2026-12-14, K 5.6; **testnet only** until the owner says mainnet, `WaitingPeriodManager.isComingSoon`):
+- **Vault**, shown as **Timed Vaults** (owner, 2026-12-14, K 5.6; **testnet only** until the owner says mainnet, `WaitingPeriodManager.isComingSoon`):
   Waiting Period became the Vault (nobody had used it; the Swift types keep the old names). Withdrawals wait; only a separate
   12-word **Recovery Phrase** (`VaultRecovery`: the recovery key `m/44'/111111'/0'/0/0` signs, the **Safe Address** is a
   quantum-resistant KIP-22 script address of `m/22'/111111'/0'/0/0`; K keeps only the two public keys, sealed on chain as a
@@ -2146,6 +2152,13 @@ Change these pieces rather than one screen, so the screens stay matched.
   are the fallback. The wait is a days / hours / minutes wheel (owner, 2026-12-14: whole minutes, 10 minutes to 30 days,
   `WaitingPeriod.isValid`); a wait that wasn't one of the old buttons is found from the words only because the `kvr:1:` record
   lists it (`VaultRecovery.record(keys:waits:)`, rewritten when a new one is added), so keep `choices` and that list.
+  While Kaspa is on hold to send (`WaitingPeriodManager.waiting`), the dock's Wallet has a red dot (`AppTabBadge`) and a banner,
+  Kaspa Is on Hold to Send, drops in from the top over any tab as iOS's do (`VaultHoldDropBanner` on MainTabView, owner
+  2026-12-14): when K opens or a new hold starts; swiped up it goes until K next opens; a tap opens Timed Vaults (`VaultsRoute`).
+  The path down has red dots too: Wallet's Covenants square (`WalletSquare.dot`) and the Timed Vaults row in Covenants (`RedDot`).
+  A vault's chain is 1,000 addresses, one per send (owner, 2026-12-14, `addressesLeft`): from 10 left its card warns; the last
+  must send everything (`Failure.lastAddress`); once it has sent, Add Kaspa is refused (`Deposit.usedUp`), the card reads Not
+  Quantum Protected, and Kaspa still on it is to be swept to the Safe Address.
   What follows about Waiting Period describes the same machinery.
 - **Covenants are Coming Soon** (owner, 2026-12-04: gifts first, then invites from them, then the release; no work on other covenants until asked).
   `WaitingPeriodManager.isComingSoon`: nothing new goes under a waiting period, and Covenants lists only Kaspa Gifts (Waiting Period shows again once it's out, or while it holds Kaspa). Anyone who already has Kaspa under one still gets its screens, without Add Kaspa, to
@@ -2174,7 +2187,7 @@ Back since 2026-11-23 (owner's call; it left for App Review guideline 3.1.5(iii)
 asked for exchange licensing per country): the Wallet tab's Buy and Swap buttons open the card purchases and `SwapView` full screen
 (`Views/Tokens/SwapView.swift`, `SwapService`, `SwapModels`, `ChangeNowAPIClient`).
 - **Buy and Swap** (owner, 2026-12-01; they replaced Buy and Sell): the Wallet's actions are Send,
-  Receive, **Swap** and **Buy** (in its action button since 2026-12-02, where Buy reads "Buy with Debit Card"). Swap and Buy each open first as a full-height sheet like Send's "What are you sending?" (owner, 2026-12-01: `StepChoiceSheet` in SendKaspaComponents.swift: step header, big question, choices, Cancel pinned at the bottom); a choice slides its screen in within the same sheet, as Send's steps do (`SwapStartSheet` holds `SwapView(start: .swapKusdt / .swapOther)`, `BuyStartSheet` the card purchases, WalletView.swift). Swap's choices are "Kaspa with kUSDT" ("Swap between Kaspa and kUSDT, right on one of your addresses.") and "Kaspa with Other Cryptos" ("Swap between Kaspa and Bitcoin, Ethereum, USDT and more."). Receive's sheet (`ReceiveSwitcherSheet`, WalletView.swift) first asks "What do you want to receive?" (owner, 2026-12-12; the Fresh Address / Chatting Address pills are gone, and Chatting Address isn't a choice: only an account with no spending keys here shows it): Kaspa (a fresh quantum-resistant address, `freshQuantumReceiveSlot`, handed out exactly as shown by `handOutQuantumReceive`, shown at once (reused while unused with no network check until it's handed out, the first one warmed by the Wallet tab), its own pointer `kachat_spending_quantumReceiveIndex_<account>`) or kUSDT (a fresh regular address, `freshReceiveAddress`), or Kaspa Gift (the gift scanner; no longer a button under the QR), then that QR with Back to the choice (`FreshReceivePage`), Done at the bottom; one screen, never scrolling (`\.receiveFitsScreen` on `AddressReceiveView`: no title row, the QR shrinks to the space left, up to 240). Buy's ("What do you want to buy?", `BuyKaspaSheet(showsTitle: false)`) has only Buy Kaspa with
+  Receive, **Swap** and **Buy** (in its action button since 2026-12-02, where Buy reads "Buy with Debit Card"). Swap and Buy each open first as a full-height sheet like Send's "What are you sending?" (owner, 2026-12-01: `StepChoiceSheet` in SendKaspaComponents.swift: step header, big question, choices, Cancel pinned at the bottom); a choice slides its screen in within the same sheet, as Send's steps do (`SwapStartSheet` holds `SwapView(start: .swapKusdt / .swapOther)`, `BuyStartSheet` the card purchases, WalletView.swift). Swap's choices are "Kaspa with kUSDT" ("Swap between Kaspa and kUSDT, right on one of your addresses.") and "Kaspa with Other Cryptos" ("Swap between Kaspa and Bitcoin, Ethereum, USDT and more."). Receive's sheet (`ReceiveSwitcherSheet`, WalletView.swift) first asks "What do you want to receive?" (owner, 2026-12-12; the Fresh Address / Chatting Address pills are gone, and since 2026-12-14 Kaspa asks next, Chatting Address or Fresh Quantum-Resistant Address, `kaspaAddressChoice`; only an account with no spending keys here goes straight to the Chatting Address): Kaspa (a fresh quantum-resistant address, `freshQuantumReceiveSlot`, handed out exactly as shown by `handOutQuantumReceive`, shown at once (reused while unused with no network check until it's handed out, the first one warmed by the Wallet tab), its own pointer `kachat_spending_quantumReceiveIndex_<account>`) or kUSDT (a fresh regular address, `freshReceiveAddress`), or Kaspa Gift (the gift scanner; no longer a button under the QR), then that QR with Back to the choice (`FreshReceivePage`), Done at the bottom; one screen, never scrolling (`\.receiveFitsScreen` on `AddressReceiveView`: no title row, the QR shrinks to the space left, up to 240). Buy's ("What do you want to buy?", `BuyKaspaSheet(showsTitle: false)`) has only Buy Kaspa with
   Debit Card and Buy kUSDT with Debit Card (`DebitCardBuy.kusdtOnlyResume`, `BuyKaspaView(kusdtOnly:)`);
   on testnet it says card buying is mainnet only. Swap's sheet asks "What
   do you want to swap?" and opens `SwapView(start: .swapKusdt / .swapOther)`: **kUSDT** (`SwapMode.kusdt`: "Which address do you want to swap with?",

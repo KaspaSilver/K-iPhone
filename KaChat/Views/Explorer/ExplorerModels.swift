@@ -705,7 +705,7 @@ struct AddressHistoryKind {
         case .giftSent: return "history.kind.giftSent"
         case .giftOpened: return "history.kind.giftOpened"
         case .giftReturned: return "history.kind.giftReturned"
-        case .waitingAdded, .waitingHeld, .waitingCancelled: return "Vault"
+        case .waitingAdded, .waitingHeld, .waitingCancelled: return "Timed Vault"
         case .inviteAdded: return "history.kind.inviteAdded"
         case .inviteMade, .inviteReturned: return "Invites"
         case .inviteOpened: return "history.kind.inviteOpened"

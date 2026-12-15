@@ -1691,6 +1691,19 @@ enum InsideTabRoute {
     static var pending: AppTab?
 }
 
+/// Wallet > Timed Vaults, straight there (the on-hold banner, owner 2026-12-14): Wallet comes up, then pushes it.
+enum VaultsRoute {
+    static var pending = false
+
+    @MainActor
+    static func open() {
+        pending = true
+        PendingTabRoute.pending = .wallet
+        NotificationCenter.default.post(name: .openHubSection, object: nil)
+        NotificationCenter.default.post(name: .openInsideTab, object: nil)
+    }
+}
+
 extension View {
     /// A route elsewhere (a notification, a link) closes this screen's sheets, so none stays over what it opens: any screen
     /// a tab pushes, not only the tab's own (audit 2026-12-08-4 M7). Never while a sheet can't be swiped away.

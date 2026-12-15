@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "भुगतान करने वाला राशि चुनता है।";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "तिजोरी";
-"Create a Vault" = "तिजोरी बनाएँ";
-"A Vault for Your Kaspa" = "आपके Kaspa के लिए एक तिजोरी";
+"Timed Vault" = "समयबद्ध तिजोरी";
+"Create a Timed Vault" = "समयबद्ध तिजोरी बनाएँ";
+"A Timed Vault for Your Kaspa" = "आपके Kaspa के लिए एक समयबद्ध तिजोरी";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "आपकी तिजोरी से हर निकासी पहले रुकती है: 10 मिनट, एक दिन, एक हफ़्ते तक।";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "सिर्फ़ आपका रिकवरी फ़्रेज़ किसी निकासी को रद्द कर सकता है या सब कुछ आपके सुरक्षित पते पर भेज सकता है।";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "आपका रिकवरी फ़्रेज़ अपने 12 शब्द हैं। इसे लिख लें और अपने खाते के शब्दों से अलग रखें।";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "इस प्रतीक्षा समय वाली तिजोरी आपके पास पहले से है।";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "तिजोरियाँ";
-"Add Vault" = "तिजोरी जोड़ें";
-"Vault Details" = "तिजोरी का विवरण";
-"What is a vault?" = "तिजोरी क्या है?";
+"Timed Vaults" = "समयबद्ध तिजोरियाँ";
+"Add Timed Vault" = "समयबद्ध तिजोरी जोड़ें";
+"Timed Vault Details" = "समयबद्ध तिजोरी का विवरण";
+"What is a timed vault?" = "समयबद्ध तिजोरी क्या है?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa भेजे जाने के लिए रुका है";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ आपकी समयबद्ध तिजोरी से निकलने का इंतज़ार कर रहे हैं। देखने या रद्द करने के लिए टैप करें।";
+"Ready to leave the next time K is open." = "अगली बार K खुलने पर निकलने को तैयार।";
+"Next leaves %@." = "अगला %@ निकलेगा।";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "आपका चैटिंग पता, या एक नया क्वांटम-प्रतिरोधी पता।";
+"The address you chat from. It's the same every time." = "वह पता जिससे आप चैट करते हैं। हर बार वही रहता है।";
+"Fresh Quantum-Resistant Address" = "नया क्वांटम-प्रतिरोधी पता";
+"A new address each time, for Kaspa only." = "हर बार एक नया पता, केवल Kaspa के लिए।";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "यह तिजोरी का आख़िरी पता है: सब भेजें, या इसे अपने सुरक्षित पते पर स्वीप करें।";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "यह तिजोरी खत्म हो गई है। और Kaspa के लिए एक नई समयबद्ध तिजोरी बनाएँ।";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "यह तिजोरी खत्म हो गई है, और इसके आख़िरी पते की कुंजी चेन पर है। इसका Kaspa अपने सुरक्षित पते पर स्वीप करें, और एक नई समयबद्ध तिजोरी बनाएँ।";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "आख़िरी पता बचा है: अगली भेजाई में सब भेजना होगा। जल्द ही एक नई समयबद्ध तिजोरी बनाएँ।";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "%d पते बचे हैं: हर भेजाई एक इस्तेमाल करती है। जल्द ही एक नई समयबद्ध तिजोरी बनाएँ।";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "टेस्टनेट Kaspa मिल गया।";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "हटाने के लिए ऊपर स्वाइप करें";

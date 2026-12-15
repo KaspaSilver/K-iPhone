@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "Сумму выбирает тот, кто платит.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "Хранилище";
-"Create a Vault" = "Создать хранилище";
-"A Vault for Your Kaspa" = "Хранилище для вашего Kaspa";
+"Timed Vault" = "Хранилище с задержкой";
+"Create a Timed Vault" = "Создать хранилище с задержкой";
+"A Timed Vault for Your Kaspa" = "Хранилище с задержкой для вашего Kaspa";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Каждый вывод из хранилища сначала ждёт: 10 минут, день, до недели.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Только ваша фраза восстановления может отменить вывод или перевести всё на ваш безопасный адрес.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Фраза восстановления — это отдельные 12 слов. Запишите её и храните отдельно от слов вашего аккаунта.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "У вас уже есть хранилище с таким ожиданием.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "Хранилища";
-"Add Vault" = "Добавить хранилище";
-"Vault Details" = "О хранилище";
-"What is a vault?" = "Что такое хранилище?";
+"Timed Vaults" = "Хранилища с задержкой";
+"Add Timed Vault" = "Добавить хранилище с задержкой";
+"Timed Vault Details" = "О хранилище с задержкой";
+"What is a timed vault?" = "Что такое хранилище с задержкой?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa ожидает отправки";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ ожидают выхода из вашего хранилища с задержкой. Нажмите, чтобы посмотреть или отменить.";
+"Ready to leave the next time K is open." = "Уйдёт, как только K снова будет открыт.";
+"Next leaves %@." = "Следующая уйдёт %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "Ваш адрес для чатов или новый квантово-устойчивый адрес.";
+"The address you chat from. It's the same every time." = "Адрес, с которого вы общаетесь. Он всегда один и тот же.";
+"Fresh Quantum-Resistant Address" = "Новый квантово-устойчивый адрес";
+"A new address each time, for Kaspa only." = "Каждый раз новый адрес, только для Kaspa.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "Это последний адрес хранилища: отправьте всё или переведите на ваш безопасный адрес.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "Это хранилище исчерпано. Создайте новое хранилище с задержкой для новых Kaspa.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "Это хранилище исчерпано, и ключ его последнего адреса уже в сети. Переведите его Kaspa на ваш безопасный адрес и создайте новое хранилище с задержкой.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "Остался последний адрес: следующая отправка должна отправить всё. Скоро создайте новое хранилище с задержкой.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "Осталось адресов: %d. Каждая отправка использует один. Скоро создайте новое хранилище с задержкой.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Kaspa тестовой сети получены.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "Смахните вверх, чтобы закрыть";

@@ -37,12 +37,23 @@ struct WalletView: View {
     @State private var swapCover: SwapView.Start?
     /// Covenants, pushed from its square (owner, 2026-12-10) or a route to it (`Covenants.open`, `InsideTabRoute`).
     @State private var showCovenants = false
+    /// Timed Vaults, pushed straight from the on-hold banner (owner, 2026-12-14).
+    @State private var showVaults = false
     /// Buy's sheet (`BuyStartSheet`, owner 2026-12-01): the card purchases, going on in the sheet.
     @State private var showSwapChoice = false
     /// Swap's sheet (`SwapStartSheet`, owner 2026-12-01): kUSDT or Other Cryptos, going on in it.
     @State private var showSwapStart = false
     /// The pull's address sweep is still going (it runs on after the spinner ends).
     @State private var isScanningAddresses = false
+    /// The cards above the squares, as last measured.
+    @State private var topCardsHeight: CGFloat = 0
+    /// Kaspa on hold to send from a Timed Vault: the Covenants square's red dot (owner, 2026-12-14).
+    @ObservedObject private var vaults = WaitingPeriodManager.shared
+    /// Claim Testnet Kaspa's faucet, full screen, and the chatting balance before it opened (to see the claim land).
+    @State private var showFaucet = false
+    @State private var faucetBalanceBefore: UInt64?
+    /// The price card is drawn without its line (short of room), so `topCardsHeight` was measured without it.
+    @State private var priceLineHidden = false
     /// .kachat names of this wallet in their grace period: the banner at the top.
     @ObservedObject private var expiredKachatNames = KachatExpiredNamesModel.shared
 
@@ -57,12 +68,16 @@ struct WalletView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 PinnedListHeader(title: "Wallet")
-                ScrollView {
-                    if let wallet = walletManager.currentWallet {
-                        content(wallet)
+                // one screen, no scrolling (owner, 2026-12-14): the squares take what the cards above leave, above
+                // Transact. Still a scroll view, so pulling down scans, and so it scrolls only where nothing could fit.
+                GeometryReader { viewport in
+                    ScrollView {
+                        if let wallet = walletManager.currentWallet {
+                            content(wallet, viewportHeight: viewport.size.height)
+                        }
                     }
+                    .refreshable { await scanAndRefresh() }
                 }
-                .refreshable { await scanAndRefresh() }
             }
             .background(Color(UIColor.systemBackground).ignoresSafeArea())
             .overlay { if walletManager.currentWallet != nil { actionsMenu } }
@@ -108,6 +123,17 @@ struct WalletView: View {
             .sheet(isPresented: $showBackupHygiene) {
                 BackupHygieneView()
             }
+            .fullScreenCover(isPresented: $showFaucet, onDismiss: {
+                guard let address = walletManager.currentWallet?.publicAddress else { return }
+                let before = faucetBalanceBefore
+                Task {
+                    if await TestnetFaucet.checkForClaim(address: address, balanceBefore: before) {
+                        showToast(AppLocalization.string("Testnet Kaspa received."))
+                    }
+                }
+            }) {
+                InAppBrowserScreen(url: TestnetFaucet.faucetURL, notice: TestnetFaucet.notice) { showFaucet = false }
+            }
             .navigationDestination(isPresented: $showAssets) {
                 WalletAssetsView(kaspaSompi: totalSompi(walletManager.currentWallet)) { await refresh(force: true) }
             }
@@ -123,6 +149,9 @@ struct WalletView: View {
             .navigationDestination(isPresented: $showCovenants) {
                 MoneyRulesView()
             }
+            .navigationDestination(isPresented: $showVaults) {
+                WaitingPeriodsView()
+            }
             // Gift Requests is Profile's Referral Link, never pushed on Wallet: an old bell row's route is only cleared
             // here (audit 2026-12-10-4 L6)
             .onReceive(NotificationCenter.default.publisher(for: .openGiftRequests)) { _ in GiftRequestRoute.pending = false }
@@ -132,7 +161,10 @@ struct WalletView: View {
             // a tapped "Received kUSDT" notification (`TokenRoute`): its Manage screen
             .onReceive(NotificationCenter.default.publisher(for: .openToken)) { _ in takeTokenRoute() }
             // a link to Portfolio or Cold Storage (`InsideTabRoute`)
-            .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in takeInsideRoute() }
+            .onReceive(NotificationCenter.default.publisher(for: .openInsideTab)) { _ in
+                takeInsideRoute()
+                takeVaultsRoute()
+            }
             // a route elsewhere: Wallet's sheets don't stay over the screen it opens (audit 2026-12-08-3 M8)
             .onReceive(NotificationCenter.default.publisher(for: .routeClosesTabSheets)) { _ in
                 guard TabSheets.canClose else { return }
@@ -160,6 +192,7 @@ struct WalletView: View {
             .onAppear {
                 takeTokenRoute()
                 takeInsideRoute()
+                takeVaultsRoute()
                 // Gift Requests aren't on Wallet any more: a pending route to them is dropped (audit 2026-12-10-4 L6)
                 GiftRequestRoute.pending = false
                 priceModel.refreshIfStale()
@@ -185,7 +218,35 @@ struct WalletView: View {
         }
     }
 
-    private func content(_ wallet: Wallet) -> some View {
+    /// Transact's room at the bottom: the pill (56) on its 16 of padding, and a little air.
+    private static let transactClearance: CGFloat = 84
+    /// The squares' two rows at their smallest (compact, name and value side by side).
+    private static let squaresMinHeight: CGFloat = 2 * 46 + 10
+
+    private func content(_ wallet: Wallet, viewportHeight: CGFloat) -> some View {
+        // the price card's line goes when the squares couldn't keep their full size with it, worked out against the cards as
+        // they'd be with it, so it doesn't flip back and forth
+        let lineShown = topCardsHeight == 0 || !priceLineHidden
+        let roomWithLine = viewportHeight - topCardsHeight - 16 - 8 - Self.transactClearance - (lineShown ? 0 : TrendCard.lineHeight)
+        let showsLine = roomWithLine >= 2 * WalletSquare.fullMinHeight + 10
+        let squaresHeight = max(Self.squaresMinHeight, roomWithLine + (showsLine ? 0 : TrendCard.lineHeight))
+        return VStack(alignment: .leading, spacing: 16) {
+            topCards(wallet, showsPriceLine: showsLine)
+                                // read straight from the layout: a preference here kept an early, taller reading (2026-12-14)
+                .background(GeometryReader { g in
+                    Color.clear
+                        .onAppear { topCardsHeight = g.size.height }
+                        .onChange(of: g.size.height) { topCardsHeight = $0 }
+                })
+            squares(height: squaresHeight)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, Self.transactClearance)
+    }
+
+    /// Everything above the squares, measured so the squares fill the rest.
+    private func topCards(_ wallet: Wallet, showsPriceLine: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             // one of your .kachat names expired and is in grace: renew it in time (at the top of
             // the Wallet tab, as KaPay has it)
@@ -193,7 +254,9 @@ struct WalletView: View {
                 KachatExpiredNamesBanner(model: expiredKachatNames)
             }
             // Kaspa's price (owner, 2026-12-02)
-            WalletPriceCard { showPriceChart = true }
+            WalletPriceCard(showsLine: showsPriceLine) { showPriceChart = true }
+                .onAppear { priceLineHidden = !showsPriceLine }
+                .onChange(of: showsPriceLine) { priceLineHidden = !$0 }
             // one row for everything held (owner, 2026-12-02; a row per asset here before)
             WalletAssetsRow(kaspaSompi: totalSompi(wallet)) { showAssets = true }
             if isScanningAddresses {
@@ -209,17 +272,8 @@ struct WalletView: View {
             if backupStatus.isHygieneDue(wallet.publicAddress) {
                 BackupHygieneCard { showBackupHygiene = true }
             }
-            // Testnet only: free TN10 coins for the chatting address, from the official faucet.
-            if AppSettings.load().networkType == .testnet {
-                TestnetFaucetClaimButton(address: wallet.publicAddress)
-            }
-            squares
             // No Notifications card: they are behind Profile's bell since 2026-11-21, with KaPost's.
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        // room to scroll the last card clear of the action button
-        .padding(.bottom, 88)
     }
 
     // MARK: - Balance
@@ -281,6 +335,23 @@ struct WalletView: View {
     }
 
     /// Portfolio or Cold Storage from a link, the same way; whatever else was pushed here makes room.
+    /// The on-hold banner, tapped (`VaultsRoute`): Timed Vaults, whatever else was pushed here making room.
+    private func takeVaultsRoute() {
+        guard VaultsRoute.pending else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            guard VaultsRoute.pending else { return }
+            VaultsRoute.pending = false
+            guard !showVaults else { return }
+            showAssets = false
+            showPriceChart = false
+            openToken = nil
+            showPortfolio = false
+            showColdStorage = false
+            showCovenants = false
+            showVaults = true
+        }
+    }
+
     private func takeInsideRoute() {
         guard let asked = InsideTabRoute.pending, asked.home == .wallet else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
@@ -312,8 +383,23 @@ struct WalletView: View {
                 .init(title: "Request Payment", icon: "doc.text") { action = .request },
                 .init(title: "Swap", icon: "arrow.left.arrow.right") { showSwapStart = true },
                 .init(title: "Buy with Debit Card", icon: "creditcard") { showSwapChoice = true },
-            ]
+            ] + faucetItems
         )
+    }
+
+    /// Testnet only: free TN10 coins for the chatting address, from the faucet (owner, 2026-12-14: in Transact, a card on
+    /// Wallet before). Off for a day after a claim, saying when it's back.
+    private var faucetItems: [FloatingActionMenu.Item] {
+        guard AppSettings.activeNetwork == .testnet, let address = walletManager.currentWallet?.publicAddress else { return [] }
+        let until = TestnetFaucet.unlockDate(for: address)
+        return [.init(title: "Claim Testnet Kaspa",
+                      hint: until.map { TestnetFaucet.lockedNote(until: $0) } ?? "",
+                      icon: "drop.fill", startsGroup: true,
+                      showsHint: until != nil, isDisabled: until != nil) {
+            TestnetFaucet.prepare(address: address)
+            faucetBalanceBefore = walletManager.currentWallet?.balanceSompi
+            showFaucet = true
+        }]
     }
 
     /// Receive (owner, 2026-12-12): a full-height sheet asking what you want to receive (Kaspa on a fresh
@@ -325,33 +411,43 @@ struct WalletView: View {
     /// Portfolio, Cold Storage, Your Usernames and Covenants as squares, two across (owner, 2026-12-10: Covenants back from
     /// Kaspa Hub in Buy/Sell History's place, which is an icon at the top left now). Portfolio and Cold Storage left
     /// Kaspa Hub for here.
-    private var squares: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 2), spacing: 10) {
-            square("Portfolio", systemImage: AppTab.portfolio.icon, tint: WalletSquare.Tint.portfolio,
-                   detail: AnyView(WalletPortfolioValueText())) {
-                showPortfolio = true
+    /// `height`: the two rows and the gap between, filled (owner, 2026-12-14: Wallet is one screen). Rows too short for
+    /// a square's two lines draw them compact, on one line.
+    private func squares(height: CGFloat) -> some View {
+        let rowHeight = max(0, (height - 10) / 2)
+        return VStack(spacing: 10) {
+            HStack(spacing: 10) {
+                square("Portfolio", systemImage: AppTab.portfolio.icon, tint: WalletSquare.Tint.portfolio,
+                       detail: AnyView(WalletPortfolioValueText())) {
+                    showPortfolio = true
+                }
+                square("Cold Storage", systemImage: AppTab.coldStorage.icon, tint: WalletSquare.Tint.coldStorage,
+                       detail: AnyView(ColdStorageCountText())) {
+                    showColdStorage = true
+                }
             }
-            square("Cold Storage", systemImage: AppTab.coldStorage.icon, tint: WalletSquare.Tint.coldStorage,
-                   detail: AnyView(ColdStorageCountText())) {
-                showColdStorage = true
+            .frame(height: rowHeight)
+            HStack(spacing: 10) {
+                // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
+                YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
+                // what's held under covenants: gifts not yet opened, and any waiting period
+                square("Covenants", systemImage: AppTab.covenants.icon, tint: WalletSquare.Tint.history,
+                       detail: AnyView(CovenantsHeldText()), dot: !vaults.waiting.isEmpty) {
+                    showCovenants = true
+                }
             }
-            // moved here from Profile (owner's call, 2026-11-19), as KaPay's Wallet tab has it
-            YourDomainsCard(onToast: { message, style in showToast(message, style: style) })
-            // what's held under covenants: gifts not yet opened, and any waiting period
-            square("Covenants", systemImage: AppTab.covenants.icon, tint: WalletSquare.Tint.history,
-                   detail: AnyView(CovenantsHeldText())) {
-                showCovenants = true
-            }
+            .frame(height: rowHeight)
         }
+        .environment(\.walletSquareCompact, rowHeight < WalletSquare.fullMinHeight)
     }
 
-    private func square(_ title: LocalizedStringKey, systemImage: String, tint: Color, detail: AnyView,
+    private func square(_ title: LocalizedStringKey, systemImage: String, tint: Color, detail: AnyView, dot: Bool = false,
                         perform: @escaping () -> Void) -> some View {
         Button {
             Haptics.impact(.light)
             perform()
         } label: {
-            WalletSquare(title: title, systemImage: systemImage, detail: detail, tint: tint)
+            WalletSquare(title: title, systemImage: systemImage, detail: detail, tint: tint, dot: dot)
         }
         .buttonStyle(WalletSquarePressStyle())
     }
@@ -676,6 +772,8 @@ struct WalletSquare: View {
     var badge: AnyView? = nil
     /// The square's color (owner, 2026-12-07: "looks nicer and pops more"; then all K's green, `WalletSquare.Tint`).
     var tint: Color = .accentColor
+    /// A red dot on its icon, as the dock's Wallet has: where to go next (Covenants, while Kaspa is on hold to send).
+    var dot = false
 
     enum Tint {
         static let portfolio = Color.accentColor
@@ -685,17 +783,117 @@ struct WalletSquare: View {
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 22, style: .continuous) }
+    /// Rows shorter than this draw the square compact (`walletSquareCompact`).
+    static let fullMinHeight: CGFloat = 100
+    @Environment(\.walletSquareCompact) private var compact
 
     var body: some View {
+        Group {
+            if compact { compactBody } else { fullBody }
+        }
+        .background(
+            ZStack(alignment: .bottomTrailing) {
+                shape.fill(KPalette.cardBase)
+                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+                // the icon again, big and faint in the corner
+                Image(systemName: systemImage)
+                    .font(.system(size: compact ? 56 : 84, weight: .bold))
+                    .foregroundColor(tint.opacity(0.10))
+                    .rotationEffect(.degrees(-12))
+                    .offset(x: 18, y: 18)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(shape)
+        )
+        .overlay(
+            shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.6), tint.opacity(0.08)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+        )
+        .shadow(color: tint.opacity(0.14), radius: 12, x: 0, y: 6)
+        .contentShape(shape)
+    }
+
+    private var icon: some View {
+        Image(systemName: systemImage)
+            .font(.scaled(size: 16, weight: .bold))
+            .foregroundColor(.black)
+            .frame(width: 36, height: 36)
+            .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                                     startPoint: .topLeading, endPoint: .bottomTrailing)))
+            .shadow(color: tint.opacity(0.55), radius: 8, x: 0, y: 3)
+            .overlay(alignment: .topTrailing) { if dot { RedDot().offset(x: 3, y: -3) } }
+    }
+
+    /// Short rows (a small phone, banners above): the icon, then the name over the value; shorter still, all on one line.
+    private var compactBody: some View {
+        ViewThatFits(in: .vertical) {
+            twoLineBody
+            oneLineBody
+        }
+    }
+
+    private var oneLineBody: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: systemImage)
+                .font(.scaled(size: 13, weight: .bold))
+                .foregroundColor(.black)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .overlay(alignment: .topTrailing) { if dot { RedDot().offset(x: 3, y: -3) } }
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(.primary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.75)
+            Spacer(minLength: 4)
+            // the value whole, the name giving way
+            detail
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundColor(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
+            if let badge { badge }
+        }
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var twoLineBody: some View {
+        HStack(alignment: .center, spacing: 10) {
+            icon
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack(spacing: 6) {
+                    ZStack(alignment: .leading) {
+                        Text(verbatim: " ").accessibilityHidden(true)
+                        detail.minimumScaleFactor(0.5)
+                    }
+                    .font(.headline.weight(.bold).monospacedDigit())
+                    .foregroundColor(.primary)
+                    .lineLimit(1)
+                    if let badge { badge }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 12)
+        // its own room, so a row shorter than this takes the one-line form instead (`ViewThatFits`)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var fullBody: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.scaled(size: 16, weight: .bold))
-                    .foregroundColor(.black)
-                    .frame(width: 36, height: 36)
-                    .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.72)],
-                                                             startPoint: .topLeading, endPoint: .bottomTrailing)))
-                    .shadow(color: tint.opacity(0.55), radius: 8, x: 0, y: 3)
+                icon
                 // its name beside the icon, white and bold, as Kaspa Price and Assets are (owner, 2026-12-08)
                 Text(title)
                     .font(.headline)
@@ -729,30 +927,22 @@ struct WalletSquare: View {
             }
         }
         .padding(14)
-        .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .leading)
-        .background(
-            ZStack(alignment: .bottomTrailing) {
-                shape.fill(KPalette.cardBase)
-                shape.fill(LinearGradient(colors: [tint.opacity(0.30), tint.opacity(0.04)],
-                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                // the icon again, big and faint in the corner
-                Image(systemName: systemImage)
-                    .font(.system(size: 84, weight: .bold))
-                    .foregroundColor(tint.opacity(0.10))
-                    .rotationEffect(.degrees(-12))
-                    .offset(x: 18, y: 18)
-                    .accessibilityHidden(true)
-            }
-            .clipShape(shape)
-        )
-        .overlay(
-            shape.strokeBorder(LinearGradient(colors: [tint.opacity(0.6), tint.opacity(0.08)],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
-        )
-        .shadow(color: tint.opacity(0.14), radius: 12, x: 0, y: 6)
-        .contentShape(shape)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
+
+/// Wallet's squares drawn on one line (rows too short for two), set by `WalletView.squares(height:)`.
+private struct WalletSquareCompactKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var walletSquareCompact: Bool {
+        get { self[WalletSquareCompactKey.self] }
+        set { self[WalletSquareCompactKey.self] = newValue }
+    }
+}
+
 
 /// A Wallet square pressed: it sinks a little, then springs back.
 struct WalletSquarePressStyle: ButtonStyle {
@@ -812,6 +1002,8 @@ private struct ReceiveSwitcherSheet: View {
     @State private var keysAvailable: Bool?
     /// Receive Kaspa Gift, tapped: the camera takes the sheet over.
     @State private var receivesGift = false
+    /// Kaspa, tapped: which address it goes to, the Chatting Address or a fresh quantum-resistant one (owner, 2026-12-14).
+    @State private var choosingKaspaAddress = false
 
     var body: some View {
         ZStack {
@@ -819,6 +1011,8 @@ private struct ReceiveSwitcherSheet: View {
                 KaspaGiftReceiveView().transition(.move(edge: .trailing))
             } else if let page {
                 addresses(page).transition(.move(edge: .trailing))
+            } else if choosingKaspaAddress {
+                kaspaAddressChoice.transition(.move(edge: .trailing))
             } else {
                 choice.transition(.move(edge: .leading))
             }
@@ -830,10 +1024,13 @@ private struct ReceiveSwitcherSheet: View {
         StepChoiceSheet(title: "Receive", question: "What do you want to receive?") {
             ActionSheetRow(
                 title: "Kaspa",
-                subtitle: "A fresh quantum-resistant address, for Kaspa only.",
+                subtitle: "Your Chatting Address, or a fresh quantum-resistant address.",
                 systemImage: "lock.shield",
                 customIcon: Image("KaspaLogo")
-            ) { pick(.kaspa) }
+            ) {
+                Haptics.selection()
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choosingKaspaAddress = true }
+            }
             ActionSheetRow(
                 title: "kUSDT",
                 subtitle: "A fresh regular address, for kUSDT and Kaspa.",
@@ -849,6 +1046,24 @@ private struct ReceiveSwitcherSheet: View {
                 Haptics.selection()
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { receivesGift = true }
             }
+        }
+    }
+
+    /// Receive > Kaspa: the Chatting Address or a fresh quantum-resistant address, then its QR (owner, 2026-12-14).
+    private var kaspaAddressChoice: some View {
+        StepChoiceSheet(title: "Receive", question: "Where should your Kaspa land?", onBack: {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { choosingKaspaAddress = false }
+        }) {
+            ActionSheetRow(
+                title: "Chatting Address",
+                subtitle: "The address you chat from. It's the same every time.",
+                systemImage: "bubble.left.and.bubble.right.fill"
+            ) { pick(.chatting) }
+            ActionSheetRow(
+                title: "Fresh Quantum-Resistant Address",
+                subtitle: "A new address each time, for Kaspa only.",
+                systemImage: "lock.shield"
+            ) { pick(.kaspa) }
         }
     }
 
@@ -1111,5 +1326,152 @@ private struct BuyStartSheet: View {
 
     private func go(_ step: Next) {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { next = step }
+    }
+}
+
+/// While Kaspa is on hold to send from a Timed Vault (owner, 2026-12-14): a banner drops in from the top, as iOS's own do,
+/// over whatever tab is up, when K opens or a new hold starts. Swiped up it goes until K next opens; tapped, it opens Timed
+/// Vaults. The dock's Wallet dot stays the whole time (`AppTabBadge`). On MainTabView.
+struct VaultHoldDropBanner: View {
+    @ObservedObject private var manager = WaitingPeriodManager.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Down on screen.
+    @State private var shown = false
+    /// The holds it was swiped away for: a new one brings it back.
+    @State private var dismissedFor: Set<String> = []
+    @State private var drag: CGFloat = 0
+    @State private var showTask: Task<Void, Never>?
+
+    private var waitingIds: Set<String> { Set(manager.waiting.map(\.txId)) }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if shown, let first = manager.waiting.first {
+                card(first: first, total: manager.waiting.reduce(UInt64(0)) { $0.addingReportingOverflow($1.sompi).partialValue })
+                    .offset(y: min(drag * 0.25, 12) + min(0, drag))
+                    // the swipe first: as a button's, a swipe up landed as a tap and opened Timed Vaults
+                    .highPriorityGesture(
+                        DragGesture(minimumDistance: 4)
+                            .onChanged { drag = $0.translation.height }
+                            .onEnded { value in
+                                if value.translation.height < -30 || value.predictedEndTranslation.height < -80 {
+                                    dismiss()
+                                } else {
+                                    withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { drag = 0 }
+                                }
+                            }
+                    )
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 0.82), value: shown)
+        .onAppear {
+            WaitingPeriodManager.shared.load()
+            scheduleShow()
+        }
+        // a new hold, or the last one gone
+        .onChange(of: waitingIds) { ids in
+            if ids.isEmpty { shown = false } else { scheduleShow() }
+        }
+        // K opened again: swiped away until now, it comes back while anything is still on hold
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            dismissedFor = []
+            scheduleShow()
+        }
+    }
+
+    private func scheduleShow() {
+        let ids = waitingIds
+        guard !ids.isEmpty, !ids.isSubset(of: dismissedFor), !shown else { return }
+        showTask?.cancel()
+        // a moment after the screen settles, as a notification arrives
+        showTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guard !Task.isCancelled, !waitingIds.isEmpty, !waitingIds.isSubset(of: dismissedFor) else { return }
+            drag = 0
+            shown = true
+            Haptics.impact(.light)
+        }
+    }
+
+    private func dismiss() {
+        dismissedFor = waitingIds
+        shown = false
+        drag = 0
+    }
+
+    private func card(first: WaitingPeriodManager.Hold, total: UInt64) -> some View {
+        Group {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "hourglass")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(.black)
+                    .frame(width: 38, height: 38)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.orange))
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Kaspa Is on Hold to Send")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 6)
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(verbatim: first.leavesAt <= context.date
+                                 ? AppLocalization.string("Ready to leave the next time K is open.")
+                                 : String(format: AppLocalization.string("Next leaves %@."), Self.relative(first.leavesAt, now: context.date)))
+                                .font(.caption2.weight(.medium))
+                                .foregroundColor(.orange)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                        }
+                    }
+                    Text(verbatim: String(format: AppLocalization.string("%@ waiting to leave your Timed Vault. Tap to see it or cancel it."),
+                                          WaitingPeriodText.amount(total)))
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(.regularMaterial))
+            .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(KPalette.hairline, lineWidth: 1))
+            .shadow(color: .black.opacity(0.25), radius: 18, x: 0, y: 8)
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        }
+        .onTapGesture {
+            dismiss()
+            VaultsRoute.open()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .padding(.horizontal, 10)
+        .padding(.top, 4)
+        .accessibilityHint(Text("Swipe up to dismiss"))
+    }
+
+    /// "in 2 hours", in K's language.
+    private static func relative(_ date: Date, now: Date) -> String {
+        let f = RelativeDateTimeFormatter()
+        f.locale = AppLocalization.locale
+        f.unitsStyle = .full
+        return f.localizedString(for: date, relativeTo: now)
+    }
+}
+
+/// The red dot the dock uses for "something waits here", drawn on a card's icon (Covenants, Timed Vaults: Kaspa on hold to
+/// send, owner 2026-12-14).
+struct RedDot: View {
+    var body: some View {
+        Circle()
+            .fill(Color.red)
+            .frame(width: 13, height: 13)
+            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+            .accessibilityHidden(true)
     }
 }

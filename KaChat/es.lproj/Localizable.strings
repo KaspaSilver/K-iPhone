@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "Quien pague elige el importe.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "Bóveda";
-"Create a Vault" = "Crear una bóveda";
-"A Vault for Your Kaspa" = "Una bóveda para tu Kaspa";
+"Timed Vault" = "Bóveda temporizada";
+"Create a Timed Vault" = "Crear una bóveda temporizada";
+"A Timed Vault for Your Kaspa" = "Una bóveda temporizada para tu Kaspa";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Cada retiro de tu bóveda espera primero: 10 minutos, un día, hasta una semana.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Solo tu frase de recuperación puede cancelar un retiro o llevarlo todo a tu dirección segura.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Tu frase de recuperación son 12 palabras propias. Anótala y guárdala aparte de las palabras de tu cuenta.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "Ya tienes una bóveda con esta espera.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "Bóvedas";
-"Add Vault" = "Añadir bóveda";
-"Vault Details" = "Detalles de la bóveda";
-"What is a vault?" = "¿Qué es una bóveda?";
+"Timed Vaults" = "Bóvedas temporizadas";
+"Add Timed Vault" = "Añadir bóveda temporizada";
+"Timed Vault Details" = "Detalles de la bóveda temporizada";
+"What is a timed vault?" = "¿Qué es una bóveda temporizada?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Hay Kaspa en espera para enviarse";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ esperando para salir de tu bóveda temporizada. Toca para verlo o cancelarlo.";
+"Ready to leave the next time K is open." = "Lista para salir la próxima vez que K esté abierta.";
+"Next leaves %@." = "La siguiente sale %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "Tu dirección de chat o una dirección nueva resistente a la computación cuántica.";
+"The address you chat from. It's the same every time." = "La dirección desde la que chateas. Es siempre la misma.";
+"Fresh Quantum-Resistant Address" = "Dirección nueva resistente a la cuántica";
+"A new address each time, for Kaspa only." = "Una dirección nueva cada vez, solo para Kaspa.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "Esta es la última dirección de la bóveda: envía todo o bárrelo a tu dirección segura.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "Esta bóveda se agotó. Crea una nueva bóveda temporizada para más Kaspa.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "Esta bóveda se agotó y la clave de su última dirección está en la cadena. Barre su Kaspa a tu dirección segura y crea una nueva bóveda temporizada.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "Queda la última dirección: el próximo envío debe enviar todo. Crea pronto una nueva bóveda temporizada.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "Quedan %d direcciones: cada envío usa una. Crea pronto una nueva bóveda temporizada.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Kaspa de testnet recibido.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "Desliza hacia arriba para cerrar";

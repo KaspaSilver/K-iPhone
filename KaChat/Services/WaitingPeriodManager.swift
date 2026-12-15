@@ -63,7 +63,8 @@ final class WaitingPeriodManager: ObservableObject {
     private var chains: [Int: [WaitingPeriod]] = [:]
     private var chainTasks: [Int: Task<[WaitingPeriod], Never>] = [:]
     /// The first rule of each wait whose key hasn't been shown: where Kaspa is added.
-    private var current: [String: Int] = [:]
+    /// How far along each wait's chain is (the rule Kaspa goes to now). Past the last rule once that one has spent.
+    @Published private var current: [String: Int] = [:]
     /// The rules' coins as last seen ("txid:index" and the rule they're under), and those spent from here: one gone any
     /// other way was spent by someone else with the words.
     private var seenCoins: [String: String] = [:]
@@ -157,6 +158,13 @@ final class WaitingPeriodManager: ObservableObject {
 
     private func currentIndex(_ wait: Int) -> Int { min(current["\(wait)"] ?? 0, WaitingPeriod.chainLength - 1) }
 
+    /// The addresses a vault's chain has left, the one Kaspa goes to now included (owner, 2026-12-14): 0 once its last
+    /// has sent something, which put that one's key on chain. Nothing more can go in then; what's there is swept.
+    func addressesLeft(_ wait: Int) -> Int { max(0, WaitingPeriod.chainLength - (current["\(wait)"] ?? 0)) }
+
+    /// From this many left, the vault's card says it's nearly used up.
+    static let fewAddressesLeft = 10
+
     private func advance(_ wait: Int, to index: Int) {
         guard index > currentIndex(wait) else { return }
         current["\(wait)"] = index
@@ -170,6 +178,8 @@ final class WaitingPeriodManager: ObservableObject {
         case signedOut
         /// How far along the rule is couldn't be found out: no address is better than one whose key has been shown.
         case unreachable
+        /// Every address of its chain has sent: the last one's key has been shown, and there's none after it.
+        case usedUp
     }
 
     /// Where Kaspa goes under the rule now: an address whose key nobody has seen.
@@ -184,7 +194,10 @@ final class WaitingPeriodManager: ObservableObject {
         guard owner == account, !rules.isEmpty else { return .signedOut }
         // one this phone doesn't follow yet: another phone may have
         if !Self.isFake, !waits.contains(wait), await !discover(wait, adds: false) { return .unreachable }
-        guard owner == account, let address = rules[currentIndex(wait)].address else { return .signedOut }
+        guard owner == account else { return .signedOut }
+        // the last address's key is on chain and nothing follows it: never handed out again (owner, 2026-12-14)
+        if addressesLeft(wait) == 0 { return .usedUp }
+        guard let address = rules[currentIndex(wait)].address else { return .signedOut }
         // known before anything goes there: its send is never just "Sent"
         if ruleAddresses.insert(address.lowercased()).inserted { save() }
         return .address(address)

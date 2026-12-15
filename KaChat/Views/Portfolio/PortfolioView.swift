@@ -296,7 +296,12 @@ struct TrendCard: View {
     /// "as of 2:14 PM" under a value that is old: the value is dimmed and no change is shown
     /// (audit 2026-12-10-5 M8).
     var staleNote: String? = nil
+    /// The line under the figures. Off where the screen is short of room (Wallet with banners up, owner 2026-12-14).
+    var showsLine = true
     let onTap: () -> Void
+
+    /// What the line takes, with the gap above it: Wallet works out whether it fits.
+    static let lineHeight: CGFloat = 70
 
     var body: some View {
         Button {
@@ -347,6 +352,7 @@ struct TrendCard: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
+                if showsLine {
                 Group {
                     if points.count >= 2 {
                         TrendLine(points: points)
@@ -362,6 +368,7 @@ struct TrendCard: View {
                 }
                 .frame(maxWidth: .infinity)
                 .frame(height: 60)
+                }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -435,6 +442,8 @@ enum PriceAge {
 /// Kaspa's price on the Wallet tab, above what the account holds (owner, 2026-12-02; it was one of
 /// Portfolio's two squares). Its own view, so a price landing redraws only this card.
 struct WalletPriceCard: View {
+    /// The chart line; off when Wallet is short of room.
+    var showsLine = true
     let onOpen: () -> Void
     @ObservedObject private var viewModel = PortfolioViewModel.shared
     @EnvironmentObject private var settingsViewModel: SettingsViewModel
@@ -453,6 +462,7 @@ struct WalletPriceCard: View {
             points: viewModel.priceHistory,
             staleNote: viewModel.priceIsStale && viewModel.currentPriceUsd != nil
                 ? PriceAge.asOf(viewModel.priceFetchedAt) : nil,
+            showsLine: showsLine,
             onTap: onOpen
         )
         .onAppear { viewModel.refreshChartIfStale() }

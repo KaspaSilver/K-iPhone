@@ -4093,9 +4093,9 @@
 "Whoever pays picks the amount." = "Người trả tự chọn số tiền.";
 
 /* Vault, Recovery Phrase, Safe Address (owner, 2026-12-14) */
-"Vault" = "Két sắt";
-"Create a Vault" = "Tạo két sắt";
-"A Vault for Your Kaspa" = "Một két sắt cho Kaspa của bạn";
+"Timed Vault" = "Két sắt hẹn giờ";
+"Create a Timed Vault" = "Tạo két sắt hẹn giờ";
+"A Timed Vault for Your Kaspa" = "Một két sắt hẹn giờ cho Kaspa của bạn";
 "Every withdrawal from your vault waits first: 10 minutes, a day, up to a week." = "Mỗi lệnh rút khỏi két sắt sẽ chờ trước: 10 phút, một ngày, tối đa một tuần.";
 "Only your Recovery Phrase can cancel a withdrawal, or move everything to your Safe Address." = "Chỉ cụm từ khôi phục của bạn mới có thể hủy một lệnh rút hoặc chuyển tất cả về địa chỉ an toàn.";
 "Your Recovery Phrase is 12 words of its own. Write it down and keep it apart from your account's words." = "Cụm từ khôi phục là 12 từ riêng. Hãy chép lại và cất riêng khỏi các từ của tài khoản.";
@@ -4138,7 +4138,32 @@
 "You already have a vault with this wait." = "Bạn đã có một két với thời gian chờ này.";
 
 /* The Vaults screen (owner, 2026-12-14) */
-"Vaults" = "Két sắt";
-"Add Vault" = "Thêm két sắt";
-"Vault Details" = "Chi tiết két sắt";
-"What is a vault?" = "Két sắt là gì?";
+"Timed Vaults" = "Két sắt hẹn giờ";
+"Add Timed Vault" = "Thêm két sắt hẹn giờ";
+"Timed Vault Details" = "Chi tiết két sắt hẹn giờ";
+"What is a timed vault?" = "Két sắt hẹn giờ là gì?";
+
+/* Wallet: Kaspa on hold to send from a Timed Vault (owner, 2026-12-14) */
+"Kaspa Is on Hold to Send" = "Kaspa đang chờ gửi";
+"%@ waiting to leave your Timed Vault. Tap to see it or cancel it." = "%@ đang chờ rời két sắt hẹn giờ của bạn. Chạm để xem hoặc hủy.";
+"Ready to leave the next time K is open." = "Sẵn sàng rời đi vào lần tới K được mở.";
+"Next leaves %@." = "Khoản tiếp theo rời đi %@.";
+
+/* Receive > Kaspa: which address (owner, 2026-12-14) */
+"Your Chatting Address, or a fresh quantum-resistant address." = "Địa chỉ trò chuyện của bạn, hoặc một địa chỉ mới chống lượng tử.";
+"The address you chat from. It's the same every time." = "Địa chỉ bạn dùng để trò chuyện. Lần nào cũng giống nhau.";
+"Fresh Quantum-Resistant Address" = "Địa chỉ mới chống lượng tử";
+"A new address each time, for Kaspa only." = "Mỗi lần một địa chỉ mới, chỉ dành cho Kaspa.";
+
+/* Timed Vaults: the end of a vault's 1,000 addresses (owner, 2026-12-14) */
+"This is the vault's last address: send everything, or sweep it to your Safe Address." = "Đây là địa chỉ cuối của két sắt: gửi hết, hoặc quét về Địa chỉ An toàn của bạn.";
+"This vault is used up. Make a new Timed Vault for more Kaspa." = "Két sắt này đã dùng hết. Tạo két sắt hẹn giờ mới để thêm Kaspa.";
+"This vault is used up, and its last address's key is on chain. Sweep its Kaspa to your Safe Address, and make a new Timed Vault." = "Két sắt này đã dùng hết, và khóa của địa chỉ cuối đã lộ trên chuỗi. Hãy quét Kaspa của nó về Địa chỉ An toàn, rồi tạo két sắt hẹn giờ mới.";
+"Last address left: the next send must send everything. Make a new Timed Vault soon." = "Còn địa chỉ cuối cùng: lần gửi tới phải gửi hết. Hãy sớm tạo két sắt hẹn giờ mới.";
+"%d addresses left: each send uses one. Make a new Timed Vault soon." = "Còn %d địa chỉ: mỗi lần gửi dùng một. Hãy sớm tạo két sắt hẹn giờ mới.";
+
+/* Transact > Claim Testnet Kaspa, after the claim lands (owner, 2026-12-14) */
+"Testnet Kaspa received." = "Đã nhận Kaspa testnet.";
+
+/* The Timed Vault on-hold banner, for VoiceOver (owner, 2026-12-14) */
+"Swipe up to dismiss" = "Vuốt lên để đóng";

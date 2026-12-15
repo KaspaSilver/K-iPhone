@@ -988,12 +988,22 @@ struct SendReviewAddress: View {
 struct StepChoiceSheet<Content: View>: View {
     let title: LocalizedStringKey
     let question: LocalizedStringKey
+    /// A choice after another choice (Receive > Kaspa's address): Back to the one before.
+    var onBack: (() -> Void)? = nil
     @ViewBuilder let content: () -> Content
     @Environment(\.dismiss) private var dismiss
 
+    init(title: LocalizedStringKey, question: LocalizedStringKey, onBack: (() -> Void)? = nil,
+         @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.question = question
+        self.onBack = onBack
+        self.content = content
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            SendStepHeader(titleText: Text(title))
+            SendStepHeader(titleText: Text(title), onBack: onBack)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     SendStepQuestion(text: question)
