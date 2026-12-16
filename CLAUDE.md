@@ -2174,7 +2174,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   script address of `m/22'/111111'/0'/0/0`'s key; K keeps only the public keys and the Trusted Address, on this phone) cancels them or sweeps the vault, and only to the Safe Address; Move from Safe Address
   spends it with the phrase. A cancelled withdrawal is in the Safe Address, never back in the vault. Contracts
   `contracts/vault.sil`, `vault_hold.sil`, `vault_safe.sil`; MESSAGING.md "Covenants: Vault". **Check any change** with `WaitingPeriodSelfTest`
-  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (159 of 159 on 2026-12-15; it
+  (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (197 of 197 on 2026-12-16; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
   **Trusted Address** (owner, 2026-12-15): the vault's setup ends with Choose a Trusted Address (never this account's own,
   `VaultRecovery.trustedScript`; a pill for a fresh one of its own was tried and dropped the same day: whoever has the account's
@@ -2182,23 +2182,40 @@ Change these pieces rather than one screen, so the screens stay matched.
   setup until the vault is made, never a swipe down. Timed Vault Details has its card and
   **I Lost My Recovery Phrase** (`planEscape`): the account's words send the vault, its holds and the Safe
   Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
-  Address at once, then Start Over (`startOver`, nothing on chain) begins the next setup, with a new phrase. Vaults made before it
+  Address at once, then the reset.
+  **Reset** (owner, 2026-12-16, `VaultResetView`, `planReset`): a red Reset at Timed Vault Details' top right, always there with a setup. It lists
+  every vault of the setup and the Safe Address with what each still holds, read again every 10 s, and goes on only once nothing
+  holds Kaspa or is waiting to leave; its Review deletes the vaults for good and brings the whole backup back, then the new Recovery Phrase,
+  Trusted Address and vault are set up right there. Nothing ever asks for a reset but I Lost My Recovery Phrase's end. Its red warning (these
+  vaults can't be recovered, Kaspa sent to them later can be lost for good) needs a tick before Continue (owner: "very clear"); keep it.
+  **Everything is found from the words and any full node's UTXO set** (owner, 2026-12-16: "always retrievable regardless if an archival api
+  transaction history is gone"): never make finding Kaspa depend on history. A rule's hold address is the same whoever a withdrawal is for
+  (`WaitingPeriod.holdRedeem`); who it's for is proved by the transaction that started it (`proof`, kept in `Hold`, read back from history when K
+  doesn't have it). `restoreFromData` reads every rule's address, hold and Safe Address; `noteHolds` puts any hold the node shows on the
+  list, with no recipient ("Unknown Recipient") when none can be found: it can only be put back, cancelled or escaped. An empty vault found
+  with no history hands out no address (`isPlaceKnown`).
+  **Speed Up and Put Back in Vault** (owner, 2026-12-16): a hold's card has Speed Up (`planHurry`, the Recovery Phrase, at once to who it's for)
+  and Cancel, which asks Put Back in Vault (`planBack`, the account's words alone) or Send to Safe Address (`planCancel`, the Recovery Phrase).
+  With K closed nothing sends a withdrawal: no node keeps a transaction for later, and the owner said no to the push server doing it
+  (2026-12-16). The contract lets anyone push one through once its wait is over.
+  **Every rule has keys of its own from the Recovery Phrase** (`WaitingPeriod.Place`): a new Safe Address for every withdrawal, and a recovery
+  key shown once that opens nothing else, each the phrase's key plus a tweak made from its public half (never on chain itself). Safe
+  Addresses are emptied whole; a sweep moves the vault to its next rule; `safeCoins` reads every one the vaults may have used, and a vault
+  can't be deleted while one of its own holds Kaspa. Data coins' version 3; vaults of earlier contracts (testnet) aren't read. It replaced Start Over. Vaults made before it
   (testnet) aren't read.
   **Every vault has its own keys** (owner, 2026-12-15, `VaultID`: its setup, its marker's slot, a random number and its wait, in
   one whole number; everything is filed by it, never by the wait). Two vaults never share a key, the same wait or not; vaults from
   before (testnet) aren't read. A phrase with its Trusted Address is a **setup** (`generation`; `VaultRecovery.setups`, one in use).
-  **Open and Closed** (owner, 2026-12-15) are the two pills on Timed Vaults; a red dot on Closed while one holds Kaspa. Close Vault
-  (only with no Kaspa in it or on hold) moves it to Closed on this phone only: free, no transaction (`closeVault`, owner 2026-12-15; its
-  marker stays where it is), so closed vaults come back from the words too and Kaspa sent to one by mistake can be taken out (its card has Send, Take Out
-  and Sweep, no Receive). Closed ones are read hourly, and while their list shows. **Delete for Good** (closed and empty
-  only) returns its marker; the last of a setup returns the setup's data coins too and, for the one in use, resets the Recovery Phrase
-  and Trusted Address, unless the Safe Address still holds Kaspa (`safeFirst`: once it's out). Start Over closes the old setup's
-  vaults and keeps its backup on chain until they're deleted; such a vault (`isRetired`) offers only Send to Trusted Address. What's owed back is tried until none is left on chain (`settleReturns`, `owedMarkers`, `owedSetups`).
+  **One list of vaults** (owner, 2026-12-16; Open and Closed pills for a day before, whose closed vaults are read back into the list).
+  Several waits share one setup: the main backup (about 10 KAS) covers them all, and each vault adds only its small marker coin.
+  **Delete for Good** (an empty vault's ⋮) returns that vault's marker alone: the Recovery Phrase, the Trusted Address and the main backup
+  stay, with the last vault gone too; only Reset gives them back. An older build's Start Over left its setup's vaults behind;
+  such a vault (`isRetired`) offers only Send to Trusted Address. What's owed back is tried until none is left on chain (`settleReturns`, `owedMarkers`, `owedSetups`).
   A tap on a vault's card opens its **history** (`VaultHistoryView`, `history(of:)`): every transaction across its used addresses
   and its withdrawals, from the Kaspa REST API.
   **Restoring from the UTXO set alone** (owner, 2026-12-15: history isn't on every node): nothing is typed. Every vault keeps a
   marker coin (`VaultMarker`: 0.2 KAS plus its wait in minutes and its random number, XORed with a mask from the words, at one of 32
-  KIP-22 addresses; a closed vault's coin stays there),
+  KIP-22 addresses),
   and the account keeps 35 **data coins** (`VaultData`: 0.2 KAS plus three bytes each, about 10 KAS per account, not per vault)
   holding the Recovery Phrase's two public keys and the Trusted Address, scrambled with the words, with a check. Each vault
   setup is a **generation** (`generation`, `kachat_vault_generation_<account>`) with addresses, streams and an escape key of its
@@ -2207,7 +2224,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   KIP-22 address made from the words (`fund`, per setup), which pays the 35 data coins, each transaction spending the change of
   the one before; what's left on it, and every coin of a deleted vault, goes back to a fresh quantum address when a quantum one
   paid, else the regular one (`homeForReturns`). Sent when the vault is made.
-  With no setup on the phone, `run` finds every complete generation and brings all their vaults back (which were closed is only on the phone that closed them: the newest setup's come back open, older ones' closed)
+  With no setup on the phone, `run` finds every complete generation and brings all their vaults back
   (`restoreFromData`; one read an hour for an account with none). The sends and how far along each is come from its history after
   (`unread`: no Receive until then).
   Nothing is read from history (the sealed record that needed it is gone, and so is the typed restore).
@@ -2228,7 +2245,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   **Restorable is part of making a vault** (owner, 2026-12-15): setup **starts** with Back Up Your Vault, picking the address that
   pays, quantum or regular; Continue is off until it holds `backupMostSompi` (13.5 KAS, the most the backup and first marker can cost;
   about 10 KAS stays). After the Trusted Address comes the backup's Review (its From row has Change, which lists the payers again, until something was sent: owner, 2026-12-15), then each coin with progress, and the vault is saved only
-  once every one went; the payer is remembered (`rememberPayer`). A wait's Continue is the Review of its marker coin.
+  once every one went; the payer is remembered (`rememberPayer`). After a wait is picked, setup asks which address pays
+  that vault's marker coin (owner, 2026-12-16: never the first backup's by itself; nothing picked to start with, `VaultPayerList`, at least 1 KAS
+  on it, `markerPayerSompi`), then its Review, whose Change goes back there.
   Coins coming back from a deleted vault are quiet (owner, 2026-12-15): each is marked K's own before it goes
   (`markOwnTransaction`) and noted in `shared_quiet_receives_v1` (`QuietReceives`), which the push extension silences; one
   notice, Timed Vault Deleted, says the total (`announceReturned`). Push `vault_addresses` / `vault_spent` (kachat-indexer docs/VAULT_SPENT_PUSH.md, open); K's own checks

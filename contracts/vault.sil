@@ -13,23 +13,22 @@
 // Address picked when the vault was made, at once, and nowhere else. Someone with the account's words can press it too,
 // and only ever sends the Kaspa to the owner's own Trusted Address.
 //
-// `holdHead` and `holdTail` are the hold's script around who it's for. Its other values are already in them: the
-// recovery key's hash, `safe`, the wait, this rule's owner and `trusted`.
+// `hold` is the script (its P2SH address) a withdrawal waits in, the same whoever it's for (owner, 2026-12-16): everything in
+// it is known from the account's words and the vault's backup, so what's on hold is found on any full node.
 
 pragma silverscript ^0.1.0;
 
-contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[] holdHead, byte[] holdTail, byte[] trusted) {
+contract Vault(pubkey owner, byte[32] recoveryKey, byte[] safe, byte[37] next, byte[37] hold, byte[] trusted) {
     // the most a spend may leave to the miners, in sompi: without it whoever has a key could burn it all
     int constant MAX_FEE = 10000000;
     int constant MAX_COINS = 8;
 
-    entry start(byte[32] recipient, sig ownerSig) {
+    entry start(sig ownerSig) {
         require(checkSig(ownerSig, owner));
 
         // on hold for someone, or all of it to the next rule
-        byte[] hold = holdHead + byte[](recipient) + holdTail;
         byte[] first = tx.outputs[0].scriptPubKey;
-        require(first == byte[](new ScriptPubKeyP2SHFromRedeemScript(hold)) || first == byte[](next));
+        require(first == byte[](hold) || first == byte[](next));
 
         int kept = tx.outputs[0].value;
         require(tx.outputs.length <= 2);

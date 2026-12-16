@@ -12,15 +12,16 @@ import P256K
 ///   computer working it out from there can only push Kaspa to the Safe Address;
 /// - the **Safe Address**'s key, m/22'/111111'/0'/0/0: the Safe Address is a script address (contracts/vault_safe.sil) that
 ///   this key moves anywhere and the account's escape key moves only to the Trusted Address; neither key shows until it spends.
-/// K moves Kaspa from the Safe Address with the Recovery Phrase (`moveFromSafe`).
+/// Every rule of a vault has its own of each, made from these two (owner, 2026-12-16: `WaitingPeriod.Place`), so a cancel always lands
+/// on a new Safe Address and a key shown once is never used again.
+/// K moves Kaspa from them with the Recovery Phrase (`planMoveFromSafe`).
 ///
 /// The **Trusted Address** (owner, 2026-12-15) is picked when the vault is made, after the phrase, and is in every one of
 /// its contracts: with the Recovery Phrase lost, the account's words take everything there, and nowhere else (I Lost My
 /// Recovery Phrase, `WaitingPeriodManager.escapeAll`).
 ///
-/// A phrase and its Trusted Address are a **setup**, numbered (`generation`). One is in use at a time; Start Over begins the
-/// next, and the one before stays, here and on chain, for as long as it has a closed vault, so Kaspa sent to it by mistake
-/// can still be taken out (owner, 2026-12-15). Everything is restored from the UTXO set with the account's words alone
+/// A phrase and its Trusted Address are a **setup**, numbered (`generation`). One is in use at a time; a reset (`planReset`) begins the
+/// next and gives the one before back (owner, 2026-12-16). Everything is restored from the UTXO set with the account's words alone
 /// (`VaultData`, `VaultMarker`).
 @MainActor
 enum VaultRecovery {
@@ -73,13 +74,6 @@ enum VaultRecovery {
         return key
     }
 
-    /// The Safe Address of these keys, on the network K runs on: a script address (contracts/vault_safe.sil) of the phrase's
-    /// safe key, the account's escape key (`root`) and the Trusted Address.
-    nonisolated static func safeAddress(keys: Keys, root: Data, generation: Int) -> String? {
-        guard !keys.trusted.isEmpty, let escape = WaitingPeriod.publicKey(WaitingPeriod.safeEscapeKey(root: root, generation: generation)) else { return nil }
-        return KachatNamesService.p2shAddress(script: WaitingPeriod.safeScript(safeKey: keys.safe, escapeKey: escape, trusted: keys.trusted))
-    }
-
     /// A Trusted Address typed or scanned: its script, or why it won't do. Never one of this account's own addresses, nor
     /// a vault's: the account's words can always reach those, which is what the Trusted Address is kept apart from.
     static func trustedScript(for address: String, account: String) -> (script: Data?, problem: String?) {
@@ -96,9 +90,9 @@ enum VaultRecovery {
 
     // MARK: This account's
 
-    /// One setup's keys, before there could be several: the one in use.
-    private static func oldKey(_ account: String) -> String { "kachat_vault_recovery_v3_\(account.lowercased())" }
-    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v1_\(account.lowercased())" }
+    /// Setups of contracts before 2026-12-16 (testnet only), never read: theirs aren't in K any more.
+    private static func oldKeys(_ account: String) -> [String] { ["kachat_vault_recovery_v3_", "kachat_vault_setups_v1_"].map { $0 + account.lowercased() } }
+    private static func setupsKey(_ account: String) -> String { "kachat_vault_setups_v2_\(account.lowercased())" }
     private static func generationKey(_ account: String) -> String { "kachat_vault_generation_\(account.lowercased())" }
 
     /// The setup in use: 0 for the first.
@@ -107,20 +101,14 @@ enum VaultRecovery {
         UserDefaults.standard.set(min(max(0, value), VaultData.generations - 1), forKey: generationKey(account))
     }
 
-    private static func parse(_ hex: String) -> Keys? {
-        guard let data = Data(hexString: hex), data.count > 64 else { return nil }
+    private static func parse(_ saved: String) -> Keys? {
+        guard let data = Data(hexString: saved), data.count > 64 else { return nil }
         return Keys(recovery: Data(data.prefix(32)), safe: Data(data[data.startIndex + 32..<data.startIndex + 64]), trusted: Data(data.dropFirst(64)))
     }
 
     /// Every setup kept on this phone: each one's two public keys and Trusted Address.
     static func setups(account: String) -> [Int: Keys] {
-        let defaults = UserDefaults.standard
-        var saved = defaults.dictionary(forKey: setupsKey(account)) as? [String: String] ?? [:]
-        if let old = defaults.string(forKey: oldKey(account)) {
-            if saved["\(generation(account: account))"] == nil { saved["\(generation(account: account))"] = old }
-            defaults.set(saved, forKey: setupsKey(account))
-            defaults.removeObject(forKey: oldKey(account))
-        }
+        let saved = UserDefaults.standard.dictionary(forKey: setupsKey(account)) as? [String: String] ?? [:]
         var found: [Int: Keys] = [:]
         for (number, hex) in saved { if let number = Int(number), let keys = parse(hex) { found[number] = keys } }
         return found
@@ -131,24 +119,22 @@ enum VaultRecovery {
 
     static func setKeys(_ keys: Keys, account: String, generation: Int) {
         guard !keys.trusted.isEmpty else { return }
-        _ = setups(account: account)
         var saved = UserDefaults.standard.dictionary(forKey: setupsKey(account)) as? [String: String] ?? [:]
         saved["\(generation)"] = (keys.recovery + keys.safe + keys.trusted).hexString
         UserDefaults.standard.set(saved, forKey: setupsKey(account))
     }
 
-    /// A setup with no vault left, open or closed: let go of.
+    /// A setup let go of (a reset).
     static func forget(account: String, generation: Int) {
-        _ = setups(account: account)
         var saved = UserDefaults.standard.dictionary(forKey: setupsKey(account)) as? [String: String] ?? [:]
         saved["\(generation)"] = nil
         UserDefaults.standard.set(saved, forKey: setupsKey(account))
     }
 
     static func removeAllData(forWalletAddress address: String) {
-        for key in [oldKey(address), setupsKey(address), generationKey(address)] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in oldKeys(address) + [setupsKey(address), generationKey(address)] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
-    /// At most this many vaults in one setup, closed ones included (one marker coin slot each, `VaultMarker`).
+    /// At most this many vaults in one setup (one marker coin slot each, `VaultMarker`).
     nonisolated static let maxVaults = 32
 }

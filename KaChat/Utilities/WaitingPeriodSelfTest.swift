@@ -24,16 +24,15 @@ enum WaitingPeriodSelfTest {
                 let rule = WaitingPeriod(vault: VaultID(generation: 0, slot: 0, nonce: 0, wait: wait), index: 0, owner: Data(repeating: 0x22, count: 32), recoveryHash: Data(repeating: 0x55, count: 32),
                                          safe: placeholderSafe, next: Data(repeating: 0x33, count: 35), trusted: placeholderTrusted)
                 guard let made = compiled["\(wait)"] else { continue }
-                let scripts = made["rule"] == rule.redeem.hexString && made["holdHead"] == rule.holdHead.hexString && made["holdTail"] == rule.holdTail.hexString
-                let entries = made["start"] == tags.spend.hexString && made["recover"] == tags.recover.hexString
-                    && made["send"] == tags.send.hexString && made["cancel"] == tags.cancel.hexString && made["escape"] == tags.escape.hexString
+                let scripts = made["rule"] == rule.redeem.hexString && made["hold"] == rule.holdRedeem.hexString
+                let entries = ["start", "recover", "send", "hurry", "cancel", "escape", "back"].allSatisfy { made[$0] != nil && made[$0] == tags[$0]?.hexString }
                 if scripts && entries { matches += 1 }
             }
             // the Safe Address's contract, with compile.py's keys
             let safeMatches = compiled["safe"].map {
                 $0["script"] == WaitingPeriod.safeRedeem(safeKey: Data(repeating: 0x99, count: 32), escapeKey: Data(repeating: 0x88, count: 32),
                                                          trusted: placeholderTrusted).hexString
-                    && $0["spend"] == tags.safeSpend.hexString && $0["escape"] == tags.escape.hexString
+                    && $0["spend"] == tags["safeSpend"]?.hexString && $0["escape"] == tags["escape"]?.hexString
             } ?? false
             let root = CovenantKeys.root(seed: Data(repeating: 0x07, count: 64))
             let recoveryKey = Data(repeating: 0x31, count: 32)
@@ -62,7 +61,7 @@ enum WaitingPeriodSelfTest {
             let ownKeys = others.allSatisfy { other in
                 let made = WaitingPeriod.chain(root: root, vault: other, recoveryKey: recoveryPublic, safeKey: safePublic, trusted: trusted, length: 3)
                 return made.count == 3 && Set(made.map { $0.owner }).isDisjoint(with: owners)
-            } && WaitingPeriod.safeEscapeKey(root: root, generation: 1) != WaitingPeriod.safeEscapeKey(root: root, generation: 2)
+            }
             let separate = ownKeys && Set(otherVault.map { $0.lockingScript }).isDisjoint(with: mine)
                 && Set(otherTrusted.map { $0.lockingScript }).isDisjoint(with: mine)
             let rule = chain[3]
@@ -86,14 +85,21 @@ enum WaitingPeriodSelfTest {
                     },
                 ])
             }
+            var proves = true
             for (name, to) in [("a friend", friend), ("a script address", quantum)] {
                 let started = try rule.start(amount: 25 * 100_000_000, to: to, coins: coins, root: root)
                 add("start for \(name)", started, coins)
                 let held = UTXO(address: "", outpoint: .init(transactionId: KasiaTransactionBuilder.computeTransactionId(started), index: 0), amount: started.outputs[0].value,
                                 scriptPublicKey: started.outputs[0].scriptPublicKey.script, blockDaaScore: 1, isCoinbase: false)
-                add("send to \(name)", try rule.send(held, to: to), [held])
-                add("cancel for \(name), to the Safe Address", try rule.cancel(held, for: to, recoveryKey: recoveryKey), [held])
-                add("escape for \(name), to the Trusted Address", try rule.escape(held, for: to, root: root), [held])
+                let proof = WaitingPeriod.proof(of: started)!
+                // the hold is the same whoever it's for, and who it's for is read back from the transaction
+                proves = proves && held.scriptPublicKey == rule.holdScript && WaitingPeriod.recipient(payload: started.payload) == to.lowercased()
+                    && rule.holdRedeem.range(of: KaspaAddress.scriptPublicKey(from: to)!) == nil
+                add("send to \(name)", try rule.send(held, to: to, proof: proof), [held])
+                add("hurry to \(name), at once, by the Recovery Phrase", try rule.hurry(held, to: to, proof: proof, recoveryKey: recoveryKey), [held])
+                add("cancel for \(name), to the Safe Address", try rule.cancel(held, recoveryKey: recoveryKey), [held])
+                add("back into the vault, for \(name)", try rule.back(held, root: root), [held])
+                add("escape for \(name), to the Trusted Address", try rule.escapeHold(held, root: root), [held])
             }
             add("start, all eight coins", try rule.start(amount: Optional<UInt64>.none, to: friend, coins: coins, root: root), coins)
             add("start, several coins", try rule.start(amount: 300 * 100_000_000, to: friend, coins: coins, root: root), coins)
@@ -105,9 +111,25 @@ enum WaitingPeriodSelfTest {
             // the Safe Address: the Recovery Phrase's key anywhere, the account's escape key to the Trusted Address only
             let safeLocking = rule.safe
             let safeCoins = (40...42).map { coin($0, 10, safeLocking) }
-            add("safe, moved by the Recovery Phrase", try WaitingPeriod.spendSafe(safeCoins, to: KaspaAddress.scriptPublicKey(from: friend)!, safePrivateKey: safeKey,
-                                                                                    trusted: trusted, root: root, generation: vault.generation), safeCoins)
-            add("safe escape, to the Trusted Address", try WaitingPeriod.escapeSafe(safeCoins, safeKey: safePublic, trusted: trusted, root: root, generation: vault.generation), safeCoins)
+            let place = WaitingPeriod.Place(vault: vault, index: rule.index)
+            add("safe, moved by the Recovery Phrase", try WaitingPeriod.spendSafe(safeCoins, at: place, to: KaspaAddress.scriptPublicKey(from: friend)!, safePrivateKey: safeKey,
+                                                                                    trusted: trusted, root: root), safeCoins)
+            add("safe escape, to the Trusted Address", try WaitingPeriod.escapeSafe(safeCoins, at: place, safeKey: safePublic, trusted: trusted, root: root), safeCoins)
+            // every rule's Safe Address is its own, and the phrase's key opens each: public and private halves meet at every one
+            let safes = Set(chain.map(\.safe))
+            let nextWait = WaitingPeriod.chain(root: root, vault: others[3], recoveryKey: recoveryPublic, safeKey: safePublic, trusted: trusted, length: 3)
+            let otherPhrase = WaitingPeriod.chain(root: root, vault: vault, recoveryKey: recoveryPublic, safeKey: WaitingPeriod.publicKey(Data(repeating: 0x42, count: 32))!,
+                                                  trusted: trusted, length: 3)
+            let halves = (0..<200).allSatisfy { index in
+                let at = WaitingPeriod.Place(vault: vault, index: index)
+                return [(WaitingPeriod.PhraseKey.safe, safeKey, safePublic), (.recovery, recoveryKey, recoveryPublic)].allSatisfy { what, key, shown in
+                    WaitingPeriod.placePrivateKey(key, what, at: at).flatMap(WaitingPeriod.publicKey) == WaitingPeriod.placePublicKey(shown, what, at: at)
+                        && WaitingPeriod.placePublicKey(shown, what, at: at) != shown
+                } && chain[index].safe == WaitingPeriod.safeScript(safePublic, at: at, trusted: trusted, root: root)
+            }
+            let cycles = safes.count == chain.count && Set(chain.map(\.recoveryHash)).count == chain.count && Set(chain.map(\.holdScript)).count == chain.count
+                && safes.isDisjoint(with: Set(otherTrusted.map(\.safe) + nextWait.map(\.safe) + otherPhrase.map(\.safe)))
+                && halves && chain[7].redeem.range(of: safePublic) == nil && chain[7].holdRedeem.range(of: recoveryPublic) == nil
             // what K itself refuses: amounts it can't send, and any key but the Recovery Phrase's to cancel or sweep
             func refused(_ amount: UInt64, _ coins: [UTXO]) -> Bool { (try? rule.start(amount: amount, to: friend, coins: coins, root: root)) == nil }
             let ownerKey = WaitingPeriod.spendKey(root: root, vault: rule.vault, index: rule.index)
@@ -116,19 +138,19 @@ enum WaitingPeriodSelfTest {
                 && refused(10 * 100_000_000 - 10_000_000, [coins[0]])
                 && (try? rule.recover([probe], recoveryKey: ownerKey)) == nil
                 && (try? rule.recover([probe], recoveryKey: Data(repeating: 0x32, count: 32))) == nil
-                && (try? rule.cancel(probe, for: friend, recoveryKey: ownerKey)) == nil
+                && (try? rule.cancel(probe, recoveryKey: ownerKey)) == nil
+                && (try? rule.hurry(probe, to: friend, proof: Data([1]), recoveryKey: ownerKey)) == nil
+                && (try? chain[chain.count - 1].back(probe, root: root)) == nil
             // the cancel and the sweep pay the Safe Address, a quantum-resistant script address of the phrase's second key,
             // and no script holds the recovery key or the safe key themselves (only hashes until they're used)
-            let escapePublic = WaitingPeriod.publicKey(WaitingPeriod.safeEscapeKey(root: root, generation: vault.generation))!
-            let safeScript = WaitingPeriod.safeScript(safeKey: safePublic, escapeKey: escapePublic, trusted: trusted)
+            let safeScript = WaitingPeriod.safeScript(safePublic, at: place, trusted: trusted, root: root)!
             let toSafe = (try? rule.recover(coins, recoveryKey: recoveryKey))?.outputs.map { $0.scriptPublicKey.script } == [safeScript]
-                && rule.safeAddress == VaultRecovery.safeAddress(keys: keys, root: root, generation: vault.generation)
                 && safeScript.count == 35 && safeScript.first == 0xaa
                 && rule.redeem.range(of: recoveryPublic) == nil && rule.redeem.range(of: safePublic) == nil
-                && rule.hold(for: Data([0x51])).redeem.range(of: safePublic) == nil
+                && rule.holdRedeem.range(of: safePublic) == nil
                 // every escape pays the Trusted Address alone
                 && (try? rule.escape(coins, root: root))?.outputs.map { $0.scriptPublicKey.script } == [trusted]
-                && (try? WaitingPeriod.escapeSafe(safeCoins, safeKey: safePublic, trusted: trusted, root: root, generation: vault.generation))?.outputs.map { $0.scriptPublicKey.script } == [trusted]
+                && (try? WaitingPeriod.escapeSafe(safeCoins, at: place, safeKey: safePublic, trusted: trusted, root: root))?.outputs.map { $0.scriptPublicKey.script } == [trusted]
             let last = chain[chain.count - 1]
             let lastOnly = (try? last.start(amount: 1_000_000_000, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) == nil
                 && (try? last.start(amount: Optional<UInt64>.none, to: friend, coins: [coin(1, 50, last.lockingScript)], root: root)) != nil
@@ -136,7 +158,8 @@ enum WaitingPeriodSelfTest {
             let named = cases.allSatisfy { item in
                 let name = item["name"] as? String ?? ""
                 // a move out of the Safe Address by the Recovery Phrase is a payment like any other
-                let expected: ExplorerTxKind = name.hasPrefix("start") ? .waitingHeld : name.hasPrefix("send") ? .waitingSent
+                let expected: ExplorerTxKind = name.hasPrefix("start") ? .waitingHeld : name.hasPrefix("send") || name.hasPrefix("hurry") ? .waitingSent
+                    : name.hasPrefix("back") ? .waitingBack
                     : (name.hasPrefix("cancel") || name.hasPrefix("sweep")) ? .waitingCancelled
                     : (name.hasPrefix("escape") || name.hasPrefix("safe escape")) ? .waitingEscaped
                     : name.hasPrefix("safe,") ? .payment : .waitingAdded
@@ -182,7 +205,7 @@ enum WaitingPeriodSelfTest {
                 nudged[17] += 1
                 return amounts.count == VaultData.coins && amounts.allSatisfy { $0 >= VaultData.base && $0 < VaultData.base + (1 << 24) }
                     && VaultData.decode(amounts, root: root, generation: 0) == made && VaultData.decode(next, root: root, generation: 1) == made
-                    && VaultData.decode(amounts, root: otherRoot, generation: 0) == nil && VaultData.decode(amounts, root: root, generation: 1) == nil
+                    && VaultData.decode(amounts, root: otherRoot, generation: 0) == nil
                     && VaultData.decode(nudged, root: root, generation: 0) == nil && VaultData.decode(Array(amounts.dropLast()), root: root, generation: 0) == nil
                     && zip(amounts, next).filter { $0 == $1 }.count < 3
             } && Set(dataAddresses).count == VaultData.coins && Set(dataAddresses).isDisjoint(with: Set(markerPlaces))
@@ -190,7 +213,7 @@ enum WaitingPeriodSelfTest {
             let out: [String: Any] = ["cases": cases]
             try JSONSerialization.data(withJSONObject: out, options: .prettyPrinted).write(to: URL(fileURLWithPath: path))
             AppLog.log("%@", "VAULT scripts \(matches) of \(WaitingPeriod.choices.count + WaitingPeriod.testWaits.count) safe \(safeMatches) chain \(isChain) separate \(separate) in \(String(format: "%.2f", took)) s "
-                + "last \(lastOnly) refusals \(refusals) toSafe \(toSafe) named \(named) markers \(markers) data \(dataCoins) cases \(cases.count) written \(path)")
+                + "last \(lastOnly) refusals \(refusals) toSafe \(toSafe) cycles \(cycles) proves \(proves) named \(named) markers \(markers) data \(dataCoins) cases \(cases.count) written \(path)")
         } catch {
             AppLog.log("%@", "VAULT failed \(error)")
         }

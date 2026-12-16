@@ -1,22 +1,40 @@
 // K: a withdrawal the Vault (vault.sil) put on hold, until its time is over.
 //
-// After `wait` (the age of the coin, in DAA score: ten a second) it can go to whoever it was started for, and nowhere
-// else. That needs no signature, so anyone can push it through. Until it has left, the recovery key can cancel it, to
-// the Safe Address (`safe`) only. The recovery key is only known by its hash until it's used, and it's never the
-// account's own words. With the Recovery Phrase lost (owner, 2026-12-15), the vault rule's owner key that started it can
-// send it to the Trusted Address (`trusted`) instead, before it leaves, and nowhere else.
+// Nothing about who it's for is in this script (owner, 2026-12-16): every rule of a vault has one hold address, known from
+// the account's words and the vault's backup alone, so any full node's UTXO set shows what's on hold, with no history.
+// Who it's for is proved instead: the transaction that started it carries their script at the end of its payload, after
+// "kvt:2:hold:", and the id of that transaction is in the coin's outpoint. `head` is that transaction as its id hashes it
+// (version 0), up to there. Nobody can show another one with the same id.
+//
+// `send`: after `wait` (the coin's age in DAA score: ten a second) to whoever it was started for. No signature: anyone can
+// push it through, with coins of their own beside it (each hold pays the output at its own place), and keep what's under
+// MAX_FEE. `hurry` (Speed Up): the same at once, by the recovery key. `cancel`: the recovery key, to the Safe Address.
+// `back` (Put Back in Vault): the key of the rule that started it, the account's own words, to the vault's next rule, where
+// everything waits as before. `escape` (a lost Recovery Phrase): the same key, to the Trusted Address.
+//
+// Someone with the account's words can start, put back and escape, and never get anything out early; the recovery key
+// alone can't start one. The recovery key is this rule's own, and known only by its hash until it's used.
 
 pragma silverscript ^0.1.0;
 
-contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[] trusted) {
+contract VaultHold(byte[32] recoveryKey, byte[] safe, int wait, pubkey owner, byte[] trusted, byte[37] next) {
     int constant MAX_FEE = 10000000;
 
-    entry send() {
+    entry send(byte[] head) {
         require(this.ageDaa >= wait);
-        require(tx.inputs.length == 1);
-        require(tx.outputs.length == 1);
-        require(blake2b(tx.outputs[0].scriptPubKey) == recipient);
-        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+        int at = this.activeInputIndex;
+        byte[] started = head + byte[](0x6b76743a323a686f6c643a) + tx.outputs[at].scriptPubKey;
+        require(blake2bWithKey(started, byte[]("TransactionID")) == tx.inputs[at].outpointTxId);
+        require(tx.outputs[at].value >= tx.inputs[at].value - MAX_FEE);
+    }
+
+    entry hurry(byte[] head, pubkey key, sig keySig) {
+        require(blake2b(byte[](key)) == recoveryKey);
+        require(checkSig(keySig, key));
+        int at = this.activeInputIndex;
+        byte[] started = head + byte[](0x6b76743a323a686f6c643a) + tx.outputs[at].scriptPubKey;
+        require(blake2bWithKey(started, byte[]("TransactionID")) == tx.inputs[at].outpointTxId);
+        require(tx.outputs[at].value >= tx.inputs[at].value - MAX_FEE);
     }
 
     entry cancel(pubkey key, sig keySig) {
@@ -33,6 +51,14 @@ contract VaultHold(byte[32] recipient, byte[32] recoveryKey, byte[] safe, int wa
         require(tx.inputs.length == 1);
         require(tx.outputs.length == 1);
         require(tx.outputs[0].scriptPubKey == byte[](trusted));
+        require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
+    }
+
+    entry back(sig ownerSig) {
+        require(checkSig(ownerSig, owner));
+        require(tx.inputs.length == 1);
+        require(tx.outputs.length == 1);
+        require(tx.outputs[0].scriptPubKey == byte[](next));
         require(tx.outputs[0].value >= tx.inputs[0].value - MAX_FEE);
     }
 }

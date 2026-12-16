@@ -229,14 +229,19 @@ struct WaitingPeriod: Equatable {
 
     var waitScore: UInt64 { UInt64(wait) * Self.scorePerSecond }
 
-    private static let spendTag = Data([0xb1, 0xcf, 0xd5, 0x77])
+    private static let spendTag = Data([0xb5, 0xdb, 0x27, 0x31])
     private static let recoverTag = Data([0x0f, 0x92, 0x75, 0xc2])
-    private static let sendTag = Data([0x15, 0x1a, 0x4c, 0x95])
+    private static let sendTag = Data([0xe4, 0x45, 0xfe, 0x19])
+    /// Speed Up (owner, 2026-12-16): at once, by the Recovery Phrase.
+    private static let hurryTag = Data([0x3d, 0x12, 0xc8, 0x2f])
     private static let cancelTag = Data([0x76, 0x68, 0x51, 0x1c])
     /// The same tag in the rule, the hold and the Safe Address: silverc's for `escape`.
     private static let escapeTag = Data([0x37, 0xc3, 0xb6, 0x15])
+    /// Put Back in Vault: by the account's words.
+    private static let backTag = Data([0xf9, 0x67, 0xd5, 0x89])
     private static let safeSpendTag = Data([0xbf, 0x4a, 0x16, 0x60])
-    static let payloadPrefix = "kvt:1:hold:"
+    /// A start's payload: this, then the script (its version first) of who it's for, last. The hold's contract reads it there.
+    static let payloadPrefix = Data("kvt:2:hold:".utf8)
     /// After the last rule there is none: nothing can be spent to this.
     static let nowhere = Data(repeating: 0, count: 35)
 
@@ -244,9 +249,44 @@ struct WaitingPeriod: Equatable {
 
     static func publicKey(_ key: Data) -> Data? { (try? P256K.Schnorr.PrivateKey(dataRepresentation: key)).map { Data($0.xonly.bytes) } }
 
-    /// The account's key that sends the Safe Address to the Trusted Address (contracts/vault_safe.sil `escape`), from the
-    /// words like every vault key. One per setup: using it shows it, and a later setup's Safe Address must not share it.
-    static func safeEscapeKey(root: Data, generation: Int) -> Data { CovenantKeys.derive(root, "vault:safe-escape:\(generation)", 32) }
+    /// One rule of one vault: what its own keys from the Recovery Phrase are made for (owner, 2026-12-16: a new Safe Address
+    /// every time, and a recovery key of its own, all from the one phrase). The vault moves to its next rule with every spend,
+    /// so a key shown on chain never guards or moves anything again.
+    struct Place: Hashable {
+        let vault: VaultID
+        let index: Int
+
+        /// Added to one of the phrase's two keys. Made from that key's public half, which never goes on chain itself: someone
+        /// who works out one place's key can't get from it to another's, or to the phrase's.
+        fileprivate func tweak(_ base: Data, _ what: PhraseKey) -> [UInt8] {
+            [UInt8](CovenantKeys.derive(base, "vault:\(what.rawValue):\(vault.seed):\(index)", 32))
+        }
+    }
+    /// The phrase's two keys: the one that cancels, sweeps and speeds up, and the Safe Addresses'.
+    enum PhraseKey: String { case recovery = "recovery", safe = "safe" }
+
+    /// A place's public key from the phrase's (x-only): K works every one out without the phrase.
+    static func placePublicKey(_ base: Data, _ what: PhraseKey, at place: Place) -> Data? {
+        (try? P256K.Schnorr.XonlyKey(dataRepresentation: base).add(place.tweak(base, what))).map { Data($0.bytes) }
+    }
+
+    /// And its private key, from the phrase's.
+    static func placePrivateKey(_ key: Data, _ what: PhraseKey, at place: Place) -> Data? {
+        guard let base = publicKey(key) else { return nil }
+        return (try? P256K.Signing.PrivateKey(dataRepresentation: key).add(xonly: place.tweak(base, what))).map { Data($0.dataRepresentation) }
+    }
+
+    /// The account's key that sends a Safe Address to the Trusted Address (contracts/vault_safe.sil `escape`), from the words
+    /// like every vault key. Using it shows it, so each place has its own.
+    static func safeEscapeKey(root: Data, at place: Place) -> Data {
+        CovenantKeys.derive(root, "vault:safe-escape:\(place.vault.seed):\(place.index)", 32)
+    }
+
+    /// A place's Safe Address, as a script public key: what a cancel or a sweep pays.
+    static func safeScript(_ base: Data, at place: Place, trusted: Data, root: Data) -> Data? {
+        guard let safeKey = placePublicKey(base, .safe, at: place), let escape = publicKey(safeEscapeKey(root: root, at: place)) else { return nil }
+        return safeScript(safeKey: safeKey, escapeKey: escape, trusted: trusted)
+    }
 
     /// The Safe Address's redeem script (contracts/vault_safe.sil, owner 2026-12-15): the Recovery Phrase's second key
     /// moves it anywhere; the account's escape key only to the Trusted Address. Its script is the hash of that.
@@ -257,17 +297,18 @@ struct WaitingPeriod: Equatable {
         KachatNames.Codec.p2shScript(safeRedeem(safeKey: safeKey, escapeKey: escapeKey, trusted: trusted))
     }
 
-    /// The chain of one vault, from its last rule back: each has the script of the one after it.
+    /// The chain of one vault, from its last rule back: each has the script of the one after it. `recoveryKey` and `safeKey`
+    /// are the phrase's public ones; every rule has its own of each.
     static func chain(root: Data, vault: VaultID, recoveryKey: Data, safeKey: Data, trusted: Data, length: Int = chainLength) -> [WaitingPeriod] {
-        guard recoveryKey.count == 32, safeKey.count == 32, !trusted.isEmpty,
-              let escape = publicKey(safeEscapeKey(root: root, generation: vault.generation)) else { return [] }
-        let recoveryHash = KachatNames.blake2b256(recoveryKey)
-        let safe = safeScript(safeKey: safeKey, escapeKey: escape, trusted: trusted)
+        guard recoveryKey.count == 32, safeKey.count == 32, !trusted.isEmpty else { return [] }
         var rules: [WaitingPeriod] = []
         var next = nowhere
         for index in (0..<length).reversed() {
-            guard let owner = publicKey(spendKey(root: root, vault: vault, index: index)) else { return [] }
-            let rule = WaitingPeriod(vault: vault, index: index, owner: owner, recoveryHash: recoveryHash, safe: safe, next: next, trusted: trusted)
+            let place = Place(vault: vault, index: index)
+            guard let owner = publicKey(spendKey(root: root, vault: vault, index: index)),
+                  let recovery = placePublicKey(recoveryKey, .recovery, at: place),
+                  let safe = safeScript(safeKey, at: place, trusted: trusted, root: root) else { return [] }
+            let rule = WaitingPeriod(vault: vault, index: index, owner: owner, recoveryHash: KachatNames.blake2b256(recovery), safe: safe, next: next, trusted: trusted)
             rules.append(rule)
             next = rule.lockingScript
         }
@@ -305,20 +346,26 @@ struct WaitingPeriod: Equatable {
 
     private enum Piece {
         static let loop = hex(String(repeating: "7652799f6376547978be93557a75785193537a757b75727b68", count: maxCoins))
-        static let headStart = hex("7604") + sendTag + hex("876375")
-        static let headEnd = hex("7600050000000001a569b1b3519c69b4519c6900c3aa20")
-        static let tailStart = hex("876900c200be048096980094a26951677604") + cancelTag + hex("876375788201209d75768201419d7578aa20")
-        static let tailMiddle = hex("8769765279ac69b3519c69b4519c6900c3")
-        static let tailEscape = hex("876900c200be048096980094a269757551677604") + escapeTag + hex("876375768201419d757620")
-        static let tailEscapeMiddle = hex("ac69b3519c69b4519c6900c3")
-        static let tailEnd = hex("876900c200be048096980094a2697551676a686868")
-        static let ruleStart = hex("7604") + spendTag + hex("876375788201209d75768201419d757620")
-        static let ruleHold = hex("ac69")
-        static let rulePay = hex("52797e")
-        static let ruleFirst = hex("7e00c3765279aa02000001aa7e01207e7c7e01877e8778")
+        // the hold
+        static let holdStart = hex("7604") + sendTag + hex("87637576825197009d75")
+        static let holdSend = hex("7600050000000001a569b1b978") + provesWho + hex("78c25279be048096980094a26975757551677604") + hurryTag
+            + hex("8763755279825197009d75788201209d75768201419d7578aa20")
+        static let holdHurry = hex("8769765279ac69b95379") + provesWho + hex("78c25279be048096980094a269757575757551677604") + cancelTag
+            + hex("876375788201209d75768201419d7578aa20")
+        static let holdCancel = hex("8769765279ac69b3519c69b4519c6900c3")
+        static let holdEscape = hex("876900c200be048096980094a269757551677604") + escapeTag + hex("876375768201419d757620")
+        static let holdEscapeMiddle = hex("ac69b3519c69b4519c6900c3")
+        static let holdBack = hex("876900c200be048096980094a2697551677604") + backTag + hex("876375768201419d757620")
+        static let holdEnd = hex("876900c200be048096980094a2697551676a6868686868")
+        /// The payload's prefix and the output's script after what was shown, hashed as a transaction's id is, against the outpoint.
+        static let provesWho = Data([UInt8(payloadPrefix.count)]) + payloadPrefix + hex("7e78c37e760d") + Data("TransactionID".utf8) + hex("a75279ba8769")
+        // the rule
+        static let ruleStart = hex("7604") + spendTag + hex("876375768201419d757620")
+        static let ruleHold = hex("ac6900c376")
+        static let ruleFirst = hex("8778")
         static let ruleSecond = hex("879b6900c2b452a169b4529c6351c3")
         static let ruleMiddle = hex("87697651c293776800b358a16900b3787853799458a169") + loop
-            + hex("54795479048096980094a26975757575757575757551677604") + recoverTag + hex("876375788201209d75768201419d7578aa20")
+            + hex("54795479048096980094a2697575757575757551677604") + recoverTag + hex("876375788201209d75768201419d7578aa20")
         static let recoverMiddle = hex("8769765279ac69b4519c6900c3")
         static let recoverEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a2697575757575755167")
             + hex("7604") + escapeTag + hex("876375768201419d757620")
@@ -330,16 +377,19 @@ struct WaitingPeriod: Equatable {
         static let safeEnd = hex("876900b358a16900b3787853799458a169") + loop + hex("00c25479048096980094a269757575757551676a6868")
     }
 
-    /// The hold's script around who it's for.
-    var holdHead: Data { Self.joined([Piece.headStart, Self.pushed(number: waitScore), Piece.headEnd]) }
-    var holdTail: Data {
-        Self.joined([Piece.tailStart, recoveryHash, Piece.tailMiddle, Self.pushed(Self.versioned(safe)), Piece.tailEscape, owner,
-                     Piece.tailEscapeMiddle, Self.pushed(Self.versioned(trusted)), Piece.tailEnd])
+    /// What every withdrawal this rule starts waits in, whoever it's for (owner, 2026-12-16): known from the account's words
+    /// and the vault's backup alone, so any full node shows what's on hold.
+    var holdRedeem: Data {
+        Self.joined([Piece.holdStart, Self.pushed(number: waitScore), Piece.holdSend, recoveryHash, Piece.holdHurry, recoveryHash, Piece.holdCancel,
+                     Self.pushed(Self.versioned(safe)), Piece.holdEscape, owner, Piece.holdEscapeMiddle, Self.pushed(Self.versioned(trusted)),
+                     Piece.holdBack, owner, Piece.holdEscapeMiddle, Self.pushed(Self.versioned(next)), Piece.holdEnd])
     }
+    var holdScript: Data { KachatNames.Codec.p2shScript(holdRedeem) }
+    var holdAddress: String? { KachatNamesService.p2shAddress(script: holdScript) }
 
     var redeem: Data {
         Self.joined([
-            Piece.ruleStart, owner, Piece.ruleHold, Self.pushed(holdHead), Piece.rulePay, Self.pushed(holdTail),
+            Piece.ruleStart, owner, Piece.ruleHold, Self.pushed(Self.versioned(holdScript)),
             Piece.ruleFirst, Self.pushed(Self.versioned(next)), Piece.ruleSecond, Self.pushed(Self.versioned(next)), Piece.ruleMiddle,
             recoveryHash, Piece.recoverMiddle, Self.pushed(Self.versioned(safe)), Piece.recoverEnd, owner, Piece.escapeMiddle,
             Self.pushed(Self.versioned(trusted)), Piece.ruleEnd,
@@ -349,17 +399,22 @@ struct WaitingPeriod: Equatable {
     var lockingScript: Data { KachatNames.Codec.p2shScript(redeem) }
     var address: String? { KachatNamesService.p2shAddress(script: lockingScript) }
     var safeAddress: String? { KachatNamesService.p2shAddress(script: safe) }
+    /// Where Put Back in Vault goes; nil for the last rule.
+    var nextAddress: String? { next == Self.nowhere ? nil : KachatNamesService.p2shAddress(script: next) }
 
-    private static func recipientHash(_ script: Data) -> Data { KachatNames.blake2b256(versioned(script)) }
-
-    /// What a withdrawal for this address waits in.
-    func hold(for recipient: Data) -> (redeem: Data, lockingScript: Data) {
-        let redeem = Self.joined([holdHead, Self.recipientHash(recipient), holdTail])
-        return (redeem, KachatNames.Codec.p2shScript(redeem))
+    /// Who a start was for, as its payload says it; nil when it isn't one.
+    static func recipient(payload: Data) -> String? {
+        guard payload.starts(with: payloadPrefix) else { return nil }
+        let script = Data(payload.dropFirst(payloadPrefix.count))
+        guard script.count > 2, script.prefix(2) == Data([0, 0]) else { return nil }
+        return KaspaAddress.address(fromScriptPublicKey: Data(script.dropFirst(2)), hrp: KachatNamesService.addressPrefix)?.lowercased()
     }
 
-    func holdAddress(for recipientAddress: String) -> String? {
-        KaspaAddress.scriptPublicKey(from: recipientAddress).flatMap { KachatNamesService.p2shAddress(script: hold(for: $0).lockingScript) }
+    /// What shows the hold's contract who a start was for: that transaction as its id hashes it, up to its payload's end
+    /// before who it's for. Kept with the hold; nil when the transaction isn't a start.
+    static func proof(of start: KaspaRpcTransaction) -> Data? {
+        guard start.version == 0, start.payload.starts(with: payloadPrefix), start.payload.count > payloadPrefix.count else { return nil }
+        return Data(KasiaTransactionBuilder.transactionIdPreimage(start).dropLast(start.payload.count))
     }
 
     // MARK: Spending
@@ -391,9 +446,9 @@ struct WaitingPeriod: Equatable {
     /// The largest first, as many as one spend can use.
     static func usable(_ coins: [UTXO]) -> [UTXO] { Array(coins.sorted { $0.amount > $1.amount }.prefix(maxCoins)) }
 
-    private func spend(_ coins: [UTXO], recipientHash: Data, payload: Data, root: Data, outputs: @escaping (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
+    private func spend(_ coins: [UTXO], payload: Data, root: Data, outputs: @escaping (UInt64) -> [(value: UInt64, script: Data)]?) throws -> KaspaRpcTransaction {
         try KasiaTransactionBuilder.buildContractSpend(
-            coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Self.pushed(recipientHash), tag: Self.spendTag, sigOps: 1,
+            coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Data(), tag: Self.spendTag, sigOps: 1,
             lockTime: 0, sequence: 0, payload: payload, privateKey: Self.spendKey(root: root, vault: vault, index: index), outputs: outputs
         )
     }
@@ -402,19 +457,18 @@ struct WaitingPeriod: Equatable {
     /// transaction can carry.
     func start(amount: UInt64?, to recipientAddress: String, coins all: [UTXO], root: Data) throws -> KaspaRpcTransaction {
         guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
-        let hold = hold(for: recipient).lockingScript
-        let hash = Self.recipientHash(recipient)
-        let payload = Data((Self.payloadPrefix + recipientAddress.lowercased()).utf8)
+        let hold = holdScript
+        let payload = Self.payloadPrefix + Self.versioned(recipient)
         // every coin that fits, even when fewer would do: this spend shows the key, so nothing should stay behind it
         let coins = Self.usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        guard let amount else { return try spend(coins, recipientHash: hash, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil } }
+        guard let amount else { return try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil } }
         guard all.reduce(UInt64(0), { $0.addingSaturated($1.amount) }) > amount else { throw Failure.notEnough }
         guard total > amount else { throw Failure.tooManyCoins(total) }
         guard next != Self.nowhere else { throw Failure.lastAddress }
         // the fee is worked out on what's left before it
         guard total - amount >= Self.minimumSompi.addingSaturated(Self.maxFeeSompi / 2) else {
-            let whole = try spend(coins, recipientHash: hash, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil }
+            let whole = try spend(coins, payload: payload, root: root) { $0 < total ? [(total - $0, hold)] : nil }
             // a hundredth of a Kaspa more or less than everything is everything, however little that is
             guard whole.outputs[0].value >= amount, whole.outputs[0].value - amount < min(1_000_000, max(1, amount / 10)) else {
                 throw amount < Self.minimumSompi ? Failure.tooSmall : Failure.leavesTooLittle
@@ -422,7 +476,7 @@ struct WaitingPeriod: Equatable {
             return whole
         }
         guard amount >= Self.minimumSompi else { throw Failure.tooSmall }
-        return try spend(coins, recipientHash: hash, payload: payload, root: root) { fee in
+        return try spend(coins, payload: payload, root: root) { fee in
             total > amount.addingSaturated(fee) ? [(amount, hold), (total - amount - fee, next)] : nil
         }
     }
@@ -432,44 +486,57 @@ struct WaitingPeriod: Equatable {
         guard next != Self.nowhere else { throw Failure.notEnough }
         let coins = Self.usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
-        return try spend(coins, recipientHash: Data(repeating: 0, count: 32), payload: Data(), root: root) { $0 < total ? [(total - $0, next)] : nil }
+        return try spend(coins, payload: Data(), root: root) { $0 < total ? [(total - $0, next)] : nil }
     }
 
-    /// Past its wait: to whoever it's for. Nobody's signature is needed.
-    func send(_ coin: UTXO, to recipientAddress: String) throws -> KaspaRpcTransaction {
+    /// One coin on hold: `arguments`, then the signature unless there's no key.
+    private func spendHold(_ coin: UTXO, tag: Data, arguments: Data = Data(), sequence: UInt64 = 0, privateKey: Data?, to destination: Data) throws -> KaspaRpcTransaction {
+        try KasiaTransactionBuilder.buildContractSpend(
+            coins: [coin], redeem: holdRedeem, lockingScript: holdScript, arguments: arguments, tag: tag, sigOps: 1,
+            lockTime: 0, sequence: sequence, payload: Data(), privateKey: privateKey
+        ) { $0 < coin.amount ? [(coin.amount - $0, destination)] : nil }
+    }
+
+    /// Past its wait: to whoever it's for, as `proof` shows. Nobody's signature is needed.
+    func send(_ coin: UTXO, to recipientAddress: String, proof: Data) throws -> KaspaRpcTransaction {
         guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
-        let hold = hold(for: recipient)
-        return try KasiaTransactionBuilder.buildContractSpend(
-            coins: [coin], redeem: hold.redeem, lockingScript: hold.lockingScript, arguments: Data(), tag: Self.sendTag, sigOps: 1,
-            lockTime: 0, sequence: waitScore, payload: Data(), privateKey: nil
-        ) { $0 < coin.amount ? [(coin.amount - $0, recipient)] : nil }
+        return try spendHold(coin, tag: Self.sendTag, arguments: Self.pushed(proof), sequence: waitScore, privateKey: nil, to: recipient)
     }
 
-    /// The recovery key, checked against this vault: its x-only key, or `notThisVault`.
-    private func recoveryPublicKey(_ recoveryKey: Data) throws -> Data {
-        guard let shown = Self.publicKey(recoveryKey), KachatNames.blake2b256(shown) == recoveryHash else { throw Failure.notThisVault }
-        return shown
-    }
-
-    /// To the Safe Address, at any time until it has left: the recovery key only.
-    func cancel(_ coin: UTXO, for recipientAddress: String, recoveryKey: Data) throws -> KaspaRpcTransaction {
+    /// Speed Up: the same, at once, by the Recovery Phrase.
+    func hurry(_ coin: UTXO, to recipientAddress: String, proof: Data, recoveryKey: Data) throws -> KaspaRpcTransaction {
         guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
-        let hold = hold(for: recipient)
-        let shown = try recoveryPublicKey(recoveryKey)
-        return try KasiaTransactionBuilder.buildContractSpend(
-            coins: [coin], redeem: hold.redeem, lockingScript: hold.lockingScript, arguments: Self.pushed(shown), tag: Self.cancelTag, sigOps: 1,
-            lockTime: 0, sequence: 0, payload: Data(), privateKey: recoveryKey
-        ) { [safe] in $0 < coin.amount ? [(coin.amount - $0, safe)] : nil }
+        let key = try own(recoveryKey)
+        return try spendHold(coin, tag: Self.hurryTag, arguments: Self.pushed(proof) + Self.pushed(key.shown), privateKey: key.key, to: recipient)
+    }
+
+    /// This rule's recovery key from the phrase's, checked against this vault, or `notThisVault`.
+    private func own(_ recoveryKey: Data) throws -> (key: Data, shown: Data) {
+        guard let key = Self.placePrivateKey(recoveryKey, .recovery, at: Place(vault: vault, index: index)), let shown = Self.publicKey(key),
+              KachatNames.blake2b256(shown) == recoveryHash else { throw Failure.notThisVault }
+        return (key, shown)
+    }
+
+    /// To the Safe Address, at any time until it has left: the Recovery Phrase only.
+    func cancel(_ coin: UTXO, recoveryKey: Data) throws -> KaspaRpcTransaction {
+        let key = try own(recoveryKey)
+        return try spendHold(coin, tag: Self.cancelTag, arguments: Self.pushed(key.shown), privateKey: key.key, to: safe)
+    }
+
+    /// Put Back in Vault, at any time until it has left: the account's words. To the next rule, where everything waits again.
+    func back(_ coin: UTXO, root: Data) throws -> KaspaRpcTransaction {
+        guard next != Self.nowhere else { throw Failure.lastAddress }
+        return try spendHold(coin, tag: Self.backTag, privateKey: Self.spendKey(root: root, vault: vault, index: index), to: next)
     }
 
     /// Everything one spend can carry from this rule to the Safe Address, at any time: the recovery key only.
     func recover(_ all: [UTXO], recoveryKey: Data) throws -> KaspaRpcTransaction {
-        let shown = try recoveryPublicKey(recoveryKey)
+        let key = try own(recoveryKey)
         let coins = Self.usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
         return try KasiaTransactionBuilder.buildContractSpend(
-            coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Self.pushed(shown), tag: Self.recoverTag, sigOps: 1,
-            lockTime: 0, sequence: 0, payload: Data(), privateKey: recoveryKey
+            coins: coins, redeem: redeem, lockingScript: lockingScript, arguments: Self.pushed(key.shown), tag: Self.recoverTag, sigOps: 1,
+            lockTime: 0, sequence: 0, payload: Data(), privateKey: key.key
         ) { [safe] in $0 < total ? [(total - $0, safe)] : nil }
     }
 
@@ -486,19 +553,15 @@ struct WaitingPeriod: Equatable {
     }
 
     /// A withdrawal on hold to the Trusted Address instead, before it leaves: the key of the rule that started it.
-    func escape(_ coin: UTXO, for recipientAddress: String, root: Data) throws -> KaspaRpcTransaction {
-        guard let recipient = KaspaAddress.scriptPublicKey(from: recipientAddress) else { throw KasiaError.invalidAddress }
-        let hold = hold(for: recipient)
-        return try KasiaTransactionBuilder.buildContractSpend(
-            coins: [coin], redeem: hold.redeem, lockingScript: hold.lockingScript, arguments: Data(), tag: Self.escapeTag, sigOps: 1,
-            lockTime: 0, sequence: 0, payload: Data(), privateKey: Self.spendKey(root: root, vault: vault, index: index)
-        ) { [trusted] in $0 < coin.amount ? [(coin.amount - $0, trusted)] : nil }
+    func escapeHold(_ coin: UTXO, root: Data) throws -> KaspaRpcTransaction {
+        try spendHold(coin, tag: Self.escapeTag, privateKey: Self.spendKey(root: root, vault: vault, index: index), to: trusted)
     }
 
-    /// Up to eight of the Safe Address's coins to the Trusted Address: the account's escape key.
-    static func escapeSafe(_ all: [UTXO], safeKey: Data, trusted: Data, root: Data, generation: Int) throws -> KaspaRpcTransaction {
-        let escapeKey = safeEscapeKey(root: root, generation: generation)
-        guard let escape = publicKey(escapeKey) else { throw KasiaError.invalidAddress }
+    /// Up to eight of one Safe Address's coins to the Trusted Address: the account's escape key. `safeKey` is the phrase's public
+    /// one.
+    static func escapeSafe(_ all: [UTXO], at place: Place, safeKey base: Data, trusted: Data, root: Data) throws -> KaspaRpcTransaction {
+        let escapeKey = safeEscapeKey(root: root, at: place)
+        guard let escape = publicKey(escapeKey), let safeKey = placePublicKey(base, .safe, at: place) else { throw KasiaError.invalidAddress }
         let redeem = safeRedeem(safeKey: safeKey, escapeKey: escape, trusted: trusted)
         let coins = usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
@@ -508,9 +571,10 @@ struct WaitingPeriod: Equatable {
         ) { $0 < total ? [(total - $0, trusted)] : nil }
     }
 
-    /// Up to eight of the Safe Address's coins anywhere: the Recovery Phrase's Safe Address key (`spend`).
-    static func spendSafe(_ all: [UTXO], to destination: Data, safePrivateKey: Data, trusted: Data, root: Data, generation: Int) throws -> KaspaRpcTransaction {
-        guard let safeKey = publicKey(safePrivateKey), let escape = publicKey(safeEscapeKey(root: root, generation: generation)) else { throw KasiaError.invalidAddress }
+    /// Up to eight of one Safe Address's coins anywhere: the Recovery Phrase's Safe Address key (`spend`).
+    static func spendSafe(_ all: [UTXO], at place: Place, to destination: Data, safePrivateKey base: Data, trusted: Data, root: Data) throws -> KaspaRpcTransaction {
+        guard let safePrivateKey = placePrivateKey(base, .safe, at: place), let safeKey = publicKey(safePrivateKey),
+              let escape = publicKey(safeEscapeKey(root: root, at: place)) else { throw KasiaError.invalidAddress }
         let redeem = safeRedeem(safeKey: safeKey, escapeKey: escape, trusted: trusted)
         let coins = usable(all)
         let total = coins.reduce(UInt64(0)) { $0.addingSaturated($1.amount) }
@@ -529,16 +593,22 @@ struct WaitingPeriod: Equatable {
             if tag == recoverTag { return .waitingCancelled }
             if tag == escapeTag { return .waitingEscaped }
             guard tag == spendTag else { return nil }
-            return payloadHex.lowercased().hasPrefix(Data(payloadPrefix.utf8).hexString) ? .waitingHeld : .waitingAdded
+            return payloadHex.lowercased().hasPrefix(payloadPrefix.hexString) ? .waitingHeld : .waitingAdded
         }
-        guard tag == sendTag || tag == cancelTag || tag == escapeTag, redeem.starts(with: Piece.headStart),
-              redeem.suffix(Piece.tailEnd.count) == Piece.tailEnd else { return nil }
-        return tag == sendTag ? .waitingSent : tag == escapeTag ? .waitingEscaped : .waitingCancelled
+        guard redeem.starts(with: Piece.holdStart), redeem.suffix(Piece.holdEnd.count) == Piece.holdEnd else { return nil }
+        switch tag {
+        case sendTag, hurryTag: return .waitingSent
+        case cancelTag: return .waitingCancelled
+        case escapeTag: return .waitingEscaped
+        case backTag: return .waitingBack
+        default: return nil
+        }
     }
 
     #if DEBUG
-    static var tagsForTest: (spend: Data, recover: Data, send: Data, cancel: Data, escape: Data, safeSpend: Data) {
-        (spendTag, recoverTag, sendTag, cancelTag, escapeTag, safeSpendTag)
+    static var tagsForTest: [String: Data] {
+        ["start": spendTag, "recover": recoverTag, "send": sendTag, "hurry": hurryTag, "cancel": cancelTag, "escape": escapeTag, "back": backTag,
+         "safeSpend": safeSpendTag]
     }
     #endif
 }

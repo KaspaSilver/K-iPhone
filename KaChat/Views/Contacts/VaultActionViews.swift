@@ -37,6 +37,12 @@ final class VaultRun: ObservableObject {
         let manager = WaitingPeriodManager.shared
         manager.beginAction()
         Task {
+            do { try await plan.recheck?() } catch {
+                self.error = UserFacingError.message(for: error)
+                manager.endAction()
+                isBusy = false
+                return
+            }
             var sent = 0
             if plan.steps.isEmpty { plan.onFirst?() }
             for (index, step) in plan.steps.enumerated() {
@@ -501,7 +507,7 @@ struct VaultBackupView: View {
                             .monospacedDigit()
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                        Text("This is your Kaspa, paid when you made your vaults. It lets your account's words alone restore them on any phone. A vault's coin comes back when you delete that vault, and the rest with your last one.")
+                        Text("This is your Kaspa, paid when you made your vaults. It lets your account's words alone restore them on any phone. A vault's coin comes back when you delete that vault, and the rest when you reset.")
                             .font(.footnote)
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -548,13 +554,12 @@ struct VaultBackupView: View {
         let isOpen = entry.coins.count == 1 || opened.contains(entry.id)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: entry.vault == nil ? "key.fill" : entry.isClosed ? "archivebox.fill" : "lock.shield.fill")
+                Image(systemName: entry.vault == nil ? "key.fill" : "lock.shield.fill")
                     .foregroundColor(.accentColor)
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 3) {
                     if let vault = entry.vault {
                         Text(verbatim: WaitingPeriodText.title(vault.wait)).font(.headline)
-                        Text(entry.isClosed ? "Closed" : "vault.filter.open").font(.footnote).foregroundColor(.secondary)
                     } else {
                         Text("Recovery Phrase and Trusted Address").font(.headline).fixedSize(horizontal: false, vertical: true)
                         Text("Only their public part, scrambled with your account's words.")
@@ -635,5 +640,199 @@ struct VaultBackupCard: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(sendKaspaGlass(cornerRadius: 20))
+    }
+}
+
+// MARK: Reset (owner, 2026-12-16)
+
+/// Starting over with a new Recovery Phrase, guided: what still holds Kaspa (nothing may), the Review, then the new setup
+/// right here. Opened by Timed Vault Details' red Reset and after I Lost My Recovery Phrase; never asked for.
+struct VaultResetView: View {
+    @ObservedObject private var manager = WaitingPeriodManager.shared
+    @Environment(\.dismiss) private var dismiss
+    private enum Step { case check, review, done, recovery, setUp }
+    @State private var step = Step.check
+    /// Nil until a node answered.
+    @State private var places: [WaitingPeriodManager.ResetPlace]?
+    @State private var failed = false
+    /// Said yes to losing these vaults: Continue waits for it.
+    @State private var understands = false
+
+    private var isClear: Bool { places?.allSatisfy(\.isClear) ?? false }
+
+    var body: some View {
+        ZStack {
+            switch step {
+            case .check: check.transition(.move(edge: .leading))
+            case .review:
+                VaultActionView(make: { try await manager.planReset() }, onBack: { go(.check) }, onCancel: { dismiss() }) { _, _ in go(.done) }
+                    .transition(.move(edge: .trailing))
+            case .done: done.transition(.move(edge: .trailing))
+            case .recovery: VaultRecoverySetupView { go(.setUp) }.transition(.move(edge: .trailing))
+            case .setUp: WaitingPeriodSetUpView().transition(.move(edge: .trailing))
+            }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+    }
+
+    private func go(_ next: Step) {
+        withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { step = next }
+    }
+
+    private var check: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Reset Timed Vaults"), onCancel: { dismiss() })
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    SendStepQuestion(text: isClear ? "Ready to Reset" : "Move All Kaspa Out First")
+                    if let places {
+                        VStack(spacing: 0) {
+                            ForEach(Array(places.enumerated()), id: \.element.id) { index, place in
+                                if index > 0 { Divider().padding(.leading, 48) }
+                                row(place)
+                            }
+                        }
+                        .background(sendKaspaGlass(cornerRadius: 18))
+                    } else {
+                        HStack(spacing: 10) {
+                            if !failed { ProgressView() }
+                            Text(failed ? "No Kaspa node answered. Try again in a moment." : "Checking…")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                    }
+                    VStack(alignment: .leading, spacing: 14) {
+                        point("arrow.uturn.backward", "The Kaspa used for your backup comes back to you, about 10 KAS.")
+                        point("key.fill", "Then you write down a new Recovery Phrase and pick a Trusted Address for your next vault.")
+                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(sendKaspaGlass(cornerRadius: 18))
+                    warning
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+            }
+            SendContinueButton(title: "Continue", isEnabled: isClear && understands) { go(.review) }
+                .padding(.bottom, 8)
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        // again every 10 s while it's up: Kaspa on its way out is seen to have gone
+        .task {
+            while !Task.isCancelled {
+                if UIApplication.shared.applicationState == .active {
+                    let read = await manager.resetPlaces()
+                    if Task.isCancelled { return }
+                    if let read { withAnimation { places = read } }
+                    failed = read == nil
+                }
+                try? await Task.sleep(nanoseconds: 10_000_000_000)
+            }
+        }
+    }
+
+    /// What it costs, impossible to miss, and a yes to it (owner, 2026-12-16).
+    private var warning: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.red).frame(width: 24)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("You Can't Recover These Vaults After This").font(.headline)
+                    Text("K and your account's words can't find them again. Kaspa sent to one of their addresses later can be lost for good.")
+                        .font(.subheadline)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            if isClear {
+                Divider()
+                Button {
+                    Haptics.impact(.light)
+                    understands.toggle()
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: understands ? "checkmark.square.fill" : "square")
+                            .font(.title3)
+                            .foregroundColor(understands ? .red : .secondary)
+                            .frame(width: 24)
+                        Text("I understand that I can't recover these vaults.")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.primary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(understands ? .isSelected : [])
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Color.red.opacity(0.14)))
+    }
+
+    private func row(_ place: WaitingPeriodManager.ResetPlace) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: place.isClear ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .font(.title3)
+                .foregroundColor(place.isClear ? .green : .orange)
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: place.title).font(.subheadline.weight(.semibold))
+                if !place.isClear {
+                    Text(place.kind == .safe ? "Use Move from Safe Address in Timed Vault Details."
+                         : place.isWaiting ? "A withdrawal is waiting. It leaves once its wait is over."
+                         : "Use Take Out on this vault.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: WaitingPeriodText.amount(place.sompi))
+                .font(.subheadline.monospacedDigit())
+                .foregroundColor(place.isClear ? .secondary : .primary)
+        }
+        .padding(14)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func point(_ icon: String, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .foregroundColor(.accentColor)
+                .frame(width: 24)
+            Text(text)
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// The old setup gone: on to the new one, or later from Timed Vaults.
+    private var done: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Reset Timed Vaults"))
+            VStack(spacing: 16) {
+                Image(systemName: "checkmark.shield.fill")
+                    .font(.system(size: 56, weight: .semibold))
+                    .foregroundColor(.accentColor)
+                Text("Start a New Timed Vault?")
+                    .font(.title2.weight(.bold))
+                    .multilineTextAlignment(.center)
+                Text("Your new vault gets its own Recovery Phrase and Trusted Address. You can also do this later.")
+                    .font(.subheadline)
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            SendContinueButton(title: "Create a Timed Vault", isEnabled: true, secondaryTitle: "Not Now", onSecondary: { dismiss() }) { go(.recovery) }
+                .padding(.bottom, 8)
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
     }
 }

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """What silverc makes of the Vault's contracts, for every wait K offers, for VaultSelfTest to compare:
    python3 compile.py <silverc> /private/tmp/vault.silverc.json
-Owner 2222..., the recovery key's hash 5555..., the Safe Address's script (version and all, a quantum-resistant script
+Owner 2222..., the rule's recovery key's hash 5555..., the Safe Address's script (version and all, a quantum-resistant script
 address) 0000 aa20 6666... 87, the next
-rule's script (version and all) 0000 3333..., who a hold is for 1111..., the Trusted Address's script (version and all)
+rule's script (version and all) 0000 3333..., the hold's 0000 aa20 its hash 87, the Trusted Address's script (version and all)
 0000 20 7777... ac. The Safe Address's own contract: its key 9999..., the account's escape key 8888..., the same Trusted
 Address."""
-import json, os, subprocess, sys, tempfile
+import hashlib, json, os, subprocess, sys, tempfile
 
 SILVERC, OUT = sys.argv[1], sys.argv[2]
 CONTRACTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "contracts")
-OWNER, RECOVERY, WHO = bytes([0x22] * 32), bytes([0x55] * 32), bytes([0x11] * 32)
+OWNER, RECOVERY = bytes([0x22] * 32), bytes([0x55] * 32)
 SAFE = bytes([0, 0, 0xaa, 0x20]) + bytes([0x66] * 32) + bytes([0x87])
 NEXT = bytes([0, 0]) + bytes([0x33] * 35)
 TRUSTED = bytes([0, 0, 0x20]) + bytes([0x77] * 32) + bytes([0xac])
@@ -33,12 +33,11 @@ def data(value):
 
 out = {}
 for wait in WAITS:
-    hold, hold_tags = compiled("vault_hold.sil", [data(WHO), data(RECOVERY), data(SAFE), {"kind": "int", "value": wait * 10},
-                                                  data(OWNER), data(TRUSTED)], "VaultHold")
-    assert hold.count(WHO) == 1
-    head, tail = hold.split(WHO)
-    rule, rule_tags = compiled("vault.sil", [data(OWNER), data(RECOVERY), data(SAFE), data(NEXT), data(head), data(tail), data(TRUSTED)], "Vault")
-    out[str(wait)] = {"rule": rule.hex(), "holdHead": head.hex(), "holdTail": tail.hex(), **rule_tags, **hold_tags}
+    hold, hold_tags = compiled("vault_hold.sil", [data(RECOVERY), data(SAFE), {"kind": "int", "value": wait * 10}, data(OWNER), data(TRUSTED),
+                                                  data(NEXT)], "VaultHold")
+    hold_script = bytes([0, 0, 0xaa, 0x20]) + hashlib.blake2b(hold, digest_size=32).digest() + bytes([0x87])
+    rule, rule_tags = compiled("vault.sil", [data(OWNER), data(RECOVERY), data(SAFE), data(NEXT), data(hold_script), data(TRUSTED)], "Vault")
+    out[str(wait)] = {"rule": rule.hex(), "hold": hold.hex(), **rule_tags, **hold_tags}
 safe, safe_tags = compiled("vault_safe.sil", [data(bytes([0x99] * 32)), data(bytes([0x88] * 32)), data(TRUSTED)], "VaultSafe")
 out["safe"] = {"script": safe.hex(), **safe_tags}
 json.dump(out, open(OUT, "w"), indent=1)

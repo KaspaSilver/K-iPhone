@@ -113,14 +113,18 @@ struct Coin {
     sequence: u64,
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, PartialEq)]
 enum Entry {
-    /// The vault: on hold for this recipient hash, or moved to the next rule.
-    Start([u8; 32]),
+    /// The vault: on hold, or moved to the next rule.
+    Start,
     /// The vault: everything to the Safe Address, by the recovery key.
     Recover,
-    /// The hold: to its recipient, after the wait.
-    Send,
+    /// The hold: to who it was started for, after the wait; the proof shown.
+    Send(Vec<u8>),
+    /// The hold: the same at once, by the recovery key.
+    Hurry(Vec<u8>),
+    /// The hold: to the vault's next rule, by the owner's key.
+    Back,
     /// The hold: to the Safe Address, by the recovery key.
     Cancel,
     /// The vault or the hold: everything to the Trusted Address, by the owner's key (a lost Recovery Phrase). On the Safe
@@ -134,6 +138,8 @@ struct Tags {
     start: Vec<u8>,
     recover: Vec<u8>,
     send: Vec<u8>,
+    hurry: Vec<u8>,
+    back: Vec<u8>,
     cancel: Vec<u8>,
     escape: Vec<u8>,
     safe_spend: Vec<u8>,
@@ -141,11 +147,19 @@ struct Tags {
 
 /// Signs properly with `key` for every coin, then runs it.
 fn attempt(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u8], coins: &[Coin], outputs: &[(u64, Vec<u8>)]) -> Result<(), String> {
+    attempt_from(tags, key, entry, redeem, coins, outputs, None)
+}
+
+/// `from`: the transaction the first coin came from (a start), for what proves who it's for.
+fn attempt_from(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u8], coins: &[Coin], outputs: &[(u64, Vec<u8>)], from: Option<&Transaction>) -> Result<(), String> {
     let inputs = coins
         .iter()
         .enumerate()
         .map(|(i, c)| TransactionInput {
-            previous_outpoint: TransactionOutpoint { transaction_id: format!("{:064x}", i + 1).parse().unwrap(), index: 0 },
+            previous_outpoint: TransactionOutpoint {
+                transaction_id: match from { Some(tx) if i == 0 => tx.id(), _ => format!("{:064x}", i + 1).parse().unwrap() },
+                index: 0,
+            },
             signature_script: vec![],
             sequence: c.sequence,
             compute_commit: SigopCount(1).into(),
@@ -166,10 +180,12 @@ fn attempt(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u8], c
         let hash = calc_schnorr_signature_hash(&populated, i, SIG_HASH_ALL, &reused);
         let message = secp256k1::Message::from_digest_slice(&hash.as_bytes()).unwrap();
         let signature = [&key.sign_schnorr(message).as_ref()[..], &[1]].concat();
-        tx.inputs[i].signature_script = match entry {
-            Entry::Start(recipient) => [push(&recipient), push(&signature), push(&tags.start), push(redeem)].concat(),
+        tx.inputs[i].signature_script = match &entry {
+            Entry::Start => [push(&signature), push(&tags.start), push(redeem)].concat(),
             Entry::Recover => [push(&xonly), push(&signature), push(&tags.recover), push(redeem)].concat(),
-            Entry::Send => [push(&tags.send), push(redeem)].concat(),
+            Entry::Send(proof) => [push(proof), push(&tags.send), push(redeem)].concat(),
+            Entry::Hurry(proof) => [push(proof), push(&xonly), push(&signature), push(&tags.hurry), push(redeem)].concat(),
+            Entry::Back => [push(&signature), push(&tags.back), push(redeem)].concat(),
             Entry::Cancel => [push(&xonly), push(&signature), push(&tags.cancel), push(redeem)].concat(),
             Entry::Escape => [push(&signature), push(&tags.escape), push(redeem)].concat(),
             Entry::SafeSpend => [push(&signature), push(&tags.safe_spend), push(redeem)].concat(),
@@ -177,10 +193,38 @@ fn attempt(tags: &Tags, key: &secp256k1::Keypair, entry: Entry, redeem: &[u8], c
     }
     let spk = &entries[0].script_public_key;
     let sigops = get_sig_op_count_upper_bound::<PopulatedTransaction, SigHashReusedValuesUnsync>(&tx.inputs[0].signature_script, spk);
-    // the vault holds three signature checks (start, recover, escape) and runs exactly one; every input declares one, and
+    // the vault holds three signature checks (start, recover, escape), the hold four, and each runs one at most; every input declares one, and
     // the engine refuses an input that runs more than it declared
-    assert!(sigops <= 3, "at most three signature operations in a script, found {sigops}");
+    assert!(sigops <= 4, "at most four signature operations in a script, found {sigops}");
     run(&tx, entries)
+}
+
+const PREFIX: &[u8] = b"kvt:2:hold:";
+
+fn le64(n: usize) -> Vec<u8> { (n as u64).to_le_bytes().to_vec() }
+
+/// The starting transaction as its id hashes it (version 0), all but the payload.
+fn head_of(tx: &Transaction) -> Vec<u8> {
+    let mut b = tx.version.to_le_bytes().to_vec();
+    b.extend(le64(tx.inputs.len()));
+    for i in &tx.inputs {
+        b.extend(i.previous_outpoint.transaction_id.as_bytes());
+        b.extend(i.previous_outpoint.index.to_le_bytes());
+        b.extend(le64(0));
+        b.extend(i.sequence.to_le_bytes());
+    }
+    b.extend(le64(tx.outputs.len()));
+    for o in &tx.outputs {
+        b.extend(o.value.to_le_bytes());
+        b.extend(o.script_public_key.version().to_le_bytes());
+        b.extend(le64(o.script_public_key.script().len()));
+        b.extend(o.script_public_key.script());
+    }
+    b.extend(tx.lock_time.to_le_bytes());
+    b.extend(AsRef::<[u8]>::as_ref(&tx.subnetwork_id));
+    b.extend(tx.gas.to_le_bytes());
+    b.extend(le64(tx.payload.len()));
+    b
 }
 
 fn main() {
@@ -212,43 +256,42 @@ fn main() {
     let safe = p2sh(&safe_redeem);
     let recovery_own = pay_to_key(&recovery_x);
     let next = p2sh(&[0x51]);
-    let marker = [0x11u8; 32];
 
-    let (hold_marked, hold_tags) = compile(
+    let (hold_redeem, hold_tags) = compile(
         &silverc,
         &contracts,
         "vault_hold.sil",
         "VaultHold",
-        json!([bytes_arg(&marker), bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), { "kind": "int", "value": WAIT },
-               bytes_arg(&owner_x), bytes_arg(&versioned(&trusted))]),
+        json!([bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), { "kind": "int", "value": WAIT },
+               bytes_arg(&owner_x), bytes_arg(&versioned(&trusted)), bytes_arg(&versioned(&next))]),
     );
-    assert_eq!(hold_marked.windows(32).filter(|w| *w == marker).count(), 1, "the recipient once in the hold's script");
-    let at = hold_marked.windows(32).position(|w| w == marker).unwrap();
-    let (hold_head, hold_tail) = (hold_marked[..at].to_vec(), hold_marked[at + 32..].to_vec());
+    let hold = p2sh(&hold_redeem);
     let (rule, rule_tags) = compile(
         &silverc,
         &contracts,
         "vault.sil",
         "Vault",
         json!([bytes_arg(&owner_x), bytes_arg(&recovery_hash), bytes_arg(&versioned(&safe)), bytes_arg(&versioned(&next)),
-               bytes_arg(&hold_head), bytes_arg(&hold_tail), bytes_arg(&versioned(&trusted))]),
+               bytes_arg(&versioned(&hold)), bytes_arg(&versioned(&trusted))]),
     );
     let tag = |tags: &Value, name: &str| hex::decode(tags[name].as_str().unwrap()).unwrap();
     let tags = Tags {
         start: tag(&rule_tags, "start"),
         recover: tag(&rule_tags, "recover"),
         send: tag(&hold_tags, "send"),
+        hurry: tag(&hold_tags, "hurry"),
+        back: tag(&hold_tags, "back"),
         cancel: tag(&hold_tags, "cancel"),
         escape: tag(&rule_tags, "escape"),
         safe_spend: tag(&safe_tags, "spend"),
     };
     assert_eq!(tag(&hold_tags, "escape"), tags.escape, "one escape tag in the hold");
     assert_eq!(tag(&safe_tags, "escape"), tags.escape, "and in the Safe Address");
-    println!("vault {} bytes, hold {} bytes; tags {} {} {} {}", rule.len(), hold_marked.len(), hex::encode(&tags.start),
+    println!("vault {} bytes, hold {} bytes; tags {} {} {} {}", rule.len(), hold_redeem.len(), hex::encode(&tags.start),
              hex::encode(&tags.recover), hex::encode(&tags.send), hex::encode(&tags.cancel));
     if let Some(out) = std::env::args().nth(3) {
         // what K's self-test compares its own scripts with
-        let summary = json!({ "rule": hex::encode(&rule), "holdHead": hex::encode(&hold_head), "holdTail": hex::encode(&hold_tail),
+        let summary = json!({ "rule": hex::encode(&rule), "hold": hex::encode(&hold_redeem),
                               "tags": { "start": hex::encode(&tags.start), "recover": hex::encode(&tags.recover),
                                         "send": hex::encode(&tags.send), "cancel": hex::encode(&tags.cancel) } });
         std::fs::write(out, serde_json::to_vec_pretty(&summary).unwrap()).unwrap();
@@ -312,17 +355,22 @@ fn main() {
     assert_ne!(vault, next, "the next rule is another address");
     let friend = pay_to(0x44);
     let thief_spk = pay_to_key(&thief.x_only_public_key().0.serialize());
-    let to = |script: &[u8]| blake(&versioned(script));
-    let hold_for = |recipient: &[u8; 32]| [&hold_head[..], &recipient[..], &hold_tail[..]].concat();
-    let friend_hash = to(&friend);
-    let hold_redeem = hold_for(&friend_hash);
-    let hold = p2sh(&hold_redeem);
+    // a start of `n` coins for `who`, whose id and payload say who the hold is for
+    let begin = |n: usize, who: &[u8]| {
+        let inputs = (0..n).map(|i| TransactionInput {
+            previous_outpoint: TransactionOutpoint { transaction_id: format!("{:064x}", i + 700).parse().unwrap(), index: i as u32 },
+            signature_script: vec![9; 1200], sequence: 0, compute_commit: SigopCount(1).into() }).collect();
+        let pay = |value: u64, script: &Vec<u8>| TransactionOutput { value, script_public_key: ScriptPublicKey::from_vec(0, script.clone()), covenant: None };
+        Transaction::new(0, inputs, vec![pay(30 * KAS, &hold), pay(60 * KAS, &next)], 0, Default::default(), 0, [PREFIX, &versioned(who)[..]].concat())
+    };
+    let begun = begin(1, &friend);
+    let begun_thief = begin(2, &thief_spk);
+    let proof = head_of(&begun);
     let coin = |kas: u64| Coin { amount: kas * KAS, script: vault.clone(), sequence: 0 };
-    let start = Entry::Start(friend_hash);
     let fee = 1_000_000;
 
     // starting a withdrawal: the owner's key, into a hold or to the next rule
-    let s = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, start, &rule, coins, outputs);
+    let s = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Start, &rule, coins, outputs);
     check("start, with the rest to the next rule", true, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - fee, next.clone())]));
     check("start, everything", true, s(&owner, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
     check("start, the most fee", true, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - MAX_FEE, next.clone())]));
@@ -346,7 +394,6 @@ fn main() {
     check("a sompi too much fee", false, s(&owner, &[coin(100)], &[(30 * KAS, hold.clone()), (70 * KAS - MAX_FEE - 1, next.clone())]));
     check("moved, burned as a fee", false, s(&owner, &[coin(100)], &[(100 * KAS - MAX_FEE - 1, next.clone())]));
     check("two coins, one burned", false, s(&owner, &[coin(50), coin(50)], &[(50 * KAS - fee, hold.clone())]));
-    check("to a hold for someone else than it says", false, s(&owner, &[coin(100)], &[(100 * KAS - fee, p2sh(&hold_for(&to(&thief_spk))))]));
     let changed = |from: &[u8], to: &[u8]| -> Vec<u8> {
         let at = hold_redeem.windows(from.len()).position(|w| w == from).expect("in the hold's script");
         p2sh(&[&hold_redeem[..at], to, &hold_redeem[at + from.len()..]].concat())
@@ -365,13 +412,15 @@ fn main() {
     check("start, the recovery key", false, s(&recovery, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
     // the most someone with the owner's key (the account's words leaked) can do: a hold of their own, which the recovery
     // key cancels, to the Safe Address
-    let theirs = hold_for(&to(&thief_spk));
+    // (the same address as any hold of this rule: only the transaction that started it says it's for the thief)
     check("a hold for the thief, with the owner's key", true,
-          attempt(&tags, &owner, Entry::Start(to(&thief_spk)), &rule, &[coin(100)], &[(100 * KAS - fee, p2sh(&theirs))]));
-    let their_coin = |sequence| Coin { amount: 100 * KAS, script: p2sh(&theirs), sequence };
-    check("which the recovery key cancels", true, attempt(&tags, &recovery, Entry::Cancel, &theirs, &[their_coin(0)], &[(100 * KAS - fee, safe.clone())]));
-    check("which can't leave early", false, attempt(&tags, &owner, Entry::Send, &theirs, &[their_coin(WAIT - 1)], &[(100 * KAS - fee, thief_spk.clone())]));
-    check("which the owner's key can't cancel", false, attempt(&tags, &owner, Entry::Cancel, &theirs, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())]));
+          attempt(&tags, &owner, Entry::Start, &rule, &[coin(100)], &[(100 * KAS - fee, hold.clone())]));
+    let their_coin = |sequence| Coin { amount: 100 * KAS, script: hold.clone(), sequence };
+    check("which the recovery key cancels", true, attempt(&tags, &recovery, Entry::Cancel, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, safe.clone())]));
+    check("which can't leave early", false, attempt_from(&tags, &owner, Entry::Send(head_of(&begun_thief)), &hold_redeem, &[their_coin(WAIT - 1)], &[(100 * KAS - fee, thief_spk.clone())], Some(&begun_thief)));
+    check("which the owner's key can't speed up", false, attempt_from(&tags, &owner, Entry::Hurry(head_of(&begun_thief)), &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())], Some(&begun_thief)));
+    check("which the owner's key puts back in the vault", true, attempt_from(&tags, &owner, Entry::Back, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, next.clone())], Some(&begun_thief)));
+    check("which the owner's key can't cancel", false, attempt(&tags, &owner, Entry::Cancel, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, thief_spk.clone())]));
 
     // the recovery key on the vault: everything to the Safe Address, at any time
     let r = |key: &secp256k1::Keypair, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, Entry::Recover, &rule, coins, outputs);
@@ -398,19 +447,76 @@ fn main() {
 
     // on hold
     let held = |kas: u64, sequence: u64| Coin { amount: kas * KAS, script: hold.clone(), sequence };
-    let h = |key: &secp256k1::Keypair, entry: Entry, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt(&tags, key, entry, &hold_redeem, coins, outputs);
-    check("send, after the wait", true, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, by anyone", true, h(&stranger, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, later", true, h(&recovery, Entry::Send, &[held(30, WAIT + 500_000)], &[(30 * KAS - MAX_FEE, friend.clone())]));
-    check("send, one too soon", false, h(&recovery, Entry::Send, &[held(30, WAIT - 1)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, no sequence", false, h(&recovery, Entry::Send, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, the sequence turned off", false, h(&recovery, Entry::Send, &[held(30, u64::MAX)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, the sequence turned off but long enough", false, h(&recovery, Entry::Send, &[held(30, (1 << 63) | WAIT)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, past what's counted", false, h(&recovery, Entry::Send, &[held(30, 1 << 32)], &[(30 * KAS - fee, friend.clone())]));
-    check("send, to the thief", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - fee, thief_spk.clone())]));
-    check("send, part to the thief", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(1 * KAS, friend.clone()), (29 * KAS - fee, thief_spk.clone())]));
-    check("send, burned as a fee", false, h(&recovery, Entry::Send, &[held(30, WAIT)], &[(30 * KAS - MAX_FEE - 1, friend.clone())]));
-    check("send, two paying once", false, h(&recovery, Entry::Send, &[held(30, WAIT), held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    let h = |key: &secp256k1::Keypair, entry: Entry, coins: &[Coin], outputs: &[(u64, Vec<u8>)]| attempt_from(&tags, key, entry, &hold_redeem, coins, outputs, Some(&begun));
+    check("send, after the wait", true, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, by anyone", true, h(&stranger, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, later", true, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT + 500_000)], &[(30 * KAS - MAX_FEE, friend.clone())]));
+    check("send, one too soon", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT - 1)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, no sequence", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the sequence turned off", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, u64::MAX)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the sequence turned off but long enough", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, (1 << 63) | WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, past what's counted", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, 1 << 32)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, to the thief", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("send, part to the thief", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(1 * KAS, friend.clone()), (29 * KAS - fee, thief_spk.clone())]));
+    check("send, burned as a fee", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - MAX_FEE - 1, friend.clone())]));
+    check("send, two paying once", false, h(&recovery, Entry::Send(proof.clone()), &[held(30, WAIT), held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    // who it's for is only ever who the starting transaction says
+    check("send, the thief's own start shown", false, h(&recovery, Entry::Send(head_of(&begun_thief)), &[held(30, WAIT)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("send, to the friend with the thief's start shown", false, h(&recovery, Entry::Send(head_of(&begun_thief)), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the proof cut short", false, h(&recovery, Entry::Send(proof[..proof.len() - 8].to_vec()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("send, the whole transaction shown, the thief after it", false, h(&recovery, Entry::Send([&proof[..], &begun.payload[..]].concat()), &[held(30, WAIT)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("send, nothing shown", false, h(&recovery, Entry::Send(vec![0]), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    let eight = begin(8, &p2sh(&[0x53]));
+    check(&format!("send, started from 8 coins for a script address ({} bytes shown)", head_of(&eight).len()), true,
+          attempt_from(&tags, &stranger, Entry::Send(head_of(&eight)), &hold_redeem, &[held(30, WAIT)], &[(30 * KAS - fee, p2sh(&[0x53]))], Some(&eight)));
+    // anyone may push it through beside coins of their own, for what's under the most fee, and several at once
+    let stranger_coin = |kas: u64| Coin { amount: kas * KAS, script: p2sh(&[0x51]), sequence: 0 };
+    let many = |from: &[&Transaction], own: Option<Coin>, outs: &[(u64, Vec<u8>)]| {
+        let mut inputs: Vec<TransactionInput> = from.iter().map(|f| TransactionInput {
+            previous_outpoint: TransactionOutpoint { transaction_id: f.id(), index: 0 },
+            signature_script: [push(&head_of(f)), push(&tags.send), push(&hold_redeem)].concat(), sequence: WAIT, compute_commit: SigopCount(1).into() }).collect();
+        let mut entries: Vec<UtxoEntry> = from.iter().map(|_| UtxoEntry::new(30 * KAS, ScriptPublicKey::from_vec(0, hold.clone()), 1, false, None)).collect();
+        if let Some(own) = own {
+            inputs.push(TransactionInput { previous_outpoint: TransactionOutpoint { transaction_id: format!("{:064x}", 99).parse().unwrap(), index: 0 },
+                signature_script: push(&[0x51]), sequence: 0, compute_commit: SigopCount(1).into() });
+            entries.push(UtxoEntry::new(own.amount, ScriptPublicKey::from_vec(0, own.script), 1, false, None));
+        }
+        let outputs = outs.iter().map(|(v, s)| TransactionOutput { value: *v, script_public_key: ScriptPublicKey::from_vec(0, s.clone()), covenant: None }).collect();
+        run(&Transaction::new(0, inputs, outputs, 0, Default::default(), 0, vec![]), entries)
+    };
+    let second = pay_to(0x45);
+    let other = begin(2, &second);
+    check("pushed by a stranger, what's under the most fee theirs", true, many(&[&begun], Some(stranger_coin(5)), &[(30 * KAS - MAX_FEE, friend.clone()), (5 * KAS + MAX_FEE - fee, thief_spk.clone())]));
+    check("pushed by a stranger who keeps more", false, many(&[&begun], Some(stranger_coin(5)), &[(30 * KAS - MAX_FEE - 1, friend.clone()), (5 * KAS + MAX_FEE, thief_spk.clone())]));
+    check("two pushed at once, each to its own", true, many(&[&begun, &other], None, &[(30 * KAS - fee, friend.clone()), (30 * KAS - fee, second.clone())]));
+    check("two pushed at once, one kept", false, many(&[&begun, &other], None, &[(30 * KAS - fee, friend.clone()), (30 * KAS - fee, thief_spk.clone())]));
+    check("two pushed at once, swapped round", false, many(&[&begun, &other], None, &[(30 * KAS - fee, second.clone()), (30 * KAS - fee, friend.clone())]));
+    check("two for one person, paid once", false, many(&[&begun, &begin(3, &friend)], None, &[(30 * KAS - fee, friend.clone()), (30 * KAS - fee, thief_spk.clone())]));
+    // Speed Up: the recovery key, at once, to who it was started for
+    let hu = |key: &secp256k1::Keypair, outputs: &[(u64, Vec<u8>)]| h(key, Entry::Hurry(proof.clone()), &[held(30, 0)], outputs);
+    check("speed up, at once", true, hu(&recovery, &[(30 * KAS - fee, friend.clone())]));
+    check("speed up, after the wait too", true, h(&recovery, Entry::Hurry(proof.clone()), &[held(30, WAIT)], &[(30 * KAS - fee, friend.clone())]));
+    check("speed up, the owner's key", false, hu(&owner, &[(30 * KAS - fee, friend.clone())]));
+    check("speed up, the thief's key", false, hu(&thief, &[(30 * KAS - fee, friend.clone())]));
+    check("speed up, the Safe Address's key", false, hu(&safe_key, &[(30 * KAS - fee, friend.clone())]));
+    check("speed up, to the thief", false, hu(&recovery, &[(30 * KAS - fee, thief_spk.clone())]));
+    check("speed up, to the recovery key's own address", false, hu(&recovery, &[(30 * KAS - fee, recovery_own.clone())]));
+    check("speed up, the thief's start shown", false, h(&recovery, Entry::Hurry(head_of(&begun_thief)), &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
+    check("speed up, burned as a fee", false, hu(&recovery, &[(30 * KAS - MAX_FEE - 1, friend.clone())]));
+    // Put Back in Vault: the owner's key, the account's words alone, to the next rule
+    let ba = |key: &secp256k1::Keypair, outputs: &[(u64, Vec<u8>)]| h(key, Entry::Back, &[held(30, 0)], outputs);
+    check("back, into the vault's next rule", true, ba(&owner, &[(30 * KAS - fee, next.clone())]));
+    check("back, after the wait too", true, h(&owner, Entry::Back, &[held(30, WAIT)], &[(30 * KAS - fee, next.clone())]));
+    check("back, to the rule it came from", false, ba(&owner, &[(30 * KAS - fee, vault.clone())]));
+    check("back, to the thief", false, ba(&owner, &[(30 * KAS - fee, thief_spk.clone())]));
+    check("back, to the one it was for", false, ba(&owner, &[(30 * KAS - fee, friend.clone())]));
+    check("back, part to the thief", false, ba(&owner, &[(1 * KAS, next.clone()), (29 * KAS - fee, thief_spk.clone())]));
+    check("back, burned as a fee", false, ba(&owner, &[(30 * KAS - MAX_FEE - 1, next.clone())]));
+    check("back, the recovery key", false, ba(&recovery, &[(30 * KAS - fee, next.clone())]));
+    check("back, the thief's key", false, ba(&thief, &[(30 * KAS - fee, next.clone())]));
+    check("back, two as one", false, h(&owner, Entry::Back, &[held(30, 0), held(30, 0)], &[(30 * KAS - fee, next.clone())]));
+    check("back on the vault itself", false, attempt(&tags, &owner, Entry::Back, &rule, &[coin(100)], &[(100 * KAS - fee, next.clone())]));
+    check("speed up on the vault itself", false, attempt(&tags, &recovery, Entry::Hurry(proof.clone()), &rule, &[coin(100)], &[(100 * KAS - fee, friend.clone())]));
     check("cancel, at once", true, h(&recovery, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
     check("cancel, after the wait too", true, h(&recovery, Entry::Cancel, &[held(30, WAIT)], &[(30 * KAS - fee, safe.clone())]));
     check("cancel, the owner's key", false, h(&owner, Entry::Cancel, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
@@ -427,7 +533,7 @@ fn main() {
     // the hold's other entry with the vault's tag, and the vault's with the hold's: nothing passes
     check("recover on a hold", false, h(&recovery, Entry::Recover, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));
     check("cancel on the vault", false, attempt(&tags, &recovery, Entry::Cancel, &rule, &[coin(100)], &[(100 * KAS - fee, safe.clone())]));
-    check("send on the vault, after a day", false, attempt(&tags, &recovery, Entry::Send, &rule, &[Coin { amount: 100 * KAS, script: vault.clone(), sequence: WAIT }], &[(100 * KAS - fee, friend.clone())]));
+    check("send on the vault, after a day", false, attempt(&tags, &recovery, Entry::Send(proof.clone()), &rule, &[Coin { amount: 100 * KAS, script: vault.clone(), sequence: WAIT }], &[(100 * KAS - fee, friend.clone())]));
 
     // A lost Recovery Phrase (owner, 2026-12-15): the owner's key takes everything to the Trusted Address, at once, and
     // nowhere else. A thief with the account's words can press it too, and only sends the Kaspa to the owner's Trusted
@@ -454,7 +560,7 @@ fn main() {
     check("hold escape, at once", true, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, trusted.clone())]));
     check("hold escape, after the wait", true, h(&owner, Entry::Escape, &[held(30, WAIT)], &[(30 * KAS - fee, trusted.clone())]));
     check("hold escape, a thief's own hold", true,
-          attempt(&tags, &owner, Entry::Escape, &theirs, &[their_coin(0)], &[(100 * KAS - fee, trusted.clone())]));
+          attempt(&tags, &owner, Entry::Escape, &hold_redeem, &[their_coin(0)], &[(100 * KAS - fee, trusted.clone())]));
     check("hold escape, to the thief", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, thief_spk.clone())]));
     check("hold escape, to the one it was for", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, friend.clone())]));
     check("hold escape, to the Safe Address", false, h(&owner, Entry::Escape, &[held(30, 0)], &[(30 * KAS - fee, safe.clone())]));

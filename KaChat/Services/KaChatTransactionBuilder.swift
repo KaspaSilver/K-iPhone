@@ -2627,38 +2627,46 @@ struct KasiaTransactionBuilder {
     /// `NodePoolService.submitRpcTransaction`). Every transaction the app builds is version 0.
     static func computeTransactionId(_ tx: KaspaRpcTransaction) -> String {
         var hasher = Blake2b(digestLength: 32, key: "TransactionID".data(using: .utf8))
+        hasher.update(transactionIdPreimage(tx))
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// What a transaction's id is the hash of, its payload last: a vault's hold reads who it's for out of it
+    /// (`WaitingPeriod.proof`).
+    static func transactionIdPreimage(_ tx: KaspaRpcTransaction) -> Data {
+        var bytes = Data()
         func le<T: FixedWidthInteger>(_ value: T) -> Data {
             var v = value.littleEndian
             return Data(bytes: &v, count: MemoryLayout<T>.size)
         }
         func varBytes(_ bytes: Data) -> Data { le(UInt64(bytes.count)) + bytes }
 
-        hasher.update(le(tx.version))
-        hasher.update(le(UInt64(tx.inputs.count)))
+        bytes.append(le(tx.version))
+        bytes.append(le(UInt64(tx.inputs.count)))
         for input in tx.inputs {
             var txIdBytes = Data(hexString: input.previousOutpoint.transactionId) ?? Data(repeating: 0, count: 32)
             if txIdBytes.count < 32 { txIdBytes = Data(repeating: 0, count: 32 - txIdBytes.count) + txIdBytes }
-            hasher.update(Data(txIdBytes.prefix(32)))
-            hasher.update(le(input.previousOutpoint.index))
-            hasher.update(varBytes(Data()))       // signature script excluded from the id
-            hasher.update(le(input.sequence))
+            bytes.append(Data(txIdBytes.prefix(32)))
+            bytes.append(le(input.previousOutpoint.index))
+            bytes.append(varBytes(Data()))       // signature script excluded from the id
+            bytes.append(le(input.sequence))
         }
-        hasher.update(le(UInt64(tx.outputs.count)))
+        bytes.append(le(UInt64(tx.outputs.count)))
         for output in tx.outputs {
-            hasher.update(le(output.value))
-            hasher.update(le(output.scriptPublicKey.version))
-            hasher.update(varBytes(output.scriptPublicKey.script))
+            bytes.append(le(output.value))
+            bytes.append(le(output.scriptPublicKey.version))
+            bytes.append(varBytes(output.scriptPublicKey.script))
             if tx.version >= 1 {
-                hasher.update(Data([0]))          // no covenant
+                bytes.append(Data([0]))          // no covenant
             }
         }
-        hasher.update(le(tx.lockTime))
+        bytes.append(le(tx.lockTime))
         var subnetwork = tx.subnetworkId
         if subnetwork.count < 20 { subnetwork.append(Data(repeating: 0, count: 20 - subnetwork.count)) }
-        hasher.update(Data(subnetwork.prefix(20)))
-        hasher.update(le(tx.gas))
-        hasher.update(varBytes(tx.payload))
-        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
+        bytes.append(Data(subnetwork.prefix(20)))
+        bytes.append(le(tx.gas))
+        bytes.append(varBytes(tx.payload))
+        return bytes
     }
 
     private static func hexString(from string: String) -> String {

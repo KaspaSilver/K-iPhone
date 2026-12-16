@@ -35,6 +35,8 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
     case waitingCancelled
     /// Taken to the vault's Trusted Address by the account's words, for a lost Recovery Phrase (owner, 2026-12-15).
     case waitingEscaped
+    /// A withdrawal put back into its vault (owner, 2026-12-16).
+    case waitingBack
     /// K's invites (`InviteContracts`): added to the shared pot, taken out of it for someone or put behind a link, opened
     /// by someone new, and back in the pot.
     case inviteAdded
@@ -68,6 +70,7 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingSent: return "Sent After Its Wait"
         case .waitingCancelled: return "Waiting Send Cancelled"
         case .waitingEscaped: return "Sent to Trusted Address"
+        case .waitingBack: return "Put Back in Vault"
         case .inviteAdded: return "Added to the Invite Pot"
         case .inviteMade: return "Invite Made"
         case .inviteOpened: return "Invite Opened"
@@ -101,6 +104,7 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingSent: return "Sent After Their Wait"
         case .waitingCancelled: return "Waiting Sends Cancelled"
         case .waitingEscaped: return "Sent to Trusted Addresses"
+        case .waitingBack: return "Put Back in Vaults"
         case .inviteAdded: return "Added to the Invite Pot"
         case .inviteMade: return "Invites Made"
         case .inviteOpened: return "Invites Opened"
@@ -131,6 +135,7 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingSent: return "hourglass.bottomhalf.filled"
         case .waitingCancelled: return "xmark"
         case .waitingEscaped: return "arrow.up.forward.circle"
+        case .waitingBack: return "arrow.uturn.backward"
         case .inviteAdded: return "plus"
         case .inviteMade, .inviteOpened: return "envelope.fill"
         case .inviteReturned: return "arrow.uturn.backward"
@@ -174,6 +179,7 @@ enum ExplorerTxKind: String, CaseIterable, Sendable {
         case .waitingSent: return "A send from a waiting period whose wait was over, on its way to the person it was for."
         case .waitingCancelled: return "A send from a waiting period, cancelled before it left. The Kaspa stays under the waiting period."
         case .waitingEscaped: return "Kaspa taken out of a Timed Vault to the Trusted Address picked when it was made, the only place this can send it."
+        case .waitingBack: return "A withdrawal from a Timed Vault, put back into it before it left."
         case .inviteAdded: return "Kaspa in the shared pot K's invites come out of. Anyone can add to it; it can only ever become invites."
         case .inviteMade: return "A username's owner took invites out of the shared pot, or put one behind a link for someone new."
         case .inviteOpened: return "Someone new opened an invite, and has their first Kaspa."
@@ -711,7 +717,7 @@ struct AddressHistoryKind {
         case .giftSent: return "history.kind.giftSent"
         case .giftOpened: return "history.kind.giftOpened"
         case .giftReturned: return "history.kind.giftReturned"
-        case .waitingAdded, .waitingHeld, .waitingCancelled, .waitingEscaped: return "Timed Vault"
+        case .waitingAdded, .waitingHeld, .waitingCancelled, .waitingEscaped, .waitingBack: return "Timed Vault"
         case .inviteAdded: return "history.kind.inviteAdded"
         case .inviteMade, .inviteReturned: return "Invites"
         case .inviteOpened: return "history.kind.inviteOpened"
