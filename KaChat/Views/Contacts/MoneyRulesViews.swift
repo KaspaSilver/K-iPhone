@@ -564,10 +564,10 @@ struct WaitingPeriodsView: View {
                 }
             } else {
                 HStack(spacing: 0) {
+                    AddressCardActionButton(title: "Send", systemImage: "arrow.up", isDisabled: (held ?? 0) == 0) { sheet = .send(vault) }
                     if !WaitingPeriodManager.isComingSoon, !isClosed {
                         AddressCardActionButton(title: "Receive", systemImage: "arrow.down", isDisabled: left == 0) { sheet = .add(vault) }
                     }
-                    AddressCardActionButton(title: "Send", systemImage: "arrow.up", isDisabled: (held ?? 0) == 0) { sheet = .send(vault) }
                     AddressCardActionButton(title: "Take Out", systemImage: "tray.and.arrow.up", isDisabled: (held ?? 0) == 0) { sheet = .takeOut(vault) }
                     AddressCardActionButton(title: "Sweep", systemImage: "lock.shield", isDisabled: (held ?? 0) == 0 && !isWaiting) { sweeping = vault }
                 }
@@ -686,16 +686,20 @@ struct VaultHistoryView: View {
     @State private var incomplete = false
     @State private var isLoading = false
     @State private var target: KaspaFullTransactionResponse?
+    /// The one it's on now; it moves on after every withdrawal.
+    @State private var address: String?
 
     init(vault: VaultID) {
         self.vault = vault
+        _address = State(initialValue: WaitingPeriodManager.shared.knownAddress(vault))
         // the last list read, drawn at once while a fresh read runs
         _moves = State(initialValue: WaitingPeriodManager.shared.knownHistory(of: vault) ?? [])
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            KaspaAddressBalanceCard(label: WaitingPeriodText.title(vault.wait), sompi: manager.balances[vault] ?? 0)
+            // the full address too, as Manage Addresses' history has it (owner, 2026-12-15)
+            KaspaAddressBalanceCard(label: WaitingPeriodText.title(vault.wait), address: address, sompi: manager.balances[vault] ?? 0)
             List {
                 if isLoading && moves.isEmpty {
                     HStack {
@@ -740,6 +744,7 @@ struct VaultHistoryView: View {
             guard let url = AppSettings.load().kaspaExplorer.txURL(for: tx.transactionId) else { return }
             KaChatLinkRouter.openAnywhere(url)
         }
+        .task(id: manager.addressesLeft(vault)) { address = await manager.currentAddress(vault) }
         .task {
             isLoading = true
             // the push lands first, as an address's page does
@@ -755,6 +760,7 @@ struct VaultHistoryView: View {
         if read.complete || !read.moves.isEmpty { moves = read.moves }
         incomplete = !read.complete
         isLoading = false
+        address = await manager.currentAddress(vault)
     }
 
     private func title(_ kind: WaitingPeriodManager.VaultMove.Kind) -> LocalizedStringKey {
@@ -1092,6 +1098,7 @@ struct WaitingPeriodSetUpView: View {
     @State private var minutes = 0
     /// The wait picked: the Review of its backup coin (owner, 2026-12-15: restorable from the start, and nothing paid unseen).
     @State private var reviewing: Int?
+    @State private var isSending = false
 
     private var picked: Int { days * 86_400 + hours * 3600 + minutes * 60 }
 
@@ -1132,7 +1139,8 @@ struct WaitingPeriodSetUpView: View {
             if let made {
                 WaitingPeriodReceiveView(vault: made).transition(.move(edge: .trailing))
             } else if let wait = reviewing {
-                VaultActionView(make: { try await manager.planCreate(wait: wait) }, onBack: { withAnimation { reviewing = nil } }, onCancel: { dismiss() }) { plan, allSent in
+                VaultActionView(make: { try await manager.planCreate(wait: wait) }, onBack: { withAnimation { reviewing = nil } }, onCancel: { dismiss() },
+                                onBusy: { isSending = $0 }) { plan, allSent in
                     guard allSent, let vault = plan.made else { return dismiss() }
                     withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { made = vault }
                 }
@@ -1175,6 +1183,10 @@ struct WaitingPeriodSetUpView: View {
                 .transition(.move(edge: .leading))
             }
         }
+        // only Cancel closes it until the vault is made (owner, 2026-12-15), never a swipe down; a route still may, unless
+        // something is going out
+        .interactiveDismissDisabled(made == nil)
+        .idleSendSheet(busy: made != nil || isSending)
     }
 
     private func wheel(_ value: Binding<Int>, _ range: ClosedRange<Int>, _ unit: NSCalendar.Unit) -> some View {
@@ -1346,17 +1358,51 @@ struct VaultRecoverySetupView: View {
     @State private var payerIndex: Int?
     /// The Review of the backup: what pays, and every coin (owner, 2026-12-15).
     @State private var reviewing: VaultRecovery.Keys?
+    /// Change on that Review (owner, 2026-12-15): the payers again, and who paid before, for Back.
+    @State private var changingPayer = false
+    @State private var payerBefore: Int?
+    @State private var isSending = false
 
     var body: some View {
         ZStack {
-            if let keys = reviewing, let payerIndex {
+            if reviewing != nil, changingPayer {
+                payerChange.transition(.move(edge: .leading))
+            } else if let keys = reviewing, let payerIndex {
                 // the vault is saved once its backup is all on chain: never one that can't be restored
                 VaultActionView(make: { try await WaitingPeriodManager.shared.planBackup(keys: keys, payerIndex: payerIndex) },
-                                onBack: { withAnimation { reviewing = nil } }, onCancel: { dismiss() }) { _, _ in onDone() }
+                                onBack: { withAnimation { reviewing = nil } }, onCancel: { dismiss() },
+                                onBusy: { isSending = $0 },
+                                onChangeFrom: {
+                                    payerBefore = payerIndex
+                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { changingPayer = true }
+                                }) { _, _ in onDone() }
                     .transition(.move(edge: .trailing))
             } else {
                 steps.transition(.move(edge: .leading))
             }
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        // only Cancel closes it (owner, 2026-12-15): a swipe down lost the words being written down
+        .interactiveDismissDisabled()
+        .idleSendSheet(busy: isSending)
+    }
+
+    /// Another address to pay the backup, from its Review: Continue works the Review out again, Back leaves it as it was.
+    private var payerChange: some View {
+        VStack(spacing: 0) {
+            SendStepHeader(titleText: Text("Backup"), onBack: {
+                payerIndex = payerBefore
+                withAnimation { changingPayer = false }
+            }, onCancel: { dismiss() })
+            ScrollView {
+                backupStep
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+            }
+            SendContinueButton(title: "Continue", isEnabled: canPay) {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.9)) { changingPayer = false }
+            }
+            .padding(.bottom, 8)
         }
         .background(Color(.systemBackground).ignoresSafeArea())
     }

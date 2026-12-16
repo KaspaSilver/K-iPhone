@@ -2177,7 +2177,9 @@ Change these pieces rather than one screen, so the screens stay matched.
   (`KACHAT_WAITING_OUT`; run compile.py first for its silverc comparison) and `scripts/vault_check` (159 of 159 on 2026-12-15; it
   builds with gift_request_check's Cargo.lock, a dependency was yanked).
   **Trusted Address** (owner, 2026-12-15): the vault's setup ends with Choose a Trusted Address (never this account's own,
-  `VaultRecovery.trustedScript`), written into every contract. Timed Vault Details has its card and
+  `VaultRecovery.trustedScript`; a pill for a fresh one of its own was tried and dropped the same day: whoever has the account's
+  words could then skip the wait), written into every contract. Only Cancel closes
+  setup until the vault is made, never a swipe down. Timed Vault Details has its card and
   **I Lost My Recovery Phrase** (`planEscape`): the account's words send the vault, its holds and the Safe
   Address (now a contract: the phrase's key anywhere, the account's escape key to the Trusted Address only) to the Trusted
   Address at once, then Start Over (`startOver`, nothing on chain) begins the next setup, with a new phrase. Vaults made before it
@@ -2225,7 +2227,7 @@ Change these pieces rather than one screen, so the screens stay matched.
   there (`paidBy`); Timed Vault Details > Vault Backup (`VaultBackupView`) lists every backup coin and its address.
   **Restorable is part of making a vault** (owner, 2026-12-15): setup **starts** with Back Up Your Vault, picking the address that
   pays, quantum or regular; Continue is off until it holds `backupMostSompi` (13.5 KAS, the most the backup and first marker can cost;
-  about 10 KAS stays). After the Trusted Address comes the backup's Review, then each coin with progress, and the vault is saved only
+  about 10 KAS stays). After the Trusted Address comes the backup's Review (its From row has Change, which lists the payers again, until something was sent: owner, 2026-12-15), then each coin with progress, and the vault is saved only
   once every one went; the payer is remembered (`rememberPayer`). A wait's Continue is the Review of its marker coin.
   Coins coming back from a deleted vault are quiet (owner, 2026-12-15): each is marked K's own before it goes
   (`markOwnTransaction`) and noted in `shared_quiet_receives_v1` (`QuietReceives`), which the push extension silences; one

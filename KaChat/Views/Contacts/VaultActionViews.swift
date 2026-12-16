@@ -72,6 +72,10 @@ struct VaultActionView: View {
     var ready: VaultPlan? = nil
     var onBack: (() -> Void)? = nil
     let onCancel: () -> Void
+    /// Its transactions are going out, or done: for a sheet that can't be swiped away (`idleSendSheet`).
+    var onBusy: (Bool) -> Void = { _ in }
+    /// Change, on the From row: picks another address to pay (owner, 2026-12-15). The plan is worked out again after it.
+    var onChangeFrom: (() -> Void)? = nil
     /// Done, with whether every transaction went.
     let onDone: (VaultPlan, Bool) -> Void
 
@@ -79,6 +83,8 @@ struct VaultActionView: View {
     @State private var plan: VaultPlan?
     @State private var problem: String?
     @State private var isPlanning = false
+    /// Something may have gone out: the payer stays, so a payment whose answer was lost is never made twice from two addresses.
+    @State private var tried = false
     @ObservedObject private var priceModel = KasPriceModel.shared
 
     var body: some View {
@@ -110,6 +116,7 @@ struct VaultActionView: View {
             }
         }
         .background(Color(.systemBackground).ignoresSafeArea())
+        .onChange(of: run.isBusy) { onBusy($0) }
         .task {
             guard plan == nil else { return }
             if let ready { show(ready) } else { await work() }
@@ -151,7 +158,7 @@ struct VaultActionView: View {
             // a try that failed is worked out again: what did go isn't sent twice
             onReturn: { Task { await work() } },
             onDone: { onDone(plan, run.allSent) },
-            action: { run.start(plan) }
+            action: { tried = true; run.start(plan) }
         ) {
             VStack(spacing: 18) {
                 VStack(spacing: 6) {
@@ -201,7 +208,7 @@ struct VaultActionView: View {
                         party("To", plan.to)
                         ForEach(plan.from) { from in
                             Divider()
-                            party("From", from)
+                            party("From", from, onChange: plan.fromCanChange && !tried ? onChangeFrom : nil)
                         }
                         if let through = plan.through {
                             Divider()
@@ -270,7 +277,7 @@ struct VaultActionView: View {
 
     /// Who pays or is paid, with the address in full, as a send's Review shows it. Nothing is looked up for these: they're this
     /// account's own, and asking a server about them would tie them together.
-    private func party(_ label: LocalizedStringKey, _ party: VaultPlan.Party) -> some View {
+    private func party(_ label: LocalizedStringKey, _ party: VaultPlan.Party, onChange: (() -> Void)? = nil) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: party.icon)
                 .font(.headline)
@@ -278,8 +285,27 @@ struct VaultActionView: View {
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.accentColor.opacity(0.18)))
             VStack(alignment: .leading, spacing: 3) {
-                Text(label)
-                    .foregroundColor(.secondary)
+                HStack(spacing: 8) {
+                    Text(label)
+                        .foregroundColor(.secondary)
+                    Spacer(minLength: 8)
+                    if let onChange {
+                        Button {
+                            Haptics.impact(.light)
+                            onChange()
+                        } label: {
+                            Text("Change")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundColor(.accentColor)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.accentColor.opacity(0.18)))
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Change Address"))
+                    }
+                }
                 if !party.name.isEmpty {
                     Text(verbatim: party.name)
                         .fontWeight(.semibold)

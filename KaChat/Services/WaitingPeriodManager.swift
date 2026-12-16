@@ -283,6 +283,18 @@ final class WaitingPeriodManager: ObservableObject {
         case usedUp
     }
 
+    /// The address a vault is on now, for its history's card (owner, 2026-12-15): to look at, never handed out from here
+    /// (`depositAddress` checks first). Nil while a vault found again hasn't had its sends read: it may be further along.
+    func knownAddress(_ vault: VaultID) -> String? {
+        guard Self.isFake || !unread.contains(vault.raw), let rules = chains[vault], rules.indices.contains(currentIndex(vault)) else { return nil }
+        return rules[currentIndex(vault)].address
+    }
+
+    func currentAddress(_ vault: VaultID) async -> String? {
+        _ = await chain(vault)
+        return knownAddress(vault)
+    }
+
     /// Where Kaspa goes under the rule now: an address whose key nobody has seen.
     func depositAddress(_ vault: VaultID) async -> Deposit {
         load()
@@ -2038,6 +2050,7 @@ extension WaitingPeriodManager {
             guard owner == account else { throw Failure.signedOut }
             plan.fee = plan.fee.addingSaturated(fee)
             plan.from = [.init(name: WalletManager.shared.ownAddressLabel(for: payer) ?? "", address: payer, icon: "wallet.pass.fill")]
+            plan.fromCanChange = true
             plan.steps.append(VaultPlan.Step(group: 0) { [weak self] in
                 guard let self, self.account == owner else { throw Failure.signedOut }
                 let txId = try await ChatService.shared.sendFromSpendingAddress(index: index, toAddress: fund.address, amountSompi: short, expectedFeeSompi: fee, expectedAddress: payer)
@@ -2280,6 +2293,8 @@ struct VaultPlan {
     var paidBy: String?
     /// Paid by one of the account's addresses: the Review says the total leaving it.
     var leavesYou = false
+    /// Its From is an address another could pay in place of (not what's left of an earlier try).
+    var fromCanChange = false
     /// Once the first is out (at once with none to send), and after the last, with what else to say.
     var onFirst: (@MainActor () -> Void)?
     var onEnd: (@MainActor (_ allSent: Bool) -> String?)?
